@@ -73,3 +73,22 @@ The answers are recorded verbatim below before code.
 2. 16-bit multiply, divide and modulo are C1(b)'s, as assembly helpers; 32-bit are C1(c)'s.
 3. C1(b)'s `test/val` list is the library-free programs needing nothing of C1(c), (d), (e) or the 6502, fixed
    here after the first pass; one that needs a later unit moves to that unit's list with the reason.
+
+## C1(b)'s `test/val` list, after the first pass (2026-12-04)
+
+27 of the 33 library-free programs pass natively and are run by `test/oocc/val.sh` in `ci/check.sh`: `binlit`,
+`bss-name-decl`, `bug1143warn`, `bug1221`, `bug1263`, `bug1320`, `bug1357-pp`, `bug1437`, `bug1438`,
+`bug1853-inline-asm`, `bug2020-ok`, `bug2231`, `bug2357`, `bug2520`, `bug2523`, `decl-extern-shadow`,
+`decl-static-extern`, `decl-static-fwd`, `float-const-convert`, `postincdec`, `ppshift`, `pr1423`, `pr1425`,
+`pr1833`, `pragmas`, `struct-by-value`, `void-size1`.
+
+The other six, by the unit they need:
+
+| Program | Needs | Unit |
+|---|---|---|
+| `bug1431` | `long` modulo | C1(c) |
+| `cc65150311` | a function's address (ld65 stops it with a range error, as built) | C1(d) |
+| `computedgoto` | GNU computed goto | 6502-specific; not planned |
+| `trampoline` | wrapped calls | 6502-specific; not planned |
+| `jmp-callax` | 6502 assembly (`callax`) | 6502-specific; not planned |
+| `bss-name` | a C variable in `ZEROPAGE`, its address below `$100` | none yet: natively the direct page is D-relative and the convention reserves it (section 5); a question for the owner |
