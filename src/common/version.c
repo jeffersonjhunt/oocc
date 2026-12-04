@@ -99,11 +99,15 @@
 const char* GetVersionAsString (void)
 /* Returns the version number as a string in a static buffer */
 {
-    static char Buf[60];
+    /* oocc: the zlib licence asks that an altered version be marked plainly as
+    ** one, so every banner, and every file the tools stamp with this string,
+    ** says so.
+    */
+    static char Buf[96];
 #if defined(BUILD_ID)
-    xsnprintf (Buf, sizeof (Buf), "%u.%u - %s", VER_MAJOR, VER_MINOR, BUILD_ID);
+    xsnprintf (Buf, sizeof (Buf), "%u.%u - %s (oocc, altered cc65)", VER_MAJOR, VER_MINOR, BUILD_ID);
 #else
-    xsnprintf (Buf, sizeof (Buf), "%u.%u", VER_MAJOR, VER_MINOR);
+    xsnprintf (Buf, sizeof (Buf), "%u.%u (oocc, altered cc65)", VER_MAJOR, VER_MINOR);
 #endif
     return Buf;
 }
