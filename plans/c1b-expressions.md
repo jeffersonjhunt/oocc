@@ -91,4 +91,10 @@ The other six, by the unit they need:
 | `computedgoto` | GNU computed goto | 6502-specific; not planned |
 | `trampoline` | wrapped calls | 6502-specific; not planned |
 | `jmp-callax` | 6502 assembly (`callax`) | 6502-specific; not planned |
-| `bss-name` | a C variable in `ZEROPAGE`, its address below `$100` | none yet: natively the direct page is D-relative and the convention reserves it (section 5); a question for the owner |
+| `bss-name` | a C variable in `ZEROPAGE`, its address below `$100` | none: left out of the native list for good (the owner, below). Natively the direct page is D-relative and the convention keeps it all for the pseudo-registers (section 5) |
+
+### The owner's answer on `bss-name` (2026-12-04)
+
+Asked: leave `bss-name` out of the native list for good, rather than give C variables part of the direct page.
+
+> as recommended
