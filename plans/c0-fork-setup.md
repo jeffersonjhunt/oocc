@@ -1,0 +1,83 @@
+# C0: the fork set up — plan
+
+Branch `feat/c0-fork-setup`, off `origin/main` 5fff3c4c7. Lifecycle: tier `undeployed` (ships nothing to a
+runtime: build, CI and test tooling), class `behaviour` (the banner and the runner decide what the tools do).
+
+**Done when** (BRIEF.md's C0): upstream's suite is green, unchanged, on arm64 and x86-64; every tool's `--version`
+says it is an altered version; one CI script runs it all; a hand-written 65816 program runs in the 65816 runner.
+
+## Units
+
+Each is built, verified and revertible on its own, and committed separately.
+
+### U1: the fork builds, and upstream's suite passes unchanged
+
+- `make` and `make -C test` (sim65, 6502/65C02) on arm64 (here) and on x86-64. No source change expected.
+- Record the baseline: what passes, what is skipped, how long it takes. If anything fails on unchanged upstream,
+  stop and bring it to the owner. Don't fix upstream's tests.
+
+### U2: the altered-version notice in every tool's banner
+
+- `src/common/version.c`, `GetVersionAsString`: append `(oocc, altered cc65)`, so that `cc65 --version` prints
+  e.g. `cc65 V2.19 - Git 5fff3c4 (oocc, altered cc65)`. One place covers cc65, ca65, ld65, ar65, cl65, sim65,
+  da65, od65, grc65 and chrcvt65. The buffer grows from 60 to 96.
+- `VER_MAJOR`/`VER_MINOR` stay upstream's: `__CC65__` and the `.version` value don't change, so upstream's
+  sources and tests see the same numbers.
+- Guard: the CI script runs each built tool with `--version` and fails if a tool doesn't say `oocc`. It also
+  fails if it found no tools at all: zero examined counts as a failure. That the check can fail is clear from
+  reading it, so no mutant is needed.
+
+### U3: the CI script
+
+- `ci/check.sh`: build, then upstream's `make -C test`, then U2's banner check, then U4's runner self-test. It
+  prints the architecture and exits non-zero on the first failure. It does what CI does, so it runs anywhere:
+  here, on an x86-64 host, or later under Gitea Actions.
+- Upstream's `.github/workflows` stay as they are: untouched, they keep upstream merges clean.
+
+### U4: the 65816 runner on ooe-6502's test API
+
+- `util/run816/`: a C++ program built with CMake against ooe-6502's `components/test_api`, **pinned** at a
+  specific ooe-6502 commit (test API 0.10.0) whose sha is recorded in the CMake file. Located through an
+  `OOE6502_DIR` path; not vendored.
+- It starts from S1's `run816.cpp` (oodos `feat/s1-toolchain`, `test/s1/`), but serves cc65's test suite rather
+  than the OOFS trial. Usage: `run816 IMAGE` loads a flat binary, runs it, and exits with the program's exit code
+  and the program's output on stdout, as sim65 does. The exit path, the output port and the load address are
+  defined in U4's notes. Whether the image runs on a minimal bare-65816 machine file (`Rig::load(machine)`,
+  favoured: it boots faster and depends on nothing) or on the oo2 kit is decided at the start of U4, by reading
+  the API.
+- The guard is a hand-written ca65 test program: native mode, `REP #$30`, a JSL/RTL into a second bank, a
+  stack-relative load, then output and an exit code. It must pass in the runner. A copy with the exit code
+  changed must fail; that is the negative test.
+
+## Risks
+
+- The x86-64 run needs a host with this toolchain. Run it on whichever x86-64 host the owner names, or in an
+  amd64 container through Docker (slow under emulation, but it works).
+- `make -C test` is slow. Run it once per unit at most, with one gate at the end of the branch.
+- ooe-6502 moves on. The runner pins a sha, and moving the pin is a deliberate change.
+
+## Out of scope
+
+Any 65816 code generation (C1), the calling-convention document (written before C1(a) and reviewed as an
+interface), the `oo2` target (C2), and setting up the GitHub mirror (the owner's job).
+
+## Questions for the owner (2026-12-04) and answers
+
+Asked at intake:
+
+1. Tool names: keep `cc65`/`ca65`/`ld65`, with the banner saying oocc? Recommended: keep.
+2. Offer the back end upstream? Recommended: decide after C2.
+3. Stack: hardware stack with stack-relative addressing? Recommended: yes, confirmed by a measurement in C1(a).
+4. Public or private on Gitea; GitHub's mirror?
+5. Split C1 into (a) calling convention and stack frame, (b) 16-bit expressions, (c) 32-bit and runtime
+   helpers, (d) function pointers and switch, (e) the full test/val and test/ref; the convention reviewed as an
+   interface first? Recommended: yes.
+6. Disable `upstream`'s push URL? Recommended: yes. Done: `no_push`.
+
+**The owner, verbatim:** "as recommended, 4 = public. and I'll setup the sync to github later."
+
+Open for this plan:
+
+7. The x86-64 run: on which host? Recommended: an amd64 container through Docker on this machine, unless there is
+   an x86-64 build host you'd rather use.
+8. U2's banner wording `(oocc, altered cc65)`? Recommended: yes.
