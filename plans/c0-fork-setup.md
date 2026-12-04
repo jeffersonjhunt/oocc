@@ -98,6 +98,8 @@ pin by `ci/run816.sh`, from Gitea, only its `emu_test_api` target.
   trap test checks the one PC it can be.
 - Accepted as risk, F6: two CI runs building the same pin's cache on one host at once can break each other. CI
   runs one at a time per host.
+- The gate after the fixes passed at c2940b6b9 on arm64 and on x86-64 (intel-nuc). No second review round:
+  every fix was checked directly, and the F3 guard was seen failing on the pre-fix build.
 
 **Carried forward from the review, for later stages:**
 
