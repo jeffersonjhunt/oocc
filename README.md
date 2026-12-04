@@ -1,3 +1,9 @@
+> **oocc, the One Off C Compiler, is an altered version of cc65.** It is a fork of
+> [cc65](https://github.com/cc65/cc65) (upstream `master` at `02647328e`, 2026-12-04) that adds a 65816 C back end
+> for the OO-2 and its operating system, OODOS 2.x. It is not the original cc65, and the cc65 project is not
+> responsible for it. cc65's licence (zlib, [LICENSE](LICENSE)) is unchanged and applies to the fork. The project's
+> brief is [BRIEF.md](BRIEF.md).
+
 The cc65 cross-compiler suite
 =============================
 

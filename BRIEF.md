@@ -1,0 +1,111 @@
+# oocc: the One Off C Compiler — the project brief
+
+The owner started oocc on 2026-12-04: a fork of [cc65](https://github.com/cc65/cc65) that adds a real **65816
+C back end**, so the OO-2's operating system, OODOS 2.x, and its programs have an open C compiler of their own.
+This brief is the starting point for the project's own planning; the agent and the owner working on oocc refine
+it into stages. Nothing here is built yet.
+
+## Why
+
+OODOS 2.x is written in assembly and C (its decision D9) and runs on the OO-2's W65C816S. Its compiler decision
+(D2) was tested in stage S1 (oodos, `hw/future/s1-toolchain.md`, branch `feat/s1-toolchain`):
+
+- **vbcc** builds OOFS's library correctly, but only at `-O0`: its optimiser miscompiles 32-bit `~` and negation,
+  and `-O0` had one code-generation bug of its own (a 32-bit mask). Its licence allows non-commercial use but needs
+  the author's written consent to distribute a modified or ported vbcc, and the source of its assembler and linker
+  is no longer downloadable. A native compiler on the OO-2 (D14) is blocked by that.
+- **Calypsi** is closed source, x86-only, and its licence forbids publishing benchmarks.
+- **No GCC or LLVM** back end for the 65816 is usable today (llvm-mos's 65816 work is one person's preview).
+
+cc65 is under the **zlib licence**: it can be forked, changed and redistributed freely. Its assembler (ca65) and
+linker (ld65) already handle the 65816, and they are the toolchain the OO-1's OODOS 1.x and the OO-2's BIOS ROM are
+already written for. What cc65 lacks is a C back end that emits 65816 code: `cc65 --cpu 65816` today only sets the
+assembler's CPU and still generates 6502/65C02 code.
+
+**The goal:** oocc replaces vbcc as OODOS 2.x's compiler, and in time compiles itself on the OO-2 (D14).
+Until it does, OODOS carries on with vbcc at `-O0`.
+
+## The fork
+
+- **Upstream:** cc65 `master` at **`02647328e`** (2026-12-04), cloned from `https://github.com/cc65/cc65`. Keep it
+  as the `upstream` remote; merge upstream (no rebase) when there is reason to.
+- **The licence:** zlib (`LICENSE`, unchanged). Its terms bind the fork: keep the notice, don't misrepresent the
+  origin, and **mark altered versions plainly as altered** (README's notice, and the tools' `--version` banner).
+- **The 6502 targets stay working.** The 65816 is an added target; upstream's targets build and upstream's tests
+  keep passing, so upstream can be merged in and, if the owner chooses, work offered back.
+- **Repository:** Gitea, `jeffersonjhunt/oocc`, branch `main`. The owner's practice applies: branches, `--no-ff`
+  merges on the owner's word, Gitea only (never GitHub), no force-push, no rebase.
+
+## Version 1's scope: large code, small data
+
+The first target is the model OODOS needs most and changes cc65's front end least:
+
+- **Native mode**, with 16-bit A and index registers as the normal state (`REP #$30`); `int` 16 bits, `long` 32,
+  `char` 8.
+- **Code across banks:** every C function is called by `JSL`/`RTL`. Function pointers are 3 bytes (24-bit).
+  OOFS's library alone is about 124 KB of code under vbcc, so this is required from the start.
+- **Data in one bank:** data pointers stay 16 bits, within the data bank register's bank. A program's data,
+  heap and buffers share one 64 KB bank in v1. Far data pointers are a later stage.
+- **The stack:** the hardware stack with stack-relative addressing (`lda 3,s`) for arguments and locals, in place of
+  cc65's zero-page software stack. (A proposal: decide it at the start, with measurements.)
+- **The direct page:** the compiler's own pseudo-registers live on the direct page, addressed through D, never at
+  fixed bank-0 addresses. **S1's lesson:** vbcc's indirect calls go through `JMP [abs]`, a bank-0 absolute, which
+  breaks code shared between contexts with different direct pages. oocc's indirect calls must work with any D.
+- **The ABI must fit OODOS 2.x** (oodos `hw/future/oodos2.md`): each program has its own direct page and stack in
+  bank 0 (D2, D3); system calls are `JSL OS_CALL` in native mode with 16-bit registers, the function in X, carry
+  set on error (D1); C reaches them through wrappers. Write the calling convention down before the code.
+- **A target, `oo2`:** a `crt0`, the runtime helpers (32-bit multiply, divide and shifts, compares, switch), a
+  first libc of `string.h` and what OODOS's own C needs, and an ld65 config. The first output is a flat binary at
+  a fixed address (as the OO-2 ROM loads `BOOT.BIN` at `$010000`); relocatable programs (OODOS's `.816`, D3) come
+  with OODOS's loader.
+- **Not in v1:** far data pointers, floating point, retuning the optimiser beyond correctness.
+
+## How it is tested
+
+- **A 65816 runner.** cc65's own tests run on sim65, which has no 65816. Recommended: run them on ooe-6502's
+  65816 core (verified against the Harte 65816 test set) through ooe-6502's test API, as S1's `run816` did, rather
+  than writing a second 65816 simulator. Its version is pinned (the test API is at 0.10.0 on ooe-6502 main).
+- **cc65's test suite** (`test/val`, `test/ref`, `test/misc`, and their error tests) compiled for the 65816 and
+  passing, beside the 6502 runs that must keep passing.
+- **Regression tests for what S1 found** in other compilers: 32-bit `~` and negation; masking a 32-bit value to a
+  byte; unsigned 32-bit constant compares at and above `0x80000000`; a loop mixing `int` with `uint16_t` when `int`
+  is 16 bits (a real OOFS bug, fixed in oofs).
+- **The acceptance test: OOFS's trial from S1.** oodos's `test/s1` (on `feat/s1-toolchain`) builds liboofs, runs
+  mkfs, 120 creates, their lookups and a read-only remount on the emulated OO-2, and compares the RAM volume byte for
+  byte with the Linux library's, and its COM1 lines with the host's. oocc passes when its build does the same.
+- **The yardstick:** vbcc `-O0` on that trial: liboofs 123,749 bytes of code plus 11,183 of constants; mkfs
+  2,987,480 cycles; a 4 KB node insert 5,431,967 cycles (median of 120); a lookup 184,967; the stack 581 bytes.
+  oocc should be correct first, then at least as small and as fast. (Calypsi's figures can't be published: its
+  licence forbids it.)
+
+## Stages, proposed
+
+| Stage | What | Done when |
+|---|---|---|
+| **C0** | The fork set up: builds on Linux (arm64 and x86-64), upstream's tests pass unchanged, the altered-version notices, a CI script; the 65816 runner on ooe-6502's test API | upstream's suite green; a hand-written 65816 program runs in the runner |
+| **C1** | The 65816 code generator for v1's model: expressions, 16- and 32-bit arithmetic, calls by JSL/RTL, locals and arguments by stack-relative addressing, function pointers, switch | cc65's `test/val` and `test/ref` pass for the 65816 |
+| **C2** | The `oo2` target: crt0, runtime, a first libc, the ld65 config; the OOFS trial | OOFS's trial byte-identical to the host's; sizes and cycles against vbcc's |
+| **C3** | The optimiser for 65816 code: peephole passes for 16-bit idioms | measured gains, no regressions |
+| **C4** | Far data pointers (a `far` qualifier or a large data model) | tests for data across banks |
+| **C5** | Self-hosting on the OO-2 (OODOS's D14): oocc compiled by oocc, run under OODOS 2.x | after OODOS 2.x has a loader, files and a C library |
+
+When C2 passes, OODOS's D2 is reopened: the owner chooses whether oocc replaces vbcc.
+
+## Where things are
+
+- **oodos** (`~/workspace/oodos`, Gitea `jeffersonjhunt/oodos`): `hw/future/oodos2.md` (D1, D2, D3, D9, D14),
+  `hw/future/s1-toolchain.md` and `test/s1` (on `feat/s1-toolchain` until it merges), `oo2/backplane.inc` (the
+  OO-2's register map).
+- **ooe-6502** (`~/workspace/ooe-6502`): the emulator, its 65816 core, the test API (`components/test_api`), the
+  OO-2 kits (`oo2/0.6`, BIOS 0.7 in review).
+- **oo-2** (`~/workspace/oo-2`): the OO-2's spec (`hw/design.md`) and its BIOS (`backplane/bios`, ca65).
+- **oofs** (`~/workspace/oofs`): the library the acceptance test builds.
+
+## Questions for the owner, at the start
+
+1. **The tools' names:** keep `cc65`, `ca65`, `ld65` and the rest as they are (simplest, and upstream merges stay
+   easy), or rename (`oocc`, ...)? Recommended: keep the names; the project and its banner say oocc.
+2. **Upstream:** offer the 65816 back end to cc65 when it works, or keep it in the fork? Recommended: decide after
+   C2.
+3. **The stack:** hardware stack with stack-relative addressing (recommended), or keep cc65's software stack?
+4. **Public or private** on Gitea, and whether GitHub's daily mirror should carry it.
