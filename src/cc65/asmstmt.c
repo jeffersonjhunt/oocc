@@ -46,6 +46,7 @@
 #include "error.h"
 #include "expr.h"
 #include "function.h"
+#include "global.h"
 #include "litpool.h"
 #include "scanner.h"
 #include "segments.h"
@@ -265,8 +266,13 @@ static void ParseLVarArg (StrBuf* T, unsigned Arg)
         return;
     }
 
-    /* Calculate the current offset from SP */
+    /* Calculate the current offset from SP. In native 65816 code it is the
+    ** n of "n,s": S points below the last byte pushed (oocc).
+    */
     Offs = Sym->V.Offs - StackPtr;
+    if (Native816) {
+        ++Offs;
+    }
 
     /* Output the offset */
     xsprintf (Buf, sizeof (Buf), (Offs > 0xFF)? "$%04X" : "$%02X", Offs);

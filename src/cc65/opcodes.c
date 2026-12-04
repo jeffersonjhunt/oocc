@@ -763,6 +763,25 @@ const OPCDesc* FindOP65 (const char* M)
 
 
 
+int IsNative816Opcode (opc_t OPC)
+/* True for the instructions oocc added for the native 65816 back end, which
+** only native code (--native816) may use.
+*/
+{
+    switch (OPC) {
+        case OP65_JSL: case OP65_PEA: case OP65_PHB: case OP65_PHD:
+        case OP65_PHK: case OP65_PLB: case OP65_PLD: case OP65_REP:
+        case OP65_RTL: case OP65_SEP: case OP65_TCD: case OP65_TCS:
+        case OP65_TDC: case OP65_TSC: case OP65_TXY: case OP65_TYX:
+        case OP65_XBA: case OP65_XCE:
+            return 1;
+        default:
+            return 0;
+    }
+}
+
+
+
 unsigned GetInsnSize (opc_t OPC, am_t AM)
 /* Return the size of the given instruction */
 {

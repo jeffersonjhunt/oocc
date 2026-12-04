@@ -236,6 +236,11 @@ const OPCDesc* FindOP65 (const char* OPC);
 unsigned GetInsnSize (opc_t OPC, am_t AM);
 /* Return the size of the given instruction */
 
+int IsNative816Opcode (opc_t OPC);
+/* True for the instructions oocc added for the native 65816 back end, which
+** only native code (--native816) may use.
+*/
+
 static inline const OPCDesc* GetOPCDesc (opc_t OPC)
 /* Get an opcode description */
 {

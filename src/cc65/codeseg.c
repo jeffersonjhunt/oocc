@@ -310,8 +310,11 @@ static CodeEntry* ParseInsn (CodeSeg* S, LineInfo* LI, const char* L)
     /* Try to find the opcode description for the mnemonic */
     OPC = FindOP65 (Mnemo);
 
-    /* If we didn't find the opcode, print an error and bail out */
-    if (OPC == 0) {
+    /* If we didn't find the opcode, print an error and bail out. The 65816's
+    ** own instructions are only for native code (oocc), so upstream's CPUs
+    ** keep rejecting them, as they did.
+    */
+    if (OPC == 0 || (IsNative816Opcode (OPC->OPC) && !Native816)) {
         Error ("ASM code error: %s is not a valid mnemonic", Mnemo);
         return 0;
     }
@@ -346,7 +349,7 @@ static CodeEntry* ParseInsn (CodeSeg* S, LineInfo* LI, const char* L)
             }
 
             /* Check the different indirect modes */
-            if (*L == ',' && toupper (SkipSpace (L+1)[0]) == 'S') {
+            if (Native816 && *L == ',' && toupper (SkipSpace (L+1)[0]) == 'S') {
                 /* 65816: (offset,s),y */
                 L = SkipSpace (SkipSpace (L+1) + 1);
                 if (*L != ')') {
@@ -407,7 +410,10 @@ static CodeEntry* ParseInsn (CodeSeg* S, LineInfo* LI, const char* L)
             break;
 
         case '[':
-            /* 65816: [direct] or [direct],y */
+            /* 65816: [direct] or [direct],y, in native code only */
+            if (!Native816) {
+                goto Absolute;
+            }
             L = ReadToken (L+1, "]", Arg, sizeof (Arg));
             if (*L != ']') {
                 Error ("ASM code error: ']' expected");
@@ -435,9 +441,10 @@ static CodeEntry* ParseInsn (CodeSeg* S, LineInfo* LI, const char* L)
             /* FALLTHROUGH */
 
         default:
+Absolute:
             /* Absolute, maybe indexed */
             L = ReadToken (L, ",", Arg, sizeof (Arg));
-            if ((Arg[0] == 'f' || Arg[0] == 'F') && Arg[1] == ':') {
+            if (Native816 && (Arg[0] == 'f' || Arg[0] == 'F') && Arg[1] == ':') {
                 /* 65816: f:long or f:long,x. The argument is kept without
                 ** its prefix, which the output puts back.
                 */
@@ -476,7 +483,7 @@ static CodeEntry* ParseInsn (CodeSeg* S, LineInfo* LI, const char* L)
                 } else {
                     Reg = toupper (*L);
                     L = SkipSpace (L+1);
-                    if (Reg == 'S') {
+                    if (Reg == 'S' && Native816) {
                         /* 65816: offset,s */
                         AM = AM65_SR;
                     } else if (Reg == 'X') {
