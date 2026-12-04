@@ -131,6 +131,7 @@ static void Usage (void)
             "  --list-warnings\t\tList available warning types for -W\n"
             "  --local-strings\t\tEmit string literals immediately\n"
             "  --memory-model model\t\tSet the memory model\n"
+            "  --native816\t\t\tNative 65816 code (oocc; spec/abi-65816.md)\n"
             "  --register-space b\t\tSet space available for register variables\n"
             "  --register-vars\t\tEnable register variables\n"
             "  --rodata-name seg\t\tSet the name of the RODATA segment\n"
@@ -814,6 +815,17 @@ static void OptLocalStrings (const char* Opt attribute ((unused)),
 
 
 
+static void OptNative816 (const char* Opt attribute ((unused)),
+                         const char* Arg attribute ((unused)))
+/* Handle the --native816 option (oocc): native-mode 65816 code, 16-bit
+** registers, by spec/abi-65816.md. Upstream's --cpu 65816 keeps its meaning.
+*/
+{
+    Native816 = 1;
+}
+
+
+
 static void OptMemoryModel (const char* Opt, const char* Arg)
 /* Set the memory model */
 {
@@ -1025,6 +1037,7 @@ int main (int argc, char* argv[])
         { "--list-warnings",        0,      OptListWarnings         },
         { "--local-strings",        0,      OptLocalStrings         },
         { "--memory-model",         1,      OptMemoryModel          },
+        { "--native816",            0,      OptNative816            },
         { "--register-space",       1,      OptRegisterSpace        },
         { "--register-vars",        0,      OptRegisterVars         },
         { "--rodata-name",          1,      OptRodataName           },
@@ -1226,6 +1239,19 @@ int main (int argc, char* argv[])
     /* If no CPU given, use the default CPU for the target. Define macros that
     ** allow to query the CPU.
     */
+    if (Native816) {
+        /* The native back end is the 65816's; the CPU macros say so */
+        if (CPU != CPU_UNKNOWN && CPU != CPU_65816) {
+            AbEnd ("--native816 is for the 65816: it can't be used with --cpu %s",
+                   CPUNames[CPU]);
+        }
+        CPU = CPU_65816;
+        DefineNumericMacro ("__OOCC_NATIVE816__", 1);
+        if (IS_Get (&Optimize)) {
+            fprintf (stderr, "%s: note: -O is ignored with --native816 until "
+                     "oocc has a 65816 optimiser\n", ProgName);
+        }
+    }
     if (CPU == CPU_UNKNOWN) {
         if (Target != TGT_UNKNOWN) {
             CPU = GetTargetProperties (Target)->DefaultCPU;

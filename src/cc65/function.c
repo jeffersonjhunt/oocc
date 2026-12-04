@@ -41,6 +41,7 @@
 #include "asmcode.h"
 #include "asmlabel.h"
 #include "codegen.h"
+#include "codegen816.h"
 #include "error.h"
 #include "expr.h"
 #include "funcdesc.h"
@@ -151,6 +152,35 @@ int F_CheckParamList (FuncDesc* D, int RequireAll)
         ParamSize += Size;
         Param = Param->PrevSym;
         ++I;
+    }
+
+    /* oocc: the native 65816 back end's offsets (spec/abi-65816.md sections
+    ** 3 and 6). The first argument, if it comes in A (and X), is pushed at
+    ** the function's entry and is at offset 0; then the return address, 3
+    ** bytes; then the stacked arguments, first to last, each in a slot of 2
+    ** or 4 bytes. ParamSize is every argument's slot.
+    */
+    if (Native816 && IncompleteCount == 0) {
+        unsigned N;
+        Offs = 3;
+        ParamSize = 0;
+        Param = D->SymTab->SymHead;
+        for (N = 0; N < D->ParamCount && Param; ++N, Param = Param->NextSym) {
+            unsigned Slot = N816_ArgSlot (Param->Type);
+            unsigned At = Offs;
+            if (N == 0 && N816_FirstInRegister (D)) {
+                At = 0;
+                Offs = Slot + 3;
+            } else {
+                Offs += Slot;
+            }
+            if (SymIsRegVar (Param)) {
+                Param->V.R.SaveOffs = At;
+            } else {
+                Param->V.Offs = At;
+            }
+            ParamSize += Slot;
+        }
     }
 
     /* If all parameters have complete types, set the total size description,
@@ -327,8 +357,11 @@ int F_AllocRegVar (Function* F, const Type* Type)
 ** bank (zero page storage). If there is no register space left, return -1.
 */
 {
-    /* Allow register variables only on top level and if enabled */
-    if (IS_Get (&EnableRegVars) && GetLexicalLevel () == LEX_LEVEL_FUNCTION) {
+    /* Allow register variables only on top level and if enabled; the native
+    ** 65816 back end has none yet (oocc), so they are autos.
+    */
+    if (IS_Get (&EnableRegVars) && !Native816 &&
+        GetLexicalLevel () == LEX_LEVEL_FUNCTION) {
 
         /* Get the size of the variable */
         unsigned Size = CheckedSizeOf (Type);
@@ -542,8 +575,10 @@ void NewFunc (SymEntry* Func, FuncDesc* D)
     /* Allocate a new literal pool */
     PushLiteralPool (Func);
 
-    /* If this is a fastcall function, push the last parameter onto the stack */
-    if (D->ParamCount > 0 && IsFastcallFunc (Func->Type)) {
+    /* If this is a fastcall function, push the last parameter onto the stack.
+    ** The native 65816 back end pushes the first instead, in g_enter (oocc).
+    */
+    if (D->ParamCount > 0 && IsFastcallFunc (Func->Type) && !Native816) {
         unsigned Flags;
 
         /* Generate the push */

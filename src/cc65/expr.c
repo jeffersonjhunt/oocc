@@ -20,6 +20,7 @@
 #include "asmstmt.h"
 #include "assignment.h"
 #include "codegen.h"
+#include "codegen816.h"
 #include "declare.h"
 #include "error.h"
 #include "funcdesc.h"
@@ -685,6 +686,11 @@ void DoDeferred (unsigned Flags, ExprDesc* Expr)
         return;
     }
 
+    /* The saving below is 6502 code (oocc) */
+    if (Native816) {
+        n816_todo ("an increment or decrement inside an expression");
+    }
+
     /* Backup some regs/processor flags around the inc/dec */
     if ((StmtFlags & SQP_KEEP_TEST) != 0 ||
         ((Flags & SQP_KEEP_TEST) != 0 && ED_NeedsTest (Expr))) {
@@ -968,6 +974,107 @@ static unsigned FunctionArgList (FuncDesc* Func, int IsFastcall, ExprDesc* ED)
 
 
 
+static unsigned FunctionArgList816 (FuncDesc* Func, ExprDesc* ED)
+/* oocc: the native 65816 back end's arguments (spec/abi-65816.md section 3).
+** With a prototype, the frame for every argument is made at once and each
+** argument stored into its slot, left to right, the first nearest S; then the
+** first is pulled into A (and X), unless the function is variadic. Returns the
+** bytes left on the stack, which the caller pops after the call.
+*/
+{
+    ExprDesc  Expr;
+    SymEntry* Param = 0;
+    unsigned  Count = 0;
+    unsigned  FrameSize = 0;
+    unsigned  FirstSlot = 0;
+    int       FrameOffs;
+    unsigned  N;
+
+    if (!F_CheckParamList (Func, 1) || (Func->Flags & FD_EMPTY) != 0) {
+        n816_todo ("a call without a prototype");
+        return 0;
+    }
+    if ((Func->Flags & FD_VARIADIC) != 0) {
+        n816_todo ("a call to a variadic function");
+        return 0;
+    }
+
+    /* The frame: every argument's slot */
+    for (N = 0, Param = Func->SymTab->SymHead; N < Func->ParamCount && Param;
+         ++N, Param = Param->NextSym) {
+        FrameSize += N816_ArgSlot (Param->Type);
+    }
+    if (FrameSize > 0) {
+        g_space ((int) FrameSize);
+        StackPtr -= (int) FrameSize;
+    }
+    FrameOffs = StackPtr;
+
+    while (CurTok.Tok != TOK_RPAREN) {
+        unsigned Flags;
+        unsigned Slot;
+
+        ED_Init (&Expr);
+        Expr.Flags |= ED->Flags & E_MASK_KEEP_SUBEXPR;
+
+        if (++Count == 1) {
+            Param = Func->SymTab->SymHead;
+        } else if (Param && Param->NextSym) {
+            Param = Param->NextSym;
+        }
+        if (Count > Func->ParamCount) {
+            Error ("Too many arguments in function call");
+            Param = 0;
+        }
+
+        hie1 (&Expr);
+        if (Param) {
+            TypeConversion (&Expr, Param->Type);
+            Slot = N816_ArgSlot (Param->Type);
+            LoadExpr (CF_NONE, &Expr);
+            /* A char goes in a 2-byte slot, held extended as in A */
+            Flags = CG_TypeOf (Expr.Type);
+            if ((Flags & CF_TYPEMASK) == CF_CHAR) {
+                Flags = (Flags & ~CF_TYPEMASK) | CF_INT;
+            }
+            g_putlocal (Flags | CF_NOKEEP, FrameOffs, 0);
+            if (Count == 1) {
+                FirstSlot = Slot;
+            }
+            FrameOffs += (int) Slot;
+        }
+
+        ED_PropagateFrom (ED, &Expr);
+        if (CurTok.Tok != TOK_COMMA) {
+            break;
+        }
+        NextToken ();
+        if (CurTok.Tok == TOK_RPAREN) {
+            Error ("Argument expected after comma");
+            break;
+        }
+        DoDeferred (SQP_KEEP_NONE, &Expr);
+    }
+    DoDeferred (SQP_KEEP_NONE, &Expr);
+
+    if (Count < Func->ParamCount) {
+        Error ("Too few arguments in function call");
+    }
+
+    /* The first argument into A (and X) */
+    if (N816_FirstInRegister (Func) && Count > 0) {
+        n816_pullfirst (FirstSlot);
+        FrameSize -= FirstSlot;
+    }
+
+    /* The rest stay on the stack (still counted in StackPtr): g_call pops
+    ** them after the call and counts them back.
+    */
+    return FrameSize;
+}
+
+
+
 static void FunctionCall (ExprDesc* Expr)
 /* Perform a function call. */
 {
@@ -1046,7 +1153,16 @@ static void FunctionCall (ExprDesc* Expr)
     }
 
     /* Parse the argument list and pass them to the called function */
-    ArgSize = FunctionArgList (Func, IsFastcall, Expr);
+    if (Native816) {
+        if (IsFuncPtr) {
+            n816_todo ("a call through a pointer");
+        } else if (Expr->Sym && Expr->Sym->V.F.WrappedCall) {
+            n816_todo ("a wrapped call");
+        }
+        ArgSize = FunctionArgList816 (Func, Expr);
+    } else {
+        ArgSize = FunctionArgList (Func, IsFastcall, Expr);
+    }
 
     if (ArgSize > 0xFF && (Func->Flags & FD_VARIADIC) != 0) {
         Error ("Total size of all arguments passed to a variadic function cannot exceed 255 bytes");

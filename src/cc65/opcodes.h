@@ -83,6 +83,7 @@ typedef enum {
     OP65_JMP,
     OP65_JNE,
     OP65_JPL,
+    OP65_JSL,               /* 65816 native (oocc) */
     OP65_JSR,
     OP65_JVC,
     OP65_JVS,
@@ -92,22 +93,31 @@ typedef enum {
     OP65_LSR,
     OP65_NOP,
     OP65_ORA,
+    OP65_PEA,               /* 65816 native (oocc) */
     OP65_PHA,
+    OP65_PHB,               /* 65816 native (oocc) */
+    OP65_PHD,               /* 65816 native (oocc) */
+    OP65_PHK,               /* 65816 native (oocc) */
     OP65_PHP,
     OP65_PHX,
     OP65_PHY,
     OP65_PLA,
+    OP65_PLB,               /* 65816 native (oocc) */
+    OP65_PLD,               /* 65816 native (oocc) */
     OP65_PLP,
     OP65_PLX,
     OP65_PLY,
+    OP65_REP,               /* 65816 native (oocc) */
     OP65_ROL,
     OP65_ROR,
     OP65_RTI,
+    OP65_RTL,               /* 65816 native (oocc) */
     OP65_RTS,
     OP65_SBC,
     OP65_SEC,
     OP65_SED,
     OP65_SEI,
+    OP65_SEP,               /* 65816 native (oocc) */
     OP65_STA,
     OP65_STP,                   /* 65c02, 65816 stop */
     OP65_STX,
@@ -115,12 +125,20 @@ typedef enum {
     OP65_STZ,
     OP65_TAX,
     OP65_TAY,
+    OP65_TCD,               /* 65816 native (oocc) */
+    OP65_TCS,               /* 65816 native (oocc) */
+    OP65_TDC,               /* 65816 native (oocc) */
     OP65_TRB,
     OP65_TSB,
+    OP65_TSC,               /* 65816 native (oocc) */
     OP65_TSX,
     OP65_TXA,
     OP65_TXS,
+    OP65_TXY,               /* 65816 native (oocc) */
     OP65_TYA,
+    OP65_TYX,               /* 65816 native (oocc) */
+    OP65_XBA,               /* 65816 native (oocc) */
+    OP65_XCE,               /* 65816 native (oocc) */
 
     /* Number of opcodes available */
     OP65_COUNT,
@@ -143,7 +161,14 @@ typedef enum {
     AM65_ZPX_IND,               /* (zeropage,x) */
     AM65_ZP_INDY,               /* (zeropage),y */
     AM65_ZP_IND,                /* (zeropage) */
-    AM65_BRA                    /* branch */
+    AM65_BRA,                   /* branch */
+    /* 65816 native (oocc) */
+    AM65_SR,                    /* offset,s */
+    AM65_SR_INDY,               /* (offset,s),y */
+    AM65_ZP_INDL,               /* [direct] */
+    AM65_ZP_INDLY,              /* [direct],y */
+    AM65_ABSL,                  /* f:long */
+    AM65_ABSLX                  /* f:long,x */
 } am_t;
 
 /* Branch conditions */
@@ -210,6 +235,11 @@ const OPCDesc* FindOP65 (const char* OPC);
 
 unsigned GetInsnSize (opc_t OPC, am_t AM);
 /* Return the size of the given instruction */
+
+int IsNative816Opcode (opc_t OPC);
+/* True for the instructions oocc added for the native 65816 back end, which
+** only native code (--native816) may use.
+*/
 
 static inline const OPCDesc* GetOPCDesc (opc_t OPC)
 /* Get an opcode description */

@@ -11,3 +11,4 @@
 /util/gamate/*.exe
 
 .sdlc-state.json
+.review-state.json

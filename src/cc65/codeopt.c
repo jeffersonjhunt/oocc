@@ -1045,8 +1045,10 @@ void RunOpt (CodeSeg* S)
 {
     const char* StatFileName;
 
-    /* If we shouldn't run the optimizer, bail out */
-    if (!S->Optimize) {
+    /* If we shouldn't run the optimizer, bail out. The optimizer is the
+    ** 6502's: the native 65816 back end has none yet (oocc).
+    */
+    if (!S->Optimize || Native816) {
         return;
     }
 

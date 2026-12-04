@@ -1,0 +1,13 @@
+; oocc: the native 65816 calling convention's direct page (spec/abi-65816.md, section 5), for assembly that
+; calls C or is called by it. Every name is an offset from D: reach them through the direct page only.
+
+r0      = $00           ; scratch, 32 bits: may change across a call
+r1      = $04           ; scratch
+r2      = $08           ; scratch
+r3      = $0C           ; scratch
+r4      = $10           ; callee-saved: kept by any code that changes it
+r5      = $14           ; callee-saved
+r6      = $18           ; callee-saved
+r7      = $1C           ; callee-saved
+; $20-$3F: reserved for later versions of the convention; nothing may use them.
+N816_DPSIZE = $40       ; the bytes a context's direct page gives the compiler

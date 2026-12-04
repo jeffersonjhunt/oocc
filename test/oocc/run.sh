@@ -1,0 +1,76 @@
+#!/bin/sh
+# oocc's native 65816 tests: each test/oocc/c/*.c is compiled with cc65 --native816, assembled, linked with
+# test/oocc/run816's crt0, and run in run816; its exit code must be the one its "expect: N" comment gives.
+# run816 turns a crash into 255 and a hang into 254; a function that leaves the stack unbalanced does one or the
+# other, since its RTL returns somewhere else.
+# test/oocc/abi/calls.s, the convention's call sequences by hand, must exit 42 too.
+# Then the checks are shown to fail: ret42.c held to 43 must be reported as a failure, and ret42.c with a push
+# added after it loads its result (an unbalanced stack) must not pass.
+#
+# Usage: test/oocc/run.sh RUN816 BINDIR
+set -e
+[ $# -eq 2 ] || { echo "usage: $0 RUN816 BINDIR" >&2; exit 2; }
+RUN816=$1
+BIN=$2
+H=$(cd "$(dirname "$0")" && pwd)
+W=$(mktemp -d "${TMPDIR:-/tmp}/oocc-native.XXXXXX")
+"$BIN/ca65" -o "$W/crt0.o" "$H/run816/crt0.s"
+
+# one FILE EXPECT: 0 if FILE built and exited EXPECT
+one() {
+    n=$(basename "$1" .c)
+    "$BIN/cc65" --native816 -W -unused-param -o "$W/$n.s" "$1" &&
+    "$BIN/ca65" -o "$W/$n.o" "$W/$n.s" &&
+    "$BIN/ld65" -C "$H/run816/native.cfg" -o "$W/$n.bin" "$W/crt0.o" "$W/$n.o" || return 1
+    set +e
+    "$RUN816" -x 10000000 "$W/$n.bin" >"$W/$n.out" 2>&1
+    rc=$?
+    set -e
+    [ "$rc" -eq "$2" ] || { echo "$n: exit $rc, expected $2 $(cat "$W/$n.out")"; return 1; }
+}
+
+pass=0
+fail=0
+"$BIN/ca65" -o "$W/calls.o" "$H/abi/calls.s"
+"$BIN/ld65" -C "$H/abi/calls.cfg" -o "$W/calls.bin" "$W/calls.o"
+set +e
+"$RUN816" -x 10000000 "$W/calls.bin" >/dev/null 2>&1
+rc=$?
+set -e
+if [ "$rc" -eq 42 ]; then pass=$((pass + 1)); else echo "abi/calls.s: exit $rc, expected 42"; fail=$((fail + 1)); fi
+for t in "$H"/c/*.c; do
+    expect=$(sed -n 's/.*expect: \([0-9][0-9]*\).*/\1/p' "$t" | head -1)
+    if [ -z "$expect" ]; then
+        echo "$(basename "$t"): no 'expect: N' comment"
+        fail=$((fail + 1))
+    elif one "$t" "$expect"; then
+        pass=$((pass + 1))
+    else
+        fail=$((fail + 1))
+    fi
+done
+if [ $((pass + fail)) -eq 0 ]; then
+    echo "FAIL: no native tests found in $H/c"
+    rm -rf "$W"
+    exit 1
+fi
+if one "$H/c/ret42.c" 43 >/dev/null; then
+    echo "FAIL: ret42.c held to 43 passed: the check can't fail"
+    fail=$((fail + 1))
+fi
+# An unbalanced stack: one PHA more after main loads its result
+awk '{ print } /^\tlda / { print "\tpha" }' "$W/ret42.s" > "$W/unbal.s"
+grep -q '^.pha' "$W/unbal.s" || { echo "FAIL: no PHA went into the unbalanced main"; fail=$((fail + 1)); }
+"$BIN/ca65" -o "$W/unbal.o" "$W/unbal.s"
+"$BIN/ld65" -C "$H/run816/native.cfg" -o "$W/unbal.bin" "$W/crt0.o" "$W/unbal.o"
+set +e
+"$RUN816" -x 10000000 "$W/unbal.bin" >/dev/null 2>&1
+rc=$?
+set -e
+if [ "$rc" -eq 42 ]; then
+    echo "FAIL: an unbalanced main exited 42: an unbalanced stack isn't caught"
+    fail=$((fail + 1))
+fi
+rm -rf "$W"
+echo "native 65816 tests: $pass passed, $fail failed"
+[ "$fail" -eq 0 ]

@@ -320,6 +320,13 @@ const OPCDesc OPCTable[OP65_COUNT] = {
         PSTATE_N,                               /* use */
         REG_NONE                                /* chg */
     },
+    {   OP65_JSL,                               /* opcode */
+        "jsl",                                  /* mnemonic */
+        4,                                      /* size */
+        OF_CALL | OF_READ,                      /* flags */
+        REG_NONE,                               /* use */
+        REG_NONE                                /* chg */
+    },
     {   OP65_JSR,                               /* opcode */
         "jsr",                                  /* mnemonic */
         3,                                      /* size */
@@ -383,11 +390,39 @@ const OPCDesc OPCTable[OP65_COUNT] = {
         REG_A,                                  /* use */
         REG_A | PSTATE_ZN                       /* chg */
     },
+    {   OP65_PEA,                               /* opcode */
+        "pea",                                  /* mnemonic */
+        3,                                      /* size */
+        OF_NONE,                                /* flags */
+        REG_NONE,                               /* use */
+        REG_NONE                                /* chg */
+    },
     {   OP65_PHA,                               /* opcode */
         "pha",                                  /* mnemonic */
         1,                                      /* size */
         OF_NONE,                                /* flags */
         REG_A,                                  /* use */
+        REG_NONE                                /* chg */
+    },
+    {   OP65_PHB,                               /* opcode */
+        "phb",                                  /* mnemonic */
+        1,                                      /* size */
+        OF_NONE,                                /* flags */
+        REG_NONE,                               /* use */
+        REG_NONE                                /* chg */
+    },
+    {   OP65_PHD,                               /* opcode */
+        "phd",                                  /* mnemonic */
+        1,                                      /* size */
+        OF_NONE,                                /* flags */
+        REG_NONE,                               /* use */
+        REG_NONE                                /* chg */
+    },
+    {   OP65_PHK,                               /* opcode */
+        "phk",                                  /* mnemonic */
+        1,                                      /* size */
+        OF_NONE,                                /* flags */
+        REG_NONE,                               /* use */
         REG_NONE                                /* chg */
     },
     {   OP65_PHP,                               /* opcode */
@@ -418,6 +453,20 @@ const OPCDesc OPCTable[OP65_COUNT] = {
         REG_NONE,                               /* use */
         REG_A | PSTATE_ZN                       /* chg */
     },
+    {   OP65_PLB,                               /* opcode */
+        "plb",                                  /* mnemonic */
+        1,                                      /* size */
+        OF_NONE,                                /* flags */
+        REG_NONE,                               /* use */
+        PSTATE_ZN                               /* chg */
+    },
+    {   OP65_PLD,                               /* opcode */
+        "pld",                                  /* mnemonic */
+        1,                                      /* size */
+        OF_NONE,                                /* flags */
+        REG_NONE,                               /* use */
+        PSTATE_ZN                               /* chg */
+    },
     {   OP65_PLP,                               /* opcode */
         "plp",                                  /* mnemonic */
         1,                                      /* size */
@@ -438,6 +487,13 @@ const OPCDesc OPCTable[OP65_COUNT] = {
         OF_SETF,                                /* flags */
         REG_NONE,                               /* use */
         REG_Y | PSTATE_ZN                       /* chg */
+    },
+    {   OP65_REP,                               /* opcode */
+        "rep",                                  /* mnemonic */
+        2,                                      /* size */
+        OF_NONE,                                /* flags */
+        REG_NONE,                               /* use */
+        PSTATE_ALL                              /* chg */
     },
     {   OP65_ROL,                               /* opcode */
         "rol",                                  /* mnemonic */
@@ -462,6 +518,13 @@ const OPCDesc OPCTable[OP65_COUNT] = {
         OF_RET,                                 /* flags */
         REG_AXY,                                /* use */
         PSTATE_ALL                              /* chg */
+    },
+    {   OP65_RTL,                               /* opcode */
+        "rtl",                                  /* mnemonic */
+        1,                                      /* size */
+        OF_RET,                                 /* flags */
+        REG_NONE,                               /* use */
+        REG_NONE                                /* chg */
     },
     {   OP65_RTS,                               /* opcode */
         "rts",                                  /* mnemonic */
@@ -497,6 +560,13 @@ const OPCDesc OPCTable[OP65_COUNT] = {
         OF_NONE,                                /* flags */
         REG_NONE,                               /* use */
         PSTATE_I                                /* chg */
+    },
+    {   OP65_SEP,                               /* opcode */
+        "sep",                                  /* mnemonic */
+        2,                                      /* size */
+        OF_NONE,                                /* flags */
+        REG_NONE,                               /* use */
+        PSTATE_ALL                              /* chg */
     },
     {   OP65_STA,                               /* opcode */
         "sta",                                  /* mnemonic */
@@ -547,6 +617,27 @@ const OPCDesc OPCTable[OP65_COUNT] = {
         REG_A,                                  /* use */
         REG_Y | PSTATE_ZN                       /* chg */
     },
+    {   OP65_TCD,                               /* opcode */
+        "tcd",                                  /* mnemonic */
+        1,                                      /* size */
+        OF_XFR,                                 /* flags */
+        REG_A,                                  /* use */
+        PSTATE_ZN                               /* chg */
+    },
+    {   OP65_TCS,                               /* opcode */
+        "tcs",                                  /* mnemonic */
+        1,                                      /* size */
+        OF_XFR,                                 /* flags */
+        REG_A,                                  /* use */
+        REG_NONE                                /* chg */
+    },
+    {   OP65_TDC,                               /* opcode */
+        "tdc",                                  /* mnemonic */
+        1,                                      /* size */
+        OF_XFR | OF_SETF,                       /* flags */
+        REG_NONE,                               /* use */
+        REG_A | PSTATE_ZN                       /* chg */
+    },
     {   OP65_TRB,                               /* opcode */
         "trb",                                  /* mnemonic */
         0,                                      /* size */
@@ -560,6 +651,13 @@ const OPCDesc OPCTable[OP65_COUNT] = {
         OF_RMW,                                 /* flags */
         REG_A,                                  /* use */
         PSTATE_Z                                /* chg */
+    },
+    {   OP65_TSC,                               /* opcode */
+        "tsc",                                  /* mnemonic */
+        1,                                      /* size */
+        OF_XFR | OF_SETF,                       /* flags */
+        REG_NONE,                               /* use */
+        REG_A | PSTATE_ZN                       /* chg */
     },
     {   OP65_TSX,                               /* opcode */
         "tsx",                                  /* mnemonic */
@@ -582,12 +680,40 @@ const OPCDesc OPCTable[OP65_COUNT] = {
         REG_X,                                  /* use */
         REG_NONE                                /* chg */
     },
+    {   OP65_TXY,                               /* opcode */
+        "txy",                                  /* mnemonic */
+        1,                                      /* size */
+        OF_XFR | OF_SETF,                       /* flags */
+        REG_X,                                  /* use */
+        REG_Y | PSTATE_ZN                       /* chg */
+    },
     {   OP65_TYA,                               /* opcode */
         "tya",                                  /* mnemonic */
         1,                                      /* size */
         OF_XFR | OF_SETF,                       /* flags */
         REG_Y,                                  /* use */
         REG_A | PSTATE_ZN                       /* chg */
+    },
+    {   OP65_TYX,                               /* opcode */
+        "tyx",                                  /* mnemonic */
+        1,                                      /* size */
+        OF_XFR | OF_SETF,                       /* flags */
+        REG_Y,                                  /* use */
+        REG_X | PSTATE_ZN                       /* chg */
+    },
+    {   OP65_XBA,                               /* opcode */
+        "xba",                                  /* mnemonic */
+        1,                                      /* size */
+        OF_SETF,                                /* flags */
+        REG_A,                                  /* use */
+        REG_A | PSTATE_ZN                       /* chg */
+    },
+    {   OP65_XCE,                               /* opcode */
+        "xce",                                  /* mnemonic */
+        1,                                      /* size */
+        OF_NONE,                                /* flags */
+        REG_NONE,                               /* use */
+        PSTATE_C                                /* chg */
     },
 /* END SORTED_OPCODES.SH */
 };
@@ -637,6 +763,25 @@ const OPCDesc* FindOP65 (const char* M)
 
 
 
+int IsNative816Opcode (opc_t OPC)
+/* True for the instructions oocc added for the native 65816 back end, which
+** only native code (--native816) may use.
+*/
+{
+    switch (OPC) {
+        case OP65_JSL: case OP65_PEA: case OP65_PHB: case OP65_PHD:
+        case OP65_PHK: case OP65_PLB: case OP65_PLD: case OP65_REP:
+        case OP65_RTL: case OP65_SEP: case OP65_TCD: case OP65_TCS:
+        case OP65_TDC: case OP65_TSC: case OP65_TXY: case OP65_TYX:
+        case OP65_XBA: case OP65_XCE:
+            return 1;
+        default:
+            return 0;
+    }
+}
+
+
+
 unsigned GetInsnSize (opc_t OPC, am_t AM)
 /* Return the size of the given instruction */
 {
@@ -660,6 +805,12 @@ unsigned GetInsnSize (opc_t OPC, am_t AM)
         case AM65_ZPX_IND: return 2;
         case AM65_ZP_INDY: return 2;
         case AM65_ZP_IND:  return 2;
+        case AM65_SR:      return 2;
+        case AM65_SR_INDY: return 2;
+        case AM65_ZP_INDL: return 2;
+        case AM65_ZP_INDLY:return 2;
+        case AM65_ABSL:    return 4;
+        case AM65_ABSLX:   return 4;
         default:
             Internal ("Invalid addressing mode");
             return 0;
@@ -681,6 +832,9 @@ unsigned char GetAMUseInfo (am_t AM)
         case AM65_ABSY:    return REG_Y;
         case AM65_ZPX_IND: return REG_X;
         case AM65_ZP_INDY: return REG_Y;
+        case AM65_SR_INDY: return REG_Y;
+        case AM65_ZP_INDLY:return REG_Y;
+        case AM65_ABSLX:   return REG_X;
         default:           return REG_NONE;
     }
 }

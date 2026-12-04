@@ -310,8 +310,11 @@ static CodeEntry* ParseInsn (CodeSeg* S, LineInfo* LI, const char* L)
     /* Try to find the opcode description for the mnemonic */
     OPC = FindOP65 (Mnemo);
 
-    /* If we didn't find the opcode, print an error and bail out */
-    if (OPC == 0) {
+    /* If we didn't find the opcode, print an error and bail out. The 65816's
+    ** own instructions are only for native code (oocc), so upstream's CPUs
+    ** keep rejecting them, as they did.
+    */
+    if (OPC == 0 || (IsNative816Opcode (OPC->OPC) && !Native816)) {
         Error ("ASM code error: %s is not a valid mnemonic", Mnemo);
         return 0;
     }
@@ -346,7 +349,25 @@ static CodeEntry* ParseInsn (CodeSeg* S, LineInfo* LI, const char* L)
             }
 
             /* Check the different indirect modes */
-            if (*L == ',') {
+            if (Native816 && *L == ',' && toupper (SkipSpace (L+1)[0]) == 'S') {
+                /* 65816: (offset,s),y */
+                L = SkipSpace (SkipSpace (L+1) + 1);
+                if (*L != ')') {
+                    Error ("ASM code error: ')' expected");
+                    return 0;
+                }
+                L = SkipSpace (L+1);
+                if (*L != ',' || toupper (*(L = SkipSpace (L+1))) != 'Y') {
+                    Error ("ASM code error: ',y' expected");
+                    return 0;
+                }
+                L = SkipSpace (L+1);
+                if (*L != '\0') {
+                    Error ("ASM code error: syntax error");
+                    return 0;
+                }
+                AM = AM65_SR_INDY;
+            } else if (*L == ',') {
                 /* Expect zp x indirect */
                 L = SkipSpace (L+1);
                 if (toupper (*L) != 'X') {
@@ -388,6 +409,28 @@ static CodeEntry* ParseInsn (CodeSeg* S, LineInfo* LI, const char* L)
             }
             break;
 
+        case '[':
+            /* 65816: [direct] or [direct],y, in native code only */
+            if (!Native816) {
+                goto Absolute;
+            }
+            L = ReadToken (L+1, "]", Arg, sizeof (Arg));
+            if (*L != ']') {
+                Error ("ASM code error: ']' expected");
+                return 0;
+            }
+            L = SkipSpace (L+1);
+            if (*L == '\0') {
+                AM = AM65_ZP_INDL;
+            } else if (*L == ',' && toupper (*(L = SkipSpace (L+1))) == 'Y' &&
+                       *SkipSpace (L+1) == '\0') {
+                AM = AM65_ZP_INDLY;
+            } else {
+                Error ("ASM code error: syntax error");
+                return 0;
+            }
+            break;
+
         case 'a':
         case 'A':
             /* Accumulator? */
@@ -398,9 +441,24 @@ static CodeEntry* ParseInsn (CodeSeg* S, LineInfo* LI, const char* L)
             /* FALLTHROUGH */
 
         default:
+Absolute:
             /* Absolute, maybe indexed */
             L = ReadToken (L, ",", Arg, sizeof (Arg));
-            if (*L == '\0') {
+            if (Native816 && (Arg[0] == 'f' || Arg[0] == 'F') && Arg[1] == ':') {
+                /* 65816: f:long or f:long,x. The argument is kept without
+                ** its prefix, which the output puts back.
+                */
+                memmove (Arg, Arg+2, strlen (Arg+2) + 1);
+                if (*L == '\0') {
+                    AM = AM65_ABSL;
+                } else if (*L == ',' && toupper (*(L = SkipSpace (L+1))) == 'X' &&
+                           *SkipSpace (L+1) == '\0') {
+                    AM = AM65_ABSLX;
+                } else {
+                    Error ("ASM code error: syntax error");
+                    return 0;
+                }
+            } else if (*L == '\0') {
                 /* Absolute, zeropage or branch */
                 if ((OPC->Info & OF_BRA) != 0) {
                     /* Branch */
@@ -425,7 +483,10 @@ static CodeEntry* ParseInsn (CodeSeg* S, LineInfo* LI, const char* L)
                 } else {
                     Reg = toupper (*L);
                     L = SkipSpace (L+1);
-                    if (Reg == 'X') {
+                    if (Reg == 'S' && Native816) {
+                        /* 65816: offset,s */
+                        AM = AM65_SR;
+                    } else if (Reg == 'X') {
                         if (IsZPArg (Arg)) {
                             AM = AM65_ZPX;
                         } else {

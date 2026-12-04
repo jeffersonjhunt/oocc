@@ -1384,8 +1384,10 @@ int FindStdFunc (const char* Name)
 ** called in a special way. If so, return the index, otherwise return -1.
 */
 {
-    /* Look into the table for known names */
-    struct StdFuncDesc* D =
+    /* Look into the table for known names. The inline code is 6502 code, so
+    ** the native 65816 back end calls the functions instead (oocc).
+    */
+    struct StdFuncDesc* D = Native816? 0 :
         bsearch (Name, StdFuncs, FUNC_COUNT, sizeof (StdFuncs[0]), CmpFunc);
 
     /* Return the function index or -1 */
