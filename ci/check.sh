@@ -1,0 +1,52 @@
+#!/bin/sh
+# oocc's CI: the committed HEAD, exported to local disk and checked as upstream's Linux CI checks it, plus oocc's
+# own checks. Exit 0 only if every step passed.
+#
+# Usage: ci/check.sh [-j N] [--keep]
+#   -j N    parallel jobs (default: the CPU count)
+#   --keep  keep the export afterwards (default: removed on success)
+#
+# It checks what is committed, not the working tree. It exports to local disk because some host mounts lie: on a
+# Docker Desktop `fakeowner` mount, `test -x` is true for every file, and upstream's noexec style check then fails
+# on every source file.
+#
+# Steps are upstream's .github/workflows/build-on-pull-request.yml in its order, without `doc` (it needs linuxdoc
+# tools) and the mingw cross-build. Then oocc's: the altered-version banner (ci/check-banner.sh).
+
+set -e
+J=$(nproc 2>/dev/null || echo 2)
+KEEP=0
+while [ $# -gt 0 ]; do
+    case $1 in
+        -j) J=$2; shift 2 ;;
+        --keep) KEEP=1; shift ;;
+        *) echo "usage: $0 [-j N] [--keep]" >&2; exit 2 ;;
+    esac
+done
+
+ROOT=$(git -C "$(dirname "$0")" rev-parse --show-toplevel)
+# OOCC_SHA: the commit as ci/remote.sh names it (its remote copy is a new one-commit repository).
+SHA=${OOCC_SHA:-$(git -C "$ROOT" rev-parse --short HEAD)}
+DIR=$(mktemp -d "${TMPDIR:-/tmp}/oocc-ci-$SHA.XXXXXX")
+git -C "$ROOT" archive HEAD | tar -x -C "$DIR"
+cd "$DIR"
+
+echo "oocc ci: $SHA on $(uname -m) ($(hostname)), $(cc --version | head -1), -j$J, in $DIR"
+step() { echo "=== $* ($(date +%T))"; "$@"; }
+# An export has no .git: give the build the commit, so the banners name it.
+B="BUILD_ID=Git $SHA"
+
+step make -j"$J" checkstyle
+step make -j"$J" sorted
+step make -j"$J" bin USER_CFLAGS=-Werror QUIET=1 "$B"
+step make -j"$J" -C src test QUIET=1 "$B"
+step make -j"$J" util QUIET=1
+step make -j"$J" lib QUIET=1
+step make -j"$J" checksp QUIET=1
+step make -j"$J" test QUIET=1
+step make -C samples platforms QUIET=1
+step make -C targettest platforms QUIET=1
+step sh ci/check-banner.sh bin
+
+echo "=== oocc ci PASSED: $SHA on $(uname -m) ($(date +%T))"
+if [ $KEEP -eq 0 ]; then rm -rf "$DIR"; else echo "kept: $DIR"; fi

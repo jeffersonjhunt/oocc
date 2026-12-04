@@ -1,0 +1,18 @@
+#!/bin/sh
+# Run ci/check.sh on another machine over ssh, for the committed HEAD: a second architecture (x86-64 from an arm64
+# primate, or the reverse). The remote needs sh, git, tar, make and a C compiler. It is sent the export, not
+# asked to fetch, so it needs no access to the repository.
+#
+# Usage: ci/remote.sh [USER@]HOST [check.sh's options]
+
+set -e
+[ $# -ge 1 ] || { echo "usage: $0 [USER@]HOST [-j N] [--keep]" >&2; exit 2; }
+HOST=$1; shift
+ROOT=$(git -C "$(dirname "$0")" rev-parse --show-toplevel)
+SHA=$(git -C "$ROOT" rev-parse --short HEAD)
+
+# check.sh exports from a git checkout, so the remote gets a one-commit repository of HEAD's tree.
+REMOTE_DIR=oocc-ci/src-$SHA
+git -C "$ROOT" archive --format=tar HEAD | ssh "$HOST" "rm -rf ~/$REMOTE_DIR && mkdir -p ~/$REMOTE_DIR && tar -x -C ~/$REMOTE_DIR && cd ~/$REMOTE_DIR && git init -q && git add -A && git -c user.name=oocc-ci -c user.email=ci@localhost commit -qm 'oocc ci: $SHA' && echo exported"
+# The remote commit's sha differs from ours: pass ours on, so the banners name the real commit.
+ssh "$HOST" "cd ~/$REMOTE_DIR && OOCC_SHA=$SHA sh ci/check.sh $*"
