@@ -14,5 +14,7 @@ SHA=$(git -C "$ROOT" rev-parse --short HEAD)
 # check.sh exports from a git checkout, so the remote gets a one-commit repository of HEAD's tree.
 REMOTE_DIR=oocc-ci/src-$SHA
 git -C "$ROOT" archive --format=tar HEAD | ssh "$HOST" "rm -rf ~/$REMOTE_DIR && mkdir -p ~/$REMOTE_DIR && tar -x -C ~/$REMOTE_DIR && cd ~/$REMOTE_DIR && git init -q && git add -A && git -c user.name=oocc-ci -c user.email=ci@localhost commit -qm 'oocc ci: $SHA' && echo exported"
-# The remote commit's sha differs from ours: pass ours on, so the banners name the real commit.
-ssh "$HOST" "cd ~/$REMOTE_DIR && OOCC_SHA=$SHA sh ci/check.sh $*"
+# The remote commit's sha differs from ours: pass ours on, so the banners name the real commit. The remote copy
+# has no origin either: pass on where ooe-6502 comes from.
+URL=${OOE6502_URL:-$(git -C "$ROOT" remote get-url origin | sed 's#/oocc\(\.git\)*$#/ooe-6502.git#')}
+ssh "$HOST" "cd ~/$REMOTE_DIR && OOCC_SHA=$SHA OOE6502_URL='$URL' sh ci/check.sh $*"

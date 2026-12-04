@@ -11,7 +11,8 @@
 # on every source file.
 #
 # Steps are upstream's .github/workflows/build-on-pull-request.yml in its order, without `doc` (it needs linuxdoc
-# tools) and the mingw cross-build. Then oocc's: the altered-version banner (ci/check-banner.sh).
+# tools) and the mingw cross-build. Then oocc's: the altered-version banner (ci/check-banner.sh), and the 65816 runner
+# built (ci/run816.sh) and its self-test (ci/check-run816.sh).
 
 set -e
 J=$(nproc 2>/dev/null || echo 2)
@@ -27,6 +28,11 @@ done
 ROOT=$(git -C "$(dirname "$0")" rev-parse --show-toplevel)
 # OOCC_SHA: the commit as ci/remote.sh names it (its remote copy is a new one-commit repository).
 SHA=${OOCC_SHA:-$(git -C "$ROOT" rev-parse --short HEAD)}
+# Where run816.sh clones ooe-6502 from: the export has no origin to derive it from, so derive it here.
+if [ -z "$OOE6502_URL" ]; then
+    OOE6502_URL=$(git -C "$ROOT" remote get-url origin | sed 's#/oocc\(\.git\)*$#/ooe-6502.git#')
+fi
+export OOE6502_URL
 DIR=$(mktemp -d "${TMPDIR:-/tmp}/oocc-ci-$SHA.XXXXXX")
 git -C "$ROOT" archive HEAD | tar -x -C "$DIR"
 cd "$DIR"
@@ -47,6 +53,9 @@ step make -j"$J" test QUIET=1
 step make -C samples platforms QUIET=1
 step make -C targettest platforms QUIET=1
 step sh ci/check-banner.sh bin
+echo "=== the 65816 runner ($(date +%T))"
+RUN816=$(sh ci/run816.sh "$DIR/build-run816")
+step sh ci/check-run816.sh "$RUN816" bin
 
 echo "=== oocc ci PASSED: $SHA on $(uname -m) ($(date +%T))"
 if [ $KEEP -eq 0 ]; then rm -rf "$DIR"; else echo "kept: $DIR"; fi

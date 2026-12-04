@@ -73,6 +73,20 @@ directory.
 jhunt@intel-nuc.tworivers` on x86-64 (~4 min, -j4): every upstream step, then the banner check, with the banners
 naming 1d776f252.
 
+**U4: written, 2026-12-04.** `util/run816/run816.cpp` runs a flat image on a bare 65816 that the runner
+generates itself: no OO-2 kit, no data files. The machine has RAM at $0000-$EFFF and in banks 1-15, an ACIA at
+$F000, and a 256-byte ROM at $FF00. The ROM goes native with 16-bit registers, D = 0, DBR = 0 and S = $EFFF,
+turns the ACIA on, calls the image by JSL at $010000 (`--load`), and runs STP when the image returns. Every
+interrupt, BRK and COP goes to a second STP, which the runner reports as a trap. Output: bytes written to
+$00F000 go to stdout. Exit codes as sim65's: the low byte of A; 254 past `-x` cycles; 255 for a trap or any
+other failure. ooe-6502 is pinned at 76a750d (`util/run816/ooe-6502.pin`, test API 0.10.0) and built once per
+pin by `ci/run816.sh`, from Gitea, only its `emu_test_api` target.
+
+- Self-test (`ci/check-run816.sh`, assembled by this branch's ca65 and ld65): prints its line and exits 42. Its
+  `-D WRONG` build exits 43 and is rejected on every run, so the check is seen to fail each time it runs.
+- Tried once by hand, not kept as tests: a BRK gives 255 (S = $EFF8: 3 bytes from the JSL, 4 from the BRK); a
+  spin with `-x 100000` gives 254; a missing image gives 255.
+
 ## Risks
 
 - The x86-64 run is on intel-nuc (`jhunt@intel-nuc.tworivers`, x86_64, passwordless sudo, Docker 29.10.1, gcc,
