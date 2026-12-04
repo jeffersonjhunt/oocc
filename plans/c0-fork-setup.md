@@ -89,4 +89,7 @@ Open for this plan:
 passwordless sudo there as the  user jhunt, it has docker as well so you can use a container on the intel-nuc as
 well." (Correction: the intake answer "4 = public" described the repo as it already was. Nothing to change.)
 
-Question 8 is open: the owner asked where the banner shows up. See U2's note on embedded strings.
+Question 8 was asked again with the places the string appears (U2): change it in `GetVersionAsString()`, so it
+reaches both the banners and the generated output?
+
+**The owner, verbatim (8):** "as recommended"
