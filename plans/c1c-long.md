@@ -78,4 +78,10 @@ The hand-written tests were also run on the 6502 (sim65) to check their expected
 the native code:
 - `longops` 17-18 read a `char` argument's whole stack slot: the native convention, not C (noted in the test).
 - `charops` 9, `r = (s *= 2)` with `signed char s = 100`: upstream cc65's 6502 code gives 200; C gives the value
-  stored, -56, which the native code gives. An upstream 6502 bug, for the owner.
+  stored, -56, which the native code gives. An upstream 6502 bug.
+
+The owner, on that bug (2026-12-04):
+
+> leave the 6502 bug as upstream has it, just make a note of it in our fork.
+
+Noted in `UPSTREAM-BUGS.md`, at the root, the fork's list of upstream bugs left as they are.
