@@ -85,3 +85,24 @@ The owner, on that bug (2026-12-04):
 > leave the 6502 bug as upstream has it, just make a note of it in our fork.
 
 Noted in `UPSTREAM-BUGS.md`, at the root, the fork's list of upstream bugs left as they are.
+
+## Review round 1 (2026-12-04)
+
+A fresh read-only reviewer, on 274f2e056. It built its programs both natively and with upstream's 6502 back end
+(sim65) and compared: the carry, compares, shifts, mixed types, the helpers, bit-fields, `+=` and `++` all matched.
+The owner asked first whether anyone upstream reports or defends the bugs: no one defends either; F1 is a gap
+left by upstream's fix for cc65 #3010 (in oocc), and neither is reported upstream. The owner's dispositions: "as
+recommended".
+
+| # | Kind | Finding | Disposition |
+|---|---|---|---|
+| F1 | major · real | a `long` constant plus a `char` local or static (constant first) was added in 16 bits; upstream's 6502 does the same | fixed natively: `parseadd`'s shortcut is skipped natively when the constant is `long`; the 6502 side in `UPSTREAM-BUGS.md`; `longops.c` 23-26 |
+| F2 | minor · real | Log2 widened to 31 reached the 16-bit multiply and divide: `int /= 0x20000L` no longer assembled | fixed: Log2 takes the operation's width; `muldiv.c` builds the case |
+| F3 | nit | the long branches of `addlocal`/`addstatic` and `LongAddVar` were unreachable; `LongArith`'s `Carry` unused | fixed: removed; the branches stop with "can't compile yet" |
+| F4 | nit | a signed `long` / 2^k and any `long` % 2^k go through the helper | accepted: for an optimisation unit |
+
+Each fix undone fails its test: F1 `longops` 23, F2 `muldiv` (the range error).
+
+**Open, found while fixing F2:** `int i; i /= 0x20000L` is handed to the code generator as an `int` division by a
+constant that doesn't fit an `int`. C gives 0; the 6502 and the native code don't (`UPSTREAM-BUGS.md`). A
+question for the owner.

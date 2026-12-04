@@ -3158,10 +3158,16 @@ static void parseadd (ExprDesc* Expr, int DoArrayRef)
             }
 
             if (!AddDone) {
+                /* oocc: natively, not when the constant is a long: the
+                ** char is added in 16 bits, so the carry and the sign
+                ** wouldn't reach the high word. Upstream's 6502 code has the
+                ** same gap, left as it is (UPSTREAM-BUGS.md).
+                */
                 if (ED_IsLocQuasiConst (&Expr2)  &&
                     !IsTypeBitField (Expr2.Type) &&
                     rscale == 1                  &&
-                    IsRankChar (Expr2.Type)) {
+                    IsRankChar (Expr2.Type)      &&
+                    !(Native816 && SizeOf (Expr->Type) > SIZEOF_INT)) {
                     /* Change the order back */
                     RemoveCode (&Mark);
                     /* Load lhs */

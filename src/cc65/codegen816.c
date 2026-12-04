@@ -463,7 +463,7 @@ static int IsL (unsigned Flags)
 typedef enum { REL_EQ, REL_NE, REL_LT, REL_LE, REL_GT, REL_GE } rel_t;
 
 /* The 32-bit operations, at the end */
-static void LongArith (unsigned Flags, unsigned long Val, const char* Lo, const char* Hi, int Carry);
+static void LongArith (unsigned Flags, unsigned long Val, const char* First, const char* Insn);
 static void LongShift (unsigned Flags, unsigned long Val, int Left);
 static void LongHelper (unsigned Flags, unsigned long Val, const char* Name);
 static void LongNeg (void);
@@ -471,7 +471,6 @@ static void LongCom (void);
 static void LongBneg (void);
 static void LongCompare (unsigned Flags, unsigned long Val, rel_t Rel);
 static void LongIncDec (unsigned long Val, int Dec);
-static void LongAddVar (const char* Lo, const char* Hi);
 static void LongOpEq (unsigned Flags, unsigned long Val, int Sub);
 static void Bool (unsigned LTrue);
 
@@ -541,7 +540,7 @@ void n816_add (unsigned Flags, unsigned long Val)
 /* Primary = TOS + Primary, or Primary + Val for a constant */
 {
     if (IsL (Flags)) {
-        LongArith (Flags, Val, "clc", "adc", 1);
+        LongArith (Flags, Val, "clc", "adc");
     } else {
         const char* Op = Operands (Flags, Val);
         AddCodeLine ("clc");
@@ -555,7 +554,7 @@ void n816_sub (unsigned Flags, unsigned long Val)
 /* Primary = TOS - Primary, or Primary - Val for a constant */
 {
     if (IsL (Flags)) {
-        LongArith (Flags, Val, "sec", "sbc", 1);
+        LongArith (Flags, Val, "sec", "sbc");
     } else {
         const char* Op = Operands (Flags, Val);
         AddCodeLine ("sec");
@@ -569,7 +568,7 @@ static void Logic (unsigned Flags, unsigned long Val, const char* Insn)
 /* Primary = TOS op Primary, or Primary op Val: and, or, eor */
 {
     if (IsL (Flags)) {
-        LongArith (Flags, Val, 0, Insn, 0);
+        LongArith (Flags, Val, 0, Insn);
     } else {
         const char* Op = Operands (Flags, Val);
         AddCodeLine ("%s %s", Insn, Op);
@@ -582,11 +581,12 @@ void n816_xor (unsigned Flags, unsigned long Val) { Logic (Flags, Val, "eor"); }
 
 
 
-static int Log2 (unsigned long Val)
-/* k if Val is 2^k (0 < k < 32), else -1 */
+static int Log2 (unsigned long Val, unsigned Flags)
+/* k if Val is 2^k, 0 < k < the operation's width (16 or 32), else -1 */
 {
     int K;
-    for (K = 1; K < 32; ++K) {
+    int Bits = IsL (Flags)? 32 : 16;
+    for (K = 1; K < Bits; ++K) {
         if (Val == (1UL << K)) {
             return K;
         }
@@ -665,7 +665,7 @@ static void Helper (unsigned Flags, unsigned long Val, const char* Name)
 void n816_mul (unsigned Flags, unsigned long Val)
 /* Primary = TOS * Primary, or Primary * Val */
 {
-    int K = Log2 (Val);
+    int K = Log2 (Val, Flags);
     if (IsL (Flags)) {
         if ((Flags & CF_CONST) && K > 0) {
             LongShift (Flags, (unsigned long) K, 1);
@@ -687,7 +687,7 @@ void n816_mul (unsigned Flags, unsigned long Val)
 void n816_div (unsigned Flags, unsigned long Val)
 /* Primary = TOS / Primary, or Primary / Val; C's division, toward zero */
 {
-    int K = Log2 (Val);
+    int K = Log2 (Val, Flags);
     if (IsL (Flags)) {
         if ((Flags & CF_CONST) && K > 0 && (Flags & CF_UNSIGNED)) {
             LongShift (Flags, (unsigned long) K, 0);
@@ -1174,10 +1174,8 @@ void n816_addlocal (unsigned Flags, int Offs)
 /* Primary += a local's value */
 {
     if (IsL (Flags)) {
-        char Lo[16], Hi[16];
-        sprintf (Lo, "%u,s", SROffs (Offs, 0));
-        sprintf (Hi, "%u,s", SROffs (Offs, 2));
-        LongAddVar (Lo, Hi);
+        /* expr.c adds only a char variable this way */
+        n816_todo ("a long variable added in place");
         return;
     }
     if ((Flags & CF_TYPEMASK) == CF_CHAR) {
@@ -1197,10 +1195,8 @@ void n816_addstatic (unsigned Flags, uintptr_t Label, long Offs)
 /* Primary += a global's or static's value */
 {
     if (IsL (Flags)) {
-        char Lo[300], Hi[300];
-        strcpy (Lo, AbsName (Flags, Label, Offs));
-        sprintf (Hi, "%s+2", Lo);
-        LongAddVar (Lo, Hi);
+        /* expr.c adds only a char variable this way */
+        n816_todo ("a long variable added in place");
         return;
     }
     if ((Flags & CF_TYPEMASK) == CF_CHAR) {
@@ -1470,7 +1466,7 @@ static void LongPair (const char* First, const char* Insn, const char* Lo, const
 
 
 static void LongArith (unsigned Flags, unsigned long Val, const char* First,
-                       const char* Insn, int Carry attribute ((unused)))
+                       const char* Insn)
 /* Primary = TOS op Primary, or Primary op Val: adc, sbc, and, ora, eor */
 {
     char Hi[16];
@@ -1699,13 +1695,6 @@ static void LongIncDec (unsigned long Val, int Dec)
     LongPair (Dec? "sec" : "clc", Dec? "sbc" : "adc", Lo, Hi);
 }
 
-
-
-static void LongAddVar (const char* Lo, const char* Hi)
-/* A/X += the long at Lo and Hi (operands) */
-{
-    LongPair ("clc", "adc", Lo, Hi);
-}
 
 
 

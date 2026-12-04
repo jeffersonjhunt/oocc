@@ -6,6 +6,8 @@
 long gl = 0x0000FFFFL;
 unsigned long gu = 0xFFFFFFFFUL;
 int gi = -2;
+signed char gsc = -1;
+unsigned char guc = 1;
 unsigned gui = 0xFFFE;
 
 long twice(long a, long b) { return a + b; }
@@ -58,5 +60,10 @@ int main(void)
     if (gui + big != 0x0001FFFEL) return 21;
     arr[0] = 10; arr[1] = 20; arr[2] = 30;
     if (*(k + getarr ()) != 30) return 22;                  /* the long on the stack, made int */
+    /* Review F1: a long constant plus a char variable: the carry and the sign reach the high word */
+    if (-1L + uc != 199L) return 23;
+    if (0x1FFFFL + guc != 0x20000L) return 24;
+    if (0x10000L + sc != 0xFFFFL) return 25;
+    if (0x10000L + gsc != 0xFFFFL) return 26;
     return 42;
 }

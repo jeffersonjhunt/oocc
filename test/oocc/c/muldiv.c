@@ -21,5 +21,8 @@ int main(void)
     if (z * a != 0 || a * m1 != -1000) return 14;
     if (b % 4 != -3) return 15;
     if (ua % 16u != 0) return 16;
+    /* Review F2: an int divided by a long power of 2 beyond 16 bits must still build (adc #$1FFFE did not
+    ** assemble); its value is the open question in plans/c1c-long.md, so it isn't checked here */
+    b /= 0x20000L;
     return 42;
 }
