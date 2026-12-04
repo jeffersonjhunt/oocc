@@ -37,9 +37,11 @@
 #include "asmcode.h"
 #include "assignment.h"
 #include "codegen.h"
+#include "codegen816.h"
 #include "datatype.h"
 #include "error.h"
 #include "expr.h"
+#include "global.h"
 #include "loadexpr.h"
 #include "scanner.h"
 #include "stackptr.h"
@@ -119,11 +121,16 @@ static void CopyStruct (ExprDesc* LExpr, ExprDesc* RExpr)
         /* Push the address of the rhs as the source of memcpy */
         g_push (CF_PTR | CF_UNSIGNED, 0);
 
-        /* Load the size of the struct or union into the primary */
-        g_getimmed (CF_INT | CF_UNSIGNED | CF_CONST, SizeOf (ltype), 0);
+        if (Native816) {
+            /* oocc: copied inline; the destination's address is the result */
+            n816_copy (SizeOf (ltype));
+        } else {
+            /* Load the size of the struct or union into the primary */
+            g_getimmed (CF_INT | CF_UNSIGNED | CF_CONST, SizeOf (ltype), 0);
 
-        /* Call the memcpy function */
-        g_call (CF_FIXARGC, Func_memcpy, 4);
+            /* Call the memcpy function */
+            g_call (CF_FIXARGC, Func_memcpy, 4);
+        }
 
         /* The result is an rvalue referenced in the primary */
         ED_FinalizeRValLoad (LExpr);

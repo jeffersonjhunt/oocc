@@ -1,6 +1,6 @@
 #!/bin/sh
 # oocc's native 65816 tests: each test/oocc/c/*.c is compiled with cc65 --native816, assembled, linked with
-# test/oocc/run816's crt0, and run in run816; its exit code must be the one its "expect: N" comment gives.
+# test/oocc/run816's crt0 and runtime, and run in run816; its exit code must be the one its "expect: N" comment gives.
 # run816 turns a crash into 255 and a hang into 254; a function that leaves the stack unbalanced does one or the
 # other, since its RTL returns somewhere else.
 # test/oocc/abi/calls.s, the convention's call sequences by hand, must exit 42 too.
@@ -15,13 +15,14 @@ BIN=$2
 H=$(cd "$(dirname "$0")" && pwd)
 W=$(mktemp -d "${TMPDIR:-/tmp}/oocc-native.XXXXXX")
 "$BIN/ca65" -o "$W/crt0.o" "$H/run816/crt0.s"
+"$BIN/ca65" -o "$W/rt816.o" "$H/run816/rt816.s"
 
 # one FILE EXPECT: 0 if FILE built and exited EXPECT
 one() {
     n=$(basename "$1" .c)
     "$BIN/cc65" --native816 -W -unused-param -o "$W/$n.s" "$1" &&
     "$BIN/ca65" -o "$W/$n.o" "$W/$n.s" &&
-    "$BIN/ld65" -C "$H/run816/native.cfg" -o "$W/$n.bin" "$W/crt0.o" "$W/$n.o" || return 1
+    "$BIN/ld65" -C "$H/run816/native.cfg" -o "$W/$n.bin" "$W/crt0.o" "$W/$n.o" "$W/rt816.o" || return 1
     set +e
     "$RUN816" -x 10000000 "$W/$n.bin" >"$W/$n.out" 2>&1
     rc=$?
@@ -62,7 +63,7 @@ fi
 awk '{ print } /^\tlda / { print "\tpha" }' "$W/ret42.s" > "$W/unbal.s"
 grep -q '^.pha' "$W/unbal.s" || { echo "FAIL: no PHA went into the unbalanced main"; fail=$((fail + 1)); }
 "$BIN/ca65" -o "$W/unbal.o" "$W/unbal.s"
-"$BIN/ld65" -C "$H/run816/native.cfg" -o "$W/unbal.bin" "$W/crt0.o" "$W/unbal.o"
+"$BIN/ld65" -C "$H/run816/native.cfg" -o "$W/unbal.bin" "$W/crt0.o" "$W/unbal.o" "$W/rt816.o"
 set +e
 "$RUN816" -x 10000000 "$W/unbal.bin" >/dev/null 2>&1
 rc=$?

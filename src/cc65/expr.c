@@ -686,9 +686,49 @@ void DoDeferred (unsigned Flags, ExprDesc* Expr)
         return;
     }
 
-    /* The saving below is 6502 code (oocc) */
+    /* oocc: natively, P is pushed counted in StackPtr, so that the locals'
+    ** stack offsets stay right, and the primary is kept in the hold register
+    ** r3 (no g_save is open at a sequence point).
+    */
     if (Native816) {
-        n816_todo ("an increment or decrement inside an expression");
+        int KeepTest = (StmtFlags & SQP_KEEP_TEST) != 0 ||
+                       ((Flags & SQP_KEEP_TEST) != 0 && ED_NeedsTest (Expr));
+        if ((Flags & SQP_MASK_EAX) != 0 && ED_NeedsPrimary (Expr)) {
+            Size = SizeOf (Expr->Type);
+        }
+        if ((StmtFlags & SQP_MASK_EAX) == SQP_KEEP_EAX) {
+            Size = 4;
+        } else if ((StmtFlags & SQP_MASK_EAX) != 0 && Size < 2) {
+            Size = 2;
+        }
+        if (KeepTest) {
+            AddCodeLine ("php");
+            --StackPtr;
+        }
+        if (Size > 4) {
+            Error ("Unsupported deferred operand size: %u", Size);
+        } else if (Size > 0) {
+            g_save (Size > 2? CF_LONG : CF_INT);
+        }
+        for (I = 0; I < Count; ++I) {
+            DeferredOp* Op = CollAtUnchecked (&DeferredOps, I);
+            if (Op->OpType == DOT_INC) {
+                DoInc (&Op->Expr, OA_NEED_NONE);
+            } else {
+                DoDec (&Op->Expr, OA_NEED_NONE);
+            }
+            xfree (&Op->Expr);
+        }
+        CollDeleteAll (&DeferredOps);
+        if (Size > 0 && Size <= 4) {
+            g_restore (Size > 2? CF_LONG : CF_INT);
+        }
+        if (KeepTest) {
+            AddCodeLine ("plp");
+            ++StackPtr;
+        }
+        Expr->Flags |= E_SIDE_EFFECTS;
+        return;
     }
 
     /* Backup some regs/processor flags around the inc/dec */
