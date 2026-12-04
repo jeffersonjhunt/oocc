@@ -213,3 +213,26 @@ tests keep passing for their own sake. So the native back end is dispatched by a
 `codegen.c`'s `g_*` functions (the code in `codegen816.c`), not by renaming. The owner's answer:
 
 > 5a, merges as recommended
+
+## C1(a) progress (2026-12-04)
+
+**The skeleton** (`cba222063`): `--native816`; the 65816's instructions and addressing modes in cc65's code buffer
+(question 5a); `codegen816.c` for entry and exit, constants, locals, push, `int` addition and calls; arguments to
+the convention (first in A and X, the rest in 2- or 4-byte slots); every `g_*` function not built yet, the
+deferred increment and decrement, and computed goto stop with "The native 65816 back end can't compile ... yet",
+so no 6502 code reaches native output. `test/oocc/run.sh`, run by `ci/check.sh`, compiles each `test/oocc/c/*.c`,
+links it with `test/oocc/run816/crt0.s` and checks its exit code in run816: `return 42`; calls with two and
+three arguments; calls nested in another call's arguments; `char` arguments extended by type; a `long` first
+argument in A and X and a `long` in a stack slot; locals initialised and assigned, `int` and `char`. Also the
+hand-written `abi/calls.s`.
+
+**Seen to fail:** with the return address's 3-byte gap made 1 in `function.c`, five of the seven fail; a result
+held to 43 is rejected; a `main` that leaves a byte too many on the stack is rejected.
+
+**Changed from the plan:** the risk list said every test would check that S on return equals S on entry. It can't
+be checked after the fact: a function that leaves S wrong returns by `RTL` to a wrong address, and the run crashes
+or hangs (run816 exits 255 or 254), so every test's exit code already catches it. crt0's check was written,
+shown never to fire (the unbalanced `main` hung instead), and removed.
+
+**Not yet in crt0:** copying initialised data into bank 0 and clearing BSS (C0's F9), with the first globals in
+C1(b).
