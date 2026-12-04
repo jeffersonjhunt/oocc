@@ -21,6 +21,9 @@ Each is built, verified and revertible on its own, and committed separately.
 - `src/common/version.c`, `GetVersionAsString`: append `(oocc, altered cc65)`, so that `cc65 --version` prints
   e.g. `cc65 V2.19 - Git 5fff3c4 (oocc, altered cc65)`. One place covers cc65, ca65, ld65, ar65, cl65, sim65,
   da65, od65, grc65 and chrcvt65. The buffer grows from 60 to 96.
+- The same string is written into generated output: the comment at the top of cc65's `.s` files and its
+  `.fopt compiler` line, ca65's translator option in every `.o` (shown by `od65`), ca65 listings, da65's header,
+  co65's and sp65's output, and the option in ld65's o65 header. None of upstream's tests compares it.
 - `VER_MAJOR`/`VER_MINOR` stay upstream's: `__CC65__` and the `.version` value don't change, so upstream's
   sources and tests see the same numbers.
 - Guard: the CI script runs each built tool with `--version` and fails if a tool doesn't say `oocc`. It also
@@ -51,8 +54,8 @@ Each is built, verified and revertible on its own, and committed separately.
 
 ## Risks
 
-- The x86-64 run needs a host with this toolchain. Run it on whichever x86-64 host the owner names, or in an
-  amd64 container through Docker (slow under emulation, but it works).
+- The x86-64 run is on intel-nuc (`jhunt@intel-nuc.tworivers`, x86_64, passwordless sudo, Docker 29.10.1, gcc,
+  make and git). Run it directly on that host, or in a container there.
 - `make -C test` is slow. Run it once per unit at most, with one gate at the end of the branch.
 - ooe-6502 moves on. The runner pins a sha, and moving the pin is a deliberate change.
 
@@ -81,3 +84,9 @@ Open for this plan:
 7. The x86-64 run: on which host? Recommended: an amd64 container through Docker on this machine, unless there is
    an x86-64 build host you'd rather use.
 8. U2's banner wording `(oocc, altered cc65)`? Recommended: yes.
+
+**The owner, verbatim (7):** "oocc has always been public. run x86-64 builds on intel-nuc, you have full
+passwordless sudo there as the  user jhunt, it has docker as well so you can use a container on the intel-nuc as
+well." (Correction: the intake answer "4 = public" described the repo as it already was. Nothing to change.)
+
+Question 8 is open: the owner asked where the banner shows up. See U2's note on embedded strings.
