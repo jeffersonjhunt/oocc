@@ -578,7 +578,20 @@ static void OpAssignArithmetic (const GenDesc* Gen, ExprDesc* Expr, const char* 
                         }
                     }
                 }
-                Gen->Func (Flags | CF_CONST, Expr2.IVal);
+                if (Native816 && (Gen->Func == g_div || Gen->Func == g_mod) &&
+                    SizeOf (ArithmeticConvert (Expr->Type, Expr2.Type)) > SizeOf (Expr->Type)) {
+                    /* oocc: C divides in the usual arithmetic conversions'
+                    ** type, which here is wider than the target's (i /= 0x20000L,
+                    ** c /= 300): convert the target's value, divide in that type,
+                    ** and Store keeps the low part. The 6502 code divides in the
+                    ** target's type, left as upstream has it (UPSTREAM-BUGS.md).
+                    */
+                    unsigned CalFlags = CG_TypeOf (ArithmeticConvert (Expr->Type, Expr2.Type));
+                    g_typecast (CalFlags, Flags);
+                    Gen->Func (CalFlags | CF_CONST, Expr2.IVal);
+                } else {
+                    Gen->Func (Flags | CF_CONST, Expr2.IVal);
+                }
             }
 
         } else {

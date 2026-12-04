@@ -19,10 +19,10 @@
 ** a char pushed as a char (CF_FORCECHAR) is one byte, any other char two.
 **
 ** C1(a) built a function's entry and exit, constants, locals and calls; C1(b)
-** the 16-bit operators, compares, pointers, globals and statics. A char with
-** CF_FORCECHAR may have junk in A's high byte, as the 6502's X is undefined
-** then: every operation extends it first. Long arithmetic is C1(c)'s; what
-** isn't built stops with n816_todo.
+** the 16-bit operators, compares, pointers, globals and statics; C1(c) the
+** 32-bit ones (the "Long" functions at the end). A char with CF_FORCECHAR may
+** have junk in A's high byte, as the 6502's X is undefined then: every
+** operation extends it first. What isn't built stops with n816_todo.
 **
 ** The pseudo-registers: r0 and r1 are each operation's scratch (a binary
 ** operation's right operand is in r0), r2 the runtime helpers', and r3 the
@@ -452,15 +452,27 @@ static void Extend (unsigned Flags)
 
 
 
-static int IsLong (unsigned Flags, const char* What)
-/* Long arithmetic is C1(c)'s: report it and return true */
+static int IsL (unsigned Flags)
+/* True for a long operation */
 {
-    if ((Flags & CF_TYPEMASK) == CF_LONG) {
-        n816_todo (What);
-        return 1;
-    }
-    return 0;
+    return (Flags & CF_TYPEMASK) == CF_LONG;
 }
+
+
+
+typedef enum { REL_EQ, REL_NE, REL_LT, REL_LE, REL_GT, REL_GE } rel_t;
+
+/* The 32-bit operations, at the end */
+static void LongArith (unsigned Flags, unsigned long Val, const char* First, const char* Insn);
+static void LongShift (unsigned Flags, unsigned long Val, int Left);
+static void LongHelper (unsigned Flags, unsigned long Val, const char* Name);
+static void LongNeg (void);
+static void LongCom (void);
+static void LongBneg (void);
+static void LongCompare (unsigned Flags, unsigned long Val, rel_t Rel);
+static void LongIncDec (unsigned long Val, int Dec);
+static void LongOpEq (unsigned Flags, unsigned long Val, int Sub);
+static void Bool (unsigned LTrue);
 
 
 
@@ -527,7 +539,9 @@ static const char* Operands (unsigned Flags, unsigned long Val)
 void n816_add (unsigned Flags, unsigned long Val)
 /* Primary = TOS + Primary, or Primary + Val for a constant */
 {
-    if (!IsLong (Flags, "a long addition")) {
+    if (IsL (Flags)) {
+        LongArith (Flags, Val, "clc", "adc");
+    } else {
         const char* Op = Operands (Flags, Val);
         AddCodeLine ("clc");
         AddCodeLine ("adc %s", Op);
@@ -539,7 +553,9 @@ void n816_add (unsigned Flags, unsigned long Val)
 void n816_sub (unsigned Flags, unsigned long Val)
 /* Primary = TOS - Primary, or Primary - Val for a constant */
 {
-    if (!IsLong (Flags, "a long subtraction")) {
+    if (IsL (Flags)) {
+        LongArith (Flags, Val, "sec", "sbc");
+    } else {
         const char* Op = Operands (Flags, Val);
         AddCodeLine ("sec");
         AddCodeLine ("sbc %s", Op);
@@ -551,7 +567,9 @@ void n816_sub (unsigned Flags, unsigned long Val)
 static void Logic (unsigned Flags, unsigned long Val, const char* Insn)
 /* Primary = TOS op Primary, or Primary op Val: and, or, eor */
 {
-    if (!IsLong (Flags, "a long bitwise operation")) {
+    if (IsL (Flags)) {
+        LongArith (Flags, Val, 0, Insn);
+    } else {
         const char* Op = Operands (Flags, Val);
         AddCodeLine ("%s %s", Insn, Op);
     }
@@ -563,11 +581,12 @@ void n816_xor (unsigned Flags, unsigned long Val) { Logic (Flags, Val, "eor"); }
 
 
 
-static int Log2 (unsigned long Val)
-/* k if Val is 2^k (k > 0), else -1 */
+static int Log2 (unsigned long Val, unsigned Flags)
+/* k if Val is 2^k, 0 < k < the operation's width (16 or 32), else -1 */
 {
     int K;
-    for (K = 1; K < 16; ++K) {
+    int Bits = IsL (Flags)? 32 : 16;
+    for (K = 1; K < Bits; ++K) {
         if (Val == (1UL << K)) {
             return K;
         }
@@ -598,7 +617,8 @@ static void Shift (unsigned Flags, unsigned long Val, int Left)
 {
     int Arith = !Left && (Flags & CF_UNSIGNED) == 0;
     const char* Insn = Left? "asl" : (Arith? "ror" : "lsr");
-    if (IsLong (Flags, "a long shift")) {
+    if (IsL (Flags)) {
+        LongShift (Flags, Val, Left);
         return;
     }
     Extend (Flags);
@@ -645,8 +665,13 @@ static void Helper (unsigned Flags, unsigned long Val, const char* Name)
 void n816_mul (unsigned Flags, unsigned long Val)
 /* Primary = TOS * Primary, or Primary * Val */
 {
-    int K = Log2 (Val);
-    if (IsLong (Flags, "a long multiplication")) {
+    int K = Log2 (Val, Flags);
+    if (IsL (Flags)) {
+        if ((Flags & CF_CONST) && K > 0) {
+            LongShift (Flags, (unsigned long) K, 1);
+        } else {
+            LongHelper (Flags, Val, "n816_mul32");
+        }
         return;
     }
     if ((Flags & CF_CONST) && K > 0) {
@@ -662,8 +687,13 @@ void n816_mul (unsigned Flags, unsigned long Val)
 void n816_div (unsigned Flags, unsigned long Val)
 /* Primary = TOS / Primary, or Primary / Val; C's division, toward zero */
 {
-    int K = Log2 (Val);
-    if (IsLong (Flags, "a long division")) {
+    int K = Log2 (Val, Flags);
+    if (IsL (Flags)) {
+        if ((Flags & CF_CONST) && K > 0 && (Flags & CF_UNSIGNED)) {
+            LongShift (Flags, (unsigned long) K, 0);
+        } else {
+            LongHelper (Flags, Val, (Flags & CF_UNSIGNED)? "n816_udiv32" : "n816_sdiv32");
+        }
         return;
     }
     if ((Flags & CF_CONST) && K > 0) {
@@ -688,7 +718,9 @@ void n816_div (unsigned Flags, unsigned long Val)
 void n816_mod (unsigned Flags, unsigned long Val)
 /* Primary = TOS % Primary, or Primary % Val */
 {
-    if (!IsLong (Flags, "a long modulo")) {
+    if (IsL (Flags)) {
+        LongHelper (Flags, Val, (Flags & CF_UNSIGNED)? "n816_umod32" : "n816_smod32");
+    } else {
         Helper (Flags, Val, (Flags & CF_UNSIGNED)? "n816_umod16" : "n816_smod16");
     }
 }
@@ -698,7 +730,9 @@ void n816_mod (unsigned Flags, unsigned long Val)
 void n816_neg (unsigned Flags)
 /* Primary = -Primary */
 {
-    if (!IsLong (Flags, "a long negation")) {
+    if (IsL (Flags)) {
+        LongNeg ();
+    } else {
         Extend (Flags);
         AddCodeLine ("eor #$FFFF");
         AddCodeLine ("inc a");
@@ -710,7 +744,9 @@ void n816_neg (unsigned Flags)
 void n816_com (unsigned Flags)
 /* Primary = ~Primary */
 {
-    if (!IsLong (Flags, "a long complement")) {
+    if (IsL (Flags)) {
+        LongCom ();
+    } else {
         Extend (Flags);
         AddCodeLine ("eor #$FFFF");
     }
@@ -735,7 +771,8 @@ void n816_bneg (unsigned Flags)
 /* Primary = !Primary */
 {
     unsigned LTrue = GetLocalLabel ();
-    if (IsLong (Flags, "a long logical not")) {
+    if (IsL (Flags)) {
+        LongBneg ();
         return;
     }
     Extend (Flags);
@@ -746,15 +783,14 @@ void n816_bneg (unsigned Flags)
 
 
 
-typedef enum { REL_EQ, REL_NE, REL_LT, REL_LE, REL_GT, REL_GE } rel_t;
-
 static void Compare (unsigned Flags, unsigned long Val, rel_t Rel)
 /* Primary = (TOS rel Primary), or (Primary rel Val), as 0 or 1 */
 {
     unsigned LTrue = GetLocalLabel ();
     unsigned LFalse = GetLocalLabel ();
     const char* Op;
-    if (IsLong (Flags, "a long comparison")) {
+    if (IsL (Flags)) {
+        LongCompare (Flags, Val, Rel);
         return;
     }
     Op = Operands (Flags, Val);
@@ -806,7 +842,9 @@ void n816_ge (unsigned Flags, unsigned long Val) { Compare (Flags, Val, REL_GE);
 void n816_cmp (unsigned Flags, unsigned long Val)
 /* Compare the primary with Val, setting Z; the primary is kept */
 {
-    if (!IsLong (Flags, "a long comparison")) {
+    if (IsL (Flags)) {
+        n816_todo ("a long immediate compare");
+    } else {
         Extend (Flags);
         AddCodeLine ("cmp #$%04X", ConstWord (Flags, Val));
     }
@@ -857,7 +895,9 @@ void n816_branch (unsigned Label)
 void n816_inc (unsigned Flags, unsigned long Val)
 /* Primary += Val */
 {
-    if (!IsLong (Flags, "a long increment")) {
+    if (IsL (Flags)) {
+        LongIncDec (Val, 0);
+    } else {
         Extend (Flags);
         if (ConstWord (CF_INT, Val) == 1) {
             AddCodeLine ("inc a");
@@ -873,7 +913,9 @@ void n816_inc (unsigned Flags, unsigned long Val)
 void n816_dec (unsigned Flags, unsigned long Val)
 /* Primary -= Val */
 {
-    if (!IsLong (Flags, "a long decrement")) {
+    if (IsL (Flags)) {
+        LongIncDec (Val, 1);
+    } else {
         Extend (Flags);
         if (ConstWord (CF_INT, Val) == 1) {
             AddCodeLine ("dec a");
@@ -899,7 +941,14 @@ void n816_regint (unsigned From)
 void n816_tosint (unsigned Flags)
 /* Make the top of the stack an int */
 {
-    (void) IsLong (Flags, "a long converted to int on the stack");
+    if (IsL (Flags)) {
+        /* The high word goes: the low word is moved up over it */
+        AddCodeLine ("tay");
+        AddCodeLine ("pla");
+        AddCodeLine ("sta 1,s");
+        AddCodeLine ("tya");
+        StackPtr += 2;
+    }
 }
 
 
@@ -1124,7 +1173,9 @@ void n816_addaddr_static (unsigned Flags, uintptr_t Label, long Offs)
 void n816_addlocal (unsigned Flags, int Offs)
 /* Primary += a local's value */
 {
-    if (IsLong (Flags, "a long addition")) {
+    if (IsL (Flags)) {
+        /* expr.c adds only a char variable this way */
+        n816_todo ("a long variable added in place");
         return;
     }
     if ((Flags & CF_TYPEMASK) == CF_CHAR) {
@@ -1143,7 +1194,9 @@ void n816_addlocal (unsigned Flags, int Offs)
 void n816_addstatic (unsigned Flags, uintptr_t Label, long Offs)
 /* Primary += a global's or static's value */
 {
-    if (IsLong (Flags, "a long addition")) {
+    if (IsL (Flags)) {
+        /* expr.c adds only a char variable this way */
+        n816_todo ("a long variable added in place");
         return;
     }
     if ((Flags & CF_TYPEMASK) == CF_CHAR) {
@@ -1160,10 +1213,14 @@ void n816_addstatic (unsigned Flags, uintptr_t Label, long Offs)
 
 
 static void OpEq (unsigned Flags, unsigned long Val, int Sub)
-/* With the variable's value in A and the right operand in r0 (or Val), do
-** the addition or subtraction, leaving the result in A.
+/* With the variable's value in A (and X) and the right operand in r0 (or
+** Val), do the addition or subtraction, leaving the result in A (and X).
 */
 {
+    if (IsL (Flags)) {
+        LongOpEq (Flags, Val, Sub);
+        return;
+    }
     if (Sub) {
         AddCodeLine ("sec");
         if (Flags & CF_CONST) {
@@ -1186,12 +1243,12 @@ static void OpEq (unsigned Flags, unsigned long Val, int Sub)
 void n816_addeqlocal (unsigned Flags, int Offs, unsigned long Val, int Sub)
 /* A local += (or -=) the primary or Val; the result in the primary */
 {
-    if (IsLong (Flags, "a long += or -=")) {
-        return;
-    }
     if ((Flags & CF_CONST) == 0) {
         Extend (Flags);
         AddCodeLine ("sta r0");
+        if (IsL (Flags)) {
+            AddCodeLine ("stx r0+2");
+        }
     }
     n816_getlocal ((Flags & ~(CF_TEST | CF_CONST)), Offs);
     OpEq (Flags, Val, Sub);
@@ -1205,12 +1262,12 @@ void n816_addeqstatic (unsigned Flags, uintptr_t Label, long Offs,
                        unsigned long Val, int Sub)
 /* A global or static += (or -=) the primary or Val; the result in the primary */
 {
-    if (IsLong (Flags, "a long += or -=")) {
-        return;
-    }
     if ((Flags & CF_CONST) == 0) {
         Extend (Flags);
         AddCodeLine ("sta r0");
+        if (IsL (Flags)) {
+            AddCodeLine ("stx r0+2");
+        }
     }
     n816_getstatic ((Flags & ~(CF_TEST | CF_CONST)), Label, Offs);
     OpEq (Flags, Val, Sub);
@@ -1225,7 +1282,21 @@ void n816_addeqind (unsigned Flags, unsigned Offs, unsigned long Val, int Sub)
 ** result in the primary.
 */
 {
-    if (IsLong (Flags, "a long += or -= through a pointer")) {
+    if (IsL (Flags)) {
+        AddCodeLine ("sta r1");
+        AddCodeLine ("ldy #$%04X", Offs + 2);
+        AddCodeLine ("lda (r1),y");
+        AddCodeLine ("tax");
+        AddCodeLine ("ldy #$%04X", Offs);
+        AddCodeLine ("lda (r1),y");
+        LongOpEq (Flags | CF_CONST, Val, Sub);
+        AddCodeLine ("ldy #$%04X", Offs);
+        AddCodeLine ("sta (r1),y");
+        AddCodeLine ("pha");
+        AddCodeLine ("txa");
+        AddCodeLine ("ldy #$%04X", Offs + 2);
+        AddCodeLine ("sta (r1),y");
+        AddCodeLine ("pla");
         return;
     }
     AddCodeLine ("sta r1");
@@ -1333,4 +1404,359 @@ void n816_copy (unsigned Size)
     AddCodeLine ("bpl %s", LocalLabelName (L));
     AddCodeLine ("rep #$20");
     AddCodeLine ("lda r0");
+}
+
+
+
+/*****************************************************************************/
+/*                         C1(c): 32-bit operations                          */
+/*****************************************************************************/
+
+
+
+/* A long is A (low word) and X (high word). Pushed, it is the high word then
+** the low (PHX, PHA): the low word at 1,s, the high at 3,s. Each operation is
+** two 16-bit ones, low word first, the carry passing between them: only TAX,
+** TAY, TXA and TYA, which leave C alone, come between.
+*/
+
+
+
+static const char* LongOperands (unsigned Flags, unsigned long Val, char* Hi)
+/* Set up a 32-bit binary operation: the left operand in A/X, and return the
+** right one's low word as an operand, its high word's in Hi: "#$nnnn" for a
+** constant, else r0 and r0+2. Without CF_CONST the left is on the stack, the
+** right in the primary (a shift's count: only A); with it, the left is in the
+** primary.
+*/
+{
+    static char Lo[16];
+    if (Flags & CF_CONST) {
+        sprintf (Lo, "#$%04X", (unsigned) (Val & 0xFFFF));
+        sprintf (Hi, "#$%04X", (unsigned) ((Val >> 16) & 0xFFFF));
+        return Lo;
+    }
+    AddCodeLine ("sta r0");
+    AddCodeLine ("stx r0+2");
+    AddCodeLine ("pla");
+    AddCodeLine ("plx");
+    StackPtr += 4;
+    strcpy (Hi, "r0+2");
+    return "r0";
+}
+
+
+
+static void LongPair (const char* First, const char* Insn, const char* Lo, const char* Hi)
+/* A/X = A/X Insn Lo/Hi, word by word; First ("clc", "sec" or none) before
+** the low word.
+*/
+{
+    if (First) {
+        AddCodeLine ("%s", First);
+    }
+    AddCodeLine ("%s %s", Insn, Lo);
+    AddCodeLine ("tay");
+    AddCodeLine ("txa");
+    AddCodeLine ("%s %s", Insn, Hi);
+    AddCodeLine ("tax");
+    AddCodeLine ("tya");
+}
+
+
+
+static void LongArith (unsigned Flags, unsigned long Val, const char* First,
+                       const char* Insn)
+/* Primary = TOS op Primary, or Primary op Val: adc, sbc, and, ora, eor */
+{
+    char Hi[16];
+    const char* Lo = LongOperands (Flags, Val, Hi);
+    LongPair (First, Insn, Lo, Hi);
+}
+
+
+
+static void LongShift1 (int Left, int Arith)
+/* Shift r1 (the value) by one bit */
+{
+    if (Left) {
+        AddCodeLine ("asl r1");
+        AddCodeLine ("rol r1+2");
+    } else {
+        if (Arith) {
+            AddCodeLine ("lda r1+2");
+            AddCodeLine ("cmp #$8000");     /* C = the sign */
+            AddCodeLine ("ror r1+2");
+        } else {
+            AddCodeLine ("lsr r1+2");
+        }
+        AddCodeLine ("ror r1");
+    }
+}
+
+
+
+static void LongShift (unsigned Flags, unsigned long Val, int Left)
+/* Primary = TOS shifted by Primary, or Primary shifted by Val */
+{
+    int Arith = !Left && (Flags & CF_UNSIGNED) == 0;
+    if (Flags & CF_CONST) {
+        unsigned Count = (unsigned) Val;
+        if (Count > 31) {
+            Count = Arith? 31 : 32;
+        }
+        if (Count >= 16) {
+            /* A word move first */
+            if (Left) {
+                AddCodeLine ("tax");
+                AddCodeLine ("lda #$0000");
+            } else if (Arith) {
+                unsigned Pos = GetLocalLabel ();
+                AddCodeLine ("txa");
+                AddCodeLine ("ldx #$0000");
+                AddCodeLine ("cmp #$8000");
+                AddCodeLine ("bcc %s", LocalLabelName (Pos));
+                AddCodeLine ("ldx #$FFFF");
+                g_defcodelabel (Pos);
+            } else {
+                AddCodeLine ("txa");
+                AddCodeLine ("ldx #$0000");
+            }
+            Count -= 16;
+            if (Count == 16) {
+                /* 32: all gone */
+                AddCodeLine (Left? "ldx #$0000" : "lda #$0000");
+                Count = 0;
+            }
+        }
+        if (Count > 0) {
+            AddCodeLine ("sta r1");
+            AddCodeLine ("stx r1+2");
+            while (Count--) {
+                LongShift1 (Left, Arith);
+            }
+            AddCodeLine ("lda r1");
+            AddCodeLine ("ldx r1+2");
+        }
+    } else {
+        unsigned L = GetLocalLabel (), Done = GetLocalLabel ();
+        /* The count, an int, in A; the long on the stack */
+        AddCodeLine ("sta r0");
+        AddCodeLine ("pla");
+        AddCodeLine ("plx");
+        StackPtr += 4;
+        AddCodeLine ("sta r1");
+        AddCodeLine ("stx r1+2");
+        AddCodeLine ("ldy r0");
+        AddCodeLine ("beq %s", LocalLabelName (Done));
+        g_defcodelabel (L);
+        LongShift1 (Left, Arith);
+        AddCodeLine ("dey");
+        AddCodeLine ("bne %s", LocalLabelName (L));
+        g_defcodelabel (Done);
+        AddCodeLine ("lda r1");
+        AddCodeLine ("ldx r1+2");
+    }
+}
+
+
+
+static void LongHelper (unsigned Flags, unsigned long Val, const char* Name)
+/* Primary = a runtime helper's result: the left operand in A/X, the right
+** in r0 (test/oocc/run816/rt816.s)
+*/
+{
+    if (Flags & CF_CONST) {
+        AddCodeLine ("ldy #$%04X", (unsigned) (Val & 0xFFFF));
+        AddCodeLine ("sty r0");
+        AddCodeLine ("ldy #$%04X", (unsigned) ((Val >> 16) & 0xFFFF));
+        AddCodeLine ("sty r0+2");
+    } else {
+        char Hi[16];
+        (void) LongOperands (Flags, Val, Hi);
+    }
+    AddCodeLine ("jsl f:%s", Name);
+}
+
+
+
+static void LongNeg (void)
+/* A/X = -A/X */
+{
+    AddCodeLine ("eor #$FFFF");
+    AddCodeLine ("clc");
+    AddCodeLine ("adc #$0001");
+    AddCodeLine ("tay");
+    AddCodeLine ("txa");
+    AddCodeLine ("eor #$FFFF");
+    AddCodeLine ("adc #$0000");
+    AddCodeLine ("tax");
+    AddCodeLine ("tya");
+}
+
+
+
+static void LongCom (void)
+/* A/X = ~A/X */
+{
+    AddCodeLine ("eor #$FFFF");
+    AddCodeLine ("tay");
+    AddCodeLine ("txa");
+    AddCodeLine ("eor #$FFFF");
+    AddCodeLine ("tax");
+    AddCodeLine ("tya");
+}
+
+
+
+static void LongBneg (void)
+/* A = !A/X, an int */
+{
+    unsigned LTrue = GetLocalLabel ();
+    AddCodeLine ("stx r0");
+    AddCodeLine ("ora r0");
+    AddCodeLine ("beq %s", LocalLabelName (LTrue));
+    Bool (LTrue);
+}
+
+
+
+static void LongCompare (unsigned Flags, unsigned long Val, rel_t Rel)
+/* A = (TOS rel Primary), or (Primary rel Val), as 0 or 1: the high words
+** decide, signed or not; the low words, always unsigned, when they are equal.
+*/
+{
+    unsigned LTrue = GetLocalLabel ();
+    unsigned LFalse = GetLocalLabel ();
+    unsigned LLow = GetLocalLabel ();
+    char Hi[16];
+    const char* Lo = LongOperands (Flags, Val, Hi);
+
+    if (Rel == REL_EQ || Rel == REL_NE) {
+        AddCodeLine ("cmp %s", Lo);
+        AddCodeLine ("bne %s", LocalLabelName (Rel == REL_EQ? LFalse : LTrue));
+        AddCodeLine ("cpx %s", Hi);
+        AddCodeLine ("%s %s", Rel == REL_EQ? "beq" : "bne", LocalLabelName (LTrue));
+    } else {
+        int TrueIfLess = (Rel == REL_LT || Rel == REL_LE);
+        if (Flags & CF_UNSIGNED) {
+            AddCodeLine ("cpx %s", Hi);
+            AddCodeLine ("beq %s", LocalLabelName (LLow));
+            AddCodeLine ("%s %s", TrueIfLess? "bcc" : "bcs", LocalLabelName (LTrue));
+            AddCodeLine ("bra %s", LocalLabelName (LFalse));
+        } else {
+            unsigned NoV = GetLocalLabel ();
+            AddCodeLine ("sta r1");                 /* the left's low word */
+            AddCodeLine ("txa");
+            AddCodeLine ("sec");
+            AddCodeLine ("sbc %s", Hi);
+            AddCodeLine ("beq %s", LocalLabelName (LLow));
+            AddCodeLine ("bvc %s", LocalLabelName (NoV));
+            AddCodeLine ("eor #$8000");
+            g_defcodelabel (NoV);
+            AddCodeLine ("bmi %s", LocalLabelName (TrueIfLess? LTrue : LFalse));
+            AddCodeLine ("bra %s", LocalLabelName (TrueIfLess? LFalse : LTrue));
+            g_defcodelabel (LLow);
+            AddCodeLine ("lda r1");
+            LLow = 0;
+        }
+        if (LLow) {
+            g_defcodelabel (LLow);
+        }
+        /* The high words are equal: the low words, unsigned */
+        AddCodeLine ("cmp %s", Lo);
+        switch (Rel) {
+            case REL_LT: AddCodeLine ("bcc %s", LocalLabelName (LTrue)); break;
+            case REL_GE: AddCodeLine ("bcs %s", LocalLabelName (LTrue)); break;
+            case REL_GT:
+                AddCodeLine ("beq %s", LocalLabelName (LFalse));
+                AddCodeLine ("bcs %s", LocalLabelName (LTrue));
+                break;
+            case REL_LE:
+                AddCodeLine ("beq %s", LocalLabelName (LTrue));
+                AddCodeLine ("bcc %s", LocalLabelName (LTrue));
+                break;
+            default:
+                break;
+        }
+    }
+    g_defcodelabel (LFalse);
+    Bool (LTrue);
+}
+
+
+
+static void LongIncDec (unsigned long Val, int Dec)
+/* A/X += Val, or -= */
+{
+    char Lo[16], Hi[16];
+    sprintf (Lo, "#$%04X", (unsigned) (Val & 0xFFFF));
+    sprintf (Hi, "#$%04X", (unsigned) ((Val >> 16) & 0xFFFF));
+    LongPair (Dec? "sec" : "clc", Dec? "sbc" : "adc", Lo, Hi);
+}
+
+
+
+
+static void LongOpEq (unsigned Flags, unsigned long Val, int Sub)
+/* With the variable's value in A/X and the right operand in r0 (or Val), do
+** the addition or subtraction, leaving the result in A/X.
+*/
+{
+    if (Flags & CF_CONST) {
+        LongIncDec (Val, Sub);
+    } else {
+        LongPair (Sub? "sec" : "clc", Sub? "sbc" : "adc", "r0", "r0+2");
+    }
+}
+
+
+
+void n816_reglong (unsigned From)
+/* Make the primary a long: X = 0, or the sign of A */
+{
+    if (IsL (From)) {
+        return;
+    }
+    Extend (From);
+    AddCodeLine ("ldx #$0000");
+    if ((From & CF_UNSIGNED) == 0) {
+        unsigned Pos = GetLocalLabel ();
+        AddCodeLine ("cmp #$8000");
+        AddCodeLine ("bcc %s", LocalLabelName (Pos));
+        AddCodeLine ("ldx #$FFFF");
+        g_defcodelabel (Pos);
+    }
+}
+
+
+
+void n816_toslong (unsigned Flags)
+/* Make the int at the top of the stack a long, keeping the primary */
+{
+    if (IsL (Flags)) {
+        return;
+    }
+    if (PushSize (Flags) != 2) {
+        n816_todo ("a char pushed as a char made a long");
+        return;
+    }
+    AddCodeLine ("sta r1");
+    AddCodeLine ("stx r1+2");
+    AddCodeLine ("pla");
+    AddCodeLine ("tay");                        /* the low word */
+    if (Flags & CF_UNSIGNED) {
+        AddCodeLine ("lda #$0000");
+    } else {
+        /* The sign of the low word, spread: C = 1 gives $FFFF */
+        AddCodeLine ("asl a");
+        AddCodeLine ("lda #$0000");
+        AddCodeLine ("adc #$FFFF");
+        AddCodeLine ("eor #$FFFF");
+    }
+    AddCodeLine ("pha");
+    AddCodeLine ("phy");
+    AddCodeLine ("lda r1");
+    AddCodeLine ("ldx r1+2");
+    StackPtr -= 2;
 }
