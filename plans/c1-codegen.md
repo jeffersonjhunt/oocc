@@ -173,3 +173,12 @@ Every build gave the right result. Cycles are whole runs (the same setup loop in
 the convention stands on intake answer 3. **The first argument in A** saves a further 18-24% of cycles on
 call-heavy code and a few bytes a function, more than the convention's decision 3 assumed ("a push and a pull a
 call"); this went back to the owner.
+
+The owner's answer on the register argument (2026-12-04):
+
+> Go with b
+
+So decision 3 is now (b): the first argument in A (A and X for 4 bytes) except for variadic functions, and calls
+through a pointer by `__callr0`, which reads the target through D from `r0`. `spec/abi-65816.md` is changed to
+match. `test/oocc/abi/calls.s` runs the direct call and `__callr0` (to bank 2, and to `$030000` with a 32-bit first
+argument) in run816 with D = $1234: exit 42, D and S kept; without `__callr0`'s `DEC A` it exits 1.
