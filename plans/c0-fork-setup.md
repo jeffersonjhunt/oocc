@@ -52,6 +52,19 @@ Each is built, verified and revertible on its own, and committed separately.
   stack-relative load, then output and an exit code. It must pass in the runner. A copy with the exit code
   changed must fail; that is the negative test.
 
+## Progress
+
+**U1: passed, 2026-12-04.** Upstream's Linux CI steps from `build-on-pull-request.yml` ran unchanged at 9649ff542:
+`checkstyle`, `sorted`, `bin` with `-Werror`, `src test`, `util`, `lib` (41 libraries), `checksp`, `test`
+("validation suite successful"), and the `samples` and `targettest` platform builds. Left out: `doc` (needs
+linuxdoc tools) and the mingw cross-build.
+
+- arm64 (this primate, gcc 14.2.0): passed when run from a `git archive` export on local disk. Run in the
+  worktree, `checkstyle`'s `noexec.sh` failed on every file: `~/workspace` is a Docker Desktop `fakeowner`
+  mount, where `test -x` is true even for a mode-644 file. That is the mount's fault, not upstream's, and U3's
+  script must run from an export.
+- x86-64 (intel-nuc, gcc 14.2.0): passed, run from an export on that host's own disk.
+
 ## Risks
 
 - The x86-64 run is on intel-nuc (`jhunt@intel-nuc.tworivers`, x86_64, passwordless sudo, Docker 29.10.1, gcc,
