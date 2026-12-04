@@ -54,3 +54,10 @@ type.
    **Recommended: yes.** Hand-written expected values for a few hundred pairs would be where the mistakes are.
 
 The answers are recorded verbatim below before code.
+
+## The owner's answers (2026-12-04)
+
+> as recommended
+
+1. Bit-fields are C1(c)'s (part 6).
+2. The 32-bit operations get a table-driven test from `test/oocc/gen/long_table.py`; the generated `.c` is committed.
