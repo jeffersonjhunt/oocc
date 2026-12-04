@@ -112,3 +112,6 @@ dividing in the wider type, or (b) leave it noted on both. The owner:
 Fixed in `OpAssignArithmetic`: natively, `/=` and `%=` by a constant whose type is wider than the target's convert
 the target and divide in the wider type (this also covers `c /= 300` on a `char`). `muldiv.c` 17 checks seven
 cases and fails with the fix undone; the 6502 stays as upstream has it (`UPSTREAM-BUGS.md`).
+
+**The gate after the fixes:** `ci/check.sh` passed at afe6ff892 on aarch64 and x86_64 (the 6502 suites, 22 native
+tests, 28 `test/val` programs natively). Merged on the owner's word: "a, then merge C1(c)".
