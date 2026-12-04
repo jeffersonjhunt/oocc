@@ -236,3 +236,20 @@ shown never to fire (the unbalanced `main` hung instead), and removed.
 
 **Not yet in crt0:** copying initialised data into bank 0 and clearing BSS (C0's F9), with the first globals in
 C1(b).
+
+## C1(a) review, round 1 (2026-12-04)
+
+A fresh read-only reviewer, after the gate passed at `cba222063` on both architectures. It found the stack
+accounting sound (nested calls with temporaries, returns and breaks from blocks, odd frames, small structs, K&R
+definitions, `register` parameters, all run in run816), every SEP followed by a REP, the opcode enum in the
+table's order, and no path where 6502 code reaches native output without an error. The builder's three doubts
+(the first parameter as `SymHead`; K&R and `int f();` offsets; a char store's `SEP`) were each confirmed sound.
+
+| # | Kind | Finding | The owner's disposition |
+|---|---|---|---|
+| F1 | minor, real | inline asm's `%o` gave the 6502's offset, one byte short of `n,s` | fixed |
+| F2 | minor, guard | the 65816 instructions and modes were accepted for every CPU, changing upstream's `--cpu 65816` (its optimizer mistracked `xba`) | fixed: native only |
+| F3 | minor, guard | no test read a long's words, so swapped A and X would pass; a char slot's extension by the caller is untested | fixed: `longwords.c`; the slot extension left for C1(c) |
+
+The owner's answer: "as recommended". Fixed in `f9f0b3027`; each new test fails on its mutant.
+Gate after the fixes passed at f9f0b3027 on aarch64 and x86_64 (10 native tests).
