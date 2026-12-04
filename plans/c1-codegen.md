@@ -1,0 +1,120 @@
+# C1: the 65816 code generator — plan
+
+Stage C1 of BRIEF.md: the 65816 code generator for v1's model (native mode, 16-bit A and index, `int` 16, `long` 32,
+`JSL`/`RTL` across banks, 3-byte function pointers, the hardware stack with stack-relative addressing,
+pseudo-registers on the direct page through D). The owner's intake answers (plans/c0-fork-setup.md) split it into
+five units, with the calling convention reviewed as an interface before any code.
+
+**Done when** (BRIEF): cc65's `test/val` and `test/ref` pass for the 65816, run by run816, beside the 6502 runs that
+keep passing, plus the regression tests for what S1 found in other compilers.
+
+This lifecycle is **C1(a)**: tier `undeployed`, class `interface` (the convention is what OODOS's C, its assembly
+shims and every later stage build against). So **this plan is reviewed before code**, and the convention document
+is the unit's first deliverable, reviewed by the owner before the back end is written to it.
+
+## What was found before planning (2026-12-04)
+
+- **The data model against OODOS's D2.** oodos `hw/future/oodos2.md` D2 says OOFS needs 24-bit data pointers ("A
+  small data model (bank 0 only) can't hold them"): OODOS's kernel calls OOFS with buffers that belong to programs
+  in any bank. BRIEF's v1 keeps data pointers at 16 bits within the data bank, with far data in C4. **C2's trial
+  still fits v1.** S1's `trial.c` has about 14 KB of static data (the 5.6 KB context and the node buffers), which is
+  one bank. Only its harness's RAM-disk driver (`main816.c`, `rd_read`/`rd_write` at `$100000`) reads far memory,
+  and a small far-copy helper in assembly can do that. **OODOS proper does not fit v1:** oocc can't meet D2's
+  requirement, and so can't replace vbcc for OODOS, until C4. See question 1.
+- **The C library.** `test/val` and `test/ref` (318 and 61 programs) call `printf` 2,442 times, plus `fprintf`,
+  `sprintf`/`snprintf`/`vsprintf`, `memcpy`/`memset`/`memcmp`, `strlen`/`strcmp`/`strcpy`, `malloc`/`free`,
+  `assert`, `setjmp`/`longjmp`, `atoi`, `strtol`, `rand`, `time`, `exit` and `fopen`. cc65's library is 6502
+  assembly (`libsrc/common`: 157 `.s`, 30 `.c`), and none of it runs in native mode with 16-bit registers. So C1's
+  done condition needs a C library, which BRIEF places in C2. See question 2.
+- **The front end needs little.** `int` is 16 bits and `long` 32 already (`datatype.h`). `SIZEOF_PTR` is the one
+  pointer size and has 3 uses, so 3-byte function pointers mean splitting function pointers out of it through the
+  type code.
+- **The optimiser** (`codeopt.c` and 40 `copt*`/`codeopt*` files) works on 6502 code with 8-bit A, X and Y.
+  Retargeting it is C3. See question 4.
+- **No upstream C test uses `--cpu 65816`**, and upstream's `--cpu 65816` today means 6502 code with 65816
+  opcodes, run in emulation mode. See question 3.
+- **C0's carried findings:** F1 (run816 needs host file I/O, and stderr apart from stdout, before C1(e)) and F9
+  (crt0 copies initialised data into bank 0).
+
+## Units
+
+| Unit | What | Done when |
+|---|---|---|
+| **C1(a)** | **The convention** (`spec/abi-65816.md`): reviewed by the owner first. Then the back end's skeleton: selection (question 3), a code generator of its own beside the 6502's (`src/cc65/codegen816.c` behind the `g_*` interface, so `codegen.c` and upstream merges are untouched), function entry and exit, `JSL`/`RTL`, arguments and locals by stack-relative addressing, return values, a minimal run816 crt0 | `int main(void) { return 42; }` and a call with arguments compile, assemble, link, and exit with the right code in run816. The stack measurement (intake answer 3) recorded |
+| C1(b) | 16-bit expressions: `char`/`int`/pointer arithmetic, compares, branches, loops, globals and statics, arrays, structs | the `test/val` programs that use only these pass |
+| C1(c) | 32-bit `long` and the runtime helpers (multiply, divide, modulo, shifts, compares) | S1's regressions pass: 32-bit `~` and negation, masking a 32-bit value to a byte, unsigned compares at and above `0x80000000`, the `int`/`uint16_t` loop |
+| C1(d) | 3-byte function pointers and indirect calls that work with **any D** (S1's `JMP [abs]` lesson); `switch` | tests that call through pointers from two contexts with different D |
+| C1(e) | `test/val` and `test/ref` whole: the C library (question 2), run816's host I/O (C0's F1), the 6502 runs unchanged | BRIEF's C1 done condition |
+
+Each unit is a lifecycle of its own, on its own branch, gated and reviewed, merged on the owner's word.
+
+## C1(a) in detail
+
+1. **`spec/abi-65816.md`, the convention**, written before the back end:
+   - The machine state at every call boundary: native mode, M = X = 0 (16-bit A and index), decimal clear. What a
+     function must keep (D, the data bank, S balanced, the direct page's callee-saved part) and what it may change
+     (A, X, Y, the flags, the scratch pseudo-registers).
+   - Arguments: pushed on the hardware stack, right to left, so `printf`'s first argument is at a fixed offset.
+     Whether the caller or the callee removes them (the caller, recommended, so variadic and fixed-argument calls
+     are alike), and whether the last argument comes in a register (cc65's `fastcall`: decide by the measurement).
+     `char` arguments promoted to 16 bits.
+   - The frame: after `JSL` the return address is at 1-3,s, the arguments above it. Locals are made by moving S
+     (`TSC`/`SEC`/`SBC #n`/`TCS`, or `PHA`s for a few bytes), so every local and argument is at a constant offset
+     from S that the code generator tracks as it pushes and pops.
+   - Return values: 8 and 16 bits in A; 32 bits in A (low) and X (high); a 3-byte function pointer in A (low 16)
+     and X's low byte (bank); a struct by a hidden pointer argument.
+   - The direct page: the compiler's pseudo-registers at fixed offsets from D (scratch, a 32-bit accumulator's high
+     word as cc65's `sreg`, pointer temporaries), size stated. Every access goes through D; nothing assumes D = 0,
+     and no fixed bank 0 address is used, so a program, a driver and OODOS's kernel each have their own direct page
+     (oodos2 D2, "the direct page and the stack are per context").
+   - Indirect calls (written in (a), built in (d)): the target is pushed as a return address and reached by `RTL`,
+     or by `JML [dp]` through the caller's own direct page, never through a bank 0 absolute.
+   - Far data pointers (C4) are reserved: their size (3 bytes used, stored in 4) and how they are passed (A and X,
+     as a `long`), so C4 adds a type and changes no existing call.
+   - Interrupts: the convention a C interrupt handler would need (its own D and data bank), stated only, not built.
+   - What OODOS's assembly needs to call C and be called by it: the shim's shape, against D1 (`JSL OS_CALL`, the
+     function in X, carry on error) and D2.
+2. **The owner reviews the convention** as an interface: one round on the document, against BRIEF, D1, D2, D3 and
+   S1's findings.
+3. **The measurement (intake answer 3):** the same small functions hand-compiled both ways, the hardware stack with
+   stack-relative addressing and cc65's direct-page software stack, compared in bytes and cycles in run816. If the
+   hardware stack doesn't win, the convention goes back to the owner before code.
+4. **The skeleton**, to the convention: selection (question 3), `codegen816.c`, entry and exit, calls, arguments,
+   locals, returns, `return 42`, a crt0 for run816 (D and S set, data bank set, initialised data copied into bank 0
+   per C0's F9, `main` called, its result returned to run816).
+5. **Tests:** small C programs under `test/oocc/` (new), each built for the 65816 and run in run816 by a target in
+   `ci/check.sh`, with the 6502 suite still passing.
+
+## Risks
+
+- The `g_*` interface may carry 6502 assumptions (A/X as the primary register pair, `sreg`, a byte-addressed
+  zero-page stack, `ptr1`), which a 16-bit machine may not fit one for one. If it doesn't fit, C1(b) is larger than
+  planned. Found out in (a)'s skeleton, and reported then.
+- The stack offsets the code generator tracks drift whenever it pushes or pops without accounting for it. Every
+  test in (a) and (b) checks that S on return equals S on entry.
+- Two code generators in one compiler: everything that calls `g_*` must be right for both. The 6502 suite on every
+  gate guards the 6502 side.
+
+## Questions for the owner (2026-12-04)
+
+1. **The data model.** BRIEF's v1 (16-bit data pointers, one bank) runs C2's trial with a far-copy helper in its
+   harness, but OODOS's D2 needs 24-bit data pointers, so oocc can't take over from vbcc until C4. Options:
+   (a) keep v1 as BRIEF has it, with the convention reserving far pointers now so C4 adds without changing calls;
+   (b) make v1 large data (every data pointer 24-bit, an object never crossing a bank), which is what D2 asks for
+   but makes every pointer access long-indexed and larger and slower;
+   (c) v1 small data with a `far` qualifier from the start (part of C4 brought forward).
+   **Recommended: (a).** Correctness first on the simpler model; far pointers designed now, built in C4; the
+   reopening of D2 after C2 is told that C4 is needed too.
+2. **The C library for C1(e).** The suite needs `printf` and friends, `malloc`, `setjmp` and more, and cc65's
+   library is 6502 assembly. **Recommended:** a small C library written in C and compiled by oocc itself (with
+   `setjmp`, the runtime helpers and the I/O stubs in assembly), scoped to what the suite uses. It grows into C2's
+   libc for OODOS. This moves part of C2 into C1(e), and compiling it is a test of the compiler in itself.
+3. **How the native back end is selected.** Upstream's `--cpu 65816` means 6502 code with 65816 opcodes, in
+   emulation mode. Options: (a) `--cpu 65816` selects the new native back end in this fork; (b) a new option (e.g.
+   `--native816`, implied by the `oo2` target) selects it, and `--cpu 65816` keeps upstream's meaning.
+   **Recommended: (b).** Upstream's meaning stays, so merges and an offer upstream after C2 stay clean.
+4. **The optimiser in C1.** cc65's optimiser assumes 8-bit registers. **Recommended:** off for the native back end
+   until C3, which writes 65816 passes. `-O` is accepted and ignored for it, with a note. C1 is correct and large;
+   C3 makes it small.
+
+The answers are recorded verbatim below, before the convention is written.
