@@ -132,3 +132,24 @@ So:
 3. **(b)**: a new option (e.g. `--native816`, implied by the `oo2` target) selects the native back end;
    `--cpu 65816` keeps upstream's meaning.
 4. **Yes**: the optimiser is off for the native back end until C3; `-O` is accepted and ignored for it, with a note.
+
+## The convention's review (2026-12-04)
+
+`spec/abi-65816.md` was put to the owner with four decisions (data in bank 0 with DBR 0; function pointers stored
+in 4 bytes; every argument on the stack; 64 bytes of direct page laid out 16/16/32). The owner asked two questions
+first:
+
+> but the 16 bit pointers are only temporary or will atleast have the otion of being 24 pointers at some point?
+
+> does it have to be far pointers?
+
+The answers given: 16-bit data pointers are v1's only; C4 brings 24-bit ones, and section 9 already fixes how they
+are passed. Four ways to reach other banks were laid out: (A) a large data model, every data pointer 24-bit, plain
+C; (B) a `far` qualifier; (C) no 24-bit pointers in C, copies at the edges (which would change D2's requirement);
+(D) a data bank of the program's own with a second stack for address-taken locals. Recommended for C4: (A), with
+(B) possibly later as a speed option; the choice made at C4, after C2's numbers. None of them changes C1. The
+owner's answer:
+
+> as recommended
+
+So the four decisions stand as recommended, and C4 is to plan on (A), the large data model.
