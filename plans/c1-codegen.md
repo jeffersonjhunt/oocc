@@ -118,3 +118,17 @@ Each unit is a lifecycle of its own, on its own branch, gated and reviewed, merg
    C3 makes it small.
 
 The answers are recorded verbatim below, before the convention is written.
+
+## The owner's answers (2026-12-04)
+
+> as recommended
+
+So:
+
+1. **(a)**: v1 as BRIEF has it (16-bit data pointers in one bank). The convention reserves far data pointers now,
+   so C4 adds them without changing any call. D2 is reopened after C2, told that C4 is needed too.
+2. **Yes**: C1(e)'s library is a small C library written in C and compiled by oocc (with `setjmp`, the runtime
+   helpers and the I/O stubs in assembly), scoped to what the suite uses, growing into C2's libc.
+3. **(b)**: a new option (e.g. `--native816`, implied by the `oo2` target) selects the native back end;
+   `--cpu 65816` keeps upstream's meaning.
+4. **Yes**: the optimiser is off for the native back end until C3; `-O` is accepted and ignored for it, with a note.
