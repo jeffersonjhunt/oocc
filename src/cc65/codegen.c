@@ -806,7 +806,7 @@ void g_getstatic (unsigned flags, uintptr_t label, long offs)
 /* Fetch an static memory cell into the primary register */
 {
     if (Native816) {
-        n816_todo ("a global or static variable");
+        n816_getstatic (flags, label, offs);
         return;
     }
     /* Create the correct label name */
@@ -926,7 +926,7 @@ void g_getind (unsigned Flags, unsigned Offs)
 */
 {
     if (Native816) {
-        n816_todo ("an access through a pointer");
+        n816_getind (Flags, Offs);
         return;
     }
     /* If the offset is greater than 255, add the part that is > 255 to
@@ -982,7 +982,7 @@ void g_leasp (int Offs)
 /* Fetch the address of the specified symbol into the primary register */
 {
     if (Native816) {
-        n816_todo ("the address of a local");
+        n816_leasp (Offs);
         return;
     }
     unsigned char Lo, Hi;
@@ -1105,7 +1105,7 @@ void g_putstatic (unsigned flags, uintptr_t label, long offs)
 /* Store the primary register into the specified static memory cell */
 {
     if (Native816) {
-        n816_todo ("a store to a global or static variable");
+        n816_putstatic (flags, label, offs);
         return;
     }
     /* Create the correct label name */
@@ -1212,7 +1212,7 @@ void g_putind (unsigned Flags, unsigned Offs)
 */
 {
     if (Native816) {
-        n816_todo ("a store through a pointer");
+        n816_putind (Flags, Offs);
         return;
     }
     /* We can handle offsets below $100 directly, larger offsets must be added
@@ -1326,7 +1326,7 @@ void g_tosint (unsigned flags)
 /* Make sure, the value on TOS is an int. Convert if necessary */
 {
     if (Native816) {
-        n816_todo ("a conversion to int");
+        n816_tosint (flags);
         return;
     }
     switch (flags & CF_TYPEMASK) {
@@ -1372,7 +1372,7 @@ void g_regint (unsigned from)
 */
 {
     if (Native816) {
-        n816_todo ("a conversion to int");
+        n816_regint (from);
         return;
     }
     switch (from & CF_TYPEMASK) {
@@ -1690,7 +1690,7 @@ void g_addlocal (unsigned flags, int offs)
 /* Add a local variable to ax */
 {
     if (Native816) {
-        n816_todo ("the address of a local");
+        n816_addlocal (flags, offs);
         return;
     }
     unsigned L;
@@ -1753,7 +1753,7 @@ void g_addstatic (unsigned flags, uintptr_t label, long offs)
 /* Add a static variable to ax */
 {
     if (Native816) {
-        n816_todo ("the address of a static");
+        n816_addstatic (flags, label, offs);
         return;
     }
     unsigned L;
@@ -1817,7 +1817,7 @@ void g_addeqstatic (unsigned flags, uintptr_t label, long offs,
 /* Emit += for a static variable */
 {
     if (Native816) {
-        n816_todo ("+= on a static");
+        n816_addeqstatic (flags, label, offs, val, 0);
         return;
     }
     /* Create the correct label name */
@@ -1941,7 +1941,7 @@ void g_addeqlocal (unsigned flags, int Offs, unsigned long val)
 /* Emit += for a local variable */
 {
     if (Native816) {
-        n816_todo ("+= on a local");
+        n816_addeqlocal (flags, Offs, val, 0);
         return;
     }
     /* Calculate the true offset, check it, load it into Y */
@@ -2020,7 +2020,7 @@ void g_addeqind (unsigned flags, unsigned offs, unsigned long val)
 /* Emit += for the location with address in ax */
 {
     if (Native816) {
-        n816_todo ("+= through a pointer");
+        n816_addeqind (flags, offs, val, 0);
         return;
     }
     /* If the offset is too large for a byte register, add the high byte
@@ -2064,7 +2064,7 @@ void g_subeqstatic (unsigned flags, uintptr_t label, long offs,
 /* Emit -= for a static variable */
 {
     if (Native816) {
-        n816_todo ("-= on a static");
+        n816_addeqstatic (flags, label, offs, val, 1);
         return;
     }
     /* Create the correct label name */
@@ -2205,7 +2205,7 @@ void g_subeqlocal (unsigned flags, int Offs, unsigned long val)
 /* Emit -= for a local variable */
 {
     if (Native816) {
-        n816_todo ("-= on a local");
+        n816_addeqlocal (flags, Offs, val, 1);
         return;
     }
     /* Calculate the true offset, check it, load it into Y */
@@ -2266,7 +2266,7 @@ void g_subeqind (unsigned flags, unsigned offs, unsigned long val)
 /* Emit -= for the location with address in ax */
 {
     if (Native816) {
-        n816_todo ("-= through a pointer");
+        n816_addeqind (flags, offs, val, 1);
         return;
     }
     /* If the offset is too large for a byte register, add the high byte
@@ -2315,7 +2315,7 @@ void g_addaddr_local (unsigned flags attribute ((unused)), int offs)
 /* Add the address of a local variable to ax */
 {
     if (Native816) {
-        n816_todo ("the address of a local");
+        n816_addaddr_local (offs);
         return;
     }
     unsigned L = 0;
@@ -2362,7 +2362,7 @@ void g_addaddr_static (unsigned flags, uintptr_t label, long offs)
 /* Add the address of a static variable to ax */
 {
     if (Native816) {
-        n816_todo ("the address of a static");
+        n816_addaddr_static (flags, label, offs);
         return;
     }
     /* Create the correct label name */
@@ -2390,7 +2390,7 @@ void g_save (unsigned flags)
 /* Copy primary register to hold register. */
 {
     if (Native816) {
-        n816_todo ("this expression (save)");
+        n816_save (flags);
         return;
     }
     /* Check the size and determine operation */
@@ -2423,7 +2423,7 @@ void g_restore (unsigned flags)
 /* Copy hold register to primary. */
 {
     if (Native816) {
-        n816_todo ("this expression (restore)");
+        n816_restore (flags);
         return;
     }
     /* Check the size and determine operation */
@@ -2458,7 +2458,7 @@ void g_cmp (unsigned flags, unsigned long val)
 */
 {
     if (Native816) {
-        n816_todo ("a comparison");
+        n816_cmp (flags, val);
         return;
     }
     unsigned L;
@@ -2527,7 +2527,7 @@ void g_test (unsigned flags)
 /* Test the value in the primary and set the condition codes */
 {
     if (Native816) {
-        n816_todo ("a test of a value");
+        n816_test (flags);
         return;
     }
     switch (flags & CF_TYPEMASK) {
@@ -2628,7 +2628,7 @@ void g_swap (unsigned flags)
 */
 {
     if (Native816) {
-        n816_todo ("this expression (swap)");
+        n816_swap (flags);
         return;
     }
     switch (flags & CF_TYPEMASK) {
@@ -2714,7 +2714,7 @@ void g_truejump (unsigned flags attribute ((unused)), unsigned label)
 /* Jump to label if zero flag clear */
 {
     if (Native816) {
-        n816_todo ("a conditional jump");
+        n816_truejump (label);
         return;
     }
     AddCodeLine ("jne %s", LocalLabelName (label));
@@ -2726,7 +2726,7 @@ void g_falsejump (unsigned flags attribute ((unused)), unsigned label)
 /* Jump to label if zero flag set */
 {
     if (Native816) {
-        n816_todo ("a conditional jump");
+        n816_falsejump (label);
         return;
     }
     AddCodeLine ("jeq %s", LocalLabelName (label));
@@ -2742,7 +2742,7 @@ void g_branch (unsigned Label)
 */
 {
     if (Native816) {
-        n816_todo ("a branch");
+        n816_branch (Label);
         return;
     }
     if ((CPUIsets[CPU] & (CPU_ISET_65SC02 | CPU_ISET_6502DTV)) != 0) {
@@ -2758,7 +2758,7 @@ void g_lateadjustSP (unsigned label)
 /* Adjust stack based on non-immediate data */
 {
     if (Native816) {
-        n816_todo ("this stack adjustment");
+        n816_lateadjustSP (label);
         return;
     }
     AddCodeLine ("pha");
@@ -2883,7 +2883,7 @@ void g_sub (unsigned flags, unsigned long val)
 /* Primary = TOS - Primary */
 {
     if (Native816) {
-        n816_todo ("a subtraction");
+        n816_sub (flags, val);
         return;
     }
     static const char* const ops[4] = {
@@ -2918,7 +2918,7 @@ void g_mul (unsigned flags, unsigned long val)
 /* Primary = TOS * Primary */
 {
     if (Native816) {
-        n816_todo ("a multiplication");
+        n816_mul (flags, val);
         return;
     }
     static const char* const ops[4] = {
@@ -3054,7 +3054,7 @@ void g_div (unsigned flags, unsigned long val)
 /* Primary = TOS / Primary */
 {
     if (Native816) {
-        n816_todo ("a division");
+        n816_div (flags, val);
         return;
     }
     static const char* const ops[4] = {
@@ -3169,7 +3169,7 @@ void g_mod (unsigned flags, unsigned long val)
 /* Primary = TOS % Primary */
 {
     if (Native816) {
-        n816_todo ("a modulo");
+        n816_mod (flags, val);
         return;
     }
     static const char* const ops[4] = {
@@ -3198,7 +3198,7 @@ void g_or (unsigned flags, unsigned long val)
 /* Primary = TOS | Primary */
 {
     if (Native816) {
-        n816_todo ("a bitwise or");
+        n816_or (flags, val);
         return;
     }
     static const char* const ops[4] = {
@@ -3272,7 +3272,7 @@ void g_xor (unsigned flags, unsigned long val)
 /* Primary = TOS ^ Primary */
 {
     if (Native816) {
-        n816_todo ("an exclusive or");
+        n816_xor (flags, val);
         return;
     }
     static const char* const ops[4] = {
@@ -3344,7 +3344,7 @@ void g_and (unsigned Flags, unsigned long Val)
 /* Primary = TOS & Primary */
 {
     if (Native816) {
-        n816_todo ("a bitwise and");
+        n816_and (Flags, Val);
         return;
     }
     static const char* const ops[4] = {
@@ -3440,7 +3440,7 @@ void g_asr (unsigned flags, unsigned long val)
 /* Primary = TOS >> Primary */
 {
     if (Native816) {
-        n816_todo ("a right shift");
+        n816_asr (flags, val);
         return;
     }
     static const char* const ops[4] = {
@@ -3626,7 +3626,7 @@ void g_asl (unsigned flags, unsigned long val)
 /* Primary = TOS << Primary */
 {
     if (Native816) {
-        n816_todo ("a left shift");
+        n816_asl (flags, val);
         return;
     }
     static const char* const ops[4] = {
@@ -3754,7 +3754,7 @@ void g_neg (unsigned Flags)
 /* Primary = -Primary */
 {
     if (Native816) {
-        n816_todo ("a negation");
+        n816_neg (Flags);
         return;
     }
     switch (Flags & CF_TYPEMASK) {
@@ -3787,7 +3787,7 @@ void g_bneg (unsigned flags)
 /* Primary = !Primary */
 {
     if (Native816) {
-        n816_todo ("a logical not");
+        n816_bneg (flags);
         return;
     }
     switch (flags & CF_TYPEMASK) {
@@ -3815,7 +3815,7 @@ void g_com (unsigned Flags)
 /* Primary = ~Primary */
 {
     if (Native816) {
-        n816_todo ("a complement");
+        n816_com (Flags);
         return;
     }
     switch (Flags & CF_TYPEMASK) {
@@ -3846,7 +3846,7 @@ void g_inc (unsigned flags, unsigned long val)
 /* Increment the primary register by a given number */
 {
     if (Native816) {
-        n816_todo ("an increment");
+        n816_inc (flags, val);
         return;
     }
     /* Don't inc by zero */
@@ -3949,7 +3949,7 @@ void g_dec (unsigned flags, unsigned long val)
 /* Decrement the primary register by a given number */
 {
     if (Native816) {
-        n816_todo ("a decrement");
+        n816_dec (flags, val);
         return;
     }
     /* Don't dec by zero */
@@ -4053,7 +4053,7 @@ void g_eq (unsigned flags, unsigned long val)
 /* Test for equal */
 {
     if (Native816) {
-        n816_todo ("a comparison");
+        n816_eq (flags, val);
         return;
     }
     static const char* const ops[4] = {
@@ -4111,7 +4111,7 @@ void g_ne (unsigned flags, unsigned long val)
 /* Test for not equal */
 {
     if (Native816) {
-        n816_todo ("a comparison");
+        n816_ne (flags, val);
         return;
     }
     static const char* const ops[4] = {
@@ -4169,7 +4169,7 @@ void g_lt (unsigned flags, unsigned long val)
 /* Test for less than */
 {
     if (Native816) {
-        n816_todo ("a comparison");
+        n816_lt (flags, val);
         return;
     }
     static const char* const ops[4] = {
@@ -4335,7 +4335,7 @@ void g_le (unsigned flags, unsigned long val)
 /* Test for less than or equal to */
 {
     if (Native816) {
-        n816_todo ("a comparison");
+        n816_le (flags, val);
         return;
     }
     static const char* const ops[4] = {
@@ -4454,7 +4454,7 @@ void g_gt (unsigned flags, unsigned long val)
 /* Test for greater than */
 {
     if (Native816) {
-        n816_todo ("a comparison");
+        n816_gt (flags, val);
         return;
     }
     static const char* const ops[4] = {
@@ -4597,7 +4597,7 @@ void g_ge (unsigned flags, unsigned long val)
 /* Test for greater than or equal to */
 {
     if (Native816) {
-        n816_todo ("a comparison");
+        n816_ge (flags, val);
         return;
     }
     static const char* const ops[4] = {
@@ -4877,7 +4877,7 @@ void g_initauto (unsigned Label, unsigned Size)
 /* Initialize a local variable at stack offset zero from static data */
 {
     if (Native816) {
-        n816_todo ("an initialised local array or struct");
+        n816_initauto (Label, Size);
         return;
     }
     unsigned CodeLabel = GetLocalLabel ();
@@ -4907,7 +4907,7 @@ void g_initstatic (unsigned InitLabel, unsigned VarLabel, unsigned Size)
 /* Initialize a static local variable from static initialization data */
 {
     if (Native816) {
-        n816_todo ("a static initialisation");
+        n816_initstatic (InitLabel, VarLabel, Size);
         return;
     }
     if (Size <= 128) {

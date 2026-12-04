@@ -10,7 +10,7 @@
 
 /* oocc, an altered version of cc65 (zlib licence, LICENSE). Each g_* function
 ** in codegen.c calls the n816_* one of the same name when Native816 is set.
-** What C1(a) doesn't build yet stops the compile with an error, through
+** What isn't built yet stops the compile with an error, through
 ** n816_todo, rather than emitting 6502 code.
 */
 
@@ -56,6 +56,55 @@ void n816_add (unsigned Flags, unsigned long Val);
 void n816_call (unsigned Flags, const char* Label, unsigned ArgSize);
 void n816_space (int Space);
 void n816_drop (unsigned Space);
+
+/* C1(b) */
+void n816_sub (unsigned Flags, unsigned long Val);
+void n816_and (unsigned Flags, unsigned long Val);
+void n816_or (unsigned Flags, unsigned long Val);
+void n816_xor (unsigned Flags, unsigned long Val);
+void n816_asl (unsigned Flags, unsigned long Val);
+void n816_asr (unsigned Flags, unsigned long Val);
+void n816_mul (unsigned Flags, unsigned long Val);
+void n816_div (unsigned Flags, unsigned long Val);
+void n816_mod (unsigned Flags, unsigned long Val);
+void n816_neg (unsigned Flags);
+void n816_com (unsigned Flags);
+void n816_bneg (unsigned Flags);
+void n816_eq (unsigned Flags, unsigned long Val);
+void n816_ne (unsigned Flags, unsigned long Val);
+void n816_lt (unsigned Flags, unsigned long Val);
+void n816_le (unsigned Flags, unsigned long Val);
+void n816_gt (unsigned Flags, unsigned long Val);
+void n816_ge (unsigned Flags, unsigned long Val);
+void n816_cmp (unsigned Flags, unsigned long Val);
+void n816_test (unsigned Flags);
+void n816_truejump (unsigned Label);
+void n816_falsejump (unsigned Label);
+void n816_branch (unsigned Label);
+void n816_inc (unsigned Flags, unsigned long Val);
+void n816_dec (unsigned Flags, unsigned long Val);
+void n816_regint (unsigned From);
+void n816_tosint (unsigned Flags);
+void n816_save (unsigned Flags);
+void n816_restore (unsigned Flags);
+void n816_swap (unsigned Flags);
+void n816_getstatic (unsigned Flags, uintptr_t Label, long Offs);
+void n816_putstatic (unsigned Flags, uintptr_t Label, long Offs);
+void n816_getind (unsigned Flags, unsigned Offs);
+void n816_putind (unsigned Flags, unsigned Offs);
+void n816_leasp (int Offs);
+void n816_addaddr_local (int Offs);
+void n816_addaddr_static (unsigned Flags, uintptr_t Label, long Offs);
+void n816_addlocal (unsigned Flags, int Offs);
+void n816_addstatic (unsigned Flags, uintptr_t Label, long Offs);
+void n816_addeqlocal (unsigned Flags, int Offs, unsigned long Val, int Sub);
+void n816_addeqstatic (unsigned Flags, uintptr_t Label, long Offs,
+                       unsigned long Val, int Sub);
+void n816_addeqind (unsigned Flags, unsigned Offs, unsigned long Val, int Sub);
+void n816_initauto (unsigned Label, unsigned Size);
+void n816_initstatic (unsigned InitLabel, unsigned VarLabel, unsigned Size);
+void n816_lateadjustSP (unsigned Label);
+void n816_copy (unsigned Size);
 
 
 
