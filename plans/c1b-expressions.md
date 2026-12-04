@@ -119,3 +119,6 @@ Each fix was undone in turn and `charops.c` failed (exits 1, 6 and 12); a BSS cl
 `char` also reads the byte after it. Memory is unaffected; a memory-mapped I/O register whose read has a side
 effect (a joypad shift register, a read-to-clear status) is not. Byte-sized loads, at least for `volatile`, come
 with the target work.
+
+**The gate after the fixes:** `ci/check.sh` passed at 8be1e1d47 on aarch64 and x86_64 (the 6502 suites, 18 native
+tests, 27 `test/val` programs natively). C1(b) is ready to merge on the owner's word.
