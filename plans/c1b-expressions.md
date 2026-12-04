@@ -1,0 +1,66 @@
+# C1(b): 16-bit expressions — plan
+
+Unit C1(b) of plans/c1-codegen.md: `char`, `int` and pointer arithmetic, compares, branches, loops, globals and
+statics, arrays and structs, in the native 65816 back end, to spec/abi-65816.md (unchanged by this unit).
+
+**Done when** (plans/c1-codegen.md): the `test/val` programs that use only these pass in run816, beside the 6502
+runs that keep passing; plus `test/oocc/c` tests for each feature. Tier `undeployed`, class `behaviour`: one
+gate at the branch's end on arm64 and x86-64, one review round.
+
+## What was found before planning (2026-12-04)
+
+- **`test/val` has 327 programs; 33 use no C library** (no `printf`, `puts`, `malloc`, string functions,
+  `assert`, `exit` or `#include`). Most of the others print only to report a failure, but they still need
+  `printf`, which is C1(e).
+- **Of the 33, natively today:** 8 pass already (`bug1357-pp`, `bug1853-inline-asm`, `bug2231`, `bug2520`,
+  `bug2523`, `ppshift`, `pr1833`, `pragmas`: mostly front-end tests whose `main` returns 0). 3 fail only for want
+  of data segments in run816's config (`bug1143warn`, `bug2020-ok`, `void-size1`). The rest stop on, by how often:
+  globals and statics; compares and conditional jumps; stores through pointers and addresses as values;
+  `+=` on locals and statics; `++`/`--` inside expressions; subtraction, xor, modulo; `char`/`int` conversions.
+- **Not C1(b)'s, among the 33:** `computedgoto` (GNU computed goto), `trampoline` (wrapped calls) and
+  `jmp-callax` (6502 assembly) are 6502-specific; `float-const-convert` and parts of others need `long`
+  arithmetic (C1(c)); `switch` and calls through pointers are C1(d).
+- **crt0 copies no data yet** (C0's F9): globals need `DATA` copied from the image into bank 0, `BSS` cleared, and
+  `RODATA` (string literals, `const` tables) in bank 0 too, since a 16-bit data pointer reaches only bank 0
+  (spec section 2).
+
+## The work
+
+| Part | What | Tested by |
+|---|---|---|
+| 1. Data in bank 0 | run816's ld65 config gets `RODATA`, `DATA` (loaded in bank 1, run in bank 0) and `BSS` in bank 0; crt0 copies `RODATA` and `DATA` with `MVN` and clears `BSS`; `g_getstatic`, `g_putstatic`, addresses of globals and string literals as values | globals initialised and not, statics, a string literal read by index |
+| 2. Pointers | `g_getind`, `g_putind` (through `r0` on the direct page, `(r0),y`), `g_leasp` and `g_addaddr_local` (a local's address: `TSC`, `CLC`, `ADC #n`), `g_addaddr_static`, `g_addlocal`, `g_addstatic` | pointers to locals and globals, `char` and `int` through pointers, pointer arithmetic, arrays of `int` and of structs |
+| 3. Arithmetic | `sub`, `rsub`, `and`, `or`, `xor`, `asl`, `asr` (shifts by a constant inline, by a variable in a loop), `neg`, `com`, `bneg`, `inc`, `dec`, `+=`/`-=` on locals, statics and through pointers; 16-bit `mul`, `div`, `mod` by runtime helpers in assembly (question 2) | each operator, signed and unsigned, with values at the edges (0, 1, −1, `0x7FFF`, `0x8000`, `0xFFFF`) |
+| 4. Compares and branches | `g_cmp`, `g_test`, `g_eq` … `g_ge`, signed and unsigned, `char` and `int`, and the conditional jumps; `if`, `while`, `do`, `for`, `&&`, `||`, `?:`, `break`, `continue`, `goto` | each compare at the signed/unsigned boundary (`0x7FFF` against `0x8000`), loops that count down through 0 (S1's `int`/`uint16_t` loop) |
+| 5. Conversions and the rest | `char`↔`int` casts (`g_typecast`, `g_regint`, `g_tosint`), `++`/`--` inside expressions (the deferred operations, saving A natively), `g_save`/`g_restore`/`g_swap`, struct copy and initialised local arrays (`g_initauto`) | the conversions both ways, `a[i++] = b[j--]`, struct assignment |
+| 6. `test/val` | `test/oocc/val.sh`: the chosen `test/val` programs compiled natively and run, expecting 0; in `ci/check.sh` | the list (question 3) |
+
+Each part is committed as it passes its tests. Every code path still not built keeps stopping with "can't
+compile yet".
+
+## Risks
+
+- **8-bit `char` in a 16-bit accumulator.** A `char` load is extended to 16 bits, so compares and arithmetic
+  work on 16 bits; stores are 8-bit with `SEP`. A store or compare done in the wrong width is the likeliest bug:
+  the tests use values whose high byte differs from the extension (`0x80` to `0xFF` as `unsigned char` and
+  `signed char`).
+- **Flags after a compare.** cc65's 6502 code generator leaves a boolean in A/X and the Z flag set for the
+  conditional jump; the native code generator must do the same with 16-bit compares, and signed compares need
+  the V flag (`BVC`/`EOR #$8000`).
+- **The front end assumes 6502 code in a few more places than C1(a) found** (the reviewer listed none left
+  unguarded, but parts 3 and 5 build the paths that were stopped). Each new path gets a test.
+
+## Questions for the owner (2026-12-04)
+
+1. **Where the native runtime lives** (crt0 and the helpers for multiply, divide and modulo). Options: (a) under
+   `test/oocc/run816/` beside crt0 for now, moved into a proper library when C1(e) builds the C library; (b) a
+   new library built by `make lib` now. **Recommended: (a).** C1(e) decides the library's shape (compiled by
+   oocc, question 2 of the C1 plan); building a library target now would be redone then.
+2. **16-bit multiply, divide and modulo in C1(b)**, with 32-bit in C1(c)? `int` arithmetic is C1(b)'s, and array
+   indexing by a struct's size multiplies. **Recommended: yes**, as small assembly helpers to this convention.
+3. **C1(b)'s `test/val` list:** the library-free programs that need nothing of C1(c), (d) or (e) and nothing
+   6502-specific, fixed in this file after the first pass, about 25 of the 33. The rest of `test/val` waits for
+   C1(e)'s `printf`. **Recommended: yes**; a program that turns out to need a later unit is moved to that unit's
+   list with the reason, not left failing.
+
+The answers are recorded verbatim below before code.
