@@ -98,3 +98,24 @@ The other six, by the unit they need:
 Asked: leave `bss-name` out of the native list for good, rather than give C variables part of the direct page.
 
 > as recommended
+
+## Review round 1 (2026-12-04)
+
+A fresh read-only reviewer, on c53b02c1b. The owner's dispositions: "as recommended".
+
+| # | Kind | Finding | Disposition |
+|---|---|---|---|
+| F1 | critical · real | `gc++`/`gc--` on a global or static char used cc65's 6502 shortcut, a bare `inc`/`dec`: 16-bit natively, it changed the next byte | fixed: the shortcut is 6502-only (expr.c) |
+| F2 | major · real | the value of a compound assignment to a char wasn't cut to 8 bits (`r = (c *= 2)` gave 400) | fixed: a kept char is extended again after its 8-bit store (putlocal, putstatic, putind) |
+| F3 | minor · real | a fixed address below `$100` assembled as direct page, which is D-relative | fixed: globals' and statics' operands are forced absolute (`a:`) |
+| F4 | minor · real | a char load reads two bytes; reading the byte after an I/O register can have side effects on real hardware | accepted: a C1 restriction, below |
+| F5 | minor · guard | the tests missed F1-F3, and `bss.c` couldn't see a clear starting a byte low | fixed: `test/oocc/c/charops.c`; `bss.c`'s last DATA bytes are nonzero |
+| F6 | nit · contrived | chars are sometimes extended twice | accepted: an optimiser matter |
+
+Each fix was undone in turn and `charops.c` failed (exits 1, 6 and 12); a BSS clear starting a byte low fails
+`bss.c` and `charops.c`.
+
+**A C1 restriction (F4):** the native back end reads a `char` as 16 bits and keeps the low byte, so reading a
+`char` also reads the byte after it. Memory is unaffected; a memory-mapped I/O register whose read has a side
+effect (a joypad shift register, a read-to-clear status) is not. Byte-sized loads, at least for `volatile`, come
+with the target work.

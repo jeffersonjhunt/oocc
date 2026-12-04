@@ -137,6 +137,18 @@ static void ExtendChar (unsigned Flags)
 
 
 
+static void KeepChar (unsigned Flags)
+/* After a char's 8-bit store: the primary, if kept, is the char as stored,
+** extended (the 16-bit value in A may have carried past 8 bits).
+*/
+{
+    if ((Flags & CF_NOKEEP) == 0) {
+        ExtendChar (Flags);
+    }
+}
+
+
+
 static void MoveS (int Bytes)
 /* Move S by Bytes (down if negative), keeping A and X */
 {
@@ -309,6 +321,7 @@ void n816_putlocal (unsigned Flags, int Offs, long Val)
             AddCodeLine ("sep #$20");
             AddCodeLine ("sta %u,s", SROffs (Offs, 0));
             AddCodeLine ("rep #$20");
+            KeepChar (Flags);
             break;
         case CF_INT:
             AddCodeLine ("sta %u,s", SROffs (Offs, 0));
@@ -406,6 +419,18 @@ void n816_drop (unsigned Space)
 /*****************************************************************************/
 /*                       C1(b): operands and operators                       */
 /*****************************************************************************/
+
+
+
+static const char* AbsName (unsigned Flags, uintptr_t Label, long Offs)
+/* A global's or static's operand, forced absolute ("a:"): a numeric address
+** below $100 would otherwise assemble as direct page, which is D-relative.
+*/
+{
+    static char Buf[256];
+    snprintf (Buf, sizeof (Buf), "a:%s", GetLabelName (Flags, Label, Offs));
+    return Buf;
+}
 
 
 
@@ -937,7 +962,7 @@ void n816_swap (unsigned Flags)
 void n816_getstatic (unsigned Flags, uintptr_t Label, long Offs)
 /* Load a global or static into the primary (absolute: DBR is 0) */
 {
-    const char* L = GetLabelName (Flags, Label, Offs);
+    const char* L = AbsName (Flags, Label, Offs);
     switch (Flags & CF_TYPEMASK) {
         case CF_CHAR:
             AddCodeLine ("lda %s", L);
@@ -964,12 +989,13 @@ void n816_getstatic (unsigned Flags, uintptr_t Label, long Offs)
 void n816_putstatic (unsigned Flags, uintptr_t Label, long Offs)
 /* Store the primary into a global or static, keeping the primary */
 {
-    const char* L = GetLabelName (Flags, Label, Offs);
+    const char* L = AbsName (Flags, Label, Offs);
     switch (Flags & CF_TYPEMASK) {
         case CF_CHAR:
             AddCodeLine ("sep #$20");
             AddCodeLine ("sta %s", L);
             AddCodeLine ("rep #$20");
+            KeepChar (Flags);
             break;
         case CF_INT:
             AddCodeLine ("sta %s", L);
@@ -1030,6 +1056,7 @@ void n816_putind (unsigned Flags, unsigned Offs)
             AddCodeLine ("sep #$20");
             AddCodeLine ("sta (1,s),y");
             AddCodeLine ("rep #$20");
+            KeepChar (Flags);
             break;
         case CF_INT:
             AddCodeLine ("ldy #$%04X", Offs);
@@ -1126,7 +1153,7 @@ void n816_addstatic (unsigned Flags, uintptr_t Label, long Offs)
         AddCodeLine ("adc r0");
     } else {
         AddCodeLine ("clc");
-        AddCodeLine ("adc %s", GetLabelName (Flags, Label, Offs));
+        AddCodeLine ("adc %s", AbsName (Flags, Label, Offs));
     }
 }
 
@@ -1250,7 +1277,7 @@ void n816_initauto (unsigned Label, unsigned Size)
     AddCodeLine ("tsc");
     AddCodeLine ("inc a");
     AddCodeLine ("sta r0");
-    CopyBytes (GetLabelName (CF_STATIC, Label, 0), "(r0)", Size);
+    CopyBytes (AbsName (CF_STATIC, Label, 0), "(r0)", Size);
 }
 
 
@@ -1259,8 +1286,8 @@ void n816_initstatic (unsigned InitLabel, unsigned VarLabel, unsigned Size)
 /* Copy a static's initial value from static data */
 {
     char Src[64];
-    strcpy (Src, GetLabelName (CF_STATIC, InitLabel, 0));
-    CopyBytes (Src, GetLabelName (CF_STATIC, VarLabel, 0), Size);
+    strcpy (Src, AbsName (CF_STATIC, InitLabel, 0));
+    CopyBytes (Src, AbsName (CF_STATIC, VarLabel, 0), Size);
 }
 
 
