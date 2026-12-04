@@ -65,6 +65,14 @@ linuxdoc tools) and the mingw cross-build.
   script must run from an export.
 - x86-64 (intel-nuc, gcc 14.2.0): passed, run from an export on that host's own disk.
 
+**U2: done** (16d2dcd1a). Every tool's banner, and every file the tools stamp, reads e.g. `cc65 V2.19 - Git
+208822b91 (oocc, altered cc65)`. `ci/check-banner.sh` fails all 12 of U1's unaltered tools, and fails on an empty
+directory.
+
+**U3: passed on both, 2026-12-04, at 1d776f252.** `ci/check.sh` on arm64 (49 s, -j16) and `ci/remote.sh
+jhunt@intel-nuc.tworivers` on x86-64 (~4 min, -j4): every upstream step, then the banner check, with the banners
+naming 1d776f252.
+
 ## Risks
 
 - The x86-64 run is on intel-nuc (`jhunt@intel-nuc.tworivers`, x86_64, passwordless sudo, Docker 29.10.1, gcc,
