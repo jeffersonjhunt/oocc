@@ -4,13 +4,18 @@
  *
  *   run816 [-x CYCLES] [-c] [--load ADDR] IMAGE
  *
+ * -x CYCLES: stop with 254 after that many cycles; 0 is no limit, as in sim65. --load ADDR is hex. A number with
+ * anything after it, or too big, is refused (255).
+ *
  * The machine is a bare 65816, not an OO-2: RAM at $0000-$EFFF and in banks 1-15, an ACIA at $F000 for output,
  * and a 256-byte ROM at $FF00 that this program writes. The ROM resets into native mode with 16-bit registers,
  * D = 0, DBR = 0, and the stack at $EFFF. It turns on the ACIA's transmitter, calls the image by JSL at ADDR
  * (default $010000), and stops (STP) when the image returns by RTL.
  *
  * The image's contract:
- *   - Output: bytes written to $00F000 (STA $F000 while DBR = 0) go to stdout as they are.
+ *   - Output: bytes written to $00F000 (STA $F000 while DBR = 0) go to stdout as they are. Write them with
+ *     8-bit A (SEP #$20): a 16-bit store also writes $F001, which resets the ACIA, and every later byte is
+ *     silently dropped.
  *   - Exit: the low byte of A when it returns by RTL, or when it runs STP itself.
  *
  * Exit status, as sim65's: the image's exit code (0-255); 254 if it ran past CYCLES; 255 on any other failure:
@@ -72,6 +77,7 @@ namespace
             0x22, uint8_t(load), uint8_t(load >> 8), uint8_t(load >> 16), // FF11  JSL load
             0xDB,                         // FF15  STP           returned: A holds the exit code
         };
+        static_assert(sizeof reset == RETURN_STP - ROM_BASE + 1, "the return STP isn't at RETURN_STP");
         std::memcpy(rom.data(), reset, sizeof reset);
         rom[TRAP_STP - ROM_BASE] = 0xDB; // FF20  STP: every interrupt and BRK/COP lands here
         auto vec = [&](uint16_t at, uint16_t to) {
@@ -83,6 +89,20 @@ namespace
             vec(v, TRAP_STP);
         vec(0xFFFC, ROM_BASE); // RESET
         return rom;
+    }
+
+    /// A whole number in `base`, nothing after it, no overflow, at most `max`.
+    bool parse(const char *text, int base, uint64_t max, uint64_t &out)
+    {
+        if (!*text || *text == '-')
+            return false;
+        char *end = nullptr;
+        errno = 0;
+        const unsigned long long v = std::strtoull(text, &end, base);
+        if (errno || *end || v > max)
+            return false;
+        out = v;
+        return true;
     }
 
     bool write_bytes(const std::string &path, const void *data, size_t n)
@@ -108,12 +128,21 @@ int main(int argc, char **argv)
     for (int i = 1; i < argc; ++i)
     {
         const std::string a = argv[i];
+        uint64_t v = 0;
         if (a == "-x" && i + 1 < argc)
-            max_cycles = std::strtoull(argv[++i], nullptr, 0);
+        {
+            if (!parse(argv[++i], 0, UINT64_MAX, v))
+                return usage();
+            max_cycles = v; // 0: no limit
+        }
         else if (a == "-c")
             print_cycles = true;
         else if (a == "--load" && i + 1 < argc)
-            load = uint32_t(std::strtoul(argv[++i], nullptr, 16));
+        {
+            if (!parse(argv[++i], 16, 0xFFFFFF, v))
+                return usage();
+            load = uint32_t(v);
+        }
         else if (a == "--version")
         {
             std::fprintf(stderr, "run816 (oocc): ooe-6502 %s, test API %s\n", OOE6502_PIN,
@@ -177,14 +206,17 @@ int main(int argc, char **argv)
     Rig::RunResult r;
     for (;;)
     {
-        const uint64_t budget = max_cycles - ran < SLICE ? max_cycles - ran : SLICE;
+        const uint64_t budget = max_cycles == 0 || max_cycles - ran >= SLICE ? SLICE : max_cycles - ran;
         r = rig.run(budget);
         ran += r.cycles;
         const std::string out = rig.take_output();
         std::fwrite(out.data(), 1, out.size(), stdout);
-        if (r.why != Rig::Session::Stop::Budget || ran >= max_cycles)
+        if (r.why != Rig::Session::Stop::Budget || (max_cycles != 0 && ran >= max_cycles))
             break;
     }
+    // An STP in the slice's last instruction is reported only by the next run(): the session knows already.
+    if (r.why == Rig::Session::Stop::Budget && rig.session().stopped())
+        r.why = Rig::Session::Stop::Stopped;
     std::fflush(stdout);
     if (print_cycles)
         std::fprintf(stderr, "%llu cycles\n", static_cast<unsigned long long>(ran));
@@ -201,8 +233,9 @@ int main(int argc, char **argv)
         std::fprintf(stderr, "run816: the CPU halted, not stopped, at %02X:%04X\n", regs.pbr, regs.pc);
         return EXIT_ERROR;
     }
-    // After STP the PC is the STP's address or the next; a trap names where it came from no further.
-    if (regs.pbr == 0 && (regs.pc == TRAP_STP || regs.pc == TRAP_STP + 1))
+    // After STP the PC is the next address (ooe-6502's core increments it on the opcode fetch). A trap tells us
+    // no more about where it came from.
+    if (regs.pbr == 0 && regs.pc == TRAP_STP + 1)
     {
         std::fprintf(stderr, "run816: trapped: a BRK, COP or interrupt (S=%04X)\n", regs.s);
         return EXIT_ERROR;

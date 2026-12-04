@@ -1,6 +1,8 @@
 #!/bin/sh
 # run816's self-test (oocc C0, U4): the hand-written 65816 program in util/run816/test must print its line and
-# exit 42; the same program built with -D WRONG (exit 43) must be rejected, so this check is seen to fail.
+# exit 42, also when -x allows exactly the cycles it needs; the same program built with -D WRONG (exit 43) must be
+# rejected, so this check is seen to fail. Its -D TRAP build (a BRK) must exit 255 as a trap, and its -D SPIN
+# build must exit 254 under -x: the two ways a compiled test that crashes or hangs will fail.
 #
 # Usage: ci/check-run816.sh RUN816 BINDIR    (BINDIR holds this tree's ca65 and ld65)
 
@@ -18,24 +20,40 @@ build() { # build NAME [ca65 options]
     "$BIN/ld65" -C "$T/selftest.cfg" -o "$W/$n.bin" "$W/$n.o"
 }
 
-# check NAME: 0 if the image printed EXPECT and exited 42.
+# check NAME [run816 options]: 0 if the image printed EXPECT and exited 42.
 check() {
+    n=$1; shift
     set +e
-    out=$("$RUN816" -c "$W/$1.bin" 2>"$W/$1.err")
+    out=$("$RUN816" -c "$@" "$W/$n.bin" 2>"$W/$n.err")
     rc=$?
     set -e
-    echo "$1: exit $rc, printed \"$out\", $(cat "$W/$1.err")"
+    echo "$n $*: exit $rc, printed \"$out\", $(cat "$W/$n.err")"
     [ "$rc" -eq 42 ] && [ "$out" = "$EXPECT" ]
 }
 
 "$RUN816" --version
 build good
 build wrong -D WRONG
-if ! check good; then
-    echo "FAIL: run816's self-test"; rm -rf "$W"; exit 1
-fi
+build trap -D TRAP
+build spin -D SPIN
+fail() { echo "FAIL: $*"; rm -rf "$W"; exit 1; }
+check good || fail "run816's self-test"
+# The cycles it took, from -c's "N cycles": with exactly that limit it must still finish (not time out).
+cycles=$(sed -n 's/^\([0-9][0-9]*\) cycles$/\1/p' "$W/good.err")
+[ -n "$cycles" ] || fail "run816 -c printed no cycle count"
+check good -x "$cycles" || fail "the self-test timed out with -x $cycles, the cycles it needs"
+set +e
+"$RUN816" "$W/trap.bin" >/dev/null 2>"$W/trap.err"; rc=$?
+set -e
+echo "trap: exit $rc, $(cat "$W/trap.err")"
+[ $rc -eq 255 ] && grep -q trapped "$W/trap.err" || fail "a BRK didn't exit 255 as a trap"
+set +e
+"$RUN816" -x 100000 "$W/spin.bin" >/dev/null 2>"$W/spin.err"; rc=$?
+set -e
+echo "spin -x 100000: exit $rc, $(cat "$W/spin.err")"
+[ $rc -eq 254 ] || fail "a program that never returns didn't exit 254 under -x"
 if check wrong; then
-    echo "FAIL: the -D WRONG build (exit 43) passed: the check can't fail"; rm -rf "$W"; exit 1
+    fail "the -D WRONG build (exit 43) passed: the check can't fail"
 fi
-echo "run816 self-test passed; the -D WRONG build was rejected"
+echo "run816 self-test passed; the -D WRONG build was rejected; trap 255, timeout 254"
 rm -rf "$W"

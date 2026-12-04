@@ -1,7 +1,8 @@
 #!/bin/sh
 # Run ci/check.sh on another machine over ssh, for the committed HEAD: a second architecture (x86-64 from an arm64
-# primate, or the reverse). The remote needs sh, git, tar, make and a C compiler. It is sent the export, not
-# asked to fetch, so it needs no access to the repository.
+# primate, or the reverse). The remote needs sh, git, tar, make, cmake and a C/C++ compiler. It is sent oocc's
+# export, so it needs no access to oocc's repository; it does clone ooe-6502 (once per pin, ci/run816.sh) from
+# OOE6502_URL, so it needs read access to that.
 #
 # Usage: ci/remote.sh [USER@]HOST [check.sh's options]
 

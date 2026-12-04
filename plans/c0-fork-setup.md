@@ -87,6 +87,29 @@ pin by `ci/run816.sh`, from Gitea, only its `emu_test_api` target.
 - Tried once by hand, not kept as tests: a BRK gives 255 (S = $EFF8: 3 bytes from the JSL, 4 from the BRK); a
   spin with `-x 100000` gives 254; a missing image gives 255.
 
+**Review, round 1 (2026-12-04): nine findings, all dispositioned by the owner ("as recommended").**
+
+- Fixed: F2, the image rules now require 8-bit output stores, since a 16-bit `STA $F000` also writes $F001 and
+  resets the ACIA. F3, an STP in a slice's last cycles counted as a timeout; the runner now asks the session
+  whether the CPU stopped, and the self-test runs with `-x` set to exactly its own cycles (seen failing on the
+  old build: 254 at 1000 cycles). F4, `-x` and `--load` are parsed strictly, and `-x 0` is no limit, as in
+  sim65. F5, the self-test checks the trap (255) and timeout (254) paths. F7, `remote.sh`'s header states
+  that the remote clones ooe-6502. F8, `RETURN_STP` is now a `static_assert` on the ROM's offsets, and the
+  trap test checks the one PC it can be.
+- Accepted as risk, F6: two CI runs building the same pin's cache on one host at once can break each other. CI
+  runs one at a time per host.
+
+**Carried forward from the review, for later stages:**
+
+- F1 (C1(e)): run816 can't yet run the whole of `test/val` and `test/ref`. Ten tests (`test_fgets`,
+  `test_fseek`, `test_fread`, `test_fputs`, `test_fputc`, `test_rewind`, `cf`, `wf1`, `yacc`, `val/remove`)
+  need host file I/O, which sim65 gives through its paravirtual calls. stdout and stderr also share one
+  channel. Before C1(e), run816 needs a host-I/O interface (open, read, write, close, remove, and stderr
+  separate from stdout), and the 65816 libc's low-level I/O needs to call it.
+- F9 (C2, crt0): an image is loaded into banks 1-15, but v1's model keeps data in bank 0, the data bank. crt0
+  must copy initialised data into bank 0 and clear the BSS there before `main`. Under run816, bank 0's RAM is
+  $0000-$EFFF, less the stack below $EFFF.
+
 ## Risks
 
 - The x86-64 run is on intel-nuc (`jhunt@intel-nuc.tworivers`, x86_64, passwordless sudo, Docker 29.10.1, gcc,

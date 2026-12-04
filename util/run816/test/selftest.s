@@ -1,7 +1,8 @@
 ; run816's self-test (oocc C0, U4): a hand-written 65816 program, called by JSL with 16-bit registers.
 ; It prints a line through the ACIA, calls a routine in bank 2 by JSL, which reads its two arguments by
 ; stack-relative addressing and returns their sum, and returns that sum, 42, as its exit code.
-; Assembled with -D WRONG, it returns 43: ci/check-run816.sh must reject that build.
+; Assembled with -D WRONG, it returns 43: ci/check-run816.sh must reject that build. With -D TRAP it runs a BRK
+; (run816: 255, "trapped"), and with -D SPIN it never returns (run816 -x: 254).
 
         .p816
         .smart  -
@@ -11,7 +12,15 @@ ACIA    = $F000                 ; bank 0: DBR is 0 when run816 calls us
         .segment "CODE"
         .a16
         .i16
-entry:  sep     #$20
+entry:
+.ifdef TRAP
+        brk
+        .byte   0
+.endif
+.ifdef SPIN
+@spin:  bra     @spin
+.endif
+        sep     #$20
         .a8
         ldx     #0
 @print: lda     f:message,x     ; long: our bank is 1, the data bank is 0
