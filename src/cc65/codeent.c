@@ -1263,6 +1263,15 @@ void CE_GenRegInfo (CodeEntry* E, RegContents* InputRegs)
     Out = &E->RI->Out;
     BranchOut = &E->RI->Out2;
 
+    /* The tracking below is the 6502's (8-bit registers): for native 65816
+    ** code nothing is known (oocc; the optimizer, its user, is off).
+    */
+    if (Native816) {
+        RC_Invalidate (Out);
+        RC_Invalidate (BranchOut);
+        return;
+    }
+
     /* Handle the different instructions */
     switch (E->OPC) {
 
@@ -2603,6 +2612,31 @@ void CE_Output (const CodeEntry* E)
             /* branch */
             Target = E->JumpTo? E->JumpTo->Name : E->Arg;
             Chars += WriteOutput ("%*s%s", Space, "", Target);
+            break;
+
+        /* 65816 native (oocc) */
+        case AM65_SR:
+            Chars += WriteOutput ("%*s%s,s", Space, "", E->Arg);
+            break;
+
+        case AM65_SR_INDY:
+            Chars += WriteOutput ("%*s(%s,s),y", Space, "", E->Arg);
+            break;
+
+        case AM65_ZP_INDL:
+            Chars += WriteOutput ("%*s[%s]", Space, "", E->Arg);
+            break;
+
+        case AM65_ZP_INDLY:
+            Chars += WriteOutput ("%*s[%s],y", Space, "", E->Arg);
+            break;
+
+        case AM65_ABSL:
+            Chars += WriteOutput ("%*sf:%s", Space, "", E->Arg);
+            break;
+
+        case AM65_ABSLX:
+            Chars += WriteOutput ("%*sf:%s,x", Space, "", E->Arg);
             break;
 
         default:

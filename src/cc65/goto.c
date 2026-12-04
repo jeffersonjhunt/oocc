@@ -36,6 +36,8 @@
 #include "asmlabel.h"
 #include "codeent.h"
 #include "codegen.h"
+#include "codegen816.h"
+#include "global.h"
 #include "codeseg.h"
 #include "cpu.h"
 #include "error.h"
@@ -103,6 +105,10 @@ int GotoStatement (void)
             }
 
             ConsumeLBrack ();
+
+            if (Native816) {
+                n816_todo ("a computed goto");
+            }
 
             if (CurTok.Tok == TOK_ICONST) {
                 val = (unsigned char)CurTok.IVal;

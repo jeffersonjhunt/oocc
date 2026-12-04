@@ -51,6 +51,7 @@ unsigned char DumpPredefMacros  = 0;    /* Output predefined macros */
 unsigned char DumpUserMacros    = 0;    /* Output user macros */
 unsigned char PreprocessOnly    = 0;    /* Just preprocess the input */
 unsigned char DebugOptOutput    = 0;    /* Output debug stuff */
+unsigned char Native816         = 0;    /* oocc: the native 65816 back end */
 unsigned      RegisterSpace     = 6;    /* Space available for register vars */
 
 /* Stackable options */
