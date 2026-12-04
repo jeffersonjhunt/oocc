@@ -64,3 +64,12 @@ compile yet".
    list with the reason, not left failing.
 
 The answers are recorded verbatim below before code.
+
+## The owner's answers (2026-12-04)
+
+> as recommended
+
+1. The native runtime (crt0, the multiply and divide helpers) stays under `test/oocc/run816/` until C1(e).
+2. 16-bit multiply, divide and modulo are C1(b)'s, as assembly helpers; 32-bit are C1(c)'s.
+3. C1(b)'s `test/val` list is the library-free programs needing nothing of C1(c), (d), (e) or the 6502, fixed
+   here after the first pass; one that needs a later unit moves to that unit's list with the reason.
