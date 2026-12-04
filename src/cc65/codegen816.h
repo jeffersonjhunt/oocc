@@ -106,6 +106,10 @@ void n816_initstatic (unsigned InitLabel, unsigned VarLabel, unsigned Size);
 void n816_lateadjustSP (unsigned Label);
 void n816_copy (unsigned Size);
 
+/* C1(c) */
+void n816_reglong (unsigned From);
+void n816_toslong (unsigned Flags);
+
 
 
 /* End of codegen816.h */

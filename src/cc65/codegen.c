@@ -1297,7 +1297,7 @@ void g_toslong (unsigned flags)
 /* Make sure, the value on TOS is a long. Convert if necessary */
 {
     if (Native816) {
-        n816_todo ("a conversion to long");
+        n816_toslong (flags);
         return;
     }
     switch (flags & CF_TYPEMASK) {
@@ -1414,7 +1414,7 @@ void g_reglong (unsigned from)
 */
 {
     if (Native816) {
-        n816_todo ("a conversion to long");
+        n816_reglong (from);
         return;
     }
     switch (from & CF_TYPEMASK) {
@@ -4950,7 +4950,22 @@ void g_testbitfield (ATTR_UNUSED(unsigned Flags), unsigned BitOffs, unsigned Bit
 /* Test bit-field in primary. */
 {
     if (Native816) {
-        n816_todo ("a bit-field");
+        /* oocc: Z from the field's bits, masked in place (A and X) */
+        unsigned long Mask = (BitWidth >= 32? 0xFFFFFFFFUL : (1UL << BitWidth) - 1UL) << BitOffs;
+        unsigned Lo = (unsigned) (Mask & 0xFFFF);
+        unsigned Hi = (unsigned) ((Mask >> 16) & 0xFFFF);
+        if (Hi == 0) {
+            AddCodeLine ("and #$%04X", Lo);
+        } else if (Lo == 0) {
+            AddCodeLine ("txa");
+            AddCodeLine ("and #$%04X", Hi);
+        } else {
+            AddCodeLine ("and #$%04X", Lo);
+            AddCodeLine ("sta r0");
+            AddCodeLine ("txa");
+            AddCodeLine ("and #$%04X", Hi);
+            AddCodeLine ("ora r0");
+        }
         return;
     }
     /* Since the end is inclusive and cannot be negative here, we subtract 1 from the sum */
@@ -5067,7 +5082,18 @@ void g_extractbitfield (unsigned Flags, unsigned FullWidthFlags, int IsSigned,
 /* Extract bits from bit-field in primary. */
 {
     if (Native816) {
-        n816_todo ("a bit-field");
+        /* oocc: shift the field down, mask it, and for a signed field
+        ** extend its sign by (x ^ m) - m, m being its sign bit.
+        */
+        unsigned FullBits = sizeofarg (FullWidthFlags) * CHAR_BITS;
+        g_asr (Flags | CF_CONST, BitOffs);
+        if (BitWidth < FullBits) {
+            g_and (FullWidthFlags | CF_CONST, (1UL << BitWidth) - 1UL);
+            if (IsSigned) {
+                g_xor (FullWidthFlags | CF_CONST, 1UL << (BitWidth - 1U));
+                g_dec (FullWidthFlags | CF_CONST, 1UL << (BitWidth - 1U));
+            }
+        }
         return;
     }
     unsigned EndBit = BitOffs + BitWidth;

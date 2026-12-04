@@ -61,3 +61,21 @@ The answers are recorded verbatim below before code.
 
 1. Bit-fields are C1(c)'s (part 6).
 2. The 32-bit operations get a table-driven test from `test/oocc/gen/long_table.py`; the generated `.c` is committed.
+
+## Progress (2026-12-04)
+
+Parts 1-7 are built. `test/oocc/c` gains `longtable.c` (generated: every binary operator over 14 edge values,
+shifts by 9 counts both as variables and constants, the operators against 9 constants, unary operators and
+conversions), `s1regress.c`, `longops.c` and `bitfields.c`; `bug1431` joins `test/oocc/val.sh` (28 programs).
+Bit-fields are shift, mask and `(x ^ m) - m`, built from the operators, not the 6502's byte-by-byte code.
+
+Shown to fail with the thing they guard broken: a carry dropped between the words (`longtable`, `longops`,
+`s1regress`), an unsigned compare that ignores the high words (`longtable`, `s1regress`), a conversion to long on
+the stack that never sign-extends (`longops` 20), one to int that keeps the high word (`longops` 22), and a
+corrupted expected value in the table.
+
+The hand-written tests were also run on the 6502 (sim65) to check their expected values. Two differ, neither in
+the native code:
+- `longops` 17-18 read a `char` argument's whole stack slot: the native convention, not C (noted in the test).
+- `charops` 9, `r = (s *= 2)` with `signed char s = 100`: upstream cc65's 6502 code gives 200; C gives the value
+  stored, -56, which the native code gives. An upstream 6502 bug, for the owner.
