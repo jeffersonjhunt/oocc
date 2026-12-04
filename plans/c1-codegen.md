@@ -153,3 +153,23 @@ owner's answer:
 > as recommended
 
 So the four decisions stand as recommended, and C4 is to plan on (A), the large data model.
+
+## The stack measurement (C1(a) step 3, 2026-12-04)
+
+`test/oocc/measure/stack.s`, run by `measure.sh` in run816 (ooe-6502 76a750d8): three functions hand-compiled as a
+non-optimising generator would, in three styles. HW is the agreed convention; SW is cc65's software stack carried
+to 16 bits at its best (pushes inline, not through its `pushax` helper); REG is HW with the first argument in A.
+Every build gave the right result. Cycles are whole runs (the same setup loop in each); bytes are each function's.
+
+| | HW | SW | REG |
+|---|---|---|---|
+| `y = add(i, 40)` ×1000, cycles | 77,073 | 122,073 (+58%) | 63,073 (−18%) |
+| `sum(arr, 100)` ×10, cycles | 59,243 | 95,713 (+62%) | (as HW: the argument is spilled anyway) |
+| `fib(15)`, cycles | 100,700 | 172,704 (+72%) | 77,022 (−24%) |
+| bytes: `add`, `sum`, `fib` | 6, 51, 35 | 19, 77, 64 | 4, 51, 29 |
+| bytes: one call of `add` (two arguments, popped) | 14 | 22 | 12 |
+
+**The hardware stack wins** by about 60-70% in cycles and 40-70% in bytes against cc65's model at its best, so
+the convention stands on intake answer 3. **The first argument in A** saves a further 18-24% of cycles on
+call-heavy code and a few bytes a function, more than the convention's decision 3 assumed ("a push and a pull a
+call"); this went back to the owner.
