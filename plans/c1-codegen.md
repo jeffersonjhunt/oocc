@@ -40,7 +40,7 @@ is the unit's first deliverable, reviewed by the owner before the back end is wr
 
 | Unit | What | Done when |
 |---|---|---|
-| **C1(a)** | **The convention** (`spec/abi-65816.md`): reviewed by the owner first. Then the back end's skeleton: selection (question 3), a code generator of its own beside the 6502's (`src/cc65/codegen816.c` behind the `g_*` interface, so `codegen.c` and upstream merges are untouched), function entry and exit, `JSL`/`RTL`, arguments and locals by stack-relative addressing, return values, a minimal run816 crt0 | `int main(void) { return 42; }` and a call with arguments compile, assemble, link, and exit with the right code in run816. The stack measurement (intake answer 3) recorded |
+| **C1(a)** | **The convention** (`spec/abi-65816.md`): reviewed by the owner first. Then the back end's skeleton: selection (question 3), a code generator of its own beside the 6502's (`src/cc65/codegen816.c`, reached from each `g_*` function in `codegen.c` when the native back end is selected; see question 5), function entry and exit, `JSL`/`RTL`, arguments and locals by stack-relative addressing, return values, a minimal run816 crt0 | `int main(void) { return 42; }` and a call with arguments compile, assemble, link, and exit with the right code in run816. The stack measurement (intake answer 3) recorded |
 | C1(b) | 16-bit expressions: `char`/`int`/pointer arithmetic, compares, branches, loops, globals and statics, arrays, structs | the `test/val` programs that use only these pass |
 | C1(c) | 32-bit `long` and the runtime helpers (multiply, divide, modulo, shifts, compares) | S1's regressions pass: 32-bit `~` and negation, masking a 32-bit value to a byte, unsigned compares at and above `0x80000000`, the `int`/`uint16_t` loop |
 | C1(d) | 3-byte function pointers and indirect calls that work with **any D** (S1's `JMP [abs]` lesson); `switch` | tests that call through pointers from two contexts with different D |
@@ -182,3 +182,34 @@ So decision 3 is now (b): the first argument in A (A and X for 4 bytes) except f
 through a pointer by `__callr0`, which reads the target through D from `r0`. `spec/abi-65816.md` is changed to
 match. `test/oocc/abi/calls.s` runs the direct call and `__callr0` (to bank 2, and to `$030000` with a 32-bit first
 argument) in run816 with D = $1234: exit 42, D and S kept; without `__callr0`'s `DEC A` it exits 1.
+
+## Found starting the skeleton (2026-12-04): cc65's code buffer only knows the 6502
+
+The plan's first risk was that the `g_*` interface might not fit a 16-bit machine. A bigger one is under it: every
+line of code that cc65 generates, from `codegen.c` and from inline `asm()`, goes through `AddCodeLine`, which
+parses it into a `CodeEntry` against the 6502 opcode table (`opcodes.c`, `OP65_*`, addressing modes `AM65_*`). That
+table has no 65816 instruction (`JSL`, `RTL`, `REP`, `SEP`, `PEA`, `TCS`, `PHD` ...) and no 65816 addressing mode
+(`4,s`, `(4,s),y`, `[dp]`, `[dp],y`, long, long,X). An unknown mnemonic stops the compile: "ASM code error: %s is
+not a valid mnemonic" (`codeseg.c` line 315). The front end depends on the entries, not on text: it marks code
+positions and removes or moves code already emitted (`GetCodePos`, `RemoveCode`, `MoveCode` in `expr.c` and
+elsewhere), and labels are tied to entries.
+
+Also: 200 lines outside `codegen.c` emit 6502 code directly, 188 of them `stdfunc.c`'s inline `strlen`, `memcpy`
+and the like, which the native back end turns off, and 12 in `function.c`, `expr.c` and others, which it must
+replace.
+
+Question 5 went to the owner.
+
+**Question 5** (2026-12-04): how native code reaches cc65's code buffer. (a) Teach the opcode table and the parser
+the 65816's instructions and addressing modes, beside the 6502's; (b) keep native lines as unparsed text.
+Recommended (a). The owner asked first:
+
+> this is a fork, why would we care about up stream merges?
+
+The answer given: BRIEF asks only that upstream *can* be merged "when there is reason to", and that the 6502
+targets keep working; the plan had weighed merges more than that. (a) stands on its own reasons. Recommended from
+here: upstream merges are a possibility, never a reason to complicate the design; the 6502 targets and upstream's
+tests keep passing for their own sake. So the native back end is dispatched by a plain check at the top of
+`codegen.c`'s `g_*` functions (the code in `codegen816.c`), not by renaming. The owner's answer:
+
+> 5a, merges as recommended
