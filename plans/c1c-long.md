@@ -103,6 +103,12 @@ recommended".
 
 Each fix undone fails its test: F1 `longops` 23, F2 `muldiv` (the range error).
 
-**Open, found while fixing F2:** `int i; i /= 0x20000L` is handed to the code generator as an `int` division by a
-constant that doesn't fit an `int`. C gives 0; the 6502 and the native code don't (`UPSTREAM-BUGS.md`). A
-question for the owner.
+**Found while fixing F2:** `int i; i /= 0x20000L` is handed to the code generator as an `int` division by a
+constant that doesn't fit an `int`. C gives 0; the 6502 and the native code didn't. Asked: (a) fix it natively,
+dividing in the wider type, or (b) leave it noted on both. The owner:
+
+> a, then merge C1(c)
+
+Fixed in `OpAssignArithmetic`: natively, `/=` and `%=` by a constant whose type is wider than the target's convert
+the target and divide in the wider type (this also covers `c /= 300` on a `char`). `muldiv.c` 17 checks seven
+cases and fails with the fix undone; the 6502 stays as upstream has it (`UPSTREAM-BUGS.md`).

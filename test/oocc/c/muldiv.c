@@ -3,6 +3,26 @@
 int a = 1000, b = -7, c = 7, m1 = -1, z = 0;
 unsigned ua = 60000u, ub = 7;
 
+/* Review F2 and the owner's answer (a): /= and %= by a constant of a wider type are done in that type, as C's
+** usual arithmetic conversions say (i /= 0x20000L once failed to assemble). The 6502 code divides in the target's
+** type and gets most of these wrong (UPSTREAM-BUGS.md). */
+static int op_eq_wider(void)
+{
+    int i = 1000, j = -1000, k = 1000;
+    unsigned u = 60000u;
+    unsigned char c = 200;
+    signed char s = -100;
+    i /= 0x20000L;          if (i != 0) return 1;
+    j /= 65536L;            if (j != 0) return 2;
+    k %= 0x20000L;          if (k != 1000) return 3;
+    u /= 0x10000L;          if (u != 0) return 4;
+    c /= 300;               if (c != 0) return 5;
+    s %= 300;               if (s != -100) return 6;
+    j = -1000;
+    j /= 0x20000UL;         if (j != 0x7FFF) return 7;     /* as unsigned long, j is 0xFFFFFC18 */
+    return 0;
+}
+
 int main(void)
 {
     if (a * c != 7000) return 1;
@@ -21,8 +41,6 @@ int main(void)
     if (z * a != 0 || a * m1 != -1000) return 14;
     if (b % 4 != -3) return 15;
     if (ua % 16u != 0) return 16;
-    /* Review F2: an int divided by a long power of 2 beyond 16 bits must still build (adc #$1FFFE did not
-    ** assemble); its value is the open question in plans/c1c-long.md, so it isn't checked here */
-    b /= 0x20000L;
+    if (op_eq_wider ()) return 17;
     return 42;
 }
