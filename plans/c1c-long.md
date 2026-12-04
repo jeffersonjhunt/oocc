@@ -1,0 +1,56 @@
+# C1(c): 32-bit `long` — plan
+
+Unit C1(c) of plans/c1-codegen.md: 32-bit `long` in the native 65816 back end and its runtime helpers (multiply,
+divide, modulo, shifts, compares), to spec/abi-65816.md (unchanged by this unit).
+
+**Done when** (plans/c1-codegen.md): S1's regressions pass natively (BRIEF.md): 32-bit `~` and negation; masking a
+32-bit value to a byte; unsigned 32-bit constant compares at and above `0x80000000`; a loop mixing `int` with
+`uint16_t`. Plus `test/oocc/c` tests for each operation, `bug1431` joins the native `test/val` list, and
+everything C1(b) runs keeps passing. Tier `undeployed`, class `behaviour`: one gate at the end on arm64 and x86-64,
+one review round.
+
+## What was found before planning (2026-12-04)
+
+- **Already built for `long` in C1(a) and (b):** constants, locals, globals, access through pointers, pushes,
+  arguments and results (A low word, X high), `g_save`/`g_restore`, `g_swap`, `CF_TEST` loads.
+- **Still stopping with "can't compile yet":** `+`, `-`, `&`, `|`, `^`, shifts, `*`, `/`, `%`, negation, `~`, `!`,
+  compares, `++`/`--`, `+=`/`-=` (locals, statics, through pointers), and conversions to `long` (`g_reglong`,
+  `g_toslong`) and from it on the stack (`g_tosint`).
+- **Library-free `test/val` programs needing `long`:** only `bug1431` (C1(b)'s list). Most `test/val` programs that
+  use `long` also call `printf`, so they wait for C1(e).
+- **Bit-fields** (`g_testbitfield`, `g_extractbitfield`) also still stop, and no C1 unit names them (question 1).
+- **Left from C1(a)'s review (F3):** no test checks that a caller extends a `char` argument in a stacked slot.
+
+## The work
+
+| Part | What | Tested by |
+|---|---|---|
+| 1. Conversions | `g_reglong` (char and int to long: X = 0 or the sign), `g_toslong`, `g_tosint` | each conversion signed and unsigned at the edges (`-1`, `0x7FFF`, `0x8000`, `0xFFFF`) |
+| 2. Inline arithmetic | `+`, `-`, `&`, `|`, `^`, `-x`, `~x`, `!x`, `++`/`--`, `+=`/`-=`: the left operand on the stack or a constant, the right in A/X, carried from the low word to the high | each with values whose carry or borrow crosses the words (`0x0000FFFF + 1`, `0x00010000 - 1`) |
+| 3. Compares | `==` … `>=` signed and unsigned: the high words decide, the low words only when the high are equal (unsigned) | a table across `0`, `1`, `-1`, `0x7FFFFFFF`, `0x80000000`, `0xFFFFFFFF` and values differing only in the low word |
+| 4. Shifts | by a constant inline (`asl`/`rol` pairs, or a word move for 16 and over), by a variable in a loop; arithmetic right shifts keep the sign | counts 0, 1, 15, 16, 17, 31 |
+| 5. Multiply, divide, modulo | 32-bit helpers in `rt816.s` beside the 16-bit ones (the C1(b) answer: the runtime stays there until C1(e)): left in A/X, right in `r0`, result in A/X | the edges, both signs, divisor 1 and larger than the dividend |
+| 6. Bit-fields (question 1) | `g_testbitfield`, `g_extractbitfield` | fields signed and unsigned, across a byte boundary, in `char`, `int` and `long` units |
+| 7. S1's regressions and the leftovers | one test per S1 finding; a `char` passed in a stacked slot is extended by the caller; `bug1431` in `test/oocc/val.sh` | as named |
+
+Each part is committed when its tests pass. `long long` and `float` stay out: cc65 has neither as an arithmetic
+type.
+
+## Risks
+
+- **The carry between the words.** Each operation is two 16-bit ones; an instruction between them that touches C
+  (a `TAX`/`TAY` doesn't, a `CMP` does) breaks the carry. The tests use values whose carry crosses the words.
+- **Signed compares:** only the high word's compare is signed. Doing the low word signed too is the classic bug.
+- **A long left operand on the stack:** 4 bytes at `1,s`–`4,s`, low word first; popping it in the wrong order swaps
+  the words and passes any test whose words are equal, so the tests use unequal words.
+
+## Questions for the owner (2026-12-04)
+
+1. **Bit-fields in C1(c)?** No C1 unit names them, and C1(e)'s `test/val` will need them. Extracting and testing
+   a field is shifts and masks of 16 or 32 bits, which this unit builds. **Recommended: yes, in C1(c).**
+2. **A table-driven test for the 32-bit operations:** a small generator (`test/oocc/gen/long_table.py`) writes a
+   C test whose expected values Python computes, for every operator over a set of edge values. The generated `.c`
+   file is committed, so the gate needs no Python; the generator is rerun by hand when the set changes.
+   **Recommended: yes.** Hand-written expected values for a few hundred pairs would be where the mistakes are.
+
+The answers are recorded verbatim below before code.
