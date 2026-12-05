@@ -215,3 +215,20 @@ The S1 trial, kit 0.9:
 What is left for C3(c), seen in liboofs's code: a comparison made into 0 or 1 only to be branched on (`cmp`,
 `beq`, `lda #0`, `bra`, `lda #1`, then `jeq`), about 1,300 branches to the next line, a value stored to its slot
 and loaded straight back, and a table's address added and then indexed (`adc #table; tay; lda a:0,y`).
+
+### C3(b) review round 1 (2026-12-05, at 12e92bbad): the owner's disposition
+
+> as recommended
+
+The reviewer found no correctness bug in the five changes: 599 seeded random programs gave the same output from
+this compiler and main's, and each change's edge cases were probed directly.
+
+- F1 fixed: `onearg.c` checks that X is kept as well as A across a deferred operation for a 4-byte argument (a long
+  whose increment carries into its high word; a function pointer picked by `fpa[l++]`). Seen: against a compiler
+  whose DoDeferred keeps only A, it fails (11); it passed before.
+- F2 fixed: `OnStack`'s `Extend`, which could never act (a forced char is pushed as one byte and turned away first),
+  dropped, and the comment says why.
+- F3 for C3(c): a shift by 9-15 or 25-31 reloads A and X from r1 and stores them straight back before the bit loop:
+  the store and load across steps that C3(c)'s pass removes.
+- F4 accepted: a long's `(Offs + 2) & 0xFFFF` would wrap for a member at offset $FFFE or more, which no bank 0 object
+  has.

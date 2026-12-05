@@ -592,7 +592,9 @@ static int OnStack (unsigned Flags, const char* First, const char* Insn)
     if (IsL (Flags)? Size != 4 : Size != 2) {
         return 0;
     }
-    Extend (Flags);
+    /* No Extend: a forced char, the one it acts on, is pushed as one byte,
+    ** and turned away above
+    */
     if (First) {
         AddCodeLine ("%s", First);
     }
