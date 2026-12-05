@@ -1,0 +1,6 @@
+oo2 lib: argc 0, argv[0] null
+fopen: fails, errno ENOSYS
+time: -1
+heap 7 abc 200000 3703701
+to stderr
+done

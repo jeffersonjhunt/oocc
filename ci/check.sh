@@ -28,11 +28,13 @@ done
 ROOT=$(git -C "$(dirname "$0")" rev-parse --show-toplevel)
 # OOCC_SHA: the commit as ci/remote.sh names it (its remote copy is a new one-commit repository).
 SHA=${OOCC_SHA:-$(git -C "$ROOT" rev-parse --short HEAD)}
-# Where run816.sh clones ooe-6502 from: the export has no origin to derive it from, so derive it here.
-if [ -z "$OOE6502_URL" ]; then
-    OOE6502_URL=$(git -C "$ROOT" remote get-url origin | sed 's#/oocc\(\.git\)*$#/ooe-6502.git#')
-fi
-export OOE6502_URL
+# Where run816.sh clones ooe-6502 from, and fetch-pin.sh oodos and oofs (C2): the export has no origin to derive
+# them from, so derive them here, each only if it isn't given.
+sib() { git -C "$ROOT" remote get-url origin | sed "s#/oocc\(\.git\)*\$#/$1.git#"; }
+[ -n "$OOE6502_URL" ] || OOE6502_URL=$(sib ooe-6502)
+[ -n "$OODOS_URL" ] || OODOS_URL=$(sib oodos)
+[ -n "$OOFS_URL" ] || OOFS_URL=$(sib oofs)
+export OOE6502_URL OODOS_URL OOFS_URL
 DIR=$(mktemp -d "${TMPDIR:-/tmp}/oocc-ci-$SHA.XXXXXX")
 git -C "$ROOT" archive HEAD | tar -x -C "$DIR"
 cd "$DIR"
@@ -62,6 +64,9 @@ step sh test/oocc/val.sh "$RUN816" bin
 step sh test/oocc/pdclib.sh "$RUN816" bin
 step sh test/oocc/ref.sh "$RUN816" bin
 step sh test/oocc/misc.sh "$RUN816" bin
+echo "=== the OO-2 under its ROM monitor (C2) ($(date +%T))"
+step sh test/oo2/lib.sh bin
+step sh test/oo2/s1.sh bin
 
 echo "=== oocc ci PASSED: $SHA on $(uname -m) ($(date +%T))"
 if [ $KEEP -eq 0 ]; then rm -rf "$DIR"; else echo "kept: $DIR"; fi
