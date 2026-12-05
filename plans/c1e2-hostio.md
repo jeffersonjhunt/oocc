@@ -113,3 +113,39 @@ The answers are recorded verbatim below before code.
 2. (a): `otccex` is left out under answer 3 (iii); and natively, converting a function pointer to an integer
    narrower than 24 bits draws a warning.
 3. (a): run816 passes the words after the image to `main` as `argv`, through the `args` op.
+
+## The slice, measured (2026-12-04)
+
+run816 built with each slice length; cycles of three file-heavy `test/ref` programs, and the suites' wall time
+(the best of two, 16 jobs, arm64):
+
+| Slice (cycles) | `wf1` | `test_fputc` | `ref.sh` | `pdclib.sh` | `val.sh` |
+|---|---|---|---|---|---|
+| 250 | 5.43 M | 1.29 M | 1.5 s | 3.5 s | 2.4 s |
+| 1,000 | 5.46 M | 1.30 M | 1.5 s | 3.4 s | 2.3 s |
+| **2,000** | 5.52 M | 1.32 M | 1.5 s | 3.4 s | 2.3 s |
+| 20,000 | 6.70 M | 1.68 M | 1.7 s | 3.6 s | 2.3 s |
+| 200,000 | 27.6 M | 6.40 M | fails | 9.3 s | 3.2 s |
+| 1,000,000 (C1(e1)'s) | 131 M | 32.0 M | fails | 29.4 s | 7.0 s |
+
+2,000: the spinning costs about 1,000 cycles a request, and a shorter slice saves nothing more in cycles or time.
+At 200,000 and above, `ref.sh` fails: programs run past their `-x` limit while they spin.
+
+## Progress (2026-12-04)
+
+Built as designed: run816's mailbox (`spec/run816-hostio.md`), the system layer over it (`sys/host.s`,
+`sys/sys.c`), argv from run816 (answer 3), the host's time, `tmpfile()`, `gets()`, and the warning of answer 2
+(`test/oocc/err/fpint.c`).
+
+- **`test/ref` natively: 54 of 61 pass** (`test/oocc/ref.sh`, in the gate); 7 listed: the 5 message tests, and
+  `cvt` and `otccex` (answer 2).
+- **PDCLib's drivers: 150 pass** (from 120): every file driver; 11 listed (tested elsewhere, 64-bit `intmax_t`,
+  and the four stream-printf drivers whose `main()` is larger than a bank, for C3).
+- **`test/val`: 287 pass** (`remove` joins); **native tests: 35**, with `fileio.c` and the arguments.
+- run816's self-test gains `util/run816/test/hostio.s`: a request of each kind, without the library.
+
+Found on the way, both fixed:
+- PDCLib's `ftell()` was 65536 off for a stream with unwritten bytes where `size_t` is 16 bits
+  (`README-oocc.md`); its `ftell` and `ungetc` drivers catch it.
+- My own: run816 truncated a file opened for appending (PDCLib's `"a"` sets the write flag too); `fileio.c`
+  caught it.

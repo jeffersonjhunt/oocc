@@ -55,7 +55,7 @@ namespace
 {
     constexpr int EXIT_TIMEOUT = 254, EXIT_ERROR = 255;
 #ifndef SLICE_CYCLES
-#define SLICE_CYCLES 20000
+#define SLICE_CYCLES 2000
 #endif
     constexpr uint32_t ROM_BASE = 0xFF00;
     constexpr uint16_t RETURN_STP = 0xFF15, TRAP_STP = 0xFF20; // the ROM's two STPs
@@ -271,7 +271,7 @@ namespace
         long long do_write(unsigned fd, uint32_t buf, uint32_t n, int &err)
         {
             const int h = host_fd(fd);
-            if (h < 0)
+            if (h < 0 || fd == 0)
             {
                 err = EBADF;
                 return -1;
@@ -325,13 +325,13 @@ namespace
                 err = ENAMETOOLONG;
                 return -1;
             }
-            int flags;
+            int flags; // append first: PDCLib's "a" is M_APPEND | M_WRITE
             if (mode & M_READ)
                 flags = (mode & M_RW) ? O_RDWR : O_RDONLY;
-            else if (mode & M_WRITE)
-                flags = ((mode & M_RW) ? O_RDWR : O_WRONLY) | O_CREAT | O_TRUNC;
             else if (mode & M_APPEND)
                 flags = ((mode & M_RW) ? O_RDWR : O_WRONLY) | O_CREAT | O_APPEND;
+            else if (mode & M_WRITE)
+                flags = ((mode & M_RW) ? O_RDWR : O_WRONLY) | O_CREAT | O_TRUNC;
             else
             {
                 err = EINVAL;
@@ -525,7 +525,7 @@ int main(int argc, char **argv)
     rig.write_physical(load, bytes);
 
     // Run in slices, passing output on as it comes and serving the mailbox between them. A request waits for the
-    // slice's end, spinning: the slice is short so the wait is (SLICE is set from measured runs, plans/c1e2-hostio.md).
+    // slice's end, spinning: the slice is short so the wait is (2,000 cycles: measured, plans/c1e2-hostio.md).
     constexpr uint64_t SLICE = SLICE_CYCLES;
     uint64_t ran = 0;
     Rig::RunResult r;

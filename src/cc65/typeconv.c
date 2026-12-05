@@ -60,7 +60,8 @@ static int FuncDataPtrMix (const ExprDesc* Expr, const Type* NewType)
 /* oocc: natively a function's address is 24 bits and a data pointer 16 (bank
 ** 0), so neither converts to the other, explicitly or not; a null pointer
 ** constant does (the owner's answer to C1(d)'s question 1). A long holds
-** either. Report the error and return true for such a conversion.
+** either. Report the error and return true for such a conversion; warn of a
+** function pointer narrowed to an integer that can't hold it.
 */
 {
     const Type* OldType = Expr->Type;
@@ -74,6 +75,14 @@ static int FuncDataPtrMix (const ExprDesc* Expr, const Type* NewType)
         (NewFunc && IsClassPtr (OldType) && !OldFunc)) {
         Error ("Natively, a function pointer and a data pointer can't be converted to each other");
         return 1;
+    }
+    /* oocc C1(e2), the owner's answer 2 there: to an integer narrower than 24
+    ** bits it is legal C, but the bank is lost, so a call through the value
+    ** converted back goes astray: a warning, not an error
+    */
+    if (OldFunc && IsClassInt (NewType) && SizeOf (NewType) < 3) {
+        Warning ("Natively, a function pointer is 24 bits: converting it to '%s' loses its bank",
+                 GetFullTypeName (NewType));
     }
     return 0;
 }

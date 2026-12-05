@@ -6,7 +6,8 @@
 # run816 turns a crash into 255 and a hang into 254; a function that leaves the stack unbalanced does one or the
 # other, since its RTL returns somewhere else.
 # test/oocc/abi/calls.s, the convention's call sequences by hand, must exit 42 too.
-# test/oocc/err/fpcast.c must fail to compile, with its errors on the lines it marks.
+# test/oocc/err/fpcast.c must fail to compile, with its errors on the lines it marks; test/oocc/err/fpint.c must
+# compile, with its warnings on the lines it marks.
 # Then the checks are shown to fail: ret42.c held to 43 must be reported as a failure, and ret42.c with a push
 # added after it loads its result (an unbalanced stack) must not pass.
 #
@@ -88,6 +89,21 @@ if [ -n "$want" ] && [ "$want" = "$got" ]; then
     pass=$((pass + 1))
 else
     echo "err/fpcast.c: errors on lines '$got', expected '$want'"
+    fail=$((fail + 1))
+fi
+# test/oocc/err/fpint.c must compile, warning on exactly the lines marked WARN (a function pointer narrowed)
+want=$(grep -n 'WARN \*/' "$H/err/fpint.c" | cut -d: -f1 | tr '\n' ' ')
+if got=$("$BIN/cc65" --native816 $INC -o "$W/fpint.s" "$H/err/fpint.c" 2>&1); then
+    got=$(echo "$got" | sed -n 's/.*fpint\.c:\([0-9]*\): Warning: Natively, a function pointer is 24 bits.*/\1/p' |
+        tr '\n' ' ')
+    if [ -n "$want" ] && [ "$want" = "$got" ]; then
+        pass=$((pass + 1))
+    else
+        echo "err/fpint.c: warnings on lines '$got', expected '$want'"
+        fail=$((fail + 1))
+    fi
+else
+    echo "err/fpint.c: didn't compile: $got"
     fail=$((fail + 1))
 fi
 rm -rf "$W"

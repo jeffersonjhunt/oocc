@@ -77,5 +77,6 @@ include both; `time.h` is always cc65's. For that:
 ## The platform
 
 `platform/oocc/` is oocc's platform glue, written after PDCLib's example platform. It calls only oocc's system
-layer, `libsrc/native816/sys/oocc_sys.h`, which is where the machine is: run816's ACIA for output, for now; files,
-input and the time come with C1(e2).
+layer, `libsrc/native816/sys/oocc_sys.h`, which is where the machine is: under run816, each call is a request
+through run816's mailbox (`spec/run816-hostio.md`, C1(e2)), so files, stdin, stdout, stderr and the time are the
+host's. `tmpfile()` makes a host file, `tmpNNNNN.ooc` in run816's working directory, removed when it is closed.
