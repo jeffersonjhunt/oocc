@@ -1,7 +1,7 @@
 #!/bin/sh
 # oocc C1(b): the test/val programs that the native 65816 back end compiles so far, each compiled with cc65
 # --native816, linked with test/oocc/run816's crt0 and runtime, and run in run816; each must exit 0, as it does on
-# the 6502. The list is plans/c1b-expressions.md's, with bug1431 from C1(c): the library-free programs needing nothing of a later unit
+# the 6502. The list is plans/c1b-expressions.md's, with bug1431 from C1(c) and cc65150311 from C1(d): the library-free programs needing nothing of a later unit
 # (the plan names the ones left out and why). A program missing from test/val fails the run, and so does an
 # empty list; the last check shows a nonzero exit is caught.
 #
@@ -16,7 +16,7 @@ W=$(mktemp -d "${TMPDIR:-/tmp}/oocc-val.XXXXXX")
 "$BIN/ca65" -o "$W/crt0.o" "$H/run816/crt0.s"
 "$BIN/ca65" -o "$W/rt816.o" "$H/run816/rt816.s"
 
-LIST="binlit bss-name-decl bug1143warn bug1221 bug1263 bug1320 bug1357-pp bug1431 bug1437 bug1438 bug1853-inline-asm
+LIST="binlit bss-name-decl bug1143warn cc65150311 bug1221 bug1263 bug1320 bug1357-pp bug1431 bug1437 bug1438 bug1853-inline-asm
 bug2020-ok bug2231 bug2357 bug2520 bug2523 decl-extern-shadow decl-static-extern decl-static-fwd
 float-const-convert postincdec ppshift pr1423 pr1425 pr1833 pragmas struct-by-value void-size1"
 

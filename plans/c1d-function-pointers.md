@@ -67,3 +67,27 @@ The answers are recorded verbatim below before code.
 1. (a): a cast either way between a function pointer and a data pointer (`void *` included) is an error natively;
    casts to and from `long` keep all 24 bits.
 2. `oocc_call_with_d` goes into `test/oocc/run816/crt0.s` as test support, beside `oocc_restart`.
+
+## Progress (2026-12-04)
+
+Parts 1-6 are built:
+- **The type:** natively `SizeOf` gives a pointer to a function 4 bytes and `CG_TypeOf` a 32-bit unsigned; an
+  address loads at its type's size (`loadexpr.c`), so a function's address is A = low 16, X = the bank; static
+  initialisers pass the type down and emit `.faraddr` and a zero byte (`initdata.c`, `g_defdata`).
+- **Casts (answer 1):** `typeconv.c` refuses a function pointer to or from a data pointer, explicit or implicit,
+  except a null pointer constant; a `long` holds one whole.
+- **Calls through a pointer:** `FunctionArgList816` leaves the first argument stacked for a pointer call;
+  `FunctionCall` then loads the pointer into `r0`, pulls the first argument, and calls `__callr0` (now in
+  `rt816.s`). A pointer that is an expression is kept on the stack (4 bytes) while the arguments are evaluated.
+- **Any D (answer 2):** `oocc_call_with_d` and `oocc_get_d` in crt0.s; `anyd.c` runs a function that calls through
+  a pointer with D at crt0's place, at `$D000` and at `$D123`.
+- **switch:** a compare chain over the case values (a `char` masked to its byte; a `long` comparing A then X).
+- **`test/val`:** `cc65150311` joins the list (29 programs).
+
+Tests: `fnptr.c`, `anyd.c`, `switch.c`, and `err/fpcast.c`, which run.sh requires to fail on exactly its marked
+lines. Shown to fail with the thing they guard broken: `__callr0` reading `r0` from a fixed address, as vbcc's
+`JMP [abs]` did in S1 (only `anyd.c` fails: exit 254); a `char` switch not masked; a `long` switch ignoring the
+high word; the cast check off. `switch.c` gives 42 on the 6502 too.
+
+Found on the way: crt0.s used `r0` before defining it, so ca65 assembled `sta r0` as absolute `$0000`, not
+direct page; `anyd.c` caught it. `r0` is now defined first.

@@ -199,6 +199,7 @@ struct Type {
 #define SIZEOF_FLOAT    (FP_F_Size())
 #define SIZEOF_DOUBLE   (FP_D_Size())
 #define SIZEOF_PTR      SIZEOF_INT
+#define SIZEOF_FUNCPTR816 4     /* oocc: a function pointer, natively */
 
 /* Bit sizes */
 #define CHAR_BITS       (8 * SIZEOF_CHAR)

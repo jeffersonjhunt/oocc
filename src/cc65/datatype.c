@@ -244,6 +244,12 @@ unsigned SizeOf (const Type* T)
             return SIZEOF_INT;
 
         case T_PTR:
+            /* oocc: natively a function pointer is 24 bits in 4 bytes
+            ** (spec/abi-65816.md decision 2)
+            */
+            if (Native816 && IsTypeFunc (T + 1)) {
+                return SIZEOF_FUNCPTR816;
+            }
             return SIZEOF_PTR;
 
         case T_LONG:

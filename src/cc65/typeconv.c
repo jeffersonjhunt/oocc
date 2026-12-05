@@ -41,6 +41,7 @@
 #include "datatype.h"
 #include "declare.h"
 #include "error.h"
+#include "global.h"
 #include "expr.h"
 #include "funcdesc.h"
 #include "loadexpr.h"
@@ -52,6 +53,30 @@
 /*****************************************************************************/
 /*                                   Code                                    */
 /*****************************************************************************/
+
+
+
+static int FuncDataPtrMix (const ExprDesc* Expr, const Type* NewType)
+/* oocc: natively a function's address is 24 bits and a data pointer 16 (bank
+** 0), so neither converts to the other, explicitly or not; a null pointer
+** constant does (the owner's answer to C1(d)'s question 1). A long holds
+** either. Report the error and return true for such a conversion.
+*/
+{
+    const Type* OldType = Expr->Type;
+    int OldFunc, NewFunc;
+    if (!Native816 || ED_IsNullPtrConstant (Expr)) {
+        return 0;
+    }
+    OldFunc = IsTypeFunc (OldType) || IsTypeFuncPtr (OldType);
+    NewFunc = IsTypeFuncPtr (NewType);
+    if ((OldFunc && IsClassPtr (NewType) && !NewFunc) ||
+        (NewFunc && IsClassPtr (OldType) && !OldFunc)) {
+        Error ("Natively, a function pointer and a data pointer can't be converted to each other");
+        return 1;
+    }
+    return 0;
+}
 
 
 
@@ -213,6 +238,11 @@ void TypeConversion (ExprDesc* Expr, const Type* NewType)
     const char* Msg     = 0;
     const Type* OldType = Expr->Type;
 
+    if (FuncDataPtrMix (Expr, NewType)) {
+        ReplaceType (Expr, NewType);
+        return;
+    }
+
 
     /* If one of the sides is of type void, it is an error */
     if (IsTypeVoid (NewType) || IsTypeVoid (OldType)) {
@@ -333,7 +363,9 @@ void TypeCast (ExprDesc* Expr)
             /* Convert functions and arrays to "pointer to" object */
             Expr->Type = PtrConversion (Expr->Type);
 
-            if (TypeCmp (NewType, Expr->Type).C >= TC_PTR_INCOMPATIBLE) {
+            if (FuncDataPtrMix (Expr, NewType)) {
+                ReplaceType (Expr, NewType);
+            } else if (TypeCmp (NewType, Expr->Type).C >= TC_PTR_INCOMPATIBLE) {
                 /* If the new type has the same underlying presentation, just
                 ** use it to replace the old one.
                 */

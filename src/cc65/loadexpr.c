@@ -265,8 +265,14 @@ void LoadExpr (unsigned Flags, struct ExprDesc* Expr)
         ED_TestDone (Expr);
 
     } else {
-        /* An address */
-        Flags |= CF_INT | CF_UNSIGNED;
+        /* An address: natively 24 bits in A/X when its type is 32-bit (a
+        ** function, a function pointer, an address made a long), else 16
+        */
+        if (Native816 && (CG_TypeOf (Expr->Type) & CF_TYPEMASK) == CF_LONG) {
+            Flags |= CF_LONG | CF_UNSIGNED;
+        } else {
+            Flags |= CF_INT | CF_UNSIGNED;
+        }
         /* Constant of some sort, load it into the primary */
         LoadAddress (Flags, Expr);
 

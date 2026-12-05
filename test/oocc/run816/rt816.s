@@ -1,4 +1,5 @@
-; oocc C1(b) and C1(c): the native 65816 runtime's 16- and 32-bit multiply, divide and modulo (spec/abi-65816.md),
+; oocc C1(b)-(d): the native 65816 runtime: __callr0 (spec/abi-65816.md section 7), and the 16- and 32-bit
+; multiply, divide and modulo (spec/abi-65816.md),
 ; called by JSL from the code cc65 --native816 generates: the left operand in A (A/X for 32 bits: low word, high
 ; word), the right in r0 (r0 and r0+2), the result in A (A/X). They use r0 to r2 (scratch at a call) and keep D,
 ; DBR, S and r3 (the code generator's hold register). Division by 0 gives a quotient of $FFFF and the dividend as
@@ -9,6 +10,7 @@
         .i16
         .export n816_mul16, n816_udiv16, n816_umod16, n816_sdiv16, n816_smod16
         .export n816_mul32, n816_udiv32, n816_umod32, n816_sdiv32, n816_smod32
+        .export __callr0
 
 r0      = $00
 r1      = $04
@@ -243,3 +245,21 @@ n816_smod32:
 @pos:   lda     r1
         ldx     r1+2
         rtl
+;
+; Calls through a pointer (C1(d))
+;
+
+; Call the function whose address is in r0 (low 16) and r0+2 (bank), with the stacked arguments pushed and the
+; first argument in A (and X): spec/abi-65816.md section 7. A and X reach the target unchanged; Y is clobbered.
+; Reads r0 through D, so it serves any D.
+__callr0:
+        tay                     ; keep A
+        sep     #$20
+        lda     r0+2            ; the bank, through D
+        pha
+        rep     #$20
+        lda     r0
+        dec     a               ; RTL adds 1 to the address it pulls
+        pha                     ; the address - 1
+        tya
+        rtl                     ; into the target, which returns to __callr0's caller

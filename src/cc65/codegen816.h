@@ -110,6 +110,10 @@ void n816_copy (unsigned Size);
 void n816_reglong (unsigned From);
 void n816_toslong (unsigned Flags);
 
+/* C1(d) */
+void n816_callind (unsigned PullSlot, unsigned ArgSize);
+void n816_switch (struct Collection* Nodes, unsigned DefaultLabel, unsigned Depth);
+
 
 
 /* End of codegen816.h */
