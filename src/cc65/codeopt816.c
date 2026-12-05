@@ -209,15 +209,44 @@ static RegEffect Effect (const CodeEntry* E)
 
 
 
-static int RegsDead (CodeSeg* S, unsigned I, unsigned Regs)
-/* True if, from entry I on, along the path that falls through, each of Regs
-** is written whole before anything reads it. Labels on the way don't matter:
-** only this path's reads do. A branch, a jump or anything Effect doesn't know
-** ends the scan unproven, as does the end of the code.
-*/
+static unsigned BranchReads (const CodeEntry* E)
+/* The flags a conditional branch reads (V isn't followed) */
+{
+    switch (GetBranchCond (E->OPC)) {
+        case BC_EQ: case BC_NE: case BC_MI: case BC_PL:   return R_NZ;
+        case BC_CC: case BC_CS:                           return R_C;
+        default:                                          return 0;
+    }
+}
+
+
+
+static int RegsDeadAt (CodeSeg* S, unsigned I, unsigned Regs, unsigned Jumps)
+/* RegsDead's scan, following at most Jumps branches and jumps on each path */
 {
     while (Regs != 0 && I < CS_GetEntryCount (S)) {
-        RegEffect R = Effect (CS_GetEntry (S, I));
+        CodeEntry* E = CS_GetEntry (S, I);
+        RegEffect R;
+
+        if ((E->Info & (OF_CBRA | OF_UBRA)) != 0) {
+            /* A jump goes on at its target; a branch, on both of its paths */
+            if (E->JumpTo == 0 || Jumps == 0) {
+                return 0;
+            }
+            --Jumps;
+            if ((E->Info & OF_CBRA) != 0) {
+                if ((BranchReads (E) & Regs) != 0 ||
+                    !RegsDeadAt (S, CS_GetEntryIndex (S, E->JumpTo->Owner), Regs, Jumps)) {
+                    return 0;
+                }
+                ++I;
+            } else {
+                I = CS_GetEntryIndex (S, E->JumpTo->Owner);
+            }
+            continue;
+        }
+
+        R = Effect (E);
         if (R.Reads & Regs) {
             return 0;
         }
@@ -231,6 +260,19 @@ static int RegsDead (CodeSeg* S, unsigned I, unsigned Regs)
         ++I;
     }
     return Regs == 0;
+}
+
+
+
+static int RegsDead (CodeSeg* S, unsigned I, unsigned Regs)
+/* True if, from entry I on, along every path, each of Regs is written whole
+** before anything reads it. Branches and jumps to labels here are followed,
+** both paths of a branch, up to four on each path (a loop ends the scan
+** there unproven); anything Effect doesn't know, an indirect jump, or the
+** end of the code ends it unproven.
+*/
+{
+    return RegsDeadAt (S, I, Regs, 4);
 }
 
 
@@ -639,7 +681,10 @@ static unsigned OptUnusedWrites (CodeSeg* S)
             ((Is (E, "lda") || Is (E, "ldx") || Is (E, "ldy"))              &&
              (E->AM == AM65_IMM || E->AM == AM65_SR || IsReg (E->Arg)));
 
-        if (Candidate && !CE_HasLabel (E) && RegsDead (S, I+1, Effect (E).Writes)) {
+        /* A label on it doesn't matter: from any path that reaches it, its
+        ** results go only where its own path goes on
+        */
+        if (Candidate && RegsDead (S, I+1, Effect (E).Writes)) {
             CS_DelEntry (S, I);
             ++Changes;
             if (I > 0) {
