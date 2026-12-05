@@ -61,6 +61,7 @@ step sh test/oocc/run.sh "$RUN816" bin
 step sh test/oocc/val.sh "$RUN816" bin
 step sh test/oocc/pdclib.sh "$RUN816" bin
 step sh test/oocc/ref.sh "$RUN816" bin
+step sh test/oocc/misc.sh "$RUN816" bin
 
 echo "=== oocc ci PASSED: $SHA on $(uname -m) ($(date +%T))"
 if [ $KEEP -eq 0 ]; then rm -rf "$DIR"; else echo "kept: $DIR"; fi
