@@ -50,3 +50,26 @@ moves (a `while`'s condition, a `switch`'s dispatch) end with a jump, not a labe
    on this fix.
 
 The answers are recorded verbatim below before code.
+
+## The owner's answers (2026-12-05)
+
+> as recommended
+
+1. (a): a branch-size step always runs natively: without `-O` it only lengthens a branch out of reach, until
+   nothing grows; with `-O`, C3(c)'s settling as now.
+2. (a): a test in `test/oocc/c/` reproducing the `?:` case, run both ways by run.sh; the reviewer's generator run
+   unoptimised over a few hundred seeds once, recorded here. Whether to keep the generator in the gate is a
+   decision of its own.
+
+## Progress (2026-12-05)
+
+- `FitBranches816` (`src/cc65/codeopt816.c`), run by `codeopt.c`'s RunOpt natively without `-O` (with it,
+  RunOpt816 as before): a BRA out of a short branch's reach becomes a JMP, a short conditional branch its long
+  form, repeated until none grows. The bound is coptjmp.c's, +-125 bytes of estimated size.
+- The unoptimised code is otherwise the same: test/val, test/ref, test/oocc/c and liboofs (377 files) compile to
+  the same code as main's compiler (a9be1f6fb), comments aside; none of them had a branch out of reach.
+- `test/oocc/c/condwiden.c`: a `?:` whose true branch widens an int (both signs, -32768) and whose false branch is
+  some 400 bytes; run.sh runs it both ways. Main's compiler fails to assemble it ("Range error (411 not in
+  [-128..127])").
+- The reviewer's generator, seeds 1-400, unoptimised: 27 failed to assemble on main, none now. Seeds 1001-1300,
+  each built unoptimised and with `-O` and run: all 300 build, and agree in output and exit code.

@@ -1046,14 +1046,21 @@ void RunOpt (CodeSeg* S)
 {
     const char* StatFileName;
 
-    /* If we shouldn't run the optimizer, bail out. Natively (oocc), the
-    ** optimizer is codeopt816.c's: this one's steps are the 6502's.
+    /* Natively (oocc), the optimizer is codeopt816.c's: this one's steps are
+    ** the 6502's. Without -O, branches out of reach are still made long
+    ** (C3(d)): ca65 doesn't choose a branch's size.
     */
-    if (!S->Optimize) {
+    if (Native816) {
+        if (S->Optimize) {
+            RunOpt816 (S);
+        } else {
+            FitBranches816 (S);
+        }
         return;
     }
-    if (Native816) {
-        RunOpt816 (S);
+
+    /* If we shouldn't run the optimizer, bail out */
+    if (!S->Optimize) {
         return;
     }
 
