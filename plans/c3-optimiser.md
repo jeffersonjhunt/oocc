@@ -166,3 +166,52 @@ and D; the test API 0.12.0) is oocc's pin, and the OO-2's tests (`test/oo2/lib.s
 cycle: mkfs 3,296,375 and 2,987,480, a create's median 8,224,029 and 5,431,967, a lookup's 204,630 and 184,967, the
 stack 430 and 581 bytes; both runs the host's byte for byte. The harnesses raise no interrupts, so the BIOS's change
 moves nothing here; it matters to a program run under the monitor with its interrupts on.
+
+### C3(b): the code generator's templates (2026-12-05)
+
+Profiled again on kit 0.9 after C3(a), by function: `oofs_crc32c` (the intent log's CRC-32C, a byte at a time
+from a 1 KiB table) 54.7% of the trial, the RAM disk's MVN stub 10.2%, `oofs_crc32` 7.5%, `oofs_tx_end` 7.1%.
+The templates changed, each measured on the trial and kept only if it held every suite:
+
+1. A constant shift of a long by 8 or more moves bytes through r1 (bytes 0-3 only; r2 is the helpers'), then
+   shifts what is left a bit at a time (it shifted every bit through the direct page: 112 cycles for `>> 8`).
+2. A constant AND, OR or XOR of a long works word by word only where the constant needs it (`ldx #0` for an AND
+   whose high word is 0; nothing for a word ANDed with $FFFF or ORed or XORed with 0).
+3. A load through a pointer is `tay; lda a:Offs,y` (`ldx` and `lda` for a long): the address is in A and the data
+   in bank 0 with DBR 0 (it was `sta r0; ldy #Offs; lda (r0),y`).
+4. An add, AND, OR or XOR whose left operand is on the stack uses it there (`adc 1,s`, and `3,s` for a long's
+   high word) and drops it with PLY, which keeps A and X.
+5. A call by name to a function of one parameter in A makes no frame: the argument stays in A where it is
+   loaded, kept across deferred increments (`f(i++)`) by `DoDeferred`'s `SQP_KEEP_EAX` (it was stored to a frame
+   and pulled back). A call through a pointer keeps its frame, since the pointer is loaded after the argument.
+
+Tests: `test/oocc/c/longconst.c` (generated: every constant shift count 1-31 each way, signed and unsigned, and
+AND, OR and XOR with constants whose words are 0, $FFFF or neither, on six values, against the host's results;
+seen to fail without the sign fill, check 117, and with an OR of $FFFF clearing its word, check 563) and
+`test/oocc/c/onearg.c` (the deferred cases; seen to fail, 1, without the keep). Both pass with main's compiler too.
+`test/val`'s `compare-rev12` now fits a bank (62,850 bytes of code) and passes: back in `val.sh`'s run. The other
+six left out for size (`compare-rev31` and `-32`, 65,936 and 70,976 bytes; PDCLib's four stream printf drivers,
+68,000 to 69,587) are still over.
+
+The generator for longconst.c (Python 3, run from the repository's root):
+
+    vals = [0x12345678, 0x87654321, 0xFFFFFFFF, 0x80000000, 0x00000001, 0x00FF8001]
+    consts = [0, 0xFFFFFFFF, 0x0000FFFF, 0xFFFF0000, 0xFF, 0x00FF0000, 0x12340000, 0x5678, 0xFFFF1234,
+              0x1234FFFF, 0x0F0F0F0F]
+    # for each value: for c in 1..31, (u << c), (u >> c), and (signed) s >> c; then for each constant, u & k,
+    # u | k, u ^ k; each "if (expr != 0x%08XUL) no(code);" with codes counting from 1, masked to 32 bits
+
+The S1 trial, kit 0.9:
+
+| | vbcc `-O0` | after C3(a) | after C3(b) |
+|---|---|---|---|
+| liboofs's code (bytes) | 123,749 | 154,360 | 144,491 |
+| mkfs (cycles) | 2,987,480 | 3,296,375 | 3,087,451 |
+| a 4 KB create (median) | 5,431,967 | 8,224,029 | 6,281,237 |
+| a lookup (median) | 184,967 | 204,630 | 181,725 |
+| the whole run | 680 M | 1,045 M | 797 M |
+| the stack (bytes) | 581 | 430 | 430 |
+
+What is left for C3(c), seen in liboofs's code: a comparison made into 0 or 1 only to be branched on (`cmp`,
+`beq`, `lda #0`, `bra`, `lda #1`, then `jeq`), about 1,300 branches to the next line, a value stored to its slot
+and loaded straight back, and a table's address added and then indexed (`adc #table; tay; lda a:0,y`).
