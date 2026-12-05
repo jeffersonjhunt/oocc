@@ -157,3 +157,12 @@ The S1 trial, kit 0.8 (the code sizes don't move: liboofs's code is the compiler
   stdarg's drivers return 0 whatever they find). Seen: memcmp's driver against a memcmp that always returns 0 fails.
 - F3 accepted: a memmove choosing its direction by a signed compare passes memops.c, whose addresses are all below
   $8000; catching it needs an object across $8000.
+
+### Kit oo2/0.9 (2026-12-05): C3(a)'s F1 taken up
+
+ooe-6502 449fbbe (its main: kit oo2/0.9, BIOS 0.9, whose COM1 and USB interrupt handlers keep A, X and Y at 16 bits
+and D; the test API 0.12.0) is oocc's pin, and the OO-2's tests (`test/oo2/lib.sh`, `test/oo2/s1.sh`) run on kit
+0.9. On it the S1 trial's figures, oocc's (at main 231b9b081) and vbcc `-O0`'s (its C2 image), are kit 0.8's to the
+cycle: mkfs 3,296,375 and 2,987,480, a create's median 8,224,029 and 5,431,967, a lookup's 204,630 and 184,967, the
+stack 430 and 581 bytes; both runs the host's byte for byte. The harnesses raise no interrupts, so the BIOS's change
+moves nothing here; it matters to a program run under the monitor with its interrupts on.
