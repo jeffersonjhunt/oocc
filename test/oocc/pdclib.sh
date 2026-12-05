@@ -25,8 +25,9 @@ W=$(mktemp -d "${TMPDIR:-/tmp}/oocc-pdclib.XXXXXX")
 # - PDCLib's marker that the function is tested by another driver (TESTCASE( NO_TESTDRIVER ) always fails):
 ELSEWHERE="abort_handler_s ignore_handler_s _PDCLIB_init_file_t strerrorlen_s _PDCLIB_load_lc_collate"
 # - each one's main(), all of printf_testcases.h in one function, is larger than a bank unoptimised, so it
-#   doesn't link (C3: run them again there); the string drivers (sprintf and its kin) run the same cases:
+#   doesn't link; the string drivers (sprintf and its kin) run the same cases. With -O (C3(c)) they fit, and run:
 STREAMS="fprintf printf vfprintf vprintf"
+case " $OOCC_OPT " in *" -O "*) STREAMS= ;; esac
 # - they need a 64-bit intmax_t:
 INTMAX64="strtoimax strtoumax"
 SKIP=" $(echo $ELSEWHERE $STREAMS $INTMAX64) "
