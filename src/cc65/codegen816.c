@@ -577,9 +577,48 @@ static const char* Operands (unsigned Flags, unsigned long Val)
 
 
 
+static int OnStack (unsigned Flags, const char* First, const char* Insn)
+/* Primary = TOS Insn Primary for a commutative Insn (adc, and, ora, eor),
+** the top of the stack used where it is and then dropped (C3(b)): it was
+** pulled into A with the primary in r0. Only for an int or a long pushed as
+** one; returns 0, having done nothing, otherwise.
+*/
+{
+    unsigned Size;
+    if (Flags & CF_CONST) {
+        return 0;
+    }
+    Size = PushSize (Flags);
+    if (IsL (Flags)? Size != 4 : Size != 2) {
+        return 0;
+    }
+    Extend (Flags);
+    if (First) {
+        AddCodeLine ("%s", First);
+    }
+    AddCodeLine ("%s 1,s", Insn);
+    if (Size == 4) {
+        /* TAY, TXA, TAX and TYA leave C, the carry between the words */
+        AddCodeLine ("tay");
+        AddCodeLine ("txa");
+        AddCodeLine ("%s 3,s", Insn);
+        AddCodeLine ("tax");
+        AddCodeLine ("tya");
+        AddCodeLine ("ply");
+    }
+    AddCodeLine ("ply");            /* the operand dropped; A and X kept */
+    StackPtr += (int) Size;
+    return 1;
+}
+
+
+
 void n816_add (unsigned Flags, unsigned long Val)
 /* Primary = TOS + Primary, or Primary + Val for a constant */
 {
+    if (OnStack (Flags, "clc", "adc")) {
+        return;
+    }
     if (IsL (Flags)) {
         LongArith (Flags, Val, "clc", "adc");
     } else {
@@ -641,6 +680,9 @@ static void LongLogicConst (unsigned long Val, const char* Insn)
 static void Logic (unsigned Flags, unsigned long Val, const char* Insn)
 /* Primary = TOS op Primary, or Primary op Val: and, or, eor */
 {
+    if (OnStack (Flags, 0, Insn)) {
+        return;
+    }
     if (IsL (Flags) && (Flags & CF_CONST)) {
         LongLogicConst (Val, Insn);
     } else if (IsL (Flags)) {
