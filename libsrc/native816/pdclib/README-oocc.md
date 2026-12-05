@@ -1,0 +1,42 @@
+# PDCLib in oocc — an altered version
+
+This is **an altered version of PDCLib**, the Public Domain C Library (CC0; see `COPYING.CC0`), taken from its
+repository at commit 38b588d (2026-08-19). It is oocc's C library for the native 65816 back end
+(`cc65 --native816`), compiled by oocc itself (plans/c1e-libc.md, the owner's answer 5). The commit that brought
+it in has it exactly as published; `git log -- libsrc/native816/pdclib include/native816` shows every change since.
+Each change in PDCLib's own files is marked `oocc` in a comment.
+
+## The configuration
+
+`include/native816/pdclib/_PDCLIB_config.h` is oocc's, written after PDCLib's example platform's: `char` 8 bits
+and unsigned (as cc65 has it), `short` and `int` 16, `long` 32; data pointers 16 bits; `intmax_t` is `long`;
+`va_list` walks the native convention's stacked argument slots (spec/abi-65816.md, section 3); no threads. It
+sets three switches of oocc's own, which leave PDCLib's parts out rather than delete them:
+
+| Switch | Why | What it leaves out |
+|---|---|---|
+| `_PDCLIB_NO_LLONG` | cc65 has no `long long` | `long long` and the 64-bit types in the headers; `atoll`, `llabs`, `lldiv`, `strtoll`, `strtoull`; `printf`'s and `scanf`'s `ll` |
+| `_PDCLIB_NO_FLOAT` | no floating point until stage CF (BRIEF.md) | `math.h`'s contents; `strtod` and its kin; `printf`'s `%f`, `%e`, `%g`, `%a`, which are taken as bad conversions |
+| `_PDCLIB_NO_BIG_STRUCT_VALUE` | cc65 passes and returns a struct by value only up to 4 bytes | `ldiv`, `imaxdiv` (as cc65's own library leaves out `ldiv`); `_PDCLIB_print_integer` takes the quotient and remainder separately |
+
+cc65 defines `__OOCC_NATIVE816__` when it compiles natively; `_PDCLIB_internal.h` skips its `__STDC__` checks
+under it, since cc65 is not a conforming compiler (no `long long`, no floating point).
+
+## Not built
+
+`libsrc/native816/Makefile` lists what is left out and why: the floating-point files, the `long long` ones, the
+8-byte-struct ones, `_dlmalloc` (written for 32-bit and 64-bit machines: `libsrc/native816/stdlib/heap.c`
+instead), and PDCLib's time functions and `time.h` (cc65's are used, in `libsrc/native816/time`, so that
+`time_t` stays cc65's `unsigned long`).
+
+## Bugs fixed that show only where `int` is 16 bits or `char` is unsigned
+
+- `_PDCLIB_scan.c`: `E_unsigned` was `1<<16`, which is 0 where `int` is 16 bits, so `scanf`'s unsigned
+  conversions were read as signed. It is `(1L<<16)` now, as `_PDCLIB_print.h` writes its flags.
+- `_PDCLIB_print.c`: `%hhd` converted through `char`, which is unsigned here; it converts through `signed char`.
+
+## The platform
+
+`platform/oocc/` is oocc's platform glue, written after PDCLib's example platform. It calls only oocc's system
+layer, `libsrc/native816/sys/oocc_sys.h`, which is where the machine is: run816's ACIA for output, for now; files,
+input and the time come with C1(e2).

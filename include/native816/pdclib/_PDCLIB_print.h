@@ -76,7 +76,9 @@
 #define _PDCLIB_BIGINT_DIGIT_MAX _PDCLIB_UINT_LEAST32_C( 0xFFFFFFFF )
 typedef _PDCLIB_uint_least32_t _PDCLIB_bigint_digit_t;
 typedef _PDCLIB_int_least32_t _PDCLIB_bigint_sdigit_t;
+#ifndef _PDCLIB_NO_LLONG /* oocc */
 typedef _PDCLIB_uint_least64_t _PDCLIB_bigint_arith_t;
+#endif
 #elif _PDCLIB_BIGINT_DIGIT_BITS == 16
 #define _PDCLIB_BIGINT_DIGIT_MAX _PDCLIB_UINT_LEAST16_C( 0xFFFF )
 typedef _PDCLIB_uint_least16_t _PDCLIB_bigint_digit_t;
@@ -118,8 +120,11 @@ typedef struct
     char sign;
 } _PDCLIB_fp_t;
 
+/* oocc: no floating point yet (stage CF) */
+#ifndef _PDCLIB_NO_FLOAT
 void _PDCLIB_fp_from_dbl( _PDCLIB_fp_t * fp, double value );
 void _PDCLIB_fp_from_ldbl( _PDCLIB_fp_t * fp, long double value );
+#endif
 
 void _PDCLIB_bigint_from_digit( _PDCLIB_bigint_t * bigint, _PDCLIB_bigint_digit_t digit );
 void _PDCLIB_bigint_from_pow2( _PDCLIB_bigint_t * bigint, unsigned pow );
@@ -135,7 +140,12 @@ int _PDCLIB_bigint_digit_log2( _PDCLIB_bigint_digit_t digit );
 int _PDCLIB_bigint_log2( _PDCLIB_bigint_t const * bigint );
 unsigned _PDCLIB_bigint_div( _PDCLIB_bigint_t * dividend, _PDCLIB_bigint_t const * divisor );
 
+#ifndef _PDCLIB_NO_BIG_STRUCT_VALUE
 void _PDCLIB_print_integer( struct _PDCLIB_imaxdiv_t div, struct _PDCLIB_status_t * status );
+#else
+/* oocc: no 8-byte struct by value */
+void _PDCLIB_print_integer( _PDCLIB_intmax_t quot, _PDCLIB_intmax_t rem, struct _PDCLIB_status_t * status );
+#endif
 void _PDCLIB_print_string( const char * s, struct _PDCLIB_status_t * status );
 void _PDCLIB_print_fp( _PDCLIB_fp_t * fp, struct _PDCLIB_status_t * status );
 int _PDCLIB_print_fp_deci( _PDCLIB_fp_t * fp, struct _PDCLIB_status_t * status, char * buffer );

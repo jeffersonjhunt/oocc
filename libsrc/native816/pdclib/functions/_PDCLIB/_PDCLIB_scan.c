@@ -30,7 +30,8 @@
 #define E_ptrdiff    1<<12
 #define E_pointer    1<<13
 #define E_ldouble    1<<14
-#define E_unsigned   1<<16
+/* oocc: a long constant, as _PDCLIB_print.h has them: 1<<16 is 0 where int is 16 bits */
+#define E_unsigned   (1L<<16)
 
 
 /* Helper function to get a character from the string or stream, whatever is
@@ -680,6 +681,7 @@ const char * _PDCLIB_scan( const char * spec, struct _PDCLIB_status_t * status )
                     *( va_arg( status->arg,      unsigned long * ) ) = ( unsigned long )( value * sign );
                     break;
 
+#ifndef _PDCLIB_NO_LLONG /* oocc */
                 case E_llong:
                     *( va_arg( status->arg,          long long * ) ) = ( long long )( value * sign );
                     break;
@@ -687,6 +689,7 @@ const char * _PDCLIB_scan( const char * spec, struct _PDCLIB_status_t * status )
                 case E_llong | E_unsigned:
                     *( va_arg( status->arg, unsigned long long * ) ) = ( unsigned long long )( value * sign );
                     break;
+#endif
 
                 case E_intmax:
                     *( va_arg( status->arg,           intmax_t * ) ) = ( intmax_t )( value * sign );

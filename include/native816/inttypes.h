@@ -299,6 +299,8 @@ typedef struct _PDCLIB_imaxdiv_t imaxdiv_t;
 #define SCNx32 _PDCLIB_value2string( _PDCLIB_concat( _PDCLIB_INT_LEAST32_PREFIX, x ) )
 #endif
 
+/* oocc: no long long */
+#ifndef _PDCLIB_NO_LLONG
 #if _PDCLIB_INT_LEAST64_MAX == 0x7fffffffffffffffll
 #if _PDCLIB_INT_LEAST64_MAX > _PDCLIB_INT_MAX
 #define PRId64 _PDCLIB_value2string( _PDCLIB_concat( _PDCLIB_INT_LEAST64_PREFIX, d ) )
@@ -314,6 +316,7 @@ typedef struct _PDCLIB_imaxdiv_t imaxdiv_t;
 #define SCNu64 _PDCLIB_value2string( _PDCLIB_concat( _PDCLIB_INT_LEAST64_PREFIX, u ) )
 #define SCNx64 _PDCLIB_value2string( _PDCLIB_concat( _PDCLIB_INT_LEAST64_PREFIX, x ) )
 #endif
+#endif
 
 #endif
 
@@ -325,7 +328,9 @@ _PDCLIB_PUBLIC intmax_t imaxabs( intmax_t j );
 /* Return quotient (quot) and remainder (rem) of an integer division in the
    imaxdiv_t struct.
 */
+#ifndef _PDCLIB_NO_BIG_STRUCT_VALUE /* oocc: 8 bytes by value */
 _PDCLIB_PUBLIC imaxdiv_t imaxdiv( intmax_t numer, intmax_t denom );
+#endif
 
 /* Separate the character array nptr into three parts: A (possibly empty)
    sequence of whitespace characters, a character representation of an integer

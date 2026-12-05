@@ -123,6 +123,7 @@ static void intformat( intmax_t value, struct _PDCLIB_status_t * status )
    output once the number of characters to be printed is known, which happens
    at the lowermost recursion level.
 */
+#ifndef _PDCLIB_NO_BIG_STRUCT_VALUE
 void _PDCLIB_print_integer( imaxdiv_t div, struct _PDCLIB_status_t * status )
 {
     if ( status->current == 0 && div.quot == 0 && div.rem == 0 && status->prec == 0 )
@@ -157,6 +158,43 @@ void _PDCLIB_print_integer( imaxdiv_t div, struct _PDCLIB_status_t * status )
         }
     }
 }
+#else
+/* oocc: the same, with the quotient and the remainder passed separately */
+void _PDCLIB_print_integer( intmax_t quot, intmax_t rem, struct _PDCLIB_status_t * status )
+{
+    if ( status->current == 0 && quot == 0 && rem == 0 && status->prec == 0 )
+    {
+        intformat( 0, status );
+    }
+    else
+    {
+        ++(status->current);
+
+        if ( quot != 0 )
+        {
+            _PDCLIB_print_integer( quot / status->base, quot % status->base, status );
+        }
+        else
+        {
+            intformat( rem, status );
+        }
+
+        if ( rem < 0 )
+        {
+            rem *= -1;
+        }
+
+        if ( status->flags & E_lower )
+        {
+            PUT( _PDCLIB_digits[ rem ] );
+        }
+        else
+        {
+            PUT( _PDCLIB_Xdigits[ rem ] );
+        }
+    }
+}
+#endif
 
 #endif
 

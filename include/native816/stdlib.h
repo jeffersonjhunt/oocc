@@ -31,7 +31,10 @@ typedef _PDCLIB_size_t size_t;
 _PDCLIB_PUBLIC double atof( const char * nptr );
 _PDCLIB_PUBLIC double strtod( const char * _PDCLIB_restrict nptr, char ** _PDCLIB_restrict endptr );
 _PDCLIB_PUBLIC float strtof( const char * _PDCLIB_restrict nptr, char ** _PDCLIB_restrict endptr );
+/* oocc: no floating point yet (stage CF) */
+#ifndef _PDCLIB_NO_FLOAT
 _PDCLIB_PUBLIC long double strtold( const char * _PDCLIB_restrict nptr, char ** _PDCLIB_restrict endptr );
+#endif
 
 /* Separate the character array nptr into three parts: A (possibly empty)
    sequence of whitespace characters, a character representation of an integer
@@ -56,9 +59,12 @@ _PDCLIB_PUBLIC long double strtold( const char * _PDCLIB_restrict nptr, char ** 
    uintmax_t, if the long long versions do not suit your needs.
 */
 _PDCLIB_PUBLIC long int strtol( const char * _PDCLIB_restrict nptr, char ** _PDCLIB_restrict endptr, int base );
+/* oocc: no long long */
+#ifndef _PDCLIB_NO_LLONG
 _PDCLIB_PUBLIC long long int strtoll( const char * _PDCLIB_restrict nptr, char ** _PDCLIB_restrict endptr, int base );
 _PDCLIB_PUBLIC unsigned long int strtoul( const char * _PDCLIB_restrict nptr, char ** _PDCLIB_restrict endptr, int base );
 _PDCLIB_PUBLIC unsigned long long int strtoull( const char * _PDCLIB_restrict nptr, char ** _PDCLIB_restrict endptr, int base );
+#endif
 
 /* These functions are the equivalent of (int)strtol( nptr, NULL, 10 ),
    strtol( nptr, NULL, 10 ) and strtoll(nptr, NULL, 10 ) respectively, with the
@@ -70,7 +76,10 @@ _PDCLIB_PUBLIC unsigned long long int strtoull( const char * _PDCLIB_restrict np
 */
 _PDCLIB_PUBLIC int atoi( const char * nptr );
 _PDCLIB_PUBLIC long int atol( const char * nptr );
+/* oocc: no long long */
+#ifndef _PDCLIB_NO_LLONG
 _PDCLIB_PUBLIC long long int atoll( const char * nptr );
+#endif
 
 /* Pseudo-random sequence generation functions */
 
@@ -229,7 +238,10 @@ _PDCLIB_PUBLIC void qsort( void * base, size_t nmemb, size_t size, int ( *compar
 */
 _PDCLIB_PUBLIC int abs( int j );
 _PDCLIB_PUBLIC long int labs( long int j );
+/* oocc: no long long */
+#ifndef _PDCLIB_NO_LLONG
 _PDCLIB_PUBLIC long long int llabs( long long int j );
+#endif
 
 /* These structures each have a member quot and a member rem, of type int (for
    div_t), long int (for ldiv_t) and long long it (for lldiv_t) respectively.
@@ -238,14 +250,22 @@ _PDCLIB_PUBLIC long long int llabs( long long int j );
 */
 typedef struct _PDCLIB_div_t     div_t;
 typedef struct _PDCLIB_ldiv_t   ldiv_t;
+/* oocc: no long long */
+#ifndef _PDCLIB_NO_LLONG
 typedef struct _PDCLIB_lldiv_t lldiv_t;
+#endif
 
 /* Return quotient (quot) and remainder (rem) of an integer division in one of
    the structs above.
 */
 _PDCLIB_PUBLIC div_t div( int numer, int denom );
+#ifndef _PDCLIB_NO_BIG_STRUCT_VALUE /* oocc: 8 bytes by value */
 _PDCLIB_PUBLIC ldiv_t ldiv( long int numer, long int denom );
+#endif
+/* oocc: no long long */
+#ifndef _PDCLIB_NO_LLONG
 _PDCLIB_PUBLIC lldiv_t lldiv( long long int numer, long long int denom );
+#endif
 
 /* TODO: Multibyte / wide character conversion functions */
 

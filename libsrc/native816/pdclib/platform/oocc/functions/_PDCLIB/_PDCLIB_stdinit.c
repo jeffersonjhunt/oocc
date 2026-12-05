@@ -4,6 +4,9 @@
    Permission is granted to use, modify, and / or redistribute at will.
 */
 
+/* oocc: altered for the native 65816 platform (marked "oocc").
+*/
+
 /* This is an example initialization of stdin, stdout and stderr to the integer
    file descriptors 0, 1, and 2, respectively. This applies for a great variety
    of operating systems, including POSIX compliant ones.
@@ -15,7 +18,10 @@
 
 #ifndef REGTEST
 
+/* oocc: PDCLib's time functions aren't built (libsrc/native816/time is cc65's) */
+#ifndef __OOCC_NATIVE816__
 #include "pdclib/_PDCLIB_tzcode.h"
+#endif
 
 /* In a POSIX system, stdin / stdout / stderr are equivalent to the (int) file
    descriptors 0, 1, and 2 respectively.
@@ -566,6 +572,7 @@ struct _PDCLIB_lc_time_t _PDCLIB_lc_time_C =
 
 struct _PDCLIB_lc_time_t * _PDCLIB_lc_time = &_PDCLIB_lc_time_C;
 
+#ifndef __OOCC_NATIVE816__ /* oocc */
 struct state _PDCLIB_lclmem;
 struct state _PDCLIB_gmtmem;
 
@@ -576,6 +583,7 @@ struct state _PDCLIB_gmtmem;
    Thanks to Paul Eggert for noting this.
 */
 struct tm _PDCLIB_tm;
+#endif
 
 #endif
 

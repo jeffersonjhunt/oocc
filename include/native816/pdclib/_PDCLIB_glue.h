@@ -51,7 +51,12 @@ _PDCLIB_LOCAL int _PDCLIB_fillbuffer( struct _PDCLIB_file_t * stream );
 /* A system call that repositions within a file. Returns new offset on success,
    -1 / errno on error.
 */
+#ifndef _PDCLIB_NO_LLONG
 _PDCLIB_LOCAL _PDCLIB_int_least64_t _PDCLIB_seek( struct _PDCLIB_file_t * stream, _PDCLIB_int_least64_t offset, int whence );
+#else
+/* oocc: no 64-bit integers */
+_PDCLIB_LOCAL _PDCLIB_int_least32_t _PDCLIB_seek( struct _PDCLIB_file_t * stream, _PDCLIB_int_least32_t offset, int whence );
+#endif
 
 /* A system call that closes a file identified by given file descriptor. Return
    zero on success, non-zero otherwise.

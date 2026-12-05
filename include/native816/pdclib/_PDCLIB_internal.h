@@ -24,6 +24,10 @@ extern "C" {
 
 /* Many a compiler gets this wrong, so you might have to hardcode it instead. */
 
+/* oocc: cc65 defines neither (it isn't a conforming compiler: no long long, no
+   floating point); oocc's native library is hosted.
+*/
+#ifndef __OOCC_NATIVE816__
 #if __STDC__ != 1
 #error Compiler does not define _ _STDC_ _ to 1 (not standard-compliant)!
 #endif
@@ -32,6 +36,7 @@ extern "C" {
 #error Compiler does not define _ _STDC_HOSTED_ _ (not standard-compliant)!
 #elif __STDC_HOSTED__ != 0 && __STDC_HOSTED__ != 1
 #error Compiler does not define _ _STDC_HOSTED_ _ to 0 or 1 (not standard-compliant)!
+#endif
 #endif
 
 /* null pointer constant -- ((void *)0) in C, 0 in C++98, nullptr since C++11 */
@@ -166,6 +171,8 @@ extern "C" {
 #error No matching native type for int_fast32_t. Please check your setup.
 #endif
 
+/* oocc: no long long */
+#ifndef _PDCLIB_NO_LLONG
 #if _PDCLIB_INT_FAST64_MAX == _PDCLIB_SCHAR_MAX
 #define _PDCLIB_INT_FAST64_PREFIX hh
 #elif _PDCLIB_INT_FAST64_MAX == _PDCLIB_SHRT_MAX
@@ -178,6 +185,7 @@ extern "C" {
 #define _PDCLIB_INT_FAST64_PREFIX ll
 #else
 #error No matching native type for int_fast64_t. Please check your setup.
+#endif
 #endif
 
 /* Many of the combinations below can very likely be ruled out logically.
@@ -227,6 +235,8 @@ extern "C" {
 #error No matching native type for int_least32_t. Please check your setup.
 #endif
 
+/* oocc: no long long */
+#ifndef _PDCLIB_NO_LLONG
 #if _PDCLIB_INT_LEAST64_MAX == _PDCLIB_SCHAR_MAX
 #define _PDCLIB_INT_LEAST64_PREFIX hh
 #elif _PDCLIB_INT_LEAST64_MAX == _PDCLIB_SHRT_MAX
@@ -239,6 +249,7 @@ extern "C" {
 #define _PDCLIB_INT_LEAST64_PREFIX ll
 #else
 #error No matching native type for int_least64_t. Please check your setup.
+#endif
 #endif
 
 #if _PDCLIB_INTMAX_MAX == _PDCLIB_SCHAR_MAX
@@ -283,7 +294,7 @@ extern "C" {
 #define _PDCLIB_sig_atomic_t int
 #elif _PDCLIB_SIG_ATOMIC_MAX == _PDCLIB_LONG_MAX
 #define _PDCLIB_sig_atomic_t long
-#elif _PDCLIB_SIG_ATOMIC_MAX == _PDCLIB_LLONG_MAX
+#elif _PDCLIB_SIG_ATOMIC_MAX == _PDCLIB_LLONG_MAX && !defined( _PDCLIB_NO_LLONG )
 #define _PDCLIB_sig_atomic_t long long
 #else
 #error No matching native type for sig_atomic_t. Please check your setup.
@@ -321,7 +332,11 @@ extern "C" {
 /* Position / status structure for getpos() / fsetpos(). */
 struct _PDCLIB_fpos_t
 {
+#ifndef _PDCLIB_NO_LLONG
     _PDCLIB_uint_least64_t offset; /* File position offset */
+#else
+    _PDCLIB_uint_least32_t offset; /* oocc: no 64-bit integers */
+#endif
     int                    status; /* Multibyte parsing state (unused, reserved) */
 };
 
@@ -468,6 +483,8 @@ _PDCLIB_LOCAL int _PDCLIB_getstream( struct _PDCLIB_file_t * stream );
 /* Backend for strtok and strtok_s (plus potential extensions like strtok_r). */
 _PDCLIB_LOCAL char * _PDCLIB_strtok( char * _PDCLIB_restrict s1, _PDCLIB_size_t * _PDCLIB_restrict s1max, const char * _PDCLIB_restrict s2, char ** _PDCLIB_restrict ptr );
 
+/* oocc: no floating point yet (stage CF) */
+#ifndef _PDCLIB_NO_FLOAT
 /* Conversion of exponent notation to floating point */
 _PDCLIB_LOCAL long double _PDCLIB_naive_etod( const char * s, char ** endptr );
 
@@ -501,6 +518,7 @@ int _PDCLIB_isnormall( long double x );
 int _PDCLIB_fpclassifyd( double x );
 int _PDCLIB_fpclassifyf( float x );
 int _PDCLIB_fpclassifyl( long double x );
+#endif
 
 /* -------------------------------------------------------------------------- */
 /* errno                                                                      */
@@ -660,7 +678,10 @@ _PDCLIB_static_assert( ((char) ~ (char) 0 < 0), "Not two's complement on 'char'.
 _PDCLIB_static_assert( ((short) ~ (short) 0 < 0), "Not two's complement on 'short'." );
 _PDCLIB_static_assert( ((int) ~ (int) 0 < 0), "Not two's complement on 'int'." );
 _PDCLIB_static_assert( ((long) ~ (long) 0 < 0), "Not two's complement on 'long'." );
+/* oocc: no long long */
+#ifndef _PDCLIB_NO_LLONG
 _PDCLIB_static_assert( ((long long) ~ (long long) 0 < 0), "Not two's complement on 'long long'." );
+#endif
 #endif
 
 /* size_t as the result of sizeof */

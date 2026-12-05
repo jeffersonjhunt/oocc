@@ -14,6 +14,9 @@ extern "C" {
 #include "pdclib/_PDCLIB_lib_ext1.h"
 #include "pdclib/_PDCLIB_internal.h"
 
+/* oocc: no floating point yet (stage CF, BRIEF.md): math.h declares nothing */
+#ifndef _PDCLIB_NO_FLOAT
+
 typedef float float_t;
 typedef double double_t;
 
@@ -463,5 +466,7 @@ long double fmal( long double x, long double y, long double z );
 #ifdef _PDCLIB_EXTEND_MATH_H
 #include _PDCLIB_EXTEND_MATH_H
 #endif
+
+#endif /* _PDCLIB_NO_FLOAT */
 
 #endif

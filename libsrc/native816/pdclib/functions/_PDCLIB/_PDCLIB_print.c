@@ -304,6 +304,10 @@ const char * _PDCLIB_print( const char * spec, struct _PDCLIB_status_t * status 
         if ( status->flags & E_double )
         {
             /* Floating Point conversions */
+#ifdef _PDCLIB_NO_FLOAT
+            /* oocc: no floating point yet (stage CF): a bad conversion */
+            return orig_spec;
+#else
             if ( status->flags & E_ldouble )
             {
                 long double value = va_arg( status->arg, long double );
@@ -318,6 +322,7 @@ const char * _PDCLIB_print( const char * spec, struct _PDCLIB_status_t * status 
                 _PDCLIB_fp_from_dbl( &fp, value );
                 _PDCLIB_print_fp( &fp, status );
             }
+#endif
         }
         else
         {
@@ -331,7 +336,9 @@ const char * _PDCLIB_print( const char * spec, struct _PDCLIB_status_t * status 
             {
                 /* Integer conversions (unsigned) */
                 uintmax_t value;
+#ifndef _PDCLIB_NO_BIG_STRUCT_VALUE
                 imaxdiv_t div;
+#endif
 
                 switch ( status->flags & ( E_char | E_short | E_long | E_llong | E_size | E_pointer | E_intmax ) )
                 {
@@ -351,9 +358,11 @@ const char * _PDCLIB_print( const char * spec, struct _PDCLIB_status_t * status 
                         value = ( uintmax_t )va_arg( status->arg, unsigned long );
                         break;
 
+#ifndef _PDCLIB_NO_LLONG /* oocc */
                     case E_llong:
                         value = ( uintmax_t )va_arg( status->arg, unsigned long long );
                         break;
+#endif
 
                     case E_size:
                         value = ( uintmax_t )va_arg( status->arg, size_t );
@@ -372,9 +381,13 @@ const char * _PDCLIB_print( const char * spec, struct _PDCLIB_status_t * status 
                         return NULL;
                 }
 
+#ifndef _PDCLIB_NO_BIG_STRUCT_VALUE
                 div.quot = value / status->base;
                 div.rem = value % status->base;
                 _PDCLIB_print_integer( div, status );
+#else
+                _PDCLIB_print_integer( value / status->base, value % status->base, status ); /* oocc */
+#endif
             }
             else
             {
@@ -384,7 +397,8 @@ const char * _PDCLIB_print( const char * spec, struct _PDCLIB_status_t * status 
                 switch ( status->flags & ( E_char | E_short | E_long | E_llong | E_intmax ) )
                 {
                     case E_char:
-                        value = ( intmax_t )( char )va_arg( status->arg, int );
+                        /* oocc: signed char, not char: %hhd is signed where char isn't */
+                        value = ( intmax_t )( signed char )va_arg( status->arg, int );
                         break;
 
                     case E_short:
@@ -399,9 +413,11 @@ const char * _PDCLIB_print( const char * spec, struct _PDCLIB_status_t * status 
                         value = ( intmax_t )va_arg( status->arg, long );
                         break;
 
+#ifndef _PDCLIB_NO_LLONG /* oocc */
                     case E_llong:
                         value = ( intmax_t )va_arg( status->arg, long long );
                         break;
+#endif
 
                     case E_ptrdiff:
                         value = ( intmax_t )va_arg( status->arg, ptrdiff_t );
@@ -416,7 +432,11 @@ const char * _PDCLIB_print( const char * spec, struct _PDCLIB_status_t * status 
                         return NULL;
                 }
 
+#ifndef _PDCLIB_NO_BIG_STRUCT_VALUE
                 _PDCLIB_print_integer( imaxdiv( value, status->base ), status );
+#else
+                _PDCLIB_print_integer( value / status->base, value % status->base, status ); /* oocc */
+#endif
             }
         }
 
