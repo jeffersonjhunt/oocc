@@ -9,6 +9,11 @@
 ** block keeps a pointer to the next free one in its first 2 of them. The free
 ** list is kept in address order, and free() joins a block to its free
 ** neighbours and gives the top of the heap back.
+**
+** As cc65's heap does (plans/c1e-libc.md, answer 6), realloc() grows a block
+** in place when the space after it is free, and gives back the end of a block
+** it shrinks; posix_memalign(), _heapmemavail() and _heapmaxavail() are here
+** too.
 */
 
 #include <errno.h>
@@ -164,10 +169,26 @@ void* calloc (size_t Count, size_t Size)
 
 
 
+static void Trim (Block* B, unsigned Need)
+/* Make B Need bytes long, giving back its end if that can be a block */
+{
+    if (B->Size - Need >= MIN_BLOCK) {
+        Block* Rest = (Block*) ((char*) B + Need);
+        Rest->Size = B->Size - Need;
+        B->Size = Need;
+        free ((char*) Rest + HDR);
+    }
+}
+
+
+
 void* realloc (void* Ptr, size_t Size)
 {
     void*    New;
-    unsigned Have;
+    Block*   B;
+    Block**  Link;
+    Block*   N;
+    unsigned Need;
 
     if (Ptr == 0) {
         return malloc (Size);
@@ -176,14 +197,126 @@ void* realloc (void* Ptr, size_t Size)
         free (Ptr);
         return 0;
     }
-    Have = ((Block*) ((char*) Ptr - HDR))->Size - HDR;
-    if (Size <= Have) {
+    if ((Need = BlockSize (Size)) == 0) {
+        errno = ENOMEM;
+        return 0;
+    }
+    B = (Block*) ((char*) Ptr - HDR);
+    if (B->Size >= Need) {
+        Trim (B, Need);
         return Ptr;
     }
+
+    /* Grow in place: into the top of the heap, or into a free block after it */
+    if ((char*) B + B->Size == Top) {
+        if ((unsigned) (oocc_heap_hi - (char*) B) >= Need) {
+            B->Size = Need;
+            Top = (char*) B + Need;
+            return Ptr;
+        }
+    } else {
+        for (Link = &Free; (N = *Link) != 0 && N < B; Link = &N->Next) {
+        }
+        if (N != 0 && (char*) B + B->Size == (char*) N && B->Size + N->Size >= Need) {
+            *Link = N->Next;
+            B->Size += N->Size;
+            Trim (B, Need);
+            return Ptr;
+        }
+    }
+
+    /* Move it */
     New = malloc (Size);
     if (New != 0) {
-        memcpy (New, Ptr, Have);
+        memcpy (New, Ptr, B->Size - HDR);
         free (Ptr);
     }
     return New;
+}
+
+
+
+int posix_memalign (void** MemPtr, size_t Align, size_t Size)
+/* A block of Size bytes at a multiple of Align, a power of two; EINVAL for a
+** bad alignment or a size of 0, as cc65's, and *MemPtr is 0 on any failure.
+** The block is taken large enough to find an aligned start in it with room
+** for a free block before it, which is given back, and then trimmed.
+*/
+{
+    char*    Raw;
+    char*    P;
+    Block*   B;
+    Block*   A;
+    unsigned Need;
+
+    *MemPtr = 0;
+    if (Align == 0 || (Align & (Align - 1)) != 0 || Size == 0) {
+        return EINVAL;
+    }
+    if (Size > 0xFFF0u - HDR - MIN_BLOCK || Align > 0xFFF0u - HDR - MIN_BLOCK - Size ||
+        (Need = BlockSize (Size)) == 0 || (Raw = malloc (Size + Align + HDR + MIN_BLOCK)) == 0) {
+        return ENOMEM;
+    }
+
+    /* The first aligned P with a gap before it of 0 or room for a block */
+    P = Raw + ((Align - ((unsigned) Raw & (Align - 1))) & (Align - 1));
+    while (P != Raw && (unsigned) (P - Raw) < MIN_BLOCK) {
+        P += Align;
+    }
+    B = (Block*) (Raw - HDR);
+    if (P != Raw) {
+        A = (Block*) (P - HDR);
+        A->Size = B->Size - (unsigned) (P - Raw);
+        B->Size = (unsigned) (P - Raw);
+        free (Raw);
+        B = A;
+    }
+    Trim (B, Need);
+    *MemPtr = P;
+    return 0;
+}
+
+
+
+size_t __heapmemavail (void)
+{
+    size_t  Sum;
+    Block*  B;
+
+    if (Top == 0) {
+        Top = oocc_heap_lo;
+    }
+    Sum = (size_t) (oocc_heap_hi - Top);
+    for (B = Free; B != 0; B = B->Next) {
+        Sum += B->Size;
+    }
+    return Sum;
+}
+
+
+
+static size_t Usable (unsigned Bytes)
+/* The largest request a block of at most Bytes satisfies */
+{
+    Bytes &= ~1u;
+    return Bytes < MIN_BLOCK? 0 : Bytes - HDR;
+}
+
+
+
+size_t __heapmaxavail (void)
+{
+    size_t  Max;
+    Block*  B;
+
+    if (Top == 0) {
+        Top = oocc_heap_lo;
+    }
+    Max = Usable ((unsigned) (oocc_heap_hi - Top));
+    for (B = Free; B != 0; B = B->Next) {
+        if (Usable (B->Size) > Max) {
+            Max = Usable (B->Size);
+        }
+    }
+    return Max;
 }

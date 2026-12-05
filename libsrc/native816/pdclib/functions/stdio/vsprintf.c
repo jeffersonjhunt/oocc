@@ -7,12 +7,20 @@
 #include <stdarg.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <errno.h>  /* oocc */
+#include <limits.h> /* oocc */
 
 #ifndef REGTEST
 
 int vsprintf( char * _PDCLIB_restrict s, const char * _PDCLIB_restrict format, va_list arg )
 {
-    return vsnprintf( s, SIZE_MAX, format, arg ); /* TODO: Replace with a non-checking call */
+    /* oocc: a null buffer is an error, as cc65 has it (test/val/snprintf-test.c) */
+    if ( s == NULL )
+    {
+        errno = EINVAL;
+        return -1;
+    }
+    return vsnprintf( s, INT_MAX, format, arg ); /* oocc: INT_MAX, as vsnprintf errs past it */
 }
 
 #endif

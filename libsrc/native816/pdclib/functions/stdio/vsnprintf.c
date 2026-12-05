@@ -6,6 +6,8 @@
 
 #include <stdarg.h>
 #include <stdio.h>
+#include <errno.h>  /* oocc */
+#include <limits.h> /* oocc */
 
 #ifndef REGTEST
 
@@ -13,6 +15,12 @@ int vsnprintf( char * _PDCLIB_restrict s, size_t n, const char * _PDCLIB_restric
 {
     /* TODO: This function should interpret format as multibyte characters.  */
     struct _PDCLIB_status_t status;
+    /* oocc: a size past INT_MAX is an error, as POSIX and cc65 have it (test/val/snprintf-test.c) */
+    if ( n > INT_MAX )
+    {
+        errno = EOVERFLOW;
+        return -1;
+    }
     status.base = 0;
     status.flags = 0;
     status.n = n;
@@ -49,6 +57,13 @@ int vsnprintf( char * _PDCLIB_restrict s, size_t n, const char * _PDCLIB_restric
     if ( status.i  < n )
     {
         s[ status.i ] = '\0';
+    }
+    else if ( n > 0 )
+    {
+        /* oocc: the output cut short ends with a null character at s[n-1] (C11 7.21.6.5), also where the cut
+           falls in text after the last conversion; _PDCLIB_print() puts one there only where it falls in a
+           conversion */
+        s[ n - 1 ] = '\0';
     }
 
     va_end( status.arg );

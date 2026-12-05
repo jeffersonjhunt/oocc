@@ -238,3 +238,35 @@ model.
    `UPSTREAM-BUGS.md`.
 8. (a): `bss-name`, `bug2207` and `bug2608` are left out under (i), as tests of the 6502's zero page.
 9. (a): the five `compare-rev` programs are left out until C3, and run again there.
+
+## After answers 6-9 (2026-12-04)
+
+Built: cc65's functions beyond C (`libsrc/native816/cc65`, `stdlib/heap.c`, headers in
+`include/native816/oocc` and `include/native816/arpa/inet.h`), and cc65's choices: `rand()`'s sequence, `SIG_DFL`
+ignoring all but `SIGABRT`, `snprintf()`'s two errors, `realloc()` growing in place and giving back a shrunk
+block's end. One PDCLib bug found on the way and fixed: `snprintf()` left its output unterminated when the cut
+fell in plain text (`README-oocc.md`).
+
+**`test/val` natively: 286 of 318 pass**, every one of them now run by `test/oocc/val.sh` in the gate; the 32
+it lists are those of answers 3, 4 and 7-9, but:
+- `compare-rev34` and `compare-rev51` now fit and pass (the library's code went to bank 2), so answer 9 leaves
+  out three.
+- `lib_common_strnlen` has `lib_common_strlen`'s fault exactly (699 bytes written, a length of 700 expected),
+  hidden until `strnlen` existed: it is listed under answer 7 with it. The owner hasn't named it; question 10
+  asks.
+- `lib_common_ctype` needs question 11.
+
+## Questions for the owner (2026-12-04)
+
+10. **`lib_common_strnlen`** reads the byte it never wrote, as `lib_common_strlen` does. **Recommended:** left
+    out with it under answer 7, and noted with it in `UPSTREAM-BUGS.md` (done so; one word undoes it).
+11. **`lib_common_ctype`** checks cc65's classification of the characters C leaves to the implementation: DEL
+    (127) as printing, punctuation and space but not control, and 128 to 255 as printing and punctuation, for its
+    targets' character sets (PETSCII and the like). PDCLib's "C" locale is ASCII's: DEL a control character,
+    128 to 255 none of the classes. `isascii`, added under answer 6, passes it.
+    - (a) Keep ASCII's classification natively and leave the program out: what it checks is the 6502 targets'
+      character sets, and the native machine's own (C2's OODOS) isn't settled.
+    - (b) Classify as cc65 does natively, in PDCLib's locale table.
+
+    **Recommended: (a).** (b) would make `isprint(0x80)` true and `iscntrl(127)` false for every native program,
+    to match character sets the 65816 machine needn't have; C2 can revisit with OODOS's character set.

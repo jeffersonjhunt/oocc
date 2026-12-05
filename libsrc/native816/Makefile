@@ -7,6 +7,7 @@
 #   pdclib/platform/oocc/   PDCLib's platform glue, over the system layer
 #   sys/                    the system layer: the one place the library meets the machine (run816 for now)
 #   stdlib/heap.c           malloc() and its family
+#   cc65/                   cc65's library beyond C: strdup(), rand()'s sequence, htons() ... (answer 6)
 #   time/                   cc65's time functions in C (zlib, altered versions, marked)
 #   conio/                  conio stubs for programs that clear the screen or wait for a key
 #   crt0.s, rt816.s         the startup code and the runtime helpers the code generator calls
@@ -55,12 +56,16 @@ PDCLIB_OUT += pdclib/functions/stdlib/strtoll.c                          # the s
 PDCLIB_OUT += pdclib/functions/stdlib/strtoull.c                         # the same
 PDCLIB_OUT += pdclib/functions/stdlib/ldiv.c                             # an 8-byte struct by value (cc65 has 4 at most)
 PDCLIB_OUT += pdclib/functions/inttypes/imaxdiv.c                        # the same
+PDCLIB_OUT += pdclib/functions/stdlib/rand.c                             # cc65's sequence instead (cc65/rand.c)
+PDCLIB_OUT += pdclib/functions/stdlib/srand.c                            # the same
+PDCLIB_OUT += pdclib/functions/_PDCLIB/_PDCLIB_seed.c                    # the same
 
 C_SRCS :=                                                                                                     \
     $(filter-out $(PDCLIB_OUT),$(wildcard pdclib/functions/*/*.c))                                            \
     $(wildcard pdclib/platform/oocc/functions/*/*.c)                                                          \
     $(wildcard sys/*.c)                                                                                       \
     $(wildcard stdlib/*.c)                                                                                    \
+    $(wildcard cc65/*.c)                                                                                      \
     $(wildcard time/*.c)                                                                                      \
     $(wildcard conio/*.c)
 
@@ -94,7 +99,7 @@ $(WRK)/%.o: %.s | $(WRK)
 
 # A header change rebuilds everything: the headers are few and the library is small
 $(C_OBJS) $(S_OBJS): Makefile
-$(C_OBJS): $(wildcard $(TOP)/include/native816/*.h $(TOP)/include/native816/pdclib/*.h sys/*.h time/*.h)
+$(C_OBJS): $(wildcard $(TOP)/include/native816/*.h $(TOP)/include/native816/*/*.h sys/*.h time/*.h)
 
 $(WRK) $(TOP)/lib:
 	mkdir -p $@

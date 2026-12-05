@@ -428,4 +428,11 @@ typedef int _PDCLIB_fd_t;
 
 #define __STDC_NO_THREADS__ 1
 
+/* oocc: cc65's library beyond C (plans/c1e-libc.md, answer 6), declared through PDCLib's extension hooks, so
+   PDCLib's headers stay as they are; each file is in include/native816/oocc.
+*/
+#define _PDCLIB_EXTEND_STRING_H "oocc/string.h"
+#define _PDCLIB_EXTEND_STDLIB_H "oocc/stdlib.h"
+#define _PDCLIB_EXTEND_CTYPE_H "oocc/ctype.h"
+
 #endif

@@ -26,14 +26,32 @@ under it, since cc65 is not a conforming compiler (no `long long`, no floating p
 
 `libsrc/native816/Makefile` lists what is left out and why: the floating-point files, the `long long` ones, the
 8-byte-struct ones, `_dlmalloc` (written for 32-bit and 64-bit machines: `libsrc/native816/stdlib/heap.c`
-instead), and PDCLib's time functions and `time.h` (cc65's are used, in `libsrc/native816/time`, so that
-`time_t` stays cc65's `unsigned long`).
+instead), PDCLib's time functions and `time.h` (cc65's are used, in `libsrc/native816/time`, so that
+`time_t` stays cc65's `unsigned long`), and `rand()`, `srand()` and their seed (`libsrc/native816/cc65/rand.c`
+gives cc65's sequence).
 
 ## Bugs fixed that show only where `int` is 16 bits or `char` is unsigned
 
 - `_PDCLIB_scan.c`: `E_unsigned` was `1<<16`, which is 0 where `int` is 16 bits, so `scanf`'s unsigned
   conversions were read as signed. It is `(1L<<16)` now, as `_PDCLIB_print.h` writes its flags.
 - `_PDCLIB_print.c`: `%hhd` converted through `char`, which is unsigned here; it converts through `signed char`.
+
+## A bug fixed
+
+- `vsnprintf()` (and so `snprintf()`) left the output unterminated when it was cut short in plain text after the
+  last conversion: only `_PDCLIB_print()` put the null character at `s[n-1]`, so only a cut inside a conversion
+  got one. C (7.21.6.5) wants it in either case.
+
+## cc65's choices, where C leaves one (plans/c1e-libc.md, answer 6)
+
+- `snprintf()` and `vsnprintf()` give -1 with `EOVERFLOW` for a size past `INT_MAX`, as POSIX has it, and
+  `sprintf()` and `vsprintf()` give -1 with `EINVAL` for a null buffer; `sprintf()` and `vsprintf()` pass
+  `INT_MAX` as their size.
+- `raise()` (`platform/oocc`) ignores a signal left at `SIG_DFL`, as cc65's does, but for `SIGABRT`, which still
+  ends the program, so `abort()` does as C says.
+- cc65's functions beyond C are declared through PDCLib's extension hooks (`_PDCLIB_EXTEND_STRING_H` and its kin,
+  set in `_PDCLIB_config.h`) in `include/native816/oocc/`, so PDCLib's headers are unchanged; they are built
+  from `libsrc/native816/cc65/` and `stdlib/heap.c`.
 
 ## Beside cc65's headers
 

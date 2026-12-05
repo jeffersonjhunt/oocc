@@ -7,6 +7,8 @@
 #include <stdarg.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <errno.h>  /* oocc */
+#include <limits.h> /* oocc */
 
 #ifndef REGTEST
 
@@ -14,8 +16,14 @@ int sprintf( char * _PDCLIB_restrict s, const char * _PDCLIB_restrict format, ..
 {
     int rc;
     va_list ap;
+    /* oocc: a null buffer is an error, as cc65 has it (test/val/snprintf-test.c) */
+    if ( s == NULL )
+    {
+        errno = EINVAL;
+        return -1;
+    }
     va_start( ap, format );
-    rc = vsnprintf( s, SIZE_MAX, format, ap ); /* TODO: replace with non-checking call */
+    rc = vsnprintf( s, INT_MAX, format, ap ); /* oocc: INT_MAX, as vsnprintf errs past it */
     va_end( ap );
     return rc;
 }
