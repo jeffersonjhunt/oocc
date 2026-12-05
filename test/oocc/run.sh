@@ -12,6 +12,8 @@
 # added after it loads its result (an unbalanced stack) must not pass.
 #
 # Usage: test/oocc/run.sh RUN816 BINDIR
+# OOCC_OPT: options given to every native compile here, "-O" for the optimizer's run (C3(c), plans/c3-optimiser.md
+# answer 2); empty, the compiler's own code.
 set -e
 [ $# -eq 2 ] || { echo "usage: $0 RUN816 BINDIR" >&2; exit 2; }
 RUN816=$1
@@ -26,7 +28,7 @@ INC="-I $H/../../include/native816"
 # one FILE EXPECT [ARG...]: 0 if FILE built and, given the ARGs, exited EXPECT
 one() {
     n=$(basename "$1" .c)
-    "$BIN/cc65" --native816 $INC -W -unused-param -o "$W/$n.s" "$1" &&
+    "$BIN/cc65" --native816 $OOCC_OPT $INC -W -unused-param -o "$W/$n.s" "$1" &&
     "$BIN/ca65" -o "$W/$n.o" "$W/$n.s" &&
     "$BIN/ld65" -C "$L/native816.cfg" -o "$W/$n.bin" "$W/$n.o" "$L/native816.lib" || return 1
     e=$2
@@ -86,7 +88,7 @@ if [ "$rc" -eq 42 ]; then
 fi
 # test/oocc/err/fpcast.c must be refused, with the error on exactly the lines marked ERR
 want=$(grep -n 'ERR \*/' "$H/err/fpcast.c" | cut -d: -f1 | tr '\n' ' ')
-got=$("$BIN/cc65" --native816 -o "$W/fpcast.s" "$H/err/fpcast.c" 2>&1 |
+got=$("$BIN/cc65" --native816 $OOCC_OPT -o "$W/fpcast.s" "$H/err/fpcast.c" 2>&1 |
     sed -n 's/.*fpcast\.c:\([0-9]*\): Error: Natively, a function pointer and a data pointer.*/\1/p' | tr '\n' ' ')
 if [ -n "$want" ] && [ "$want" = "$got" ]; then
     pass=$((pass + 1))
@@ -96,7 +98,7 @@ else
 fi
 # test/oocc/err/fpint.c must compile, warning on exactly the lines marked WARN (a function pointer narrowed)
 want=$(grep -n 'WARN \*/' "$H/err/fpint.c" | cut -d: -f1 | tr '\n' ' ')
-if got=$("$BIN/cc65" --native816 $INC -o "$W/fpint.s" "$H/err/fpint.c" 2>&1); then
+if got=$("$BIN/cc65" --native816 $OOCC_OPT $INC -o "$W/fpint.s" "$H/err/fpint.c" 2>&1); then
     got=$(echo "$got" | sed -n 's/.*fpint\.c:\([0-9]*\): Warning: Natively, a function pointer is 24 bits.*/\1/p' |
         tr '\n' ' ')
     if [ -n "$want" ] && [ "$want" = "$got" ]; then

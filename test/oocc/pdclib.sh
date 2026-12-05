@@ -7,6 +7,8 @@
 # empty run fails, and strlen's driver must fail against a strlen() that counts one too many.
 #
 # Usage: test/oocc/pdclib.sh RUN816 BINDIR
+# OOCC_OPT: options given to every native compile here, "-O" for the optimizer's run (C3(c), plans/c3-optimiser.md
+# answer 2); empty, the compiler's own code.
 set -e
 [ $# -eq 2 ] || { echo "usage: $0 RUN816 BINDIR" >&2; exit 2; }
 RUN816=$1
@@ -38,7 +40,7 @@ run() {
     n=${2:-$(basename "$1" .c)}
     reg=
     case " $ASM " in *" $n "*) reg=-DREGTEST ;; esac
-    "$BIN/cc65" --native816 --standard c99 -DTEST $reg -I "$R/include/native816" -I "$R/include" -I "$P/sys" \
+    "$BIN/cc65" --native816 $OOCC_OPT --standard c99 -DTEST $reg -I "$R/include/native816" -I "$R/include" -I "$P/sys" \
         -I "$P/pdclib/test_support" -o "$W/$n.s" "$1" >"$W/$n.log" 2>&1 &&
     "$BIN/ca65" -o "$W/$n.o" "$W/$n.s" >>"$W/$n.log" 2>&1 &&
     "$BIN/ld65" -C "$L/native816.cfg" -o "$W/$n.bin" "$W/$n.o" "$L/native816.lib" >>"$W/$n.log" 2>&1 ||

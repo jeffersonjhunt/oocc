@@ -44,6 +44,7 @@
 /* cc65 */
 #include "codeinfo.h"
 #include "error.h"
+#include "global.h"
 #include "opcodes.h"
 
 
@@ -795,7 +796,11 @@ unsigned GetInsnSize (opc_t OPC, am_t AM)
     switch (AM) {
         case AM65_IMP:     return 1;
         case AM65_ACC:     return 1;
-        case AM65_IMM:     return 2;
+        /* Natively a 16-bit immediate (oocc), but REP's and SEP's byte;
+        ** one in a SEP's 8-bit stretch is counted a byte long, which only
+        ** keeps a branch over it long
+        */
+        case AM65_IMM:     return Native816 && OPC != OP65_REP && OPC != OP65_SEP? 3 : 2;
         case AM65_ZP:      return 2;
         case AM65_ZPX:     return 2;
         case AM65_ZPY:     return 2;

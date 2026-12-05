@@ -7,12 +7,14 @@
 # fails; and the last check shows a nonzero exit is caught. The programs run in parallel.
 #
 # Usage: test/oocc/val.sh RUN816 BINDIR
+# OOCC_OPT: options given to every native compile here, "-O" for the optimizer's run (C3(c), plans/c3-optimiser.md
+# answer 2); empty, the compiler's own code.
 set -e
 
 # run FILE: 0 if FILE built natively and exited 0 in run816; otherwise 1, and the reason on stdout
 run() {
     n=$(basename "$1" .c)
-    "$BIN/cc65" --native816 -I "$R/include/native816" -o "$W/$n.s" "$1" >"$W/$n.log" 2>&1 &&
+    "$BIN/cc65" --native816 $OOCC_OPT -I "$R/include/native816" -o "$W/$n.s" "$1" >"$W/$n.log" 2>&1 &&
     "$BIN/ca65" -o "$W/$n.o" "$W/$n.s" >>"$W/$n.log" 2>&1 &&
     "$BIN/ld65" -C "$R/lib/native816.cfg" -o "$W/$n.bin" "$W/$n.o" "$R/lib/native816.lib" >>"$W/$n.log" 2>&1 ||
         { echo "$n: didn't build: $(grep -i -m1 'error' "$W/$n.log")"; return 1; }

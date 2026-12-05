@@ -51,6 +51,7 @@
 #include "codeent.h"
 #include "codeinfo.h"
 #include "codeopt.h"
+#include "codeopt816.h"
 #include "coptadd.h"
 #include "coptbool.h"
 #include "coptc02.h"
@@ -1045,10 +1046,14 @@ void RunOpt (CodeSeg* S)
 {
     const char* StatFileName;
 
-    /* If we shouldn't run the optimizer, bail out. The optimizer is the
-    ** 6502's: the native 65816 back end has none yet (oocc).
+    /* If we shouldn't run the optimizer, bail out. Natively (oocc), the
+    ** optimizer is codeopt816.c's: this one's steps are the 6502's.
     */
-    if (!S->Optimize || Native816) {
+    if (!S->Optimize) {
+        return;
+    }
+    if (Native816) {
+        RunOpt816 (S);
         return;
     }
 
