@@ -58,7 +58,7 @@ The first target is the model OODOS needs most and changes cc65's front end leas
   first libc of `string.h` and what OODOS's own C needs, and an ld65 config. The first output is a flat binary at
   a fixed address (as the OO-2 ROM loads `BOOT.BIN` at `$010000`); relocatable programs (OODOS's `.816`, D3) come
   with OODOS's loader.
-- **Not in v1:** far data pointers, floating point, retuning the optimiser beyond correctness.
+- **Not in v1:** far data pointers, floating point (stage CF, below), retuning the optimiser beyond correctness.
 
 ## How it is tested
 
@@ -88,8 +88,34 @@ The first target is the model OODOS needs most and changes cc65's front end leas
 | **C3** | The optimiser for 65816 code: peephole passes for 16-bit idioms | measured gains, no regressions |
 | **C4** | Far data pointers (a `far` qualifier or a large data model) | tests for data across banks |
 | **C5** | Self-hosting on the OO-2 (OODOS's D14): oocc compiled by oocc, run under OODOS 2.x | after OODOS 2.x has a loader, files and a C library |
+| **CF** | Floating point (added 2026-12-04, after C2): `float` through the front end and the native code generator, the helpers, software floating point, the OOAP card's path, `math.h`, `printf`'s `%f`/`%e`/`%g` and `strtod` | C programs use the OOAP when it's fitted and run the same without it |
 
 When C2 passes, OODOS's D2 is reopened: the owner chooses whether oocc replaces vbcc.
+
+### Stage CF: floating point (the owner, 2026-12-04)
+
+The owner: "it would be weird if the only thing that used the OOAP was GW-Basic. So at some point our platform
+specific C compiler should at least support that." cc65 has no floating-point arithmetic (constants only), so this
+is new work in the front end, the code generator and the library. The OOAP (`oo-2/hw/expansion/ooap-emulator-spec.md`)
+loads and stores IEEE binary32 (format 1), rounds nearest-even and to 24 bits on request, and has commands for
+`sqrt`, `sin`, `cos`, `tan`, `atan`, `atan2`, `exp`, `ln`, floor and truncate; it has no binary64, flushes
+denormals, saturates infinity and turns NaN into 0, and its text conversions are GW-BASIC's, not C's. The card is
+optional, and ooe-6502 doesn't model it yet (its OO-2 machine file's `ooap` line waits for the model).
+
+Starting points, to be put as questions when the stage is planned:
+
+1. **The compiler doesn't know about the card.** `float` arithmetic becomes calls to runtime helpers, as `long`
+   multiply and divide are (C1(c)); the library decides between software and the card.
+2. **Software by default, the card when fitted.** The library finds the card by its ID at startup and switches the
+   helpers and `math.h` to it. The software path comes from a proven permissive library (Berkeley SoftFloat, BSD,
+   or a smaller one) and is what run816 tests until ooe-6502 models the card.
+3. **`double` the same as `float` (32 bits) at first**, as small compilers often make it (AVR's GCC did). C asks
+   more of `double`, so this is chosen on purpose; a 64-bit software `double` can follow if anything needs it.
+4. **A stage of its own, after C2**: C1 and C2 don't need floating point (cc65's suite avoids it; OOFS uses none).
+   It depends on ooe-6502's OOAP model for the card's path.
+
+C1(e)'s library is built with this stage in mind: a borrowed library's floating-point parts are switched off, not
+removed, and `printf` keeps a place for `%f`.
 
 ## Where things are
 
