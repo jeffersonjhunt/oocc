@@ -123,3 +123,19 @@ lookups (from the markers), the stack's depth; beside vbcc's on the same kit. Ca
    **Recommended: (a).** It finishes C1's suites, and keeps C2's branch about the OO-2.
 
 The answers are recorded verbatim below before code.
+
+## The owner's answers (2026-12-05)
+
+> as recommended
+
+1. (a): C2's programs are images the ROM monitor calls on the emulated OO-2, as S1's trial; OODOS `.816` programs
+   come later, by an OODOS change or C4, decided in oodos with C2's measurements in hand.
+2. (a): ooe-6502 5a43ce7 (kit oo2/0.8, test API 0.11.0) for run816 and the trial; oofs 78042e5; oodos 20d836e; each
+   pinned beside `ooe-6502.pin` and fetched into the cache.
+3. (a): oodos's harness and shared trial sources from the pinned oodos, unchanged; oocc keeps only its own pieces; a
+   change the harness needs is made in oodos.
+4. (a): vbcc's `-O0` trial measured again on kit 0.8, once, compared with oocc's and with BRIEF's figures; recorded,
+   not gated.
+5. (a): `lib/oo2.lib` and `lib/oo2.cfg` beside `native816`'s, the same objects but crt0 and the system layer.
+6. (a): no `cl65 -t oo2` in C2.
+7. (a): `test/misc` natively is a unit of its own, C1(f), before C2's code.
