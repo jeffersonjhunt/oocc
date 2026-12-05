@@ -441,6 +441,52 @@ static unsigned OptStoreLoad (CodeSeg* S)
 
 
 
+static unsigned OptLoadStore (CodeSeg* S)
+/* A load from a stack slot or pseudo-register and a store straight back to it,
+** the store writing what is there: the store goes. A long's too, its words
+** loaded into A and X and stored back (a shift's byte move, then its bit loop
+** on r1):
+**
+**              lda     P               lda     P
+**              sta     P               ldx     Q
+**                                      sta     P
+**                                      stx     Q
+**
+** A store sets no flags, so none change. The stores must have no label (the
+** loads are all that reaches them), and P and Q differ, so the second load
+** doesn't read what the first store would have changed.
+*/
+{
+    unsigned Changes = 0;
+    unsigned I = 0;
+
+    while (I + 1 < CS_GetEntryCount (S)) {
+
+        CodeEntry* L = CS_GetEntry (S, I);
+        CodeEntry* N = CS_GetEntry (S, I+1);
+
+        if (Is (L, "lda") && Is (N, "sta") && SameSlot (L, N) && !CE_HasLabel (N)) {
+            CS_DelEntry (S, I+1);
+            ++Changes;
+            continue;
+        }
+        if (I + 3 < CS_GetEntryCount (S) && Is (L, "lda") && Is (N, "ldx")) {
+            CodeEntry* SA = CS_GetEntry (S, I+2);
+            CodeEntry* SX = CS_GetEntry (S, I+3);
+            if (Is (SA, "sta") && Is (SX, "stx") && SameSlot (L, SA) && SameSlot (N, SX) &&
+                strcmp (L->Arg, N->Arg) != 0 && !CS_RangeHasLabel (S, I+2, 2)) {
+                CS_DelEntries (S, I+2, 2);
+                ++Changes;
+                continue;
+            }
+        }
+        ++I;
+    }
+    return Changes;
+}
+
+
+
 static int OffsetBounded (CodeSeg* S, unsigned I)
 /* True if A at entry I is known to be from "and #imm" and shifts left that
 ** keep it unsigned below $10000 (see OptTableIndex); entries I-1 back to the
@@ -676,6 +722,7 @@ void RunOpt816 (CodeSeg* S)
         if (StepOn ("DeadJumps"))       Changes += OptDeadJumps (S);
         if (StepOn ("DeadCode"))        Changes += OptDeadCode (S);
         if (StepOn ("StoreLoad"))       Changes += OptStoreLoad (S);
+        if (StepOn ("LoadStore"))       Changes += OptLoadStore (S);
         if (StepOn ("TableIndex"))      Changes += OptTableIndex (S);
         if (StepOn ("CmpZero"))         Changes += OptCmpZero (S);
         if (StepOn ("UnusedWrites"))    Changes += OptUnusedWrites (S);

@@ -11,6 +11,7 @@
 **   table's middle with a negative index, through a pointer and as a symbol plus a constant (an index past $FFFF
 **   would read bank 1);
 ** - dead transfers and loads, beside live ones (a call's argument is live: put(9), then A loaded again);
+** - a load and a store straight back to the same place (a long's shift by 9 or 25);
 ** - long and short branches across a large function body.
 ** expect: 42 */
 static int calls;
@@ -200,6 +201,10 @@ int main(void)
         if ((lt = linv(7)) != 0) return 47;
     }
     if (txlike(0, 10) != 1 || txlike(3, 10) != 30) return 48;
+
+    /* a long shifted by 9 and by 25: a byte move into r1, loaded and stored straight back, then the bit loop */
+    if ((l3 << 9) != 0x2000200L || (l3 >> 9) != 0x80L || (-l3 >> 9) != -0x81L) return 49;
+    if (((unsigned long) l3 << 25) != 0x2000000UL || (l3 >> 25) != 0 || (-l3 >> 25) != -1L) return 50;
 
     /* long and short branches */
     calls = 0;
