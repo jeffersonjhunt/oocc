@@ -577,9 +577,50 @@ static const char* Operands (unsigned Flags, unsigned long Val)
 
 
 
+static int OnStack (unsigned Flags, const char* First, const char* Insn)
+/* Primary = TOS Insn Primary for a commutative Insn (adc, and, ora, eor),
+** the top of the stack used where it is and then dropped (C3(b)): it was
+** pulled into A with the primary in r0. Only for an int or a long pushed as
+** one; returns 0, having done nothing, otherwise.
+*/
+{
+    unsigned Size;
+    if (Flags & CF_CONST) {
+        return 0;
+    }
+    Size = PushSize (Flags);
+    if (IsL (Flags)? Size != 4 : Size != 2) {
+        return 0;
+    }
+    /* No Extend: a forced char, the one it acts on, is pushed as one byte,
+    ** and turned away above
+    */
+    if (First) {
+        AddCodeLine ("%s", First);
+    }
+    AddCodeLine ("%s 1,s", Insn);
+    if (Size == 4) {
+        /* TAY, TXA, TAX and TYA leave C, the carry between the words */
+        AddCodeLine ("tay");
+        AddCodeLine ("txa");
+        AddCodeLine ("%s 3,s", Insn);
+        AddCodeLine ("tax");
+        AddCodeLine ("tya");
+        AddCodeLine ("ply");
+    }
+    AddCodeLine ("ply");            /* the operand dropped; A and X kept */
+    StackPtr += (int) Size;
+    return 1;
+}
+
+
+
 void n816_add (unsigned Flags, unsigned long Val)
 /* Primary = TOS + Primary, or Primary + Val for a constant */
 {
+    if (OnStack (Flags, "clc", "adc")) {
+        return;
+    }
     if (IsL (Flags)) {
         LongArith (Flags, Val, "clc", "adc");
     } else {
@@ -605,10 +646,48 @@ void n816_sub (unsigned Flags, unsigned long Val)
 
 
 
+static void LongLogicConst (unsigned long Val, const char* Insn)
+/* A/X = A/X Insn Val (and, ora, eor), each word only as it needs (C3(b)):
+** a word ANDed with $FFFF or ORed or XORed with 0 is left as it is, one
+** ANDed with 0 is 0, and one ORed with $FFFF is $FFFF.
+*/
+{
+    unsigned Lo = (unsigned) (Val & 0xFFFF);
+    unsigned Hi = (unsigned) ((Val >> 16) & 0xFFFF);
+    int And = strcmp (Insn, "and") == 0;
+    int Ora = strcmp (Insn, "ora") == 0;
+
+    if (And && Lo == 0) {
+        AddCodeLine ("lda #$0000");
+    } else if (Ora && Lo == 0xFFFF) {
+        AddCodeLine ("lda #$FFFF");
+    } else if (And? Lo != 0xFFFF : Lo != 0) {
+        AddCodeLine ("%s #$%04X", Insn, Lo);
+    }
+    if (And && Hi == 0) {
+        AddCodeLine ("ldx #$0000");
+    } else if (Ora && Hi == 0xFFFF) {
+        AddCodeLine ("ldx #$FFFF");
+    } else if (And? Hi != 0xFFFF : Hi != 0) {
+        AddCodeLine ("tay");
+        AddCodeLine ("txa");
+        AddCodeLine ("%s #$%04X", Insn, Hi);
+        AddCodeLine ("tax");
+        AddCodeLine ("tya");
+    }
+}
+
+
+
 static void Logic (unsigned Flags, unsigned long Val, const char* Insn)
 /* Primary = TOS op Primary, or Primary op Val: and, or, eor */
 {
-    if (IsL (Flags)) {
+    if (OnStack (Flags, 0, Insn)) {
+        return;
+    }
+    if (IsL (Flags) && (Flags & CF_CONST)) {
+        LongLogicConst (Val, Insn);
+    } else if (IsL (Flags)) {
         LongArith (Flags, Val, 0, Insn);
     } else {
         const char* Op = Operands (Flags, Val);
@@ -1103,25 +1182,23 @@ void n816_putstatic (unsigned Flags, uintptr_t Label, long Offs)
 
 
 void n816_getind (unsigned Flags, unsigned Offs)
-/* Load the object at the address in the primary, plus Offs */
+/* Load the object at the address in the primary, plus Offs: indexed by Y
+** from Offs (C3(b)), as the data is in bank 0 with DBR 0 (it was stored to
+** r0 and read by (r0),y, twice the cycles)
+*/
 {
-    AddCodeLine ("sta r0");
+    AddCodeLine ("tay");
     switch (Flags & CF_TYPEMASK) {
         case CF_CHAR:
-            AddCodeLine ("ldy #$%04X", Offs);
-            AddCodeLine ("lda (r0),y");
+            AddCodeLine ("lda a:$%04X,y", Offs);
             ExtendChar (Flags);
             break;
         case CF_INT:
-            AddCodeLine ("ldy #$%04X", Offs);
-            AddCodeLine ("lda (r0),y");
+            AddCodeLine ("lda a:$%04X,y", Offs);
             break;
         case CF_LONG:
-            AddCodeLine ("ldy #$%04X", Offs + 2);
-            AddCodeLine ("lda (r0),y");
-            AddCodeLine ("tax");
-            AddCodeLine ("ldy #$%04X", Offs);
-            AddCodeLine ("lda (r0),y");
+            AddCodeLine ("ldx a:$%04X,y", (Offs + 2) & 0xFFFF);
+            AddCodeLine ("lda a:$%04X,y", Offs);
             if (Flags & CF_TEST) {
                 AddCodeLine ("stx r1");
                 AddCodeLine ("ora r1");
@@ -1569,6 +1646,34 @@ static void LongShift (unsigned Flags, unsigned long Val, int Left)
                 AddCodeLine (Left? "ldx #$0000" : "lda #$0000");
                 Count = 0;
             }
+        }
+        if (Count >= 8) {
+            /* A byte move through r1 (C3(b)): its bytes 0-3 only, r2 untouched */
+            if (Left) {
+                AddCodeLine ("stz r1");
+                AddCodeLine ("sta r1+1");       /* bytes 1-2: the low word */
+                AddCodeLine ("sep #$20");
+                AddCodeLine ("txa");
+                AddCodeLine ("sta r1+3");       /* byte 3: the high word's low byte */
+                AddCodeLine ("rep #$20");
+                AddCodeLine ("lda r1");
+                AddCodeLine ("ldx r1+2");
+            } else {
+                AddCodeLine ("sta r1");
+                AddCodeLine ("stx r1+2");
+                AddCodeLine ("lda r1+3");
+                AddCodeLine ("and #$00FF");     /* byte 3 alone */
+                if (Arith) {
+                    unsigned Pos = GetLocalLabel ();
+                    AddCodeLine ("cmp #$0080");
+                    AddCodeLine ("bcc %s", LocalLabelName (Pos));
+                    AddCodeLine ("ora #$FF00");     /* the sign, above it */
+                    g_defcodelabel (Pos);
+                }
+                AddCodeLine ("tax");
+                AddCodeLine ("lda r1+1");       /* bytes 1-2 */
+            }
+            Count -= 8;
         }
         if (Count > 0) {
             AddCodeLine ("sta r1");

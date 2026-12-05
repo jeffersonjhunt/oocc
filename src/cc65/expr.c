@@ -1135,15 +1135,26 @@ static unsigned FunctionArgList816 (FuncDesc* Func, ExprDesc* ED, unsigned* Pull
     unsigned  FirstSlot = 0;
     int       FrameOffs;
     unsigned  N;
+    int       InA;
 
     if (!F_CheckParamList (Func, 1) || (Func->Flags & (FD_EMPTY | FD_VARIADIC)) != 0) {
         return FunctionArgList816Open (Func, ED, PullSlot);
     }
 
+    /* C3(b): one parameter, in A, and a call by name: no frame, the argument
+    ** left in A (and X) where it is loaded (it was stored to the frame and
+    ** pulled back). A call through a pointer keeps it, as the pointer is
+    ** loaded after the argument.
+    */
+    InA = PullSlot == 0 && Func->ParamCount == 1 && N816_FirstInRegister (Func);
+
     /* The frame: every argument's slot */
     for (N = 0, Param = Func->SymTab->SymHead; N < Func->ParamCount && Param;
          ++N, Param = Param->NextSym) {
         FrameSize += N816_ArgSlot (Param->Type);
+    }
+    if (InA) {
+        FrameSize = 0;
     }
     if (FrameSize > 0) {
         g_space ((int) FrameSize);
@@ -1178,7 +1189,9 @@ static unsigned FunctionArgList816 (FuncDesc* Func, ExprDesc* ED, unsigned* Pull
             if ((Flags & CF_TYPEMASK) == CF_CHAR) {
                 Flags = (Flags & ~CF_TYPEMASK) | CF_INT;
             }
-            g_putlocal (Flags | CF_NOKEEP, FrameOffs, 0);
+            if (!InA) {
+                g_putlocal (Flags | CF_NOKEEP, FrameOffs, 0);
+            }
             if (Count == 1) {
                 FirstSlot = Slot;
             }
@@ -1196,7 +1209,8 @@ static unsigned FunctionArgList816 (FuncDesc* Func, ExprDesc* ED, unsigned* Pull
         }
         DoDeferred (SQP_KEEP_NONE, &Expr);
     }
-    DoDeferred (SQP_KEEP_NONE, &Expr);
+    /* An argument left in A is kept across what was deferred (f(i++)) */
+    DoDeferred (InA? SQP_KEEP_EAX : SQP_KEEP_NONE, &Expr);
 
     if (Count < Func->ParamCount) {
         Error ("Too few arguments in function call");
@@ -1206,7 +1220,9 @@ static unsigned FunctionArgList816 (FuncDesc* Func, ExprDesc* ED, unsigned* Pull
     if (PullSlot) {
         *PullSlot = 0;
     }
-    if (N816_FirstInRegister (Func) && Count > 0) {
+    if (InA) {
+        /* in A already: nothing to pull, nothing left on the stack */
+    } else if (N816_FirstInRegister (Func) && Count > 0) {
         if (PullSlot) {
             *PullSlot = FirstSlot;
         } else {
