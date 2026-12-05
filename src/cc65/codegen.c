@@ -486,6 +486,10 @@ void g_importmainargs (void)
 /* Forced import of a special symbol that handles arguments to main. This will
    happen only when the compiler sees a main function that takes arguments. */
 {
+    /* oocc: natively, crt0 passes main's arguments itself (libsrc/native816/crt0.s) */
+    if (Native816) {
+        return;
+    }
     AddTextLine ("\t.forceimport\tinitmainargs");
 }
 

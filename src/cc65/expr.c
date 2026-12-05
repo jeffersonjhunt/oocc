@@ -1020,6 +1020,103 @@ static unsigned FunctionArgList (FuncDesc* Func, int IsFastcall, ExprDesc* ED)
 
 
 
+static unsigned FunctionArgList816Open (FuncDesc* Func, ExprDesc* ED, unsigned* PullSlot)
+/* oocc: the arguments of a call to a variadic function, or one without a
+** prototype (spec/abi-65816.md section 3), whose sizes are known only once
+** they are parsed: the frame is made first with its size a placeholder
+** (n816_argframe_begin), each argument stored into it in turn, the first
+** nearest S, and the size put in afterwards. Named parameters convert to their
+** types; the others are promoted (char to int, arrays and functions to
+** pointers). Without a prototype the first argument then goes into A (and X)
+** as a prototyped call's does; a variadic function takes every argument on the
+** stack. Returns, and pulls or not, as FunctionArgList816 does.
+*/
+{
+    ExprDesc  Expr;
+    SymEntry* Param = 0;
+    unsigned  Count = 0;
+    unsigned  FrameSize = 0;
+    unsigned  FirstSlot = 0;
+    int       Prototyped = F_CheckParamList (Func, 1) && (Func->Flags & FD_EMPTY) == 0;
+    int       Variadic = (Func->Flags & FD_VARIADIC) != 0;
+
+    n816_argframe_begin ();
+
+    while (CurTok.Tok != TOK_RPAREN) {
+        unsigned Flags;
+        unsigned Slot;
+        int      Named = 0;
+
+        ED_Init (&Expr);
+        Expr.Flags |= ED->Flags & E_MASK_KEEP_SUBEXPR;
+
+        ++Count;
+        if (Prototyped && Count <= Func->ParamCount) {
+            Param = (Count == 1)? Func->SymTab->SymHead : Param->NextSym;
+            Named = 1;
+        } else if (Prototyped && !Variadic) {
+            Error ("Too many arguments in function call");
+        }
+
+        hie1 (&Expr);
+        if (Named) {
+            TypeConversion (&Expr, Param->Type);
+        } else {
+            TypeConversion (&Expr, StdConversion (Expr.Type));
+        }
+        if (IsClassStruct (Expr.Type) || SizeOf (Expr.Type) > 4 || SizeOf (Expr.Type) == 3) {
+            n816_todo ("an argument of this type");
+        }
+        Slot = N816_ArgSlot (Expr.Type);
+        LoadExpr (CF_NONE, &Expr);
+        /* A char goes in a 2-byte slot, held extended as in A */
+        Flags = CG_TypeOf (Expr.Type);
+        if ((Flags & CF_TYPEMASK) == CF_CHAR) {
+            Flags = (Flags & ~CF_TYPEMASK) | CF_INT;
+        }
+        n816_argframe_put (Flags, FrameSize);
+        if (Count == 1) {
+            FirstSlot = Slot;
+        }
+        FrameSize += Slot;
+
+        ED_PropagateFrom (ED, &Expr);
+        if (CurTok.Tok != TOK_COMMA) {
+            break;
+        }
+        NextToken ();
+        if (CurTok.Tok == TOK_RPAREN) {
+            Error ("Argument expected after comma");
+            break;
+        }
+        DoDeferred (SQP_KEEP_NONE, &Expr);
+    }
+    DoDeferred (SQP_KEEP_NONE, &Expr);
+
+    if (Prototyped && Count < Func->ParamCount) {
+        Error ("Too few arguments in function call");
+    }
+
+    /* The frame's size is known now; from here it is an ordinary frame */
+    n816_argframe_end (FrameSize);
+
+    /* The first argument into A (and X), unless the function is variadic */
+    if (PullSlot) {
+        *PullSlot = 0;
+    }
+    if (!Variadic && Count > 0) {
+        if (PullSlot) {
+            *PullSlot = FirstSlot;
+        } else {
+            n816_pullfirst (FirstSlot);
+        }
+        FrameSize -= FirstSlot;
+    }
+    return FrameSize;
+}
+
+
+
 static unsigned FunctionArgList816 (FuncDesc* Func, ExprDesc* ED, unsigned* PullSlot)
 /* oocc: the native 65816 back end's arguments (spec/abi-65816.md section 3).
 ** With a prototype, the frame for every argument is made at once and each
@@ -1039,13 +1136,8 @@ static unsigned FunctionArgList816 (FuncDesc* Func, ExprDesc* ED, unsigned* Pull
     int       FrameOffs;
     unsigned  N;
 
-    if (!F_CheckParamList (Func, 1) || (Func->Flags & FD_EMPTY) != 0) {
-        n816_todo ("a call without a prototype");
-        return 0;
-    }
-    if ((Func->Flags & FD_VARIADIC) != 0) {
-        n816_todo ("a call to a variadic function");
-        return 0;
+    if (!F_CheckParamList (Func, 1) || (Func->Flags & (FD_EMPTY | FD_VARIADIC)) != 0) {
+        return FunctionArgList816Open (Func, ED, PullSlot);
     }
 
     /* The frame: every argument's slot */
@@ -1451,7 +1543,11 @@ static void Primary (ExprDesc* E)
                     ** function, we have to add some address calculations, and the
                     ** address is not const.
                     */
-                    if ((Sym->Flags & SC_PARAM) == SC_PARAM && F_IsVariadic (CurrentFunc)) {
+                    /* oocc: natively a variadic function's parameters are at
+                    ** fixed offsets, as any function's (spec section 3).
+                    */
+                    if ((Sym->Flags & SC_PARAM) == SC_PARAM && F_IsVariadic (CurrentFunc) &&
+                        !Native816) {
                         /* Variadic parameter */
                         g_leavariadic (Sym->V.Offs - F_GetParamSize (CurrentFunc));
                         E->Flags = E_LOC_EXPR | E_RTYPE_LVAL;

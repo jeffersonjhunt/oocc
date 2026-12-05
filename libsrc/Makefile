@@ -82,7 +82,7 @@ OUTPUTDIRS := lib                                                               
               $(subst ../,,$(wildcard ../target/*/drv/*))                                     \
               $(subst ../,,$(wildcard ../target/*/util))
 
-.PHONY: all mostlyclean clean install zip lib libtest $(TARGETS)
+.PHONY: all mostlyclean clean install zip lib libtest native816 $(TARGETS)
 
 .SUFFIXES:
 
@@ -111,6 +111,10 @@ datadir = $(PREFIX)/share/cc65
 all lib: $(TARGETS)
 
 libtest: $(TARGETTEST)
+
+# oocc: the native 65816 library (native816/Makefile), built by oocc itself; not in "all"
+native816:
+	@$(MAKE) -C native816 --no-print-directory
 
 mostlyclean:
 	$(call RMDIR,../libwrk)

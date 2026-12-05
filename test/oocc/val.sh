@@ -1,61 +1,107 @@
 #!/bin/sh
-# oocc C1(b): the test/val programs that the native 65816 back end compiles so far, each compiled with cc65
-# --native816, linked with test/oocc/run816's crt0 and runtime, and run in run816; each must exit 0, as it does on
-# the 6502. The list is plans/c1b-expressions.md's, with bug1431 from C1(c) and cc65150311 from C1(d): the library-free programs needing nothing of a later unit
-# (the plan names the ones left out and why). A program missing from test/val fails the run, and so does an
-# empty list; the last check shows a nonzero exit is caught.
+# oocc C1(e1): test/val natively. Every program in test/val is compiled with cc65 --native816, linked with
+# lib/native816.lib, and run in run816, and must exit 0, as it does on the 6502; but for those listed below, each
+# for its reason (plans/c1e-libc.md: answer 3 allows three reasons; the owner ruled on the others). The list must
+# be exact: a listed program not in test/val fails the run. Every program to run must report; an empty run
+# fails; and the last check shows a nonzero exit is caught. The programs run in parallel.
 #
 # Usage: test/oocc/val.sh RUN816 BINDIR
 set -e
+
+# run FILE: 0 if FILE built natively and exited 0 in run816; otherwise 1, and the reason on stdout
+run() {
+    n=$(basename "$1" .c)
+    "$BIN/cc65" --native816 -I "$R/include/native816" -o "$W/$n.s" "$1" >"$W/$n.log" 2>&1 &&
+    "$BIN/ca65" -o "$W/$n.o" "$W/$n.s" >>"$W/$n.log" 2>&1 &&
+    "$BIN/ld65" -C "$R/lib/native816.cfg" -o "$W/$n.bin" "$W/$n.o" "$R/lib/native816.lib" >>"$W/$n.log" 2>&1 ||
+        { echo "$n: didn't build: $(grep -i -m1 'error' "$W/$n.log")"; return 1; }
+    set +e
+    "$RUN816" -x 400000000 "$W/$n.bin" >"$W/$n.out" 2>&1
+    rc=$?
+    set -e
+    [ "$rc" -eq 0 ] || { echo "$n: exit $rc, expected 0: $(tail -c 160 "$W/$n.out" | tr '\n' '|')"; return 1; }
+}
+
+# One program, for xargs: "val.sh --one RUN816 BINDIR REPO WORKDIR FILE"; its line goes in WORKDIR/results
+if [ "$1" = "--one" ]; then
+    RUN816=$2
+    BIN=$3
+    R=$4
+    W=$5
+    if out=$(run "$6"); then
+        echo "PASS $(basename "$6" .c)" >>"$W/results"
+    else
+        echo "FAIL $out" >>"$W/results"
+    fi
+    exit 0
+fi
+
 [ $# -eq 2 ] || { echo "usage: $0 RUN816 BINDIR" >&2; exit 2; }
 RUN816=$1
 BIN=$2
 H=$(cd "$(dirname "$0")" && pwd)
-VAL=$H/../val
+R=$(cd "$H/../.." && pwd)
+VAL=$R/test/val
+[ -f "$R/lib/native816.lib" ] && [ -f "$R/lib/native816.cfg" ] ||
+    { echo "no lib/native816.lib: build it with make -C libsrc native816" >&2; exit 2; }
 W=$(mktemp -d "${TMPDIR:-/tmp}/oocc-val.XXXXXX")
-"$BIN/ca65" -o "$W/crt0.o" "$H/run816/crt0.s"
-"$BIN/ca65" -o "$W/rt816.o" "$H/run816/rt816.s"
 
-LIST="binlit bss-name-decl bug1143warn cc65150311 bug1221 bug1263 bug1320 bug1357-pp bug1431 bug1437 bug1438 bug1853-inline-asm
-bug2020-ok bug2231 bug2357 bug2520 bug2523 decl-extern-shadow decl-static-extern decl-static-fwd
-float-const-convert postincdec ppshift pr1423 pr1425 pr1833 pragmas struct-by-value void-size1"
+# Not run natively, by program:
+# - answer 3 (i): inline 6502 assembly, or cc65's 6502 routines (the decompressors, callax):
+ASM6502="booltrans bug2748 bug2811 bug897 optimizer-bug-pr2262 optshift pr2951 shift-test
+lz4 lzsa1 lzsa2 zx02 zx02_fast jmp-callax"
+# - answer 3 (ii): computed goto; calls wrapped by #pragma wrapped-call:
+GOTO_WRAP="bug1209-ind-goto-rev bug1211-ice-move-refs-1 computedgoto trampoline trampoline-params
+trampoline-varargs"
+# - answer 3 (iii): conversions between function and data pointers:
+FNPTR="nullptr"
+# - files, which come with C1(e2) (answer 4):
+FILES="remove"
+# - answer 7: the test is wrong (UPSTREAM-BUGS.md): lib_common_strrchr expects cc65's strrchr(s, 0) to give
+#   NULL, against C; lib_common_strlen and lib_common_strnlen read a byte they never wrote, $FF in sim65:
+WRONG="lib_common_strrchr lib_common_strlen lib_common_strnlen"
+# - answer 8: data in the 6502's zero page (#pragma bss-name or data-name "ZEROPAGE"):
+ZP="bss-name bug2207 bug2608"
+# - answer 9: more code from one file than a bank holds, until C3's optimiser:
+BIG="compare-rev12 compare-rev31 compare-rev32"
+# - answer 10: cc65's classification of DEL and of 128 to 255, its targets' character sets', not C's:
+CTYPE="lib_common_ctype"
+SKIP=" $(echo $ASM6502 $GOTO_WRAP $FNPTR $FILES $WRONG $ZP $BIG $CTYPE) "
 
-# run FILE: run816's exit code for FILE built natively, or 1 with the reason if it didn't build
-run() {
-    n=$(basename "$1" .c)
-    "$BIN/cc65" --native816 -o "$W/$n.s" "$1" >"$W/$n.log" 2>&1 &&
-    "$BIN/ca65" -o "$W/$n.o" "$W/$n.s" >>"$W/$n.log" 2>&1 &&
-    "$BIN/ld65" -C "$H/run816/native.cfg" -o "$W/$n.bin" "$W/crt0.o" "$W/$n.o" "$W/rt816.o" >>"$W/$n.log" 2>&1 ||
-        { echo "$n: didn't build: $(grep -i -m1 'error' "$W/$n.log")"; return 1; }
-    set +e
-    "$RUN816" -x 50000000 "$W/$n.bin" >/dev/null 2>&1
-    rc=$?
-    set -e
-    return $rc
-}
-
-pass=0
 fail=0
-for n in $LIST; do
+skipped=0
+: >"$W/list"
+for f in "$VAL"/*.c; do
+    n=$(basename "$f" .c)
+    case "$SKIP" in
+        *" $n "*) skipped=$((skipped + 1)) ;;
+        *) echo "$f" >>"$W/list" ;;
+    esac
+done
+for n in $SKIP; do
     if [ ! -f "$VAL/$n.c" ]; then
-        echo "$n: not in test/val"
-        fail=$((fail + 1))
-    elif run "$VAL/$n.c"; then
-        pass=$((pass + 1))
-    else
-        echo "$n: exit $?, expected 0"
+        echo "FAIL: $n is listed as not run, but isn't in test/val"
         fail=$((fail + 1))
     fi
 done
-if [ $((pass + fail)) -eq 0 ]; then
-    echo "FAIL: no test/val programs listed"
-    fail=1
+: >"$W/results"
+xargs -P "$(nproc 2>/dev/null || echo 4)" -n 1 sh "$0" --one "$RUN816" "$BIN" "$R" "$W" <"$W/list"
+pass=$(grep -c '^PASS ' "$W/results" || true)
+grep '^FAIL ' "$W/results" | sed 's/^FAIL //' | sort || true
+fail=$((fail + $(grep -c '^FAIL ' "$W/results" || true)))
+if [ "$(wc -l <"$W/results")" -ne "$(wc -l <"$W/list")" ]; then
+    echo "FAIL: $(wc -l <"$W/list") programs to run, but $(wc -l <"$W/results") reported"
+    fail=$((fail + 1))
+fi
+if [ "$pass" -eq 0 ]; then
+    echo "FAIL: no test/val program ran"
+    fail=$((fail + 1))
 fi
 printf 'int main(void) { return 3; }\n' > "$W/three.c"
-if run "$W/three.c"; then
+if run "$W/three.c" >/dev/null; then
     echo "FAIL: a program exiting 3 passed: the check can't fail"
     fail=$((fail + 1))
 fi
 rm -rf "$W"
-echo "native 65816 test/val programs: $pass passed, $fail failed"
+echo "native 65816 test/val programs: $pass passed, $fail failed, $skipped not run (listed)"
 [ "$fail" -eq 0 ]
