@@ -6,7 +6,8 @@
 ; Before main, it copies RODATA and DATA from the image in bank 1 to where they run in bank 0 (native.cfg),
 ; since a data pointer reaches only bank 0 (section 2), and clears BSS (C1(b), C0's F9).
 ;
-; C1(e): main is called with argc 0 and an argv of one null pointer, and its result goes to exit() (the C
+; C1(e2): main is called with the arguments run816 was given after the image (argv[0] the image's name),
+; asked for through run816's mailbox (sys/sys.c's _oocc_args), and its result goes to exit() (the C
 ; library's, libsrc/native816), which runs the atexit functions, flushes the streams and ends in _oocc_exit
 ; here: S goes back to where this run of the startup saved it, and the status to run816. Each run of the
 ; startup keeps the S saved by the run before it on the stack, so a run started again (oocc_restart) exits back
@@ -23,6 +24,7 @@
         .export _oocc_heap_lo, _oocc_heap_hi    ; char* const, libsrc/native816/stdlib/heap.c
         .import __callr0
         .import _main, _exit
+        .import __oocc_args, __oocc_argbuf      ; libsrc/native816/sys/sys.c
         .import __RAM0_START__, __RAM0_SIZE__
         .import __RODATA_LOAD__, __RODATA_RUN__, __RODATA_SIZE__
         .import __DATA_LOAD__, __DATA_RUN__, __DATA_SIZE__
@@ -65,8 +67,8 @@ clear:  stz     .loword(__BSS_RUN__-1),x
 bssdone:
         tsc
         sta     exit_sp         ; where _oocc_exit unwinds to
-        pea     argv            ; argv, stacked
-        lda     #0              ; argc, in A
+        jsl     f:__oocc_args   ; argc, in A; argv in _oocc_argbuf
+        pea     __oocc_argbuf   ; argv, stacked
         jsl     f:_main
         jsl     f:_exit         ; exit(main's result): no return
 
@@ -104,7 +106,6 @@ _oocc_get_d:
         rtl
 
         .rodata
-argv:   .addr   0               ; argv[argc], argc = 0
 _oocc_heap_lo:
         .addr   __BSS_RUN__ + __BSS_SIZE__
 _oocc_heap_hi:                  ; the heap ends where RAM0 does, $D000: the stack has the 8 KB above it, unguarded

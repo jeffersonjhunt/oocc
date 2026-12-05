@@ -1,10 +1,13 @@
 #!/bin/sh
 # oocc's native 65816 tests: each test/oocc/c/*.c is compiled with cc65 --native816, assembled, linked with
-# the native library (lib/native816.lib: crt0, the runtime and the C library), and run in run816; its exit code must be the one its "expect: N" comment gives.
+# the native library (lib/native816.lib: crt0, the runtime and the C library), and run in run816, in a work folder
+# of its own (files it writes go there) with the words of its "args: ..." comment, if it has one, after the image
+# and stdin from /dev/null; its exit code must be the one its "expect: N" comment gives.
 # run816 turns a crash into 255 and a hang into 254; a function that leaves the stack unbalanced does one or the
 # other, since its RTL returns somewhere else.
 # test/oocc/abi/calls.s, the convention's call sequences by hand, must exit 42 too.
-# test/oocc/err/fpcast.c must fail to compile, with its errors on the lines it marks.
+# test/oocc/err/fpcast.c must fail to compile, with its errors on the lines it marks; test/oocc/err/fpint.c must
+# compile, with its warnings on the lines it marks.
 # Then the checks are shown to fail: ret42.c held to 43 must be reported as a failure, and ret42.c with a push
 # added after it loads its result (an unbalanced stack) must not pass.
 #
@@ -20,17 +23,20 @@ INC="-I $H/../../include/native816"
 [ -f "$L/native816.lib" ] && [ -f "$L/native816.cfg" ] ||
     { echo "no lib/native816.lib: build it with make -C libsrc native816" >&2; exit 2; }
 
-# one FILE EXPECT: 0 if FILE built and exited EXPECT
+# one FILE EXPECT [ARG...]: 0 if FILE built and, given the ARGs, exited EXPECT
 one() {
     n=$(basename "$1" .c)
     "$BIN/cc65" --native816 $INC -W -unused-param -o "$W/$n.s" "$1" &&
     "$BIN/ca65" -o "$W/$n.o" "$W/$n.s" &&
     "$BIN/ld65" -C "$L/native816.cfg" -o "$W/$n.bin" "$W/$n.o" "$L/native816.lib" || return 1
+    e=$2
+    shift 2
     set +e
-    "$RUN816" -x 10000000 "$W/$n.bin" >"$W/$n.out" 2>&1
+    mkdir -p "$W/run.$n"
+    (cd "$W/run.$n" && "$RUN816" -x 10000000 "../$n.bin" "$@" <"/dev/null" >"../$n.out" 2>&1)
     rc=$?
     set -e
-    [ "$rc" -eq "$2" ] || { echo "$n: exit $rc, expected $2 $(cat "$W/$n.out")"; return 1; }
+    [ "$rc" -eq "$e" ] || { echo "$n: exit $rc, expected $e $(cat "$W/$n.out")"; return 1; }
 }
 
 pass=0
@@ -47,7 +53,10 @@ for t in "$H"/c/*.c; do
     if [ -z "$expect" ]; then
         echo "$(basename "$t"): no 'expect: N' comment"
         fail=$((fail + 1))
-    elif one "$t" "$expect"; then
+    # the args, split into words but not matched as file names
+    # shellcheck disable=SC2086 # split on purpose
+    elif args=$(sed -n 's/.*args: \(.*\) \*\/.*/\1/p' "$t" | head -1) && set -f && set -- $args && set +f &&
+        one "$t" "$expect" "$@"; then
         pass=$((pass + 1))
     else
         fail=$((fail + 1))
@@ -83,6 +92,21 @@ if [ -n "$want" ] && [ "$want" = "$got" ]; then
     pass=$((pass + 1))
 else
     echo "err/fpcast.c: errors on lines '$got', expected '$want'"
+    fail=$((fail + 1))
+fi
+# test/oocc/err/fpint.c must compile, warning on exactly the lines marked WARN (a function pointer narrowed)
+want=$(grep -n 'WARN \*/' "$H/err/fpint.c" | cut -d: -f1 | tr '\n' ' ')
+if got=$("$BIN/cc65" --native816 $INC -o "$W/fpint.s" "$H/err/fpint.c" 2>&1); then
+    got=$(echo "$got" | sed -n 's/.*fpint\.c:\([0-9]*\): Warning: Natively, a function pointer is 24 bits.*/\1/p' |
+        tr '\n' ' ')
+    if [ -n "$want" ] && [ "$want" = "$got" ]; then
+        pass=$((pass + 1))
+    else
+        echo "err/fpint.c: warnings on lines '$got', expected '$want'"
+        fail=$((fail + 1))
+    fi
+else
+    echo "err/fpint.c: didn't compile: $got"
     fail=$((fail + 1))
 fi
 rm -rf "$W"

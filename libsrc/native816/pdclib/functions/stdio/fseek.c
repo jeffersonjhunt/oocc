@@ -37,7 +37,8 @@ int fseek( struct _PDCLIB_file_t * stream, long offset, int whence )
 
     if ( whence == SEEK_CUR )
     {
-        offset -= ( ( ( int )stream->bufend - ( int )stream->bufidx ) + stream->ungetidx );
+        /* oocc: in long, as ftell() */
+        offset -= ( ( ( long int )stream->bufend - ( long int )stream->bufidx ) + ( long int )stream->ungetidx );
     }
 
     rc = ( _PDCLIB_seek( stream, offset, whence ) != EOF ) ? 0 : EOF;

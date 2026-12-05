@@ -434,5 +434,6 @@ typedef int _PDCLIB_fd_t;
 #define _PDCLIB_EXTEND_STRING_H "oocc/string.h"
 #define _PDCLIB_EXTEND_STDLIB_H "oocc/stdlib.h"
 #define _PDCLIB_EXTEND_CTYPE_H "oocc/ctype.h"
+#define _PDCLIB_EXTEND_STDIO_H "oocc/stdio.h"
 
 #endif

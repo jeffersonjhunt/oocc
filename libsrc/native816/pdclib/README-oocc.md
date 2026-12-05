@@ -35,9 +35,19 @@ gives cc65's sequence).
 - `_PDCLIB_scan.c`: `E_unsigned` was `1<<16`, which is 0 where `int` is 16 bits, so `scanf`'s unsigned
   conversions were read as signed. It is `(1L<<16)` now, as `_PDCLIB_print.h` writes its flags.
 - `_PDCLIB_print.c`: `%hhd` converted through `char`, which is unsigned here; it converts through `signed char`.
+- `ftell.c`: the buffered bytes were counted as `(int)bufend - (int)bufidx + ungetidx`, which is unsigned
+  (`ungetidx` is a `size_t`), so a stream with unwritten bytes gave a position 65536 too small where `size_t` is
+  16 bits and the offset 32: the sum wraps back only where they are the same width. It is counted in `long`.
+  `fgetpos.c` had the same sum (a position 65533 off, so `fsetpos` then failed), and `fseek.c`'s `SEEK_CUR` too
+  (harmless today, as a written stream is flushed first); both are counted in `long`.
 
 ## Bugs fixed
 
+- `fsetpos()` left an update stream (`"w+"`, `"r+"`) in the state its last call put it, so a read after a write
+  and an `fsetpos()` gave EOF, and it left the end-of-file flag set; C (7.21.9.3) has it clear the flag, and a
+  read or write may follow it. It does both now, as `fseek()` does. Found by `test/oocc/c/fileio.c`.
+- `tmpnam()` used `tmpfile()`'s result without checking it, so where `tmpfile()` fails (a folder it can't write)
+  it returned an empty name, not NULL. It returns NULL now.
 - `toupper(EOF)` and `tolower(EOF)` gave 0: the C locale table's EOF entry holds its results as `unsigned char`.
   C (7.4.2) has them give EOF; they do now. Found by `test/oocc/c/ctype.c`.
 
@@ -74,5 +84,6 @@ include both; `time.h` is always cc65's. For that:
 ## The platform
 
 `platform/oocc/` is oocc's platform glue, written after PDCLib's example platform. It calls only oocc's system
-layer, `libsrc/native816/sys/oocc_sys.h`, which is where the machine is: run816's ACIA for output, for now; files,
-input and the time come with C1(e2).
+layer, `libsrc/native816/sys/oocc_sys.h`, which is where the machine is: under run816, each call is a request
+through run816's mailbox (`spec/run816-hostio.md`, C1(e2)), so files, stdin, stdout, stderr and the time are the
+host's. `tmpfile()` makes a host file, `tmpNNNNN.ooc` in run816's working directory, removed when it is closed.

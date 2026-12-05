@@ -55,5 +55,26 @@ echo "spin -x 100000: exit $rc, $(cat "$W/spin.err")"
 if check wrong; then
     fail "the -D WRONG build (exit 43) passed: the check can't fail"
 fi
-echo "run816 self-test passed; the -D WRONG build was rejected; trap 255, timeout 254"
+# The host I/O self-test (util/run816/test/hostio.s, spec/run816-hostio.md): one mailbox request of each kind.
+# With "xy" on stdin and one argument it prints "mailbox: ok" and exits 42; without the argument its last check
+# must fail (exit 9). It runs in the work folder, where the file it looks for isn't.
+"$BIN/ca65" --cpu 65816 -o "$W/hostio.o" "$T/hostio.s"
+"$BIN/ld65" -C "$T/hostio.cfg" -o "$W/hostio.bin" "$W/hostio.o"
+set +e
+out=$(cd "$W" && printf xy | "$RUN816" hostio.bin arg1 2>"$W/hostio.err"); rc=$?
+set -e
+echo "hostio arg1: exit $rc, printed \"$out\", $(cat "$W/hostio.err")"
+[ "$rc" -eq 42 ] && [ "$out" = "mailbox: ok" ] || fail "run816's host I/O self-test"
+set +e
+(cd "$W" && printf xy | "$RUN816" hostio.bin >/dev/null 2>&1); rc=$?
+set -e
+[ "$rc" -eq 9 ] || fail "the host I/O self-test without its argument exited $rc, not 9: its checks can't fail"
+# Arguments that don't fit the program's room (hostio.s offers 64 bytes) stop run816: exit 255, with a message
+long=$(printf '%080d' 0)
+set +e
+(cd "$W" && printf xy | "$RUN816" hostio.bin "$long" >/dev/null 2>"$W/long.err"); rc=$?
+set -e
+[ "$rc" -eq 255 ] && grep -q "arguments need" "$W/long.err" ||
+    fail "arguments too long for the program: exit $rc, not 255 with a message"
+echo "run816 self-test passed; the -D WRONG build was rejected; trap 255, timeout 254; host I/O, and its check fails"
 rm -rf "$W"

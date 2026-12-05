@@ -17,6 +17,12 @@ char * tmpnam( char * s )
     static char filename[ L_tmpnam ];
     FILE * file = tmpfile();
 
+    /* oocc: tmpfile() can fail */
+    if ( file == NULL )
+    {
+        return NULL;
+    }
+
     if ( s == NULL )
     {
         s = filename;

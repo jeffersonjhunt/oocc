@@ -27,6 +27,15 @@ int fsetpos( struct _PDCLIB_file_t * stream, const struct _PDCLIB_fpos_t * pos )
         }
     }
 
+    /* oocc: as fseek() does: C 7.21.9.3 clears end-of-file, and on an update
+       stream the next call may read or write */
+    stream->status &= ~ _PDCLIB_EOFFLAG;
+
+    if ( stream->status & _PDCLIB_FRW )
+    {
+        stream->status &= ~( _PDCLIB_FREAD | _PDCLIB_FWRITE );
+    }
+
     if ( _PDCLIB_seek( stream, pos->offset, SEEK_SET ) == EOF )
     {
         _PDCLIB_UNLOCK( stream->mtx );

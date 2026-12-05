@@ -1,9 +1,15 @@
-/* oocc C1(e1): main's arguments from crt0 (libsrc/native816/crt0.s): argc 0 in A, argv stacked, and argv[argc]
-** a null pointer, as C requires. The 6502's initmainargs isn't imported natively. expect: 42 */
+/* oocc C1(e2): main's arguments, from run816 through its mailbox (crt0.s, sys/sys.c's _oocc_args): argv[0] the
+** image's name, then the words after it, argv[argc] a null pointer. expect: 42 args: one -two 3 */
+#include <string.h>
+
 int main(int argc, char** argv)
 {
-    if (argc != 0) return 1;
-    if (argv == 0) return 2;
-    if (argv[argc] != 0) return 3;
+    size_t n;
+
+    if (argc != 4) return 1;
+    n = strlen(argv[0]);
+    if (n < 4 || strcmp(argv[0] + n - 4, ".bin") != 0) return 2;
+    if (strcmp(argv[1], "one") != 0 || strcmp(argv[2], "-two") != 0 || strcmp(argv[3], "3") != 0) return 3;
+    if (argv[argc] != 0) return 4;
     return 42;
 }

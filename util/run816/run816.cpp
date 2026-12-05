@@ -2,7 +2,7 @@
  * run816: run a flat 65816 image on ooe-6502's W65C816S core, through its test API, as sim65 runs a 6502
  * program for cc65's tests. oocc C0 (U4); see plans/c0-fork-setup.md.
  *
- *   run816 [-x CYCLES] [-c] [--load ADDR] IMAGE
+ *   run816 [-x CYCLES] [-c] [--load ADDR] IMAGE [ARG...]
  *
  * -x CYCLES: stop with 254 after that many cycles; 0 is no limit, as in sim65. --load ADDR is hex. A number with
  * anything after it, or too big, is refused (255).
@@ -17,6 +17,10 @@
  *     8-bit A (SEP #$20): a 16-bit store also writes $F001, which resets the ACIA, and every later byte is
  *     silently dropped.
  *   - Exit: the low byte of A when it returns by RTL, or when it runs STP itself.
+ *   - Host I/O (oocc C1(e2), spec/run816-hostio.md): a request in the mailbox at $0F:FF00, its `go` byte set last,
+ *     is served between run slices (files, stdin, stdout, stderr, the time, and the ARGs after IMAGE as argv);
+ *     the image spins on `go` until run816 clears it. File names lead to the host's files, relative to run816's
+ *     working directory, as sim65's do.
  *
  * Exit status, as sim65's: the image's exit code (0-255); 254 if it ran past CYCLES; 255 on any other failure:
  * a BRK, COP, NMI or IRQ (the ROM traps them all), an unloadable image, or an emulator error. The ambiguity with
@@ -28,6 +32,9 @@
 #include "ooe/test_api.h"
 
 #include <cerrno>
+#include <ctime>
+#include <fcntl.h>
+#include <sys/stat.h>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -47,6 +54,9 @@ using ooe::test_api::Rig;
 namespace
 {
     constexpr int EXIT_TIMEOUT = 254, EXIT_ERROR = 255;
+#ifndef SLICE_CYCLES
+#define SLICE_CYCLES 2000
+#endif
     constexpr uint32_t ROM_BASE = 0xFF00;
     constexpr uint16_t RETURN_STP = 0xFF15, TRAP_STP = 0xFF20; // the ROM's two STPs
 
@@ -114,9 +124,320 @@ namespace
 
     int usage()
     {
-        std::fprintf(stderr, "usage: run816 [-x CYCLES] [-c] [--load ADDR] IMAGE\n");
+        std::fprintf(stderr, "usage: run816 [-x CYCLES] [-c] [--load ADDR] IMAGE [ARG...]\n");
         return EXIT_ERROR;
     }
+
+    // ---- host I/O: the mailbox (spec/run816-hostio.md) ---------------------------------------------------------
+
+    constexpr uint32_t MBOX = 0x0FFF00;
+    enum Field : uint32_t { GO = 0, OP = 1, FD = 2, BUF = 4, BUF2 = 7, N = 10, OFF = 12, RESULT = 16, ERR = 20 };
+    enum Op : uint8_t { WRITE = 1, READ, OPEN, CLOSE, SEEK, REMOVE, RENAME, TIME, ARGS };
+    constexpr unsigned HANDLES = 16;   // the image's handles; 0-2 are stdin, stdout and stderr
+    constexpr size_t NAME_MAX_ = 1024; // longest file name taken from the image
+
+    // The library's open modes (PDCLib's, include/native816/pdclib/_PDCLIB_internal.h)
+    constexpr unsigned M_READ = 1u << 3, M_WRITE = 1u << 4, M_APPEND = 1u << 5, M_RW = 1u << 6;
+
+    // oocc's errno values (POSIX's numbers as Linux has them: _PDCLIB_config.h), from the host's names
+    uint16_t oocc_errno(int e)
+    {
+        switch (e)
+        {
+        case EPERM: return 1;
+        case ENOENT: return 2;
+        case EIO: return 5;
+        case EBADF: return 9;
+        case ENOMEM: return 12;
+        case EACCES: return 13;
+        case EBUSY: return 16;
+        case EEXIST: return 17;
+        case EXDEV: return 18;
+        case ENOTDIR: return 20;
+        case EISDIR: return 21;
+        case EINVAL: return 22;
+        case ENFILE: return 23;
+        case EMFILE: return 24;
+        case EFBIG: return 27;
+        case ENOSPC: return 28;
+        case ESPIPE: return 29;
+        case EROFS: return 30;
+        case ERANGE: return 34;
+        case ENAMETOOLONG: return 36;
+        case ENOSYS: return 38;
+        case ENOTEMPTY: return 39;
+        case EOVERFLOW: return 75;
+        default: return 5; // EIO
+        }
+    }
+
+    class HostIO
+    {
+    public:
+        HostIO(Rig &rig, std::vector<std::string> args) : rig_(rig), args_(std::move(args))
+        {
+            for (unsigned i = 0; i < HANDLES; ++i)
+                fd_[i] = i < 3 ? int(i) : -1;
+        }
+        ~HostIO()
+        {
+            for (unsigned i = 3; i < HANDLES; ++i)
+                if (fd_[i] >= 0)
+                    ::close(fd_[i]);
+        }
+
+        /// Serve the request in the mailbox, if there is one: true if one was served.
+        bool serve()
+        {
+            if (rig_.peek_physical(MBOX + GO) == 0)
+                return false;
+            const uint8_t op = rig_.peek_physical(MBOX + OP);
+            const unsigned fd = get(FD, 2);
+            const uint32_t buf = get(BUF, 3), buf2 = get(BUF2, 3), n = get(N, 2);
+            const int32_t off = int32_t(get(OFF, 4));
+            errno = 0;
+            long long r = -1;
+            int err = 0;
+            switch (op)
+            {
+            case WRITE: r = do_write(fd, buf, n, err); break;
+            case READ: r = do_read(fd, buf, n, err); break;
+            case OPEN: r = do_open(buf, fd, err); break;
+            case CLOSE: r = do_close(fd, err); break;
+            case SEEK: r = do_seek(fd & 0xFF, off, fd >> 8, err); break;
+            case REMOVE: r = name_call(buf, err, [](const std::string &a) { return ::unlink(a.c_str()); }); break;
+            case RENAME:
+            {
+                std::string b;
+                if (!name(buf2, b))
+                    err = ENAMETOOLONG;
+                else
+                    r = name_call(buf, err, [&](const std::string &a) { return std::rename(a.c_str(), b.c_str()); });
+                break;
+            }
+            case TIME: r = (long long)(uint32_t)std::time(nullptr); break;
+            case ARGS: r = do_args(buf, n); break;
+            default: err = EINVAL; break;
+            }
+            put(RESULT, 4, uint32_t(r < 0 ? -1 : r));
+            put(ERR, 2, r < 0 ? oocc_errno(err ? err : EIO) : 0);
+            rig_.poke_physical(MBOX + GO, 0); // last: the image waits on it
+            return true;
+        }
+
+    private:
+        uint32_t get(uint32_t at, unsigned bytes) const
+        {
+            uint32_t v = 0;
+            for (unsigned i = 0; i < bytes; ++i)
+                v |= uint32_t(rig_.peek_physical(MBOX + at + i)) << (8 * i);
+            return v;
+        }
+        void put(uint32_t at, unsigned bytes, uint32_t v)
+        {
+            for (unsigned i = 0; i < bytes; ++i)
+                rig_.poke_physical(MBOX + at + i, uint8_t(v >> (8 * i)));
+        }
+        /// A NUL-ended name at addr; false if it runs past NAME_MAX_
+        bool name(uint32_t addr, std::string &out) const
+        {
+            out.clear();
+            for (size_t i = 0; i < NAME_MAX_; ++i)
+            {
+                const uint8_t c = rig_.peek_physical((addr + i) & 0xFFFFFF);
+                if (c == 0)
+                    return true;
+                out.push_back(char(c));
+            }
+            return false;
+        }
+        template <typename F> long long name_call(uint32_t addr, int &err, F f)
+        {
+            std::string a;
+            if (!name(addr, a))
+            {
+                err = ENAMETOOLONG;
+                return -1;
+            }
+            if (f(a) != 0)
+            {
+                err = errno;
+                return -1;
+            }
+            return 0;
+        }
+        int host_fd(unsigned fd) const { return fd < HANDLES ? fd_[fd] : -1; }
+
+        long long do_write(unsigned fd, uint32_t buf, uint32_t n, int &err)
+        {
+            const int h = host_fd(fd);
+            if (h < 0 || fd == 0)
+            {
+                err = EBADF;
+                return -1;
+            }
+            std::vector<uint8_t> bytes(n);
+            for (uint32_t i = 0; i < n; ++i)
+                bytes[i] = rig_.peek_physical((buf + i) & 0xFFFFFF);
+            if (fd == 1 || fd == 2) // through stdio, so they keep their order with the ACIA's output
+            {
+                FILE *f = fd == 1 ? stdout : stderr;
+                if (fd == 2)
+                    std::fflush(stdout);
+                const size_t w = std::fwrite(bytes.data(), 1, n, f);
+                std::fflush(f);
+                if (w != n)
+                {
+                    err = EIO;
+                    return -1;
+                }
+                return n;
+            }
+            const ssize_t w = ::write(h, bytes.data(), n);
+            if (w < 0)
+                err = errno;
+            return w;
+        }
+        long long do_read(unsigned fd, uint32_t buf, uint32_t n, int &err)
+        {
+            const int h = host_fd(fd);
+            if (h < 0 || fd == 1 || fd == 2)
+            {
+                err = EBADF;
+                return -1;
+            }
+            std::vector<uint8_t> bytes(n);
+            const ssize_t r = ::read(h, bytes.data(), n);
+            if (r < 0)
+            {
+                err = errno;
+                return -1;
+            }
+            for (ssize_t i = 0; i < r; ++i)
+                rig_.poke_physical((buf + uint32_t(i)) & 0xFFFFFF, bytes[size_t(i)]);
+            return r;
+        }
+        long long do_open(uint32_t buf, unsigned mode, int &err)
+        {
+            std::string path;
+            if (!name(buf, path))
+            {
+                err = ENAMETOOLONG;
+                return -1;
+            }
+            int flags; // append first: PDCLib's "a" is M_APPEND | M_WRITE
+            if (mode & M_READ)
+                flags = (mode & M_RW) ? O_RDWR : O_RDONLY;
+            else if (mode & M_APPEND)
+                flags = ((mode & M_RW) ? O_RDWR : O_WRONLY) | O_CREAT | O_APPEND;
+            else if (mode & M_WRITE)
+                flags = ((mode & M_RW) ? O_RDWR : O_WRONLY) | O_CREAT | O_TRUNC;
+            else
+            {
+                err = EINVAL;
+                return -1;
+            }
+            unsigned slot = 3;
+            while (slot < HANDLES && fd_[slot] >= 0)
+                ++slot;
+            if (slot == HANDLES)
+            {
+                err = EMFILE;
+                return -1;
+            }
+            const int h = ::open(path.c_str(), flags, 0666);
+            if (h < 0)
+            {
+                err = errno;
+                return -1;
+            }
+            fd_[slot] = h;
+            return slot;
+        }
+        long long do_close(unsigned fd, int &err)
+        {
+            if (host_fd(fd) < 0)
+            {
+                err = EBADF;
+                return -1;
+            }
+            const int h = fd_[fd];
+            fd_[fd] = -1;
+            if (fd < 3) // the host's own streams stay open
+                return 0;
+            if (::close(h) != 0)
+            {
+                err = errno;
+                return -1;
+            }
+            return 0;
+        }
+        long long do_seek(unsigned fd, int32_t off, unsigned whence, int &err)
+        {
+            const int h = host_fd(fd);
+            if (h < 0)
+            {
+                err = EBADF;
+                return -1;
+            }
+            if (fd < 3)
+            {
+                err = ESPIPE;
+                return -1;
+            }
+            const int w = whence == 0 ? SEEK_SET : whence == 1 ? SEEK_CUR : whence == 2 ? SEEK_END : -1;
+            if (w < 0)
+            {
+                err = EINVAL;
+                return -1;
+            }
+            const off_t r = ::lseek(h, off_t(off), w);
+            if (r < 0)
+            {
+                err = errno;
+                return -1;
+            }
+            if (r > 0x7FFFFFFF)
+            {
+                err = EOVERFLOW;
+                return -1;
+            }
+            return r;
+        }
+        /// argv in the image's buffer: argc pointers (16-bit, bank 0 like all C data), a null one, then the
+        /// strings; the result is argc. If they don't fit in n bytes, run816 stops (exit 255).
+        long long do_args(uint32_t buf, uint32_t n)
+        {
+            const size_t ptrs = 2 * (args_.size() + 1);
+            size_t need = ptrs;
+            for (const auto &a : args_)
+                need += a.size() + 1;
+            if (need > n || ((buf & 0xFFFF) + need) > 0x10000)
+            {
+                // A program given fewer arguments than run816 was must not run on as if all were well
+                std::fflush(stdout);
+                std::fprintf(stderr, "run816: the arguments need %zu bytes; the program has room for %u\n", need,
+                             unsigned(n));
+                std::exit(255);
+            }
+            uint32_t at = buf + uint32_t(ptrs);
+            for (size_t i = 0; i < args_.size(); ++i)
+            {
+                rig_.poke_physical(buf + 2 * uint32_t(i), uint8_t(at));
+                rig_.poke_physical(buf + 2 * uint32_t(i) + 1, uint8_t(at >> 8));
+                for (char c : args_[i])
+                    rig_.poke_physical(at++, uint8_t(c));
+                rig_.poke_physical(at++, 0);
+            }
+            rig_.poke_physical(buf + 2 * uint32_t(args_.size()), 0);
+            rig_.poke_physical(buf + 2 * uint32_t(args_.size()) + 1, 0);
+            return (long long)args_.size();
+        }
+
+        Rig &rig_;
+        std::vector<std::string> args_;
+        int fd_[HANDLES];
+    };
 }
 
 int main(int argc, char **argv)
@@ -125,6 +446,7 @@ int main(int argc, char **argv)
     bool print_cycles = false;
     uint32_t load = 0x010000;
     std::string image;
+    std::vector<std::string> args;
     for (int i = 1; i < argc; ++i)
     {
         const std::string a = argv[i];
@@ -150,7 +472,12 @@ int main(int argc, char **argv)
             return 0;
         }
         else if (!a.empty() && a[0] != '-' && image.empty())
+        {
             image = a;
+            for (int j = i; j < argc; ++j) // argv[0] is the image's name, as sim65 gives it
+                args.push_back(argv[j]);
+            break;
+        }
         else
             return usage();
     }
@@ -200,10 +527,12 @@ int main(int argc, char **argv)
     }
     rig.write_physical(load, bytes);
 
-    // Run in slices, passing output on as it comes.
-    constexpr uint64_t SLICE = 1000000;
+    // Run in slices, passing output on as it comes and serving the mailbox between them. A request waits for the
+    // slice's end, spinning: the slice is short so the wait is (2,000 cycles: measured, plans/c1e2-hostio.md).
+    constexpr uint64_t SLICE = SLICE_CYCLES;
     uint64_t ran = 0;
     Rig::RunResult r;
+    HostIO io(rig, args);
     for (;;)
     {
         const uint64_t budget = max_cycles == 0 || max_cycles - ran >= SLICE ? SLICE : max_cycles - ran;
@@ -213,6 +542,7 @@ int main(int argc, char **argv)
         std::fwrite(out.data(), 1, out.size(), stdout);
         if (r.why != Rig::Session::Stop::Budget || (max_cycles != 0 && ran >= max_cycles))
             break;
+        io.serve();
     }
     // An STP in the slice's last instruction is reported only by the next run(): the session knows already.
     if (r.why == Rig::Session::Stop::Budget && rig.session().stopped())
