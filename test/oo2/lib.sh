@@ -27,7 +27,10 @@ for t in "$R"/test/oo2/c/*.c; do
     "$BIN/ca65" -o "$W/$n.o" "$W/$n.s" >>"$W/$n.log" 2>&1 &&
     "$BIN/ld65" -C "$R/lib/oo2.cfg" -o "$W/$n.bin" "$W/$n.o" "$R/lib/oo2.lib" >>"$W/$n.log" 2>&1 ||
         { echo "$n: didn't build: $(grep -i -m1 error "$W/$n.log")"; fail=$((fail + 1)); continue; }
-    if ! "$W/build/oo2run" "$OOE/oo2/0.8" "$W/$n.bin" >"$W/$n.com1" 2>"$W/$n.err"; then
+    # NAME.keys, if there is one: the keys typed for it ("\r" as Return)
+    keys=
+    [ -f "${t%.c}.keys" ] && keys=$(cat "${t%.c}.keys")
+    if ! "$W/build/oo2run" "$OOE/oo2/0.8" "$W/$n.bin" 10 ${keys:+"$keys"} >"$W/$n.com1" 2>"$W/$n.err"; then
         echo "$n: didn't return to the monitor: $(cat "$W/$n.err")"
         fail=$((fail + 1))
     elif cmp -s "$W/$n.com1" "${t%.c}.out"; then

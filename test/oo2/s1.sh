@@ -64,9 +64,12 @@ sed -e 's/BANK1: start = \$010000, size = \$10000/BANK1: start = $010000, size =
     { echo "FAIL: the trial didn't link"; exit 1; }
 # a segment's size from the map's segment list (name, start, end, size in hex), 0 if it isn't there
 seg() { echo $((0x$(awk -v s="$1" '$1 == s && NF >= 4 { v = $4 } END { print v ? v : 0 }' "$W/measure.map"))); }
-head1=$(( $(seg HEAD) + $(seg STARTUP) ))
+# bank 1 holds the startup and s1.s's code beside the files packed there
+s1code=$("$BIN/od65" --dump-segsize "$W/s1asm.o" | awk '$1 == "CODE:" { print $2 }')
+head1=$(( $(seg HEAD) + $(seg STARTUP) + s1code ))
 bank2=$(( $(seg LIBCODE) + $(seg RODATA) + $(seg DATA) ))
-# Largest first, each into the first bank with room (a little left free in each, for alignment)
+# Largest first, each into the first bank with room. 64 bytes are left in each against a file's code coming out a
+# little larger in its second compile (only its segment's name changes, so it shouldn't)
 sort -rn "$W/sizes" | awk -v c1=$((65536 - head1 - 64)) -v c2=$((65536 - bank2 - 64)) -v c3=$((65536 - 64)) '
     BEGIN { cap[1] = c1; cap[2] = c2; cap[3] = c3 }
     { for (b = 1; b <= 3; b++) if (used[b] + $1 <= cap[b]) { used[b] += $1; print b, $2; next }

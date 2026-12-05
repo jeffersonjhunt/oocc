@@ -102,7 +102,8 @@ $(LIB2): $(SHARED) $(OO2_OBJS) | $(TOP)/lib
 $(CFG2): oo2.cfg | $(TOP)/lib
 	cp oo2.cfg $@
 
-$(WRK2)/sys.o: oo2/sys.c sys/oocc_sys.h $(CC65) Makefile | $(WRK2)
+$(WRK2)/sys.o: oo2/sys.c sys/oocc_sys.h $(wildcard $(TOP)/include/native816/*.h $(TOP)/include/native816/*/*.h) \
+               $(CC65) Makefile | $(WRK2)
 	$(CC65) $(CFLAGS) -o $(WRK2)/sys.s $<
 	$(CA65) -o $@ $(WRK2)/sys.s
 

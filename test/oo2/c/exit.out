@@ -1,0 +1,4 @@
+line: hello
+key: Z 6
+unflushed at exitatexit: second
+atexit: first

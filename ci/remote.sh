@@ -17,8 +17,8 @@ REMOTE_DIR=oocc-ci/src-$SHA
 git -C "$ROOT" archive --format=tar HEAD | ssh "$HOST" "rm -rf ~/$REMOTE_DIR && mkdir -p ~/$REMOTE_DIR && tar -x -C ~/$REMOTE_DIR && cd ~/$REMOTE_DIR && git init -q && git add -A && git -c user.name=oocc-ci -c user.email=ci@localhost commit -qm 'oocc ci: $SHA' && echo exported"
 # The remote commit's sha differs from ours: pass ours on, so the banners name the real commit. The remote copy
 # has no origin either: pass on where ooe-6502, oodos and oofs come from.
-ORIGIN=$(git -C "$ROOT" remote get-url origin)
-sib() { echo "$ORIGIN" | sed "s#/oocc\(\.git\)*\$#/$1.git#"; }
+# origin is looked up only for a URL not given
+sib() { git -C "$ROOT" remote get-url origin | sed "s#/oocc\(\.git\)*\$#/$1.git#"; }
 URL=${OOE6502_URL:-$(sib ooe-6502)}
 DOS=${OODOS_URL:-$(sib oodos)}
 FS=${OOFS_URL:-$(sib oofs)}

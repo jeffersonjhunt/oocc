@@ -14,7 +14,10 @@ PIN=$(head -1 "$PINF")
 CACHE=${OOCC_CACHE:-$HOME/.cache/oocc}
 SRC=$CACHE/$NAME-$PIN
 if [ ! -f "$SRC/.oocc-fetched" ]; then
-    URL=$(eval echo "\${$(echo "$NAME" | tr a-z A-Z)_URL:-}")
+    # NAME_URL: upper case, '-' as '_' (ooe-6502's would be OOE_6502_URL)
+    V=$(echo "$NAME" | tr 'a-z-' 'A-Z_')
+    case "$V" in *[!A-Z0-9_]*) echo "fetch-pin.sh: bad name $NAME" >&2; exit 2 ;; esac
+    eval "URL=\${${V}_URL:-}"
     if [ -z "$URL" ]; then
         O=$(git -C "$HERE" remote get-url origin 2>/dev/null) || { echo "fetch-pin.sh: no origin: set the URL" >&2; exit 1; }
         URL=$(echo "$O" | sed "s#/oocc\(\.git\)*\$#/$NAME.git#")

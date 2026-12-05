@@ -5,7 +5,8 @@
  *        typed, and what the image prints on COM1 is written to stdout, CR LF as LF, until the monitor's prompt is
  *        back (the monitor's own echo, and its line for the address, left out). Exit 0 if it came back within the time given, 1 if not, 2 for a bad kit or image.
  *
- *   oo2run KIT IMAGE [SECONDS]      SECONDS of the machine's time, 10 by default
+ *   oo2run KIT IMAGE [SECONDS [KEYS]]   SECONDS of the machine's time, 10 by default; KEYS typed on COM1 once
+ *                                       the image runs, "\r" in them as Return
  */
 
 #include "ooe/test_api.h"
@@ -23,7 +24,7 @@ int main(int argc, char **argv)
 {
     if (argc < 3)
     {
-        std::fprintf(stderr, "usage: oo2run KIT IMAGE [SECONDS]\n");
+        std::fprintf(stderr, "usage: oo2run KIT IMAGE [SECONDS [KEYS]]\n");
         return 2;
     }
     const int secs = argc > 3 ? std::atoi(argv[3]) : 10;
@@ -43,6 +44,18 @@ int main(int argc, char **argv)
     rig.take_output();
     rig.write_physical(0x010000, img);
     rig.type("10000 C\r");
+    if (argc > 4)
+    {
+        // Once the monitor has its line and the image runs: the keys wait in the ROM's queue for its reads
+        rig.run_for(ms(100));
+        std::string keys;
+        for (const char *k = argv[4]; *k; k++)
+            if (k[0] == '\\' && k[1] == 'r')
+                keys += '\r', k++;
+            else
+                keys += *k;
+        rig.type(keys);
+    }
     std::string out;
     bool back = false;
     for (int t = 0; t < secs * 10 && !back; t++)

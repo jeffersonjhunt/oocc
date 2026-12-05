@@ -167,3 +167,20 @@ device is the host's image byte for byte. Seen to fail: the same image against a
 The library test: `test/oo2/c/lib.c` prints through the ROM's console, `fopen` fails with `ENOSYS`, the heap,
 longs, a struct copy and a call through a pointer; seen to fail on a changed expected line and on a program that
 never returns.
+
+## Review round 1 (2026-12-05, at 3c29f5c48): the owner's disposition
+
+> as recommended
+
+- F1 (major) fixed: `ci/check.sh` works from an export with no origin, so `fetch-pin.sh` couldn't fetch oodos or
+  oofs into an empty cache; check.sh now passes their URLs, as it does ooe-6502's.
+- F2 fixed: the trial's packing counts `s1.s`'s code in bank 1.
+- F3 documented: the OO-2 library's stdin is the ROM's console raw: a key at a time, not echoed, no line editing,
+  Return as '\n', and no end of file. A console is OODOS's (its `CON_IN`), and monitor images are a test vehicle.
+- F4 fixed: `oo2run` types keys it is given, and `test/oo2/c/exit.c` checks `exit()` from deep in the calls,
+  `atexit`'s order and console input by what it prints. The status goes back to the monitor in A, which discards
+  it: what the plan said of "returning its exit code" is that, untested beyond the reviewer's run.
+- F5 documented: S1's constants leave 747 bytes of RAMLO free (14,357 of 15,104); an overflow fails the link
+  ("RODATA overflows RAMLO"). If liboofs grows past it, the areas swap (RODATA high, DATA and BSS low).
+- F6 fixed: oo2's `sys.o` depends on the native headers. F7 fixed: `remote.sh` looks up origin only for a URL not
+  given. F8 fixed: `fetch-pin.sh` names its variable safely and quotes the URL.

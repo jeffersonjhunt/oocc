@@ -14,8 +14,10 @@ int _oo2_getc (void);
 
 
 
-/* stdout and stderr to the console, a line's end as CR LF; stdin from it,
-** a key at a time, Return as '\n'
+/* stdout and stderr to the console, a line's end as CR LF; stdin from it
+** raw: a key at a time, not echoed, no line editing, Return as '\n', and no
+** end of file (a read waits for a key). A console is OODOS's (CON_IN); an
+** image the monitor calls is a test vehicle (plans/c2-oo2.md, review F3).
 */
 int _oocc_write (int fd, const char* buf, unsigned n)
 {
