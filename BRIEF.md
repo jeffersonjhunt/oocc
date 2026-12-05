@@ -90,7 +90,8 @@ The first target is the model OODOS needs most and changes cc65's front end leas
 | **C5** | Self-hosting on the OO-2 (OODOS's D14): oocc compiled by oocc, run under OODOS 2.x | after OODOS 2.x has a loader, files and a C library |
 | **CF** | Floating point (added 2026-12-04, after C2): `float` through the front end and the native code generator, the helpers, software floating point, the OOAP card's path, `math.h`, `printf`'s `%f`/`%e`/`%g` and `strtod` | C programs use the OOAP when it's fitted and run the same without it |
 
-When C2 passes, OODOS's D2 is reopened: the owner chooses whether oocc replaces vbcc.
+When C2 passes, OODOS's D2 is reopened: the owner chooses whether oocc replaces vbcc. **C2 passed (2026-12-05), and
+the owner kept vbcc: "Keep vbcc for now and revisit"**, after C3 (plans/c2-oo2.md; oodos `hw/future/oodos2.md`, D2).
 
 ### Stage CF: floating point (the owner, 2026-12-04)
 

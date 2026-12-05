@@ -184,3 +184,11 @@ never returns.
   ("RODATA overflows RAMLO"). If liboofs grows past it, the areas swap (RODATA high, DATA and BSS low).
 - F6 fixed: oo2's `sys.o` depends on the native headers. F7 fixed: `remote.sh` looks up origin only for a URL not
   given. F8 fixed: `fetch-pin.sh` names its variable safely and quotes the URL.
+
+## D2, after C2 (the owner, 2026-12-05)
+
+> Keep vbcc for now and revisit.
+
+With this plan's figures (oocc's code 1.25 times vbcc's `-O0`, its cycles 1.5 to 2.5 times, its stack smaller), no
+optimiser yet, and oocc's programs unable to run under OODOS until its loader changes or C4 gives far data, vbcc
+stays OODOS 2.x's compiler; D2 is revisited after C3. Recorded in oodos's `hw/future/oodos2.md`, D2, too.
