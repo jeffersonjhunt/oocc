@@ -3,7 +3,7 @@
 # test of BRIEF's stage C2. liboofs (oofs at util/run816/oofs.pin) and the trial's shared sources (oodos at
 # util/run816/oodos.pin: smoke.c, trial.c, print.c, s1.h) are built by cc65 --native816 with oocc's own main816.c
 # and s1.s (test/oo2/s1/), linked with lib/oo2.lib by lib/oo2.cfg, and run by oodos's harness
-# (test/s1/run816.cpp, unchanged) on kit oo2/0.8 of ooe-6502 at util/run816/ooe-6502.pin. The run passes only if
+# (test/s1/run816.cpp, unchanged) on kit oo2/0.9 of ooe-6502 at util/run816/ooe-6502.pin. The run passes only if
 # the harness's checks all hold: the image returns to the monitor, COM1's trial lines are the host's (the same
 # sources built by the host's cc, host_ref.c), and the RAM device is the host's, byte for byte.
 #
@@ -25,7 +25,7 @@ S1=$OODOS/test/s1
 PIN=$(head -1 "$R/util/run816/ooe-6502.pin")
 OOE=${OOCC_CACHE:-$HOME/.cache/oocc}/ooe-6502-$PIN
 [ -f "$OOE/.oocc-built" ] || sh "$R/ci/run816.sh" "$(mktemp -d)" >/dev/null
-KIT=$OOE/oo2/0.8
+KIT=$OOE/oo2/0.9
 W=$(mktemp -d "${TMPDIR:-/tmp}/oocc-s1.XXXXXX")
 OUT=${2:-$W/out}
 mkdir -p "$OUT"

@@ -1,6 +1,6 @@
 #!/bin/sh
 # oocc C2: lib/oo2.lib on the emulated OO-2 (plans/c2-oo2.md): each test/oo2/c/*.c is built with cc65 --native816,
-# linked with lib/oo2.lib by lib/oo2.cfg, run by the ROM monitor on kit oo2/0.8 (oo2run), and what it prints on
+# linked with lib/oo2.lib by lib/oo2.cfg, run by the ROM monitor on kit oo2/0.9 (oo2run), and what it prints on
 # COM1 must be test/oo2/c/NAME.out, line ends as LF. An empty
 # set fails; a program that doesn't return to the monitor fails.
 #
@@ -30,7 +30,7 @@ for t in "$R"/test/oo2/c/*.c; do
     # NAME.keys, if there is one: the keys typed for it ("\r" as Return)
     keys=
     [ -f "${t%.c}.keys" ] && keys=$(cat "${t%.c}.keys")
-    if ! "$W/build/oo2run" "$OOE/oo2/0.8" "$W/$n.bin" 10 ${keys:+"$keys"} >"$W/$n.com1" 2>"$W/$n.err"; then
+    if ! "$W/build/oo2run" "$OOE/oo2/0.9" "$W/$n.bin" 10 ${keys:+"$keys"} >"$W/$n.com1" 2>"$W/$n.err"; then
         echo "$n: didn't return to the monitor: $(cat "$W/$n.err")"
         fail=$((fail + 1))
     elif cmp -s "$W/$n.com1" "${t%.c}.out"; then
