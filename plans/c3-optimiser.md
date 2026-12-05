@@ -140,3 +140,20 @@ The S1 trial, kit 0.8 (the code sizes don't move: liboofs's code is the compiler
 | a lookup (median) | 184,967 | 275,129 | 204,630 |
 | the whole run | 680 M | 1,214 M | 1,045 M |
 | the stack (bytes) | 581 | 427 | 430 |
+
+### C3(a) review round 1 (2026-12-05, at 6c0158cb0): the owner's disposition
+
+> I had the agents working on the OO-2 fix the bug, F1 should be fixed in BIOS 0.9
+
+> as recommended
+
+- F1 (major, the ROM's): the OO-2 BIOS's IRQ handlers (`IRQ_IN`/`IRQ_OUT`, oo-2 `backplane/bios/core.s`, BIOS
+  0.8 and before) go 8-bit without saving Y, so an interrupted program gets Y back with its high byte 0; MVN and
+  MVP keep their destination in Y, so a key or a serial byte during a block move sends the rest elsewhere. Fixed
+  in oo-2's BIOS 0.9 (the owner's agents); oocc moves its pin to the kit that carries it (ooe-6502's oo2/0.9, with
+  vbcc's figures re-measured on it), as a change of its own. The harnesses raise no interrupts, so no figure here
+  depends on it. Not by SEI in the routines: the I flag is the caller's.
+- F2 fixed: `pdclib.sh` fails a driver that prints `FAILED:` as well as one that exits non-zero (memcmp's and
+  stdarg's drivers return 0 whatever they find). Seen: memcmp's driver against a memcmp that always returns 0 fails.
+- F3 accepted: a memmove choosing its direction by a signed compare passes memops.c, whose addresses are all below
+  $8000; catching it needs an object across $8000.

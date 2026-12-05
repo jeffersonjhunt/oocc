@@ -51,6 +51,8 @@ run() {
     rc=$?
     set -e
     [ "$rc" -eq 0 ] || { echo "$n: exit $rc: $(head -3 "$W/$n.out")"; return 1; }
+    # a few drivers (memcmp's, stdarg's) return 0 whatever their TESTCASEs found: a failed case's line counts too
+    ! grep -q '^FAILED: ' "$W/$n.out" || { echo "$n: $(grep -m1 '^FAILED: ' "$W/$n.out")"; return 1; }
 }
 
 pass=0
