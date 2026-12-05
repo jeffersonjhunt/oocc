@@ -1,40 +1,34 @@
-/*****************************************************************************/
-/*                                                                           */
-/*                                 stdarg.h                                  */
-/*                                                                           */
-/*          oocc: variable arguments for the native 65816 back end           */
-/*                                                                           */
-/*  spec/abi-65816.md section 3: a variadic function takes every argument   */
-/*  on the stack, the first nearest S, each in a slot of 2 bytes (char,     */
-/*  int, data pointers) or 4 (long, function pointers); the next argument   */
-/*  is at the higher address. va_list points at the next one; the stack is  */
-/*  in bank 0, so a 16-bit pointer reaches it.                              */
-/*                                                                           */
-/*  Altered from cc65's include/stdarg.h (zlib licence; this is an altered  */
-/*  version, as LICENSE requires it be marked).                             */
-/*                                                                           */
-/*****************************************************************************/
+/* Variable arguments <stdarg.h>
 
+   This file is part of the Public Domain C Library (PDCLib).
+   Permission is granted to use, modify, and / or redistribute at will.
+*/
 
+#ifndef _PDCLIB_STDARG_H
+#define _PDCLIB_STDARG_H _PDCLIB_STDARG_H
 
-#ifndef _STDARG_H
-#define _STDARG_H
-
-
-
-typedef unsigned char* va_list;
-
-/* An argument's slot: its size rounded up to a whole word */
-#define __va_slot(type)         ((sizeof (type) + 1) & ~1)
-
-#define va_start(ap, fix)       ((ap) = (va_list) &(fix) + __va_slot (fix))
-#define va_arg(ap, type)        (*(type*) (((ap) += __va_slot (type)) - __va_slot (type)))
-#if __CC65_STD__ >= __CC65_STD_C99__
-#define va_copy(dest, src)      ((dest) = (src))
+#ifdef __cplusplus
+extern "C" {
 #endif
-#define va_end(ap)
 
+#include "pdclib/_PDCLIB_config.h"
 
+typedef _PDCLIB_va_list va_list;
 
-/* End of stdarg.h */
+#define va_arg( ap, type )    _PDCLIB_va_arg( ap, type )
+#define va_copy( dest, src )  _PDCLIB_va_copy( dest, src )
+#define va_end( ap )          _PDCLIB_va_end( ap )
+#define va_start( ap, parmN ) _PDCLIB_va_start( ap, parmN )
+
+/* Extension hook for downstream projects that want to have non-standard
+   extensions to standard headers.
+*/
+#ifdef _PDCLIB_EXTEND_STDARG_H
+#include _PDCLIB_EXTEND_STDARG_H
+#endif
+
+#ifdef __cplusplus
+}
+#endif
+
 #endif
