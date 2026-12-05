@@ -139,3 +139,31 @@ The answers are recorded verbatim below before code.
 5. (a): `lib/oo2.lib` and `lib/oo2.cfg` beside `native816`'s, the same objects but crt0 and the system layer.
 6. (a): no `cl65 -t oo2` in C2.
 7. (a): `test/misc` natively is a unit of its own, C1(f), before C2's code.
+
+## Progress (2026-12-05)
+
+Built: run816 at ooe-6502 5a43ce7 (every native suite unchanged); `lib/oo2.lib` and `lib/oo2.cfg`
+(`libsrc/native816/oo2/`: crt0, the ROM's console calls, the system layer); oodos and oofs pinned
+(`util/run816/{oodos,oofs}.pin`, `ci/fetch-pin.sh`); the trial (`test/oo2/s1.sh`, oocc's `main816.c` and `s1.s`) and
+the library's test (`test/oo2/lib.sh`, `oo2run.cpp`), both in the gate.
+
+**The trial passes:** built by oocc, run by oodos's harness on kit 0.8, COM1's lines are the host's and the RAM
+device is the host's image byte for byte. Seen to fail: the same image against a host image with one byte changed
+("1 bytes differ, the first at 1024"). The code is packed into banks 1-3 by size (oo2.cfg's CODE, CODE2, CODE3).
+
+**Answer 4, vbcc on kit 0.8:** its trial gives BRIEF's kit-0.5 figures exactly, so the kit moved nothing.
+
+| S1 trial, kit 0.8 | vbcc `-O0` | oocc (no optimiser yet: C3) | oocc / vbcc |
+|---|---|---|---|
+| liboofs's code | 123,749 bytes | 154,360 | 1.25 |
+| liboofs's constants | 11,183 | 11,007 | 0.98 |
+| mkfs | 2,987,480 cycles | 7,466,658 | 2.50 |
+| a 4 KB create (median of 120) | 5,431,967 | 9,574,665 | 1.76 |
+| a lookup (median of 120) | 184,967 | 275,129 | 1.49 |
+| the whole run | 680,380,748 | 1,213,743,835 | 1.78 |
+| the stack | 581 bytes | 427 | 0.73 |
+| the direct page | 30 bytes changed | 16 | |
+
+The library test: `test/oo2/c/lib.c` prints through the ROM's console, `fopen` fails with `ENOSYS`, the heap,
+longs, a struct copy and a call through a pointer; seen to fail on a changed expected line and on a program that
+never returns.

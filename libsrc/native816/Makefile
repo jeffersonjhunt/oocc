@@ -12,8 +12,13 @@
 #   conio/                  conio stubs for programs that clear the screen or wait for a key
 #   crt0.s, rt816.s         the startup code and the runtime helpers the code generator calls
 #   setjmp.s                setjmp() and longjmp()
+#   oo2/                    C2: the OO-2's startup and system layer, for images its ROM monitor calls
 #
 # native.cfg, ld65's configuration for run816, is installed beside the library as lib/native816.cfg.
+#
+# lib/oo2.lib and lib/oo2.cfg (plans/c2-oo2.md, answer 5) are the same library for the OO-2 under its ROM's
+# monitor: every object but crt0 and the system layer (sys/sys.c, sys/host.s) is native816.lib's, and oo2/'s
+# take their place.
 
 ifneq ($(shell echo),)
   CMD_EXE = 1
@@ -24,6 +29,9 @@ BIN     := $(TOP)/bin
 WRK     := $(TOP)/libwrk/native816
 LIB     := $(TOP)/lib/native816.lib
 CFG     := $(TOP)/lib/native816.cfg
+WRK2    := $(TOP)/libwrk/oo2
+LIB2    := $(TOP)/lib/oo2.lib
+CFG2    := $(TOP)/lib/oo2.cfg
 
 CC65    := $(BIN)/cc65
 CA65    := $(BIN)/ca65
@@ -81,7 +89,25 @@ vpath %.s . sys
 .PHONY: all clean pdclib-srcs
 .SUFFIXES:
 
-all: $(LIB) $(CFG)
+all: $(LIB) $(CFG) $(LIB2) $(CFG2)
+
+# The OO-2's: the shared objects (all but the run816 startup and system layer), and oo2/'s
+OO2_OBJS := $(WRK2)/crt0.o $(WRK2)/bios.o $(WRK2)/sys.o
+SHARED   := $(filter-out $(WRK)/crt0.o $(WRK)/host.o $(WRK)/sys.o,$(C_OBJS) $(S_OBJS))
+
+$(LIB2): $(SHARED) $(OO2_OBJS) | $(TOP)/lib
+	$(RM) $@
+	$(AR65) a $@ $^
+
+$(CFG2): oo2.cfg | $(TOP)/lib
+	cp oo2.cfg $@
+
+$(WRK2)/sys.o: oo2/sys.c sys/oocc_sys.h $(CC65) Makefile | $(WRK2)
+	$(CC65) $(CFLAGS) -o $(WRK2)/sys.s $<
+	$(CA65) -o $@ $(WRK2)/sys.s
+
+$(WRK2)/%.o: oo2/%.s Makefile | $(WRK2)
+	$(CA65) -o $@ $<
 
 $(LIB): $(C_OBJS) $(S_OBJS) | $(TOP)/lib
 	$(RM) $@
@@ -101,11 +127,11 @@ $(WRK)/%.o: %.s | $(WRK)
 $(C_OBJS) $(S_OBJS): Makefile
 $(C_OBJS): $(wildcard $(TOP)/include/native816/*.h $(TOP)/include/native816/*/*.h sys/*.h time/*.h)
 
-$(WRK) $(TOP)/lib:
+$(WRK) $(WRK2) $(TOP)/lib:
 	mkdir -p $@
 
 clean:
-	$(RM) -r $(WRK) $(LIB) $(CFG)
+	$(RM) -r $(WRK) $(WRK2) $(LIB) $(CFG) $(LIB2) $(CFG2)
 
 # The PDCLib sources built, one a line, for test/oocc/pdclib.sh
 pdclib-srcs:
