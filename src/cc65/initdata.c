@@ -162,6 +162,16 @@ static void ClosingCurlyBraces (unsigned BracesExpected)
 
 
 
+static unsigned AddrType (const ExprDesc* Expr)
+/* oocc: natively, an address is stored in its type's size: 4 bytes in a
+** function pointer or a long. Upstream stores every address in 2 bytes.
+*/
+{
+    return Native816? (CG_TypeOf (Expr->Type) & CF_TYPEMASK) : 0;
+}
+
+
+
 static void DefineData (ExprDesc* Expr)
 /* Output a data definition for the given expression */
 {
@@ -179,17 +189,17 @@ static void DefineData (ExprDesc* Expr)
 
         case E_LOC_GLOBAL:
             /* Global variable */
-            g_defdata (CF_EXTERNAL, Expr->Name, Expr->IVal);
+            g_defdata (CF_EXTERNAL | AddrType (Expr), Expr->Name, Expr->IVal);
             break;
 
         case E_LOC_STATIC:
             /* Static variable */
-            g_defdata (CF_STATIC, Expr->Name, Expr->IVal);
+            g_defdata (CF_STATIC | AddrType (Expr), Expr->Name, Expr->IVal);
             break;
 
         case E_LOC_LITERAL:
             /* Literal in the literal pool */
-            g_defdata (CF_LITERAL, Expr->Name, Expr->IVal);
+            g_defdata (CF_LITERAL | AddrType (Expr), Expr->Name, Expr->IVal);
             break;
 
         case E_LOC_REGISTER:
@@ -322,8 +332,8 @@ static unsigned ParsePointerInit (const Type* T)
     /* Close eventually opening braces */
     ClosingCurlyBraces (BraceCount);
 
-    /* Done */
-    return SIZEOF_PTR;
+    /* Done: 2 bytes, or 4 for a function pointer natively */
+    return SizeOf (T);
 }
 
 

@@ -13,6 +13,8 @@
 
         .export __STARTUP__ : absolute = 1
         .export _oocc_restart = start   ; for test/oocc/c/bss.c: the startup run again from C
+        .export _oocc_call_with_d, _oocc_get_d  ; for test/oocc/c/anyd.c
+        .import __callr0
         .import _main
         .import __RODATA_LOAD__, __RODATA_RUN__, __RODATA_SIZE__
         .import __DATA_LOAD__, __DATA_RUN__, __DATA_SIZE__
@@ -31,6 +33,7 @@ skip:
 .endmacro
 
 DPAGE   = $0300                 ; C's direct page: 64 bytes (section 5)
+r0      = $00                   ; C's pseudo-register r0, through D (defined before use: direct page)
 
         .segment "STARTUP"
 start:  phd                     ; run816's D and DBR, given back at the end
@@ -53,4 +56,25 @@ bssdone:
         jsl     f:_main
         plb
         pld
+        rtl
+
+; Test support for test/oocc/c/anyd.c (C1(d)), not part of a C library:
+;
+; int oocc_call_with_d(unsigned d, int (*f)(int), int arg): call f(arg) through __callr0 with D = d, and put D
+; back. d comes in A, f at 4,s (4 bytes), arg at 8,s (spec/abi-65816.md section 3).
+_oocc_call_with_d:
+        phd                     ; the caller's D; the arguments move 2 further from S
+        tcd                     ; D = d: r0 is now at d
+        lda     6,s             ; f's low word
+        sta     r0
+        lda     8,s             ; f's bank
+        sta     r0+2
+        lda     10,s            ; arg, into A
+        jsl     f:__callr0
+        pld                     ; the caller's D (A, the result, is kept)
+        rtl
+
+; unsigned oocc_get_d(void): D
+_oocc_get_d:
+        tdc
         rtl

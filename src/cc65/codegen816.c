@@ -41,6 +41,7 @@
 /* cc65 */
 #include "asmcode.h"
 #include "asmlabel.h"
+#include "casenode.h"
 #include "codegen.h"
 #include "codegen816.h"
 #include "codeseg.h"
@@ -274,10 +275,17 @@ void n816_getimmed (unsigned Flags, uintptr_t Val, long Offs)
                 break;
         }
     } else {
-        /* A data address: bank 0, 16 bits (section 2). A function's address
-        ** is 24 bits, C1(d)'s: ld65 reports it out of range here.
-        */
-        AddCodeLine ("lda #%s", GetLabelName (Flags, Val, Offs));
+        const char* L = GetLabelName (Flags, Val, Offs);
+        if ((Flags & CF_TYPEMASK) == CF_LONG) {
+            /* 24 bits: a function's address (or an address made a long):
+            ** A the low 16, X the bank (section 4)
+            */
+            AddCodeLine ("ldx #^(%s)", L);
+            AddCodeLine ("lda #.loword(%s)", L);
+        } else {
+            /* A data address: bank 0, 16 bits (section 2) */
+            AddCodeLine ("lda #%s", L);
+        }
     }
 }
 
@@ -1759,4 +1767,82 @@ void n816_toslong (unsigned Flags)
     AddCodeLine ("lda r1");
     AddCodeLine ("ldx r1+2");
     StackPtr -= 2;
+}
+
+
+
+/*****************************************************************************/
+/*                       C1(d): calls through a pointer                      */
+/*****************************************************************************/
+
+
+
+void n816_callind (unsigned PullSlot, unsigned ArgSize)
+/* Call the function whose address is in A/X through r0 and __callr0 (section
+** 7): the address into r0, then the first argument, PullSlot bytes at the
+** top of the stack (0: none), into A (and X); ArgSize bytes of the others stay
+** on the stack, popped after the call.
+*/
+{
+    AddCodeLine ("sta r0");
+    AddCodeLine ("stx r0+2");
+    if (PullSlot) {
+        n816_pullfirst (PullSlot);
+    }
+    AddCodeLine ("jsl f:__callr0");
+    MoveS ((int) ArgSize);
+    StackPtr += (int) ArgSize;
+}
+
+
+
+/*****************************************************************************/
+/*                              C1(d): switch                                */
+/*****************************************************************************/
+
+
+
+static void SwitchCases (Collection* Nodes, unsigned Depth, unsigned Size,
+                         unsigned long Prefix)
+/* Compare the selector with each case in the tree (one level a byte, the
+** most significant first) and jump to the case's label if equal.
+*/
+{
+    unsigned I;
+    for (I = 0; I < CollCount (Nodes); ++I) {
+        CaseNode* N = CollAtUnchecked (Nodes, I);
+        unsigned long V = (Prefix << 8) | CN_GetValue (N);
+        if (Depth > 1) {
+            SwitchCases (N->Nodes, Depth - 1, Size, V);
+        } else if (Size == 4) {
+            unsigned Next = GetLocalLabel ();
+            AddCodeLine ("cmp #$%04X", (unsigned) (V & 0xFFFF));
+            AddCodeLine ("bne %s", LocalLabelName (Next));
+            AddCodeLine ("cpx #$%04X", (unsigned) ((V >> 16) & 0xFFFF));
+            AddCodeLine ("jeq %s", LocalLabelName (CN_GetLabel (N)));
+            g_defcodelabel (Next);
+        } else {
+            AddCodeLine ("cmp #$%04X", (unsigned) (V & 0xFFFF));
+            AddCodeLine ("jeq %s", LocalLabelName (CN_GetLabel (N)));
+        }
+    }
+}
+
+
+
+void n816_switch (Collection* Nodes, unsigned DefaultLabel, unsigned Depth)
+/* A switch: the selector in A (and X), Depth its size in bytes; each case
+** compared in turn, then the default. A char's high byte is masked off, as
+** its cases are byte values.
+*/
+{
+    if (Depth != 1 && Depth != 2 && Depth != 4) {
+        n816_todo ("a switch on this type");
+        return;
+    }
+    if (Depth == 1) {
+        AddCodeLine ("and #$00FF");
+    }
+    SwitchCases (Nodes, Depth, Depth, 0);
+    AddCodeLine ("jmp %s", LocalLabelName (DefaultLabel));
 }

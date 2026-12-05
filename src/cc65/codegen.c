@@ -4800,8 +4800,16 @@ void g_defdata (unsigned flags, uintptr_t val, long offs)
         /* Create the correct label name */
         const char* Label = GetLabelName (flags, val, offs);
 
-        /* Labels are always 16 bit */
-        AddDataLine ("\t.addr\t%s", Label);
+        if (Native816 && (flags & CF_TYPEMASK) == CF_LONG) {
+            /* oocc: 24 bits and a zero byte (a function pointer, or an
+            ** address in a long)
+            */
+            AddDataLine ("\t.faraddr\t%s", Label);
+            AddDataLine ("\t.byte\t$00");
+        } else {
+            /* Labels are always 16 bit */
+            AddDataLine ("\t.addr\t%s", Label);
+        }
 
     }
 }
@@ -5263,7 +5271,7 @@ void g_switch (Collection* Nodes, unsigned DefaultLabel, unsigned Depth)
 /* Generate code for a switch statement */
 {
     if (Native816) {
-        n816_todo ("a switch statement");
+        n816_switch (Nodes, DefaultLabel, Depth);
         return;
     }
     unsigned NextLabel = 0;

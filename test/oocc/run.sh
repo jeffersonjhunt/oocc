@@ -4,6 +4,7 @@
 # run816 turns a crash into 255 and a hang into 254; a function that leaves the stack unbalanced does one or the
 # other, since its RTL returns somewhere else.
 # test/oocc/abi/calls.s, the convention's call sequences by hand, must exit 42 too.
+# test/oocc/err/fpcast.c must fail to compile, with its errors on the lines it marks.
 # Then the checks are shown to fail: ret42.c held to 43 must be reported as a failure, and ret42.c with a push
 # added after it loads its result (an unbalanced stack) must not pass.
 #
@@ -70,6 +71,16 @@ rc=$?
 set -e
 if [ "$rc" -eq 42 ]; then
     echo "FAIL: an unbalanced main exited 42: an unbalanced stack isn't caught"
+    fail=$((fail + 1))
+fi
+# test/oocc/err/fpcast.c must be refused, with the error on exactly the lines marked ERR
+want=$(grep -n 'ERR \*/' "$H/err/fpcast.c" | cut -d: -f1 | tr '\n' ' ')
+got=$("$BIN/cc65" --native816 -o "$W/fpcast.s" "$H/err/fpcast.c" 2>&1 |
+    sed -n 's/.*fpcast\.c:\([0-9]*\): Error: Natively, a function pointer and a data pointer.*/\1/p' | tr '\n' ' ')
+if [ -n "$want" ] && [ "$want" = "$got" ]; then
+    pass=$((pass + 1))
+else
+    echo "err/fpcast.c: errors on lines '$got', expected '$want'"
     fail=$((fail + 1))
 fi
 rm -rf "$W"

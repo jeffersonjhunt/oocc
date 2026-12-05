@@ -142,9 +142,15 @@ unsigned CG_TypeOf (const Type* T)
         case T_INT:
             return CF_INT;
 
+        case T_PTR:
+            /* oocc: natively a function pointer is 24 bits in 4 bytes */
+            if (Native816 && IsTypeFunc (T + 1)) {
+                return CF_LONG | CF_UNSIGNED;
+            }
+            return CF_INT | CF_UNSIGNED;
+
         case T_USHORT:
         case T_UINT:
-        case T_PTR:
         case T_ARRAY:
             return CF_INT | CF_UNSIGNED;
 
@@ -161,7 +167,7 @@ unsigned CG_TypeOf (const Type* T)
 
         case T_FUNC:
             /* Treat this as a function pointer */
-            return CF_INT | CF_UNSIGNED;
+            return Native816? (CF_LONG | CF_UNSIGNED) : (CF_INT | CF_UNSIGNED);
 
         case T_STRUCT:
         case T_UNION:
@@ -1014,12 +1020,15 @@ static unsigned FunctionArgList (FuncDesc* Func, int IsFastcall, ExprDesc* ED)
 
 
 
-static unsigned FunctionArgList816 (FuncDesc* Func, ExprDesc* ED)
+static unsigned FunctionArgList816 (FuncDesc* Func, ExprDesc* ED, unsigned* PullSlot)
 /* oocc: the native 65816 back end's arguments (spec/abi-65816.md section 3).
 ** With a prototype, the frame for every argument is made at once and each
 ** argument stored into its slot, left to right, the first nearest S; then the
-** first is pulled into A (and X), unless the function is variadic. Returns the
-** bytes left on the stack, which the caller pops after the call.
+** first is pulled into A (and X), unless the function is variadic. For a call
+** through a pointer (PullSlot not null) the first isn't pulled here: its slot's
+** size (0 if none) is put in *PullSlot, for the caller to pull once the pointer
+** is in r0 (section 7). Returns the bytes left on the stack after the pull,
+** which the caller pops after the call.
 */
 {
     ExprDesc  Expr;
@@ -1102,8 +1111,15 @@ static unsigned FunctionArgList816 (FuncDesc* Func, ExprDesc* ED)
     }
 
     /* The first argument into A (and X) */
+    if (PullSlot) {
+        *PullSlot = 0;
+    }
     if (N816_FirstInRegister (Func) && Count > 0) {
-        n816_pullfirst (FirstSlot);
+        if (PullSlot) {
+            *PullSlot = FirstSlot;
+        } else {
+            n816_pullfirst (FirstSlot);
+        }
         FrameSize -= FirstSlot;
     }
 
@@ -1125,6 +1141,7 @@ static void FunctionCall (ExprDesc* Expr)
     int           PtrOffs = 0;    /* Offset of function pointer on stack */
     int           IsFastcall = 0; /* True if we are fast-calling the function */
     int           PtrOnStack = 0; /* True if a pointer copy is on stack */
+    unsigned      PullSlot = 0;   /* oocc: the first argument's slot, to pull */
     const Type*   ReturnType;
 
     /* Skip the left paren */
@@ -1153,7 +1170,17 @@ static void FunctionCall (ExprDesc* Expr)
         ** For fastcall functions we do also need to place a copy of the
         ** pointer on stack, since we cannot use a/x.
         */
-        PtrOnStack = IsFastcall || !ED_IsConstAddr (Expr);
+        /* oocc: natively the pointer never travels in A/X (it goes to r0 after
+        ** the arguments), and a pointer variable (global, static or local) is
+        ** loaded from where it lives after them, so only an expression is
+        ** kept on the stack.
+        */
+        if (Native816) {
+            PtrOnStack = !ED_IsConstAddr (Expr) &&
+                         !(ED_IsLVal (Expr) && ED_IsLocQuasiConst (Expr));
+        } else {
+            PtrOnStack = IsFastcall || !ED_IsConstAddr (Expr);
+        }
         if (PtrOnStack) {
 
             /* Not a global or local variable, or a fastcall function. Load
@@ -1165,8 +1192,10 @@ static void FunctionCall (ExprDesc* Expr)
             /* Remember the code position */
             GetCodePos (&Mark);
 
-            /* Push the pointer onto the stack and remember the offset */
-            g_push (CF_PTR, 0);
+            /* Push the pointer onto the stack and remember the offset
+            ** (natively 4 bytes: a function pointer is a long's size)
+            */
+            g_push (Native816? CG_TypeOf (Expr->Type) : CF_PTR, 0);
             PtrOffs = StackPtr;
         }
 
@@ -1194,12 +1223,10 @@ static void FunctionCall (ExprDesc* Expr)
 
     /* Parse the argument list and pass them to the called function */
     if (Native816) {
-        if (IsFuncPtr) {
-            n816_todo ("a call through a pointer");
-        } else if (Expr->Sym && Expr->Sym->V.F.WrappedCall) {
+        if (!IsFuncPtr && Expr->Sym && Expr->Sym->V.F.WrappedCall) {
             n816_todo ("a wrapped call");
         }
-        ArgSize = FunctionArgList816 (Func, Expr);
+        ArgSize = FunctionArgList816 (Func, Expr, IsFuncPtr? &PullSlot : 0);
     } else {
         ArgSize = FunctionArgList (Func, IsFastcall, Expr);
     }
@@ -1211,8 +1238,25 @@ static void FunctionCall (ExprDesc* Expr)
     /* We need the closing paren here */
     ConsumeRParen ();
 
+    /* oocc: natively, through r0 and __callr0 (spec/abi-65816.md section 7):
+    ** the pointer (from its stack copy or where it lives) into r0, then the
+    ** first argument into A (and X), so evaluating it can't overwrite r0.
+    */
+    if (IsFuncPtr && Native816) {
+        if (PtrOnStack) {
+            g_getlocal (CG_TypeOf (Expr->Type), PtrOffs);
+        } else {
+            LoadExpr (CF_NONE, Expr);
+        }
+        n816_callind (PullSlot, ArgSize);
+        if (PtrOnStack) {
+            g_drop (SIZEOF_FUNCPTR816);
+            pop (CG_TypeOf (Expr->Type));
+        }
+        ++Expr->Type;
+
     /* Special handling for function pointers */
-    if (IsFuncPtr) {
+    } else if (IsFuncPtr) {
         /* If the function is not a fastcall function, load the pointer to
         ** the function into the primary.
         */
@@ -2605,7 +2649,12 @@ static void hie_compare (const GenDesc* Ops,    /* List of generators */
                 }
             }
         } else if (IsClassPtr (Expr->Type)) {
-            if (IsClassPtr (Expr2.Type)) {
+            if (Native816 && IsClassPtr (Expr2.Type) &&
+                IsTypeFuncPtr (PtrConversion (Expr->Type)) != IsTypeFuncPtr (PtrConversion (Expr2.Type)) &&
+                !ED_IsNullPtr (Expr) && !ED_IsNullPtr (&Expr2)) {
+                /* oocc: answer 1, as in typeconv.c's FuncDataPtrMix */
+                Error ("Natively, a function pointer and a data pointer can't be compared");
+            } else if (IsClassPtr (Expr2.Type)) {
                 /* Pointers are allowed in comparison */
                 if (TypeCmp (Expr->Type, Expr2.Type).C < TC_VOID_PTR) {
                     /* Warn about distinct pointer types */
@@ -4221,7 +4270,38 @@ static void hieQuest (ExprDesc* Expr)
         **     pointer type.
         **   - all other cases are flagged by an error.
         */
-        if (IsClassInt (Expr2.Type) && IsClassInt (Expr3.Type)) {
+        if (Native816 && (IsTypeFuncPtr (Expr2.Type) || IsTypeFuncPtr (Expr3.Type)) &&
+            (IsClassPtr (Expr2.Type) || Expr2IsNULL) &&
+            (IsClassPtr (Expr3.Type) || Expr3IsNULL) &&
+            !(IsTypeFuncPtr (Expr2.Type) && IsTypeFuncPtr (Expr3.Type))) {
+            /* oocc: natively a function pointer is 4 bytes and a data pointer
+            ** 2. With a null pointer constant (0 or NULL) beside a function
+            ** pointer, the result is the function pointer's type (C11
+            ** 6.5.15p6 checks this before the void* rule), and the null
+            ** branch, if loaded, is widened: X, the bank, is set. A function
+            ** pointer beside a data pointer is answer 1's error.
+            */
+            if (Expr2IsNULL || Expr3IsNULL) {
+                ResultType = TypeDup (Expr2IsNULL? Expr3.Type : Expr2.Type);
+                if (!ConstantCond) {
+                    if (Expr3IsNULL) {
+                        g_typecast (CG_TypeOf (ResultType), CG_TypeOf (Expr3.Type));
+                    } else {
+                        CodeMark CvtCodeStart;
+                        CodeMark CvtCodeEnd;
+                        GetCodePos (&CvtCodeStart);
+                        g_typecast (CG_TypeOf (ResultType), CG_TypeOf (Expr2.Type));
+                        GetCodePos (&CvtCodeEnd);
+                        MoveCode (&CvtCodeStart, &CvtCodeEnd, &TrueCodeEnd);
+                    }
+                }
+            } else {
+                Error ("Natively, a function pointer and a data pointer can't be converted to each other");
+                /* The data pointer's type: no second error where it's used */
+                ResultType = TypeDup (IsTypeFuncPtr (Expr2.Type)? Expr3.Type : Expr2.Type);
+            }
+
+        } else if (IsClassInt (Expr2.Type) && IsClassInt (Expr3.Type)) {
 
             CodeMark    CvtCodeStart;
             CodeMark    CvtCodeEnd;
