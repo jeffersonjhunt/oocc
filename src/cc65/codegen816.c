@@ -1778,13 +1778,14 @@ void n816_toslong (unsigned Flags)
     if (IsL (Flags)) {
         return;
     }
-    if (PushSize (Flags) != 2) {
-        n816_todo ("a char pushed as a char made a long");
-        return;
-    }
+    /* The operand on the stack is 2 bytes, a char held extended, as the 6502's
+    ** g_toslong takes it too: the front end (g_typeadjust after a compound
+    ** assignment's push) may mark a char forced though it pushed it whole.
+    */
     AddCodeLine ("sta r1");
     AddCodeLine ("stx r1+2");
     AddCodeLine ("pla");
+    StackPtr += 2;
     AddCodeLine ("tay");                        /* the low word */
     if (Flags & CF_UNSIGNED) {
         AddCodeLine ("lda #$0000");
@@ -1799,7 +1800,7 @@ void n816_toslong (unsigned Flags)
     AddCodeLine ("phy");
     AddCodeLine ("lda r1");
     AddCodeLine ("ldx r1+2");
-    StackPtr -= 2;
+    StackPtr -= 4;
 }
 
 
