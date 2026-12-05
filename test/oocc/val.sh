@@ -13,8 +13,10 @@ BIN=$2
 H=$(cd "$(dirname "$0")" && pwd)
 VAL=$H/../val
 W=$(mktemp -d "${TMPDIR:-/tmp}/oocc-val.XXXXXX")
-"$BIN/ca65" -o "$W/crt0.o" "$H/run816/crt0.s"
-"$BIN/ca65" -o "$W/rt816.o" "$H/run816/rt816.s"
+L=$H/../../lib
+INC="-I $H/../../include/native816"
+[ -f "$L/native816.lib" ] && [ -f "$L/native816.cfg" ] ||
+    { echo "no lib/native816.lib: build it with make -C libsrc native816" >&2; exit 2; }
 
 LIST="binlit bss-name-decl bug1143warn cc65150311 bug1221 bug1263 bug1320 bug1357-pp bug1431 bug1437 bug1438 bug1853-inline-asm
 bug2020-ok bug2231 bug2357 bug2520 bug2523 decl-extern-shadow decl-static-extern decl-static-fwd
@@ -23,9 +25,9 @@ float-const-convert postincdec ppshift pr1423 pr1425 pr1833 pragmas struct-by-va
 # run FILE: run816's exit code for FILE built natively, or 1 with the reason if it didn't build
 run() {
     n=$(basename "$1" .c)
-    "$BIN/cc65" --native816 -o "$W/$n.s" "$1" >"$W/$n.log" 2>&1 &&
+    "$BIN/cc65" --native816 $INC -o "$W/$n.s" "$1" >"$W/$n.log" 2>&1 &&
     "$BIN/ca65" -o "$W/$n.o" "$W/$n.s" >>"$W/$n.log" 2>&1 &&
-    "$BIN/ld65" -C "$H/run816/native.cfg" -o "$W/$n.bin" "$W/crt0.o" "$W/$n.o" "$W/rt816.o" >>"$W/$n.log" 2>&1 ||
+    "$BIN/ld65" -C "$L/native816.cfg" -o "$W/$n.bin" "$W/$n.o" "$L/native816.lib" >>"$W/$n.log" 2>&1 ||
         { echo "$n: didn't build: $(grep -i -m1 'error' "$W/$n.log")"; return 1; }
     set +e
     "$RUN816" -x 50000000 "$W/$n.bin" >/dev/null 2>&1

@@ -4,8 +4,13 @@
 ; calls main() and returns main's result to run816, whose exit code is A's low byte. (A function that leaves
 ; the stack unbalanced returns somewhere else by its RTL, so the run crashes or hangs: run816 exits 255 or 254.)
 ; Before main, it copies RODATA and DATA from the image in bank 1 to where they run in bank 0 (native.cfg),
-; since a data pointer reaches only bank 0 (section 2), and clears BSS (C1(b), C0's F9). Not yet: main's
-; arguments.
+; since a data pointer reaches only bank 0 (section 2), and clears BSS (C1(b), C0's F9).
+;
+; C1(e): main is called with argc 0 and an argv of one null pointer, and its result goes to exit() (the C
+; library's, libsrc/native816), which runs the atexit functions, flushes the streams and ends in _oocc_exit
+; here: S goes back to where this run of the startup saved it, and the status to run816. Each run of the
+; startup keeps the S saved by the run before it on the stack, so a run started again (oocc_restart) exits back
+; into the run that started it. The heap's bounds, for malloc(): from the end of BSS to the end of RAM0.
 
         .setcpu "65816"
         .a16
@@ -14,8 +19,11 @@
         .export __STARTUP__ : absolute = 1
         .export _oocc_restart = start   ; for test/oocc/c/bss.c: the startup run again from C
         .export _oocc_call_with_d, _oocc_get_d  ; for test/oocc/c/anyd.c
+        .export __oocc_exit                     ; void _oocc_exit(int status), libsrc/native816/sys/oocc_sys.h
+        .export _oocc_heap_lo, _oocc_heap_hi    ; char* const, libsrc/native816/stdlib/heap.c
         .import __callr0
-        .import _main
+        .import _main, _exit
+        .import __RAM0_START__, __RAM0_SIZE__
         .import __RODATA_LOAD__, __RODATA_RUN__, __RODATA_SIZE__
         .import __DATA_LOAD__, __DATA_RUN__, __DATA_SIZE__
         .import __BSS_RUN__, __BSS_SIZE__
@@ -43,6 +51,8 @@ start:  phd                     ; run816's D and DBR, given back at the end
         pea     $0000
         plb                     ; DBR = 0 (PLB pulls one byte; the second PLB the other)
         plb
+        lda     exit_sp         ; the S an earlier run saved (BSS is cleared below)
+        pha
         COPY    __RODATA_LOAD__, __RODATA_RUN__, __RODATA_SIZE__
         COPY    __DATA_LOAD__, __DATA_RUN__, __DATA_SIZE__
         ldx     #__BSS_SIZE__
@@ -53,7 +63,21 @@ clear:  stz     .loword(__BSS_RUN__-1),x
         bne     clear
         rep     #$20
 bssdone:
+        tsc
+        sta     exit_sp         ; where _oocc_exit unwinds to
+        pea     argv            ; argv, stacked
+        lda     #0              ; argc, in A
         jsl     f:_main
+        jsl     f:_exit         ; exit(main's result): no return
+
+; void _oocc_exit(int status): the end of the program, from exit(), abort() and _Exit()
+__oocc_exit:
+        tay                     ; status
+        lda     exit_sp
+        tcs
+        pla
+        sta     exit_sp         ; the earlier run's S back
+        tya
         plb
         pld
         rtl
@@ -78,3 +102,14 @@ _oocc_call_with_d:
 _oocc_get_d:
         tdc
         rtl
+
+        .rodata
+argv:   .addr   0               ; argv[argc], argc = 0
+_oocc_heap_lo:
+        .addr   __BSS_RUN__ + __BSS_SIZE__
+_oocc_heap_hi:
+        .addr   __RAM0_START__ + __RAM0_SIZE__
+
+        .bss
+exit_sp:
+        .res    2

@@ -56,6 +56,7 @@ step sh ci/check-banner.sh bin
 echo "=== the 65816 runner ($(date +%T))"
 RUN816=$(sh ci/run816.sh "$DIR/build-run816")
 step sh ci/check-run816.sh "$RUN816" bin
+step make -C libsrc native816 QUIET=1
 step sh test/oocc/run.sh "$RUN816" bin
 step sh test/oocc/val.sh "$RUN816" bin
 
