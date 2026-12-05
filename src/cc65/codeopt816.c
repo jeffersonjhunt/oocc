@@ -799,7 +799,14 @@ void FitBranches816 (CodeSeg* S)
 ** else changes. A template's short branch may be moved out of reach by the
 ** front end (a "?:" moves its true branch's conversion after the false
 ** branch's code is made: plans/c3d-branch-range.md). The bound is
-** coptjmp.c's, +-125, as the sizes are estimates.
+** coptjmp.c's, +-125, as the sizes are estimates (so a branch at 126 or 127
+** is made long too).
+**
+** The estimates are the code entries' sizes, never less than ca65's for the
+** compiler's own code; inline assembly can be more (a 6502 zero-page name
+** such as sreg, absolute natively; a number above $FFFF without f:), so a
+** branch around it may still be refused: an error, not wrong code. -O's
+** OptBranchDist counts the same way.
 */
 {
     unsigned Grown;

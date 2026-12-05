@@ -17,8 +17,9 @@ branch:
 cc65's `?:` (expr.c, `hie_quest`) generates the true branch's conversion last, after the false branch, and moves it
 back in front of the true branch's `jmp` to the end (`MoveCode`). The conversion's last thing is the label `L`,
 still pending when the code moves, so it attaches to the next insn generated: the first after the whole `?:`, where
-the `jmp` goes too. So the code is right (the branch skips the `ldx #$FFFF` and the `jmp`, to the same place), but
-the branch reaches over the whole false branch, which can be more than 127 bytes.
+the `jmp` goes too. So this code is right (the branch skips the `ldx #$FFFF` and the `jmp`, to the same place), but
+the branch reaches over the whole false branch, which can be more than 127 bytes. (Not so when the true branch
+ends in a label of its own: review F1, below.)
 
 Checked, and right: every pair of integer types in a `?:` (36, values of both signs, both branches); a `for`'s
 increment, which is moved too, ending in a comparison's label (it attaches to the loop's `jmp` back). cc65's other
@@ -38,7 +39,8 @@ moves (a `while`'s condition, a `switch`'s dispatch) end with a jump, not a labe
 
    **Recommended: (a).** A branch's size is the assembler's concern, not an optimisation: ca65 doesn't choose it, so
    the compiler must, with or without `-O`. It covers any template's short branch, now or later, and changes the
-   unoptimised code only where it wouldn't assemble.
+   unoptimised code only where it wouldn't assemble. (Review F3: or where an estimate puts a branch at 126 or 127,
+   which ca65 would take: 13 of 363 random programs, harmless.)
 2. **Tests.**
    - (a) A test in `test/oocc/c/` with a `?:` whose true branch widens an int and whose false branch is longer than
      a short branch reaches, run both ways by run.sh (it fails to assemble today, unoptimised); and the
@@ -73,3 +75,24 @@ The answers are recorded verbatim below before code.
   [-128..127])").
 - The reviewer's generator, seeds 1-400, unoptimised: 27 failed to assemble on main, none now. Seeds 1001-1300,
   each built unoptimised and with `-O` and run: all 300 build, and agree in output and exit code.
+
+## Review round 1 (2026-12-05, at 3f670c5ce): the owner's disposition
+
+> as recommended
+
+The reviewer found the fix sound (sizes never below ca65's for the compiler's code over some 520,000 insns;
+`bvc`/`bvs` made long right; the 6502's output the same over 750 compiles; seeds 5001-5400 all build and agree
+both ways, 37 of them didn't assemble on main) and, in the same mechanism, a wrong-code bug there before it, which
+this plan had called right.
+
+- F1 fixed (major, on main and upstream): a `?:` whose true branch ends in a label (`!x`, `x && y`, `x || y`,
+  `a < b`, a nested `?:`) and is widened to a long: the conversion was moved in front of the true branch's jump,
+  but the label stayed on the jump, so a path through it skipped the conversion and X kept what it had. Natively
+  `MoveTrueCvt` (`expr.c`) moves the jump's labels onto the conversion's first insn. `test/oocc/c/condlabel.c`
+  (each case after a call leaving X at $1234) fails on main both ways (1) and passes here; the 6502 has it too
+  (sim65: 3), left as upstream has it, in UPSTREAM-BUGS.md. The 377 files of the corpus compile as before: none
+  has the pattern.
+- F2 documented: the sizes are estimates that inline assembly can exceed (a 6502 zero-page name, absolute
+  natively; a number above $FFFF without `f:`), so a branch around it may still be refused by ca65: an error,
+  never wrong code; `-O` the same (FitBranches816's comment).
+- F3 fixed: the wording above; a branch at 126 or 127 by estimate is made long too.

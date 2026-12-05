@@ -16,6 +16,8 @@
 
 /* cc65 */
 #include "asmcode.h"
+#include "codeent.h"
+#include "codeseg.h"
 #include "asmlabel.h"
 #include "asmstmt.h"
 #include "assignment.h"
@@ -4221,6 +4223,29 @@ static void hieOr (ExprDesc *Expr)
 
 
 
+static void MoveTrueCvt (const CodeMark* Start, const CodeMark* End, const CodeMark* Target)
+/* Move a "?:"'s true branch's conversion code, made after the false branch,
+** in front of the true branch's jump to the end (at Target). Natively, the
+** labels on that jump, where the true branch's own code ends (its "!x",
+** "a < b", "x && y" or a nested "?:" ends in a label), move to the
+** conversion's first insn: the paths that reach them must be converted too.
+** On the 6502 the labels stay (upstream's bug, UPSTREAM-BUGS.md: there they
+** skip axlong).
+*/
+{
+    unsigned N = End->Pos - Start->Pos;
+    MoveCode (Start, End, Target);
+    if (Native816 && N > 0) {
+        CodeEntry* First = CS_GetEntry (CS->Code, Target->Pos);
+        CodeEntry* Jump  = CS_GetEntry (CS->Code, Target->Pos + N);
+        if (CE_HasLabel (Jump)) {
+            CS_MoveLabels (CS->Code, Jump, First);
+        }
+    }
+}
+
+
+
 static void hieQuest (ExprDesc* Expr)
 /* Parse the ternary operator */
 {
@@ -4404,7 +4429,7 @@ static void hieQuest (ExprDesc* Expr)
                         GetCodePos (&CvtCodeStart);
                         g_typecast (CG_TypeOf (ResultType), CG_TypeOf (Expr2.Type));
                         GetCodePos (&CvtCodeEnd);
-                        MoveCode (&CvtCodeStart, &CvtCodeEnd, &TrueCodeEnd);
+                        MoveTrueCvt (&CvtCodeStart, &CvtCodeEnd, &TrueCodeEnd);
                     }
                 }
             } else {
@@ -4445,7 +4470,7 @@ static void hieQuest (ExprDesc* Expr)
             if (!ConstantCond) {
                 /* If we had conversion code, move it to the right place */
                 if (!CodeRangeIsEmpty (&CvtCodeStart, &CvtCodeEnd)) {
-                    MoveCode (&CvtCodeStart, &CvtCodeEnd, &TrueCodeEnd);
+                    MoveTrueCvt (&CvtCodeStart, &CvtCodeEnd, &TrueCodeEnd);
                 }
             } else if (Expr->IVal == 0) {
                 /* Expr2 is dead, remove its conversion code */
