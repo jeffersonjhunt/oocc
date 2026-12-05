@@ -16,7 +16,7 @@ r0      = $00
 r1      = $04
 r2      = $08
 
-        .code
+        .segment "LIBCODE"     ; the library's code: bank 2 (native.cfg)
 
 ; A = A * r0 (the low 16 bits, the same signed or not)
 n816_mul16:

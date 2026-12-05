@@ -86,7 +86,8 @@
 #define sym2v( x ) #x
 #define sym2s( x ) sym2v( x )
 
-#if INT_MAX >> 15 == 1
+/* oocc: UINT_MAX, as the branches below have it: INT_MAX >> 15 is 0 where int is 16 bits */
+#if UINT_MAX >> 15 == 1
 
 #define UINT_DIG 5
 #define INT_DIG  5
@@ -188,6 +189,8 @@
 #endif
 
 
+/* oocc: no long long */
+#ifndef _PDCLIB_NO_LLONG
 #if ULLONG_MAX >> 63 == 1
 
 #define ULLONG_DIG 20
@@ -220,4 +223,5 @@
 
 #error Unsupported width of 'long long' (neither 64 nor 128 bit).
 
+#endif
 #endif

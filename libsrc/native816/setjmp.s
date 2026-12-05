@@ -11,7 +11,7 @@
 
         .export ___setjmp, _longjmp
 
-        .code
+        .segment "LIBCODE"     ; the library's code: bank 2 (native.cfg)
 
 ; int setjmp (jmp_buf buf)
 ___setjmp:

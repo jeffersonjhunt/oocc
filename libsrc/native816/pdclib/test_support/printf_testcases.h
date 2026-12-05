@@ -26,9 +26,15 @@
     PRINTF_TEST( LONG_DIG + 1, "-" LONG_MIN_DEZ_STR, "%ld", LONG_MIN );
     PRINTF_TEST( LONG_DIG, LONG_MAX_DEZ_STR, "%ld", LONG_MAX );
     PRINTF_TEST( 1, "0", "%ld", 0l );
+#ifndef _PDCLIB_NO_LLONG /* oocc */
     PRINTF_TEST( LLONG_DIG + 1, "-" LLONG_MIN_DEZ_STR, "%lld", LLONG_MIN );
+#endif
+#ifndef _PDCLIB_NO_LLONG /* oocc */
     PRINTF_TEST( LLONG_DIG, LLONG_MAX_DEZ_STR, "%lld", LLONG_MAX );
+#endif
+#ifndef _PDCLIB_NO_LLONG /* oocc */
     PRINTF_TEST( 1, "0", "%lld", 0ll );
+#endif
     PRINTF_TEST( 3, "255", "%hhu", UCHAR_MAX );
     PRINTF_TEST( 3, "255", "%hhu", ( unsigned char )-1 );
     PRINTF_TEST( 5, "65535", "%hu", USHRT_MAX );
@@ -37,8 +43,12 @@
     PRINTF_TEST( UINT_DIG, UINT_MAX_DEZ_STR, "%u", -1u );
     PRINTF_TEST( ULONG_DIG, ULONG_MAX_DEZ_STR, "%lu", ULONG_MAX );
     PRINTF_TEST( ULONG_DIG, ULONG_MAX_DEZ_STR, "%lu", -1ul );
+#ifndef _PDCLIB_NO_LLONG /* oocc */
     PRINTF_TEST( ULLONG_DIG, ULLONG_MAX_DEZ_STR, "%llu", ULLONG_MAX );
+#endif
+#ifndef _PDCLIB_NO_LLONG /* oocc */
     PRINTF_TEST( ULLONG_DIG, ULLONG_MAX_DEZ_STR, "%llu", -1ull );
+#endif
     PRINTF_TEST( ( int )strlen( INT_HEXDIG ) + 1, "F" INT_HEXDIG, "%X", UINT_MAX );
     PRINTF_TEST( ( int )strlen( INT_HEXDIG ) + 3, "0XF" INT_HEXDIG, "%#X", -1u );
     PRINTF_TEST( ( int )strlen( INT_HEXDIG ) + 1, "f" INT_hexdig, "%x", UINT_MAX );
@@ -436,4 +446,6 @@
     }
 /******************************************************************************/
 
+#ifndef _PDCLIB_NO_FLOAT /* oocc: floating point is stage CF */
 #include "printf_fp_testcases.h"
+#endif

@@ -329,7 +329,7 @@ typedef int _PDCLIB_fd_t;
 
 #define _PDCLIB_UNGETCBUFSIZE 1
 
-#define _PDCLIB_ATEXIT_SLOTS 32
+#define _PDCLIB_ATEXIT_SLOTS 40
 
 /* -------------------------------------------------------------------------- */
 /* errno values as defined by POSIX, as the example platform has them         */

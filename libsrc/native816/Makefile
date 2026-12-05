@@ -28,7 +28,8 @@ CC65    := $(BIN)/cc65
 CA65    := $(BIN)/ca65
 AR65    := $(BIN)/ar65
 
-CFLAGS  := --native816 -I $(TOP)/include/native816 -I $(TOP)/include -I sys
+# The library's code goes in LIBCODE, which native.cfg places in a bank of its own
+CFLAGS  := --native816 --code-name LIBCODE -I $(TOP)/include/native816 -I $(TOP)/include -I sys
 
 # PDCLib is C99; cc65's own sources (time/) want cc65's mode, which declares _tz
 PDCLIB_FLAGS := --standard c99
@@ -92,6 +93,7 @@ $(WRK)/%.o: %.s | $(WRK)
 	$(CA65) -o $@ $<
 
 # A header change rebuilds everything: the headers are few and the library is small
+$(C_OBJS) $(S_OBJS): Makefile
 $(C_OBJS): $(wildcard $(TOP)/include/native816/*.h $(TOP)/include/native816/pdclib/*.h sys/*.h time/*.h)
 
 $(WRK) $(TOP)/lib:
