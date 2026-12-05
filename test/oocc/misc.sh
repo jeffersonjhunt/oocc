@@ -11,6 +11,8 @@ set -e
 
 [ $# -eq 2 ] || { echo "usage: $0 RUN816 BINDIR" >&2; exit 2; }
 RUN816=$1
+# absolute, as the runs are made from the work folder (a bare name is looked up in PATH)
+case "$RUN816" in */*) RUN816=$(cd "$(dirname "$RUN816")" && pwd)/$(basename "$RUN816") ;; esac
 BIN=$(cd "$2" && pwd)
 H=$(cd "$(dirname "$0")" && pwd)
 R=$(cd "$H/../.." && pwd)
@@ -28,7 +30,8 @@ MESSAGES="bug2515 bug2637 bug2655 flow-do-01 flow-for-01 flow-if-01 flow-if-02 f
 flow-while-01 flow-while-02 goto"
 NOCOMPILE="bug2304-implicit-func struct-by-value sitest pptest2"
 # Not run: computed goto, which the native back end refuses (C1(e)'s answer 3 (ii)); upstream expects them to fail
-# for reasons of its own, so a native failure proves nothing:
+# for reasons of its own, so a native failure proves nothing. Each must still be refused with that error, so the
+# listing can't go stale unseen:
 GOTO="bug1209-ind-goto-rev-2 bug1209-ind-goto-rev-3 bug1211-ice-move-refs-2"
 
 opts() {
@@ -77,29 +80,47 @@ done
 for n in $ENDLESS; do
     if ! build "$n"; then no "$n: didn't build"; continue; fi
     runs "$n" 2000000
-    if [ "$rc" -eq 254 ]; then pass=$((pass + 1)); else no "$n: exit $rc, expected run816's timeout (254)"; fi
+    # timed out, in its loop: it says so first
+    if [ "$rc" -eq 254 ] && grep -qx 'entering endless loop' "$W/$n.out"; then
+        pass=$((pass + 1))
+    else
+        no "$n: exit $rc, expected run816's timeout (254) after 'entering endless loop'"
+    fi
 done
-# messages NAME REF [OPTION...]: cc65's messages for NAME equal to REF
+# messages NAME REF WANT [OPTION...]: cc65's messages for NAME equal to REF, and its exit as upstream's rule wants:
+# WANT ok (it compiles) or fails (an error, never a crash)
 messages() {
     n=$1
     ref=$2
-    shift 2
+    want=$3
+    shift 3
     # from test/misc, as upstream runs it: the messages name the file as given
-    (cd "$M" && "$BIN/cc65" --native816 "$@" -o "$W/$n.s" "$n.c" >/dev/null 2>"$W/$n.msg") || true
+    set +e
+    (cd "$M" && "$BIN/cc65" --native816 -I "$R/include/native816" "$@" -o "$W/$n.s" "$n.c" >/dev/null 2>"$W/$n.msg")
+    st=$?
+    set -e
+    case "$want" in
+        ok) [ "$st" -eq 0 ] || return 1 ;;
+        fails) [ "$st" -ne 0 ] && [ "$st" -lt 128 ] || return 1 ;;
+    esac
     "$W/isequal" "$W/$n.msg" "$ref" >/dev/null 2>&1
 }
 for n in $MESSAGES; do
     case "$n" in
         bug2515)
-            # upstream runs it in both modes, against a .ref each
-            if messages "$n" "$M/bug2515.c99.ref" --standard c99 && messages "$n" "$M/bug2515.ref"; then
+            # upstream runs it in both modes, against a .ref each; it must fail to compile in both
+            if messages "$n" "$M/bug2515.c99.ref" fails --standard c99 && messages "$n" "$M/bug2515.ref" fails; then
                 pass=$((pass + 1))
             else
-                no "$n: cc65's messages differ from its .ref"
+                no "$n: cc65 exited $st, or its messages differ from its .ref"
             fi ;;
         *)
             # shellcheck disable=SC2046 # the options are words
-            if messages "$n" "$M/$n.ref" $(opts "$n"); then pass=$((pass + 1)); else no "$n: cc65's messages differ from $n.ref"; fi ;;
+            if messages "$n" "$M/$n.ref" ok $(opts "$n"); then
+                pass=$((pass + 1))
+            else
+                no "$n: cc65 exited $st, or its messages differ from $n.ref"
+            fi ;;
     esac
 done
 for n in $NOCOMPILE; do
@@ -118,7 +139,13 @@ for n in $NOCOMPILE; do
         no "$n: fails natively with '$nat', the 6502 with '$old'"
     fi
 done
-skipped=$(echo $GOTO | wc -w)
+for n in $GOTO; do
+    skipped=$((skipped + 1))
+    if "$BIN/cc65" --native816 -I "$R/include/native816" -o "$W/$n.s" "$M/$n.c" >"$W/$n.nat" 2>&1 ||
+        ! grep -q "Error: The native 65816 back end can't compile a computed goto yet" "$W/$n.nat"; then
+        no "$n: listed for computed goto, but natively it isn't refused for that: $(grep -m1 'Error' "$W/$n.nat")"
+    fi
+done
 
 # Every .c in test/misc placed
 ALL=" $(echo $RUNREF $RUN0 $ENDLESS $MESSAGES $NOCOMPILE $GOTO) "
@@ -139,7 +166,7 @@ else
     no "limits's output is missing, so the must-fail check didn't run"
 fi
 sed '1 s/$/!/' "$M/goto.ref" >"$W/bad.ref"
-if messages goto "$W/bad.ref"; then no "a changed message line compared equal"; fi
+if messages goto "$W/bad.ref" ok; then no "a changed message line compared equal"; fi
 
 rm -rf "$W"
 echo "native 65816 test/misc: $pass passed, $fail failed, $skipped not run (listed)"

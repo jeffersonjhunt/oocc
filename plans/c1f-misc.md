@@ -29,3 +29,17 @@ Must-fail checks: a changed line in `limits`'s output is caught, and a message t
 `test/oocc/misc.sh`, in the gate: 20 pass, 3 listed (computed goto). Seen to fail: a file in `test/misc` not placed
 in the script; a must-fail file whose native error differs from the 6502's; a changed output line and a changed
 message line (built into the script).
+
+## Review round 1 (2026-12-05, at aa39947d8): the owner's disposition
+
+> as recommended
+
+- F1 (major) fixed: the message tests checked only cc65's messages, so a crash passed `bug2637` (its `.ref` is
+  empty); now cc65's exit is checked as upstream's rule says (success, or for `bug2515` failure, never a crash).
+  Seen to fail with a cc65 that crashes on `bug2637` and exits 139 on `goto`.
+- F2 fixed: the message tests read the native headers (`-I include/native816`), which `bug2637` exists to check.
+- F3 fixed: `endless` passes only if it timed out after printing "entering endless loop"; seen to fail when it hangs
+  before.
+- F4 fixed: the computed-goto files are compiled and must be refused with the native back end's computed-goto error.
+- F5 fixed in part: a relative run816 path is made absolute; that a failed run's logs are removed is accepted, as in
+  the other suites.
