@@ -1,0 +1,100 @@
+# C3: the optimiser for 65816 code — plan
+
+BRIEF.md's stage C3: "the optimiser for 65816 code: peephole passes for 16-bit idioms; done when: measured gains,
+no regressions". After C2 the owner kept vbcc for OODOS and will revisit D2 after C3 (plans/c2-oo2.md), so C3's
+measure is the one D2 needs: oodos's S1 trial, oocc against vbcc `-O0` on kit oo2/0.8.
+
+Tier `undeployed`, class `behaviour`; split into units (question 1), each its own branch, gate on both machines,
+and review round. The 6502 output unchanged throughout.
+
+## Where the cycles go (2026-12-05, main d5dfd27e3)
+
+A sampling profiler (scratch: the trial run on kit 0.8, the program counter read every 1,000 cycles, mapped to
+modules through ld65's map), over the whole trial, 1,213,441 samples:
+
+| Module | Share | What |
+|---|---|---|
+| liboofs `bytes.c` | 57.3% | `oofs_crc32` and `oofs_crc32c`, a nibble table, a byte at a time |
+| the trial's `s1.s` | 17.7% | `oo2_farcopy`, the RAM disk's copy: a word at a time by `[dp],y`, about 14 cycles a byte |
+| liboofs `log.c`, `node.c`, `btree.c` | 15.9% | |
+| the library's `memset`, `memmove`, `memcpy`, `memcmp` | 5.6% | PDCLib's C, a byte at a time |
+| everything else | 3.5% | |
+
+oocc's code for `oofs_crc32`'s loop shows what costs (cc65 `--native816`, no optimiser): each 32-bit value is
+moved between A, X and Y around every operation (`tay` `txa` ... `tax` `tya`), stored to its stack slot and loaded
+straight back, its high word masked with `and #$0000` where `ldx #0` would do, shifted through the direct page a
+bit at a time, and pushed and pulled around each table read. That is the code generator's templates
+(`src/cc65/codegen816.c`) composed one `g_*` call at a time, with nothing to see across them.
+
+**Where an optimiser goes:** the native back end's code goes into cc65's code segment as parsed entries, with the
+65816's opcodes and stack-relative addressing (C1(a), question 5a), and cc65's optimiser skips them
+(`codeopt.c`: `if (!S->Optimize || Native816)`). Its steps assume the 6502's 8-bit registers, so they can't run on
+16-bit code, but a 65816 pass can work on the same entries.
+
+## The design
+
+Three units, measured after each on the S1 trial (its cycles, liboofs's code) and the native suites:
+
+- **C3(a), the library and the trial's copy:** `memcpy`, `memmove` and `memset` in assembly (`MVN`/`MVP` for the
+  copies: 7 cycles a byte; 16-bit stores for the fill), `memcmp` a word at a time where it can; `oo2_farcopy` by
+  `MVN` (its banks are operands, so through a small stub in bank 0 RAM written per call). Not the compiler, but 23%
+  of the trial's time and cheap.
+- **C3(b), the code generator's templates:** a 32-bit value kept in A and X across an operation instead of shuffled
+  through Y; the high word of a widened byte set by `ldx #0`; constant shifts of a long by whole bytes and words as
+  moves; a table read by `lda abs,x`/`(dp),y` without the push and pull; a value just stored not loaded again when
+  the next template starts by loading it. Each where `codegen816.c` makes the waste.
+- **C3(c), a peephole pass on native code** (`src/cc65/codeopt816.c`), run where cc65's optimiser runs: what crosses
+  templates — a store and load of the same slot, transfer chains that cancel (`tay` ... `tya`), loads whose value
+  is unused, branches to branches, `jmp` to the next line; each step with a test of its own.
+
+Each optimisation must keep every native suite passing (`run`, `val`, `pdclib`, `ref`, `misc`, the OO-2's library
+and the S1 trial) with the optimiser on and with it off (question 2).
+
+## Tests
+
+- The suites, natively, with and without the optimiser; the S1 trial with it. Each peephole step gets a test that
+  feeds it the pattern and a near miss (a store and load of the same slot with a call between, which must stay).
+- `test/val`'s three left out for size (`compare-rev12`, `compare-rev31`, `compare-rev32`) and PDCLib's four
+  stream-printf drivers come back when their code fits a bank (C1(e)'s answer 9), each unit trying them.
+- The figures recorded after each unit, beside vbcc's: liboofs's code, mkfs, a create, a lookup, the stack.
+
+## Risks
+
+- A peephole step that's wrong only in a rare context: the near-miss tests, the suites both ways, and the S1
+  trial's byte-for-byte comparison (a wrong optimisation shows as a different RAM device or COM1 line).
+- The 65816's register widths: every pass works on 16-bit code with `REP`/`SEP` regions (the back end's byte
+  stores); a step must not move code across a width change.
+
+## Questions for the owner (2026-12-05)
+
+1. **The units and their order.**
+   - (a) C3(a) the library and the trial's copy, then C3(b) the templates, then C3(c) the peephole pass.
+   - (b) C3(b) and C3(c) only: the library's routines are C2's or a later stage's.
+   - (c) Another order.
+
+   **Recommended: (a).** C3(a) is the cheapest gain (about a fifth of the trial's cycles) and small; C3(b) fixes the
+   waste where it's made, so C3(c) only has to see what crosses templates.
+2. **When the optimiser runs.**
+   - (a) As cc65's does: with `-O` (and `-Oi`, `-Or`, `-Os` where they mean something natively), off without; the
+     native suites run both ways, and the S1 trial with `-O`.
+   - (b) Always, natively.
+
+   **Recommended: (a).** It keeps cc65's meaning of its options, and the unoptimised code stays a reference that a
+   wrong optimisation can be checked against. Running the native suites twice costs seconds.
+3. **What "done" is.**
+   - (a) A target: liboofs's code and the trial's cycles (mkfs, a create, a lookup) at or below vbcc `-O0`'s on the
+     same kit, the figure D2's revisit needs; each unit's figures brought to the owner, who can stop C3 short of it.
+   - (b) BRIEF's words only: measured gains and no regressions, the owner deciding when it's enough.
+
+   **Recommended: (a).** It gives D2 its question's answer. It is a target, not a gate: if the units fall short, the
+   figures say by how much and the owner decides.
+4. **C3(a)'s `oo2_farcopy` stub.** `MVN` takes its banks as operands, so a copy between bank 0 and the RAM disk's
+   banks needs the operands written at run time.
+   - (a) A four-byte stub in the trial's bank 0 data (`MVN`, then `RTL`), its operands written per call: the code is
+     in RAM, as all the OO-2's programs are.
+   - (b) Keep the word loop; leave `oo2_farcopy` as it is (17.7% of the trial stays).
+
+   **Recommended: (a).** It's the trial's own glue, not liboofs; vbcc's build copies with its library's far
+   `memcpy`, so leaving oocc's at twice the cost would measure the glue, not the compiler.
+
+The answers are recorded verbatim below before code.
