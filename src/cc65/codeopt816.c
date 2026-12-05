@@ -193,8 +193,11 @@ static RegEffect Effect (const CodeEntry* E)
     } else if (Is (E, "xba")) {
         R.Reads = R_A;  R.Writes = R_A | R_NZ;
     } else if (Is (E, "jsl")) {
-        /* A call: its arguments in A and X; Y and the flags undefined after */
-        R.Reads = R_A | R_X;  R.Writes = R_Y | R_NZ | R_C;
+        /* A call: its arguments in A and X (the compiler's calls pass nothing
+        ** in Y, but inline assembly may, as cc65's optimizer allows for);
+        ** Y and the flags undefined after
+        */
+        R.Reads = R_A | R_X | R_Y;  R.Writes = R_Y | R_NZ | R_C;
     } else if (Is (E, "rtl")) {
         /* A return: the result in A and X; nothing else is the caller's */
         R.Reads = R_A | R_X;  R.Writes = R_Y | R_NZ | R_C;
@@ -419,7 +422,8 @@ static int SameSlot (const CodeEntry* A, const CodeEntry* B)
     if (A->AM != B->AM || strcmp (A->Arg, B->Arg) != 0) {
         return 0;
     }
-    return A->AM == AM65_SR || IsReg (A->Arg);
+    /* Not an indexed pseudo-register (r0,x): the index may change between */
+    return A->AM == AM65_SR || ((A->AM == AM65_ZP || A->AM == AM65_ABS) && IsReg (A->Arg));
 }
 
 
@@ -543,7 +547,7 @@ static int OffsetBounded (CodeSeg* S, unsigned I)
         } else if ((Is (E, "ldx") || Is (E, "ldy")) && E->AM == AM65_IMM) {
             /* A untouched */
         } else if (Is (E, "and") && CE_IsConstImm (E)) {
-            return Shifts < 16 && ((E->Num & 0xFFFFUL) << Shifts) <= 0xFFFFUL;
+            return Shifts < 16 && ((E->Num & 0xFFFFUL) << Shifts) <= 0x7FFFUL;
         } else {
             return 0;
         }
@@ -580,7 +584,13 @@ static unsigned OptTableIndex (CodeSeg* S)
 ** but an index doesn't (a:_table+n,y past $FFFF is bank 1), so a negative
 ** offset, which a pointer into an object's middle may take, would read the
 ** wrong bank (test/val's bug3010). Known here: an AND with a constant, then
-** only ASL A (loads of X or Y between), its bits kept below $10000.
+** only ASL A (loads of X or Y between), its bits kept below $8000: bit 15
+** clear, so not negative ("and #$FFFE" with no shift, a byte table's "& ~1",
+** passes a negative int through).
+**
+** C and A change too (C is the CLC's, not the ADC's; A holds the offset, not
+** the address), so C must be dead after the loads, and A unless one of them
+** is an LDA.
 */
 {
     unsigned Changes = 0;
@@ -609,9 +619,17 @@ static unsigned OptTableIndex (CodeSeg* S)
             }
             ++J;
         }
-        if (J == I + 3 || !RegsDead (S, J, R_Y)) {
-            ++I;
-            continue;
+        {
+            unsigned Dead = R_Y | R_C;
+            for (K = I + 3; K < J && !Is (CS_GetEntry (S, K), "lda"); ++K) {
+            }
+            if (K == J) {
+                Dead |= R_A;                    /* no LDA among the loads */
+            }
+            if (J == I + 3 || !RegsDead (S, J, Dead)) {
+                ++I;
+                continue;
+            }
         }
         for (K = I + 3; K < J; ++K) {
             CodeEntry* L = CS_GetEntry (S, K);

@@ -259,18 +259,42 @@ this compiler and main's, and each change's edge cases were probed directly.
 - With `-O`, `compare-rev31`, `compare-rev32` and PDCLib's four stream printf drivers fit a bank, and run (C1(e)'s
   answer 9).
 
-The S1 trial, kit 0.9, with `-O`:
+The S1 trial, kit 0.9, with `-O` (with the review's fixes: F1's tighter bound costs 835 bytes and 0.1%):
 
 | | vbcc `-O0` | after C3(b) | after C3(c) |
 |---|---|---|---|
-| liboofs's code (bytes) | 123,749 | 144,491 | 118,631 |
-| mkfs (cycles) | 2,987,480 | 3,087,451 | 2,932,187 |
-| a 4 KB create (median) | 5,431,967 | 6,281,237 | 5,787,795 |
-| a lookup (median) | 184,967 | 181,725 | 173,432 |
-| the whole run | 680 M | 797 M | 734 M |
+| liboofs's code (bytes) | 123,749 | 144,491 | 119,466 |
+| mkfs (cycles) | 2,987,480 | 3,087,451 | 2,943,665 |
+| a 4 KB create (median) | 5,431,967 | 6,281,237 | 5,794,960 |
+| a lookup (median) | 184,967 | 181,725 | 173,638 |
+| the whole run | 680 M | 797 M | 735 M |
 | the stack (bytes) | 581 | 430 | 430 |
 
-All under vbcc `-O0`'s but a create, 6.5% over. A profile of the run (a sample every 1,000 cycles): `bytes.c`'s
+All under vbcc `-O0`'s but a create, 6.7% over. A profile of the run (a sample every 1,000 cycles): `bytes.c`'s
 two CRCs 58%, the trial's MVN stub 14%, `log.c` 10%, `node.c` 8%. What is left in the CRC loop is the templates':
 a long's `eor` with the stack (`phx; pha` ... `eor 1,s; tay; txa; eor 3,s; tya; ply; ply`) and `n--` on a long
 (the value saved by PHP around the subtraction).
+
+### C3(c) review round 1 (2026-12-05, at a63998b03): the owner's disposition
+
+> as recommended
+
+The reviewer ran about 3,000 seeded random programs with every step on against every step off; all agreed but
+for F1.
+
+- F1 fixed (major): TableIndex's bound let a mask with bit 15 through (a byte table's `i & ~1`, `and #$FFFE` with
+  no shift), so a negative offset from a symbol plus a constant read bank 1: 12 of 600 random programs. The mask,
+  shifted, must now stay below $8000. `peephole.c` checks it (51: a byte table and an int table, an index of -2
+  through `& ~1`); against the old bound it fails.
+- F2 fixed: a call is taken to read Y as well as A and X (inline assembly may pass something in Y; the compiler's
+  calls don't). Seen: the reviewer's inline-assembly `ldy` before a `jsl` stays with `-O`.
+- F3 fixed: TableIndex needs C dead after the loads, and A unless one of them is an LDA (it changes both). No
+  template reaches it today: correct by reading.
+- F4 fixed: an indexed pseudo-register (`r0,x`) is no longer a "same slot" (X may change between). Only inline
+  assembly could reach it: correct by reading.
+- F5 documented: only the word `-O` brings back the six oversized tests; the library is built with `-O` always, so
+  the gate's unoptimised run links an optimised library.
+
+Logged, not this unit's (found by the reviewer, there before C3(c)): **unoptimised, a large expression can fail
+to assemble**, "Range error" on a template's BRA, in 38 of 590 random programs; `-O` settles branch sizes, so it
+hides it. To fix next, before C4, as a unit of its own.

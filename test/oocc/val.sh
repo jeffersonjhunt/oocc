@@ -67,7 +67,7 @@ WRONG="lib_common_strrchr lib_common_strlen lib_common_strnlen"
 # - answer 8: data in the 6502's zero page (#pragma bss-name or data-name "ZEROPAGE"):
 ZP="bss-name bug2207 bug2608"
 # - answer 9: more code from one file than a bank holds unoptimised (compare-rev12 fits from C3(b)); with -O
-#   (C3(c)) they fit, and run:
+#   (C3(c)) they fit, and run (only for the word -O itself: -Oi, -Or and -Os leave them out, as before):
 BIG="compare-rev31 compare-rev32"
 case " $OOCC_OPT " in *" -O "*) BIG= ;; esac
 # - answer 10: cc65's classification of DEL and of 128 to 255, its targets' character sets', not C's:

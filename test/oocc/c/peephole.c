@@ -37,6 +37,9 @@ static int less(int a, int b) { return a < b; }
 static unsigned uless(unsigned a, unsigned b) { return a < b; }
 static const long tab[16] = { 0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120, 130, 140, 150 };
 static const int itab[8] = { -4, -3, -2, -1, 0, 1, 2, 3 };
+static const unsigned char ctab[16] = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16 };
+static int cmid(int i) { return (ctab + 8)[i & ~1]; }      /* "and #$FFFE", no shift: may be negative */
+static int imid(int i) { return (itab + 4)[i & ~1]; }
 static volatile int sink;
 static long l0 = 0, l1 = 0x10000L, l2 = 1, l3 = 0x10001L;
 static const int *pick(int sel, int other) { return sel ? itab + other : 0; }
@@ -164,6 +167,9 @@ int main(void)
     t = (itab + 4)[n];
     put(t);
     if (last != -2) return 33;
+
+    /* an AND whose mask keeps bit 15 (C3(c) review F1): with no shift (a byte table) or one, still negative */
+    if (cmid(n) != 7 || cmid(3) != 11 || imid(n) != -2 || imid(-4) != -4) return 51;
 
     /* a call's argument loaded, its result not used, A loaded again */
     t = 1;
