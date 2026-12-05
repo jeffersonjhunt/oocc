@@ -29,10 +29,16 @@ STREAMS="fprintf printf vfprintf vprintf"
 INTMAX64="strtoimax strtoumax"
 SKIP=" $(echo $ELSEWHERE $STREAMS $INTMAX64) "
 
+# The functions the library has in assembly (libsrc/native816/string/, C3(a)): their drivers are built with
+# -DREGTEST, which leaves out PDCLib's C copy of the function, so they test the library's.
+ASM="memcpy memmove memset memcmp"
+
 # run SRC [NAME]: 0 if SRC's driver built and exited 0; the reason otherwise
 run() {
     n=${2:-$(basename "$1" .c)}
-    "$BIN/cc65" --native816 --standard c99 -DTEST -I "$R/include/native816" -I "$R/include" -I "$P/sys" \
+    reg=
+    case " $ASM " in *" $n "*) reg=-DREGTEST ;; esac
+    "$BIN/cc65" --native816 --standard c99 -DTEST $reg -I "$R/include/native816" -I "$R/include" -I "$P/sys" \
         -I "$P/pdclib/test_support" -o "$W/$n.s" "$1" >"$W/$n.log" 2>&1 &&
     "$BIN/ca65" -o "$W/$n.o" "$W/$n.s" >>"$W/$n.log" 2>&1 &&
     "$BIN/ld65" -C "$L/native816.cfg" -o "$W/$n.bin" "$W/$n.o" "$L/native816.lib" >>"$W/$n.log" 2>&1 ||
@@ -58,6 +64,10 @@ for src in $(make -s -C "$P" pdclib-srcs); do
         *" $n "*) skipped=$((skipped + 1)); continue ;;
     esac
     if run "$P/$src"; then pass=$((pass + 1)); else fail=$((fail + 1)); fi
+done
+# and the drivers of those in assembly, whose C the library no longer builds
+for n in $ASM; do
+    if run "$P/pdclib/functions/string/$n.c"; then pass=$((pass + 1)); else fail=$((fail + 1)); fi
 done
 for n in $SKIP; do
     case "$seen" in

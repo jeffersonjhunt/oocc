@@ -12,6 +12,7 @@
 #   conio/                  conio stubs for programs that clear the screen or wait for a key
 #   crt0.s, rt816.s         the startup code and the runtime helpers the code generator calls
 #   setjmp.s                setjmp() and longjmp()
+#   string/                 C3(a): memcpy(), memmove(), memset() and memcmp() in assembly, PDCLib's C out
 #   oo2/                    C2: the OO-2's startup and system layer, for images its ROM monitor calls
 #
 # native.cfg, ld65's configuration for run816, is installed beside the library as lib/native816.cfg.
@@ -67,6 +68,10 @@ PDCLIB_OUT += pdclib/functions/inttypes/imaxdiv.c                        # the s
 PDCLIB_OUT += pdclib/functions/stdlib/rand.c                             # cc65's sequence instead (cc65/rand.c)
 PDCLIB_OUT += pdclib/functions/stdlib/srand.c                            # the same
 PDCLIB_OUT += pdclib/functions/_PDCLIB/_PDCLIB_seed.c                    # the same
+PDCLIB_OUT += pdclib/functions/string/memcpy.c                           # in assembly (string/, C3(a))
+PDCLIB_OUT += pdclib/functions/string/memmove.c                          # the same
+PDCLIB_OUT += pdclib/functions/string/memset.c                           # the same
+PDCLIB_OUT += pdclib/functions/string/memcmp.c                           # the same
 
 C_SRCS :=                                                                                                     \
     $(filter-out $(PDCLIB_OUT),$(wildcard pdclib/functions/*/*.c))                                            \
@@ -77,14 +82,14 @@ C_SRCS :=                                                                       
     $(wildcard time/*.c)                                                                                      \
     $(wildcard conio/*.c)
 
-S_SRCS := crt0.s rt816.s setjmp.s sys/host.s
+S_SRCS := crt0.s rt816.s setjmp.s sys/host.s string/memcpy.s string/memmove.s string/memset.s string/memcmp.s
 
 # One object per source, named by its file (ar65 keeps modules by name, so no two sources share one)
 C_OBJS := $(addprefix $(WRK)/,$(notdir $(C_SRCS:.c=.o)))
 S_OBJS := $(addprefix $(WRK)/,$(notdir $(S_SRCS:.s=.o)))
 
 vpath %.c $(sort $(dir $(C_SRCS)))
-vpath %.s . sys
+vpath %.s . sys string
 
 .PHONY: all clean pdclib-srcs
 .SUFFIXES:
@@ -122,6 +127,11 @@ $(WRK)/%.o: %.c $(CC65) | $(WRK)
 	$(CA65) -o $@ $(WRK)/$*.s
 
 $(WRK)/%.o: %.s | $(WRK)
+	$(CA65) -o $@ $<
+
+# string/'s, by a static pattern rule: the .c rule above would find PDCLib's sources of the same names by vpath
+STRING_OBJS := $(addprefix $(WRK)/,$(notdir $(filter string/%,$(S_SRCS:.s=.o))))
+$(STRING_OBJS): $(WRK)/%.o: string/%.s | $(WRK)
 	$(CA65) -o $@ $<
 
 # A header change rebuilds everything: the headers are few and the library is small

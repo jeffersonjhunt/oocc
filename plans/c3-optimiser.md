@@ -111,3 +111,32 @@ The answers are recorded verbatim below before code.
    kit 0.8; each unit's figures go to the owner, who can stop C3 short of it.
 4. (a): `oo2_farcopy` copies by `MVN` through a four-byte stub in the trial's bank 0 data, its operands written per
    call.
+
+## Progress
+
+### C3(a): the library's block routines and the trial's copy (2026-12-05)
+
+On this branch with the plan (the later units each branch from main once it merges).
+
+- `libsrc/native816/string/`: `memcpy` (MVN), `memmove` (MVN upward when the destination is below the source, MVP
+  from the ends otherwise), `memset` (the first byte, then MVN from each byte to the next), `memcmp` (a byte at a
+  time with 8-bit A; the result PDCLib's, the difference as unsigned chars), 7 cycles a byte for the moves. PDCLib's
+  C for the four is out (the Makefile's `PDCLIB_OUT`), built by a static pattern rule so make can't find the C by
+  vpath first (it did, until the rule).
+- Tests: `test/oocc/c/memops.c` against byte loops (lengths 0-3 and 257 at even and odd places, overlaps a byte and
+  12 apart each way, the guard bytes, the values returned, memset's low byte, memcmp's unsigned result first and
+  last); seen to fail against a memmove that always moves up (6), a memset a byte short (4) and a memcmp that
+  returns 1 for any difference (16). PDCLib's drivers for the four run with `-DREGTEST`, which leaves out their own
+  C copy, so they test the library's.
+- `oo2_farcopy` (the trial's `s1.s`): MVN through a four-byte stub in bank 0 data, its banks written per call
+  (answer 4); the trial's RAM device comparison guards it.
+
+The S1 trial, kit 0.8 (the code sizes don't move: liboofs's code is the compiler's):
+
+| | vbcc `-O0` | oocc at C2 | oocc after C3(a) |
+|---|---|---|---|
+| mkfs (cycles) | 2,987,480 | 7,466,658 | 3,296,375 |
+| a 4 KB create (median) | 5,431,967 | 9,574,665 | 8,224,029 |
+| a lookup (median) | 184,967 | 275,129 | 204,630 |
+| the whole run | 680 M | 1,214 M | 1,045 M |
+| the stack (bytes) | 581 | 427 | 430 |
