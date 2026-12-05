@@ -12,6 +12,12 @@
 
 int toupper( int c )
 {
+    /* oocc: EOF (-1, stdio.h) gives EOF (C11 7.4.2); the table's EOF entry holds an unsigned char, 0 */
+    if ( c == -1 )
+    {
+        return c;
+    }
+
     return _PDCLIB_lc_ctype->entry[c].upper;
 }
 

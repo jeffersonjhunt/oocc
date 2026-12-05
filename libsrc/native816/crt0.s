@@ -107,7 +107,7 @@ _oocc_get_d:
 argv:   .addr   0               ; argv[argc], argc = 0
 _oocc_heap_lo:
         .addr   __BSS_RUN__ + __BSS_SIZE__
-_oocc_heap_hi:
+_oocc_heap_hi:                  ; the heap ends where RAM0 does, $D000: the stack has the 8 KB above it, unguarded
         .addr   __RAM0_START__ + __RAM0_SIZE__
 
         .bss

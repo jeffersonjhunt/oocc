@@ -102,12 +102,23 @@
     PRINTF_TEST( INT_DIG + 2, "-" INT_MIN_DEZ_STR " ", "%-0" INT_DIG_PLUS2 "d", INT_MIN );
     PRINTF_TEST( INT_DIG + 2, INT_MAX_DEZ_STR "  ", "%-0" INT_DIG_PLUS2 "d", INT_MAX );
     /* FIXME: This test not yet 32/64 bit agnostic */
+#if INT_MAX > 32767 /* oocc: these expect a 32-bit or wider int */
     PRINTF_TEST( 30, "          00000000002147483647", "%030.20d", INT_MAX );
     PRINTF_TEST( ( int )strlen( INT_HEXDIG ) + 1, "f" INT_hexdig, "%.6x", UINT_MAX );
+#else /* oocc: the same where int is 16 bits */
+    PRINTF_TEST( 30, "          00000000000000032767", "%030.20d", INT_MAX );
+    PRINTF_TEST( 6, "00ffff", "%.6x", UINT_MAX );
+#endif
     PRINTF_TEST( ( int )strlen( INT_HEXDIG ) + 3, "0xf" INT_hexdig, "%#6.3x", UINT_MAX );
+#if INT_MAX > 32767 /* oocc: these expect a 32-bit or wider int */
     PRINTF_TEST( ( int )strlen( INT_HEXDIG ) + 3, "0xf" INT_hexdig, "%#3.6x", UINT_MAX );
     PRINTF_TEST( INT_DIG + 1, "-" INT_MIN_DEZ_STR, "%.6d", INT_MIN );
+#else /* oocc: the same where int is 16 bits */
+    PRINTF_TEST( 8, "0x00ffff", "%#3.6x", UINT_MAX );
+    PRINTF_TEST( 7, "-032768", "%.6d", INT_MIN );
+#endif
     PRINTF_TEST( INT_DIG + 1, "-" INT_MIN_DEZ_STR, "%6.3d", INT_MIN );
+#if INT_MAX > 32767 /* oocc: these expect a 32-bit or wider int */
     PRINTF_TEST( INT_DIG + 1, "-" INT_MIN_DEZ_STR, "%3.6d", INT_MIN );
     PRINTF_TEST( UINT_DIG, "0xf" INT_hexdig, "%#0.6x", UINT_MAX );
     PRINTF_TEST( UINT_DIG, "0xf" INT_hexdig, "%#06.3x", UINT_MAX );
@@ -116,11 +127,30 @@
     PRINTF_TEST( INT_DIG, INT_MAX_DEZ_STR, "%#06.3d", INT_MAX );
     PRINTF_TEST( INT_DIG, INT_MAX_DEZ_STR, "%#03.6d", INT_MAX );
     PRINTF_TEST( INT_DIG + 1, "+" INT_MAX_DEZ_STR, "%#+.6d", INT_MAX );
+#else /* oocc: the same where int is 16 bits */
+    PRINTF_TEST( 7, "-032768", "%3.6d", INT_MIN );
+    PRINTF_TEST( 8, "0x00ffff", "%#0.6x", UINT_MAX );
+    PRINTF_TEST( 6, "0xffff", "%#06.3x", UINT_MAX );
+    PRINTF_TEST( 8, "0x00ffff", "%#03.6x", UINT_MAX );
+    PRINTF_TEST( 6, "032767", "%#0.6d", INT_MAX );
+    PRINTF_TEST( 6, " 32767", "%#06.3d", INT_MAX );
+    PRINTF_TEST( 6, "032767", "%#03.6d", INT_MAX );
+    PRINTF_TEST( 7, "+032767", "%#+.6d", INT_MAX );
+#endif
     PRINTF_TEST( INT_DIG + 1, "+" INT_MAX_DEZ_STR, "%#+6.3d", INT_MAX );
+#if INT_MAX > 32767 /* oocc: these expect a 32-bit or wider int */
     PRINTF_TEST( INT_DIG + 1, "+" INT_MAX_DEZ_STR, "%#+3.6d", INT_MAX );
     PRINTF_TEST( INT_DIG + 1, "+" INT_MAX_DEZ_STR, "%+0.6d", INT_MAX );
+#else /* oocc: the same where int is 16 bits */
+    PRINTF_TEST( 7, "+032767", "%#+3.6d", INT_MAX );
+    PRINTF_TEST( 7, "+032767", "%+0.6d", INT_MAX );
+#endif
     PRINTF_TEST( INT_DIG + 1, "+" INT_MAX_DEZ_STR, "%+06.3d", INT_MAX );
+#if INT_MAX > 32767 /* oocc: these expect a 32-bit or wider int */
     PRINTF_TEST( INT_DIG + 1, "+" INT_MAX_DEZ_STR, "%+03.6d", INT_MAX );
+#else /* oocc: the same where int is 16 bits */
+    PRINTF_TEST( 7, "+032767", "%+03.6d", INT_MAX );
+#endif
 #ifndef TEST_CONVERSION_ONLY
     PRINTF_TEST( INT_DIG + 2, "- " INT_MAX_DEZ_STR, "- %d", INT_MAX );
     PRINTF_TEST( INT_DIG * 2 + 6, "- " INT_MAX_DEZ_STR " % -" INT_MIN_DEZ_STR, "- %d %% %d", INT_MAX, INT_MIN );
@@ -128,7 +158,11 @@
     PRINTF_TEST( 1, "x", "%c", 'x' );
     PRINTF_TEST( 6, "abcdef", "%s", "abcdef" );
     /* FIXME: This test not yet 32/64 bit agnostic */
+#if INT_MAX > 32767 /* oocc: these expect a 32-bit or wider int */
     PRINTF_TEST( 10, "0xdeadbeef", "%p", ( void * )0xdeadbeef );
+#else /* oocc: the same where int is 16 bits */
+    PRINTF_TEST( 6, "0xbeef", "%p", ( void * )0xbeef );
+#endif
     PRINTF_TEST( 6, "   0x1", "%#6x", 1 );
 #ifndef TEST_CONVERSION_ONLY
     {
@@ -189,13 +223,17 @@
     PRINTF_TEST(4, "1024", "%i", 1024);
     PRINTF_TEST(5, "-1024", "%i", -1024);
     PRINTF_TEST(4, "1024", "%u", 1024u);
+#if INT_MAX > 32767 /* oocc: these expect a 32-bit or wider int */
     PRINTF_TEST(10, "4294966272", "%u", -1024u);
+#endif
     PRINTF_TEST(3, "777", "%o", 0777u);
+#if INT_MAX > 32767 /* oocc: these expect a 32-bit or wider int */
     PRINTF_TEST(11, "37777777001", "%o", -0777u);
     PRINTF_TEST(8, "1234abcd", "%x", 0x1234abcdu);
     PRINTF_TEST(8, "edcb5433", "%x", -0x1234abcdu);
     PRINTF_TEST(8, "1234ABCD", "%X", 0x1234abcdu);
     PRINTF_TEST(8, "EDCB5433", "%X", -0x1234abcdu);
+#endif
     PRINTF_TEST(1, "x", "%c", 'x');
     PRINTF_TEST(1, "%", "%%");
     /* Mit %c kann man auch Nullbytes ausgeben */
@@ -207,13 +245,17 @@
     PRINTF_TEST(5, "+1024", "%+i", 1024);
     PRINTF_TEST(5, "-1024", "%+i", -1024);
     PRINTF_TEST(4, "1024", "%+u", 1024u);
+#if INT_MAX > 32767 /* oocc: these expect a 32-bit or wider int */
     PRINTF_TEST(10, "4294966272", "%+u", -1024u);
+#endif
     PRINTF_TEST(3, "777", "%+o", 0777u);
+#if INT_MAX > 32767 /* oocc: these expect a 32-bit or wider int */
     PRINTF_TEST(11, "37777777001", "%+o", -0777u);
     PRINTF_TEST(8, "1234abcd", "%+x", 0x1234abcdu);
     PRINTF_TEST(8, "edcb5433", "%+x", -0x1234abcdu);
     PRINTF_TEST(8, "1234ABCD", "%+X", 0x1234abcdu);
     PRINTF_TEST(8, "EDCB5433", "%+X", -0x1234abcdu);
+#endif
     PRINTF_TEST(1, "x", "%+c", 'x');
     /* Vorzeichenplatzhalter erzwingen (Flag <space>) */
     PRINTF_TEST(12, "Hallo heimur", "% s", "Hallo heimur");
@@ -222,13 +264,17 @@
     PRINTF_TEST(5, " 1024", "% i", 1024);
     PRINTF_TEST(5, "-1024", "% i", -1024);
     PRINTF_TEST(4, "1024", "% u", 1024u);
+#if INT_MAX > 32767 /* oocc: these expect a 32-bit or wider int */
     PRINTF_TEST(10, "4294966272", "% u", -1024u);
+#endif
     PRINTF_TEST(3, "777", "% o", 0777u);
+#if INT_MAX > 32767 /* oocc: these expect a 32-bit or wider int */
     PRINTF_TEST(11, "37777777001", "% o", -0777u);
     PRINTF_TEST(8, "1234abcd", "% x", 0x1234abcdu);
     PRINTF_TEST(8, "edcb5433", "% x", -0x1234abcdu);
     PRINTF_TEST(8, "1234ABCD", "% X", 0x1234abcdu);
     PRINTF_TEST(8, "EDCB5433", "% X", -0x1234abcdu);
+#endif
     PRINTF_TEST(1, "x", "% c", 'x');
     /* Flag + hat Vorrang über <space> */
     PRINTF_TEST(12, "Hallo heimur", "%+ s", "Hallo heimur");
@@ -237,21 +283,27 @@
     PRINTF_TEST(5, "+1024", "%+ i", 1024);
     PRINTF_TEST(5, "-1024", "%+ i", -1024);
     PRINTF_TEST(4, "1024", "%+ u", 1024u);
+#if INT_MAX > 32767 /* oocc: these expect a 32-bit or wider int */
     PRINTF_TEST(10, "4294966272", "%+ u", -1024u);
+#endif
     PRINTF_TEST(3, "777", "%+ o", 0777u);
+#if INT_MAX > 32767 /* oocc: these expect a 32-bit or wider int */
     PRINTF_TEST(11, "37777777001", "%+ o", -0777u);
     PRINTF_TEST(8, "1234abcd", "%+ x", 0x1234abcdu);
     PRINTF_TEST(8, "edcb5433", "%+ x", -0x1234abcdu);
     PRINTF_TEST(8, "1234ABCD", "%+ X", 0x1234abcdu);
     PRINTF_TEST(8, "EDCB5433", "%+ X", -0x1234abcdu);
+#endif
     PRINTF_TEST(1, "x", "%+ c", 'x');
     /* Alternative Form */
     PRINTF_TEST(4, "0777", "%#o", 0777u);
+#if INT_MAX > 32767 /* oocc: these expect a 32-bit or wider int */
     PRINTF_TEST(12, "037777777001", "%#o", -0777u);
     PRINTF_TEST(10, "0x1234abcd", "%#x", 0x1234abcdu);
     PRINTF_TEST(10, "0xedcb5433", "%#x", -0x1234abcdu);
     PRINTF_TEST(10, "0X1234ABCD", "%#X", 0x1234abcdu);
     PRINTF_TEST(10, "0XEDCB5433", "%#X", -0x1234abcdu);
+#endif
     PRINTF_TEST(1, "0", "%#o", 0u);
     PRINTF_TEST(1, "0", "%#x", 0u);
     PRINTF_TEST(1, "0", "%#X", 0u);
@@ -262,13 +314,17 @@
     PRINTF_TEST(4, "1024", "%1i", 1024);
     PRINTF_TEST(5, "-1024", "%1i", -1024);
     PRINTF_TEST(4, "1024", "%1u", 1024u);
+#if INT_MAX > 32767 /* oocc: these expect a 32-bit or wider int */
     PRINTF_TEST(10, "4294966272", "%1u", -1024u);
+#endif
     PRINTF_TEST(3, "777", "%1o", 0777u);
+#if INT_MAX > 32767 /* oocc: these expect a 32-bit or wider int */
     PRINTF_TEST(11, "37777777001", "%1o", -0777u);
     PRINTF_TEST(8, "1234abcd", "%1x", 0x1234abcdu);
     PRINTF_TEST(8, "edcb5433", "%1x", -0x1234abcdu);
     PRINTF_TEST(8, "1234ABCD", "%1X", 0x1234abcdu);
     PRINTF_TEST(8, "EDCB5433", "%1X", -0x1234abcdu);
+#endif
     PRINTF_TEST(1, "x", "%1c", 'x');
     /* Feldbreite: Größer als Ausgabe */
     PRINTF_TEST(20, "               Hallo", "%20s", "Hallo");
@@ -277,13 +333,17 @@
     PRINTF_TEST(20, "                1024", "%20i", 1024);
     PRINTF_TEST(20, "               -1024", "%20i", -1024);
     PRINTF_TEST(20, "                1024", "%20u", 1024u);
+#if INT_MAX > 32767 /* oocc: these expect a 32-bit or wider int */
     PRINTF_TEST(20, "          4294966272", "%20u", -1024u);
+#endif
     PRINTF_TEST(20, "                 777", "%20o", 0777u);
+#if INT_MAX > 32767 /* oocc: these expect a 32-bit or wider int */
     PRINTF_TEST(20, "         37777777001", "%20o", -0777u);
     PRINTF_TEST(20, "            1234abcd", "%20x", 0x1234abcdu);
     PRINTF_TEST(20, "            edcb5433", "%20x", -0x1234abcdu);
     PRINTF_TEST(20, "            1234ABCD", "%20X", 0x1234abcdu);
     PRINTF_TEST(20, "            EDCB5433", "%20X", -0x1234abcdu);
+#endif
     PRINTF_TEST(20, "                   x", "%20c", 'x');
     /* Feldbreite: Linksbündig */
     PRINTF_TEST(20, "Hallo               ", "%-20s", "Hallo");
@@ -292,13 +352,17 @@
     PRINTF_TEST(20, "1024                ", "%-20i", 1024);
     PRINTF_TEST(20, "-1024               ", "%-20i", -1024);
     PRINTF_TEST(20, "1024                ", "%-20u", 1024u);
+#if INT_MAX > 32767 /* oocc: these expect a 32-bit or wider int */
     PRINTF_TEST(20, "4294966272          ", "%-20u", -1024u);
+#endif
     PRINTF_TEST(20, "777                 ", "%-20o", 0777u);
+#if INT_MAX > 32767 /* oocc: these expect a 32-bit or wider int */
     PRINTF_TEST(20, "37777777001         ", "%-20o", -0777u);
     PRINTF_TEST(20, "1234abcd            ", "%-20x", 0x1234abcdu);
     PRINTF_TEST(20, "edcb5433            ", "%-20x", -0x1234abcdu);
     PRINTF_TEST(20, "1234ABCD            ", "%-20X", 0x1234abcdu);
     PRINTF_TEST(20, "EDCB5433            ", "%-20X", -0x1234abcdu);
+#endif
     PRINTF_TEST(20, "x                   ", "%-20c", 'x');
     /* Feldbreite: Padding mit 0 */
     PRINTF_TEST(20, "00000000000000001024", "%020d", 1024);
@@ -306,26 +370,34 @@
     PRINTF_TEST(20, "00000000000000001024", "%020i", 1024);
     PRINTF_TEST(20, "-0000000000000001024", "%020i", -1024);
     PRINTF_TEST(20, "00000000000000001024", "%020u", 1024u);
+#if INT_MAX > 32767 /* oocc: these expect a 32-bit or wider int */
     PRINTF_TEST(20, "00000000004294966272", "%020u", -1024u);
+#endif
     PRINTF_TEST(20, "00000000000000000777", "%020o", 0777u);
+#if INT_MAX > 32767 /* oocc: these expect a 32-bit or wider int */
     PRINTF_TEST(20, "00000000037777777001", "%020o", -0777u);
     PRINTF_TEST(20, "0000000000001234abcd", "%020x", 0x1234abcdu);
     PRINTF_TEST(20, "000000000000edcb5433", "%020x", -0x1234abcdu);
     PRINTF_TEST(20, "0000000000001234ABCD", "%020X", 0x1234abcdu);
     PRINTF_TEST(20, "000000000000EDCB5433", "%020X", -0x1234abcdu);
+#endif
     /* Feldbreite: Padding und alternative Form */
     PRINTF_TEST(20, "                0777", "%#20o", 0777u);
+#if INT_MAX > 32767 /* oocc: these expect a 32-bit or wider int */
     PRINTF_TEST(20, "        037777777001", "%#20o", -0777u);
     PRINTF_TEST(20, "          0x1234abcd", "%#20x", 0x1234abcdu);
     PRINTF_TEST(20, "          0xedcb5433", "%#20x", -0x1234abcdu);
     PRINTF_TEST(20, "          0X1234ABCD", "%#20X", 0x1234abcdu);
     PRINTF_TEST(20, "          0XEDCB5433", "%#20X", -0x1234abcdu);
+#endif
     PRINTF_TEST(20, "00000000000000000777", "%#020o", 0777u);
+#if INT_MAX > 32767 /* oocc: these expect a 32-bit or wider int */
     PRINTF_TEST(20, "00000000037777777001", "%#020o", -0777u);
     PRINTF_TEST(20, "0x00000000001234abcd", "%#020x", 0x1234abcdu);
     PRINTF_TEST(20, "0x0000000000edcb5433", "%#020x", -0x1234abcdu);
     PRINTF_TEST(20, "0X00000000001234ABCD", "%#020X", 0x1234abcdu);
     PRINTF_TEST(20, "0X0000000000EDCB5433", "%#020X", -0x1234abcdu);
+#endif
     /* Feldbreite: - hat Vorrang vor 0 */
     PRINTF_TEST(20, "Hallo               ", "%0-20s", "Hallo");
     PRINTF_TEST(20, "1024                ", "%0-20d", 1024);
@@ -333,13 +405,17 @@
     PRINTF_TEST(20, "1024                ", "%0-20i", 1024);
     PRINTF_TEST(20, "-1024               ", "%0-20i", -1024);
     PRINTF_TEST(20, "1024                ", "%0-20u", 1024u);
+#if INT_MAX > 32767 /* oocc: these expect a 32-bit or wider int */
     PRINTF_TEST(20, "4294966272          ", "%0-20u", -1024u);
+#endif
     PRINTF_TEST(20, "777                 ", "%-020o", 0777u);
+#if INT_MAX > 32767 /* oocc: these expect a 32-bit or wider int */
     PRINTF_TEST(20, "37777777001         ", "%-020o", -0777u);
     PRINTF_TEST(20, "1234abcd            ", "%-020x", 0x1234abcdu);
     PRINTF_TEST(20, "edcb5433            ", "%-020x", -0x1234abcdu);
     PRINTF_TEST(20, "1234ABCD            ", "%-020X", 0x1234abcdu);
     PRINTF_TEST(20, "EDCB5433            ", "%-020X", -0x1234abcdu);
+#endif
     PRINTF_TEST(20, "x                   ", "%-020c", 'x');
     /* Feldbreite: Aus Parameter */
     PRINTF_TEST(20, "               Hallo", "%*s", 20, "Hallo");
@@ -348,13 +424,17 @@
     PRINTF_TEST(20, "                1024", "%*i", 20, 1024);
     PRINTF_TEST(20, "               -1024", "%*i", 20, -1024);
     PRINTF_TEST(20, "                1024", "%*u", 20, 1024u);
+#if INT_MAX > 32767 /* oocc: these expect a 32-bit or wider int */
     PRINTF_TEST(20, "          4294966272", "%*u", 20, -1024u);
+#endif
     PRINTF_TEST(20, "                 777", "%*o", 20, 0777u);
+#if INT_MAX > 32767 /* oocc: these expect a 32-bit or wider int */
     PRINTF_TEST(20, "         37777777001", "%*o", 20, -0777u);
     PRINTF_TEST(20, "            1234abcd", "%*x", 20, 0x1234abcdu);
     PRINTF_TEST(20, "            edcb5433", "%*x", 20, -0x1234abcdu);
     PRINTF_TEST(20, "            1234ABCD", "%*X", 20, 0x1234abcdu);
     PRINTF_TEST(20, "            EDCB5433", "%*X", 20, -0x1234abcdu);
+#endif
     PRINTF_TEST(20, "                   x", "%*c", 20, 'x');
     /* Präzision / Mindestanzahl von Ziffern */
     PRINTF_TEST(12, "Hallo heimur", "%.20s", "Hallo heimur");
@@ -363,13 +443,17 @@
     PRINTF_TEST(20, "00000000000000001024", "%.20i", 1024);
     PRINTF_TEST(21, "-00000000000000001024", "%.20i", -1024);
     PRINTF_TEST(20, "00000000000000001024", "%.20u", 1024u);
+#if INT_MAX > 32767 /* oocc: these expect a 32-bit or wider int */
     PRINTF_TEST(20, "00000000004294966272", "%.20u", -1024u);
+#endif
     PRINTF_TEST(20, "00000000000000000777", "%.20o", 0777u);
+#if INT_MAX > 32767 /* oocc: these expect a 32-bit or wider int */
     PRINTF_TEST(20, "00000000037777777001", "%.20o", -0777u);
     PRINTF_TEST(20, "0000000000001234abcd", "%.20x", 0x1234abcdu);
     PRINTF_TEST(20, "000000000000edcb5433", "%.20x", -0x1234abcdu);
     PRINTF_TEST(20, "0000000000001234ABCD", "%.20X", 0x1234abcdu);
     PRINTF_TEST(20, "000000000000EDCB5433", "%.20X", -0x1234abcdu);
+#endif
     /* Feldbreite und Präzision */
     PRINTF_TEST(20, "               Hallo", "%20.5s", "Hallo heimur");
     PRINTF_TEST(20, "               01024", "%20.5d", 1024);
@@ -377,26 +461,34 @@
     PRINTF_TEST(20, "               01024", "%20.5i", 1024);
     PRINTF_TEST(20, "              -01024", "%20.5i", -1024);
     PRINTF_TEST(20, "               01024", "%20.5u", 1024u);
+#if INT_MAX > 32767 /* oocc: these expect a 32-bit or wider int */
     PRINTF_TEST(20, "          4294966272", "%20.5u", -1024u);
+#endif
     PRINTF_TEST(20, "               00777", "%20.5o", 0777u);
+#if INT_MAX > 32767 /* oocc: these expect a 32-bit or wider int */
     PRINTF_TEST(20, "         37777777001", "%20.5o", -0777u);
     PRINTF_TEST(20, "            1234abcd", "%20.5x", 0x1234abcdu);
     PRINTF_TEST(20, "          00edcb5433", "%20.10x", -0x1234abcdu);
     PRINTF_TEST(20, "            1234ABCD", "%20.5X", 0x1234abcdu);
     PRINTF_TEST(20, "          00EDCB5433", "%20.10X", -0x1234abcdu);
+#endif
     /* Präzision: 0 wird ignoriert */
     PRINTF_TEST(20, "               01024", "%020.5d", 1024);
     PRINTF_TEST(20, "              -01024", "%020.5d", -1024);
     PRINTF_TEST(20, "               01024", "%020.5i", 1024);
     PRINTF_TEST(20, "              -01024", "%020.5i", -1024);
     PRINTF_TEST(20, "               01024", "%020.5u", 1024u);
+#if INT_MAX > 32767 /* oocc: these expect a 32-bit or wider int */
     PRINTF_TEST(20, "          4294966272", "%020.5u", -1024u);
+#endif
     PRINTF_TEST(20, "               00777", "%020.5o", 0777u);
+#if INT_MAX > 32767 /* oocc: these expect a 32-bit or wider int */
     PRINTF_TEST(20, "         37777777001", "%020.5o", -0777u);
     PRINTF_TEST(20, "            1234abcd", "%020.5x", 0x1234abcdu);
     PRINTF_TEST(20, "          00edcb5433", "%020.10x", -0x1234abcdu);
     PRINTF_TEST(20, "            1234ABCD", "%020.5X", 0x1234abcdu);
     PRINTF_TEST(20, "          00EDCB5433", "%020.10X", -0x1234abcdu);
+#endif
     /* Präzision 0 */
     PRINTF_TEST(0, "", "%.0s", "Hallo heimur");
     PRINTF_TEST(20, "                    ", "%20.0s", "Hallo heimur");
@@ -409,16 +501,24 @@
     PRINTF_TEST(20, "               -1024", "%20.i", -1024);
     PRINTF_TEST(20, "                    ", "%20.i", 0);
     PRINTF_TEST(20, "                1024", "%20.u", 1024u);
+#if INT_MAX > 32767 /* oocc: these expect a 32-bit or wider int */
     PRINTF_TEST(20, "          4294966272", "%20.0u", -1024u);
+#endif
     PRINTF_TEST(20, "                    ", "%20.u", 0u);
     PRINTF_TEST(20, "                 777", "%20.o", 0777u);
+#if INT_MAX > 32767 /* oocc: these expect a 32-bit or wider int */
     PRINTF_TEST(20, "         37777777001", "%20.0o", -0777u);
+#endif
     PRINTF_TEST(20, "                    ", "%20.o", 0u);
+#if INT_MAX > 32767 /* oocc: these expect a 32-bit or wider int */
     PRINTF_TEST(20, "            1234abcd", "%20.x", 0x1234abcdu);
     PRINTF_TEST(20, "            edcb5433", "%20.0x", -0x1234abcdu);
+#endif
     PRINTF_TEST(20, "                    ", "%20.x", 0u);
+#if INT_MAX > 32767 /* oocc: these expect a 32-bit or wider int */
     PRINTF_TEST(20, "            1234ABCD", "%20.X", 0x1234abcdu);
     PRINTF_TEST(20, "            EDCB5433", "%20.0X", -0x1234abcdu);
+#endif
     PRINTF_TEST(20, "                    ", "%20.X", 0u);
     /* Negative Präzision wird ignoriert */
     /* XXX glibc tut nicht, was ich erwartet habe, vorerst deaktiviert... */
@@ -433,13 +533,17 @@
     PRINTF_TEST(20, "+01024              ", "% -0+*.*i", 20, 5, 1024);
     PRINTF_TEST(20, "-01024              ", "% 0-+*.*i", 20, 5, -1024);
     PRINTF_TEST(20, "01024               ", "% 0-+*.*u", 20, 5, 1024u);
+#if INT_MAX > 32767 /* oocc: these expect a 32-bit or wider int */
     PRINTF_TEST(20, "4294966272          ", "% 0-+*.*u", 20, 5, -1024u);
+#endif
     PRINTF_TEST(20, "00777               ", "%+ -0*.*o", 20, 5, 0777u);
+#if INT_MAX > 32767 /* oocc: these expect a 32-bit or wider int */
     PRINTF_TEST(20, "37777777001         ", "%+ -0*.*o", 20, 5, -0777u);
     PRINTF_TEST(20, "1234abcd            ", "%+ -0*.*x", 20, 5, 0x1234abcdu);
     PRINTF_TEST(20, "00edcb5433          ", "%+ -0*.*x", 20, 10, -0x1234abcdu);
     PRINTF_TEST(20, "1234ABCD            ", "% -+0*.*X", 20, 5, 0x1234abcdu);
     PRINTF_TEST(20, "00EDCB5433          ", "% -+0*.*X", 20, 10, -0x1234abcdu);
+#endif
 #if __GNUC__
 #pragma GCC diagnostic pop
 #endif

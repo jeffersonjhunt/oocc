@@ -1,5 +1,6 @@
 /* oocc: cc65's string functions beyond C (include/native816/oocc/string.h), natively, in C. The case-blind
-** comparisons fold with tolower(), as cc65's do, and give the difference of the first folded bytes that differ.
+** comparisons fold to upper case, as cc65's do (libsrc/common/stricmp.s and strnicmp.s), and give the difference
+** of the first folded bytes that differ; so "_" sorts before "a", as on the 6502 (POSIX folds to lower case).
 */
 #include <ctype.h>
 #include <stdlib.h>
@@ -52,8 +53,8 @@ int strncasecmp (const char* s1, const char* s2, size_t count)
 {
     int c1, c2;
     while (count-- > 0) {
-        c1 = tolower ((unsigned char) *s1++);
-        c2 = tolower ((unsigned char) *s2++);
+        c1 = toupper ((unsigned char) *s1++);
+        c2 = toupper ((unsigned char) *s2++);
         if (c1 != c2 || c1 == '\0') {
             return c1 - c2;
         }

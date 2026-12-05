@@ -36,7 +36,10 @@ gives cc65's sequence).
   conversions were read as signed. It is `(1L<<16)` now, as `_PDCLIB_print.h` writes its flags.
 - `_PDCLIB_print.c`: `%hhd` converted through `char`, which is unsigned here; it converts through `signed char`.
 
-## A bug fixed
+## Bugs fixed
+
+- `toupper(EOF)` and `tolower(EOF)` gave 0: the C locale table's EOF entry holds its results as `unsigned char`.
+  C (7.4.2) has them give EOF; they do now. Found by `test/oocc/c/ctype.c`.
 
 - `vsnprintf()` (and so `snprintf()`) left the output unterminated when it was cut short in plain text after the
   last conversion: only `_PDCLIB_print()` put the null character at `s[n-1]`, so only a cut inside a conversion

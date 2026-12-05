@@ -5,7 +5,7 @@
 **
 ** The heap lies between the end of BSS and the end of crt0's RAM
 ** (oocc_heap_lo and oocc_heap_hi, from crt0.s), below the stack. A block is a
-** 2-byte size (the whole block's, even) and then the caller's bytes; a free
+** 2-byte size (the whole block's) and then the caller's bytes; a free
 ** block keeps a pointer to the next free one in its first 2 of them. The free
 ** list is kept in address order, and free() joins a block to its free
 ** neighbours and gives the top of the heap back.

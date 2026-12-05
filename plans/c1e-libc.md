@@ -283,3 +283,33 @@ it lists are those of answers 3, 4 and 7-9, but:
 10. `lib_common_strnlen` is left out under answer 7 with `lib_common_strlen`.
 11. (a): ASCII's classification natively; `lib_common_ctype` is left out.
 12. (a): the two files fixed and listed.
+
+## Review round 1 (2026-12-04): the owner's dispositions
+
+One fresh read-only reviewer; no critical or major findings. The owner: "as recommended".
+
+| # | Finding | Disposition |
+|---|---|---|
+| F1 | `EXIT_FAILURE` -1 (status 255, run816's crash code); cc65's is 1 | fix: 1 |
+| F2 | case-blind compares fold to lower case; cc65 folds to upper | fix: `toupper()` |
+| F3 | `wchar_t` `unsigned int`, but cc65's `L"..."` is `char` | fix: `char`, and a test |
+| F4 | `pdclib.sh` skips the printf drivers whole | fix: guard the 32-bit cases, run the drivers |
+| F5 | `%lld` makes `vsnprintf` follow a null format pointer | fix: an invalid conversion |
+| F6 | ASCII classification unchecked once `lib_common_ctype` is left out | fix: a native ctype test |
+| F7 | 8 KB stack above the heap, undocumented | document |
+| F8 | heap.c says block sizes are even | fix the comment |
+
+Done (2026-12-04), each shown to fail with what it guards broken:
+- F1, F2, F3, F5: `EXIT_FAILURE` 1; case-blind compares fold to upper case; `wchar_t` `char` (PDCLib's own
+  assertion of it now compares with `L"x"[0]`, since cc65 gives `L'x'` `int`'s type); `%lld` is a bad
+  conversion in `printf` (printed as it stands) and in `scanf` (the scan stops). `test/oocc/c/libchoices.c`
+  checks all four, the `snprintf` terminator, and `%hhd` (PDCLib's own `%hhd` cases are for a signed `char`
+  only, so nothing checked oocc's fix of it before).
+- F4: `printf_testcases.h`'s cases written for a 32-bit `int` are under `#if INT_MAX > 32767`, the 16
+  that depend only on `int`'s digit count with 16-bit expectations beside them, checked against C by hand;
+  `_PDCLIB_print`, `sprintf`, `snprintf`, `vsnprintf` and `vsprintf` run again (PDCLib's tests: 120 pass). A
+  broken `_PDCLIB_print_integer` fails all five. `printf`, `fprintf`, `vprintf` and `vfprintf` stay out: they
+  print to a file (C1(e2)), and each one's `main()` is larger than a bank unoptimised (C3).
+- F6: `test/oocc/c/ctype.c`, every class for 0 to 255 and EOF against ASCII's ranges. It found a PDCLib bug:
+  `toupper(EOF)` and `tolower(EOF)` gave 0; fixed (README-oocc.md).
+- F7: the 8 KB stack and its unguarded boundary with the heap, in `native.cfg` and `crt0.s`. F8: comment fixed.

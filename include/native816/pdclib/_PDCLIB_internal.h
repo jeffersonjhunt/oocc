@@ -688,7 +688,12 @@ _PDCLIB_static_assert( ((long long) ~ (long long) 0 < 0), "Not two's complement 
 _PDCLIB_static_assert( sizeof( sizeof( int ) ) == sizeof( _PDCLIB_size_t ), "Compiler disagrees on size_t." );
 
 /* wchar_t as the type of wide character literals */
+#ifdef __OOCC_NATIVE816__
+/* oocc: cc65 gives L'x' int's type, as it does 'x', but makes L"x" an array of char: wchar_t follows the array */
+_PDCLIB_static_assert( sizeof( _PDCLIB_wchar_t ) == sizeof( L"x"[0] ), "Compiler disagrees on wchar_t." );
+#else
 _PDCLIB_static_assert( sizeof( _PDCLIB_wchar_t ) == sizeof( L'x' ), "Compiler disagrees on wchar_t." );
+#endif
 #ifdef __cplusplus
 _PDCLIB_static_assert( sizeof( _PDCLIB_wchar_t ) == sizeof( wchar_t ), "Compiler disagrees on wchar_t (C++)." );
 #endif

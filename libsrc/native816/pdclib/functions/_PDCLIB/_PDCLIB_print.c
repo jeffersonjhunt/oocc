@@ -158,9 +158,14 @@ const char * _PDCLIB_print( const char * spec, struct _PDCLIB_status_t * status 
         case 'l':
             if ( *spec == 'l' )
             {
+#ifdef _PDCLIB_NO_LLONG
+                /* oocc: no long long: a bad conversion, printed as it stands */
+                return orig_spec;
+#else
                 /* ll -> long long */
                 status->flags |= E_llong;
                 ++spec;
+#endif
             }
             else
             {

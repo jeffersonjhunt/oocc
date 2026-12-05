@@ -42,7 +42,7 @@
 #define _PDCLIB_concat( x, y ) _PDCLIB_cc( x, y )
 
 #define _PDCLIB_SUCCESS 0
-#define _PDCLIB_FAILURE -1
+#define _PDCLIB_FAILURE 1    /* oocc: cc65's EXIT_FAILURE; -1 would be status 255, run816's own failure */
 
 #define _PDCLIB_memswp( i, j, size ) \
     char tmp; \
@@ -179,9 +179,9 @@ struct _PDCLIB_ldiv_t
 #define _PDCLIB_size_t   unsigned int
 #define _PDCLIB_SIZE_MAX 65535u
 
-/* cc65's wchar_t is char; PDCLib's wide functions aren't built */
-#define _PDCLIB_wchar_t   unsigned int
-#define _PDCLIB_WCHAR_MAX 65535u
+/* cc65's wchar_t is char (L"..." is a char array and L'x' a char); PDCLib's wide functions aren't built */
+#define _PDCLIB_wchar_t   char
+#define _PDCLIB_WCHAR_MAX 255
 #define _PDCLIB_WCHAR_MIN 0
 
 #define _PDCLIB_wint_t   long

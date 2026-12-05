@@ -26,13 +26,13 @@ _PDCLIB_load_lc_numeric _PDCLIB_load_lc_time _PDCLIB_load_lines perror puts remo
 tmpfile_s ungetc vfscanf vscanf"
 # - PDCLib's marker that the function is tested by another driver (TESTCASE( NO_TESTDRIVER ) always fails):
 ELSEWHERE="abort_handler_s ignore_handler_s _PDCLIB_init_file_t strerrorlen_s"
-# - their cases are written for a 32-bit or wider int (printf_testcases.h: 0x1234abcd passed as an int, %p
-#   expected 32 bits wide, and the 16-bit expectations ignoring the precision), so they fail where int is 16
-#   bits though printf gives C's answer; the vfprintf family's drivers also need files:
-INT32="_PDCLIB_print fprintf printf snprintf sprintf vfprintf vprintf vsnprintf vsprintf"
+# - they print to a file, and each one's main(), all of printf_testcases.h in one function, is larger than a
+#   bank unoptimised (C3); printf_testcases.h's cases written for a 32-bit int are left out where int is 16
+#   bits, and the string drivers (sprintf and its kin) run them:
+STREAMS="fprintf printf vfprintf vprintf"
 # - they need a 64-bit intmax_t:
 INTMAX64="strtoimax strtoumax"
-SKIP=" $(echo $FILES $ELSEWHERE $INT32 $INTMAX64) "
+SKIP=" $(echo $FILES $ELSEWHERE $STREAMS $INTMAX64) "
 
 # run SRC [NAME]: 0 if SRC's driver built and exited 0; the reason otherwise
 run() {
