@@ -48,7 +48,7 @@ Every program in `test/val` (318) and `test/ref` (61) was compiled natively with
 |---|---|---|
 | 1. Variadic calls and functions | every argument stacked (spec section 3: a variadic call passes nothing in A); `stdarg.h` natively (`va_start`, `va_arg`, `va_end` over the stacked slots); variadic function definitions | `test/oocc/c` tests: `int`, `long`, pointer and `char` arguments through `va_arg`, nested `va_list`s, a variadic call through a pointer |
 | 2. Calls without a prototype | arguments promoted (`char` to `int`) and passed as a prototyped call would pass them; then the remaining compiler gaps that parts 1 and 2 uncover | `cq*` and the others named above |
-| 3. The C library | `libsrc/native816/` (question 2): C compiled by oocc, assembly where C can't do it (`setjmp`/`longjmp`, crt0, the helpers in `rt816.s`); `printf` and family, `string`, `ctype`, `stdlib` (`malloc` on a heap between BSS and the stack), `assert`, `errno`, `exit`/`atexit`, `conio`'s `clrscr`/`cgetc` as stubs | library tests in `test/oocc/c`; `test/val` |
+| 3. The C library | `libsrc/native816/` (question 2), its C from question 5: compiled by oocc, assembly where C can't do it (`setjmp`/`longjmp`, crt0, the helpers in `rt816.s`); `printf` and family, `string`, `ctype`, `stdlib` (`malloc` on a heap between BSS and the stack), `assert`, `errno`, `exit`/`atexit`, `conio`'s `clrscr`/`cgetc` as stubs | library tests in `test/oocc/c`; `test/val` |
 | 4. run816's host I/O | question 4: files (open, close, read, write, seek, remove), stderr and stdin, and the time | run816's self-test; `test/ref` |
 | 5. `stdio` on files | `FILE`, `fopen` … `fclose`, buffering, `fgets`, `ungetc`, `fseek`/`rewind` over part 4 | `test/ref`'s file programs |
 | 6. The suites | `test/oocc/val.sh` runs every `test/val` program but those left out; a new `test/oocc/ref.sh` compares `test/ref`'s output with the host gcc's (as `test/ref/Makefile` does); both in `ci/check.sh`. Each program runs once: natively `-O` is ignored, so upstream's nine-option matrix would run the same code nine times | the lists; a must-fail case for each script |
@@ -105,5 +105,21 @@ Parts 1-3 and 6's `test/val` half form the first branch, and parts 4-5 and `test
 
    **Recommended: (a)** for C1(e2), with the mailbox in bank 15 so it stays out of C's memory. If spinning proves
    slow, (b) can replace it later behind the same library calls.
+
+5. **Where the library's C comes from** (asked by the owner, 2026-12-04: can an existing library be used rather
+   than writing one?). Any borrowed code has to compile with cc65's front end, which has C89, some C99, no `long
+   long` and no floating-point arithmetic. It also has to carry a licence that suits a library linked into every
+   OODOS program.
+   - (a) Port **PDCLib** (public domain, CC0). It is built to be ported: one small platform layer holds the I/O,
+     which is where run816's host calls (and later OODOS) go. Its `long long` and floating-point parts are switched
+     off. cc65's own C sources in `libsrc/common` (zlib) are used where they fit.
+   - (b) A small embedded `printf` (mpaland/printf or eyalroz/printf, MIT) with our own C for the rest.
+   - (c) Write it all ourselves.
+
+   Ruled out: glibc and musl (they assume 32-bit `int` and Linux); newlib and picolibc (mixed licences, and they
+   lean on GCC extensions); SDCC's, ELKS's and Fuzix's libraries (GPL or LGPL); avr-libc (AVR assembly).
+   **Recommended: (a).** It means less code to write, and a real third-party library tests the compiler harder
+   than our own would. If PDCLib's `printf` proves hard to trim, (b)'s `printf` replaces it. Floating point is
+   switched off, not removed, for stage CF (BRIEF.md).
 
 The answers are recorded verbatim below before code.
