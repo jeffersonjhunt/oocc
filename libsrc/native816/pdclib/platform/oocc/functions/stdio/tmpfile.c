@@ -5,7 +5,9 @@
 
    oocc: the native 65816 platform (libsrc/native816), written for oocc after
    PDCLib's example platform; it calls oocc's system layer (libsrc/native816/sys).
-   No temporary files yet (C1(e2) brings files): tmpfile() fails.
+   A temporary file is a host file through run816 (plans/c1e2-hostio.md), named
+   "tmpNNNNN.ooc" in run816's working directory: the first such name not taken,
+   opened "wb+" and removed when it is closed (fclose()'s _PDCLIB_DELONCLOSE).
 */
 
 #include <errno.h>
@@ -13,9 +15,36 @@
 
 #ifndef REGTEST
 
+#include "pdclib/_PDCLIB_glue.h"
+
 FILE * tmpfile( void )
 {
-    errno = ENOSYS;
+    static unsigned serial;
+    char name[ L_tmpnam ];
+    FILE * rc;
+    unsigned tries;
+
+    for ( tries = 0; tries < TMP_MAX; ++tries )
+    {
+        sprintf( name, "tmp%05u.ooc", ++serial );
+
+        /* Taken already? */
+        if ( ( rc = fopen( name, "rb" ) ) != NULL )
+        {
+            fclose( rc );
+            continue;
+        }
+
+        if ( ( rc = fopen( name, "wb+" ) ) == NULL )
+        {
+            return NULL;
+        }
+
+        rc->status |= _PDCLIB_DELONCLOSE;
+        return rc;
+    }
+
+    errno = EEXIST;
     return NULL;
 }
 

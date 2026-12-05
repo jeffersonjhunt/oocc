@@ -1,7 +1,8 @@
 #!/bin/sh
 # oocc C1(e1): test/val natively. Every program in test/val is compiled with cc65 --native816, linked with
 # lib/native816.lib, and run in run816, and must exit 0, as it does on the 6502; but for those listed below, each
-# for its reason (plans/c1e-libc.md: answer 3 allows three reasons; the owner ruled on the others). The list must
+# for its reason (plans/c1e-libc.md: answer 3 allows three reasons; the owner ruled on the others). Each runs in a
+# folder of its own, stdin from /dev/null (C1(e2): files lead to the host's, plans/c1e2-hostio.md). The list must
 # be exact: a listed program not in test/val fails the run. Every program to run must report; an empty run
 # fails; and the last check shows a nonzero exit is caught. The programs run in parallel.
 #
@@ -15,8 +16,11 @@ run() {
     "$BIN/ca65" -o "$W/$n.o" "$W/$n.s" >>"$W/$n.log" 2>&1 &&
     "$BIN/ld65" -C "$R/lib/native816.cfg" -o "$W/$n.bin" "$W/$n.o" "$R/lib/native816.lib" >>"$W/$n.log" 2>&1 ||
         { echo "$n: didn't build: $(grep -i -m1 'error' "$W/$n.log")"; return 1; }
+    # In a folder of its own (a program's files go there), stdin from /dev/null
+    rm -rf "$W/run.$n"
+    mkdir "$W/run.$n"
     set +e
-    "$RUN816" -x 400000000 "$W/$n.bin" >"$W/$n.out" 2>&1
+    (cd "$W/run.$n" && "$RUN816" -x 400000000 "../$n.bin" </dev/null >"../$n.out" 2>&1)
     rc=$?
     set -e
     [ "$rc" -eq 0 ] || { echo "$n: exit $rc, expected 0: $(tail -c 160 "$W/$n.out" | tr '\n' '|')"; return 1; }
@@ -55,8 +59,6 @@ GOTO_WRAP="bug1209-ind-goto-rev bug1211-ice-move-refs-1 computedgoto trampoline 
 trampoline-varargs"
 # - answer 3 (iii): conversions between function and data pointers:
 FNPTR="nullptr"
-# - files, which come with C1(e2) (answer 4):
-FILES="remove"
 # - answer 7: the test is wrong (UPSTREAM-BUGS.md): lib_common_strrchr expects cc65's strrchr(s, 0) to give
 #   NULL, against C; lib_common_strlen and lib_common_strnlen read a byte they never wrote, $FF in sim65:
 WRONG="lib_common_strrchr lib_common_strlen lib_common_strnlen"
@@ -66,7 +68,7 @@ ZP="bss-name bug2207 bug2608"
 BIG="compare-rev12 compare-rev31 compare-rev32"
 # - answer 10: cc65's classification of DEL and of 128 to 255, its targets' character sets', not C's:
 CTYPE="lib_common_ctype"
-SKIP=" $(echo $ASM6502 $GOTO_WRAP $FNPTR $FILES $WRONG $ZP $BIG $CTYPE) "
+SKIP=" $(echo $ASM6502 $GOTO_WRAP $FNPTR $WRONG $ZP $BIG $CTYPE) "
 
 fail=0
 skipped=0

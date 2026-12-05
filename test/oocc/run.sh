@@ -1,6 +1,8 @@
 #!/bin/sh
 # oocc's native 65816 tests: each test/oocc/c/*.c is compiled with cc65 --native816, assembled, linked with
-# the native library (lib/native816.lib: crt0, the runtime and the C library), and run in run816; its exit code must be the one its "expect: N" comment gives.
+# the native library (lib/native816.lib: crt0, the runtime and the C library), and run in run816, in a work folder
+# of its own (files it writes go there) with the words of its "args: ..." comment, if it has one, after the image
+# and stdin from /dev/null; its exit code must be the one its "expect: N" comment gives.
 # run816 turns a crash into 255 and a hang into 254; a function that leaves the stack unbalanced does one or the
 # other, since its RTL returns somewhere else.
 # test/oocc/abi/calls.s, the convention's call sequences by hand, must exit 42 too.
@@ -20,17 +22,19 @@ INC="-I $H/../../include/native816"
 [ -f "$L/native816.lib" ] && [ -f "$L/native816.cfg" ] ||
     { echo "no lib/native816.lib: build it with make -C libsrc native816" >&2; exit 2; }
 
-# one FILE EXPECT: 0 if FILE built and exited EXPECT
+# one FILE EXPECT [ARG...]: 0 if FILE built and, given the ARGs, exited EXPECT
 one() {
     n=$(basename "$1" .c)
     "$BIN/cc65" --native816 $INC -W -unused-param -o "$W/$n.s" "$1" &&
     "$BIN/ca65" -o "$W/$n.o" "$W/$n.s" &&
     "$BIN/ld65" -C "$L/native816.cfg" -o "$W/$n.bin" "$W/$n.o" "$L/native816.lib" || return 1
+    e=$2
+    shift 2
     set +e
-    "$RUN816" -x 10000000 "$W/$n.bin" >"$W/$n.out" 2>&1
+    (cd "$W" && "$RUN816" -x 10000000 "$n.bin" "$@" <"/dev/null" >"$n.out" 2>&1)
     rc=$?
     set -e
-    [ "$rc" -eq "$2" ] || { echo "$n: exit $rc, expected $2 $(cat "$W/$n.out")"; return 1; }
+    [ "$rc" -eq "$e" ] || { echo "$n: exit $rc, expected $e $(cat "$W/$n.out")"; return 1; }
 }
 
 pass=0
@@ -47,7 +51,8 @@ for t in "$H"/c/*.c; do
     if [ -z "$expect" ]; then
         echo "$(basename "$t"): no 'expect: N' comment"
         fail=$((fail + 1))
-    elif one "$t" "$expect"; then
+    # shellcheck disable=SC2046 # the args are words, split on purpose
+    elif one "$t" "$expect" $(sed -n 's/.*args: \(.*\) \*\/.*/\1/p' "$t" | head -1); then
         pass=$((pass + 1))
     else
         fail=$((fail + 1))

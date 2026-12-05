@@ -7,19 +7,30 @@
 /*****************************************************************************/
 
 /*
-** oocc: the native 65816 library. No clock yet: run816's host time comes with
-** C1(e2) (plans/c1e-libc.md, question 4).
+** oocc: the native 65816 library. The host's time, through run816's mailbox
+** (sys/sys.c, plans/c1e2-hostio.md), to the second; CLOCK_REALTIME is the only
+** clock, as in cc65.
 */
 
 #include <errno.h>
 #include <time.h>
+#include "oocc_sys.h"
 
 
 
 int __fastcall__ clock_gettime (clockid_t clock_id, struct timespec* tp)
 {
-    (void) clock_id;
-    (void) tp;
-    errno = ENOSYS;
-    return -1;
+    long t;
+
+    if (clock_id != CLOCK_REALTIME) {
+        errno = EINVAL;
+        return -1;
+    }
+    t = _oocc_time ();
+    if (t == -1) {
+        return -1;
+    }
+    tp->tv_sec = (time_t) t;
+    tp->tv_nsec = 0;
+    return 0;
 }

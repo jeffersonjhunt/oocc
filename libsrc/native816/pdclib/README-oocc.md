@@ -35,6 +35,9 @@ gives cc65's sequence).
 - `_PDCLIB_scan.c`: `E_unsigned` was `1<<16`, which is 0 where `int` is 16 bits, so `scanf`'s unsigned
   conversions were read as signed. It is `(1L<<16)` now, as `_PDCLIB_print.h` writes its flags.
 - `_PDCLIB_print.c`: `%hhd` converted through `char`, which is unsigned here; it converts through `signed char`.
+- `ftell.c`: the buffered bytes were counted as `(int)bufend - (int)bufidx + ungetidx`, which is unsigned
+  (`ungetidx` is a `size_t`), so a stream with unwritten bytes gave a position 65536 too small where `size_t` is
+  16 bits and the offset 32: the sum wraps back only where they are the same width. It is counted in `long`.
 
 ## Bugs fixed
 

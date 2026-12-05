@@ -44,7 +44,9 @@ long int ftell( struct _PDCLIB_file_t * stream )
         return -1;
     }
 
-    rc = ( stream->pos.offset - ( ( ( int )stream->bufend - ( int )stream->bufidx ) + stream->ungetidx ) );
+    /* oocc: in long: ( int ) -3 plus the unsigned ungetidx is 65533 where size_t is 16 bits, and that wraps
+       back only where size_t is as wide as the offset */
+    rc = ( long int )stream->pos.offset - ( ( ( long int )stream->bufend - ( long int )stream->bufidx ) + ( long int )stream->ungetidx );
     _PDCLIB_UNLOCK( stream->mtx );
     return rc;
 }

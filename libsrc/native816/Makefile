@@ -5,7 +5,7 @@
 # What it holds:
 #   pdclib/                 PDCLib (public domain, CC0), altered for oocc: see pdclib/README-oocc.md
 #   pdclib/platform/oocc/   PDCLib's platform glue, over the system layer
-#   sys/                    the system layer: the one place the library meets the machine (run816 for now)
+#   sys/                    the system layer: the one place the library meets the machine (run816's mailbox)
 #   stdlib/heap.c           malloc() and its family
 #   cc65/                   cc65's library beyond C: strdup(), rand()'s sequence, htons() ... (answer 6)
 #   time/                   cc65's time functions in C (zlib, altered versions, marked)
@@ -69,14 +69,14 @@ C_SRCS :=                                                                       
     $(wildcard time/*.c)                                                                                      \
     $(wildcard conio/*.c)
 
-S_SRCS := crt0.s rt816.s setjmp.s
+S_SRCS := crt0.s rt816.s setjmp.s sys/host.s
 
 # One object per source, named by its file (ar65 keeps modules by name, so no two sources share one)
 C_OBJS := $(addprefix $(WRK)/,$(notdir $(C_SRCS:.c=.o)))
 S_OBJS := $(addprefix $(WRK)/,$(notdir $(S_SRCS:.s=.o)))
 
 vpath %.c $(sort $(dir $(C_SRCS)))
-vpath %.s .
+vpath %.s . sys
 
 .PHONY: all clean pdclib-srcs
 .SUFFIXES:

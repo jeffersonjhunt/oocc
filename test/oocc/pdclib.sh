@@ -1,7 +1,8 @@
 #!/bin/sh
 # oocc C1(e1): PDCLib's own tests, natively. Each PDCLib source the native library builds
 # (libsrc/native816/Makefile) carries a test driver, a main() built with -DTEST; each is compiled with cc65
-# --native816, linked with lib/native816.lib, and run in run816, and must exit 0. The drivers listed below are
+# --native816, linked with lib/native816.lib, and run in run816 (C1(e2): in a folder of its own holding the
+# test_support/ its files go in, stdin from /dev/null), and must exit 0. The drivers listed below are
 # not run, each for its reason, and the list must be exact: a listed driver that isn't built fails the run. An
 # empty run fails, and strlen's driver must fail against a strlen() that counts one too many.
 #
@@ -19,20 +20,14 @@ P=$R/libsrc/native816
 W=$(mktemp -d "${TMPDIR:-/tmp}/oocc-pdclib.XXXXXX")
 
 # Not run, by driver name:
-# - they need files, which come with C1(e2) (run816's host I/O):
-FILES="clearerr fclose fgetpos fgets fopen fopen_s fputs fread freopen freopen_s fscanf fseek ftell
-_PDCLIB_load_lc_collate _PDCLIB_load_lc_ctype _PDCLIB_load_lc_messages _PDCLIB_load_lc_monetary
-_PDCLIB_load_lc_numeric _PDCLIB_load_lc_time _PDCLIB_load_lines perror puts remove rename scanf setbuf setvbuf
-tmpfile_s ungetc vfscanf vscanf"
 # - PDCLib's marker that the function is tested by another driver (TESTCASE( NO_TESTDRIVER ) always fails):
-ELSEWHERE="abort_handler_s ignore_handler_s _PDCLIB_init_file_t strerrorlen_s"
-# - they print to a file, and each one's main(), all of printf_testcases.h in one function, is larger than a
-#   bank unoptimised (C3); printf_testcases.h's cases written for a 32-bit int are left out where int is 16
-#   bits, and the string drivers (sprintf and its kin) run them:
+ELSEWHERE="abort_handler_s ignore_handler_s _PDCLIB_init_file_t strerrorlen_s _PDCLIB_load_lc_collate"
+# - each one's main(), all of printf_testcases.h in one function, is larger than a bank unoptimised, so it
+#   doesn't link (C3: run them again there); the string drivers (sprintf and its kin) run the same cases:
 STREAMS="fprintf printf vfprintf vprintf"
 # - they need a 64-bit intmax_t:
 INTMAX64="strtoimax strtoumax"
-SKIP=" $(echo $FILES $ELSEWHERE $STREAMS $INTMAX64) "
+SKIP=" $(echo $ELSEWHERE $STREAMS $INTMAX64) "
 
 # run SRC [NAME]: 0 if SRC's driver built and exited 0; the reason otherwise
 run() {
@@ -42,8 +37,11 @@ run() {
     "$BIN/ca65" -o "$W/$n.o" "$W/$n.s" >>"$W/$n.log" 2>&1 &&
     "$BIN/ld65" -C "$L/native816.cfg" -o "$W/$n.bin" "$W/$n.o" "$L/native816.lib" >>"$W/$n.log" 2>&1 ||
         { echo "$n: didn't build: $(grep -i -m1 'error' "$W/$n.log")"; return 1; }
+    # In a folder of its own: the drivers write their files under test_support/, and stdin is /dev/null
+    rm -rf "$W/run.$n"
+    mkdir -p "$W/run.$n/test_support"
     set +e
-    "$RUN816" -x 400000000 "$W/$n.bin" >"$W/$n.out" 2>&1
+    (cd "$W/run.$n" && "$RUN816" -x 400000000 "../$n.bin" </dev/null >"../$n.out" 2>&1)
     rc=$?
     set -e
     [ "$rc" -eq 0 ] || { echo "$n: exit $rc: $(head -3 "$W/$n.out")"; return 1; }
