@@ -73,7 +73,7 @@ S_OBJS := $(addprefix $(WRK)/,$(notdir $(S_SRCS:.s=.o)))
 vpath %.c $(sort $(dir $(C_SRCS)))
 vpath %.s .
 
-.PHONY: all clean
+.PHONY: all clean pdclib-srcs
 .SUFFIXES:
 
 all: $(LIB) $(CFG)
@@ -101,3 +101,7 @@ $(WRK) $(TOP)/lib:
 
 clean:
 	$(RM) -r $(WRK) $(LIB) $(CFG)
+
+# The PDCLib sources built, one a line, for test/oocc/pdclib.sh
+pdclib-srcs:
+	@for f in $(filter pdclib/%,$(C_SRCS)); do echo $$f; done
