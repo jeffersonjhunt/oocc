@@ -10,9 +10,6 @@
         .export _s1_putc, _s1_mark, _s1_asm_sum, _oo2_farcopy
         .import _s1_callback, __oo2_putc, __oo2_mark
 
-r0      = $00                   ; C's scratch pseudo-registers, through D
-r1      = $04
-
         .code
 
 ; void s1_putc(int c): c in A, to COM1 and the screen by the ROM's BIOS_PUTC (the library's _oo2_putc)
@@ -37,35 +34,32 @@ _s1_asm_sum:
         inx
 :       rtl
 
-; void oo2_farcopy(uint32_t dst, uint32_t src, unsigned n): n bytes from the 24-bit address src to dst, by words
-; and a last byte, through r0 (dst) and r1 (src) with [dp],y. Neither may cross a bank.
-; dst in A and X, src at 4,s, n at 8,s.
+; void oo2_farcopy(uint32_t dst, uint32_t src, unsigned n): n bytes from the 24-bit address src to dst by a block
+; move (C3(a), plans/c3-optimiser.md answer 4), 7 cycles a byte. MVN takes its banks as operands, so they are
+; written into mvstub, in bank 0 data, for each call, and the stub is called; MVN leaves DBR at dst's bank, so
+; DBR is kept around it. Neither address may cross a bank (MVN wraps within one).
+; dst in A and X (its bank in X's low byte), src at 4,s and 6,s, n at 8,s.
 _oo2_farcopy:
-        sta     r0
-        stx     r0+2
-        lda     4,s
-        sta     r1
-        lda     6,s
-        sta     r1+2
-        lda     8,s
-        tax                     ; n
-        ldy     #0
-        cpx     #2
-        bcc     last
-words:  lda     [r1],y
-        sta     [r0],y
-        iny
-        iny
-        dex
-        dex
-        cpx     #2
-        bcs     words
-last:   cpx     #0
-        beq     done
+        tay                     ; Y = dst's address in its bank
+        txa
         sep     #$20
         .a8
-        lda     [r1],y
-        sta     [r0],y
+        sta     mvstub+1        ; MVN's first operand byte: the destination's bank
+        lda     6,s
+        sta     mvstub+2        ; its second: the source's
         rep     #$20
         .a16
+        lda     4,s
+        tax                     ; X = src's address in its bank
+        lda     8,s
+        beq     done            ; no bytes (MVN's count of 0 means one)
+        dec     a
+        phb
+        jsl     f:mvstub
+        plb
 done:   rtl
+
+        .data
+
+; MVN dst,src, then RTL: the operands are written by oo2_farcopy (MVN's machine order: destination, then source)
+mvstub: .byte   $54, $00, $00, $6B
