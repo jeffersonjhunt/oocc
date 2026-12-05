@@ -1138,25 +1138,23 @@ void n816_putstatic (unsigned Flags, uintptr_t Label, long Offs)
 
 
 void n816_getind (unsigned Flags, unsigned Offs)
-/* Load the object at the address in the primary, plus Offs */
+/* Load the object at the address in the primary, plus Offs: indexed by Y
+** from Offs (C3(b)), as the data is in bank 0 with DBR 0 (it was stored to
+** r0 and read by (r0),y, twice the cycles)
+*/
 {
-    AddCodeLine ("sta r0");
+    AddCodeLine ("tay");
     switch (Flags & CF_TYPEMASK) {
         case CF_CHAR:
-            AddCodeLine ("ldy #$%04X", Offs);
-            AddCodeLine ("lda (r0),y");
+            AddCodeLine ("lda a:$%04X,y", Offs);
             ExtendChar (Flags);
             break;
         case CF_INT:
-            AddCodeLine ("ldy #$%04X", Offs);
-            AddCodeLine ("lda (r0),y");
+            AddCodeLine ("lda a:$%04X,y", Offs);
             break;
         case CF_LONG:
-            AddCodeLine ("ldy #$%04X", Offs + 2);
-            AddCodeLine ("lda (r0),y");
-            AddCodeLine ("tax");
-            AddCodeLine ("ldy #$%04X", Offs);
-            AddCodeLine ("lda (r0),y");
+            AddCodeLine ("ldx a:$%04X,y", (Offs + 2) & 0xFFFF);
+            AddCodeLine ("lda a:$%04X,y", Offs);
             if (Flags & CF_TEST) {
                 AddCodeLine ("stx r1");
                 AddCodeLine ("ora r1");
