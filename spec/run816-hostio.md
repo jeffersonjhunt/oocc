@@ -51,6 +51,8 @@ Any other `op` fails with `EINVAL`.
   they keep their order with bytes written to the ACIA. A program may close 0-2; run816's own streams stay open.
   Reading 1 or 2, or writing 0, fails with `EBADF`; so does any handle not open. At most 13 files are open at
   once (`EMFILE` after).
+- **Exclusive creation** isn't offered: `tmpfile()` checks that a name is free, then creates it, so two programs
+  in one folder at once could choose the same name. The test scripts run each program in a folder of its own.
 - **Names** are host paths, relative to run816's working directory, as sim65's are; at most 1,023 bytes
   (`ENAMETOOLONG`). Files are opened in binary: no byte is changed.
 - **Modes**, by the first of these flags set: `_PDCLIB_FREAD`, read only, the file must exist; `_PDCLIB_FAPPEND`,
@@ -59,7 +61,9 @@ Any other `op` fails with `EINVAL`.
 - **Seek** fails with `ESPIPE` on 0-2, and with `EOVERFLOW` past 2^31 - 1.
 - **args** writes argv at `buf`: `argc` 16-bit pointers (bank 0, as all C data is), a null pointer, then the
   strings, NUL-ended. `argv[0]` is the image's name as run816 was given it; the rest are the words after it.
-  `ERANGE` if they don't fit in `n` bytes or would cross out of `buf`'s bank.
+  If they don't fit in `n` bytes, or would cross out of `buf`'s bank, run816 stops with a message on stderr and
+  exit 255: a program must not run with fewer arguments than it was given. (The native library's buffer is 256
+  bytes, `libsrc/native816/sys/sys.c`.)
 - **Addresses** `buf` and `buf2` are 24-bit, so a request can name any bank; the native library's data is in bank
   0 (spec/abi-65816.md section 2), so its requests give bank 0.
 

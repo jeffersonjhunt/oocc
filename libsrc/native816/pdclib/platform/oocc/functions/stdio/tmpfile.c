@@ -28,10 +28,17 @@ FILE * tmpfile( void )
     {
         sprintf( name, "tmp%05u.ooc", ++serial );
 
-        /* Taken already? */
+        /* Taken already? A name that can't be opened for any reason but
+           its absence is taken. Not atomic: two run816s in one folder could
+           both choose a name (spec/run816-hostio.md). */
+        errno = 0;
         if ( ( rc = fopen( name, "rb" ) ) != NULL )
         {
             fclose( rc );
+            continue;
+        }
+        if ( errno != ENOENT )
+        {
             continue;
         }
 

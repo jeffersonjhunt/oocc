@@ -32,7 +32,8 @@ one() {
     e=$2
     shift 2
     set +e
-    (cd "$W" && "$RUN816" -x 10000000 "$n.bin" "$@" <"/dev/null" >"$n.out" 2>&1)
+    mkdir -p "$W/run.$n"
+    (cd "$W/run.$n" && "$RUN816" -x 10000000 "../$n.bin" "$@" <"/dev/null" >"../$n.out" 2>&1)
     rc=$?
     set -e
     [ "$rc" -eq "$e" ] || { echo "$n: exit $rc, expected $e $(cat "$W/$n.out")"; return 1; }
@@ -52,8 +53,10 @@ for t in "$H"/c/*.c; do
     if [ -z "$expect" ]; then
         echo "$(basename "$t"): no 'expect: N' comment"
         fail=$((fail + 1))
-    # shellcheck disable=SC2046 # the args are words, split on purpose
-    elif one "$t" "$expect" $(sed -n 's/.*args: \(.*\) \*\/.*/\1/p' "$t" | head -1); then
+    # the args, split into words but not matched as file names
+    # shellcheck disable=SC2086 # split on purpose
+    elif args=$(sed -n 's/.*args: \(.*\) \*\/.*/\1/p' "$t" | head -1) && set -f && set -- $args && set +f &&
+        one "$t" "$expect" "$@"; then
         pass=$((pass + 1))
     else
         fail=$((fail + 1))

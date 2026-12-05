@@ -22,7 +22,8 @@ run() {
     # shellcheck disable=SC2086 # GCCFLAGS are words
     "$HOSTCC" $GCCFLAGS -o "$d/host.exe" "$1" >"$d/gcc.log" 2>&1 ||
         { echo "$n: gcc didn't build it: $(grep -m1 'error' "$d/gcc.log")"; return 1; }
-    (cd "$d/host" && "../host.exe" </dev/null >"../ref.txt" 2>/dev/null) || true
+    (cd "$d/host" && "../host.exe" </dev/null >"../ref.txt" 2>/dev/null) ||
+        { echo "$n: gcc's reference exited $?, so its output can't be trusted"; return 1; }
     "$BIN/cc65" --native816 -I "$R/include/native816" -o "$d/$n.s" "$1" >"$d/cc.log" 2>&1 &&
     "$BIN/ca65" -o "$d/$n.o" "$d/$n.s" >>"$d/cc.log" 2>&1 &&
     "$BIN/ld65" -C "$R/lib/native816.cfg" -o "$d/$n.bin" "$d/$n.o" "$R/lib/native816.lib" >>"$d/cc.log" 2>&1 ||

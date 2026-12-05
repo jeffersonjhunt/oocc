@@ -15,7 +15,9 @@
 int fgetpos( struct _PDCLIB_file_t * _PDCLIB_restrict stream, struct _PDCLIB_fpos_t * _PDCLIB_restrict pos )
 {
     _PDCLIB_LOCK( stream->mtx );
-    pos->offset = ( stream->pos.offset - ( ( ( int )stream->bufend - ( int )stream->bufidx ) + stream->ungetidx ) );
+    /* oocc: in long, as ftell(): int plus the unsigned size_t ungetidx is
+       unsigned where both are 16 bits, 65533 for -3 */
+    pos->offset = ( stream->pos.offset - ( ( ( long int )stream->bufend - ( long int )stream->bufidx ) + ( long int )stream->ungetidx ) );
     pos->status = stream->pos.status;
     /* TODO: Add mbstate. */
     _PDCLIB_UNLOCK( stream->mtx );

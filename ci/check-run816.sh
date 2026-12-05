@@ -69,5 +69,12 @@ set +e
 (cd "$W" && printf xy | "$RUN816" hostio.bin >/dev/null 2>&1); rc=$?
 set -e
 [ "$rc" -eq 9 ] || fail "the host I/O self-test without its argument exited $rc, not 9: its checks can't fail"
+# Arguments that don't fit the program's room (hostio.s offers 64 bytes) stop run816: exit 255, with a message
+long=$(printf '%080d' 0)
+set +e
+(cd "$W" && printf xy | "$RUN816" hostio.bin "$long" >/dev/null 2>"$W/long.err"); rc=$?
+set -e
+[ "$rc" -eq 255 ] && grep -q "arguments need" "$W/long.err" ||
+    fail "arguments too long for the program: exit $rc, not 255 with a message"
 echo "run816 self-test passed; the -D WRONG build was rejected; trap 255, timeout 254; host I/O, and its check fails"
 rm -rf "$W"

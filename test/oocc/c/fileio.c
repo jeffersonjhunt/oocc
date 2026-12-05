@@ -1,5 +1,6 @@
 /* oocc C1(e2): stdio on the host's files through run816's mailbox (libsrc/native816/sys, spec/run816-hostio.md):
-** a file written, appended to, read back, positioned with fseek/ftell and updated in place ("r+"), renamed and
+** a file written, appended to, read back, positioned with fseek/ftell, fgetpos/fsetpos and SEEK_CUR (with bytes
+** unwritten), updated in place ("r+"), renamed and
 ** removed; the errors run816 answers with (ENOENT, EBADF); a temporary file; stdin at its end (run.sh gives
 ** /dev/null); stderr written apart from stdout; and the host's time. run.sh runs it in a work folder. expect: 42 */
 #include <errno.h>
@@ -40,6 +41,18 @@ int main (void)
     if (fseek (f, 2, SEEK_SET) != 0 || fputs ("xx", f) == EOF) return 12;
     if (fseek (f, 0, SEEK_SET) != 0 || fread (b, 1, 6, f) != 6 || memcmp (b, "00xx02", 6) != 0) return 13;
     fclose (f);
+
+    /* fgetpos and fsetpos with bytes still unwritten, and SEEK_CUR */
+    if ((f = fopen ("pos.txt", "w+")) == 0) return 26;
+    {
+        fpos_t p;
+        if (fputs ("abc", f) == EOF || ftell (f) != 3) return 27;
+        if (fgetpos (f, &p) != 0 || fputs ("def", f) == EOF) return 28;
+        if (fsetpos (f, &p) != 0 || ftell (f) != 3 || fgetc (f) != 'd') return 29;
+        if (fseek (f, -2, SEEK_CUR) != 0 || fgetc (f) != 'c') return 30;
+    }
+    fclose (f);
+    remove ("pos.txt");
 
     /* rename and remove, and their errors */
     if (rename ("io.txt", "io2.txt") != 0) return 14;

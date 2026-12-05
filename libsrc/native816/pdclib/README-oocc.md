@@ -38,9 +38,16 @@ gives cc65's sequence).
 - `ftell.c`: the buffered bytes were counted as `(int)bufend - (int)bufidx + ungetidx`, which is unsigned
   (`ungetidx` is a `size_t`), so a stream with unwritten bytes gave a position 65536 too small where `size_t` is
   16 bits and the offset 32: the sum wraps back only where they are the same width. It is counted in `long`.
+  `fgetpos.c` had the same sum (a position 65533 off, so `fsetpos` then failed), and `fseek.c`'s `SEEK_CUR` too
+  (harmless today, as a written stream is flushed first); both are counted in `long`.
 
 ## Bugs fixed
 
+- `fsetpos()` left an update stream (`"w+"`, `"r+"`) in the state its last call put it, so a read after a write
+  and an `fsetpos()` gave EOF, and it left the end-of-file flag set; C (7.21.9.3) has it clear the flag, and a
+  read or write may follow it. It does both now, as `fseek()` does. Found by `test/oocc/c/fileio.c`.
+- `tmpnam()` used `tmpfile()`'s result without checking it, so where `tmpfile()` fails (a folder it can't write)
+  it returned an empty name, not NULL. It returns NULL now.
 - `toupper(EOF)` and `tolower(EOF)` gave 0: the C locale table's EOF entry holds its results as `unsigned char`.
   C (7.4.2) has them give EOF; they do now. Found by `test/oocc/c/ctype.c`.
 

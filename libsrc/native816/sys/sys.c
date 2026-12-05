@@ -108,8 +108,11 @@ int _oocc_args (void)
 {
     long Argc = Host (OP_ARGS, 0, _oocc_argbuf, 0, ARGBUF, 0);
     if (Argc < 0) {
-        /* They don't fit: no arguments, argv[0] a null pointer */
+        /* They don't fit (run816 stops first; another host might not): no
+        ** arguments, argv[0] a null pointer, and errno 0 as main must see it
+        */
         _oocc_argbuf[0] = _oocc_argbuf[1] = 0;
+        errno = 0;
         return 0;
     }
     return (int) Argc;

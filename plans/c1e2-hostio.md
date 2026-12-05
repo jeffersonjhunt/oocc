@@ -149,3 +149,25 @@ Found on the way, both fixed:
   (`README-oocc.md`); its `ftell` and `ungetc` drivers catch it.
 - My own: run816 truncated a file opened for appending (PDCLib's `"a"` sets the write flag too); `fileio.c`
   caught it.
+
+## Review round 1 (2026-12-04, at 9c2a49d50): the owner's disposition
+
+> as recommended
+
+- F1 (major) fixed: `fgetpos` counted buffered bytes as `int` plus the unsigned `ungetidx`, 65533 off after a
+  write, as `ftell` did; counted in `long`, and `fseek`'s `SEEK_CUR` line likewise; `fileio.c` checks it.
+- F2 fixed: arguments that don't fit the program's buffer stop run816 with a message and exit 255; `_oocc_args`
+  leaves `errno` 0 on that path.
+- F3 fixed: `tmpnam` returns NULL when `tmpfile` fails (a PDCLib bug, `README-oocc.md`).
+- F4 fixed in part: `tmpfile` takes a name it can't open for any reason as taken; that it isn't atomic across two
+  run816s in one folder is documented.
+- F5 fixed: `ref.sh` fails a program whose gcc reference exits nonzero.
+- F6 fixed: `run.sh` runs each test in a folder of its own.
+- F7 accepted: the function-pointer warning has no `-W` switch; a cast through `long` silences it.
+
+F1's new check in `fileio.c` then found `fsetpos` left an update stream's read/write state and the end-of-file
+flag as they were (a PDCLib bug: glibc reads on); taken to the owner, who answered:
+
+> fix fsetpos
+
+`fsetpos` now clears both, as `fseek` does (`README-oocc.md`).

@@ -216,7 +216,7 @@ namespace
                 break;
             }
             case TIME: r = (long long)(uint32_t)std::time(nullptr); break;
-            case ARGS: r = do_args(buf, n, err); break;
+            case ARGS: r = do_args(buf, n); break;
             default: err = EINVAL; break;
             }
             put(RESULT, 4, uint32_t(r < 0 ? -1 : r));
@@ -405,8 +405,8 @@ namespace
             return r;
         }
         /// argv in the image's buffer: argc pointers (16-bit, bank 0 like all C data), a null one, then the
-        /// strings; the result is argc. ERANGE if they don't fit in n bytes.
-        long long do_args(uint32_t buf, uint32_t n, int &err)
+        /// strings; the result is argc. If they don't fit in n bytes, run816 stops (exit 255).
+        long long do_args(uint32_t buf, uint32_t n)
         {
             const size_t ptrs = 2 * (args_.size() + 1);
             size_t need = ptrs;
@@ -414,8 +414,11 @@ namespace
                 need += a.size() + 1;
             if (need > n || ((buf & 0xFFFF) + need) > 0x10000)
             {
-                err = ERANGE;
-                return -1;
+                // A program given fewer arguments than run816 was must not run on as if all were well
+                std::fflush(stdout);
+                std::fprintf(stderr, "run816: the arguments need %zu bytes; the program has room for %u\n", need,
+                             unsigned(n));
+                std::exit(255);
             }
             uint32_t at = buf + uint32_t(ptrs);
             for (size_t i = 0; i < args_.size(); ++i)
