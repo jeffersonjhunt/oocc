@@ -123,3 +123,22 @@ Parts 1-3 and 6's `test/val` half form the first branch, and parts 4-5 and `test
    switched off, not removed, for stage CF (BRIEF.md).
 
 The answers are recorded verbatim below before code.
+
+## The owner's answers (2026-12-04)
+
+> go with your recommendations
+
+1. (a): two branches. C1(e1), this branch (`feat/c1e-libc`), is variadic calls and functions, calls without a
+   prototype, the library without files, and `test/val`. C1(e2), a branch of its own after (e1) merges, is run816's
+   host I/O, `stdio` on files, and `test/ref`.
+2. (a): the library goes in `libsrc/native816/`, built into `lib/native816.lib` by oocc. crt0, `rt816.s` and the
+   linker config move there, and native header overrides go in `include/native816/`.
+3. Yes: a program is left out only for (i) testing the 6502 or cc65's 6502 library, (ii) computed goto or wrapped
+   calls, or (iii) converting between function and data pointers. Each is listed here with its reason, and any
+   other reason goes to the owner first. The `clrscr` programs stay in, with stubs.
+4. (a): a mailbox in RAM (bank 15), served by run816 between run slices. This is C1(e2)'s.
+5. (a): port PDCLib, with `long long` and floating point switched off and not removed, and cc65's own C sources
+   where they fit.
+
+Before these answers, the owner asked how cc65 managed without floating point and whether an existing library
+could serve. That led to stage CF in BRIEF.md (floating point, using the OOAP when fitted) and to question 5.
