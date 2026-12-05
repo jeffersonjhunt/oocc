@@ -42,6 +42,12 @@ gives cc65's sequence).
   last conversion: only `_PDCLIB_print()` put the null character at `s[n-1]`, so only a cut inside a conversion
   got one. C (7.21.6.5) wants it in either case.
 
+## Two files tidied for cc65's style check
+
+cc65's checks (`.github/checks`, the gate's first step) reject trailing spaces and executable source files:
+`_PDCLIB_bigint_from_pow10.c` lost the trailing spaces in its table, and `_PDCLIB_load_lc_messages.c` its
+executable bit. Neither changes any code; neither carries an `oocc` comment, so they are listed here.
+
 ## cc65's choices, where C leaves one (plans/c1e-libc.md, answer 6)
 
 - `snprintf()` and `vsnprintf()` give -1 with `EOVERFLOW` for a size past `INT_MAX`, as POSIX has it, and

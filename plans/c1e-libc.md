@@ -270,3 +270,16 @@ it lists are those of answers 3, 4 and 7-9, but:
 
     **Recommended: (a).** (b) would make `isprint(0x80)` true and `iscntrl(127)` false for every native program,
     to match character sets the 65816 machine needn't have; C2 can revisit with OODOS's character set.
+
+12. (Added after the gate failed in upstream's style check on two of PDCLib's files as published: trailing
+    spaces in `_PDCLIB_bigint_from_pow10.c`, an executable bit on `_PDCLIB_load_lc_messages.c`.) (a) Fix the two
+    files and list them in `README-oocc.md`; (b) leave `libsrc/native816/pdclib` out of the style scripts.
+    **Recommended: (a).**
+
+## The owner's answers to questions 10-12 (2026-12-04)
+
+> as recommended
+
+10. `lib_common_strnlen` is left out under answer 7 with `lib_common_strlen`.
+11. (a): ASCII's classification natively; `lib_common_ctype` is left out.
+12. (a): the two files fixed and listed.
