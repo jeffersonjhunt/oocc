@@ -103,3 +103,13 @@ the arguments.
    loader will pass arguments the same way.
 
 The answers are recorded verbatim below before code.
+
+## The owner's answers (2026-12-04)
+
+> as recommended
+
+1. (a): file names lead to the host's files, relative to run816's working directory, as sim65's do; the test
+   scripts run each program in a work folder of their own holding copies of the inputs.
+2. (a): `otccex` is left out under answer 3 (iii); and natively, converting a function pointer to an integer
+   narrower than 24 bits draws a warning.
+3. (a): run816 passes the words after the image to `main` as `argv`, through the `args` op.
