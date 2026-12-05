@@ -4806,8 +4806,6 @@ void g_defdata (unsigned flags, uintptr_t val, long offs)
             */
             AddDataLine ("\t.faraddr\t%s", Label);
             AddDataLine ("\t.byte\t$00");
-        } else if (Native816 && (flags & CF_TYPEMASK) == CF_CHAR) {
-            AddDataLine ("\t.byte\t<(%s)", Label);
         } else {
             /* Labels are always 16 bit */
             AddDataLine ("\t.addr\t%s", Label);

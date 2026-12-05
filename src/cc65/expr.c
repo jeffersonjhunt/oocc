@@ -1170,7 +1170,17 @@ static void FunctionCall (ExprDesc* Expr)
         ** For fastcall functions we do also need to place a copy of the
         ** pointer on stack, since we cannot use a/x.
         */
-        PtrOnStack = IsFastcall || !ED_IsConstAddr (Expr);
+        /* oocc: natively the pointer never travels in A/X (it goes to r0 after
+        ** the arguments), and a pointer variable (global, static or local) is
+        ** loaded from where it lives after them, so only an expression is
+        ** kept on the stack.
+        */
+        if (Native816) {
+            PtrOnStack = !ED_IsConstAddr (Expr) &&
+                         !(ED_IsLVal (Expr) && ED_IsLocQuasiConst (Expr));
+        } else {
+            PtrOnStack = IsFastcall || !ED_IsConstAddr (Expr);
+        }
         if (PtrOnStack) {
 
             /* Not a global or local variable, or a fastcall function. Load
@@ -1244,10 +1254,9 @@ static void FunctionCall (ExprDesc* Expr)
             pop (CG_TypeOf (Expr->Type));
         }
         ++Expr->Type;
-    } else
 
     /* Special handling for function pointers */
-    if (IsFuncPtr) {
+    } else if (IsFuncPtr) {
         /* If the function is not a fastcall function, load the pointer to
         ** the function into the primary.
         */
@@ -2640,7 +2649,12 @@ static void hie_compare (const GenDesc* Ops,    /* List of generators */
                 }
             }
         } else if (IsClassPtr (Expr->Type)) {
-            if (IsClassPtr (Expr2.Type)) {
+            if (Native816 && IsClassPtr (Expr2.Type) &&
+                IsTypeFuncPtr (PtrConversion (Expr->Type)) != IsTypeFuncPtr (PtrConversion (Expr2.Type)) &&
+                !ED_IsNullPtr (Expr) && !ED_IsNullPtr (&Expr2)) {
+                /* oocc: answer 1, as in typeconv.c's FuncDataPtrMix */
+                Error ("Natively, a function pointer and a data pointer can't be compared");
+            } else if (IsClassPtr (Expr2.Type)) {
                 /* Pointers are allowed in comparison */
                 if (TypeCmp (Expr->Type, Expr2.Type).C < TC_VOID_PTR) {
                     /* Warn about distinct pointer types */
@@ -4256,7 +4270,38 @@ static void hieQuest (ExprDesc* Expr)
         **     pointer type.
         **   - all other cases are flagged by an error.
         */
-        if (IsClassInt (Expr2.Type) && IsClassInt (Expr3.Type)) {
+        if (Native816 && (IsTypeFuncPtr (Expr2.Type) || IsTypeFuncPtr (Expr3.Type)) &&
+            (IsClassPtr (Expr2.Type) || Expr2IsNULL) &&
+            (IsClassPtr (Expr3.Type) || Expr3IsNULL) &&
+            !(IsTypeFuncPtr (Expr2.Type) && IsTypeFuncPtr (Expr3.Type))) {
+            /* oocc: natively a function pointer is 4 bytes and a data pointer
+            ** 2. With a null pointer constant (0 or NULL) beside a function
+            ** pointer, the result is the function pointer's type (C11
+            ** 6.5.15p6 checks this before the void* rule), and the null
+            ** branch, if loaded, is widened: X, the bank, is set. A function
+            ** pointer beside a data pointer is answer 1's error.
+            */
+            if (Expr2IsNULL || Expr3IsNULL) {
+                ResultType = TypeDup (Expr2IsNULL? Expr3.Type : Expr2.Type);
+                if (!ConstantCond) {
+                    if (Expr3IsNULL) {
+                        g_typecast (CG_TypeOf (ResultType), CG_TypeOf (Expr3.Type));
+                    } else {
+                        CodeMark CvtCodeStart;
+                        CodeMark CvtCodeEnd;
+                        GetCodePos (&CvtCodeStart);
+                        g_typecast (CG_TypeOf (ResultType), CG_TypeOf (Expr2.Type));
+                        GetCodePos (&CvtCodeEnd);
+                        MoveCode (&CvtCodeStart, &CvtCodeEnd, &TrueCodeEnd);
+                    }
+                }
+            } else {
+                Error ("Natively, a function pointer and a data pointer can't be converted to each other");
+                /* The data pointer's type: no second error where it's used */
+                ResultType = TypeDup (IsTypeFuncPtr (Expr2.Type)? Expr3.Type : Expr2.Type);
+            }
+
+        } else if (IsClassInt (Expr2.Type) && IsClassInt (Expr3.Type)) {
 
             CodeMark    CvtCodeStart;
             CodeMark    CvtCodeEnd;

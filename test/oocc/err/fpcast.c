@@ -15,5 +15,9 @@ int main(void)
     v = (void*) f;                  /* ERR */
     fp = (int (*)(int)) v;          /* ERR */
     v = fp;                         /* ERR */
+    v = l ? f : v;                  /* ERR */
+    if (fp == v) return 1;          /* ERR */
+    if (fp == NULL || v == NULL || fp == 0) return 2;
+    fp = l ? f : NULL;
     return 0;
 }

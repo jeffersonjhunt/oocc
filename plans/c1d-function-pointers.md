@@ -91,3 +91,24 @@ high word; the cast check off. `switch.c` gives 42 on the 6502 too.
 
 Found on the way: crt0.s used `r0` before defining it, so ca65 assembled `sta r0` as absolute `$0000`, not
 direct page; `anyd.c` caught it. `r0` is now defined first.
+
+## Review round 1 (2026-12-04)
+
+A fresh read-only reviewer, on 9072fc78b. It compiled and ran each case natively and with upstream's 6502 back end
+(sim65); it found nothing wrong in the calls, static and local data, `switch`, `__callr0` and `oocc_call_with_d`,
+and the 6502 output unchanged (323 programs compared). The owner's dispositions:
+
+> as recommended
+
+| # | Kind | Finding | Disposition |
+|---|---|---|---|
+| F1 | major · real | `c ? fp : 0` set only A in the `0` branch; X, the bank, kept what was there, so the null pointer could be non-null | fixed: natively the null branch beside a function pointer is widened (`hieQuest`); `fnptr.c` 15-18, after a `long` compare leaves X = 5 |
+| F2 | minor · real | `fp = c ? g : NULL` was refused natively: the `void *` rule came before the null-pointer one (C11 6.5.15p6 has it the other way) | fixed: natively a null pointer constant beside a function pointer gives the function pointer's type; `fnptr.c` 17-18, `err/fpcast.c` |
+| F3 | minor · guard | `c ? f : v` truncated to 16 bits silently, and `fp == v` got no diagnostic: both missed answer 1's rule | fixed: the same error natively in `?:` and in comparisons; two more lines in `err/fpcast.c` |
+| F4 | minor · real | fastcall is the default, so every call through a pointer with parameters copied the pointer to the stack | fixed: natively a pointer variable (global, static, local, an element of one) is loaded after the arguments, from where it lives (C leaves the order unspecified); only an expression is kept on the stack. `fnptr.c` 19-20 |
+| F5 | nit · contrived | a branch in `g_defdata` for a char-sized address was unreachable | fixed: removed |
+| F6 | nit · contrived | `} else` / comment / `if (IsFuncPtr)` in `FunctionCall` | fixed: `} else if (IsFuncPtr) {` |
+
+Each fix undone fails its test: F1 `fnptr` 15; the `?:` rule off, `fnptr` (it no longer compiles) and
+`err/fpcast.c`; the comparison check off, `err/fpcast.c`. F4 only makes the code smaller, so undoing it passes;
+`fnptr.c` 19-20 cover its new path. The 6502 output is unchanged for 319 programs (`test/val` and `switch.c`).
