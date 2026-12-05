@@ -222,3 +222,19 @@ Answer 3 allows no reason to leave a program out but its three without asking yo
    doesn't fit, (b) belongs with C4's large model.
 
 The answers are recorded verbatim below before code.
+
+## The owner's answers to questions 6-9 (2026-12-04)
+
+Before answering, the owner asked whether oocc will stay bound to 64 KB: told that only a single function must
+fit a bank (the 65816 doesn't carry the program counter into the next bank) and the stack and direct page stay
+in bank 0; a file's code past a bank is the linker's limit (question 9's (b)), and data past bank 0 is C4's large
+model.
+
+> go with your recommendations
+
+6. (a): the native library provides cc65's extensions the 18 programs use, in C, declared through PDCLib's
+   extension hooks, and makes cc65's choices where C leaves them open.
+7. (a): `lib_common_strrchr` and `lib_common_strlen` are left out natively as wrong tests; both are noted in
+   `UPSTREAM-BUGS.md`.
+8. (a): `bss-name`, `bug2207` and `bug2608` are left out under (i), as tests of the 6502's zero page.
+9. (a): the five `compare-rev` programs are left out until C3, and run again there.
