@@ -98,3 +98,16 @@ and the S1 trial) with the optimiser on and with it off (question 2).
    `memcpy`, so leaving oocc's at twice the cost would measure the glue, not the compiler.
 
 The answers are recorded verbatim below before code.
+
+## The owner's answers (2026-12-05)
+
+> as recommended
+
+1. (a): three units in order: C3(a) the library's `memcpy`, `memmove`, `memset` (and `memcmp`) in assembly and the
+   trial's `oo2_farcopy` by `MVN`; C3(b) the code generator's templates; C3(c) a peephole pass on native code.
+2. (a): the optimiser runs with `-O` (and `-Oi`, `-Or`, `-Os` where they mean something natively), off without; the
+   native suites run both ways, the S1 trial with `-O`.
+3. (a): the target is liboofs's code and the trial's cycles (mkfs, a create, a lookup) at or below vbcc `-O0`'s on
+   kit 0.8; each unit's figures go to the owner, who can stop C3 short of it.
+4. (a): `oo2_farcopy` copies by `MVN` through a four-byte stub in the trial's bank 0 data, its operands written per
+   call.
