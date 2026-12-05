@@ -1,0 +1,144 @@
+# C4: far data, the large data model — plan
+
+BRIEF.md's stage C4: "Far data pointers (a `far` qualifier or a large data model); done when: tests for data across
+banks". The owner's go: "start C4's plan" (2026-12-05), after C3 merged (main fb6ee22e9).
+
+## What is already decided
+
+- **C1(a), question 1 and its follow-up (plans/c1-codegen.md, the owner: "as recommended"):** v1 keeps 16-bit data
+  pointers with every C object in bank 0 and DBR 0; of four roads to other banks, **C4 plans on (A), a large data
+  model**: every data pointer 24-bit, plain C, with a `far` qualifier (B) possibly later as a speed option.
+- **The ABI reserves it** (spec/abi-65816.md section 9): a far data pointer is 24 bits stored in **4 bytes** (byte
+  3 is 0); passed as a 4-byte argument (A and X when first, a 4-byte slot otherwise) and returned in A (low 16) and
+  X (bank), as a function pointer and a `long` are; **an object never crosses a bank**, so pointer arithmetic
+  changes only the low 16 bits; dereferenced by `[r0],y` through the direct page. "Nothing in v1's code depends
+  on this ... adding the type in C4 adds rules and changes none."
+- **Why it matters (oodos `hw/future/oodos2.md`, D2 and D3):** OOFS needs 24-bit data pointers (its context and
+  node buffers live wherever OODOS puts them; a file call's buffer is the program's, in any bank), and OODOS's
+  loader puts a program's data segment in any bank and sets **the data bank to the data segment's**, while the
+  stack and direct page come from bank 0's pool. v1's programs can't run under it. D2 kept vbcc, to be revisited;
+  vbcc's own default is its large data model.
+
+## What is there now (main fb6ee22e9)
+
+- **The front end has one data pointer size** (`SIZEOF_PTR`, `datatype.h`: an `int`'s), and function pointers
+  apart since C1(d) (`SIZEOF_FUNCPTR816`, 4; `IsTypeFuncPtr` at their uses in `expr.c`, `typeconv.c`,
+  `datatype.c`). A data pointer of 4 bytes goes through every place a pointer is loaded, stored, pushed,
+  compared, added to, dereferenced, converted or passed.
+- **The code generator** (`src/cc65/codegen816.c`) reaches globals by `a:` (absolute, through DBR 0), locals by
+  `n,s`, and a pointer's target by `a:$n,y` with the pointer in Y (`n816_getind`, C3(b)) or through `r0`; all
+  16-bit addresses in bank 0.
+- **The library** (`libsrc/native816/`): crt0, the runtime helpers, PDCLib, C3(a)'s `memcpy`/`memmove`/`memset`
+  (MVN with both banks 0) and `memcmp`; `lib/native816.lib` for run816 and `lib/oo2.lib` for the OO-2's monitor.
+  `n816_hostio`'s buffer is already a 24-bit address (C1(e2)).
+- **The link** (`lib/native816.cfg`, `lib/oo2.cfg`): code in banks 1-3; `RODATA`, `DATA`, `BSS` in bank 0 RAM,
+  copied there by crt0.
+- **run816** (`util/run816/run816.cpp`, oocc's): RAM at `$0000-$EFFF` and in banks 1-15; it writes `argv` as
+  16-bit pointers into bank 0.
+- **The gate** takes under two minutes on this machine; the native suites' second run (`OOCC_OPT=-O`) takes about
+  ten seconds.
+
+## The design
+
+**A second data model, chosen by an option** (question 1), the large one built to section 9's rules:
+
+- **Data pointers 24-bit in 4 bytes**, byte 3 always 0 (a conversion from an integer clears it). `size_t` and
+  `ptrdiff_t` stay 16-bit: no object is over 64 KB, and none crosses a bank.
+- **Static data in one data bank, DBR pointing at it** (question 2): globals by `a:` as now, through DBR; the
+  address of a global is its 16 bits with DBR's bank. Locals stay on the stack in bank 0 by `n,s`; the address of
+  a local is bank 0's. The heap and any buffer can be in any bank.
+- **Dereferencing by `[r0],y`**, the pointer in `r0`-`r0+2` (direct page, bank 0); a pointer's arithmetic in its
+  low 16 bits; equality on all 24, order on the low 16 (question 3).
+- **The library built twice**, one per model; the large model's `memcpy`/`memmove`/`memset` copy between any banks
+  (question 4); crt0 copies `DATA` and `RODATA` into the data bank and sets DBR to it; `malloc`'s heap in banks of
+  its own.
+- **run816** writes `argv` as 4-byte pointers for a large-model image (marked by the image, or an option).
+
+**Units** (question 5), each its own branch, gate and review:
+
+- **C4(a), the convention:** spec/abi-65816.md section 9 written out as the large model's rules (sizes, where each
+  kind of object lives and what DBR holds, conversions, comparison, the library's and crt0's duties, `argv`), class
+  `interface`: reviewed by the owner before the back end is written to it, as C1(a)'s was.
+- **C4(b), the compiler:** the option, the 4-byte data pointer through the front end, the large model's templates;
+  the native suites built large under run816.
+- **C4(c), the library and the link:** the large model's crt0, runtime, PDCLib, the far `mem*`, `.cfg` files with
+  the data in a bank of its own, run816's `argv`.
+- **C4(d), across banks and the trial:** tests that put data in several banks (globals in the data bank, heap
+  blocks in two others, locals in bank 0, pointers to each passed, compared, copied between); oodos's S1 trial built
+  large, byte-identical to the host's, its figures beside vbcc `-O0`'s and oocc's small model's.
+
+## Tests
+
+- Every native suite (`run`, `val`, `pdclib`, `ref`, `misc`, the OO-2's library tests) in both models, plain and
+  with `-O`: four runs instead of two, about twenty seconds more in the gate.
+- C4(d)'s tests across banks, each seen to fail against a plausible mistake (a pointer's bank dropped on a store,
+  a far `memcpy` copying within one bank, equality on 16 bits).
+- The S1 trial in both models.
+- The 6502's output unchanged, as always.
+
+## Risks
+
+- **Speed:** every pointer is a pair of registers and every dereference goes through `r0`; liboofs is pointer-heavy.
+  The large model will be slower than the small one; the trial's figures say by how much, against vbcc's large
+  model (its default), which is the comparison D2 needs.
+- **Templates built for one size:** each place a data pointer is assumed 2 bytes must be found; a missed one is a
+  pointer cut to 16 bits, often right by luck while all data is in one bank. C4(d)'s tests put data in several
+  banks so that luck runs out.
+- **DBR not 0:** library and runtime code that reaches bank 0 by `a:` (the direct page's neighbours, the `mem*`
+  stubs) would read the data bank instead under the large model; each must say which bank it means.
+
+## Questions for the owner (2026-12-05)
+
+1. **The two models.**
+   - (a) Both, chosen by an option (e.g. `--data-model large`), the small model the default as now; both
+     maintained, both in the gate.
+   - (b) Large only: the small model goes, and every native program is large.
+   - (c) Both, the large model the default.
+
+   **Recommended: (a).** The small model is faster, it is what C2's and C3's figures and every suite rest on, and
+   the large one can be added beside it without changing it; OODOS's build names the option. The default can move
+   when D2 is decided.
+2. **Where the large model's static data lives.**
+   - (a) In one data bank, DBR pointing at it, globals reached by `a:` (16-bit, through DBR) as now: static data up
+     to 64 KB a program; the heap and buffers in any bank.
+   - (b) Anywhere, every global reached by long addressing (`f:`), DBR unused: static data past 64 KB, a byte and a
+     cycle more for each global's access.
+
+   **Recommended: (a).** It is what OODOS's loader already does (the data bank is the data segment's), it keeps
+   globals' code as it is, and liboofs's static data is a few KB; its big objects come from OODOS.
+3. **Pointer comparison and integer conversions in the large model.**
+   - (a) `==` and `!=` on all 24 bits; `<`, `<=`, `>`, `>=` and a pointer difference on the low 16 (C defines them
+     only within one object, which never crosses a bank); `size_t` and `ptrdiff_t` 16-bit; a pointer converts to and
+     from `long` (24 bits, byte 3 cleared), and to `int` with a warning that the bank is lost.
+   - (b) As (a), but order on all 24 bits too (pointers into different objects ordered by address).
+
+   **Recommended: (a).** It is C's rule and the cheaper code; (b) costs a second compare on every pointer loop's
+   test for an order C doesn't promise.
+4. **The large model's `memcpy`, `memmove` and `memset`.** MVN and MVP take their banks as operands, so a copy
+   between banks chosen at run time needs them written somewhere.
+   - (a) A stub in the data bank, its banks written per call, as C3(a)'s `oo2_farcopy`: 7 cycles a byte; not safe
+     if an interrupt handler calls them while another call is under way (it rewrites the stub).
+   - (b) A word loop by `[r0],y` and `[r1],y`, no MVN: about 23 cycles a word (`lda [dp],y` 7, `sta [dp],y` 7, two
+     `iny`, the count and the branch), nearly 12 a byte, 1.6 times MVN; safe anywhere.
+   - (c) MVN through a stub built on the stack per call (four bytes pushed: `MVN`, its banks, `RTL`; then `JSL` to
+     it in bank 0): 7 cycles a byte and a few dozen a call more than (a); safe anywhere, as each call has its own.
+
+   **Recommended: (c).** MVN's speed and (b)'s safety: OODOS's drivers may well be C, and copy in interrupt context
+   (D5 doesn't say yet). Code run
+   from the stack is ordinary on the OO-2 (bank 0 RAM, no protection). To be measured in C4(c) against (a) and (b);
+   if it disappoints, the plan comes back to you.
+5. **The units.** (a) C4(a) the convention, reviewed by you before code; C4(b) the compiler; C4(c) the library and
+   the link; C4(d) the tests across banks and the S1 trial, large. (b) One unit for all of it.
+
+   **Recommended: (a).** The convention is what OODOS will build against, so it is settled first; the others are
+   each a reviewable size.
+6. **What C4 is done with.**
+   - (a) BRIEF's condition (tests for data across banks), the native suites in both models, and the S1 trial built
+     large, byte-identical to the host's, with its figures beside vbcc's. Running oocc programs under OODOS (its
+     `.816` format and loader, D3) is not C4's: it is a later stage or oodos's, with the figures in hand.
+   - (b) As (a), and an oocc program run under OODOS 2.x on the emulated OO-2 as part of C4.
+
+   **Recommended: (a).** OODOS's `.816` format is oodos's interface and its loader oodos's code; C4 gives D2's
+   revisit its figures, and the OODOS road is planned with oodos once D2 says which compiler OODOS uses.
+
+The answers are recorded verbatim below before code.
