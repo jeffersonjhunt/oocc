@@ -59,3 +59,11 @@ Each part is committed when its tests pass.
    test support that stays out of the C library.
 
 The answers are recorded verbatim below before code.
+
+## The owner's answers (2026-12-04)
+
+> as recommended
+
+1. (a): a cast either way between a function pointer and a data pointer (`void *` included) is an error natively;
+   casts to and from `long` keep all 24 bits.
+2. `oocc_call_with_d` goes into `test/oocc/run816/crt0.s` as test support, beside `oocc_restart`.
