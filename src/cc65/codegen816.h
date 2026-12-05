@@ -112,6 +112,11 @@ void n816_toslong (unsigned Flags);
 
 /* C1(d) */
 void n816_callind (unsigned PullSlot, unsigned ArgSize);
+/* C1(e) */
+unsigned n816_argframe_begin (void);
+void n816_argframe_put (unsigned Flags, unsigned At);
+void n816_argframe_end (unsigned Size);
+
 void n816_switch (struct Collection* Nodes, unsigned DefaultLabel, unsigned Depth);
 
 

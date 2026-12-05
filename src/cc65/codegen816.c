@@ -32,9 +32,11 @@
 
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 /* common */
+#include "chartype.h"
 #include "check.h"
 #include "version.h"
 
@@ -44,9 +46,11 @@
 #include "casenode.h"
 #include "codegen.h"
 #include "codegen816.h"
+#include "codeent.h"
 #include "codeseg.h"
 #include "error.h"
 #include "function.h"
+#include "segments.h"
 #include "global.h"
 #include "stackptr.h"
 #include "symentry.h"
@@ -112,15 +116,47 @@ static unsigned PushSize (unsigned Flags)
 
 
 
-static unsigned SROffs (int Offs, unsigned Extra)
+/* Argument frames whose size isn't known yet (a variadic call, a call without
+** a prototype): made before the arguments are parsed, with the size a
+** placeholder, __va<Id>, in every operand that reaches past the frame (cc65's
+** offsets at or above Base); n816_argframe_end puts the size in once the
+** arguments are known. Nested calls nest frames.
+*/
+typedef struct ArgFrame { int Base; unsigned Id; } ArgFrame;
+#define MAX_ARGFRAMES 32
+static ArgFrame ArgFrames[MAX_ARGFRAMES];
+static unsigned ArgFrameCount;
+static unsigned ArgFrameNextId;
+
+
+
+static const char* StackOperand (unsigned D, int Offs)
+/* D, and the placeholder of each open frame below cc65's offset Offs */
+{
+    static char Bufs[4][128];
+    static unsigned Next;
+    char* B = Bufs[Next++ & 3];
+    unsigned I;
+    int Len = sprintf (B, "%u", D);
+    for (I = 0; I < ArgFrameCount; ++I) {
+        if (Offs >= ArgFrames[I].Base && Len < 110) {
+            Len += sprintf (B + Len, "+__va%u", ArgFrames[I].Id);
+        }
+    }
+    return B;
+}
+
+
+
+static const char* SROffs (int Offs, unsigned Extra)
 /* The stack-relative operand of cc65's offset Offs, plus Extra bytes */
 {
     int D = Offs - StackPtr + 1 + (int) Extra;
     if (D < 1 || D > 255) {
         n816_todo ("a local more than 255 bytes from the stack pointer");
-        return 1;
+        D = 1;
     }
-    return (unsigned) D;
+    return StackOperand ((unsigned) D, Offs);
 }
 
 
@@ -220,9 +256,6 @@ void n816_enter (unsigned Flags attribute ((unused)),
 */
 {
     const FuncDesc* D = CurrentFunc->Desc;
-    if ((D->Flags & FD_VARIADIC) != 0) {
-        n816_todo ("a variadic function");
-    }
     if (N816_FirstInRegister (D)) {
         if (N816_ArgSlot (D->SymTab->SymHead->Type) == 4) {
             AddCodeLine ("phx");
@@ -296,18 +329,18 @@ void n816_getlocal (unsigned Flags, int Offs)
 {
     switch (Flags & CF_TYPEMASK) {
         case CF_CHAR:
-            AddCodeLine ("lda %u,s", SROffs (Offs, 0));
+            AddCodeLine ("lda %s,s", SROffs (Offs, 0));
             ExtendChar (Flags);
             break;
         case CF_INT:
-            AddCodeLine ("lda %u,s", SROffs (Offs, 0));
+            AddCodeLine ("lda %s,s", SROffs (Offs, 0));
             break;
         case CF_LONG:
-            AddCodeLine ("lda %u,s", SROffs (Offs, 2));
+            AddCodeLine ("lda %s,s", SROffs (Offs, 2));
             AddCodeLine ("tax");
-            AddCodeLine ("lda %u,s", SROffs (Offs, 0));
+            AddCodeLine ("lda %s,s", SROffs (Offs, 0));
             if (Flags & CF_TEST) {
-                AddCodeLine ("ora %u,s", SROffs (Offs, 2));
+                AddCodeLine ("ora %s,s", SROffs (Offs, 2));
             }
             break;
         default:
@@ -327,18 +360,18 @@ void n816_putlocal (unsigned Flags, int Offs, long Val)
     switch (Flags & CF_TYPEMASK) {
         case CF_CHAR:
             AddCodeLine ("sep #$20");
-            AddCodeLine ("sta %u,s", SROffs (Offs, 0));
+            AddCodeLine ("sta %s,s", SROffs (Offs, 0));
             AddCodeLine ("rep #$20");
             KeepChar (Flags);
             break;
         case CF_INT:
-            AddCodeLine ("sta %u,s", SROffs (Offs, 0));
+            AddCodeLine ("sta %s,s", SROffs (Offs, 0));
             break;
         case CF_LONG:
-            AddCodeLine ("sta %u,s", SROffs (Offs, 0));
+            AddCodeLine ("sta %s,s", SROffs (Offs, 0));
             AddCodeLine ("tay");
             AddCodeLine ("txa");
-            AddCodeLine ("sta %u,s", SROffs (Offs, 2));
+            AddCodeLine ("sta %s,s", SROffs (Offs, 2));
             AddCodeLine ("tya");
             break;
         default:
@@ -1138,12 +1171,12 @@ void n816_putind (unsigned Flags, unsigned Offs)
 
 
 
-static unsigned AddrOffs (int Offs)
+static const char* AddrOffs (int Offs)
 /* The distance from S of a local at cc65's offset Offs: its address is S plus
 ** this, any size (no 255 limit: it is added, not an operand).
 */
 {
-    return (unsigned) (Offs - StackPtr + 1) & 0xFFFF;
+    return StackOperand ((unsigned) (Offs - StackPtr + 1) & 0xFFFF, Offs);
 }
 
 
@@ -1153,7 +1186,7 @@ void n816_leasp (int Offs)
 {
     AddCodeLine ("tsc");
     AddCodeLine ("clc");
-    AddCodeLine ("adc #$%04X", AddrOffs (Offs));
+    AddCodeLine ("adc #%s", AddrOffs (Offs));
 }
 
 
@@ -1193,7 +1226,7 @@ void n816_addlocal (unsigned Flags, int Offs)
         AddCodeLine ("adc r0");
     } else {
         AddCodeLine ("clc");
-        AddCodeLine ("adc %u,s", SROffs (Offs, 0));
+        AddCodeLine ("adc %s,s", SROffs (Offs, 0));
     }
 }
 
@@ -1845,4 +1878,111 @@ void n816_switch (Collection* Nodes, unsigned DefaultLabel, unsigned Depth)
     }
     SwitchCases (Nodes, Depth, Depth, 0);
     AddCodeLine ("jmp %s", LocalLabelName (DefaultLabel));
+}
+
+
+
+/*****************************************************************************/
+/*           C1(e): argument frames of a size known only afterwards          */
+/*****************************************************************************/
+
+
+
+unsigned n816_argframe_begin (void)
+/* Make a frame whose size is a placeholder; returns its Id */
+{
+    ArgFrame* F;
+    if (ArgFrameCount >= MAX_ARGFRAMES) {
+        Internal ("Calls nested too deeply in arguments");
+    }
+    F = &ArgFrames[ArgFrameCount++];
+    F->Base = StackPtr;
+    F->Id = ++ArgFrameNextId;
+    AddCodeLine ("tsc");
+    AddCodeLine ("sec");
+    AddCodeLine ("sbc #__va%u", F->Id);
+    AddCodeLine ("tcs");
+    return F->Id;
+}
+
+
+
+void n816_argframe_put (unsigned Flags, unsigned At)
+/* Store the primary (an int or a long) into the innermost frame's slot At
+** bytes from its bottom; the primary isn't kept.
+*/
+{
+    const ArgFrame* F = &ArgFrames[ArgFrameCount - 1];
+    int D = F->Base - StackPtr + 1 + (int) At;
+    if (D < 1 || D + ((Flags & CF_TYPEMASK) == CF_LONG? 2 : 0) > 255) {
+        n816_todo ("an argument more than 255 bytes from the stack pointer");
+        return;
+    }
+    AddCodeLine ("sta %d,s", D);
+    if ((Flags & CF_TYPEMASK) == CF_LONG) {
+        AddCodeLine ("txa");
+        AddCodeLine ("sta %d,s", D + 2);
+    }
+}
+
+
+
+static int ReplacePlaceholder (CodeEntry* E, const char* Name, unsigned Size)
+/* Put Size for Name in E's operand ("n+__va1+__va2" or "__va1"). Returns
+** true if E's operand had it.
+*/
+{
+    const char* A = E->Arg;
+    char Buf[128];
+    char Rest[128];
+    unsigned long N = 0;
+    size_t NameLen = strlen (Name);
+    int Found = 0;
+    const char* P;
+    Rest[0] = '\0';
+    if (A == 0 || strstr (A, Name) == 0) {
+        return 0;
+    }
+    P = A;
+    while (*P) {
+        const char* End = strchr (P, '+');
+        size_t Len = End? (size_t) (End - P) : strlen (P);
+        if (Len == NameLen && strncmp (P, Name, Len) == 0) {
+            N += Size;
+            Found = 1;
+        } else if (IsDigit (*P)) {
+            N += strtoul (P, 0, 10);
+        } else if (strlen (Rest) + Len + 2 < sizeof (Rest)) {
+            strcat (Rest, "+");
+            strncat (Rest, P, Len);
+        }
+        P = End? End + 1 : P + Len;
+    }
+    if (!Found) {
+        return 0;
+    }
+    if (E->AM == AM65_SR && Rest[0] == '\0' && N > 255) {
+        n816_todo ("a local more than 255 bytes from the stack pointer");
+    }
+    snprintf (Buf, sizeof (Buf), "%lu%s", N, Rest);
+    CE_SetArg (E, Buf);
+    return 1;
+}
+
+
+
+void n816_argframe_end (unsigned Size)
+/* The innermost frame's size is now known: put it into every operand that has
+** its placeholder, and count the frame in StackPtr from here on, as a frame of
+** known size is.
+*/
+{
+    const ArgFrame* F = &ArgFrames[--ArgFrameCount];
+    char Name[32];
+    unsigned I;
+    sprintf (Name, "__va%u", F->Id);
+    for (I = 0; I < CS_GetEntryCount (CS->Code); ++I) {
+        ReplacePlaceholder (CS_GetEntry (CS->Code, I), Name, Size);
+    }
+    StackPtr -= (int) Size;
 }

@@ -528,7 +528,12 @@ void NewFunc (SymEntry* Func, FuncDesc* D)
     ** or not).
     */
     AddConstSym ("__fixargs__", type_uint, SC_DEF | SC_CONST, D->ParamSize);
-    if (D->Flags & FD_VARIADIC) {
+    if ((D->Flags & FD_VARIADIC) && Native816) {
+        /* oocc: natively the callee isn't told the size of its arguments
+        ** (spec/abi-65816.md section 3): stdarg.h's va_start needs only the
+        ** last named one. No __argsize__.
+        */
+    } else if (D->Flags & FD_VARIADIC) {
         /* Variadic function. The variable must be const. */
         static const Type T[] = { TYPE(T_UCHAR | T_QUAL_CONST), TYPE(T_END) };
         AddLocalSym ("__argsize__", T, SC_DEF | SC_REF | SC_AUTO, 0);
