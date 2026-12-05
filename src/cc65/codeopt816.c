@@ -771,6 +771,67 @@ static int StepOn (const char* Name)
 
 
 
+static int BranchDist (CodeSeg* S, unsigned From, CodeEntry* To)
+/* The distance a branch at From covers to To, as coptjmp.c counts it: the
+** sizes between, negative backward
+*/
+{
+    unsigned TI = CS_GetEntryIndex (S, To);
+    int Dist = 0;
+    unsigned J;
+    if (TI > From) {
+        for (J = From + 1; J < TI; ++J) {
+            Dist += CS_GetEntry (S, J)->Size;
+        }
+    } else {
+        for (J = TI; J < From; ++J) {
+            Dist -= CS_GetEntry (S, J)->Size;
+        }
+    }
+    return Dist;
+}
+
+
+
+void FitBranches816 (CodeSeg* S)
+/* Without -O: each branch out of a short branch's reach made long (BRA to
+** JMP, a conditional branch to its long form), until none grows; nothing
+** else changes. A template's short branch may be moved out of reach by the
+** front end (a "?:" moves its true branch's conversion after the false
+** branch's code is made: plans/c3d-branch-range.md). The bound is
+** coptjmp.c's, +-125, as the sizes are estimates (so a branch at 126 or 127
+** is made long too).
+**
+** The estimates are the code entries' sizes, never less than ca65's for the
+** compiler's own code; inline assembly can be more (a 6502 zero-page name
+** such as sreg, absolute natively; a number above $FFFF without f:), so a
+** branch around it may still be refused: an error, not wrong code. -O's
+** OptBranchDist counts the same way.
+*/
+{
+    unsigned Grown;
+    do {
+        unsigned I;
+        Grown = 0;
+        for (I = 0; I < CS_GetEntryCount (S); ++I) {
+            CodeEntry* E = CS_GetEntry (S, I);
+            int Dist;
+            if (E->JumpTo == 0 ||
+                (E->OPC != OP65_BRA && ((E->Info & OF_CBRA) == 0 || (E->Info & OF_LBRA) != 0))) {
+                continue;
+            }
+            Dist = BranchDist (S, I, E->JumpTo->Owner);
+            if (Dist >= -125 && Dist <= 125) {
+                continue;
+            }
+            CE_ReplaceOPC (E, E->OPC == OP65_BRA? OP65_JMP : MakeLongBranch (E->OPC));
+            ++Grown;
+        }
+    } while (Grown > 0);
+}
+
+
+
 void RunOpt816 (CodeSeg* S)
 /* Run the native 65816 optimizer over S, until nothing changes */
 {
