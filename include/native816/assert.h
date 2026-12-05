@@ -38,6 +38,11 @@ _PDCLIB_PUBLIC void _PDCLIB_assert89( const char * const );
 #endif
 #endif
 
+/* oocc: C11's static_assert, as cc65's assert.h gives it (cc65 has _Static_assert) */
+#if __CC65_STD__ > __CC65_STD_C99__
+#define static_assert _Static_assert
+#endif
+
 /* Extension hook for downstream projects that want to have non-standard
    extensions to standard headers.
 */

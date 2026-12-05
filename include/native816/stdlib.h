@@ -21,7 +21,10 @@ typedef _PDCLIB_size_t size_t;
 
 #ifndef _PDCLIB_NULL_DEFINED
 #define _PDCLIB_NULL_DEFINED _PDCLIB_NULL_DEFINED
+/* oocc: unless a cc65 header (time.h) has defined it */
+#ifndef NULL
 #define NULL _PDCLIB_NULL
+#endif
 #endif
 
 /* Numeric conversion functions */
@@ -62,7 +65,10 @@ _PDCLIB_PUBLIC long int strtol( const char * _PDCLIB_restrict nptr, char ** _PDC
 /* oocc: no long long */
 #ifndef _PDCLIB_NO_LLONG
 _PDCLIB_PUBLIC long long int strtoll( const char * _PDCLIB_restrict nptr, char ** _PDCLIB_restrict endptr, int base );
+#endif
 _PDCLIB_PUBLIC unsigned long int strtoul( const char * _PDCLIB_restrict nptr, char ** _PDCLIB_restrict endptr, int base );
+/* oocc: no long long */
+#ifndef _PDCLIB_NO_LLONG
 _PDCLIB_PUBLIC unsigned long long int strtoull( const char * _PDCLIB_restrict nptr, char ** _PDCLIB_restrict endptr, int base );
 #endif
 

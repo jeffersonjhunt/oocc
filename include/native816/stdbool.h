@@ -8,6 +8,8 @@
 #define _PDCLIB_STDBOOL_H _PDCLIB_STDBOOL_H
 
 #ifndef __cplusplus
+/* oocc: cc65 has no _Bool type; its stdbool.h gives this one */
+typedef unsigned char _Bool;
 #define bool                          _Bool
 #define true                          1
 #define false                         0

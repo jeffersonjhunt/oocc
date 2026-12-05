@@ -35,6 +35,15 @@ instead), and PDCLib's time functions and `time.h` (cc65's are used, in `libsrc/
   conversions were read as signed. It is `(1L<<16)` now, as `_PDCLIB_print.h` writes its flags.
 - `_PDCLIB_print.c`: `%hhd` converted through `char`, which is unsigned here; it converts through `signed char`.
 
+## Beside cc65's headers
+
+The native headers are PDCLib's, searched before cc65's (`include/native816`, then `include`), so a program may
+include both; `time.h` is always cc65's. For that:
+
+- `NULL` is defined only where no cc65 header has defined it already.
+- `stdbool.h` gives `_Bool` as cc65's does (`typedef unsigned char _Bool`): cc65 has no `_Bool` type.
+- `assert.h` defines `static_assert` as cc65's does, as `_Static_assert`, except in C89 and C99 modes.
+
 ## The platform
 
 `platform/oocc/` is oocc's platform glue, written after PDCLib's example platform. It calls only oocc's system

@@ -21,7 +21,10 @@ typedef _PDCLIB_size_t size_t;
 
 #ifndef _PDCLIB_NULL_DEFINED
 #define _PDCLIB_NULL_DEFINED _PDCLIB_NULL_DEFINED
+/* oocc: unless a cc65 header (time.h) has defined it */
+#ifndef NULL
 #define NULL _PDCLIB_NULL
+#endif
 #endif
 
 /* String function conventions */

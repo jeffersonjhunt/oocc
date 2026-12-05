@@ -169,10 +169,12 @@ time_t __fastcall__ mktime (register struct tm* TM)
                (((unsigned) (TM->tm_year-(68+1))) / 4) +
                TM->tm_yday;
 
-    /* Handle the 2100 exception */
-    if (TM->tm_year == 200 && TM->tm_mon > FEBRUARY) {
-      DayCount--;
-    } else if (TM->tm_year > 200) {
+    /* Handle the 2100 exception: the leap days counted above take 2100 for a
+    ** leap year from 2101 on. (oocc: as cc65's mktime.s has it; this C
+    ** version also took a day off from March to December 2100, which isn't
+    ** counted as a leap year there.)
+    */
+    if (TM->tm_year > 200) {
       DayCount--;
     }
 
