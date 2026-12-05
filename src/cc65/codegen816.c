@@ -605,10 +605,45 @@ void n816_sub (unsigned Flags, unsigned long Val)
 
 
 
+static void LongLogicConst (unsigned long Val, const char* Insn)
+/* A/X = A/X Insn Val (and, ora, eor), each word only as it needs (C3(b)):
+** a word ANDed with $FFFF or ORed or XORed with 0 is left as it is, one
+** ANDed with 0 is 0, and one ORed with $FFFF is $FFFF.
+*/
+{
+    unsigned Lo = (unsigned) (Val & 0xFFFF);
+    unsigned Hi = (unsigned) ((Val >> 16) & 0xFFFF);
+    int And = strcmp (Insn, "and") == 0;
+    int Ora = strcmp (Insn, "ora") == 0;
+
+    if (And && Lo == 0) {
+        AddCodeLine ("lda #$0000");
+    } else if (Ora && Lo == 0xFFFF) {
+        AddCodeLine ("lda #$FFFF");
+    } else if (And? Lo != 0xFFFF : Lo != 0) {
+        AddCodeLine ("%s #$%04X", Insn, Lo);
+    }
+    if (And && Hi == 0) {
+        AddCodeLine ("ldx #$0000");
+    } else if (Ora && Hi == 0xFFFF) {
+        AddCodeLine ("ldx #$FFFF");
+    } else if (And? Hi != 0xFFFF : Hi != 0) {
+        AddCodeLine ("tay");
+        AddCodeLine ("txa");
+        AddCodeLine ("%s #$%04X", Insn, Hi);
+        AddCodeLine ("tax");
+        AddCodeLine ("tya");
+    }
+}
+
+
+
 static void Logic (unsigned Flags, unsigned long Val, const char* Insn)
 /* Primary = TOS op Primary, or Primary op Val: and, or, eor */
 {
-    if (IsL (Flags)) {
+    if (IsL (Flags) && (Flags & CF_CONST)) {
+        LongLogicConst (Val, Insn);
+    } else if (IsL (Flags)) {
         LongArith (Flags, Val, 0, Insn);
     } else {
         const char* Op = Operands (Flags, Val);
@@ -1569,6 +1604,34 @@ static void LongShift (unsigned Flags, unsigned long Val, int Left)
                 AddCodeLine (Left? "ldx #$0000" : "lda #$0000");
                 Count = 0;
             }
+        }
+        if (Count >= 8) {
+            /* A byte move through r1 (C3(b)): its bytes 0-3 only, r2 untouched */
+            if (Left) {
+                AddCodeLine ("stz r1");
+                AddCodeLine ("sta r1+1");       /* bytes 1-2: the low word */
+                AddCodeLine ("sep #$20");
+                AddCodeLine ("txa");
+                AddCodeLine ("sta r1+3");       /* byte 3: the high word's low byte */
+                AddCodeLine ("rep #$20");
+                AddCodeLine ("lda r1");
+                AddCodeLine ("ldx r1+2");
+            } else {
+                AddCodeLine ("sta r1");
+                AddCodeLine ("stx r1+2");
+                AddCodeLine ("lda r1+3");
+                AddCodeLine ("and #$00FF");     /* byte 3 alone */
+                if (Arith) {
+                    unsigned Pos = GetLocalLabel ();
+                    AddCodeLine ("cmp #$0080");
+                    AddCodeLine ("bcc %s", LocalLabelName (Pos));
+                    AddCodeLine ("ora #$FF00");     /* the sign, above it */
+                    g_defcodelabel (Pos);
+                }
+                AddCodeLine ("tax");
+                AddCodeLine ("lda r1+1");       /* bytes 1-2 */
+            }
+            Count -= 8;
         }
         if (Count > 0) {
             AddCodeLine ("sta r1");
