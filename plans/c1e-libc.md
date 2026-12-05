@@ -142,3 +142,83 @@ The answers are recorded verbatim below before code.
 
 Before these answers, the owner asked how cc65 managed without floating point and whether an existing library
 could serve. That led to stage CF in BRIEF.md (floating point, using the OOAP when fitted) and to question 5.
+
+## Progress (2026-12-04)
+
+Parts 1-3 are built, on `feat/c1e-libc`:
+- **Variadic calls and functions, calls without a prototype** (parts 1-2): every argument built in a frame
+  reserved before the arguments are evaluated; `va_list` over the stacked slots; `main(int argc, char** argv)`.
+- **The library** (part 3), `lib/native816.lib`, compiled by oocc (answer 2): PDCLib, altered and marked
+  (`libsrc/native816/pdclib/README-oocc.md`: three switches of oocc's leave out `long long`, floating point and
+  the 8-byte structs passed by value; two PDCLib bugs that show only with a 16-bit `int` or an unsigned `char`
+  fixed); its platform glue over a system layer (`libsrc/native816/sys`: the ACIA now, run816's mailbox in
+  C1(e2)); `malloc` and its family; cc65's time functions in C (from cc65's last C versions, with a 2100 bug
+  in them fixed as cc65's assembly fixed it); `setjmp`/`longjmp`; conio stubs. crt0 passes main's result to
+  `exit()`. The library's code has bank 2 to itself in run816's layout, so a program's code has bank 1.
+- **Tests:** `test/oocc/c` gains `varargs`, `setjmp`, `heap`, `mainargs` and `atexit` (31 tests pass), each
+  shown to fail with what it guards broken; `test/oocc/pdclib.sh` runs PDCLib's own test drivers natively
+  (118 pass; 46 listed with reasons: files, PDCLib's tested-elsewhere markers, 64-bit `intmax_t`, and the
+  `printf` drivers, whose cases assume a 32-bit `int`).
+
+**`test/val` natively: 268 of 318 pass.** The other 50:
+
+| Why | Programs |
+|---|---|
+| Answer 3 (i): inline 6502 assembly or cc65's 6502 routines | `booltrans`, `bug2748`, `bug2811`, `bug897`, `optimizer-bug-pr2262`, `optshift`, `pr2951`, `shift-test`; the decompressors `lz4`, `lzsa1`, `lzsa2`, `zx02`, `zx02_fast`; `jmp-callax` |
+| Answer 3 (ii): computed goto, wrapped calls | `bug1209-ind-goto-rev`, `bug1211-ice-move-refs-1`, `computedgoto`, `trampoline`, `trampoline-params`, `trampoline-varargs` |
+| Answer 3 (iii): function and data pointers | `nullptr` |
+| Files: C1(e2) (answer 1) | `remove` |
+| Question 6: cc65's library beyond C | `bzero`, `stpcpy`, `strnicmp-test`, `strstr-test`, `lib_common_strdup`, `lib_common_strndup`, `lib_common_strnlen`, `lib_common_ctype` (`isascii`), `lib_common_htons`, `lib_common_htonl`, `lib_common_pmemalign`, `lib_common_malloc` (`_heapmaxavail`), `lib_common_mulxx` (`mul20`, `mul40`), `constexpr` (`close`); and cc65's choices where C leaves one: `rand` (cc65's sequence), `signal-test` (`SIG_DFL` ignores `SIGILL`), `snprintf-test` (errors for `n > INT_MAX` and a null buffer), `lib_common_realloc` (a block grown in place) |
+| Question 7: the test is wrong | `lib_common_strrchr`, `lib_common_strlen` |
+| Question 8: the 6502's zero page | `bss-name`, `bug2207`, `bug2608` |
+| Question 9: more code than a bank holds | `compare-rev12`, `compare-rev31`, `compare-rev32`, `compare-rev34`, `compare-rev51` |
+
+## Questions for the owner, from the `test/val` run (2026-12-04)
+
+Answer 3 allows no reason to leave a program out but its three without asking you; these four are those.
+
+6. **cc65's library beyond C** (18 programs). They call functions cc65's library has and C's doesn't, or check
+   cc65's choice where C leaves one open.
+   - (a) The native library provides them all, in C, declared through PDCLib's extension hooks (headers of
+     oocc's in `include/native816/oocc/`, PDCLib's own unchanged): `strdup`, `strndup`, `strnlen`, `stpcpy`,
+     `bzero`, `strcasecmp`/`strncasecmp`/`stricmp`/`strnicmp`, `strcasestr`, `isascii`, `htons`/`htonl`/
+     `ntohs`/`ntohl` (a plain-C `arpa/inet.h` natively: cc65's has 6502 assembly in it), `posix_memalign`,
+     `_heapmaxavail`/`_heapmemavail`, `mul20`/`mul40`, `close`/`unlink` over the system layer; and cc65's
+     choices: `rand`'s sequence, `SIG_DFL` ignoring a signal, `snprintf`'s two errors, `realloc` growing in
+     place.
+   - (b) Only those found beyond cc65 too (POSIX's: the string functions, `htons` and kin, `posix_memalign`,
+     `close`/`unlink`, and `snprintf`'s `EOVERFLOW`); cc65's own (`mul20`/`mul40`, `_heapmaxavail`, `rand`'s
+     sequence, `SIG_DFL`, `realloc` in place, a null buffer) left out under (i).
+   - (c) None: all 18 left out under (i), as tests of cc65's 6502 library.
+
+   **Recommended: (a).** About 300 lines of C, each choice C allows; a program written for cc65 then builds
+   natively as it is, and C2's OODOS library starts with cc65's interface.
+7. **Two tests that are wrong.** `lib_common_strrchr` expects `strrchr(s, '\0')` to give NULL, as cc65's 6502
+   library does: C says it gives the terminator, as PDCLib does. `lib_common_strlen` fills 699 bytes and
+   expects a length of 700, so it reads a byte it never wrote; sim65's memory starts at `$FF`, run816's at 0.
+   Both shown in sim65.
+   - (a) Leave both out natively for that reason, and note both in `UPSTREAM-BUGS.md` (cc65's `strrchr`, and the
+     test that reads memory it never wrote).
+   - (b) Make the native library's `strrchr` match cc65's, and run816's memory start as sim65's.
+
+   **Recommended: (a).** (b) puts a bug in the native library and makes a test pass by luck.
+8. **The 6502's zero page** (3 programs: `#pragma bss-name`/`data-name` to `"ZEROPAGE"`; `bug2608` also checks
+   that the address is below 256). Natively the direct page is C's and moves with D (spec section 5), so data
+   can't be put there.
+   - (a) Leave them out under (i): they test the 6502's zero page.
+   - (b) Natively, give the `ZEROPAGE` segment ordinary memory in bank 0, reached by absolute addressing:
+     `bss-name` and `bug2207` would pass, `bug2608` still left out.
+
+   **Recommended: (a).** A program that asks for the zero page wants fast access, which (b) would quietly not
+   give; C3 or C2 can decide what a fast-data pragma means natively.
+9. **More code than a bank holds** (5 `compare-rev` programs: 75 to 91 KB of code from one file, unoptimised;
+   `compare-rev12`'s own code is 66,946 bytes). A function can't cross a bank, and ld65 can't split one
+   segment across banks.
+   - (a) Leave them out until C3 (the optimiser), and run them again there.
+   - (b) Now: the compiler starts a new code segment (`CODE2`, `CODE3` ...) between functions when a file's
+     code nears a bank, and run816's layout gives each a bank.
+
+   **Recommended: (a).** These are generated stress tests; ordinary files are far smaller. If C3's code still
+   doesn't fit, (b) belongs with C4's large model.
+
+The answers are recorded verbatim below before code.
