@@ -232,3 +232,45 @@ this compiler and main's, and each change's edge cases were probed directly.
   the store and load across steps that C3(c)'s pass removes.
 - F4 accepted: a long's `(Offs + 2) & 0xFFFF` would wrap for a member at offset $FFFE or more, which no bank 0 object
   has.
+
+### C3(c): the native optimizer, `-O` (2026-12-05)
+
+- `src/cc65/codeopt816.c` runs in place of cc65's optimizer natively (`codeopt.c`'s RunOpt), with `-O` only
+  (answer 2): cc65's jump steps (dead jumps, dead code, jump cascades, branch distance), which don't depend on
+  register widths, and seven of its own. Each changes a register or flag only where a liveness scan shows it dead
+  on every path (it follows branches and jumps, up to four on each path; a SEP, a loop or anything unknown ends it
+  unproven):
+  - BoolBranch: a comparison made into 0 or 1 only to be branched on, made into the branches;
+  - BranchOverJump: `bxx L; jmp X; L:` made one inverted long branch;
+  - StoreLoad: a store to a stack slot or pseudo-register and its load straight back (a long's too);
+  - LoadStore: a load and a store straight back to the same place (C3(b)'s F3, a long's shift by 9-15 or 25-31);
+  - TableIndex: `clc; adc #table; tay; lda a:n,y` made `tay; lda a:table+n,y`, only for an offset known not
+    negative (an AND, then left shifts): an index doesn't wrap at $FFFF as ADC does (test/val's bug3010 found it);
+  - CmpZero: `cmp #0` after the insn that set N/Z from A, read only by a Z or N branch, C dead on both paths;
+  - UnusedWrites: a transfer, or a load of a constant, a slot or a pseudo-register, whose results are all dead.
+- Branches are all made long, then shortened while the code shrinks: the templates' BRAs may be moved out of reach.
+  A native immediate counts 3 bytes in `opcodes.c` (REP's and SEP's 2), so distances are right.
+- `OOCC_OPT816_OFF` names steps to leave out, to find which one a wrong result comes from.
+- `-O`: the library and the S1 trial are built with it; `ci/check.sh` runs the native suites and the OO-2's library
+  tests again with `OOCC_OPT=-O`; `main.c`'s note that `-O` is ignored natively is gone.
+- `test/oocc/c/peephole.c`: each step's pattern and a near miss. Each step broken in turn fails it, except two
+  checks the templates give no way to reach: CmpZero's C (its only `cmp #0` with C read after reaches it with C
+  already 1) and LoadStore's X slot (no template stores A back and X elsewhere).
+- With `-O`, `compare-rev31`, `compare-rev32` and PDCLib's four stream printf drivers fit a bank, and run (C1(e)'s
+  answer 9).
+
+The S1 trial, kit 0.9, with `-O`:
+
+| | vbcc `-O0` | after C3(b) | after C3(c) |
+|---|---|---|---|
+| liboofs's code (bytes) | 123,749 | 144,491 | 118,631 |
+| mkfs (cycles) | 2,987,480 | 3,087,451 | 2,932,187 |
+| a 4 KB create (median) | 5,431,967 | 6,281,237 | 5,787,795 |
+| a lookup (median) | 184,967 | 181,725 | 173,432 |
+| the whole run | 680 M | 797 M | 734 M |
+| the stack (bytes) | 581 | 430 | 430 |
+
+All under vbcc `-O0`'s but a create, 6.5% over. A profile of the run (a sample every 1,000 cycles): `bytes.c`'s
+two CRCs 58%, the trial's MVN stub 14%, `log.c` 10%, `node.c` 8%. What is left in the CRC loop is the templates':
+a long's `eor` with the stack (`phx; pha` ... `eor 1,s; tay; txa; eor 3,s; tya; ply; ply`) and `n--` on a long
+(the value saved by PHP around the subtraction).
