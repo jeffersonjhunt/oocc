@@ -232,3 +232,69 @@ this compiler and main's, and each change's edge cases were probed directly.
   the store and load across steps that C3(c)'s pass removes.
 - F4 accepted: a long's `(Offs + 2) & 0xFFFF` would wrap for a member at offset $FFFE or more, which no bank 0 object
   has.
+
+### C3(c): the native optimizer, `-O` (2026-12-05)
+
+- `src/cc65/codeopt816.c` runs in place of cc65's optimizer natively (`codeopt.c`'s RunOpt), with `-O` only
+  (answer 2): cc65's jump steps (dead jumps, dead code, jump cascades, branch distance), which don't depend on
+  register widths, and seven of its own. Each changes a register or flag only where a liveness scan shows it dead
+  on every path (it follows branches and jumps, up to four on each path; a SEP, a loop or anything unknown ends it
+  unproven):
+  - BoolBranch: a comparison made into 0 or 1 only to be branched on, made into the branches;
+  - BranchOverJump: `bxx L; jmp X; L:` made one inverted long branch;
+  - StoreLoad: a store to a stack slot or pseudo-register and its load straight back (a long's too);
+  - LoadStore: a load and a store straight back to the same place (C3(b)'s F3, a long's shift by 9-15 or 25-31);
+  - TableIndex: `clc; adc #table; tay; lda a:n,y` made `tay; lda a:table+n,y`, only for an offset known not
+    negative (an AND, then left shifts): an index doesn't wrap at $FFFF as ADC does (test/val's bug3010 found it);
+  - CmpZero: `cmp #0` after the insn that set N/Z from A, read only by a Z or N branch, C dead on both paths;
+  - UnusedWrites: a transfer, or a load of a constant, a slot or a pseudo-register, whose results are all dead.
+- Branches are all made long, then shortened while the code shrinks: the templates' BRAs may be moved out of reach.
+  A native immediate counts 3 bytes in `opcodes.c` (REP's and SEP's 2), so distances are right.
+- `OOCC_OPT816_OFF` names steps to leave out, to find which one a wrong result comes from.
+- `-O`: the library and the S1 trial are built with it; `ci/check.sh` runs the native suites and the OO-2's library
+  tests again with `OOCC_OPT=-O`; `main.c`'s note that `-O` is ignored natively is gone.
+- `test/oocc/c/peephole.c`: each step's pattern and a near miss. Each step broken in turn fails it, except two
+  checks the templates give no way to reach: CmpZero's C (its only `cmp #0` with C read after reaches it with C
+  already 1) and LoadStore's X slot (no template stores A back and X elsewhere).
+- With `-O`, `compare-rev31`, `compare-rev32` and PDCLib's four stream printf drivers fit a bank, and run (C1(e)'s
+  answer 9).
+
+The S1 trial, kit 0.9, with `-O` (with the review's fixes: F1's tighter bound costs 835 bytes and 0.1%):
+
+| | vbcc `-O0` | after C3(b) | after C3(c) |
+|---|---|---|---|
+| liboofs's code (bytes) | 123,749 | 144,491 | 119,466 |
+| mkfs (cycles) | 2,987,480 | 3,087,451 | 2,943,665 |
+| a 4 KB create (median) | 5,431,967 | 6,281,237 | 5,794,960 |
+| a lookup (median) | 184,967 | 181,725 | 173,638 |
+| the whole run | 680 M | 797 M | 735 M |
+| the stack (bytes) | 581 | 430 | 430 |
+
+All under vbcc `-O0`'s but a create, 6.7% over. A profile of the run (a sample every 1,000 cycles): `bytes.c`'s
+two CRCs 58%, the trial's MVN stub 14%, `log.c` 10%, `node.c` 8%. What is left in the CRC loop is the templates':
+a long's `eor` with the stack (`phx; pha` ... `eor 1,s; tay; txa; eor 3,s; tya; ply; ply`) and `n--` on a long
+(the value saved by PHP around the subtraction).
+
+### C3(c) review round 1 (2026-12-05, at a63998b03): the owner's disposition
+
+> as recommended
+
+The reviewer ran about 3,000 seeded random programs with every step on against every step off; all agreed but
+for F1.
+
+- F1 fixed (major): TableIndex's bound let a mask with bit 15 through (a byte table's `i & ~1`, `and #$FFFE` with
+  no shift), so a negative offset from a symbol plus a constant read bank 1: 12 of 600 random programs. The mask,
+  shifted, must now stay below $8000. `peephole.c` checks it (51: a byte table and an int table, an index of -2
+  through `& ~1`); against the old bound it fails.
+- F2 fixed: a call is taken to read Y as well as A and X (inline assembly may pass something in Y; the compiler's
+  calls don't). Seen: the reviewer's inline-assembly `ldy` before a `jsl` stays with `-O`.
+- F3 fixed: TableIndex needs C dead after the loads, and A unless one of them is an LDA (it changes both). No
+  template reaches it today: correct by reading.
+- F4 fixed: an indexed pseudo-register (`r0,x`) is no longer a "same slot" (X may change between). Only inline
+  assembly could reach it: correct by reading.
+- F5 documented: only the word `-O` brings back the six oversized tests; the library is built with `-O` always, so
+  the gate's unoptimised run links an optimised library.
+
+Logged, not this unit's (found by the reviewer, there before C3(c)): **unoptimised, a large expression can fail
+to assemble**, "Range error" on a template's BRA, in 38 of 590 random programs; `-O` settles branch sizes, so it
+hides it. To fix next, before C4, as a unit of its own.

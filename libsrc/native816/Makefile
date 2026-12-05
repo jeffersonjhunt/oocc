@@ -38,8 +38,8 @@ CC65    := $(BIN)/cc65
 CA65    := $(BIN)/ca65
 AR65    := $(BIN)/ar65
 
-# The library's code goes in LIBCODE, which native.cfg places in a bank of its own
-CFLAGS  := --native816 --code-name LIBCODE -I $(TOP)/include/native816 -I $(TOP)/include -I sys
+# The library's code goes in LIBCODE, which native.cfg places in a bank of its own; optimised (C3(c))
+CFLAGS  := --native816 -O --code-name LIBCODE -I $(TOP)/include/native816 -I $(TOP)/include -I sys
 
 # PDCLib is C99; cc65's own sources (time/) want cc65's mode, which declares _tz
 PDCLIB_FLAGS := --standard c99

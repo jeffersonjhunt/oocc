@@ -1247,10 +1247,6 @@ int main (int argc, char* argv[])
         }
         CPU = CPU_65816;
         DefineNumericMacro ("__OOCC_NATIVE816__", 1);
-        if (IS_Get (&Optimize)) {
-            fprintf (stderr, "%s: note: -O is ignored with --native816 until "
-                     "oocc has a 65816 optimiser\n", ProgName);
-        }
     }
     if (CPU == CPU_UNKNOWN) {
         if (Target != TGT_UNKNOWN) {

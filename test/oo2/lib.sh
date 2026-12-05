@@ -5,6 +5,8 @@
 # set fails; a program that doesn't return to the monitor fails.
 #
 # Usage: test/oo2/lib.sh BINDIR
+# OOCC_OPT: options given to every native compile here, "-O" for the optimizer's run (C3(c), plans/c3-optimiser.md
+# answer 2); empty, the compiler's own code.
 set -e
 [ $# -eq 1 ] || { echo "usage: $0 BINDIR" >&2; exit 2; }
 BIN=$(cd "$1" && pwd)
@@ -23,7 +25,7 @@ fail=0
 for t in "$R"/test/oo2/c/*.c; do
     n=$(basename "$t" .c)
     if [ ! -f "${t%.c}.out" ]; then echo "$n: no $n.out"; fail=$((fail + 1)); continue; fi
-    "$BIN/cc65" --native816 -I "$R/include/native816" -o "$W/$n.s" "$t" >"$W/$n.log" 2>&1 &&
+    "$BIN/cc65" --native816 $OOCC_OPT -I "$R/include/native816" -o "$W/$n.s" "$t" >"$W/$n.log" 2>&1 &&
     "$BIN/ca65" -o "$W/$n.o" "$W/$n.s" >>"$W/$n.log" 2>&1 &&
     "$BIN/ld65" -C "$R/lib/oo2.cfg" -o "$W/$n.bin" "$W/$n.o" "$R/lib/oo2.lib" >>"$W/$n.log" 2>&1 ||
         { echo "$n: didn't build: $(grep -i -m1 error "$W/$n.log")"; fail=$((fail + 1)); continue; }

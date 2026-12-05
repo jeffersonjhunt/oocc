@@ -41,6 +41,9 @@ cd "$DIR"
 
 echo "oocc ci: $SHA on $(uname -m) ($(hostname)), $(cc --version | head -1), -j$J, in $DIR"
 step() { echo "=== $* ($(date +%T))"; "$@"; }
+# The first run of the native suites is unoptimised whatever the caller has set; the second sets -O. Either way
+# they link the library as built above, with -O (libsrc/native816/Makefile): no unoptimised library is built
+unset OOCC_OPT
 # An export has no .git: give the build the commit, so the banners name it.
 B="BUILD_ID=Git $SHA"
 
@@ -67,6 +70,13 @@ step sh test/oocc/misc.sh "$RUN816" bin
 echo "=== the OO-2 under its ROM monitor (C2) ($(date +%T))"
 step sh test/oo2/lib.sh bin
 step sh test/oo2/s1.sh bin
+echo "=== the native suites again, optimised: OOCC_OPT=-O (C3(c)) ($(date +%T))"
+step env OOCC_OPT=-O sh test/oocc/run.sh "$RUN816" bin
+step env OOCC_OPT=-O sh test/oocc/val.sh "$RUN816" bin
+step env OOCC_OPT=-O sh test/oocc/pdclib.sh "$RUN816" bin
+step env OOCC_OPT=-O sh test/oocc/ref.sh "$RUN816" bin
+step env OOCC_OPT=-O sh test/oocc/misc.sh "$RUN816" bin
+step env OOCC_OPT=-O sh test/oo2/lib.sh bin
 
 echo "=== oocc ci PASSED: $SHA on $(uname -m) ($(date +%T))"
 if [ $KEEP -eq 0 ]; then rm -rf "$DIR"; else echo "kept: $DIR"; fi

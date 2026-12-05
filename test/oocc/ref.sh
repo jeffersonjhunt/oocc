@@ -8,6 +8,8 @@
 # exact. An empty run fails, and a native output with a line changed must be caught.
 #
 # Usage: test/oocc/ref.sh RUN816 BINDIR
+# OOCC_OPT: options given to every native compile here, "-O" for the optimizer's run (C3(c), plans/c3-optimiser.md
+# answer 2); empty, the compiler's own code.
 set -e
 
 # run FILE: 0 if FILE's native output equals gcc's; otherwise 1, and the reason on stdout
@@ -24,7 +26,7 @@ run() {
         { echo "$n: gcc didn't build it: $(grep -m1 'error' "$d/gcc.log")"; return 1; }
     (cd "$d/host" && "../host.exe" </dev/null >"../ref.txt" 2>/dev/null) ||
         { echo "$n: gcc's reference exited $?, so its output can't be trusted"; return 1; }
-    "$BIN/cc65" --native816 -I "$R/include/native816" -o "$d/$n.s" "$1" >"$d/cc.log" 2>&1 &&
+    "$BIN/cc65" --native816 $OOCC_OPT -I "$R/include/native816" -o "$d/$n.s" "$1" >"$d/cc.log" 2>&1 &&
     "$BIN/ca65" -o "$d/$n.o" "$d/$n.s" >>"$d/cc.log" 2>&1 &&
     "$BIN/ld65" -C "$R/lib/native816.cfg" -o "$d/$n.bin" "$d/$n.o" "$R/lib/native816.lib" >>"$d/cc.log" 2>&1 ||
         { echo "$n: didn't build natively: $(grep -i -m1 'error' "$d/cc.log")"; return 1; }

@@ -7,12 +7,14 @@
 # fails; and the last check shows a nonzero exit is caught. The programs run in parallel.
 #
 # Usage: test/oocc/val.sh RUN816 BINDIR
+# OOCC_OPT: options given to every native compile here, "-O" for the optimizer's run (C3(c), plans/c3-optimiser.md
+# answer 2); empty, the compiler's own code.
 set -e
 
 # run FILE: 0 if FILE built natively and exited 0 in run816; otherwise 1, and the reason on stdout
 run() {
     n=$(basename "$1" .c)
-    "$BIN/cc65" --native816 -I "$R/include/native816" -o "$W/$n.s" "$1" >"$W/$n.log" 2>&1 &&
+    "$BIN/cc65" --native816 $OOCC_OPT -I "$R/include/native816" -o "$W/$n.s" "$1" >"$W/$n.log" 2>&1 &&
     "$BIN/ca65" -o "$W/$n.o" "$W/$n.s" >>"$W/$n.log" 2>&1 &&
     "$BIN/ld65" -C "$R/lib/native816.cfg" -o "$W/$n.bin" "$W/$n.o" "$R/lib/native816.lib" >>"$W/$n.log" 2>&1 ||
         { echo "$n: didn't build: $(grep -i -m1 'error' "$W/$n.log")"; return 1; }
@@ -64,8 +66,10 @@ FNPTR="nullptr"
 WRONG="lib_common_strrchr lib_common_strlen lib_common_strnlen"
 # - answer 8: data in the 6502's zero page (#pragma bss-name or data-name "ZEROPAGE"):
 ZP="bss-name bug2207 bug2608"
-# - answer 9: more code from one file than a bank holds, until C3's optimiser (compare-rev12 fits from C3(b)):
+# - answer 9: more code from one file than a bank holds unoptimised (compare-rev12 fits from C3(b)); with -O
+#   (C3(c)) they fit, and run (only for the word -O itself: -Oi, -Or and -Os leave them out, as before):
 BIG="compare-rev31 compare-rev32"
+case " $OOCC_OPT " in *" -O "*) BIG= ;; esac
 # - answer 10: cc65's classification of DEL and of 128 to 255, its targets' character sets', not C's:
 CTYPE="lib_common_ctype"
 SKIP=" $(echo $ASM6502 $GOTO_WRAP $FNPTR $WRONG $ZP $BIG $CTYPE) "
