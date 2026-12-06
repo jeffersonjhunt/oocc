@@ -54,6 +54,14 @@ if [ "$pass" -lt 30 ]; then
     echo "FAIL: only $pass tests passed: fewer found than there are"
     fail=$((fail + 1))
 fi
+# Review F2: under -O, volatile reads through pointers whose values are unused stay (volread.c: five loads)
+# shellcheck disable=SC2086 # options are words
+"$BIN/cc65" $CC -O -o "$W/volread-O.s" "$H/volread.c"
+nread=$(grep -c 'lda[[:space:]]*\[r0\],y' "$W/volread-O.s" || true)
+if [ "$nread" -ne 5 ]; then
+    echo "FAIL: volread.c with -O reads through a pointer $nread times, not 5: a volatile read was dropped"
+    fail=$((fail + 1))
+fi
 if one "$R/test/oocc/c/ret42.c" 43 >/dev/null; then
     echo "FAIL: ret42.c held to 43 passed: the check can't fail"
     fail=$((fail + 1))

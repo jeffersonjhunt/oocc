@@ -693,7 +693,9 @@ static unsigned OptCmpZero (CodeSeg* S)
 static unsigned OptUnusedWrites (CodeSeg* S)
 /* A transfer, or a load of a constant, a stack slot or a pseudo-register,
 ** whose every result (the register, N and Z) is dead: it goes. Loads from
-** other memory stay, as reading it may matter.
+** other memory stay, as reading it may matter: so does a load through a
+** pseudo-register ([r0],y in the large data model; (r0),y), which reads what
+** it points to, and an indexed one (as SameSlot has it).
 */
 {
     unsigned Changes = 0;
@@ -706,7 +708,8 @@ static unsigned OptUnusedWrites (CodeSeg* S)
             Is (E, "tax") || Is (E, "tay") || Is (E, "txa") || Is (E, "tya")   ||
             Is (E, "txy") || Is (E, "tyx")                                     ||
             ((Is (E, "lda") || Is (E, "ldx") || Is (E, "ldy"))              &&
-             (E->AM == AM65_IMM || E->AM == AM65_SR || IsReg (E->Arg)));
+             (E->AM == AM65_IMM || E->AM == AM65_SR                          ||
+              ((E->AM == AM65_ZP || E->AM == AM65_ABS) && IsReg (E->Arg))));
 
         /* A label on it doesn't matter: from any path that reaches it, its
         ** results go only where its own path goes on
