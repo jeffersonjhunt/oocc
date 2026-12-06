@@ -298,3 +298,106 @@ for F1.
 Logged, not this unit's (found by the reviewer, there before C3(c)): **unoptimised, a large expression can fail
 to assemble**, "Range error" on a template's BRA, in 38 of 590 random programs; `-O` settles branch sizes, so it
 hides it. To fix next, before C4, as a unit of its own.
+
+### C3(e): the CRC loop's templates (2026-12-06)
+
+After C3(c), only one S1 figure was over vbcc `-O0`'s: a create, 6.7% over. It is mostly liboofs's `oofs_crc32c` and
+`oofs_crc32` over 4 KB blocks (`bytes.c`, 58% of a sampled run). These changes were made in `src/cc65/codegen816.c`,
+where the waste is generated. Each was measured on the trial and is kept because it makes the create faster.
+
+1. **A long XOR, OR or AND with its left operand on the stack and a right operand whose high word is known to be 0**
+   (`crc ^ *p`: the byte is made long by `ldx #$0000`). OnStack emits `eor 1,s; plx; plx` (OR: `ora`): the
+   result's high word is the operand's own, pulled straight into X. AND emits `and 1,s; ply; ply`, keeping X at 0.
+   That is 15 cycles instead of 26-28 (`eor 1,s; tay; txa; eor 3,s; tax; tya; ply; ply`). No form beat the general
+   case's 28 cycles (storing the low word over the operand and pulling it back costs 29), so that case is unchanged.
+   An add (`clc` first) isn't changed.
+2. **A long's `n--` or `n++` whose result isn't wanted** (DoDec and DoInc with `CF_NOKEEP`: a statement's, or a
+   deferred one at a sequence point after the old value has been tested, as in `while (n--)`). LongStep works on
+   the variable in place, a local's `n,s` or a static's `a:name`:
+   - `--`: `lda lo; bne L; lda hi; dec a; sta hi; lda #$0000; L: dec a; sta lo`.
+   - `++`: `lda lo; inc a; sta lo; bne L; lda hi; inc a; sta hi; L:`.
+   In the loop this is 15 cycles instead of 41 (the long loaded into A/X, the subtraction's TAY/TXA shuffle, and
+   both words stored). A and X are left undefined: under `CF_NOKEEP` the old template overwrote both too.
+   Compound assignments (`n -= 5`) never reach LongStep, since they aren't `CF_NOKEEP`. A general form for other
+   constants was written first and then taken out, because nothing reached it.
+
+**Why HighWordZero is sound.** It holds only when the last entry in the function's code segment is `ldx #$0000`
+and no label is pending (`CS_HavePendingLabel`).
+- In cc65's code segment, an entry can be reached other than by falling through only by a jump or branch to a
+  label attached to it. A label defined for the next instruction (`g_defcodelabel`) waits in the segment's
+  pending list until that instruction is added. So with none pending, the template's first instruction is
+  reached only from the `ldx`, and X is 0 there.
+- The `?:` in `l ^ (t ? l2 : *p)` is the case the label check is for: the byte's branch ends with `ldx #$0000`, but
+  the long's branch joins at the pending label. `crcloop.c` checks it.
+- The front end never puts or moves code between that `ldx` and the template's instructions. In `hie_internal`
+  (expr.c) the right operand is loaded (`LoadExpr`, ending with n816_reglong's `ldx #$0000` for an unsigned
+  value), then `g_typeadjust`, then the generator (`Gen->Func`). No code mark is taken between them, so neither
+  `RemoveCode` nor `MoveCode` can cut or insert there. The only `RemoveCode` on that path (`Mark2`, a constant
+  right operand) makes the operation `CF_CONST`, which OnStack turns away first. Moves made by outer constructs
+  (a `for` loop's increment, arguments) move whole expressions, the `ldx` and the template together.
+- A `g_typeadjust` that emits code (n816_toslong) ends with `ldx r1+2`, so it never looks like a zero.
+- With `-O`, UnusedWrites may later delete the `ldx #$0000` where X is dead after it. In the XOR and OR form X is
+  then dead, since `plx` overwrites it. In the AND form X is the result's high word and stays live, so the `ldx`
+  stays.
+
+**Measured and dropped:** an int's or char's `+= 1` and `-= 1` as `inc a` / `dec a` (`p++`) made liboofs 289
+bytes smaller, mkfs and a lookup slightly faster, but a create 13,399 cycles slower. In the CRC loop the CLC it
+saved was what made C dead before the `while (n--)` test's PHP. Without it, C3(c)'s TableIndex scan sees C live
+at the PHP and keeps `clc; adc #_crcc_table` on every byte.
+
+**test/oo2/s1.sh fixed:** its `seg()` used awk's `v ? v : 0`. mawk reads a hex size like `000E83` as the number 0
+(0e83), so these templates' LIBCODE of $0E83 bytes counted as 0 and the packing overflowed bank 2. Main passes
+only because its LIBCODE size, `000E8C`, isn't of that form. The test is now `v != ""`.
+
+**Tests:** `test/oocc/c/crcloop.c` covers:
+- XOR, OR and AND with a byte through a pointer, an unsigned int, a signed int and a signed char made long, a long,
+  and operands the other way round, on four left values, with both words of every result checked;
+- a long local's and static's `++` and `--` (statement, and tested as they step) and `+=`/`-=` of constants, from
+  0, 1, $FFFF, $10000, $10001, $FFFFFFFF and $12345678;
+- the `?:` case;
+- `while (n--)` over $10001 counts;
+- CRC-32 and CRC-32C of "123456789" in liboofs's shape.
+
+It passes with main's compiler. Each deliberately broken template fails it, without and with `-O`:
+
+| Break | Fails at check |
+|---|---|
+| XOR/OR's `plx; plx` made `ply; ply` | 43 |
+| AND's `ply; ply` made `plx; plx` | 45 |
+| HighWordZero without its label check | 214, the `?:` |
+| `--` without the `lda #$0000` after the borrow | 103 |
+| `++` with its `bne` made `bra` (never a carry) | 137 |
+
+logic0-logic3 are generated (Python 3). For each left value in `0x12345678, 0x00005678, 0xFFFF0000, 0x80000001`
+and each expression in `l ^ *p, l | *p, l & *p, l ^ u, l | u, l & u, l ^ s, l & s, l ^ sc, l | sc, l ^ l2, l & l2,
+l | l2, *p ^ l, u & l`, with `*p = 0xA5, u = 0xBEEF, s = -2, sc = -3, l2 = 0x0F0F1234`, it emits
+`if ((expr) != 0x%08XUL) return code;`, the result masked to 32 bits (s and sc sign-extended), codes counting from
+43.
+
+**The 6502's output** is unchanged: `test/val` was compiled for `-t sim6502` with no option, `-O` and `-Osir`, by
+main's compiler (fb6ee22e9) and this one. All 318 files that compile are identical but for the version comment.
+
+The S1 trial, kit 0.9, with `-O`:
+
+| | vbcc `-O0` | after C3(c) | after C3(e) |
+|---|---|---|---|
+| liboofs's code (bytes) | 123,749 | 119,466 | 119,171 |
+| mkfs (cycles) | 2,987,480 | 2,943,665 | 2,843,125 |
+| a 4 KB create (median) | 5,431,967 | 5,794,960 | 5,321,742 |
+| a lookup (median) | 184,967 | 173,638 | 172,908 |
+| the whole run | 680 M | 735 M | 674 M |
+| the stack (bytes) | 581 | 430 | 430 |
+
+A create is now 2.0% under vbcc `-O0`'s, so every S1 figure is under it. Each change's share, measured with the
+other in place:
+- HighWordZero: a create 5,488,470 without it, 166,728 cycles;
+- LongStep: 5,628,232 without it, 306,490 cycles.
+
+### C3(e) review round 1 (2026-12-06, at 92051a1bf): F1 and F2, tests only
+
+- F1 fixed: nothing failed without LongStep's `CF_NOKEEP` check. `crcloop.c` now uses each step's value
+  (`x = ++n`, `x = --gn`, `x = (n += 1)`, `x = (gn -= 1)`) from the seven start values. With the mask made
+  `(Flags & (CF_CONST | CF_TEST)) != CF_CONST`, it fails (2), plain and with `-O`.
+- F2 fixed: nothing failed without OnStack's `First == 0`, which keeps an add away from the high-word-0 form. It
+  checks `l + *p` and `*p + l` with and without a carry into the high word ($1FFFF + $FF = $200FE). With
+  `First == 0` dropped, it fails (216), plain and with `-O`.
