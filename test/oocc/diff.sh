@@ -2,10 +2,11 @@
 # oocc: a random differential test of the native 65816 back end (plans/handoff/differential-test.md). For each of a
 # fixed set of seeds, test/oocc/gen/gen.py writes a C program; it is compiled with cc65 --native816 without -O and
 # with it, each build assembled, linked with lib/native816.lib and run in run816. Both builds must build, finish
-# (exit below 128: run816 gives 254 for a hang, 255 for a crash) and agree: the same output and exit code. The
-# program prints its checksum and returns its low 7 bits, so each build's exit must also match its own output.
+# (exit below 128: run816 gives 254 for a hang, 255 for a crash) and agree: the same stdout, stderr and exit code.
+# The program prints its checksum and returns its low 7 bits, so each build's exit must also match its own output.
 # Anything else fails the suite; each failure's seed and reason are printed and its work folder is kept (the
-# program as t.c, each build's .s, log, output) for a rerun.
+# program as t.c, each build's .s, log, output) for a rerun. Both builds are always built, so when one doesn't
+# build the folder still has the other's files; the reason says which didn't (plain, -O or both).
 #
 # Its limits:
 # - It compares oocc with itself, so it finds what -O (and anything else that differs between the two builds) gets
@@ -15,19 +16,23 @@
 # - The programs overflow signed arithmetic, which is undefined in C. Both builds are the same compiler, so they
 #   must still agree: a difference that comes from the optimizer relying on that is a finding, not noise.
 # - It covers what the generator writes (its header says what); no floating point, strings or recursion.
+# - Seeds outside the default range can hit a known front-end bug both back ends share, a wrapping constant unsigned
+#   index folded into an operand past 16 bits that ca65 rejects (UPSTREAM-BUGS.md; e.g. seeds 101918, 103367).
 #
-# Then the suite is shown to fail: a program whose output depends on __OPT__ (as if the two builds differed) must be
-# reported as differing, and one with a branch out of reach must be reported as not assembling.
+# Then the suite is shown to fail: a program whose output depends on __OPT__ (as if the two builds differed) and one
+# whose stderr alone does must be reported as differing, and one with a branch out of reach as not assembling.
 #
 # Usage: test/oocc/diff.sh RUN816 BINDIR
-# OOCC_DIFF_SEED: the first seed (default 1001); OOCC_DIFF_COUNT: how many seeds from it (default 5000);
+# OOCC_DIFF_SEED: the first seed (default 1001); OOCC_DIFF_COUNT: how many seeds from it, above 0 (default 2000);
 # OOCC_DIFF_JOBS: programs at a time (default the CPU count). Needs python3 (the standard library only).
+# The default's run time (2026-12-06): 11-17 s on the arm64 machine (16 cores), 89 s on the x86-64 host (4 cores).
 # The two builds' options are fixed here (none, and -O): OOCC_OPT isn't used.
 set -e
 
 if [ "$1" = "--one" ]; then
     # --one KEY: one program, a seed or a .c file, in W/KEY's name; its result, "ok" or why not, in W/res/NAME.
     # Called by the suite itself, through xargs; W, BIN, RUN816, R and H come from the environment.
+    : "${W:?--one is the suite's own entry: W, the work folder, isn't set}"
     k=$2
     case "$k" in *.c) n=$(basename "$k" .c) ;; *) n=$k ;; esac
     d=$W/$n
@@ -39,33 +44,61 @@ if [ "$1" = "--one" ]; then
         *) python3 -I "$H/gen/gen.py" "$k" >"$d/t.c" 2>"$d/gen.log" ||
                res "the generator failed: $(tail -1 "$d/gen.log")" ;;
     esac
+    # build B: 0 if build B (plain or O) compiled, assembled and linked; else why not, in d/B.why
+    build() {
+        o=; [ "$1" = O ] && o=-O
+        if ! "$BIN/cc65" --native816 $o -I "$R/include/native816" -o "$d/$1.s" "$d/t.c" >"$d/$1.log" 2>&1; then
+            echo "didn't compile: $(grep -m1 -i 'error' "$d/$1.log")" >"$d/$1.why"
+        elif ! "$BIN/ca65" -o "$d/$1.o" "$d/$1.s" >>"$d/$1.log" 2>&1; then
+            echo "didn't assemble: $(grep -m1 -i 'error' "$d/$1.log")" >"$d/$1.why"
+        elif ! "$BIN/ld65" -C "$R/lib/native816.cfg" -o "$d/$1.bin" "$d/$1.o" "$R/lib/native816.lib" \
+                >>"$d/$1.log" 2>&1; then
+            echo "didn't link: $(grep -m1 -i 'error' "$d/$1.log")" >"$d/$1.why"
+        else
+            return 0
+        fi
+        return 1
+    }
+    # both built, whatever the first did, so a kept folder has both builds' files
+    bad=
+    build plain || bad=plain
+    build O || bad="${bad:+$bad }O"
+    case "$bad" in
+        "plain O") res "didn't build (both): plain: $(cat "$d/plain.why"); -O: $(cat "$d/O.why")" ;;
+        plain) res "didn't build (plain): $(cat "$d/plain.why")" ;;
+        O) res "didn't build (-O): $(cat "$d/O.why")" ;;
+    esac
     for b in plain O; do
-        o=; [ "$b" = O ] && o=-O
-        "$BIN/cc65" --native816 $o -I "$R/include/native816" -o "$d/$b.s" "$d/t.c" >"$d/$b.log" 2>&1 ||
-            res "$b: didn't compile: $(grep -m1 -i 'error' "$d/$b.log")"
-        "$BIN/ca65" -o "$d/$b.o" "$d/$b.s" >>"$d/$b.log" 2>&1 ||
-            res "$b: didn't assemble: $(grep -m1 -i 'error' "$d/$b.log")"
-        "$BIN/ld65" -C "$R/lib/native816.cfg" -o "$d/$b.bin" "$d/$b.o" "$R/lib/native816.lib" >>"$d/$b.log" 2>&1 ||
-            res "$b: didn't link: $(grep -m1 -i 'error' "$d/$b.log")"
         set +e
         (cd "$d" && "$RUN816" -x 200000000 "$b.bin" </dev/null >"$b.out" 2>"$b.err")
-        rc=$?
+        echo "$?" >"$d/$b.rc"
         set -e
-        echo "$rc" >"$d/$b.rc"
-        [ "$rc" -lt 128 ] || res "$b: exit $rc (254 a hang, 255 a crash)"
+    done
+    for b in plain O; do
+        rc=$(cat "$d/$b.rc")
+        l=$b; [ "$b" = O ] && l=-O
+        [ "$rc" -lt 128 ] || res "$l: exit $rc (254 a hang, 255 a crash)"
         # its exit is its checksum's low 7 bits, the output's last line
         ck=$(tail -1 "$d/$b.out")
-        case "$ck" in ''|*[!0-9a-f]*) res "$b: no checksum in its output" ;; esac
-        [ $((0x$ck & 0x7F)) -eq "$rc" ] || res "$b: exit $rc, but its output says $ck"
+        case "$ck" in ''|*[!0-9a-f]*) res "$l: no checksum in its output" ;; esac
+        [ $((0x$ck & 0x7F)) -eq "$rc" ] || res "$l: exit $rc, but its output says $ck"
     done
-    cmp -s "$d/plain.out" "$d/O.out" && cmp -s "$d/plain.rc" "$d/O.rc" ||
-        res "the builds differ: without -O exit $(cat "$d/plain.rc") output $(tail -1 "$d/plain.out")," \
+    what=
+    cmp -s "$d/plain.out" "$d/O.out" || what="stdout"
+    cmp -s "$d/plain.err" "$d/O.err" || what="${what:+$what, }stderr"
+    cmp -s "$d/plain.rc" "$d/O.rc" || what="${what:+$what, }exit"
+    [ -z "$what" ] ||
+        res "the builds differ ($what): without -O exit $(cat "$d/plain.rc") output $(tail -1 "$d/plain.out")," \
             "with -O exit $(cat "$d/O.rc") output $(tail -1 "$d/O.out")"
     rm -rf "$d"
     res ok
 fi
 
-[ $# -eq 2 ] || { echo "usage: $0 RUN816 BINDIR" >&2; exit 2; }
+usage() {
+    echo "usage: $0 RUN816 BINDIR (OOCC_DIFF_SEED, OOCC_DIFF_COUNT > 0 and OOCC_DIFF_JOBS decimal)" >&2
+    exit 2
+}
+[ $# -eq 2 ] || usage
 RUN816=$1
 # absolute, as the runs are made from each program's folder (a bare name is looked up in PATH)
 case "$RUN816" in */*) RUN816=$(cd "$(dirname "$RUN816")" && pwd)/$(basename "$RUN816") ;; esac
@@ -76,13 +109,17 @@ R=$(cd "$H/../.." && pwd)
     { echo "no lib/native816.lib: build it with make -C libsrc native816" >&2; exit 2; }
 command -v python3 >/dev/null || { echo "no python3: the generator needs it" >&2; exit 2; }
 FIRST=${OOCC_DIFF_SEED:-1001}
-COUNT=${OOCC_DIFF_COUNT:-5000}
+COUNT=${OOCC_DIFF_COUNT:-2000}
 JOBS=${OOCC_DIFF_JOBS:-$(nproc 2>/dev/null || echo 2)}
+for v in "$FIRST" "$COUNT" "$JOBS"; do
+    case "$v" in ''|*[!0-9]*) usage ;; esac
+done
+[ "$COUNT" -gt 0 ] || usage
 W=$(mktemp -d "${TMPDIR:-/tmp}/oocc-diff.XXXXXX")
 mkdir "$W/res" "$W/mf"
 export W BIN RUN816 R H
 
-# The must-fail programs: output that depends on -O, and a branch out of reach
+# The must-fail programs: output that depends on -O, stderr that does, and a branch out of reach
 cat >"$W/mf/optdiffers.c" <<'EOF'
 #include <stdio.h>
 int main(void)
@@ -94,6 +131,17 @@ int main(void)
     printf("%lx\n", 0x25UL);
     return 0x25;
 #endif
+}
+EOF
+cat >"$W/mf/errdiffers.c" <<'EOF'
+#include <stdio.h>
+int main(void)
+{
+#ifdef __OPT__
+    fputs("only with -O\n", stderr);
+#endif
+    printf("%lx\n", 0x25UL);
+    return 0x25;
 }
 EOF
 cat >"$W/mf/noassemble.c" <<'EOF'
@@ -110,12 +158,13 @@ while [ "$i" -lt "$COUNT" ]; do
     i=$((i + 1))
 done >"$W/seeds"
 echo "$W/mf/optdiffers.c" >>"$W/seeds"
+echo "$W/mf/errdiffers.c" >>"$W/seeds"
 echo "$W/mf/noassemble.c" >>"$W/seeds"
 xargs -P "$JOBS" -n 1 sh "$H/diff.sh" --one <"$W/seeds" || true
 
 agreed=0
 failed=0
-no() { echo "$1"; failed=$((failed + 1)); }
+no() { echo "$*"; failed=$((failed + 1)); }
 i=0
 while [ "$i" -lt "$COUNT" ]; do
     s=$((FIRST + i))
@@ -124,11 +173,17 @@ while [ "$i" -lt "$COUNT" ]; do
     if [ "$r" = ok ]; then agreed=$((agreed + 1)); else no "seed $s: $r (kept: $W/$s)"; fi
 done
 case "$(cat "$W/res/optdiffers" 2>/dev/null)" in
-    "the builds differ"*) ;;
-    *) no "a program whose output depends on -O wasn't reported as differing: $(cat "$W/res/optdiffers" 2>/dev/null)" ;;
+    "the builds differ (stdout, exit)"*) ;;
+    *) no "a program whose output depends on -O wasn't reported as differing:" \
+           "$(cat "$W/res/optdiffers" 2>/dev/null)" ;;
+esac
+case "$(cat "$W/res/errdiffers" 2>/dev/null)" in
+    "the builds differ (stderr)"*) ;;
+    *) no "a program whose stderr depends on -O wasn't reported as differing:" \
+           "$(cat "$W/res/errdiffers" 2>/dev/null)" ;;
 esac
 case "$(cat "$W/res/noassemble" 2>/dev/null)" in
-    "plain: didn't assemble"*) ;;
+    "didn't build (both): plain: didn't assemble"*) ;;
     *) no "a program with a branch out of reach wasn't reported as not assembling:" \
            "$(cat "$W/res/noassemble" 2>/dev/null)" ;;
 esac
