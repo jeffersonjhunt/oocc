@@ -88,6 +88,7 @@ The first target is the model OODOS needs most and changes cc65's front end leas
 | **C3** | The optimiser for 65816 code: peephole passes for 16-bit idioms | measured gains, no regressions |
 | **C4** | Far data pointers (a `far` qualifier or a large data model) | tests for data across banks |
 | **C5** | Self-hosting on the OO-2 (OODOS's D14): oocc compiled by oocc, run under OODOS 2.x | after OODOS 2.x has a loader, files and a C library |
+| **C6** | oocc programs under OODOS 2.x (added 2026-12-06): the hosted C library, oocc's PDCLib-based library with an OODOS back end (oodos's `hw/future/oocc-programs.md`; plans/c6-oodos-programs.md) | `test/val` and `test/ref` pass as `.816` programs on the published OODOS card |
 | **CF** | Floating point (added 2026-12-04, after C2): `float` through the front end and the native code generator, the helpers, software floating point, the OOAP card's path, `math.h`, `printf`'s `%f`/`%e`/`%g` and `strtod` | C programs use the OOAP when it's fitted and run the same without it |
 
 When C2 passes, OODOS's D2 is reopened: the owner chooses whether oocc replaces vbcc. **C2 passed (2026-12-05), and
@@ -114,6 +115,12 @@ Starting points, to be put as questions when the stage is planned:
    more of `double`, so this is chosen on purpose; a 64-bit software `double` can follow if anything needs it.
 4. **A stage of its own, after C2**: C1 and C2 don't need floating point (cc65's suite avoids it; OOFS uses none).
    It depends on ooe-6502's OOAP model for the card's path.
+
+**The OO-AP rule (the owner's answer 9, 2026-12-06):** a C program is built either for the OO-AP or for software
+floating point. One built for the card checks for it at startup and, if it's absent, switched off or too old,
+reports that it requires the OO-AP and exits: no silent fallback. This replaces starting point 2's switch at
+startup. CF pins ooap-0.1 for `ooap.h` and the test vectors (ooap's `docs/plan.md`, section 4), and waits for
+ooe-6502's OO-AP model (APE1).
 
 C1(e)'s library is built with this stage in mind: a borrowed library's floating-point parts are switched off, not
 removed, and `printf` keeps a place for `%f`.
