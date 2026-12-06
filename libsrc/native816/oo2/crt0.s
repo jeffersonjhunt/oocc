@@ -18,6 +18,7 @@
         .i16
 
         .export __STARTUP__ : absolute = 1
+        .export __oocc_model_small : absolute = 1       ; the small data model's (spec/abi-65816.md 9.1)
         .export __oo2_mark              ; void _oo2_mark(unsigned id): an RTL at $010004
         .export __oocc_exit             ; void _oocc_exit(int status), ../sys/oocc_sys.h
         .export _oocc_heap_lo, _oocc_heap_hi    ; char* const, ../stdlib/heap.c

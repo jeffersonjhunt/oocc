@@ -1,0 +1,387 @@
+# C4: far data, the large data model — plan
+
+BRIEF.md's stage C4: "Far data pointers (a `far` qualifier or a large data model); done when: tests for data across
+banks". The owner's go: "start C4's plan" (2026-12-05), after C3 merged (main fb6ee22e9).
+
+## What is already decided
+
+- **C1(a), question 1 and its follow-up (plans/c1-codegen.md, the owner: "as recommended"):** v1 keeps 16-bit data
+  pointers with every C object in bank 0 and DBR 0; of four roads to other banks, **C4 plans on (A), a large data
+  model**: every data pointer 24-bit, plain C, with a `far` qualifier (B) possibly later as a speed option.
+- **The ABI reserves it** (spec/abi-65816.md section 9): a far data pointer is 24 bits stored in **4 bytes** (byte
+  3 is 0); passed as a 4-byte argument (A and X when first, a 4-byte slot otherwise) and returned in A (low 16) and
+  X (bank), as a function pointer and a `long` are; **an object never crosses a bank**, so pointer arithmetic
+  changes only the low 16 bits; dereferenced by `[r0],y` through the direct page. "Nothing in v1's code depends
+  on this ... adding the type in C4 adds rules and changes none."
+- **Why it matters (oodos `hw/future/oodos2.md`, D2 and D3):** OOFS needs 24-bit data pointers (its context and
+  node buffers live wherever OODOS puts them; a file call's buffer is the program's, in any bank), and OODOS's
+  loader puts a program's data segment in any bank and sets **the data bank to the data segment's**, while the
+  stack and direct page come from bank 0's pool. v1's programs can't run under it. D2 kept vbcc, to be revisited;
+  vbcc's own default is its large data model.
+
+## What is there now (main fb6ee22e9)
+
+- **The front end has one data pointer size** (`SIZEOF_PTR`, `datatype.h`: an `int`'s), and function pointers
+  apart since C1(d) (`SIZEOF_FUNCPTR816`, 4; `IsTypeFuncPtr` at their uses in `expr.c`, `typeconv.c`,
+  `datatype.c`). A data pointer of 4 bytes goes through every place a pointer is loaded, stored, pushed,
+  compared, added to, dereferenced, converted or passed.
+- **The code generator** (`src/cc65/codegen816.c`) reaches globals by `a:` (absolute, through DBR 0), locals by
+  `n,s`, and a pointer's target by `a:$n,y` with the pointer in Y (`n816_getind`, C3(b)) or through `r0`; all
+  16-bit addresses in bank 0.
+- **The library** (`libsrc/native816/`): crt0, the runtime helpers, PDCLib, C3(a)'s `memcpy`/`memmove`/`memset`
+  (MVN with both banks 0) and `memcmp`; `lib/native816.lib` for run816 and `lib/oo2.lib` for the OO-2's monitor.
+  `n816_hostio`'s buffer is already a 24-bit address (C1(e2)).
+- **The link** (`lib/native816.cfg`, `lib/oo2.cfg`): code in banks 1-3; `RODATA`, `DATA`, `BSS` in bank 0 RAM,
+  copied there by crt0.
+- **run816** (`util/run816/run816.cpp`, oocc's): RAM at `$0000-$EFFF` and in banks 1-15; it writes `argv` as
+  16-bit pointers into bank 0.
+- **The gate** takes under two minutes on this machine; the native suites' second run (`OOCC_OPT=-O`) takes about
+  ten seconds.
+
+## The design
+
+**A second data model, chosen by an option** (question 1), the large one built to section 9's rules:
+
+- **Data pointers 24-bit in 4 bytes**, byte 3 always 0 (a conversion from an integer clears it). `size_t` and
+  `ptrdiff_t` stay 16-bit: no object is over 64 KB, and none crosses a bank.
+- **Static data in one data bank, DBR pointing at it** (question 2): globals by `a:` as now, through DBR; the
+  address of a global is its 16 bits with DBR's bank. Locals stay on the stack in bank 0 by `n,s`; the address of
+  a local is bank 0's. The heap and any buffer can be in any bank.
+- **Dereferencing by `[r0],y`**, the pointer in `r0`-`r0+2` (direct page, bank 0); a pointer's arithmetic in its
+  low 16 bits; equality on all 24, order on the low 16 (question 3).
+- **The library built twice**, one per model; the large model's `memcpy`/`memmove`/`memset` copy between any banks
+  (question 4); crt0 copies `DATA` and `RODATA` into the data bank and sets DBR to it; `malloc`'s heap in banks of
+  its own.
+- **run816** writes `argv` as 4-byte pointers for a large-model image (marked by the image, or an option).
+
+**Units** (question 5), each its own branch, gate and review:
+
+- **C4(a), the convention:** spec/abi-65816.md section 9 written out as the large model's rules (sizes, where each
+  kind of object lives and what DBR holds, conversions, comparison, the library's and crt0's duties, `argv`), class
+  `interface`: reviewed by the owner before the back end is written to it, as C1(a)'s was.
+- **C4(b), the compiler:** the option, the 4-byte data pointer through the front end, the large model's templates;
+  the native suites built large under run816.
+- **C4(c), the library and the link:** the large model's crt0, runtime, PDCLib, the far `mem*`, `.cfg` files with
+  the data in a bank of its own, run816's `argv`.
+- **C4(d), across banks and the trial:** tests that put data in several banks (globals in the data bank, heap
+  blocks in two others, locals in bank 0, pointers to each passed, compared, copied between); oodos's S1 trial built
+  large, byte-identical to the host's, its figures beside vbcc `-O0`'s and oocc's small model's.
+
+## Tests
+
+- Every native suite (`run`, `val`, `pdclib`, `ref`, `misc`, the OO-2's library tests) in both models, plain and
+  with `-O`: four runs instead of two, about twenty seconds more in the gate.
+- C4(d)'s tests across banks, each seen to fail against a plausible mistake (a pointer's bank dropped on a store,
+  a far `memcpy` copying within one bank, equality on 16 bits).
+- The S1 trial in both models.
+- The 6502's output unchanged, as always.
+
+## Risks
+
+- **Speed:** every pointer is a pair of registers and every dereference goes through `r0`; liboofs is pointer-heavy.
+  The large model will be slower than the small one; the trial's figures say by how much, against vbcc's large
+  model (its default), which is the comparison D2 needs.
+- **Templates built for one size:** each place a data pointer is assumed 2 bytes must be found; a missed one is a
+  pointer cut to 16 bits, often right by luck while all data is in one bank. C4(d)'s tests put data in several
+  banks so that luck runs out.
+- **DBR not 0:** library and runtime code that reaches bank 0 by `a:` (the direct page's neighbours, the `mem*`
+  stubs) would read the data bank instead under the large model; each must say which bank it means.
+
+## Questions for the owner (2026-12-05)
+
+1. **The two models.**
+   - (a) Both, chosen by an option (e.g. `--data-model large`), the small model the default as now; both
+     maintained, both in the gate.
+   - (b) Large only: the small model goes, and every native program is large.
+   - (c) Both, the large model the default.
+
+   **Recommended: (a).** The small model is faster, it is what C2's and C3's figures and every suite rest on, and
+   the large one can be added beside it without changing it; OODOS's build names the option. The default can move
+   when D2 is decided.
+2. **Where the large model's static data lives.**
+   - (a) In one data bank, DBR pointing at it, globals reached by `a:` (16-bit, through DBR) as now: static data up
+     to 64 KB a program; the heap and buffers in any bank.
+   - (b) Anywhere, every global reached by long addressing (`f:`), DBR unused: static data past 64 KB, a byte and a
+     cycle more for each global's access.
+
+   **Recommended: (a).** It is what OODOS's loader already does (the data bank is the data segment's), it keeps
+   globals' code as it is, and liboofs's static data is a few KB; its big objects come from OODOS.
+3. **Pointer comparison and integer conversions in the large model.**
+   - (a) `==` and `!=` on all 24 bits; `<`, `<=`, `>`, `>=` and a pointer difference on the low 16 (C defines them
+     only within one object, which never crosses a bank); `size_t` and `ptrdiff_t` 16-bit; a pointer converts to and
+     from `long` (24 bits, byte 3 cleared), and to `int` with a warning that the bank is lost.
+   - (b) As (a), but order on all 24 bits too (pointers into different objects ordered by address).
+
+   **Recommended: (a).** It is C's rule and the cheaper code; (b) costs a second compare on every pointer loop's
+   test for an order C doesn't promise.
+4. **The large model's `memcpy`, `memmove` and `memset`.** MVN and MVP take their banks as operands, so a copy
+   between banks chosen at run time needs them written somewhere.
+   - (a) A stub in the data bank, its banks written per call, as C3(a)'s `oo2_farcopy`: 7 cycles a byte; not safe
+     if an interrupt handler calls them while another call is under way (it rewrites the stub).
+   - (b) A word loop by `[r0],y` and `[r1],y`, no MVN: about 23 cycles a word (`lda [dp],y` 7, `sta [dp],y` 7, two
+     `iny`, the count and the branch), nearly 12 a byte, 1.6 times MVN; safe anywhere.
+   - (c) MVN through a stub built on the stack per call (four bytes pushed: `MVN`, its banks, `RTL`; then `JSL` to
+     it in bank 0): 7 cycles a byte and a few dozen a call more than (a); safe anywhere, as each call has its own.
+
+   **Recommended: (c).** MVN's speed and (b)'s safety: OODOS's drivers may well be C, and copy in interrupt context
+   (D5 doesn't say yet). Code run
+   from the stack is ordinary on the OO-2 (bank 0 RAM, no protection). To be measured in C4(c) against (a) and (b);
+   if it disappoints, the plan comes back to you.
+5. **The units.** (a) C4(a) the convention, reviewed by you before code; C4(b) the compiler; C4(c) the library and
+   the link; C4(d) the tests across banks and the S1 trial, large. (b) One unit for all of it.
+
+   **Recommended: (a).** The convention is what OODOS will build against, so it is settled first; the others are
+   each a reviewable size.
+6. **What C4 is done with.**
+   - (a) BRIEF's condition (tests for data across banks), the native suites in both models, and the S1 trial built
+     large, byte-identical to the host's, with its figures beside vbcc's. Running oocc programs under OODOS (its
+     `.816` format and loader, D3) is not C4's: it is a later stage or oodos's, with the figures in hand.
+   - (b) As (a), and an oocc program run under OODOS 2.x on the emulated OO-2 as part of C4.
+
+   **Recommended: (a).** OODOS's `.816` format is oodos's interface and its loader oodos's code; C4 gives D2's
+   revisit its figures, and the OODOS road is planned with oodos once D2 says which compiler OODOS uses.
+
+The answers are recorded verbatim below before code.
+
+## The owner's answers (2026-12-05)
+
+"For C4 as recommended."
+
+1. (a) Both models, chosen by an option; the small model the default; both in the gate.
+2. (a) Static data in one data bank, DBR pointing at it, globals by `a:`.
+3. (a) `==`/`!=` on 24 bits; order and difference on the low 16; `size_t`/`ptrdiff_t` 16-bit; pointer to and from
+   `long` with byte 3 cleared, to `int` with a warning.
+4. (c) MVN through a stub built on the stack per call; measured in C4(c) against (a) and (b), back to the owner if
+   it disappoints.
+5. (a) Four units: C4(a) the convention (owner-reviewed before code), C4(b) the compiler, C4(c) the library and
+   link, C4(d) the tests across banks and the S1 trial.
+6. (a) Done: BRIEF's condition, the native suites in both models, S1 built large byte-identical with figures beside
+   vbcc's; running under OODOS is not C4's.
+
+## C4(a): the convention
+
+Written into spec/abi-65816.md section 9 (it replaces section 9's reservation; the status line and the intro name
+the two models). Class `interface`: the owner reviews it before C4(b) writes code to it. It follows the answers
+above and oodos's S7 loader (`hw/future/s7-loader.md`: the data bank is the data segment's, relocations a high byte,
+a bank byte or a 24-bit address, segments within a bank and on a page or a bank's start, a segment up to 65,536
+bytes).
+
+Writing it out raised six points the plan's questions didn't settle; each is in the section as recommended below,
+and changes if the owner answers otherwise.
+
+### Questions on C4(a) (2026-12-05)
+
+1. **The option and the macro.** `--data-model large|small` (small the default), `__OOCC_LARGE__` predefined in the
+   large model. **Recommended: as written.**
+2. **A link-time guard against mixing models.** Each compiled object imports `__oocc_model_small` or
+   `__oocc_model_large`; only that model's crt0 exports it, so a small object linked with the large library (or the
+   reverse) fails to link. It adds one `.import` line to every small-model object's assembly (no code, no bytes),
+   and the OO-2's and run816's crt0s and the S1 trial's own glue, if it has a crt0, export the symbol.
+   (a) The guard, as written. (b) No guard: the library's name is the only protection. **Recommended: (a)**; a
+   mixed link would otherwise run with every pointer argument's size wrong.
+3. **No C object includes a bank's last byte (`$xxFFFF`). This corrects a fact behind answer 3.** The plan said
+   ordering on the low 16 bits is enough for everything C defines. It isn't quite: C defines `p < end` for a
+   pointer one past an object's end, and an object ending at `$xxFFFF` has that pointer at `$xx0000` in the low 16
+   bits, smaller than every pointer into the object. `for (p = a; p < a + n; p++)` would then never run. The
+   section adds the rule that no object includes that byte: the link's data bank at most 65,535 bytes, `malloc`
+   never handing out a block ending there, and a buffer from OODOS's `MEM_ALLOC` (whole pages, so it can end
+   there) used as a C object only up to the byte before. (a) The rule, as written; answer 3 stands. (b) Ordering
+   on all 24 bits after all (answer 3(b)), which doesn't fix it either: the bank doesn't carry, so the one-past
+   pointer is still `$xx0000`. (c) Pointer arithmetic carries into the bank (24-bit adds): it fixes it, at a second
+   add on every pointer step. **Recommended: (a).** The cost is one byte a bank, and the only case a program meets
+   is a `MEM_ALLOC` buffer filling a bank to its end and walked by `<`.
+4. **Static data as one segment under OODOS.** Constants, initialised data and BSS all in the data bank, so a
+   large-model `.816` has one data segment (BSS its zeroed tail), not separate constants and BSS segments in other
+   banks as vbcc's link makes them. **Recommended: as written**: `a:` through DBR reaches all static data, and it
+   is 64 KB at most, as answer 2 chose.
+5. **A cast between a data pointer and a function pointer stays an error** in the large model, though both are 4
+   bytes. **Recommended: as written**: one rule for both models.
+6. **run816 unchanged:** it keeps writing `argv` as 16-bit pointers into bank 0, and the large model's crt0 widens
+   them into a 4-byte array. The plan said run816 would write 4-byte pointers for a large image. **Recommended: the
+   crt0**, since it needs no marker in the image and no change to run816.
+
+### The owner's answers on C4(a) (2026-12-05)
+
+"as recommended"
+
+1. `--data-model large|small`, small the default; `__OOCC_LARGE__` in the large model.
+2. (a) The link-time guard: each compiled object imports its model's symbol, which only that model's crt0 exports.
+3. (a) No C object includes a bank's last byte; answer 3 stands.
+4. Static data as one segment under OODOS.
+5. A cast between a data pointer and a function pointer stays an error.
+6. run816 unchanged; the large crt0 widens `argv`.
+
+Section 9 is agreed as written. Its status line says so from this commit.
+
+## C4(b): the compiler (the owner's go, 2026-12-06: "go C4(b)")
+
+The compiler side of spec/abi-65816.md section 9, the large model, on this branch after main's C3(e)
+(c583b3f62, merged in f3497baa6). The design choices below are the conventional ones under section 9; none
+changes the convention.
+
+**What is there.** The front end has one data pointer size (`SIZEOF_PTR`, `datatype.h`) and passes pointers to the
+code generator as `CF_PTR` (= `CF_INT`, about 27 uses in `expr.c`, `assignment.c`, `codegen.c`, `typecmp.c`,
+`typeconv.c`). Function pointers have been 4 bytes since C1(d), handed to the generator as
+`CF_LONG | CF_UNSIGNED` (`expr.c`'s `TypeOf`), so every load, store, push, argument and result of a 4-byte pointer
+already exists. The generator's dereferences use DBR: `a:$n,y` with the pointer in Y (`n816_getind`), `(r0),y` and
+`(r1),y` (`n816_putind`, `n816_addeqind`, `n816_copy`, `CopyBytes`).
+
+**The design.**
+
+1. **The option** `--data-model large|small` (main.c), `__OOCC_LARGE__` predefined in the large model, and a
+   global the rest reads (e.g. `DataModelLarge`). The small model's code is unchanged but for 9.1's model import.
+2. **A data pointer is, to the code generator, an unsigned long** in the large model, as a function pointer is:
+   `SIZEOF_PTR` 4 there (a function of the model, not a constant), and `CF_PTR`'s uses giving the model's pointer
+   flags. Loads, stores, pushes, arguments, results, `==` and `!=` reuse the long templates.
+3. **Arithmetic and order, correct first.** `p + i` by the long path, the index widened by its own type
+   (sign-extended if signed) and scaled; `p - q` as a long difference narrowed to `ptrdiff_t`; `<`, `>` by the long
+   compare. These are right for everything C defines, since an object never crosses a bank and no object includes a
+   bank's last byte (9.3), so the high word never changes. 9.5's cheaper forms (the low word only) are an
+   optimisation, measured, and only if the first version is right everywhere.
+4. **Dereferencing by long addressing** (9.4): new large-model forms of `n816_getind`, `n816_putind`,
+   `n816_addeqind`, `n816_copy` and `CopyBytes` through `[r0],y` and `[r1],y` with all 24 bits stored. Static data
+   reached by name stays `a:` through DBR; locals stay `n,s`.
+5. **Addresses** (9.3): of a static object `.loword(sym+offs)` in A and `^sym` in X; of a local, S plus its offset
+   in A and 0 in X.
+6. **Conversions** (9.5): from an integer of 16 bits or less, zero-extended; from a long, byte 3 cleared; to an
+   integer of 16 bits or less, the low word with a warning; between data and function pointers, the C1(d) error.
+7. **The model guard** (9.1): each compiled object imports `__oocc_model_small` or `__oocc_model_large`;
+   `libsrc/native816/crt0.s` and the OO-2's crt0 export the small one (a library change C4(b) needs so that small
+   programs still link; the rest of the large library is C4(c)).
+8. **The peephole pass under the large model:** each C3(c) step checked against the large model's code; a step
+   that assumes a 16-bit pointer in A or Y is kept off in the large model, and the plan says which.
+9. **Sizes past 16 bits:** `n816_copy`'s and `CopyBytes`' limits unchanged; a large frame's (section 6) `(r0),y`
+   becomes `[r0],y` with bank 0.
+
+**Tests.** The large model can't link the C library until C4(c), so C4(b) runs what needs none:
+
+- `test/oocc/large/`: a test-only crt0 for run816 (static data copied into **bank 2**, DBR set to it, BSS cleared,
+  `__oocc_model_large` exported; no argv, no `exit`'s library), its link config, and a script that builds every
+  library-free test in `test/oocc/c/` (those with no `#include`, 30 of 40 today) in the large model and runs it,
+  plain and with `-O`, in the gate. With static data in bank 2 and the stack in bank 0, a pointer whose bank is
+  lost or taken from DBR reads the wrong bank.
+- New large-model tests there: pointers to locals (bank 0), to static data (bank 2) and to a buffer in a third
+  bank (made from a long); passed, returned, stored in structs and arrays, compared (`==` across banks with equal
+  low words, which must differ), subtracted, indexed, copied between banks (struct assignment), and through
+  `->`; a frame past 255 bytes. Each seen to fail against a plausible mistake: a pointer's bank dropped on a store,
+  `==` on the low word only, a dereference through DBR, a struct copy within one bank.
+- **The small model unchanged:** every native suite as now, and the small model's assembly for `test/oocc/c` and
+  `test/val` identical before and after but for the one `.import` line; the 6502's output identical.
+- The differential suite in the large model needs `printf`: C4(c).
+
+**Done:** both gates pass with the large run in them; the tests above seen to fail as said; the small model's and
+the 6502's output as said; a fresh adversarial review.
+
+## C4(b) progress
+
+- **1. The option, the macro, the guard** (design points 1 and 7): `--data-model small|large` (main.c; `large`
+  without `--native816` is refused), `DataModelLarge` (global.c), `__OOCC_LARGE__` in the large model. The model
+  import is `.forceimport __oocc_model_small` (or `_large`) in every native file's preamble: ca65 drops a plain
+  `.import` nothing references, so it is forced, as `__STARTUP__`'s is. Both crt0s (run816's and the OO-2's) export
+  `__oocc_model_small`. Checked: the small model's assembly for test/oocc/c and test/val, plain and `-O`, differs
+  from main's by that line alone (702 files), and the 6502's for test/val, test/ref and test/misc, plain and
+  `-Oirs`, not at all.
+- **2. The pointer through the front end** (points 2 and 3): `SizeOf` gives a data pointer 4 bytes in the large
+  model (`SIZEOF_DATAPTR816L`; `SIZEOF_PTR` itself is left the int's, as only upstream's 6502 paths still use it),
+  `CG_TypeOf` gives a pointer, an array's address and a struct's address `CF_LONG | CF_UNSIGNED`, `CF_PTR` is the
+  model's (`DataModelLarge? CF_LONG : CF_INT`; codegen.h, not a constant now), and `LoadExpr` loads every address
+  as 24 bits. Pointer arithmetic: the index made a long by its own type, then scaled as a long (`ScaleIndex` in
+  expr.c, and the same in assignment.c's `+=` and `-=`): scaling in 16 bits and widening after is wrong for a
+  C-defined case (`p -= 20000` on a `short *` 40,000 bytes into a 60,000-byte array carries into the bank).
+  `p - q` is a long difference, scaled as a long and then narrowed to `ptrdiff_t`, as point 3 says; a power of two
+  is an arithmetic shift (a pointer difference is an exact multiple of the size, so no helper call). **This
+  corrects a shortcut I first took and 9.5's cheaper form:** the low words' difference scaled in 16 bits (what 9.5
+  calls `p - q` on the low 16 bits, and what the small model does) is wrong for an object over 32 KB whose
+  elements are wider than a byte: 30,000 shorts apart is 60,000 bytes, negative as an int (farptr.c's 34). `<`
+  and `>` are the long compare. **Found beyond the plan:** `?:` with an integer null pointer
+  constant beside a data pointer (`c ? p : 0`) loaded the 0 as an int, X left as it was (peephole.c's 37 failed);
+  it is widened now as C1(d) widens it beside a function pointer.
+- **3. Addresses and dereferences** (points 4, 5 and 9): an address is A and X (`.loword`/`^` for a static, X 0
+  for a local: `n816_leasp`); `n816_getind`, `n816_putind`, `n816_addeqind`, `n816_copy` and `n816_initauto`'s
+  copy go through `[r0],y` or `[r1],y` with all 24 bits stored (r0 and r1 as before, r3 untouched); an address
+  added to an index (`n816_addaddr_local`, `n816_addaddr_static`) is a long add. A numeric address
+  (`E_LOC_ABS`: `*(int *) 0x0F00`) is `f:$00_0F00` in the large model, not `a:`, which DBR would put in the data
+  bank (bss.c's `(int *) 0x0F00` is one); `ldx`/`stx` have no long mode, so its long loads and stores go through A.
+  Point 9's large frames: the code generator has none in either model yet (an operand past 255 bytes from S is
+  `n816_todo`), so there is nothing to change; a local array past 255 bytes is reached through its address, which
+  the large model makes 24-bit (bank 0).
+- **4. Conversions** (point 6, typeconv.c): an integer of 16 bits or less made a data pointer is zero-extended
+  (the small model's 16 bits, bank 0), a long has byte 3 cleared (`and` of X), constants alike; a data pointer made
+  an integer narrower than 24 bits warns that the bank is lost; between data and function pointers the C1(d)
+  error stands. An object's address made a long and back (`(char *) (long) buf`, `+ 1`) is left as it is, since
+  it is 24 bits already: converted at run time, it was refused as a static initialiser (farptr.c's 37 and 38
+  check the initialisers).
+- **Found beyond the plan:** the front end folds a constant added to a local's address made a long into the
+  local's offset (`(long) lbuf + 0x20000L`), and `n816_leasp` cut it to 16 bits; it adds the high word now (with
+  the carry), and `n816_addaddr_local` likewise.
+- **5. The harness** (test/oocc/large/: crt0.s, large.cfg, run.sh): the 30 library-free tests of test/oocc/c pass
+  in the large model, plain and `-O`, with static data in bank 2 (from $02:1000) and DBR set to it; run.sh is in
+  the gate both ways. bss.c's `(int *) 0x0F00` is reached by `f:` there.
+- **6. The tests across banks** (farptr.c, farcopy.c, bigframe.c), each seen to fail, plain and `-O`, against a
+  compiler broken in a scratch copy (never on the branch):
+  - a pointer's bank dropped on a store through a pointer (`n816_putind`'s high word not stored): farptr.c 9;
+  - `==` on the low word only (the long compare's `cpx` left out in the large model): farptr.c 16;
+  - a dereference through DBR (`n816_getind`'s `[r0],y` made `(r0),y`): farptr.c 3, farcopy.c 1, bigframe.c 1;
+  - a struct copy within one bank (`n816_copy`'s destination given the source's bank): farcopy.c 2;
+  - a local's address given the data bank (`n816_leasp`'s X 2, not 0): bigframe.c 1, farptr.c 2, farcopy.c 1;
+    with X left as it was instead, bigframe.c passes by luck (X was 0) and farptr.c 3 and farcopy.c 3 fail;
+  - an integer made a pointer sign-extended (`FarPtrFromInt` without `CF_UNSIGNED`): farptr.c 30;
+  - an index scaled in 16 bits before it is made a long (`ScaleIndex`'s order swapped): farptr.c 32; the same in
+    the compound assignment's path (assignment.c, `*hp -= n`): farptr.c 35.
+  Each also fails some of the 30 shared tests, but for the last two, which only farptr.c catches.
+- **7. The peephole pass in the large model** (point 8; codeopt816.c's top comment): the steps follow registers
+  and flags, not what a pointer means. Checked against the large model's templates:
+  - kept on, as they are: BoolBranch and BranchOverJump (a compare's 0 or 1 and its branch; a long compare's
+    result is an int in A like any other), the jump steps and DeadCode (cc65's, width-free), StoreLoad and
+    LoadStore (adjacent stores and loads of one stack slot or pseudo-register: the new templates' `sta r0`,
+    `stx r0+2` and `[r0],y` don't match them), CmpZero (`lda [r0],y` sets N and Z from A as any load does;
+    `Effect` knows `[dp],y` reads Y) and UnusedWrites (a call or `rtl` reads X, so a pointer result in X is
+    live; a pointer's `ldx` or `stx r0+2` goes only when X is dead);
+  - **kept off: TableIndex**. Its pattern is a table's 16-bit address in Y read by `a:$n,y` through DBR, the
+    small model's `n816_getind`; the large model's templates never make it (an address is 24 bits there and a
+    load through it is `[r0],y`), and out of a template (inline assembly) the address's bank isn't known. Off,
+    the large model's `-O` code for test/oocc/c, test/oocc/large and test/val is the same as with it on.
+  The library-free suite passes with `-O`, and each mutant above fails it with `-O` as without.
+- **What it costs, a first feel** (not C4(d)'s measure): four library-free tests built each way and linked with
+  the same test startup (test/oocc/large/crt0.s, and a copy of it for the small model with data in bank 0), the
+  program's code and run816's cycles for the whole run:
+
+  | Test | small | small `-O` | large | large `-O` |
+  |---|---|---|---|---|
+  | pointers.c | 969 B, 2,476 | 678 B, 2,155 | 1,241 B, 3,498 | 929 B, 3,096 |
+  | structval.c | 3,857 B, 7,020 | 2,773 B, 6,002 | 4,223 B, 8,180 | 3,116 B, 7,114 |
+  | crcloop.c | 7,523 B, 4,482,482 | 5,812 B, 3,921,826 | 7,961 B, 4,523,017 | 6,226 B, 3,962,441 |
+  | longtable.c | 18,275 B, 4,127,810 | 15,715 B, 4,059,164 | 25,210 B, 4,766,866 | 22,792 B, 4,698,106 |
+
+  Pointer-heavy code is 35-45% larger and slower; code that reaches its data by name (crcloop.c) about 1%. The
+  cheaper forms of 9.5 (arithmetic and order on the low word) are not done: they are point 3's later
+  optimisation.
+- **8. The small model and the 6502, proved unchanged** at the branch's end against main's compiler (c583b3f62):
+  the small model's assembly for test/oocc/c and test/val, plain and `-O`, differs by the model import line alone
+  (702 files); the 6502's for test/val, test/ref and test/misc (`-t sim6502`, plain and `-Oirs`) and for
+  libsrc/common, c64, cbm and conio (`-t c64 -Oirs`, and upstream's `--cpu 65816 -O`) not at all.
+- **Left for later, as the plan says:** 9.5's cheaper forms (arithmetic and order on the low word, where they give
+  the same result), measured, once C4(c) and C4(d) give the large model its library and its trial; the differential
+  suite in the large model (needs `printf`: C4(c)). Large frames (an operand past 255 bytes from S) are refused in
+  both models, as before; section 6 and 9.4 now say so (review F5).
+- **9. The review of 1535d4042** (the owner, 2026-12-06, "as recommended" on all seven findings):
+  - **F1:** a constant under 64K added to a local's address made a long is folded into the offset, and
+    `n816_leasp`'s shortcut (`ldx #$0000`, no carry) dropped its carry into the bank. The shortcut is now taken only
+    for an offset within the frame (`InFrame`: from StackPtr to the arguments' end); any other is added as a long.
+    farptr.c 39. A cost: `va_start`'s address (just past the fixed arguments) takes the long add, 4 bytes more
+    (c/varargs.c), correct either way.
+  - **F2:** OptUnusedWrites took `lda [r0],y` as a pseudo-register load, so `-O` dropped a volatile read whose value
+    was unused. It now takes only immediate, stack-relative, and direct or absolute pseudo-register operands, as
+    SameSlot does. The small model's `-O` output is unchanged. volread.c, counted by run.sh with `-O`. This
+    corrects item 7's "UnusedWrites ... kept on, as it is".
+  - **F3:** the native library's assembly taking bank-0 pointers (string/memcpy, memset, memmove, memcmp; setjmp;
+    sys/host.s) imports `__oocc_model_small`; rt816.s and oo2/bios.s are model-free. run.sh checks a large object
+    with only the small memcpy fails to link.
+  - **F4, the spec amended (the owner, 2026-12-06, "as recommended" on review F4):** 9.5 now says `p - q` is exact
+    for any object (the long difference, then narrowed), that arithmetic and order may use all 24 bits as the bank
+    never changes in any case C defines, and that the low-16-bit forms are an optimisation only where they agree.
+    The low-16-bit `p - q` is wrong for an object over 32 KB of elements wider than a byte (farptr.c 34).
+  - **F5:** section 6's large-frame path and 9.4's large-model form of it are marked not yet built.
+  - **F6:** ParseVoidInit counted a 4-byte address as 2; natively it now counts what AddrType stores. farptr.c 40.
+  - **F7:** run.sh's floor is the 34 tests that run; a test/oocc/large test with `#include` fails, and so does a
+    missing lib/native816.lib.

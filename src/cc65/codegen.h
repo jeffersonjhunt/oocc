@@ -43,6 +43,7 @@
 #include "coll.h"
 
 /* cc65 */
+#include "global.h"
 #include "segments.h"
 
 
@@ -65,7 +66,10 @@
 #define CF_CHAR         0x0007  /* Operation on characters */
 #define CF_INT          0x0003  /* Operation on ints */
 #define CF_SHORT        CF_INT  /* Alias */
-#define CF_PTR          CF_INT  /* Alias for readability */
+/* oocc: a data pointer's type: an int, or natively in the large data model a
+** long (spec/abi-65816.md 9.2). Not a constant: no case label may use it.
+*/
+#define CF_PTR          (DataModelLarge? CF_LONG : CF_INT)
 #define CF_LONG         0x0001  /* Operation on longs */
 #define CF_FLOAT        0x0010  /* Operation on a float */
 

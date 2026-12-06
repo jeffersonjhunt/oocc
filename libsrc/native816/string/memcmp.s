@@ -9,6 +9,7 @@
         .i16
 
         .export _memcmp
+        .forceimport __oocc_model_small  ; bank-0 pointers: the small model's (spec/abi-65816.md 9.1)
 
 r0      = $00                   ; scratch, through D
 r1      = $04

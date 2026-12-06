@@ -250,6 +250,12 @@ unsigned SizeOf (const Type* T)
             if (Native816 && IsTypeFunc (T + 1)) {
                 return SIZEOF_FUNCPTR816;
             }
+            /* oocc: in the large data model a data pointer is 24 bits in 4
+            ** bytes too (spec/abi-65816.md 9.2)
+            */
+            if (DataModelLarge) {
+                return SIZEOF_DATAPTR816L;
+            }
             return SIZEOF_PTR;
 
         case T_LONG:

@@ -10,6 +10,7 @@
         .i16
 
         .export ___setjmp, _longjmp
+        .forceimport __oocc_model_small  ; bank-0 pointers: the small model's (spec/abi-65816.md 9.1)
 
         .segment "LIBCODE"     ; the library's code: bank 2 (native.cfg)
 
