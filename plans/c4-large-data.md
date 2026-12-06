@@ -312,3 +312,17 @@ the 6502's output as said; a fresh adversarial review.
 - **Found beyond the plan:** the front end folds a constant added to a local's address made a long into the
   local's offset (`(long) lbuf + 0x20000L`), and `n816_leasp` cut it to 16 bits; it adds the high word now (with
   the carry), and `n816_addaddr_local` likewise.
+- **5. The harness** (test/oocc/large/: crt0.s, large.cfg, run.sh): the 30 library-free tests of test/oocc/c pass
+  in the large model, plain and `-O`, with static data in bank 2 (from $02:1000) and DBR set to it; run.sh is in
+  the gate both ways. bss.c's `(int *) 0x0F00` is reached by `f:` there.
+- **6. The tests across banks** (farptr.c, farcopy.c, bigframe.c), each seen to fail, plain and `-O`, against a
+  compiler broken in a scratch copy (never on the branch):
+  - a pointer's bank dropped on a store through a pointer (`n816_putind`'s high word not stored): farptr.c 9;
+  - `==` on the low word only (the long compare's `cpx` left out in the large model): farptr.c 16;
+  - a dereference through DBR (`n816_getind`'s `[r0],y` made `(r0),y`): farptr.c 3, farcopy.c 1, bigframe.c 1;
+  - a struct copy within one bank (`n816_copy`'s destination given the source's bank): farcopy.c 2;
+  - a local's address given the data bank (`n816_leasp`'s X 2, not 0): bigframe.c 1, farptr.c 2, farcopy.c 1;
+    with X left as it was instead, bigframe.c passes by luck (X was 0) and farptr.c 3 and farcopy.c 3 fail;
+  - an integer made a pointer sign-extended (`FarPtrFromInt` without `CF_UNSIGNED`): farptr.c 30;
+  - an index scaled in 16 bits before it is made a long (`ScaleIndex`'s order swapped): farptr.c 32.
+  Each also fails some of the 30 shared tests, but for the last two, which only farptr.c catches.

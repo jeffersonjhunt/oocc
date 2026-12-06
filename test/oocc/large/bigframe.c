@@ -4,7 +4,7 @@
 ** reached through pointers to its far end. Its elements are indexed by variables: a constant index past 255 bytes
 ** from S is an operand out of reach, which the code generator refuses in either model (n816_todo). Each check
 ** returns its own number; all pass: 42.
-** Seen to fail (plans/c4-large-data.md): a local's address with its bank not set (X left as it was). expect: 42 */
+** Seen to fail (plans/c4-large-data.md): a local's address given the data bank, as if DBR's. expect: 42 */
 
 static unsigned long seen;
 
