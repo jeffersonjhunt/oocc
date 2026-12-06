@@ -436,3 +436,78 @@ owner's answer 4. The choices below are the conventional ones under section 9.
 
 **Done:** both gates pass with the four passes and the large differential run; the tests above seen to fail as
 said; the `mem*` measurement recorded here, with (c) kept or brought back to the owner; a fresh adversarial review.
+
+## C4(c) progress
+
+- **1. The library built for both models** (design point 1): `make -C libsrc native816` builds `lib/native816.lib`,
+  `lib/oo2.lib` and their configs as before, and `lib/native816-large.lib`, `lib/oo2-large.lib`,
+  `native816-large.cfg` and `oo2-large.cfg`. The Makefile's rules are one template instantiated per model; the C
+  sources are compiled into `libwrk/native816-large` and `libwrk/oo2-large` with `--data-model large`, the
+  assembly sources assembled with `-D __OOCC_LARGE__=1`, which selects their large code and the model symbol they
+  import or export; `rt816.s` and `oo2/bios.s` are model-free, one object each in both models' libraries (the
+  OO-2's BIOS entries keep any DBR, oo-2 `hw/bios.md`). **The small library unchanged:** every C object's
+  assembly is byte-identical to main's (316c3cfdb), both libraries' members are in the same order, and each
+  assembly source, assembled from main and from the branch, emits the same bytes (ca65's listing) with the same
+  imports and exports (od65): the model lines are `.ifdef`s, and the small model's code is the `.else`.
+- **2. The large startup and link** (points 2 and 3): `crt0.s` and `oo2/crt0.s` under `__OOCC_LARGE__` copy RODATA
+  and DATA into the data bank, clear BSS there upward (it may start at the bank's first byte, where the small
+  model's downward `stz .loword(__BSS_RUN__-1),x` would cross into the bank below), set DBR to the data bank
+  before any C runs, export `__oocc_model_large`, and give the heap's bounds as 4-byte pointers. run816's crt0
+  reaches `exit_sp` by `f:` (it is entered with the caller's DBR: run816's 0, or the data bank from
+  `oocc_restart`), and widens run816's 16-bit `argv` (C4(a) answer 6: run816 unchanged; it writes the low words,
+  the strings beside them in `_oocc_argbuf`, in the data bank) into an array of 4-byte pointers built on the stack
+  in bank 0, the null pointer last, whose address goes to `main`. The OO-2's `argv` is a 4-byte pointer to one
+  4-byte null pointer. A large hello world (printf, `%p`, argv with a space in an argument, `strcpy`, `memcpy`
+  to a local, `exit`) runs under run816.
+  - **Decided here (the plan said bank 2 for run816 and "the same shape" for the OO-2):** run816's
+    `native816-large.cfg` has the program's code in bank 1, the data bank in bank 2 ($020000, 65,535 bytes, so
+    from the bank's first byte: OODOS places a data segment at a page or a bank's start), the library's code and
+    the images of RODATA and DATA in bank 3, and the heap in bank 4 ($040000-$04FFFE); the stack has all of
+    bank 0 above $1000. Bank 2 is in the image as 64 KB of fill (an image is loaded whole from $010000, so bank
+    3's part has to land at $030000): an image is about 150 KB. `oo2-large.cfg` keeps `oo2.cfg`'s code banks
+    (1 to 3, the library in bank 2) and puts the data bank in bank 4 and the heap in bank 5; the direct page and
+    stack stay S1's ($3F00, $7FFF down).
+- **3. PDCLib in the large model, so far** (point 7): compiled large, the library warns in one place, the heap's
+  `posix_memalign` (point 4's work); fixed so far, each under `__OOCC_LARGE__` so that the small model's code is
+  unchanged: `intptr_t` and `uintptr_t` 32 bits (`_PDCLIB_config.h`; PDCLib's static asserts caught it);
+  `offsetof` through `unsigned long`, as a pointer converted to `size_t` is warned of (still a constant
+  expression); and qsort's (and qsort_s's) stack of 32 pointers, not 64: 64 four-byte pointers put the frame past
+  the 255 bytes the native back end reaches from S (a local farther is refused, section 6), and 32 is enough
+  where `size_t` is 16 bits (the larger part is stacked, so at most 16 levels of two). The system layer passes
+  all 24 bits of a buffer to run816's mailbox; `memcmp`, `setjmp`/`longjmp` and the mailbox's copy (`host.s`)
+  take 24-bit pointers through `[r0],y`.
+- **4. The far `mem*`, measured** (point 5): `memcpy`, `memmove` and `memset` in the large library are answer
+  4 (c), MVN or MVP through a stub built on the stack per call (`string/farmove.inc`). Measured by
+  `test/oocc/measure/farmove.sh` (run816's cycles over 2,000 calls of `memcpy(d, a, n)` from C, `-O`, less the
+  loop's own 28): the whole call, the caller's argument pushes, JSL and pops included, in cycles:
+
+  | n bytes | (a) data-bank stub | (b) `[dp],y` word loop | (c) as built | (c) tightened |
+  |---|---|---|---|---|
+  | 1 | 184 | 174 | 218 | 211 |
+  | 16 | 289 | 341 | 324 (+12.1%) | 316 (+9.3%) |
+  | 256 | 1,969 | 3,101 | 2,004 (+1.8%) | 1,996 (+1.4%) |
+  | 4,096 | 28,849 | 47,261 | 28,884 (+0.12%) | 28,876 (+0.09%) |
+
+  Within a bank and across banks the figures are the same, to the cycle. Per byte: 7.0 for every MVN form, 11.5
+  for (b). (c) tightened (`farmove_c.s`: the stub MVN and then `JML` back, 7 bytes, so no return frame is pushed
+  for it, and it is taken off by one add to S) is 27 cycles a call more than (a), and the instruction counts say
+  the same: three constant pushes, the stub's address computed and pushed, RTL into it and the stack put back,
+  against (a)'s one store and JSL. Nothing found makes it cheaper: the stub has to be above S while it runs
+  (an interrupt pushes below S), so it is entered by RTL to a computed address and taken off afterwards.
+  **(c) is not within a few percent of (a) at 16 bytes** (9.3% tightened, 12.1% as built); it is within 3% from
+  about 110 bytes, and within 5% from about 55. As the owner's answer 4 and the plan's point 5 require, **this
+  goes back to the owner before (c) is kept; the work stopped here** (the large library's `mem*` are (c) as built
+  meanwhile; every copy above was checked correct for each variant). Options:
+  - (i) keep (c), tightened: 27 cycles a call for being safe in an interrupt handler (the reason for answer
+    4 (c): OODOS's drivers may be C, copying in interrupt context);
+  - (ii) (a): the fastest from 16 bytes, unsafe if an interrupt handler copies while another copy is under way;
+  - (iii) either, with (b)'s loop below about 10 bytes, where it is the fastest of the three (174 at 1 byte):
+    it doesn't change the 16-byte figures.
+
+  **Recommended: (i).** The 27 cycles are a fixed cost a call that MVN's 7 a byte outweighs from about 100
+  bytes; the compiler's own struct copies are in-line, not calls to `memcpy`, so the calls left are mostly the
+  library's buffers and the program's own copies.
+- **Not done yet:** the rest of points 3 and 7 (the suites in the large model will find what else assumes 2-byte
+  pointers), point 4 (the heap's 24-bit blocks), point 6 beyond the mailbox (the OO-2's `sys.c` compiles large
+  unchanged; not yet run), the suites in both models and the large differential run, the OO-2's `lib.sh` in the
+  large model, the new tests, and the gates.
