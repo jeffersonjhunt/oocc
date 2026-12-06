@@ -14,8 +14,8 @@
  *     RUNNER -k LIST.TXT
  *
  * RUNNER.816 (test/oodos/runner.c) says "run: LINE" for each line of LIST.TXT and waits for a key; the harness types
- * "g" and then KEYS[i] for the i-th run (\r in them as Return, \d as Ctrl-D), if given. What COM1 says from the
- * RUNNER line on (its echo left out) goes to stdout, CR LF as LF.
+ * "g" and then KEYS[i] for the i-th run (\r in them as Return, \d as Ctrl-D, \b as Backspace, \z as ^Z), if
+ * given. What COM1 says from the RUNNER line on (its echo left out) goes to stdout, CR LF as LF.
  *
  * The stack: STACK is the programs' stack in bytes (their .816 header's). After each key the harness steps the CPU
  * an instruction at a time until the program starts: native mode, the PC at a page's start (the entry, at its code
@@ -119,6 +119,10 @@ namespace
                 s += '\r', k++;
             else if (k[0] == '\\' && k[1] == 'd')
                 s += '\x04', k++;
+            else if (k[0] == '\\' && k[1] == 'b')
+                s += '\x08', k++;
+            else if (k[0] == '\\' && k[1] == 'z')
+                s += '\x1A', k++;
             else
                 s += *k;
         return s;

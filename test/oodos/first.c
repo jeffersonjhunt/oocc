@@ -10,9 +10,14 @@
 **                             of their own across banks, and everything back
 **     FIRST time              time() and clock()
 **     FIRST echo              stdin from the console, to its end
+**     FIRST keys              stdin, typed with Backspace (one at a line's
+**                             start), ^Z at a line's start and mid-line, and
+**                             Ctrl-D: three ends of the file, clearerr between
+**     FIRST tmpfile           tmpfile(): written, rewound, read, and gone
+**                             once closed
 **     FIRST exit N            exit(N), after atexit's functions, with output
 **                             not yet flushed
-**     FIRST ret N             main's return N
+**     FIRST ret N             main's return N, after an atexit function
 **
 ** What only OODOS has (EXDEV across volumes, EBUSY for an open file, EEXIST
 ** for a rename onto a name there, the banks and MEM_INFO) is checked under
@@ -494,6 +499,90 @@ static void echo (void)
 
 
 
+/* stdin as run.sh's harness types it for the keys run:
+**     a b BS c CR   BS q CR   ^Z   d e ^Z   f CR   Ctrl-D
+** Three ends of the file, clearerr() after each. On the host, the same rounds
+** are what the console makes of the keys, written to a file and read by
+** stdio (its end mid-line in the second), and OODOS's echo of each line is
+** printed before it is reported.
+*/
+static void keys (void)
+{
+    char        line[80];
+    int         round;
+    FILE*       in = stdin;
+#ifndef __OODOS__
+    static const char* const Rounds[] = { "ac\nq\n", "de", "f\n" };
+    static const char* const Echoes[] = { "ab\b \bc\n", "q\n", "de", "f\n" };
+    unsigned    k = 0;
+#endif
+
+    for (round = 0; round < 3; ++round) {
+#ifndef __OODOS__
+        in = fopen ("KEYS.TXT", "w+");
+        fputs (Rounds[round], in);
+        rewind (in);
+#endif
+        while (fgets (line, sizeof (line), in)) {
+            size_t n = strcspn (line, "\n");
+#ifndef __OODOS__
+            fputs (Echoes[k++], stdout);
+#endif
+            printf ("got [%.*s]%s\n", (int) n, line, line[n]? "" : " without a newline");
+        }
+        printf ("end of the file %d: %d\n", round + 1, feof (in) != 0);
+#ifdef __OODOS__
+        clearerr (in);
+#else
+        fclose (in);
+        remove ("KEYS.TXT");
+#endif
+    }
+}
+
+
+
+/* ---- tmpfile ------------------------------------------------------------- */
+
+static void tmp (void)
+{
+    char  buf[32];
+    FILE* f = tmpfile ();
+    FILE* g;
+
+    check (f != 0, "tmpfile");
+    if (f == 0) {
+        return;
+    }
+    fputs ("scratch\n", f);
+    rewind (f);
+    if (fgets (buf, sizeof (buf), f) == 0) {
+        strcpy (buf, "nothing");
+    }
+    printf ("tmpfile read [%.*s]\n", (int) strcspn (buf, "\n"), buf);
+#ifdef __OODOS__
+    /* oocc's tmpfile(): the first free tmpNNNNN.ooc in the current folder */
+    g = fopen ("tmp00001.ooc", "rb");
+    check (g != 0, "tmpfile a file while open");
+    if (g) {
+        fclose (g);
+    }
+#else
+    check (1, "tmpfile a file while open");
+#endif
+    check (fclose (f) == 0, "tmpfile closed");
+#ifdef __OODOS__
+    errno = 0;
+    g = fopen ("tmp00001.ooc", "rb");
+    check (g == 0 && errno == ENOENT, "tmpfile gone once closed");
+#else
+    (void) g;
+    check (1, "tmpfile gone once closed");
+#endif
+}
+
+
+
 /* ---- exit ---------------------------------------------------------------- */
 
 static void first (void)
@@ -504,6 +593,11 @@ static void first (void)
 static void second (void)
 {
     printf ("atexit: second registered, first run\n");
+}
+
+static void returned (void)
+{
+    printf ("atexit: after main returned\n");
 }
 
 
@@ -522,6 +616,10 @@ int main (int argc, char** argv)
         times ();
     } else if (strcmp (what, "echo") == 0) {
         echo ();
+    } else if (strcmp (what, "keys") == 0) {
+        keys ();
+    } else if (strcmp (what, "tmpfile") == 0) {
+        tmp ();
     } else if (strcmp (what, "exit") == 0 && argc > 2) {
         atexit (first);
         atexit (second);
@@ -529,9 +627,10 @@ int main (int argc, char** argv)
         printf ("exit %d", atoi (argv[2]));
         exit (atoi (argv[2]));
     } else if (strcmp (what, "ret") == 0 && argc > 2) {
+        atexit (returned);
         return atoi (argv[2]);
     } else {
-        printf ("first: args, files, heap, time, echo, exit N or ret N\n");
+        printf ("first: args, files, heap, time, echo, keys, tmpfile, exit N or ret N\n");
         return 100;
     }
     printf ("%s: %d failed\n", what, Fails);

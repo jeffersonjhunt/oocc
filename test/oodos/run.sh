@@ -54,6 +54,8 @@ FIRST.816 time
 FIRST.816 echo
 FIRST.816 exit 7
 FIRST.816 ret 42
+FIRST.816 keys
+FIRST.816 tmpfile
 LIST
 echo in >"$W/IN.TXT"
 
@@ -69,9 +71,10 @@ mkdir "$W/host/DIR"
 cp "$W/IN.TXT" "$W/host/DIR/IN.TXT"
 (cd "$W/host" && printf 'abc def\n' | ../host-runner LIST.TXT) >"$OUT/host.txt" || true
 
-# OODOS's: the echo run (the fifth) types its line and Ctrl-D
+# OODOS's: the echo run (the fifth) types its line and Ctrl-D; the keys run (the eighth) Backspace, ^Z and Ctrl-D
 fail=0
-"$W/harness/oodosrun" "$OOE/oo2/0.11" "$CARD" "$W/TESTS.IMG" "$STACK" "" "" "" "" 'abc def\r\d' \
+"$W/harness/oodosrun" "$OOE/oo2/0.11" "$CARD" "$W/TESTS.IMG" "$STACK" "" "" "" "" 'abc def\r\d' "" "" \
+    'ab\bc\r\bq\r\zde\zf\r\d' \
     >"$OUT/com1.txt" 2>"$OUT/stack.txt" || { echo "FAIL: the harness"; fail=1; }
 cat "$OUT/stack.txt"
 if ! cmp -s "$OUT/host.txt" "$OUT/com1.txt"; then
@@ -80,7 +83,7 @@ if ! cmp -s "$OUT/host.txt" "$OUT/com1.txt"; then
     fail=1
 fi
 runs=$(grep -c '^exit: code' "$OUT/com1.txt" || true)
-[ "$runs" -eq 7 ] || { echo "FAIL: $runs runs ended, not 7"; fail=1; }
+[ "$runs" -eq 9 ] || { echo "FAIL: $runs runs ended, not 9"; fail=1; }
 rm -rf "$W"
 if [ "$fail" -eq 0 ]; then echo "OODOS programs: $runs runs, COM1 the host's"; else echo "OODOS programs: FAILED"; fi
 [ "$fail" -eq 0 ]
