@@ -11,6 +11,9 @@
 # OOCC_OPT: options given to every native compile here, "-O" for the optimizer's run (C3(c), plans/c3-optimiser.md
 # answer 2); empty, the compiler's own code.
 set -e
+# test/ref/Makefile's CFLAGS
+GCCFLAGS="-std=gnu17 -O2 -Wall -W -Wextra -funsigned-char -fwrapv -fno-strict-overflow -Wno-error=implicit-int
+-Wno-error=int-conversion"
 # OOCC_MODEL: the data model (C4(c), spec/abi-65816.md section 9): small, the default, or large, which compiles
 # with --data-model large and links lib/native816-large.lib by native816-large.cfg
 case ${OOCC_MODEL:-small} in
@@ -55,14 +58,36 @@ if [ "$1" = "--one" ]; then
     REF=$R/test/ref
     HOSTCC=${HOSTCC:-gcc}
     ISEQUAL=$W/isequal
-    # test/ref/Makefile's CFLAGS
-    GCCFLAGS="-std=gnu17 -O2 -Wall -W -Wextra -funsigned-char -fwrapv -fno-strict-overflow -Wno-error=implicit-int
--Wno-error=int-conversion"
     if out=$(run "$6"); then
         echo "PASS $(basename "$6" .c)" >>"$W/results"
     else
         echo "FAIL $out" >>"$W/results"
     fi
+    exit 0
+fi
+
+# The lists of programs not run
+lists() {
+    # Not run natively, by program:
+    # - they test cc65's messages, not a program's output (test/ref/Makefile's CUSTOMSOURCES and ERRORSOURCES): the
+    #   6502 runs check them, and the messages are the front end's, the same natively:
+    MESSAGES="custom-reference custom-reference-error inline-error bug1889-missing-identifier
+    bug2312-preprocessor-error"
+    # - C1(e)'s answer 3 (iii): conversions between function and data pointers; otccex keeps a function's address in a
+    #   size_t and calls through it, the same conversion by another road (plans/c1e2-hostio.md, answer 2):
+    FNPTR="cvt otccex"
+}
+
+# For test/oodos/suites.sh (C6(b)), which runs test/ref under OODOS as this does: "ref.sh --skips" prints a line a
+# program not run: its name, "skip", and why; "ref.sh --gccflags" the flags gcc builds the references with
+if [ "$1" = "--skips" ]; then
+    lists
+    for n in $MESSAGES; do echo "$n skip it tests cc65's messages, not a program's output"; done
+    for n in $FNPTR; do echo "$n skip C1(e)'s answer 3 (iii): a conversion between function and data pointers"; done
+    exit 0
+fi
+if [ "$1" = "--gccflags" ]; then
+    echo "$GCCFLAGS"
     exit 0
 fi
 
@@ -77,14 +102,7 @@ REF=$R/test/ref
 W=$(mktemp -d "${TMPDIR:-/tmp}/oocc-ref.XXXXXX")
 "${HOSTCC:-gcc}" -O2 -o "$W/isequal" "$R/test/isequal.c"
 
-# Not run natively, by program:
-# - they test cc65's messages, not a program's output (test/ref/Makefile's CUSTOMSOURCES and ERRORSOURCES): the
-#   6502 runs check them, and the messages are the front end's, the same natively:
-MESSAGES="custom-reference custom-reference-error inline-error bug1889-missing-identifier
-bug2312-preprocessor-error"
-# - C1(e)'s answer 3 (iii): conversions between function and data pointers; otccex keeps a function's address in a
-#   size_t and calls through it, the same conversion by another road (plans/c1e2-hostio.md, answer 2):
-FNPTR="cvt otccex"
+lists
 SKIP=" $(echo $MESSAGES $FNPTR) "
 
 fail=0
