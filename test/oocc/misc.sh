@@ -10,6 +10,13 @@
 # OOCC_OPT: options given to every native compile here, "-O" for the optimizer's run (C3(c), plans/c3-optimiser.md
 # answer 2); empty, the compiler's own code.
 set -e
+# OOCC_MODEL: the data model (C4(c), spec/abi-65816.md section 9): small, the default, or large, which compiles
+# with --data-model large and links lib/native816-large.lib by native816-large.cfg
+case ${OOCC_MODEL:-small} in
+    small) MODEL= ; LIBNAME=native816 ;;
+    large) MODEL="--data-model large" ; LIBNAME=native816-large ;;
+    *) echo "$0: OOCC_MODEL is small or large, not '$OOCC_MODEL'" >&2; exit 2 ;;
+esac
 
 [ $# -eq 2 ] || { echo "usage: $0 RUN816 BINDIR" >&2; exit 2; }
 RUN816=$1
@@ -19,8 +26,8 @@ BIN=$(cd "$2" && pwd)
 H=$(cd "$(dirname "$0")" && pwd)
 R=$(cd "$H/../.." && pwd)
 M=$R/test/misc
-[ -f "$R/lib/native816.lib" ] && [ -f "$R/lib/native816.cfg" ] ||
-    { echo "no lib/native816.lib: build it with make -C libsrc native816" >&2; exit 2; }
+[ -f "$R/lib/$LIBNAME.lib" ] && [ -f "$R/lib/$LIBNAME.cfg" ] ||
+    { echo "no lib/$LIBNAME.lib: build it with make -C libsrc native816" >&2; exit 2; }
 W=$(mktemp -d "${TMPDIR:-/tmp}/oocc-misc.XXXXXX")
 "${HOSTCC:-gcc}" -O2 -o "$W/isequal" "$R/test/isequal.c"
 
@@ -54,9 +61,9 @@ no() { echo "$1"; fail=$((fail + 1)); }
 # build NAME: the native image W/NAME.bin
 build() {
     # shellcheck disable=SC2046 # the options are words
-    "$BIN/cc65" --native816 $OOCC_OPT -I "$R/include/native816" $(opts "$1") -o "$W/$1.s" "$M/$1.c" >"$W/$1.log" 2>&1 &&
+    "$BIN/cc65" --native816 $MODEL $OOCC_OPT -I "$R/include/native816" $(opts "$1") -o "$W/$1.s" "$M/$1.c" >"$W/$1.log" 2>&1 &&
     "$BIN/ca65" -o "$W/$1.o" "$W/$1.s" >>"$W/$1.log" 2>&1 &&
-    "$BIN/ld65" -C "$R/lib/native816.cfg" -o "$W/$1.bin" "$W/$1.o" "$R/lib/native816.lib" >>"$W/$1.log" 2>&1
+    "$BIN/ld65" -C "$R/lib/$LIBNAME.cfg" -o "$W/$1.bin" "$W/$1.o" "$R/lib/$LIBNAME.lib" >>"$W/$1.log" 2>&1
 }
 
 # runs NAME LIMIT: run816's exit code, the output in W/NAME.out
@@ -98,7 +105,7 @@ messages() {
     shift 3
     # from test/misc, as upstream runs it: the messages name the file as given
     set +e
-    (cd "$M" && "$BIN/cc65" --native816 $OOCC_OPT -I "$R/include/native816" "$@" -o "$W/$n.s" "$n.c" >/dev/null 2>"$W/$n.msg")
+    (cd "$M" && "$BIN/cc65" --native816 $MODEL $OOCC_OPT -I "$R/include/native816" "$@" -o "$W/$n.s" "$n.c" >/dev/null 2>"$W/$n.msg")
     st=$?
     set -e
     case "$want" in
@@ -127,7 +134,7 @@ for n in $MESSAGES; do
 done
 for n in $NOCOMPILE; do
     # shellcheck disable=SC2046 # the options are words
-    if "$BIN/cc65" --native816 $OOCC_OPT -I "$R/include/native816" $(opts "$n") -o "$W/$n.s" "$M/$n.c" >"$W/$n.nat" 2>&1; then
+    if "$BIN/cc65" --native816 $MODEL $OOCC_OPT -I "$R/include/native816" $(opts "$n") -o "$W/$n.s" "$M/$n.c" >"$W/$n.nat" 2>&1; then
         no "$n: compiled natively; upstream expects it to fail"
         continue
     fi
@@ -143,7 +150,7 @@ for n in $NOCOMPILE; do
 done
 for n in $GOTO; do
     skipped=$((skipped + 1))
-    if "$BIN/cc65" --native816 $OOCC_OPT -I "$R/include/native816" -o "$W/$n.s" "$M/$n.c" >"$W/$n.nat" 2>&1 ||
+    if "$BIN/cc65" --native816 $MODEL $OOCC_OPT -I "$R/include/native816" -o "$W/$n.s" "$M/$n.c" >"$W/$n.nat" 2>&1 ||
         ! grep -q "Error: The native 65816 back end can't compile a computed goto yet" "$W/$n.nat"; then
         no "$n: listed for computed goto, but natively it isn't refused for that: $(grep -m1 'Error' "$W/$n.nat")"
     fi

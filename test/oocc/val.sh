@@ -10,13 +10,20 @@
 # OOCC_OPT: options given to every native compile here, "-O" for the optimizer's run (C3(c), plans/c3-optimiser.md
 # answer 2); empty, the compiler's own code.
 set -e
+# OOCC_MODEL: the data model (C4(c), spec/abi-65816.md section 9): small, the default, or large, which compiles
+# with --data-model large and links lib/native816-large.lib by native816-large.cfg
+case ${OOCC_MODEL:-small} in
+    small) MODEL= ; LIBNAME=native816 ;;
+    large) MODEL="--data-model large" ; LIBNAME=native816-large ;;
+    *) echo "$0: OOCC_MODEL is small or large, not '$OOCC_MODEL'" >&2; exit 2 ;;
+esac
 
 # run FILE: 0 if FILE built natively and exited 0 in run816; otherwise 1, and the reason on stdout
 run() {
     n=$(basename "$1" .c)
-    "$BIN/cc65" --native816 $OOCC_OPT -I "$R/include/native816" -o "$W/$n.s" "$1" >"$W/$n.log" 2>&1 &&
+    "$BIN/cc65" --native816 $MODEL $OOCC_OPT -I "$R/include/native816" -o "$W/$n.s" "$1" >"$W/$n.log" 2>&1 &&
     "$BIN/ca65" -o "$W/$n.o" "$W/$n.s" >>"$W/$n.log" 2>&1 &&
-    "$BIN/ld65" -C "$R/lib/native816.cfg" -o "$W/$n.bin" "$W/$n.o" "$R/lib/native816.lib" >>"$W/$n.log" 2>&1 ||
+    "$BIN/ld65" -C "$R/lib/$LIBNAME.cfg" -o "$W/$n.bin" "$W/$n.o" "$R/lib/$LIBNAME.lib" >>"$W/$n.log" 2>&1 ||
         { echo "$n: didn't build: $(grep -i -m1 'error' "$W/$n.log")"; return 1; }
     # In a folder of its own (a program's files go there), stdin from /dev/null
     rm -rf "$W/run.$n"
@@ -48,8 +55,8 @@ BIN=$2
 H=$(cd "$(dirname "$0")" && pwd)
 R=$(cd "$H/../.." && pwd)
 VAL=$R/test/val
-[ -f "$R/lib/native816.lib" ] && [ -f "$R/lib/native816.cfg" ] ||
-    { echo "no lib/native816.lib: build it with make -C libsrc native816" >&2; exit 2; }
+[ -f "$R/lib/$LIBNAME.lib" ] && [ -f "$R/lib/$LIBNAME.cfg" ] ||
+    { echo "no lib/$LIBNAME.lib: build it with make -C libsrc native816" >&2; exit 2; }
 W=$(mktemp -d "${TMPDIR:-/tmp}/oocc-val.XXXXXX")
 
 # Not run natively, by program:

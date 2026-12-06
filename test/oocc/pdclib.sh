@@ -10,6 +10,13 @@
 # OOCC_OPT: options given to every native compile here, "-O" for the optimizer's run (C3(c), plans/c3-optimiser.md
 # answer 2); empty, the compiler's own code.
 set -e
+# OOCC_MODEL: the data model (C4(c), spec/abi-65816.md section 9): small, the default, or large, which compiles
+# with --data-model large and links lib/native816-large.lib by native816-large.cfg
+case ${OOCC_MODEL:-small} in
+    small) MODEL= ; LIBNAME=native816 ;;
+    large) MODEL="--data-model large" ; LIBNAME=native816-large ;;
+    *) echo "$0: OOCC_MODEL is small or large, not '$OOCC_MODEL'" >&2; exit 2 ;;
+esac
 [ $# -eq 2 ] || { echo "usage: $0 RUN816 BINDIR" >&2; exit 2; }
 RUN816=$1
 BIN=$2
@@ -17,8 +24,8 @@ H=$(cd "$(dirname "$0")" && pwd)
 R=$H/../..
 L=$R/lib
 P=$R/libsrc/native816
-[ -f "$L/native816.lib" ] && [ -f "$L/native816.cfg" ] ||
-    { echo "no lib/native816.lib: build it with make -C libsrc native816" >&2; exit 2; }
+[ -f "$L/$LIBNAME.lib" ] && [ -f "$L/$LIBNAME.cfg" ] ||
+    { echo "no lib/$LIBNAME.lib: build it with make -C libsrc native816" >&2; exit 2; }
 W=$(mktemp -d "${TMPDIR:-/tmp}/oocc-pdclib.XXXXXX")
 
 # Not run, by driver name:
@@ -42,10 +49,10 @@ run() {
     n=${2:-$(basename "$1" .c)}
     reg=
     case " $ASM " in *" $n "*) reg=-DREGTEST ;; esac
-    "$BIN/cc65" --native816 $OOCC_OPT --standard c99 -DTEST $reg -I "$R/include/native816" -I "$R/include" -I "$P/sys" \
+    "$BIN/cc65" --native816 $MODEL $OOCC_OPT --standard c99 -DTEST $reg -I "$R/include/native816" -I "$R/include" -I "$P/sys" \
         -I "$P/pdclib/test_support" -o "$W/$n.s" "$1" >"$W/$n.log" 2>&1 &&
     "$BIN/ca65" -o "$W/$n.o" "$W/$n.s" >>"$W/$n.log" 2>&1 &&
-    "$BIN/ld65" -C "$L/native816.cfg" -o "$W/$n.bin" "$W/$n.o" "$L/native816.lib" >>"$W/$n.log" 2>&1 ||
+    "$BIN/ld65" -C "$L/$LIBNAME.cfg" -o "$W/$n.bin" "$W/$n.o" "$L/$LIBNAME.lib" >>"$W/$n.log" 2>&1 ||
         { echo "$n: didn't build: $(grep -i -m1 'error' "$W/$n.log")"; return 1; }
     # In a folder of its own: the drivers write their files under test_support/, and stdin is /dev/null
     rm -rf "$W/run.$n"

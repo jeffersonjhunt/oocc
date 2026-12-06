@@ -6,7 +6,10 @@
 ** The heap lies between the end of BSS and the end of crt0's RAM
 ** (oocc_heap_lo and oocc_heap_hi, from crt0.s), below the stack. A block is a
 ** 2-byte size (the whole block's) and then the caller's bytes; a free
-** block keeps a pointer to the next free one in its first 2 of them. The free
+** block keeps a pointer to the next free one in its first 2 of them (4 in the
+** large data model, oocc C4(c): spec/abi-65816.md section 9). In the large
+** model the heap is a bank of its own, from its first byte to its second-last
+** (crt0.s): no block crosses a bank or ends at a bank's last byte (9.3). The free
 ** list is kept in address order, and free() joins a block to its free
 ** neighbours and gives the top of the heap back.
 **
@@ -34,7 +37,11 @@ struct Block {
 };
 
 #define HDR             2u      /* The header kept in a block in use */
+#ifdef __OOCC_LARGE__
+#define MIN_BLOCK       6u      /* Room for a free block's next pointer, 4 bytes in the large model */
+#else
 #define MIN_BLOCK       4u      /* Room for a free block's next pointer */
+#endif
 
 static Block*   Free;           /* The free list, in address order */
 static char*    Top;            /* The heap's end so far; 0 before first use */
@@ -259,7 +266,12 @@ int posix_memalign (void** MemPtr, size_t Align, size_t Size)
     }
 
     /* The first aligned P with a gap before it of 0 or room for a block */
+#ifdef __OOCC_LARGE__
+    /* The low 16 bits are enough to align by (Align < 64K), through unsigned long: the bank isn't wanted */
+    P = Raw + ((Align - ((unsigned) (unsigned long) Raw & (Align - 1))) & (Align - 1));
+#else
     P = Raw + ((Align - ((unsigned) Raw & (Align - 1))) & (Align - 1));
+#endif
     while (P != Raw && (unsigned) (P - Raw) < MIN_BLOCK) {
         P += Align;
     }

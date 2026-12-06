@@ -8,11 +8,18 @@
 # OOCC_OPT: options given to every native compile here, "-O" for the optimizer's run (C3(c), plans/c3-optimiser.md
 # answer 2); empty, the compiler's own code.
 set -e
+# OOCC_MODEL: the data model (C4(c), spec/abi-65816.md section 9): small, the default, or large, which compiles
+# with --data-model large and links lib/oo2-large.lib by oo2-large.cfg
+case ${OOCC_MODEL:-small} in
+    small) MODEL= ; LIBNAME=oo2 ;;
+    large) MODEL="--data-model large" ; LIBNAME=oo2-large ;;
+    *) echo "$0: OOCC_MODEL is small or large, not '$OOCC_MODEL'" >&2; exit 2 ;;
+esac
 [ $# -eq 1 ] || { echo "usage: $0 BINDIR" >&2; exit 2; }
 BIN=$(cd "$1" && pwd)
 R=$(cd "$(dirname "$0")/../.." && pwd)
-[ -f "$R/lib/oo2.lib" ] && [ -f "$R/lib/oo2.cfg" ] ||
-    { echo "no lib/oo2.lib: build it with make -C libsrc native816" >&2; exit 2; }
+[ -f "$R/lib/$LIBNAME.lib" ] && [ -f "$R/lib/$LIBNAME.cfg" ] ||
+    { echo "no lib/$LIBNAME.lib: build it with make -C libsrc native816" >&2; exit 2; }
 PIN=$(head -1 "$R/util/run816/ooe-6502.pin")
 OOE=${OOCC_CACHE:-$HOME/.cache/oocc}/ooe-6502-$PIN
 [ -f "$OOE/.oocc-built" ] || sh "$R/ci/run816.sh" "$(mktemp -d)" >/dev/null
@@ -25,9 +32,9 @@ fail=0
 for t in "$R"/test/oo2/c/*.c; do
     n=$(basename "$t" .c)
     if [ ! -f "${t%.c}.out" ]; then echo "$n: no $n.out"; fail=$((fail + 1)); continue; fi
-    "$BIN/cc65" --native816 $OOCC_OPT -I "$R/include/native816" -o "$W/$n.s" "$t" >"$W/$n.log" 2>&1 &&
+    "$BIN/cc65" --native816 $MODEL $OOCC_OPT -I "$R/include/native816" -o "$W/$n.s" "$t" >"$W/$n.log" 2>&1 &&
     "$BIN/ca65" -o "$W/$n.o" "$W/$n.s" >>"$W/$n.log" 2>&1 &&
-    "$BIN/ld65" -C "$R/lib/oo2.cfg" -o "$W/$n.bin" "$W/$n.o" "$R/lib/oo2.lib" >>"$W/$n.log" 2>&1 ||
+    "$BIN/ld65" -C "$R/lib/$LIBNAME.cfg" -o "$W/$n.bin" "$W/$n.o" "$R/lib/$LIBNAME.lib" >>"$W/$n.log" 2>&1 ||
         { echo "$n: didn't build: $(grep -i -m1 error "$W/$n.log")"; fail=$((fail + 1)); continue; }
     # NAME.keys, if there is one: the keys typed for it ("\r" as Return)
     keys=
