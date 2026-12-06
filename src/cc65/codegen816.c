@@ -1313,29 +1313,40 @@ void n816_putstatic (unsigned Flags, uintptr_t Label, long Offs)
 
 
 
+static void FarLoad (unsigned Offs)
+/* C4(e): A = the word at r0's 24-bit pointer plus Offs: [r0] for Offs 0
+** (no LDY: 3 cycles less), else [r0],y
+*/
+{
+    if (Offs == 0) {
+        AddCodeLine ("lda [r0]");
+    } else {
+        AddCodeLine ("ldy #$%04X", Offs);
+        AddCodeLine ("lda [r0],y");
+    }
+}
+
+
+
 static void FarGetind (unsigned Flags, unsigned Offs)
 /* n816_getind in the large data model: the pointer (A/X) into r0, the object
-** read by [r0],y
+** read by [r0],y ([r0] at offset 0)
 */
 {
     AddCodeLine ("sta r0");
     AddCodeLine ("stx r0+2");
     switch (Flags & CF_TYPEMASK) {
         case CF_CHAR:
-            AddCodeLine ("ldy #$%04X", Offs);
-            AddCodeLine ("lda [r0],y");
+            FarLoad (Offs);
             ExtendChar (Flags);
             break;
         case CF_INT:
-            AddCodeLine ("ldy #$%04X", Offs);
-            AddCodeLine ("lda [r0],y");
+            FarLoad (Offs);
             break;
         case CF_LONG:
-            AddCodeLine ("ldy #$%04X", (Offs + 2) & 0xFFFF);
-            AddCodeLine ("lda [r0],y");
+            FarLoad ((Offs + 2) & 0xFFFF);
             AddCodeLine ("tax");
-            AddCodeLine ("ldy #$%04X", Offs);
-            AddCodeLine ("lda [r0],y");
+            FarLoad (Offs);
             if (Flags & CF_TEST) {
                 AddCodeLine ("stx r1");
                 AddCodeLine ("ora r1");
@@ -1389,7 +1400,7 @@ void n816_getind (unsigned Flags, unsigned Offs)
 
 static void FarPutind (unsigned Flags, unsigned Offs)
 /* n816_putind in the large data model: the address (4 bytes) pulled into r0,
-** the primary stored by [r0],y and kept
+** the primary stored by [r0],y ([r0] at offset 0) and kept
 */
 {
     AddCodeLine ("tay");
@@ -1398,19 +1409,22 @@ static void FarPutind (unsigned Flags, unsigned Offs)
     AddCodeLine ("pla");
     AddCodeLine ("sta r0+2");
     AddCodeLine ("tya");
-    AddCodeLine ("ldy #$%04X", Offs);
+    /* C4(e): [r0] at offset 0, no LDY */
+    if (Offs != 0) {
+        AddCodeLine ("ldy #$%04X", Offs);
+    }
     switch (Flags & CF_TYPEMASK) {
         case CF_CHAR:
             AddCodeLine ("sep #$20");
-            AddCodeLine ("sta [r0],y");
+            AddCodeLine (Offs? "sta [r0],y" : "sta [r0]");
             AddCodeLine ("rep #$20");
             KeepChar (Flags);
             break;
         case CF_INT:
-            AddCodeLine ("sta [r0],y");
+            AddCodeLine (Offs? "sta [r0],y" : "sta [r0]");
             break;
         case CF_LONG:
-            AddCodeLine ("sta [r0],y");
+            AddCodeLine (Offs? "sta [r0],y" : "sta [r0]");
             AddCodeLine ("pha");
             AddCodeLine ("txa");
             AddCodeLine ("ldy #$%04X", (Offs + 2) & 0xFFFF);
