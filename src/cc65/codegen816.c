@@ -1414,16 +1414,38 @@ static const char* AddrOffs (int Offs)
 
 
 
-void n816_leasp (int Offs)
-/* The primary = the address of a local (the stack is in bank 0; in the large
-** data model the bank, 0, is in X)
+static unsigned AddrOffsHigh (int Offs)
+/* The high word of the distance from S of cc65's offset Offs, as a long: 0
+** for a local, but the front end folds a constant added to a local's address
+** made a long into Offs ((long) &x + 0x20000L)
 */
 {
+    return (unsigned) (((long) Offs - StackPtr + 1) >> 16) & 0xFFFF;
+}
+
+
+
+void n816_leasp (int Offs)
+/* The primary = the address of a local (the stack is in bank 0; in the large
+** data model the bank, 0, is in X, or what a constant folded into Offs makes
+** of it)
+*/
+{
+    unsigned Hi = AddrOffsHigh (Offs);
     AddCodeLine ("tsc");
     AddCodeLine ("clc");
     AddCodeLine ("adc #%s", AddrOffs (Offs));
     if (DataModelLarge) {
-        AddCodeLine ("ldx #$0000");
+        if (Hi == 0) {
+            /* S and a local's offset: within bank 0, no carry */
+            AddCodeLine ("ldx #$0000");
+        } else {
+            AddCodeLine ("tay");
+            AddCodeLine ("lda #$%04X", Hi);
+            AddCodeLine ("adc #$0000");
+            AddCodeLine ("tax");
+            AddCodeLine ("tya");
+        }
     }
 }
 
@@ -1431,22 +1453,35 @@ void n816_leasp (int Offs)
 
 void n816_addaddr_local (int Offs)
 /* Primary += the address of a local (in the large data model the primary is
-** a long, and the address's bank is 0)
+** a long, and the address is S plus Offs as a long: AddrOffsHigh)
 */
 {
+    if (DataModelLarge) {
+        AddCodeLine ("sta r0");
+        AddCodeLine ("stx r0+2");
+        AddCodeLine ("tsc");
+        AddCodeLine ("clc");
+        AddCodeLine ("adc #%s", AddrOffs (Offs));
+        AddCodeLine ("tay");
+        AddCodeLine ("lda #$%04X", AddrOffsHigh (Offs));
+        AddCodeLine ("adc r0+2");
+        AddCodeLine ("tax");
+        AddCodeLine ("tya");
+        AddCodeLine ("clc");
+        AddCodeLine ("adc r0");
+        AddCodeLine ("tay");
+        AddCodeLine ("txa");
+        AddCodeLine ("adc #$0000");
+        AddCodeLine ("tax");
+        AddCodeLine ("tya");
+        return;
+    }
     AddCodeLine ("sta r0");
     AddCodeLine ("tsc");
     AddCodeLine ("clc");
     AddCodeLine ("adc #%s", AddrOffs (Offs));
     AddCodeLine ("clc");
     AddCodeLine ("adc r0");
-    if (DataModelLarge) {
-        AddCodeLine ("tay");
-        AddCodeLine ("txa");
-        AddCodeLine ("adc #$0000");
-        AddCodeLine ("tax");
-        AddCodeLine ("tya");
-    }
 }
 
 

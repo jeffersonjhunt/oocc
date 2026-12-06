@@ -3680,7 +3680,35 @@ static void parsesub (ExprDesc* Expr)
             }
         }
 
-        if (!SubDone) {
+        if (!SubDone && DataModelLarge) {
+            /* oocc: in the large data model a long difference, scaled as a
+            ** long and then narrowed to ptrdiff_t (plans/c4-large-data.md,
+            ** C4(b) point 3): the low words' difference scaled in 16 bits
+            ** would be wrong for an object over 32 KB of elements wider than
+            ** a byte. A pointer difference is an exact multiple of the size,
+            ** so a power of two is an arithmetic shift.
+            */
+            int Shift = -1;
+            if (rscale > 0 && (rscale & (rscale - 1)) == 0) {
+                Shift = 0;
+                while ((1L << Shift) < rscale) {
+                    ++Shift;
+                }
+            }
+            if (ED_IsConstAbs (&Expr2) && ED_CodeRangeIsEmpty (&Expr2)) {
+                RemoveCode (&Mark2);
+                g_dec (CF_LONG | CF_CONST, Expr2.IVal);
+            } else {
+                LoadExpr (CF_NONE, &Expr2);
+                g_sub (CF_LONG, 0);
+            }
+            if (Shift > 0) {
+                g_asr (CF_LONG | CF_CONST, Shift);
+            } else if (rscale != 1) {
+                g_scale (CF_LONG, -rscale);
+            }
+            ED_FinalizeRValLoad (Expr);
+        } else if (!SubDone) {
             /* We'll do runtime code */
             if (ED_IsConstAbs (&Expr2) && ED_CodeRangeIsEmpty (&Expr2)) {
                 /* Remove pushed value from stack */
@@ -3690,13 +3718,6 @@ static void parsesub (ExprDesc* Expr)
             } else {
                 /* load into the primary */
                 LoadExpr (CF_NONE, &Expr2);
-                /* oocc: in the large data model the difference is the low
-                ** words' (a long difference narrowed to ptrdiff_t): the left
-                ** pointer on the stack is cut to its low word first
-                */
-                if (DataModelLarge) {
-                    g_tosint (CF_LONG);
-                }
                 /* Generate code for the sub */
                 g_sub (CF_INT, 0);
             }

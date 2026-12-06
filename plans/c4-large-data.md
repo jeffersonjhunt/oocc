@@ -288,8 +288,12 @@ the 6502's output as said; a fresh adversarial review.
   as 24 bits. Pointer arithmetic: the index made a long by its own type, then scaled as a long (`ScaleIndex` in
   expr.c, and the same in assignment.c's `+=` and `-=`): scaling in 16 bits and widening after is wrong for a
   C-defined case (`p -= 20000` on a `short *` 40,000 bytes into a 60,000-byte array carries into the bank).
-  `p - q` is the low words' difference (`g_tosint` on the left pointer): exactly a long difference narrowed to
-  `ptrdiff_t`. `<` and `>` are the long compare. **Found beyond the plan:** `?:` with an integer null pointer
+  `p - q` is a long difference, scaled as a long and then narrowed to `ptrdiff_t`, as point 3 says; a power of two
+  is an arithmetic shift (a pointer difference is an exact multiple of the size, so no helper call). **This
+  corrects a shortcut I first took and 9.5's cheaper form:** the low words' difference scaled in 16 bits (what 9.5
+  calls `p - q` on the low 16 bits, and what the small model does) is wrong for an object over 32 KB whose
+  elements are wider than a byte: 30,000 shorts apart is 60,000 bytes, negative as an int (farptr.c's 34). `<`
+  and `>` are the long compare. **Found beyond the plan:** `?:` with an integer null pointer
   constant beside a data pointer (`c ? p : 0`) loaded the 0 as an int, X left as it was (peephole.c's 37 failed);
   it is widened now as C1(d) widens it beside a function pointer.
 - **3. Addresses and dereferences** (points 4, 5 and 9): an address is A and X (`.loword`/`^` for a static, X 0
@@ -305,3 +309,6 @@ the 6502's output as said; a fresh adversarial review.
   (the small model's 16 bits, bank 0), a long has byte 3 cleared (`and` of X), constants alike; a data pointer made
   an integer narrower than 24 bits warns that the bank is lost; between data and function pointers the C1(d)
   error stands.
+- **Found beyond the plan:** the front end folds a constant added to a local's address made a long into the
+  local's offset (`(long) lbuf + 0x20000L`), and `n816_leasp` cut it to 16 bits; it adds the high word now (with
+  the carry), and `n816_addaddr_local` likewise.
