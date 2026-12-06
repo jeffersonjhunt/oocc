@@ -416,6 +416,11 @@ static void SetSys (const char* Sys)
             NewSymbol ("__AGAT__", 1);
             break;
 
+        case TGT_OODOS:
+            /* oocc: OODOS 2.x's programs (the 65816, the target's CPU) */
+            NewSymbol ("__OODOS__", 1);
+            break;
+
         default:
             AbEnd ("Invalid target name: '%s'", Sys);
 

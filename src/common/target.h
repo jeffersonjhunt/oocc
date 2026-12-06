@@ -97,6 +97,7 @@ typedef enum {
     TGT_GEOS_CBM_PRINTER,
     TGT_GEOS_CBM_INPUT,
     TGT_GEOS_CBM_INPUT128,
+    TGT_OODOS,                  /* oocc: OODOS 2.x's .816 programs, native 65816 */
     TGT_COUNT                   /* Number of target systems */
 } target_t;
 

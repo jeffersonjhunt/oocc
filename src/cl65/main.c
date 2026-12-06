@@ -494,7 +494,8 @@ static void Link (void)
 
     } else if (FirstInput && FindExt (FirstInput)) {  /* Only if ext present! */
 
-        const char* Extension = Module? MODULE_EXT : "";
+        /* oocc: an OODOS program is NAME.816 */
+        const char* Extension = Module? MODULE_EXT : (Target == TGT_OODOS? ".816" : "");
         char* Output = MakeFilename (FirstInput, Extension);
         CmdSetOutput (&LD65, Output);
         xfree (Output);
@@ -891,6 +892,7 @@ static void Usage (void)
             "  --register-vars\t\tEnable register variables\n"
             "  --rodata-name seg\t\tSet the name of the RODATA segment\n"
             "  --signed-chars\t\tDefault characters are signed\n"
+            "  --stack-size n\t\tSet the stack's bytes (__STACKSIZE__)\n"
             "  --standard std\t\tLanguage standard (c89, c99, cc65)\n"
             "  --start-addr addr\t\tSet the default start address\n"
             "  --static-locals\t\tMake local variables static\n"
@@ -1374,6 +1376,20 @@ static void OptStartAddr (const char* Opt attribute ((unused)), const char* Arg)
 
 
 
+static void OptStackSize (const char* Opt attribute ((unused)), const char* Arg)
+/* oocc: the stack's bytes, the linker symbol __STACKSIZE__ (OODOS's programs:
+** 256 to 16384, which ld65 checks)
+*/
+{
+    StrBuf Def = STATIC_STRBUF_INITIALIZER;
+    SB_Printf (&Def, "__STACKSIZE__=%s", Arg);
+    SB_Terminate (&Def);
+    CmdAddArg2 (&LD65, "-D", SB_GetConstBuf (&Def));
+    SB_Done (&Def);
+}
+
+
+
 static void OptStaticLocals (const char* Opt attribute ((unused)),
                              const char* Arg attribute ((unused)))
 /* Place local variables in static storage */
@@ -1509,6 +1525,7 @@ int main (int argc, char* argv [])
         { "--register-vars",       0, OptRegisterVars       },
         { "--rodata-name",         1, OptRodataName         },
         { "--signed-chars",        0, OptSignedChars        },
+        { "--stack-size",          1, OptStackSize          },
         { "--standard",            1, OptStandard           },
         { "--start-addr",          1, OptStartAddr          },
         { "--static-locals",       0, OptStaticLocals       },
