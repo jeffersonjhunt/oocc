@@ -14,12 +14,18 @@
 #   setjmp.s                setjmp() and longjmp()
 #   string/                 C3(a): memcpy(), memmove(), memset() and memcmp() in assembly, PDCLib's C out
 #   oo2/                    C2: the OO-2's startup and system layer, for images its ROM monitor calls
+#   oodos/                  C6(a): OODOS 2.x's startup, system layer, heap and fopen modes, for cl65 -t oodos
 #
 # native.cfg, ld65's configuration for run816, is installed beside the library as lib/native816.cfg.
 #
 # lib/oo2.lib and lib/oo2.cfg (plans/c2-oo2.md, answer 5) are the same library for the OO-2 under its ROM's
 # monitor: every object but crt0 and the system layer (sys/sys.c, sys/host.s) is native816.lib's, and oo2/'s
 # take their place.
+#
+# lib/oodos.lib and lib/oodos.cfg (C6(a), plans/c6-oodos-programs.md) are the large model's library for OODOS 2.x
+# programs: every object of native816-large.lib's but crt0, the system layer, the heap and PDCLib's fopen modes
+# (_PDCLIB_filemode), and oodos/'s in their place. oodos.cfg's source is ../../cfg/oodos.cfg, where ld65 -t oodos
+# finds it.
 #
 # C4(c): each is built for both data models (spec/abi-65816.md section 9): the small model's as above, and the
 # large model's, lib/native816-large.lib with native816-large.cfg and lib/oo2-large.lib with oo2-large.cfg. The C
@@ -45,6 +51,10 @@ WRKL    := $(TOP)/libwrk/native816-large
 LIBL    := $(TOP)/lib/native816-large.lib
 CFGL    := $(TOP)/lib/native816-large.cfg
 WRK2L   := $(TOP)/libwrk/oo2-large
+# OODOS 2.x's (C6(a))
+WRKD    := $(TOP)/libwrk/oodos
+LIBD    := $(TOP)/lib/oodos.lib
+CFGD    := $(TOP)/lib/oodos.cfg
 LIB2L   := $(TOP)/lib/oo2-large.lib
 CFG2L   := $(TOP)/lib/oo2-large.cfg
 
@@ -112,7 +122,7 @@ vpath %.s . sys string
 .PHONY: all clean pdclib-srcs
 .SUFFIXES:
 
-all: $(LIB) $(CFG) $(LIB2) $(CFG2) $(LIBL) $(CFGL) $(LIB2L) $(CFG2L)
+all: $(LIB) $(CFG) $(LIB2) $(CFG2) $(LIBL) $(CFGL) $(LIB2L) $(CFG2L) $(LIBD) $(CFGD)
 
 # The model-free objects
 $(RT_OBJ): rt816.s Makefile | $(WRK)
@@ -175,11 +185,34 @@ endef
 $(eval $(call MODEL_RULES,$(WRK),$(WRK2),$(LIB),$(CFG),$(LIB2),$(CFG2),native.cfg,oo2.cfg,,))
 $(eval $(call MODEL_RULES,$(WRKL),$(WRK2L),$(LIBL),$(CFGL),$(LIB2L),$(CFG2L),native-large.cfg,oo2-large.cfg,--data-model large,-D __OOCC_LARGE__=1))
 
+# OODOS 2.x's (C6(a)): the large model's shared objects but its heap and PDCLib's fopen modes, and oodos/'s
+OODOS_OBJS := $(addprefix $(WRKD)/,crt0.o oscall.o sys.o heap.o clock.o filemode.o)
+OODOS_SHARED := $(filter-out $(WRKL)/heap.o $(WRKL)/_PDCLIB_filemode.o,$($(WRKL)_SHARED))
+
+$(LIBD): $(OODOS_SHARED) $(OODOS_OBJS) | $(TOP)/lib
+	$(RM) $@
+	$(AR65) a $@ $^
+
+$(CFGD): $(TOP)/cfg/oodos.cfg | $(TOP)/lib
+	cp $< $@
+
+$(WRKD)/%.o: oodos/%.c sys/oocc_sys.h $(wildcard $(TOP)/include/native816/*.h $(TOP)/include/native816/*/*.h) \
+               $(CC65) Makefile | $(WRKD)
+	$(CC65) $(CFLAGS) --data-model large -D __OOCC_LARGE__=1 -D __OODOS__=1 -o $(WRKD)/$*.s $<
+	$(CA65) -o $@ $(WRKD)/$*.s
+
+$(WRKD)/%.o: oodos/%.s Makefile | $(WRKD)
+	$(CA65) -D __OOCC_LARGE__=1 -o $@ $<
+
+$(WRKD):
+	mkdir -p $@
+
 $(TOP)/lib:
 	mkdir -p $@
 
 clean:
-	$(RM) -r $(WRK) $(WRK2) $(LIB) $(CFG) $(LIB2) $(CFG2) $(WRKL) $(WRK2L) $(LIBL) $(CFGL) $(LIB2L) $(CFG2L)
+	$(RM) -r $(WRK) $(WRK2) $(LIB) $(CFG) $(LIB2) $(CFG2) $(WRKL) $(WRK2L) $(LIBL) $(CFGL) $(LIB2L) $(CFG2L) \
+	    $(WRKD) $(LIBD) $(CFGD)
 
 # The PDCLib sources built, one a line, for test/oocc/pdclib.sh
 pdclib-srcs:

@@ -88,6 +88,9 @@ struct tm {
 #  define CLOCKS_PER_SEC        1
 #elif defined (__RP6502__)
 #  define CLOCKS_PER_SEC        1000UL
+#elif defined (__OODOS__)
+/* oocc C6(a): OODOS 2.x's TM_MS, milliseconds */
+#  define CLOCKS_PER_SEC        1000UL
 #elif defined(__TELESTRAT__)
 #  define CLOCKS_PER_SEC        10
 #elif defined(__ATARI__) || defined (__LYNX__)
