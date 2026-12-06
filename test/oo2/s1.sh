@@ -63,7 +63,7 @@ sed -e 's/BANK1: start = \$010000, size = \$10000/BANK1: start = $010000, size =
 "$BIN/ld65" -C "$W/measure.cfg" -m "$W/measure.map" -o "$W/measure.bin" "$W"/*.o "$R/lib/oo2.lib" ||
     { echo "FAIL: the trial didn't link"; exit 1; }
 # a segment's size from the map's segment list (name, start, end, size in hex), 0 if it isn't there
-seg() { echo $((0x$(awk -v s="$1" '$1 == s && NF >= 4 { v = $4 } END { print v ? v : 0 }' "$W/measure.map"))); }
+seg() { echo $((0x$(awk -v s="$1" '$1 == s && NF >= 4 { v = $4 } END { print v != "" ? v : 0 }' "$W/measure.map"))); }
 # bank 1 holds the startup and s1.s's code beside the files packed there
 s1code=$("$BIN/od65" --dump-segsize "$W/s1asm.o" | awk '$1 == "CODE:" { print $2 }')
 head1=$(( $(seg HEAD) + $(seg STARTUP) + s1code ))
