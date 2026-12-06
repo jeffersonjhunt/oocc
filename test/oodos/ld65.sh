@@ -7,6 +7,7 @@
 #   mk816.py from the same objects and lib/oodos.lib (oodos-mk.cfg, oodos.cfg's layout): each pair agrees field by
 #   field (cmp816.py: the header, each segment's bytes, the relocations as a set), and mk816.py --dump reads both;
 # - the stack: 256 and 16,384 bytes are the header's, 255 and 16,385 refused, by cl65 --stack-size;
+# - a data segment of whole pages a byte bigger in memory;
 # - an address the format can't relocate (one that moves with two segments, or doubled) refused, with its line;
 # - an object of the small data model refused (spec/abi-65816.md 9.1: __oocc_model_small unresolved).
 #
@@ -68,6 +69,17 @@ for s in 255 16385; do
     elif grep -q "outside 256 to 16384" "$W/s.log"; then ok
     else bad "--stack-size $s: refused, but not for the stack: $(cat "$W/s.log")"
     fi
+done
+
+# A data segment of whole pages gets a byte more (spec/abi-65816.md 9.3: no object on a bank's last byte); one of
+# 300 bytes stays as it is. Segment 1's size in memory (header 32, its entry's bytes 4-7)
+for n in 256 300; do
+    printf '        .setcpu "65816"\n        .export start\n        .segment "CODE"\nstart:  rtl\n        .segment "DATA"\n        .res %d, 1\n' $n >"$W/pages.s"
+    "$BIN/ca65" -o "$W/pages.o" "$W/pages.s"
+    "$BIN/ld65" -C "$H/kinds.cfg" -o "$W/pages.816" "$W/pages.o" 2>"$W/pages.log" || cat "$W/pages.log"
+    got=$(od -An -tu4 -j52 -N4 "$W/pages.816" | tr -d ' ')
+    want=$n; [ $n -ne 256 ] || want=257
+    if [ "$got" = "$want" ]; then ok; else bad "a data segment of $n bytes: $got in memory, not $want"; fi
 done
 
 # Addresses the format can't relocate

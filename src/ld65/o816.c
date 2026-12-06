@@ -53,6 +53,15 @@
 ** that segment, and holds its value at base 0: the address less the segment's
 ** base, as the format has it. Anything else is refused, with the reason and
 ** the module and line it comes from.
+**
+** That is a test at those few bases, not a proof: a field that uses an
+** address other than linearly can look constant at all of them and be
+** written as it is, unrelocated. `^sym >> 1` is one: a bank of 0 or 1 gives
+** 0 either way. mk816.py, comparing whole links at its own bases, has the same
+** limit. No compiler output does this; hand-written assembly should not.
+**
+** A data segment (rw) whose bytes in memory are whole pages gets one byte of
+** BSS more (spec/abi-65816.md 9.3: see SetupSegments).
 */
 
 
@@ -455,8 +464,20 @@ static void SetupSegments (O816Desc* D, File* F)
             }
             continue;
         }
+        if ((M->Flags & MF_RO) == 0 && (MemEnd & (PAGE - 1)) == 0) {
+            /* The loader may put a segment on any page of a bank, its last
+            ** page too. A data segment of whole pages could then end on the
+            ** bank's last byte, and its last C object with it, which
+            ** spec/abi-65816.md 9.3 forbids (a pointer one past it would wrap
+            ** to the bank's start, 9.5). One byte of BSS more keeps every
+            ** object off that byte. A code segment (ro) isn't padded: oodos.cfg
+            ** puts RODATA, like all C data, in the rw data area.
+            */
+            ++MemEnd;
+        }
         if (MemEnd > BANK) {
-            Error ("Memory area `%s' holds %lu bytes: a .816 segment is at most 65,536, within a bank",
+            Error ("Memory area `%s' holds %lu bytes: a .816 segment is at most 65,536, within a bank, "
+                   "and a data segment's last byte is kept free",
                    GetString (M->Name), MemEnd);
         }
         if (D->Count == SEGS_MAX) {
