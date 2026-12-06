@@ -184,3 +184,13 @@ All four answered: C6(a) can start once C4(e) is merged.
     The host reads the same rounds from a file through stdio, its end mid-line in the second.
   - Seen to fail with ^Z ignored, and with ^Z honoured only at a line's start: the keys run never ended.
   - Documented in `doc/oodos.md`.
+
+## C6(b): the suites under OODOS (the owner's go, 2026-12-06: "go C6(b)")
+
+On branch `feat/c6b-suites`, off main e03ee966e (C6(a) merged). Part 5 of oodos's plan: cc65's `test/val` and
+`test/ref` built by `cl65 -t oodos` as `.816` programs, run by C6(a)'s `RUNNER.816` by `PROC_RUN` on the pinned 2.2
+card, each one's exit code and output compared as the native suites compare them today (`test/ref`'s with gcc's).
+The same skips as the large model's native suites, each with its recorded reason; anything that fails only under
+OODOS is a finding, brought to the owner before any change. Figures, records not gates: each program's deepest
+stack use (the largest named), the suites' run time, and code sizes; vbcc's beside them only where oodos's pinned
+vbcc set-up makes it cheap. In the gate on both hosts. Done: both gates, a fresh adversarial review.
