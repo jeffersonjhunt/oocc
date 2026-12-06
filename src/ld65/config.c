@@ -65,6 +65,7 @@
 #include "global.h"
 #include "memarea.h"
 #include "o65.h"
+#include "o816.h"
 #include "objdata.h"
 #include "scanner.h"
 #include "spool.h"
@@ -151,6 +152,7 @@ static Collection       CfgSymbols = STATIC_COLLECTION_INITIALIZER;
 static BinDesc* BinFmtDesc      = 0;
 static O65Desc* O65FmtDesc      = 0;
 static XexDesc* XexFmtDesc      = 0;
+static O816Desc* O816FmtDesc    = 0;        /* oocc */
 
 
 
@@ -549,6 +551,7 @@ static void ParseFiles (void)
         {   "O65",      CFGTOK_O65      },
         {   "BIN",      CFGTOK_BIN      },
         {   "BINARY",   CFGTOK_BIN      },
+        {   "O816",     CFGTOK_O816     },      /* oocc: OODOS 2.x's programs */
     };
 
 
@@ -611,6 +614,10 @@ static void ParseFiles (void)
 
                         case CFGTOK_ATARIEXE:
                             F->Format = BINFMT_ATARIEXE;
+                            break;
+
+                        case CFGTOK_O816:
+                            F->Format = BINFMT_O816;
                             break;
 
                         default:
@@ -1091,6 +1098,79 @@ static void ParseXex (void)
 
 
 
+static void ParseO816 (void)
+/* oocc: parse the .816 format's section (o816.c):
+**     o816: entry = SYMBOL, databank = MEMORYAREA, stack = EXPR, directpage = EXPR;
+** entry is needed; databank defaults to the first data segment; stack and
+** directpage to OODOS's own, 4096 and 256 bytes
+*/
+{
+    static const IdentTok Attributes [] = {
+        {   "ENTRY",            CFGTOK_ENTRY            },
+        {   "DATABANK",         CFGTOK_DATABANK         },
+        {   "STACK",            CFGTOK_STACK            },
+        {   "DIRECTPAGE",       CFGTOK_DIRECTPAGE       },
+    };
+    enum {
+        atNone          = 0x0000,
+        atEntry         = 0x0001,
+        atDataBank      = 0x0002,
+        atStack         = 0x0004,
+        atDirectPage    = 0x0008,
+    };
+    unsigned AttrFlags = atNone;
+    Import* Entry;
+
+    while (CfgTok == CFGTOK_IDENT) {
+
+        cfgtok_t AttrTok;
+        CfgSpecialToken (Attributes, ENTRY_COUNT (Attributes), "O816 attribute");
+        AttrTok = CfgTok;
+        CfgNextTok ();
+        CfgOptionalAssign ();
+
+        switch (AttrTok) {
+
+            case CFGTOK_ENTRY:
+                FlagAttr (&AttrFlags, atEntry, "ENTRY");
+                CfgAssureIdent ();
+                /* An import for the symbol, as xex's RUNAD */
+                Entry = InsertImport (GenImport (GetStrBufId (&CfgSVal), ADDR_SIZE_ABS));
+                CollAppend (&Entry->RefLines, GenLineInfo (&CfgErrorPos));
+                O816SetEntry (O816FmtDesc, Entry);
+                CfgNextTok ();
+                break;
+
+            case CFGTOK_DATABANK:
+                FlagAttr (&AttrFlags, atDataBank, "DATABANK");
+                CfgAssureIdent ();
+                O816SetDataBank (O816FmtDesc, GetStrBufId (&CfgSVal));
+                CfgNextTok ();
+                break;
+
+            case CFGTOK_STACK:
+                FlagAttr (&AttrFlags, atStack, "STACK");
+                O816SetStack (O816FmtDesc, CfgExpr ());
+                break;
+
+            case CFGTOK_DIRECTPAGE:
+                FlagAttr (&AttrFlags, atDirectPage, "DIRECTPAGE");
+                O816SetDirectPage (O816FmtDesc, CfgExpr ());
+                break;
+
+            default:
+                FAIL ("Unexpected attribute token");
+
+        }
+
+        CfgOptionalComma ();
+    }
+
+    AttrCheck (AttrFlags, atEntry, "ENTRY");
+}
+
+
+
 static void ParseFormats (void)
 /* Parse a target format section */
 {
@@ -1099,6 +1179,7 @@ static void ParseFormats (void)
         {   "BIN",      CFGTOK_BIN      },
         {   "BINARY",   CFGTOK_BIN      },
         {   "ATARI",    CFGTOK_ATARIEXE },
+        {   "O816",     CFGTOK_O816     },      /* oocc */
     };
 
     while (CfgTok == CFGTOK_IDENT) {
@@ -1121,6 +1202,10 @@ static void ParseFormats (void)
 
             case CFGTOK_ATARIEXE:
                 ParseXex ();
+                break;
+
+            case CFGTOK_O816:
+                ParseO816 ();
                 break;
 
             case CFGTOK_BIN:
@@ -1667,6 +1752,7 @@ void CfgRead (void)
     BinFmtDesc = NewBinDesc ();
     O65FmtDesc = NewO65Desc ();
     XexFmtDesc = NewXexDesc ();
+    O816FmtDesc = NewO816Desc ();
 
     /* If we have a config name given, open the file, otherwise we will read
     ** from a buffer.
@@ -2251,6 +2337,10 @@ void CfgWriteTarget (void)
 
                     case BINFMT_ATARIEXE:
                         XexWriteTarget (XexFmtDesc, F);
+                        break;
+
+                    case BINFMT_O816:
+                        O816WriteTarget (O816FmtDesc, F);
                         break;
 
                     default:

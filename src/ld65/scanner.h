@@ -95,6 +95,10 @@ typedef enum {
     CFGTOK_FORMAT,
     CFGTOK_RUNAD,
     CFGTOK_INITAD,
+    CFGTOK_ENTRY,               /* oocc: the .816 format's (o816.c) */
+    CFGTOK_DATABANK,
+    CFGTOK_STACK,
+    CFGTOK_DIRECTPAGE,
 
     CFGTOK_LOAD,
     CFGTOK_RUN,
@@ -112,6 +116,7 @@ typedef enum {
     CFGTOK_ATARIEXE,
     CFGTOK_O65,
     CFGTOK_BIN,
+    CFGTOK_O816,                /* oocc */
 
     CFGTOK_SMALL,
     CFGTOK_LARGE,

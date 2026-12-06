@@ -101,6 +101,7 @@ struct Section {
 #define SEG_EXPR_RANGE_ERROR    1U      /* Range error */
 #define SEG_EXPR_TOO_COMPLEX    2U      /* Expression too complex */
 #define SEG_EXPR_INVALID        3U      /* Expression is invalid (e.g. unmapped segment) */
+#define SEG_EXPR_NOT_RELOCATABLE 4U     /* oocc: an address the format can't relocate (SegExprWhy says why) */
 
 typedef unsigned (*SegWriteFunc) (ExprNode* E,        /* The expression to write */
                                   int Signed,         /* Signed expression? */
@@ -140,6 +141,9 @@ Section* GetNonBSSSection (Segment* S);
 
 void SegDump (void);
 /* Dump the segments and it's contents */
+
+/* oocc: why a SegWriteFunc returned SEG_EXPR_NOT_RELOCATABLE */
+extern const char* SegExprWhy;
 
 unsigned SegWriteConstExpr (FILE* F, ExprNode* E, int Signed, unsigned Size);
 /* Write a supposedly constant expression to the target file. Do a range
