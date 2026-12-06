@@ -111,3 +111,26 @@ by `PROC_RUN` in one boot, reporting each exit code, on a volume made by oofs's 
 harness reports each program's deepest stack use.
 
 All four answered: C6(a) can start once C4(e) is merged.
+
+## C6(a) progress
+
+- **Part 0, ld65 writes `.816`:** done (`src/ld65/o816.c`, `FORMAT = o816`, a `FORMATS { o816: ... }` section).
+  Relocations from the fields themselves, each evaluated with one segment moved a page, a bank and to its last page;
+  a field that moves in no way the format has, or with two segments, is refused with the reason, module and line. A
+  high byte with the bank above it (farmove.inc's `PEA`) is written as mk816.py sees it, a long relocation at the
+  byte before. A hand-written sample with every kind, and a hello program linked with `oodos.lib`, are
+  byte-identical to mk816.py's (`python3 -I`, the oodos pin) from the same objects.
+- **Part 1, `cl65 -t oodos`:** done. `--native816 --data-model large`, `__OODOS__`, `include/native816` searched
+  first, `oodos.lib` and `oodos.cfg`, `PROG.816`; `--stack-size N` gives `-D __STACKSIZE__=N`, refused by ld65
+  outside 256-16,384. A small-model object fails to link (`__oocc_model_small` unresolved).
+- **Parts 2-5, crt0, the system layer, the heap, `oodos.lib`/`oodos.cfg`:** done (`libsrc/native816/oodos/`,
+  `cfg/oodos.cfg`). Ctrl-D at a line's start is the console's end of file: oocc's choice.
+- **Pins:** ooe-6502 to cc9634a (kit oo2/0.11): the S1 trial unchanged in both models. oofs to 2e75c89 (format
+  1, which OODOS 2.x needs): S1 still passes, liboofs a little larger (the commit gives the figures).
+- **Part 6, the first program:** the card fetched and checked (`ci/fetch-card.sh`); the harness, `RUNNER.816` and
+  `FIRST.816` (`test/oodos/`) run under OODOS 2.2 in about 15 s, and the output matches the host's gcc build but
+  for one line. **Stopped there:** PDCLib's `_PDCLIB_prepread` refuses to read a stream with `_PDCLIB_FAPPEND`, so
+  an `"a+"` stream can't be read (EBADF), in every native library, under run816 too; reported to the owner with a
+  proposed fix. Not yet in `ci/check.sh`.
+- **To do:** the fix (on the owner's word), `test/oodos/run.sh` and `ld65.sh` in the gate, the guards seen to fail,
+  `doc/oodos.md`, the identity checks against main, the gates.
