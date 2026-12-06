@@ -55,6 +55,19 @@ gives cc65's sequence).
   last conversion: only `_PDCLIB_print()` put the null character at `s[n-1]`, so only a cut inside a conversion
   got one. C (7.21.6.5) wants it in either case.
 
+## The large data model (oocc C4(c), spec/abi-65816.md section 9)
+
+PDCLib is compiled in both data models (`lib/native816.lib` and `lib/native816-large.lib`). Under
+`__OOCC_LARGE__`, which cc65 defines for `--data-model large`, data pointers are 24 bits in 4 bytes, and three
+things change; the small model's code is as before:
+
+- `_PDCLIB_config.h`: `intptr_t` and `uintptr_t` are `long` and `unsigned long` (PDCLib's static asserts want
+  them as wide as a pointer), and `offsetof` converts through `unsigned long`, as cc65 warns of a 4-byte pointer
+  converted to the 2-byte `size_t` (it is still a constant expression).
+- `qsort.c` and `qsort_s.c`: the stack of pending partitions has 32 pointers, not 64. 64 four-byte pointers put
+  the frame past the 255 bytes the native back end reaches from S, and 32 is enough where `size_t` is 16 bits:
+  the larger part is stacked, so at most 16 levels of two.
+
 ## Two files tidied for cc65's style check
 
 cc65's checks (`.github/checks`, the gate's first step) reject trailing spaces and executable source files:

@@ -81,6 +81,19 @@ step env OOCC_OPT=-O sh test/oocc/ref.sh "$RUN816" bin
 step env OOCC_OPT=-O sh test/oocc/misc.sh "$RUN816" bin
 step env OOCC_OPT=-O sh test/oocc/large/run.sh "$RUN816" bin
 step env OOCC_OPT=-O sh test/oo2/lib.sh bin
+# Not run in the large model until the owner answers (plans/c4-large-data.md, C4(c) progress): test/oocc/val.sh,
+# where three programs outgrow the code bank and four assume 16-bit pointers or a heap under 61,000 bytes, and
+# pdclib.sh with -O, whose four printf drivers outgrow it
+echo "=== the large data model: OOCC_MODEL=large (C4(c)) ($(date +%T))"
+for o in "" -O; do
+    step env OOCC_MODEL=large OOCC_OPT="$o" sh test/oocc/run.sh "$RUN816" bin
+    step env OOCC_MODEL=large OOCC_OPT="$o" sh test/oocc/ref.sh "$RUN816" bin
+    step env OOCC_MODEL=large OOCC_OPT="$o" sh test/oocc/misc.sh "$RUN816" bin
+    step env OOCC_MODEL=large OOCC_OPT="$o" sh test/oo2/lib.sh bin
+done
+step env OOCC_MODEL=large sh test/oocc/pdclib.sh "$RUN816" bin
+# 500 seeds past the small model's, about a quarter of its time
+step env OOCC_MODEL=large OOCC_DIFF_SEED=3001 OOCC_DIFF_COUNT=500 sh test/oocc/diff.sh "$RUN816" bin
 
 echo "=== oocc ci PASSED: $SHA on $(uname -m) ($(date +%T))"
 if [ $KEEP -eq 0 ]; then rm -rf "$DIR"; else echo "kept: $DIR"; fi
