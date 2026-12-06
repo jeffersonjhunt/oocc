@@ -20,6 +20,13 @@
 # lib/oo2.lib and lib/oo2.cfg (plans/c2-oo2.md, answer 5) are the same library for the OO-2 under its ROM's
 # monitor: every object but crt0 and the system layer (sys/sys.c, sys/host.s) is native816.lib's, and oo2/'s
 # take their place.
+#
+# C4(c): each is built for both data models (spec/abi-65816.md section 9): the small model's as above, and the
+# large model's, lib/native816-large.lib with native816-large.cfg and lib/oo2-large.lib with oo2-large.cfg. The C
+# sources are compiled once per model (cc65 --data-model large for the large one), each model in its own work
+# folder; each assembly source is assembled once per model too, the large one with __OOCC_LARGE__ defined
+# (ca65 -D), which selects its code and the model it imports (9.1). rt816.s and oo2/bios.s are model-free: one
+# object each, in both models' libraries.
 
 ifneq ($(shell echo),)
   CMD_EXE = 1
@@ -33,6 +40,13 @@ CFG     := $(TOP)/lib/native816.cfg
 WRK2    := $(TOP)/libwrk/oo2
 LIB2    := $(TOP)/lib/oo2.lib
 CFG2    := $(TOP)/lib/oo2.cfg
+# The large model's (C4(c))
+WRKL    := $(TOP)/libwrk/native816-large
+LIBL    := $(TOP)/lib/native816-large.lib
+CFGL    := $(TOP)/lib/native816-large.cfg
+WRK2L   := $(TOP)/libwrk/oo2-large
+LIB2L   := $(TOP)/lib/oo2-large.lib
+CFG2L   := $(TOP)/lib/oo2-large.cfg
 
 CC65    := $(BIN)/cc65
 CA65    := $(BIN)/ca65
@@ -82,11 +96,15 @@ C_SRCS :=                                                                       
     $(wildcard time/*.c)                                                                                      \
     $(wildcard conio/*.c)
 
+# Assembled once per model, but for the model-free rt816.s (MODEL_FREE), assembled once, into the small model's folder
 S_SRCS := crt0.s rt816.s setjmp.s sys/host.s string/memcpy.s string/memmove.s string/memset.s string/memcmp.s
+MODEL_FREE := rt816.s
 
 # One object per source, named by its file (ar65 keeps modules by name, so no two sources share one)
-C_OBJS := $(addprefix $(WRK)/,$(notdir $(C_SRCS:.c=.o)))
-S_OBJS := $(addprefix $(WRK)/,$(notdir $(S_SRCS:.s=.o)))
+C_NAMES := $(notdir $(C_SRCS:.c=.o))
+S_NAMES := $(notdir $(S_SRCS:.s=.o))
+RT_OBJ  := $(WRK)/rt816.o
+BIOS_OBJ := $(WRK2)/bios.o
 
 vpath %.c $(sort $(dir $(C_SRCS)))
 vpath %.s . sys string
@@ -94,55 +112,74 @@ vpath %.s . sys string
 .PHONY: all clean pdclib-srcs
 .SUFFIXES:
 
-all: $(LIB) $(CFG) $(LIB2) $(CFG2)
+all: $(LIB) $(CFG) $(LIB2) $(CFG2) $(LIBL) $(CFGL) $(LIB2L) $(CFG2L)
+
+# The model-free objects
+$(RT_OBJ): rt816.s Makefile | $(WRK)
+	$(CA65) -o $@ $<
+
+$(BIOS_OBJ): oo2/bios.s Makefile | $(WRK2)
+	$(CA65) -o $@ $<
+
+# MODEL_RULES W, W2, LIB, CFG, LIB2, CFG2, CFGSRC, CFG2SRC, CC65FLAGS, CA65FLAGS: one model's two libraries, their
+# objects in W (run816's and the shared ones) and W2 (the OO-2's), and their link configurations
+define MODEL_RULES
+$(1)_C_OBJS := $(addprefix $(1)/,$(C_NAMES))
+$(1)_S_OBJS := $(foreach o,$(S_NAMES),$(if $(filter $(o),$(MODEL_FREE:.s=.o)),$(RT_OBJ),$(1)/$(o)))
 
 # The OO-2's: the shared objects (all but the run816 startup and system layer), and oo2/'s
-OO2_OBJS := $(WRK2)/crt0.o $(WRK2)/bios.o $(WRK2)/sys.o
-SHARED   := $(filter-out $(WRK)/crt0.o $(WRK)/host.o $(WRK)/sys.o,$(C_OBJS) $(S_OBJS))
+$(1)_SHARED := $$(filter-out $(1)/crt0.o $(1)/host.o $(1)/sys.o,$$($(1)_C_OBJS) $$($(1)_S_OBJS))
 
-$(LIB2): $(SHARED) $(OO2_OBJS) | $(TOP)/lib
-	$(RM) $@
-	$(AR65) a $@ $^
+$(5): $$($(1)_SHARED) $(2)/crt0.o $(BIOS_OBJ) $(2)/sys.o | $(TOP)/lib
+	$$(RM) $$@
+	$$(AR65) a $$@ $$^
 
-$(CFG2): oo2.cfg | $(TOP)/lib
-	cp oo2.cfg $@
+$(6): $(8) | $(TOP)/lib
+	cp $(8) $$@
 
-$(WRK2)/sys.o: oo2/sys.c sys/oocc_sys.h $(wildcard $(TOP)/include/native816/*.h $(TOP)/include/native816/*/*.h) \
-               $(CC65) Makefile | $(WRK2)
-	$(CC65) $(CFLAGS) -o $(WRK2)/sys.s $<
-	$(CA65) -o $@ $(WRK2)/sys.s
+$(2)/sys.o: oo2/sys.c sys/oocc_sys.h $(wildcard $(TOP)/include/native816/*.h $(TOP)/include/native816/*/*.h) \
+               $(CC65) Makefile | $(2)
+	$$(CC65) $$(CFLAGS) $(9) -o $(2)/sys.s $$<
+	$$(CA65) -o $$@ $(2)/sys.s
 
-$(WRK2)/%.o: oo2/%.s Makefile | $(WRK2)
-	$(CA65) -o $@ $<
+$(2)/crt0.o: oo2/crt0.s Makefile | $(2)
+	$$(CA65) $(10) -o $$@ $$<
 
-$(LIB): $(C_OBJS) $(S_OBJS) | $(TOP)/lib
-	$(RM) $@
-	$(AR65) a $@ $^
+$(3): $$($(1)_C_OBJS) $$($(1)_S_OBJS) | $(TOP)/lib
+	$$(RM) $$@
+	$$(AR65) a $$@ $$^
 
-$(CFG): native.cfg | $(TOP)/lib
-	cp native.cfg $@
+$(4): $(7) | $(TOP)/lib
+	cp $(7) $$@
 
-$(WRK)/%.o: %.c $(CC65) | $(WRK)
-	$(CC65) $(CFLAGS) $(if $(filter pdclib/%,$<),$(PDCLIB_FLAGS)) -o $(WRK)/$*.s $<
-	$(CA65) -o $@ $(WRK)/$*.s
+$(1)/%.o: %.c $(CC65) | $(1)
+	$$(CC65) $$(CFLAGS) $(9) $$(if $$(filter pdclib/%,$$<),$$(PDCLIB_FLAGS)) -o $(1)/$$*.s $$<
+	$$(CA65) -o $$@ $(1)/$$*.s
 
-$(WRK)/%.o: %.s | $(WRK)
-	$(CA65) -o $@ $<
+$(1)/%.o: %.s | $(1)
+	$$(CA65) $(10) -o $$@ $$<
 
 # string/'s, by a static pattern rule: the .c rule above would find PDCLib's sources of the same names by vpath
-STRING_OBJS := $(addprefix $(WRK)/,$(notdir $(filter string/%,$(S_SRCS:.s=.o))))
-$(STRING_OBJS): $(WRK)/%.o: string/%.s | $(WRK)
-	$(CA65) -o $@ $<
+$(1)_STRING_OBJS := $(addprefix $(1)/,$(notdir $(filter string/%,$(S_SRCS:.s=.o))))
+$$($(1)_STRING_OBJS): $(1)/%.o: string/%.s | $(1)
+	$$(CA65) $(10) -o $$@ $$<
 
 # A header change rebuilds everything: the headers are few and the library is small
-$(C_OBJS) $(S_OBJS): Makefile
-$(C_OBJS): $(wildcard $(TOP)/include/native816/*.h $(TOP)/include/native816/*/*.h sys/*.h time/*.h)
+$$($(1)_C_OBJS) $$($(1)_S_OBJS): Makefile
+$$($(1)_C_OBJS): $(wildcard $(TOP)/include/native816/*.h $(TOP)/include/native816/*/*.h sys/*.h time/*.h)
 
-$(WRK) $(WRK2) $(TOP)/lib:
+$(1) $(2):
+	mkdir -p $$@
+endef
+
+$(eval $(call MODEL_RULES,$(WRK),$(WRK2),$(LIB),$(CFG),$(LIB2),$(CFG2),native.cfg,oo2.cfg,,))
+$(eval $(call MODEL_RULES,$(WRKL),$(WRK2L),$(LIBL),$(CFGL),$(LIB2L),$(CFG2L),native-large.cfg,oo2-large.cfg,--data-model large,-D __OOCC_LARGE__=1))
+
+$(TOP)/lib:
 	mkdir -p $@
 
 clean:
-	$(RM) -r $(WRK) $(WRK2) $(LIB) $(CFG) $(LIB2) $(CFG2)
+	$(RM) -r $(WRK) $(WRK2) $(LIB) $(CFG) $(LIB2) $(CFG2) $(WRKL) $(WRK2L) $(LIBL) $(CFGL) $(LIB2L) $(CFG2L)
 
 # The PDCLib sources built, one a line, for test/oocc/pdclib.sh
 pdclib-srcs:

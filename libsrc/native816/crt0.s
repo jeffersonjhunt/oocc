@@ -12,13 +12,26 @@
 ; here: S goes back to where this run of the startup saved it, and the status to run816. Each run of the
 ; startup keeps the S saved by the run before it on the stack, so a run started again (oocc_restart) exits back
 ; into the run that started it. The heap's bounds, for malloc(): from the end of BSS to the end of RAM0.
+;
+; C4(c): assembled with __OOCC_LARGE__ defined, the large data model's startup (spec/abi-65816.md section 9,
+; lib/native816-large.cfg): RODATA and DATA are copied into the data bank (DBANK, bank 2) and BSS cleared there,
+; DBR is set to the data bank before any C runs and is the data bank whenever C runs (9.3); it exports
+; __oocc_model_large (9.1). run816 writes argv's pointers as 16-bit words, beside their strings in _oocc_argbuf
+; (in the data bank); the startup widens them into an array of 4-byte pointers on the stack (bank 0), with the
+; null pointer after them, and passes main its 4-byte address (9.7). The heap is a bank of its own (HEAP, bank 4),
+; and its bounds are 4-byte pointers. exit_sp is in the data bank, reached by long addresses, as the startup is
+; entered with the caller's DBR (run816's 0, or the data bank from oocc_restart).
 
         .setcpu "65816"
         .a16
         .i16
 
         .export __STARTUP__ : absolute = 1
+.ifdef __OOCC_LARGE__
+        .export __oocc_model_large : absolute = 1       ; the large data model's (spec/abi-65816.md 9.1)
+.else
         .export __oocc_model_small : absolute = 1       ; the small data model's (spec/abi-65816.md 9.1)
+.endif
         .export _oocc_restart = start   ; for test/oocc/c/bss.c: the startup run again from C
         .export _oocc_call_with_d, _oocc_get_d  ; for test/oocc/c/anyd.c
         .export __oocc_exit                     ; void _oocc_exit(int status), libsrc/native816/sys/oocc_sys.h
@@ -26,7 +39,11 @@
         .import __callr0
         .import _main, _exit
         .import __oocc_args, __oocc_argbuf      ; libsrc/native816/sys/sys.c
+.ifdef __OOCC_LARGE__
+        .import __DBANK_START__, __HEAP_START__, __HEAP_SIZE__
+.else
         .import __RAM0_START__, __RAM0_SIZE__
+.endif
         .import __RODATA_LOAD__, __RODATA_RUN__, __RODATA_SIZE__
         .import __DATA_LOAD__, __DATA_RUN__, __DATA_SIZE__
         .import __BSS_RUN__, __BSS_SIZE__
@@ -47,6 +64,65 @@ DPAGE   = $0300                 ; C's direct page: 64 bytes (section 5)
 r0      = $00                   ; C's pseudo-register r0, through D (defined before use: direct page)
 
         .segment "STARTUP"
+.ifdef __OOCC_LARGE__
+start:  phd                     ; run816's D and DBR, given back at the end
+        phb
+        pea     DPAGE
+        pld
+        lda     f:exit_sp       ; the S an earlier run saved (BSS is cleared below)
+        pha
+        COPY    __RODATA_LOAD__, __RODATA_RUN__, __RODATA_SIZE__
+        COPY    __DATA_LOAD__, __DATA_RUN__, __DATA_SIZE__
+        pea     ^__DBANK_START__ * $0101        ; DBR = the data bank (9.3), before BSS is cleared through it
+        plb                     ; (PLB pulls one byte; the second PLB the other)
+        plb
+        ldx     #0
+        cpx     #__BSS_SIZE__
+        beq     bssdone
+        sep     #$20
+clear:  stz     .loword(__BSS_RUN__),x  ; upward: BSS may start at the bank's first byte
+        inx
+        cpx     #__BSS_SIZE__
+        bne     clear
+        rep     #$20
+bssdone:
+        tsc
+        sta     f:exit_sp       ; where _oocc_exit unwinds to
+        jsl     f:__oocc_args   ; argc, in A; argv's 16-bit pointers in _oocc_argbuf, beside their strings
+        sta     r0              ; argc
+        pea     $0000           ; argv[argc], the null pointer
+        pea     $0000
+        asl     a
+        tax                     ; 2 * argc: argv[argc - 1] first, so that argv[0] ends at 1,s
+        beq     widened
+widen:  pea     ^__oocc_argbuf  ; the string's bank: run816 puts the strings beside the pointers
+        dex
+        dex
+        lda     .loword(__oocc_argbuf),x        ; its 16 bits, through DBR
+        pha
+        cpx     #0
+        bne     widen
+widened:
+        tsc
+        inc     a               ; the array, at 1,s: bank 0
+        pea     $0000           ; argv, stacked: its bank
+        pha                     ; and its low word
+        lda     r0              ; argc
+        jsl     f:_main
+        jsl     f:_exit         ; exit(main's result): no return
+
+; void _oocc_exit(int status): the end of the program, from exit(), abort() and _Exit()
+__oocc_exit:
+        tay                     ; status
+        lda     f:exit_sp
+        tcs
+        pla
+        sta     f:exit_sp       ; the earlier run's S back
+        tya
+        plb
+        pld
+        rtl
+.else
 start:  phd                     ; run816's D and DBR, given back at the end
         phb
         pea     DPAGE
@@ -84,6 +160,7 @@ __oocc_exit:
         plb
         pld
         rtl
+.endif
 
 ; Test support for test/oocc/c/anyd.c (C1(d)), not part of a C library:
 ;
@@ -107,10 +184,17 @@ _oocc_get_d:
         rtl
 
         .rodata
+.ifdef __OOCC_LARGE__
+_oocc_heap_lo:                  ; the heap bank (HEAP), 4-byte pointers
+        .dword  __HEAP_START__
+_oocc_heap_hi:                  ; one past its end: HEAP stops a byte short of the bank's last (9.3)
+        .dword  __HEAP_START__ + __HEAP_SIZE__
+.else
 _oocc_heap_lo:
         .addr   __BSS_RUN__ + __BSS_SIZE__
 _oocc_heap_hi:                  ; the heap ends where RAM0 does, $D000: the stack has the 8 KB above it, unguarded
         .addr   __RAM0_START__ + __RAM0_SIZE__
+.endif
 
         .bss
 exit_sp:

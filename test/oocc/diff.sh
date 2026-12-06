@@ -28,6 +28,13 @@
 # The default's run time (2026-12-06): 11-17 s on the arm64 machine (16 cores), 89 s on the x86-64 host (4 cores).
 # The two builds' options are fixed here (none, and -O): OOCC_OPT isn't used.
 set -e
+# OOCC_MODEL: the data model (C4(c), spec/abi-65816.md section 9): small, the default, or large, which compiles
+# with --data-model large and links lib/native816-large.lib by native816-large.cfg
+case ${OOCC_MODEL:-small} in
+    small) MODEL= ; LIBNAME=native816 ;;
+    large) MODEL="--data-model large" ; LIBNAME=native816-large ;;
+    *) echo "$0: OOCC_MODEL is small or large, not '$OOCC_MODEL'" >&2; exit 2 ;;
+esac
 
 if [ "$1" = "--one" ]; then
     # --one KEY: one program, a seed or a .c file, in W/KEY's name; its result, "ok" or why not, in W/res/NAME.
@@ -47,11 +54,11 @@ if [ "$1" = "--one" ]; then
     # build B: 0 if build B (plain or O) compiled, assembled and linked; else why not, in d/B.why
     build() {
         o=; [ "$1" = O ] && o=-O
-        if ! "$BIN/cc65" --native816 $o -I "$R/include/native816" -o "$d/$1.s" "$d/t.c" >"$d/$1.log" 2>&1; then
+        if ! "$BIN/cc65" --native816 $MODEL $o -I "$R/include/native816" -o "$d/$1.s" "$d/t.c" >"$d/$1.log" 2>&1; then
             echo "didn't compile: $(grep -m1 -i 'error' "$d/$1.log")" >"$d/$1.why"
         elif ! "$BIN/ca65" -o "$d/$1.o" "$d/$1.s" >>"$d/$1.log" 2>&1; then
             echo "didn't assemble: $(grep -m1 -i 'error' "$d/$1.log")" >"$d/$1.why"
-        elif ! "$BIN/ld65" -C "$R/lib/native816.cfg" -o "$d/$1.bin" "$d/$1.o" "$R/lib/native816.lib" \
+        elif ! "$BIN/ld65" -C "$R/lib/$LIBNAME.cfg" -o "$d/$1.bin" "$d/$1.o" "$R/lib/$LIBNAME.lib" \
                 >>"$d/$1.log" 2>&1; then
             echo "didn't link: $(grep -m1 -i 'error' "$d/$1.log")" >"$d/$1.why"
         else
@@ -105,8 +112,8 @@ case "$RUN816" in */*) RUN816=$(cd "$(dirname "$RUN816")" && pwd)/$(basename "$R
 BIN=$(cd "$2" && pwd)
 H=$(cd "$(dirname "$0")" && pwd)
 R=$(cd "$H/../.." && pwd)
-[ -f "$R/lib/native816.lib" ] && [ -f "$R/lib/native816.cfg" ] ||
-    { echo "no lib/native816.lib: build it with make -C libsrc native816" >&2; exit 2; }
+[ -f "$R/lib/$LIBNAME.lib" ] && [ -f "$R/lib/$LIBNAME.cfg" ] ||
+    { echo "no lib/$LIBNAME.lib: build it with make -C libsrc native816" >&2; exit 2; }
 command -v python3 >/dev/null || { echo "no python3: the generator needs it" >&2; exit 2; }
 FIRST=${OOCC_DIFF_SEED:-1001}
 COUNT=${OOCC_DIFF_COUNT:-2000}

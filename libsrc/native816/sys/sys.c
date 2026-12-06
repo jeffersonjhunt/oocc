@@ -12,7 +12,10 @@
 /* The mailbox's operations (spec/run816-hostio.md) */
 enum { OP_WRITE = 1, OP_READ, OP_OPEN, OP_CLOSE, OP_SEEK, OP_REMOVE, OP_RENAME, OP_TIME, OP_ARGS };
 
-/* The arguments' room: argv's pointers, then the strings */
+/* The arguments' room: argv's pointers, then the strings (run816 writes the
+** pointers as 16 bits, the strings beside them; the large model's crt0 widens
+** them)
+*/
 #define ARGBUF  256
 char _oocc_argbuf[ARGBUF];
 
@@ -27,12 +30,26 @@ static long Host (unsigned char Op, unsigned Fd, const void* Buf, const void* Bu
 
     Req.op = Op;
     Req.fd = Fd;
+#ifdef __OOCC_LARGE__
+    /* The large data model's pointers are 24 bits, in any bank (spec/abi-65816.md 9.2) */
+    {
+        unsigned long A = (unsigned long) Buf;
+        unsigned long B = (unsigned long) Buf2;
+        Req.buf[0] = (unsigned char) A;
+        Req.buf[1] = (unsigned char) (A >> 8);
+        Req.buf[2] = (unsigned char) (A >> 16);
+        Req.buf2[0] = (unsigned char) B;
+        Req.buf2[1] = (unsigned char) (B >> 8);
+        Req.buf2[2] = (unsigned char) (B >> 16);
+    }
+#else
     Req.buf[0] = (unsigned char) (unsigned) Buf;
     Req.buf[1] = (unsigned char) ((unsigned) Buf >> 8);
     Req.buf[2] = 0;                     /* C's data is in bank 0 */
     Req.buf2[0] = (unsigned char) (unsigned) Buf2;
     Req.buf2[1] = (unsigned char) ((unsigned) Buf2 >> 8);
     Req.buf2[2] = 0;
+#endif
     Req.n = N;
     Req.off = Off;
     R = _oocc_host (&Req);

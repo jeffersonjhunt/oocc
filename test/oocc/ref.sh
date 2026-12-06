@@ -11,6 +11,13 @@
 # OOCC_OPT: options given to every native compile here, "-O" for the optimizer's run (C3(c), plans/c3-optimiser.md
 # answer 2); empty, the compiler's own code.
 set -e
+# OOCC_MODEL: the data model (C4(c), spec/abi-65816.md section 9): small, the default, or large, which compiles
+# with --data-model large and links lib/native816-large.lib by native816-large.cfg
+case ${OOCC_MODEL:-small} in
+    small) MODEL= ; LIBNAME=native816 ;;
+    large) MODEL="--data-model large" ; LIBNAME=native816-large ;;
+    *) echo "$0: OOCC_MODEL is small or large, not '$OOCC_MODEL'" >&2; exit 2 ;;
+esac
 
 # run FILE: 0 if FILE's native output equals gcc's; otherwise 1, and the reason on stdout
 run() {
@@ -26,9 +33,9 @@ run() {
         { echo "$n: gcc didn't build it: $(grep -m1 'error' "$d/gcc.log")"; return 1; }
     (cd "$d/host" && "../host.exe" </dev/null >"../ref.txt" 2>/dev/null) ||
         { echo "$n: gcc's reference exited $?, so its output can't be trusted"; return 1; }
-    "$BIN/cc65" --native816 $OOCC_OPT -I "$R/include/native816" -o "$d/$n.s" "$1" >"$d/cc.log" 2>&1 &&
+    "$BIN/cc65" --native816 $MODEL $OOCC_OPT -I "$R/include/native816" -o "$d/$n.s" "$1" >"$d/cc.log" 2>&1 &&
     "$BIN/ca65" -o "$d/$n.o" "$d/$n.s" >>"$d/cc.log" 2>&1 &&
-    "$BIN/ld65" -C "$R/lib/native816.cfg" -o "$d/$n.bin" "$d/$n.o" "$R/lib/native816.lib" >>"$d/cc.log" 2>&1 ||
+    "$BIN/ld65" -C "$R/lib/$LIBNAME.cfg" -o "$d/$n.bin" "$d/$n.o" "$R/lib/$LIBNAME.lib" >>"$d/cc.log" 2>&1 ||
         { echo "$n: didn't build natively: $(grep -i -m1 'error' "$d/cc.log")"; return 1; }
     set +e
     (cd "$d/native" && "$RUN816" -x 400000000 "../$n.bin" </dev/null >"../out.txt" 2>"../err.txt")
@@ -65,8 +72,8 @@ BIN=$2
 H=$(cd "$(dirname "$0")" && pwd)
 R=$(cd "$H/../.." && pwd)
 REF=$R/test/ref
-[ -f "$R/lib/native816.lib" ] && [ -f "$R/lib/native816.cfg" ] ||
-    { echo "no lib/native816.lib: build it with make -C libsrc native816" >&2; exit 2; }
+[ -f "$R/lib/$LIBNAME.lib" ] && [ -f "$R/lib/$LIBNAME.cfg" ] ||
+    { echo "no lib/$LIBNAME.lib: build it with make -C libsrc native816" >&2; exit 2; }
 W=$(mktemp -d "${TMPDIR:-/tmp}/oocc-ref.XXXXXX")
 "${HOSTCC:-gcc}" -O2 -o "$W/isequal" "$R/test/isequal.c"
 

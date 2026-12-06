@@ -10,13 +10,20 @@
 # OOCC_OPT: options given to every native compile here, "-O" for the optimizer's run (C3(c), plans/c3-optimiser.md
 # answer 2); empty, the compiler's own code.
 set -e
+# OOCC_MODEL: the data model (C4(c), spec/abi-65816.md section 9): small, the default, or large, which compiles
+# with --data-model large and links lib/native816-large.lib by native816-large.cfg
+case ${OOCC_MODEL:-small} in
+    small) MODEL= ; LIBNAME=native816 ;;
+    large) MODEL="--data-model large" ; LIBNAME=native816-large ;;
+    *) echo "$0: OOCC_MODEL is small or large, not '$OOCC_MODEL'" >&2; exit 2 ;;
+esac
 
 # run FILE: 0 if FILE built natively and exited 0 in run816; otherwise 1, and the reason on stdout
 run() {
     n=$(basename "$1" .c)
-    "$BIN/cc65" --native816 $OOCC_OPT -I "$R/include/native816" -o "$W/$n.s" "$1" >"$W/$n.log" 2>&1 &&
+    "$BIN/cc65" --native816 $MODEL $OOCC_OPT -I "$R/include/native816" -o "$W/$n.s" "$1" >"$W/$n.log" 2>&1 &&
     "$BIN/ca65" -o "$W/$n.o" "$W/$n.s" >>"$W/$n.log" 2>&1 &&
-    "$BIN/ld65" -C "$R/lib/native816.cfg" -o "$W/$n.bin" "$W/$n.o" "$R/lib/native816.lib" >>"$W/$n.log" 2>&1 ||
+    "$BIN/ld65" -C "$R/lib/$LIBNAME.cfg" -o "$W/$n.bin" "$W/$n.o" "$R/lib/$LIBNAME.lib" >>"$W/$n.log" 2>&1 ||
         { echo "$n: didn't build: $(grep -i -m1 'error' "$W/$n.log")"; return 1; }
     # In a folder of its own (a program's files go there), stdin from /dev/null
     rm -rf "$W/run.$n"
@@ -41,6 +48,54 @@ if [ "$1" = "--one" ]; then
     fi
     exit 0
 fi
+# why NAME, one of LARGE_MODEL below, fails in the large model: its exit code, a space, and a line of what it prints
+# (or nothing), as measured; plain and with -O alike
+model_fails() {
+    case $1 in
+        bzero) echo "1 " ;;                     # one check fails: p1, from __AX__, in bank 0
+        pptest3) echo "254 " ;;                 # the misread %s pointer: strlen runs to the cycle limit
+        void-size1) echo "1 " ;;                # its sizeof check
+        lib_common_malloc) echo "1 malloc (61000) returned something" ;;
+        *) echo "none" ;;
+    esac
+}
+
+# One listed program of the large model's, for xargs: "val.sh --stale RUN816 BINDIR REPO WORKDIR KIND FILE", KIND
+# "size" (it must still overflow a bank) or "model" (it must still fail as model_fails says); a line in
+# WORKDIR/stale if it doesn't
+if [ "$1" = "--stale" ]; then
+    RUN816=$2
+    BIN=$3
+    R=$4
+    W=$5
+    n=$(basename "$7" .c)
+    if [ "$6" = size ]; then
+        out=$(run "$7") || true
+        case "$out" in
+            *"didn't build"*) grep -q "overflows memory area" "$W/$n.log" ||
+                echo "$n: listed as larger than a bank in the large model, but fails otherwise: $out" >>"$W/stale" ;;
+            *) echo "$n: listed as larger than a bank in the large model, but it fits: take it off" >>"$W/stale" ;;
+        esac
+    elif out=$(run "$7"); then
+        echo "$n: listed as failing in the large model, but it passes: take it off" >>"$W/stale"
+    else
+        why=$(model_fails "$n")
+        code=${why%% *}
+        text=${why#* }
+        case "$out" in
+            *"didn't build"*) ok=no ;;
+            *": exit $code, expected 0"*) ok=yes ;;
+            *) ok=no ;;
+        esac
+        if [ "$ok" = yes ] && [ -n "$text" ] && ! grep -qF "$text" "$W/$n.out"; then
+            ok=no
+        fi
+        [ "$ok" = yes ] ||
+            echo "$n: listed as failing in the large model with exit $code${text:+ and \"$text\"}, but: $out" \
+                >>"$W/stale"
+    fi
+    exit 0
+fi
 
 [ $# -eq 2 ] || { echo "usage: $0 RUN816 BINDIR" >&2; exit 2; }
 RUN816=$1
@@ -48,8 +103,8 @@ BIN=$2
 H=$(cd "$(dirname "$0")" && pwd)
 R=$(cd "$H/../.." && pwd)
 VAL=$R/test/val
-[ -f "$R/lib/native816.lib" ] && [ -f "$R/lib/native816.cfg" ] ||
-    { echo "no lib/native816.lib: build it with make -C libsrc native816" >&2; exit 2; }
+[ -f "$R/lib/$LIBNAME.lib" ] && [ -f "$R/lib/$LIBNAME.cfg" ] ||
+    { echo "no lib/$LIBNAME.lib: build it with make -C libsrc native816" >&2; exit 2; }
 W=$(mktemp -d "${TMPDIR:-/tmp}/oocc-val.XXXXXX")
 
 # Not run natively, by program:
@@ -72,7 +127,26 @@ BIG="compare-rev31 compare-rev32"
 case " $OOCC_OPT " in *" -O "*) BIG= ;; esac
 # - answer 10: cc65's classification of DEL and of 128 to 255, its targets' character sets', not C's:
 CTYPE="lib_common_ctype"
-SKIP=" $(echo $ASM6502 $GOTO_WRAP $FNPTR $WRONG $ZP $BIG $CTYPE) "
+# - C4(c), the owner's answer "a" (plans/c4-large-data.md), the large model only. Each is still compiled, and run
+#   unless it doesn't link, so a stale entry fails the run: one of LARGE_BIG that links, or one of LARGE_MODEL
+#   that passes.
+#   - one file's code larger than the large model's code bank (bank 1, native816-large.cfg), by the measured
+#     overflow: unoptimised, compare-rev12 by 565 bytes, compare-rev34 by 13,405, compare-rev51 by 10,864
+#     (compare-rev31 and compare-rev32, BIG above, overflow by 4,899 and 9,939); with -O, compare-rev32 by
+#     2,714, compare-rev34 by 8,956, compare-rev51 by 6,818:
+#   - what the test assumes of the small model: bzero sets a pointer from __AX__, 16 bits, so its bank is 0
+#     (spec/abi-65816.md 9.5); pptest3 passes a pointer for %d, which is undefined, and %s then reads a pointer
+#     out of line, into an unmapped bank; void-size1 expects 2-byte pointers; lib_common_malloc expects
+#     malloc(61000) to fail, but the large model's heap is a bank of its own. Each must fail as model_fails
+#     (above) records, or the run fails:
+LARGE_BIG=
+LARGE_MODEL=
+if [ "$LIBNAME" = native816-large ]; then
+    LARGE_BIG="compare-rev12 compare-rev34 compare-rev51"
+    case " $OOCC_OPT " in *" -O "*) LARGE_BIG="compare-rev32 compare-rev34 compare-rev51" ;; esac
+    LARGE_MODEL="bzero pptest3 void-size1 lib_common_malloc"
+fi
+SKIP=" $(echo $ASM6502 $GOTO_WRAP $FNPTR $WRONG $ZP $BIG $CTYPE $LARGE_BIG $LARGE_MODEL) "
 
 fail=0
 skipped=0
@@ -92,6 +166,15 @@ for n in $SKIP; do
 done
 : >"$W/results"
 xargs -P "$(nproc 2>/dev/null || echo 4)" -n 1 sh "$0" --one "$RUN816" "$BIN" "$R" "$W" <"$W/list"
+# The large model's listed programs must still fail as listed
+: >"$W/stale"
+for n in $LARGE_BIG; do echo "size $VAL/$n.c"; done >"$W/stalelist"
+for n in $LARGE_MODEL; do echo "model $VAL/$n.c"; done >>"$W/stalelist"
+# (xargs runs its command once on empty input: the small model has none)
+[ ! -s "$W/stalelist" ] ||
+    xargs -P "$(nproc 2>/dev/null || echo 4)" -n 2 sh "$0" --stale "$RUN816" "$BIN" "$R" "$W" <"$W/stalelist"
+sed 's/^/FAIL: /' "$W/stale"
+fail=$((fail + $(wc -l <"$W/stale")))
 pass=$(grep -c '^PASS ' "$W/results" || true)
 grep '^FAIL ' "$W/results" | sed 's/^FAIL //' | sort || true
 fail=$((fail + $(grep -c '^FAIL ' "$W/results" || true)))
