@@ -304,17 +304,18 @@ static unsigned O816WriteExpr (ExprNode* E, int Signed, unsigned Size,
 ** if it has one
 */
 {
-    /* The kinds a field of each size may be, tried in order: a byte that is a
-    ** high byte or a bank byte; a word that is an address (its high byte
-    ** relocated), a bank (its low byte: LDY #^x with 16-bit Y) or a high byte
-    ** (its low byte: LDX #>x); three or four bytes that are a 24-bit address
-    ** (a fourth byte stays as it is)
+    /* The relocations a field of each size may have, tried in order, each a
+    ** kind at a byte, one or two: a byte that is a high byte or a bank byte; a
+    ** word that is an address (its high byte relocated), a bank (its low byte:
+    ** LDY #^x with 16-bit Y), a high byte (its low byte: LDX #>x), or a high
+    ** byte and the bank above it (PEA ^x * $100 + >x, farmove.inc's JML); three
+    ** or four bytes that are a 24-bit address (a fourth byte stays as it is)
     */
-    static const unsigned char Kinds[4][3][2] = {
-        { { R_HIGH, 0 }, { R_BANK, 0 }, { 0, 0 } },
-        { { R_HIGH, 1 }, { R_BANK, 0 }, { R_HIGH, 0 } },
-        { { R_LONG, 0 }, { 0, 0 }, { 0, 0 } },
-        { { R_LONG, 0 }, { 0, 0 }, { 0, 0 } },
+    static const unsigned char Kinds[4][4][2][2] = {
+        { { { R_HIGH, 0 } }, { { R_BANK, 0 } } },
+        { { { R_HIGH, 1 } }, { { R_BANK, 0 } }, { { R_HIGH, 0 } }, { { R_HIGH, 0 }, { R_BANK, 1 } } },
+        { { { R_LONG, 0 } } },
+        { { { R_LONG, 0 } } },
     };
     static char     Why[200];
     O816Desc*       D = Data;
@@ -352,9 +353,8 @@ static unsigned O816WriteExpr (ExprNode* E, int Signed, unsigned Size,
     /* The first kind that gives the field at every base the loader may choose
     ** for its segment: a page up, its last page, a bank up, and both
     */
-    for (K = 0; K < 3 && Kinds[Size-1][K][0] != 0; ++K) {
-        unsigned Kind = Kinds[Size-1][K][0];
-        unsigned Byte = Kinds[Size-1][K][1];
+    for (K = 0; K < 4 && Kinds[Size-1][K][0][0] != 0; ++K) {
+        const unsigned char (*R)[2] = Kinds[Size-1][K];
         long     Last = LastPage (D->Segs + Target);
         long     Bases[4];
         unsigned B;
@@ -363,13 +363,30 @@ static unsigned O816WriteExpr (ExprNode* E, int Signed, unsigned Size,
         Bases[2] = (long) BANK;
         Bases[3] = (long) BANK + Last;
         for (B = 0; B < 4; ++B) {
-            if (FieldAt (D, Target, Bases[B], E, Mask) != Predict (F0, Size, Kind, Byte, Bases[B])) {
+            unsigned long P = Predict (F0, Size, R[0][0], R[0][1], Bases[B]);
+            if (R[1][0] != 0) {
+                P = Predict (P, Size, R[1][0], R[1][1], Bases[B]);
+            }
+            if (FieldAt (D, Target, Bases[B], E, Mask) != P) {
                 break;
             }
         }
         if (B == 4) {
             WriteVal (D->F, F0, Size);
-            AddReloc (D, D->SegOffs + Offs + Byte, Kind, Target);
+            if (R[1][0] != 0 && D->SegOffs + Offs > 0) {
+                /* A high byte with the bank above it is a 24-bit address
+                ** whose low byte is the byte before, as mk816.py and the
+                ** format's chapter 6 see it: a long relocation there gives
+                ** the same bytes (the base's low byte is 0, and the carry
+                ** never reaches the bank within one), and one record
+                */
+                AddReloc (D, D->SegOffs + Offs - 1, R_LONG, Target);
+            } else {
+                AddReloc (D, D->SegOffs + Offs + R[0][1], R[0][0], Target);
+                if (R[1][0] != 0) {
+                    AddReloc (D, D->SegOffs + Offs + R[1][1], R[1][0], Target);
+                }
+            }
             return SEG_EXPR_OK;
         }
     }
