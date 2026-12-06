@@ -210,14 +210,16 @@ static void files (void)
     putc ('z', f);
     printf ("ftell %ld\n", ftell (f));
     fseek (f, -1, SEEK_END);
-    printf ("last byte %c at %ld\n", getc (f), ftell (f) - 1);
+    i = getc (f);
+    printf ("last byte %c at %ld\n", i, ftell (f) - 1);
     fseek (f, 500, SEEK_SET);
     printf ("gap byte %d\n", getc (f));
     fseek (f, -2, SEEK_CUR);
     p = ftell (f);
     printf ("seek back to %ld\n", p);
     errno = 0;
-    printf ("seek before 0: %d %s\n", fseek (f, -5000, SEEK_CUR) == 0, errname (errno));
+    i = fseek (f, -5000, SEEK_CUR) == 0;
+    printf ("seek before 0: %d %s\n", i, errname (errno));
     fclose (f);
 
     /* a folder on the way that isn't one, or isn't there; a folder written */
@@ -230,7 +232,8 @@ static void files (void)
     show ("F1.TXT");
     show ("F4.TXT");
     errno = 0;
-    printf ("rename none: %d %s\n", rename ("NONE.TXT", "X.TXT"), errname (errno));
+    i = rename ("NONE.TXT", "X.TXT");
+    printf ("rename none: %d %s\n", i, errname (errno));
 #ifdef __OODOS__
     errno = 0;
     i = rename ("F4.TXT", "F2.TXT");
@@ -253,9 +256,11 @@ static void files (void)
 #endif
     check (remove ("F4.TXT") == 0, "remove");
     errno = 0;
-    printf ("remove again: %d %s\n", remove ("F4.TXT"), errname (errno));
+    i = remove ("F4.TXT");
+    printf ("remove again: %d %s\n", i, errname (errno));
     errno = 0;
-    printf ("remove a folder with a file in it: %d %s\n", remove ("DIR"), errname (errno));
+    i = remove ("DIR");
+    printf ("remove a folder with a file in it: %d %s\n", i, errname (errno));
     remove ("F2.TXT");
     remove ("F3.TXT");
 }
