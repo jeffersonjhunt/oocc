@@ -97,6 +97,15 @@ static int checks(void)
     if (p == sbuf || !(p != sbuf) || same (p, sbuf)) return 16;
     q = (char *) ((long) lbuf + 0x20000L);  /* bank 2, lbuf's low word */
     if (q == lbuf || same (lbuf, q) || !same (lbuf, lbuf + 0)) return 17;
+    {
+        /* a local's address made a long, plus a constant under 64K: the carry reaches the bank */
+        unsigned long a = (unsigned long) lbuf;
+        unsigned long b = (unsigned long) lbuf + 0x8000UL;
+        unsigned long c = (unsigned long) ((long) lbuf + 0xFFFFL);
+        unsigned long d = (unsigned long) &lv + 0xC000UL;
+        if (b != a + 0x8000UL || c != a + 0xFFFFUL || (b >> 16) != 1) return 39;
+        if (d - (unsigned long) &lv != 0xC000UL || (d >> 16) != 1) return 39;
+    }
     q = (char *) 0x010000L;                 /* bank 1, offset 0: not null */
     if (q == 0 || !q) return 18;
 

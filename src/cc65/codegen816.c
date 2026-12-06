@@ -1425,6 +1425,19 @@ static unsigned AddrOffsHigh (int Offs)
 
 
 
+static int InFrame (int Offs)
+/* True if cc65's offset Offs is within the current function's frame: a
+** local's (from StackPtr) or an argument's (below ParamSize and the return
+** address: function.c's offsets). Out of it, Offs has a constant folded into
+** it ((long) &x + 0x8000L), and S plus it may carry into the bank.
+*/
+{
+    return CurrentFunc != 0 && Offs >= StackPtr &&
+           Offs < (int) CurrentFunc->Desc->ParamSize + 3;
+}
+
+
+
 void n816_leasp (int Offs)
 /* The primary = the address of a local (the stack is in bank 0; in the large
 ** data model the bank, 0, is in X, or what a constant folded into Offs makes
@@ -1436,8 +1449,10 @@ void n816_leasp (int Offs)
     AddCodeLine ("clc");
     AddCodeLine ("adc #%s", AddrOffs (Offs));
     if (DataModelLarge) {
-        if (Hi == 0) {
-            /* S and a local's offset: within bank 0, no carry */
+        if (InFrame (Offs)) {
+            /* S and a local's or an argument's offset: within bank 0, no
+            ** carry
+            */
             AddCodeLine ("ldx #$0000");
         } else {
             AddCodeLine ("tay");
