@@ -91,6 +91,14 @@
 ** (spec/abi-65816.md 9.3, 9.4): exprdesc.h's E_DATA_BANK
 */
 #define CF_DATABANK     0x10000
+/* oocc C4(e): natively in the large data model, a data pointer's arithmetic
+** with an integer (p + i, p - i, p++, p += n) on its low word only: the bank
+** (X, or the variable's high word) is kept, and the integer, scaled, is 16
+** bits (spec/abi-65816.md 9.5's low-16-bit form: the same result for every
+** case C defines, as an object never crosses a bank and no object includes a
+** bank's last byte, 9.3)
+*/
+#define CF_PTRLOW       0x20000
 
 /* Type of address */
 #define CF_ADDRMASK     0xF000  /* Bit mask of address type */

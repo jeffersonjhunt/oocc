@@ -2319,7 +2319,7 @@ void g_addaddr_local (unsigned flags attribute ((unused)), int offs)
 /* Add the address of a local variable to ax */
 {
     if (Native816) {
-        n816_addaddr_local (offs);
+        n816_addaddr_local (flags, offs);
         return;
     }
     unsigned L = 0;
