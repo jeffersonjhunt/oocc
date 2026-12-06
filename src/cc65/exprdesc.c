@@ -428,7 +428,9 @@ void ED_IndExpr (ExprDesc* Expr)
 /* Dereference Expr */
 {
     /* oocc: whatever the primary held, it doesn't hold a data bank address
-    ** now (parseadd sets E_DATA_BANK again after this where it holds)
+    ** now (parseadd sets E_DATA_BANK again after this where it holds).
+    ** Defensive: ED_FinalizeRValLoad and ED_AddrExpr already drop it on every
+    ** path the C4(e) review could build (its R3); no test fails without it.
     */
     Expr->Flags &= ~E_DATA_BANK;
     switch (Expr->Flags & E_MASK_LOC) {

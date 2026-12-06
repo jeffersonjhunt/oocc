@@ -140,6 +140,19 @@ These are S1 trial figures, from cycles at 10.227 MHz. "create" is a 4 KB create
 - The large whole run is 18.9% faster.
 - The large image's margin under the harness limit ($30000, 196,608 bytes) went from 6,082 bytes to 18,840.
 
+## The owner's answers on the review (2026-12-06)
+
+"as recommended"
+
+- **R1, documented** (spec 9.5): a pointer stepped past its bank's end wraps within the bank, a pointer made from an
+  integer too; on main the large model carried into the next bank. Within 9.3/9.5; to cross banks, rebuild the
+  address from an integer.
+- **R2, recorded:** an out-of-range index into a static array now wraps in 16 bits, as the small model's does; main's
+  large model zero-extended it. Undefined in C; in the reviewer's main-against-branch comparison (large model, 7,500
+  seeds) 145 generated programs changed output, every one to the small model's answer. Cross-compiler comparisons
+  of the large model will show it.
+- **R3:** the `E_DATA_BANK` clear in `ED_IndExpr` is kept, its comment says it is defensive.
+
 ## Not this unit
 
 A file's code across banks (the next unit). Static data past 64 KB (see the owner's question, below).
