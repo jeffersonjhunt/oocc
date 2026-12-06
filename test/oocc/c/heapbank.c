@@ -5,7 +5,8 @@
 ** native816-large.cfg), and each block must be in it, none ending at its last byte, $04FFFF (spec/abi-65816.md
 ** 9.3). Seen to fail (each in a scratch copy): the smallest block left 4 bytes in the large model (a free block's
 ** next pointer runs into the next block's size: 13), the heap given its bank's last byte too (its end wraps to the
-** bank's start: 1), and the heap moved 16 bytes up its bank, so that it crosses into the next (4). expect: 42 */
+** bank's start: 1), and the heap moved 16 bytes up its bank, so that it crosses into the next (4); and before
+** _heapmaxavail() was held to what malloc() takes, in the large model (14). expect: 42 */
 #include <stdlib.h>
 #include <string.h>
 
@@ -33,6 +34,15 @@ int main (void)
     size_t avail = _heapmemavail ();
     unsigned i, j, count = 0;
     unsigned char* t[6];
+
+    /* What _heapmaxavail() reports, malloc() gives, on an empty heap too (review F2: the large model's 65,532 was
+    ** past the 0xFFF0 malloc takes) */
+    {
+        void* q = malloc (_heapmaxavail ());
+        if (q == 0) return 14;
+        free (q);
+        if (_heapmemavail () != avail) return 15;
+    }
 
     /* Fill the heap: 997-byte blocks (odd: the block's rounding), then the largest that is left */
     while (count < MAX - 1 && (P[count] = malloc (997)) != 0) {
@@ -87,6 +97,7 @@ int main (void)
     free (t[1]);
     free (t[3]);
     free (t[5]);
-    if (_heapmemavail () != avail || _heapmaxavail () + 2 < avail - 1) return 13;
+    /* all of it one block again: as large as malloc() takes, or the heap less a block's header */
+    if (_heapmemavail () != avail || _heapmaxavail () + 3 < (avail > 0xFFF3u? 0xFFF3u : avail)) return 13;
     return 42;
 }

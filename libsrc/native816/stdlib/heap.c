@@ -311,7 +311,19 @@ static size_t Usable (unsigned Bytes)
 /* The largest request a block of at most Bytes satisfies */
 {
     Bytes &= ~1u;
+#ifdef __OOCC_LARGE__
+    /* and malloc() takes (oocc C4(c) review F2): the large model's heap, a
+    ** bank, has more than 0xFFF0 bytes; the small model's, in bank 0 beside
+    ** the program and the stack, never has
+    */
+    if (Bytes < MIN_BLOCK) {
+        return 0;
+    }
+    Bytes -= HDR;
+    return Bytes > 0xFFF0u? 0xFFF0u : Bytes;
+#else
     return Bytes < MIN_BLOCK? 0 : Bytes - HDR;
+#endif
 }
 
 
