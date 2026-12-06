@@ -65,3 +65,38 @@ owner tells it).
 
 OODOS's own C moving to oocc (after D2, if oocc replaces vbcc); floating point (CF, waits for ooe-6502's OO-AP
 model); the code-splitting unit (after C6).
+
+## The owner's answers (2026-12-06)
+
+**Question 2 (models): large only** (the owner: "large only for OODOS programs is fine. A program-bank 'near' model
+is deferred, to revisit later").
+
+**Question 4 (the stack): (a), widened.** The owner's words, recorded whole:
+
+1. "A 4 KB stack by default, up to 16 KB at link time" is correct. The .816 header's stack field is 0 for the
+   default 4096 bytes, at most 16384 (Programmer's Guide, 06-the-816-format.md). Today mk816.py --stack N sets it.
+   mk816.py is being replaced by a native C tool that runs on OODOS and the OO-2, so oocc's link step should set the
+   header's stack field through whichever tool makes the .816, not depend on mk816.py itself.
+2. Let programs ask for less, not only more. A program's stack comes from bank 0's pool, shared by every running
+   process. With 4 KB stacks about 10 programs fit at once; with 1 KB, about 25. The scheduler plan (oodos
+   hw/future/sched.md, unmerged) has GUI programs default to 1 KB. Please: make the link option accept any size
+   from one page (256 bytes) up; say in the docs that a stack is shared bank 0 memory, so don't take 16 KB just to
+   be safe; ideally, have the toolchain report a program's deepest stack use (the emulator can measure it), so sizes
+   are measured, not guessed.
+3. What the stack holds. OODOS's calls run on the kernel's own stack, so a call costs the program only its JSL's 3
+   bytes plus what it pushes itself. The program's stack holds only its own locals, arguments and return addresses.
+   In the large model each pointer argument is 4 bytes, so C uses more stack than assembly. 4 KB is a sensible
+   default for C.
+4. Overruns. Nothing catches a stack overflow today. An overrun writes into another process's memory in bank 0. The
+   scheduler plan now proposes a guard word under each stack, checked at every task switch (question 18, not yet
+   decided). It won't catch a large local array that jumps over the guard. A compiler-side stack check (such as
+   -fstack-check), optional and per program, would complement it. A later item if you want it, not needed for the
+   first OODOS stage.
+5. Data model: large only for OODOS programs is fine.
+
+**So C6 does:** the stack size a link-time setting (a linker symbol, `__STACKSIZE__`, as cc65's targets have) from
+256 to 16,384 bytes, written into the header by whatever makes the `.816` (question 1's answer); the docs saying a
+stack is shared bank 0 memory; the suites' harness reporting each program's deepest stack use (run816 and the
+S1 harness already measure it). **Later, not C6:** an optional compiler stack check.
+
+Questions 1 (ld65 writes `.816` itself, and `cl65 -t oodos`) and 3 (a runner program by `PROC_RUN`) are still open.
