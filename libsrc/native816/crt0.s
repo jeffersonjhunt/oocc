@@ -18,6 +18,7 @@
         .i16
 
         .export __STARTUP__ : absolute = 1
+        .export __oocc_model_small : absolute = 1       ; the small data model's (spec/abi-65816.md 9.1)
         .export _oocc_restart = start   ; for test/oocc/c/bss.c: the startup run again from C
         .export _oocc_call_with_d, _oocc_get_d  ; for test/oocc/c/anyd.c
         .export __oocc_exit                     ; void _oocc_exit(int status), libsrc/native816/sys/oocc_sys.h

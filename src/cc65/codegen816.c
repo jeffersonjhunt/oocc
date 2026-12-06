@@ -245,6 +245,10 @@ void n816_preamble (void)
     AddTextLine ("r1\t= $04");
     AddTextLine ("r2\t= $08");
     AddTextLine ("r3\t= $0C");
+    /* The model guard (section 9.1): only the model's crt0 exports this, so a
+    ** mix of models fails to link. Forced: ca65 drops an import nothing uses.
+    */
+    AddTextLine ("\t.forceimport\t__oocc_model_%s", DataModelLarge? "large" : "small");
 }
 
 

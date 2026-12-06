@@ -131,6 +131,7 @@ static void Usage (void)
             "  --list-warnings\t\tList available warning types for -W\n"
             "  --local-strings\t\tEmit string literals immediately\n"
             "  --memory-model model\t\tSet the memory model\n"
+            "  --data-model model\t\tNatively, the data model: small or large (oocc)\n"
             "  --native816\t\t\tNative 65816 code (oocc; spec/abi-65816.md)\n"
             "  --register-space b\t\tSet space available for register variables\n"
             "  --register-vars\t\tEnable register variables\n"
@@ -826,6 +827,23 @@ static void OptNative816 (const char* Opt attribute ((unused)),
 
 
 
+static void OptDataModel (const char* Opt, const char* Arg)
+/* Handle the --data-model option (oocc): natively, small (16-bit data
+** pointers, data in bank 0) or large (24-bit data pointers, static data in a
+** data bank: spec/abi-65816.md section 9)
+*/
+{
+    if (strcmp (Arg, "small") == 0) {
+        DataModelLarge = 0;
+    } else if (strcmp (Arg, "large") == 0) {
+        DataModelLarge = 1;
+    } else {
+        AbEnd ("Invalid argument for %s: '%s' (small or large)", Opt, Arg);
+    }
+}
+
+
+
 static void OptMemoryModel (const char* Opt, const char* Arg)
 /* Set the memory model */
 {
@@ -1027,6 +1045,7 @@ int main (int argc, char* argv[])
         { "--debug-opt",            1,      OptDebugOpt             },
         { "--debug-opt-output",     0,      OptDebugOptOutput       },
         { "--dep-target",           1,      OptDepTarget            },
+        { "--data-model",           1,      OptDataModel            },
         { "--disable-opt",          1,      OptDisableOpt           },
         { "--eagerly-inline-funcs", 0,      OptEagerlyInlineFuncs   },
         { "--enable-opt",           1,      OptEnableOpt            },
@@ -1247,6 +1266,11 @@ int main (int argc, char* argv[])
         }
         CPU = CPU_65816;
         DefineNumericMacro ("__OOCC_NATIVE816__", 1);
+        if (DataModelLarge) {
+            DefineNumericMacro ("__OOCC_LARGE__", 1);
+        }
+    } else if (DataModelLarge) {
+        AbEnd ("--data-model large is for the native back end: it needs --native816");
     }
     if (CPU == CPU_UNKNOWN) {
         if (Target != TGT_UNKNOWN) {

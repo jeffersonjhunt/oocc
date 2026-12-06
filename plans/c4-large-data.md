@@ -271,3 +271,13 @@ already exists. The generator's dereferences use DBR: `a:$n,y` with the pointer 
 
 **Done:** both gates pass with the large run in them; the tests above seen to fail as said; the small model's and
 the 6502's output as said; a fresh adversarial review.
+
+## C4(b) progress
+
+- **1. The option, the macro, the guard** (design points 1 and 7): `--data-model small|large` (main.c; `large`
+  without `--native816` is refused), `DataModelLarge` (global.c), `__OOCC_LARGE__` in the large model. The model
+  import is `.forceimport __oocc_model_small` (or `_large`) in every native file's preamble: ca65 drops a plain
+  `.import` nothing references, so it is forced, as `__STARTUP__`'s is. Both crt0s (run816's and the OO-2's) export
+  `__oocc_model_small`. Checked: the small model's assembly for test/oocc/c and test/val, plain and `-O`, differs
+  from main's by that line alone (702 files), and the 6502's for test/val, test/ref and test/misc, plain and
+  `-Oirs`, not at all.
