@@ -55,7 +55,9 @@ OODOS's own calls included.
   `ENOSPC`, `EROFS`, `ENOMEM`, `EINVAL`, `EBUSY`, `EMFILE`; anything else `EIO`), and `strerror` gives their words.
 - **The console.** `stdin`, `stdout` and `stderr` are the console. `\n` goes out as CR LF. Input comes a line at a
   time, echoed: Backspace takes a character back, Return ends the line as `\n`, and Ctrl-D at a line's start is the
-  end of the file.
+  end of the file. So is ^Z ($1A), anywhere in a line: what was typed before it is read first, then the end of the
+  file. From OODOS 2.3, a program whose input is redirected from a file gets ^Z past its end. `clearerr(stdin)` reads
+  on.
 - **Time.** `time()` is the real-time clock's local time, counted as if it were UTC. `clock()` counts milliseconds
   since the program started (`CLOCKS_PER_SEC` is 1000).
 - **Ending.** `exit()` and main's return run the `atexit` functions, flush and close the streams, and end the
@@ -69,3 +71,11 @@ Data pointers are 24 bits (spec/abi-65816.md section 9), and every C object lies
 keeps a pointer within its bank: **a pointer walked past a bank's end wraps to that bank's start** (spec 9.5), not
 into the next bank. Walking a pointer through one object is always safe, since no object crosses a bank. Arithmetic
 that steps from one bank's memory into another's isn't.
+
+ld65 gives a data segment that is a whole number of pages one byte more, so that no object ends on its bank's last
+byte wherever OODOS loads it (spec 9.3).
+
+**In hand-written assembly**, ld65 finds what to relocate by linking each field again with every segment moved a
+page, a bank and to the last page of its bank. A field that uses an address other than as a high byte, a bank byte or
+a 24-bit address can look constant at all of those, and be written unrelocated: `^sym >> 1` is one. Compiler output
+never does this, and mk816.py has the same limit.
