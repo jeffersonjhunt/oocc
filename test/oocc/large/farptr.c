@@ -153,6 +153,15 @@ static int checks(void)
         if (s != base + 10000) return 33;
         s += n;
         if (s != base + 30000 || s - base != 30000) return 34;
+        {
+            short *held[2];
+            short **hp = &held[1];          /* stepped through a pointer: the compound assignment's own path */
+            held[1] = s;
+            *hp -= n;
+            if (held[1] != base + 10000) return 35;
+            *hp += n;
+            if (held[1] != base + 30000 || *hp - base != 30000) return 36;
+        }
     }
     return 0;
 }

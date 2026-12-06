@@ -339,3 +339,17 @@ the 6502's output as said; a fresh adversarial review.
     load through it is `[r0],y`), and out of a template (inline assembly) the address's bank isn't known. Off,
     the large model's `-O` code for test/oocc/c, test/oocc/large and test/val is the same as with it on.
   The library-free suite passes with `-O`, and each mutant above fails it with `-O` as without.
+- **What it costs, a first feel** (not C4(d)'s measure): four library-free tests built each way and linked with
+  the same test startup (test/oocc/large/crt0.s, and a copy of it for the small model with data in bank 0), the
+  program's code and run816's cycles for the whole run:
+
+  | Test | small | small `-O` | large | large `-O` |
+  |---|---|---|---|---|
+  | pointers.c | 969 B, 2,476 | 678 B, 2,155 | 1,241 B, 3,498 | 929 B, 3,096 |
+  | structval.c | 3,857 B, 7,020 | 2,773 B, 6,002 | 4,223 B, 8,180 | 3,116 B, 7,114 |
+  | crcloop.c | 7,523 B, 4,482,482 | 5,812 B, 3,921,826 | 7,961 B, 4,523,017 | 6,226 B, 3,962,441 |
+  | longtable.c | 18,275 B, 4,127,810 | 15,715 B, 4,059,164 | 25,210 B, 4,766,866 | 22,792 B, 4,698,106 |
+
+  Pointer-heavy code is 35-45% larger and slower; code that reaches its data by name (crcloop.c) about 1%. The
+  cheaper forms of 9.5 (arithmetic and order on the low word) are not done: they are point 3's later
+  optimisation.
