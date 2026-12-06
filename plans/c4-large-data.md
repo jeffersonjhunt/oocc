@@ -212,3 +212,62 @@ and changes if the owner answers otherwise.
 6. run816 unchanged; the large crt0 widens `argv`.
 
 Section 9 is agreed as written. Its status line says so from this commit.
+
+## C4(b): the compiler (the owner's go, 2026-12-06: "go C4(b)")
+
+The compiler side of spec/abi-65816.md section 9, the large model, on this branch after main's C3(e)
+(c583b3f62, merged in f3497baa6). The design choices below are the conventional ones under section 9; none
+changes the convention.
+
+**What is there.** The front end has one data pointer size (`SIZEOF_PTR`, `datatype.h`) and passes pointers to the
+code generator as `CF_PTR` (= `CF_INT`, about 27 uses in `expr.c`, `assignment.c`, `codegen.c`, `typecmp.c`,
+`typeconv.c`). Function pointers have been 4 bytes since C1(d), handed to the generator as
+`CF_LONG | CF_UNSIGNED` (`expr.c`'s `TypeOf`), so every load, store, push, argument and result of a 4-byte pointer
+already exists. The generator's dereferences use DBR: `a:$n,y` with the pointer in Y (`n816_getind`), `(r0),y` and
+`(r1),y` (`n816_putind`, `n816_addeqind`, `n816_copy`, `CopyBytes`).
+
+**The design.**
+
+1. **The option** `--data-model large|small` (main.c), `__OOCC_LARGE__` predefined in the large model, and a
+   global the rest reads (e.g. `DataModelLarge`). The small model's code is unchanged but for 9.1's model import.
+2. **A data pointer is, to the code generator, an unsigned long** in the large model, as a function pointer is:
+   `SIZEOF_PTR` 4 there (a function of the model, not a constant), and `CF_PTR`'s uses giving the model's pointer
+   flags. Loads, stores, pushes, arguments, results, `==` and `!=` reuse the long templates.
+3. **Arithmetic and order, correct first.** `p + i` by the long path, the index widened by its own type
+   (sign-extended if signed) and scaled; `p - q` as a long difference narrowed to `ptrdiff_t`; `<`, `>` by the long
+   compare. These are right for everything C defines, since an object never crosses a bank and no object includes a
+   bank's last byte (9.3), so the high word never changes. 9.5's cheaper forms (the low word only) are an
+   optimisation, measured, and only if the first version is right everywhere.
+4. **Dereferencing by long addressing** (9.4): new large-model forms of `n816_getind`, `n816_putind`,
+   `n816_addeqind`, `n816_copy` and `CopyBytes` through `[r0],y` and `[r1],y` with all 24 bits stored. Static data
+   reached by name stays `a:` through DBR; locals stay `n,s`.
+5. **Addresses** (9.3): of a static object `.loword(sym+offs)` in A and `^sym` in X; of a local, S plus its offset
+   in A and 0 in X.
+6. **Conversions** (9.5): from an integer of 16 bits or less, zero-extended; from a long, byte 3 cleared; to an
+   integer of 16 bits or less, the low word with a warning; between data and function pointers, the C1(d) error.
+7. **The model guard** (9.1): each compiled object imports `__oocc_model_small` or `__oocc_model_large`;
+   `libsrc/native816/crt0.s` and the OO-2's crt0 export the small one (a library change C4(b) needs so that small
+   programs still link; the rest of the large library is C4(c)).
+8. **The peephole pass under the large model:** each C3(c) step checked against the large model's code; a step
+   that assumes a 16-bit pointer in A or Y is kept off in the large model, and the plan says which.
+9. **Sizes past 16 bits:** `n816_copy`'s and `CopyBytes`' limits unchanged; a large frame's (section 6) `(r0),y`
+   becomes `[r0],y` with bank 0.
+
+**Tests.** The large model can't link the C library until C4(c), so C4(b) runs what needs none:
+
+- `test/oocc/large/`: a test-only crt0 for run816 (static data copied into **bank 2**, DBR set to it, BSS cleared,
+  `__oocc_model_large` exported; no argv, no `exit`'s library), its link config, and a script that builds every
+  library-free test in `test/oocc/c/` (those with no `#include`, 30 of 40 today) in the large model and runs it,
+  plain and with `-O`, in the gate. With static data in bank 2 and the stack in bank 0, a pointer whose bank is
+  lost or taken from DBR reads the wrong bank.
+- New large-model tests there: pointers to locals (bank 0), to static data (bank 2) and to a buffer in a third
+  bank (made from a long); passed, returned, stored in structs and arrays, compared (`==` across banks with equal
+  low words, which must differ), subtracted, indexed, copied between banks (struct assignment), and through
+  `->`; a frame past 255 bytes. Each seen to fail against a plausible mistake: a pointer's bank dropped on a store,
+  `==` on the low word only, a dereference through DBR, a struct copy within one bank.
+- **The small model unchanged:** every native suite as now, and the small model's assembly for `test/oocc/c` and
+  `test/val` identical before and after but for the one `.import` line; the 6502's output identical.
+- The differential suite in the large model needs `printf`: C4(c).
+
+**Done:** both gates pass with the large run in them; the tests above seen to fail as said; the small model's and
+the 6502's output as said; a fresh adversarial review.
