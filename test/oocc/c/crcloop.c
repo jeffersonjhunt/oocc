@@ -9,6 +9,10 @@
 **   $FFFFFFFF and $12345678.
 ** - An XOR whose right operand is a ?: of a long and a byte, the byte's branch last: its LDX #0 is not the
 **   other branch's X.
+** - The value of a long's ++n, --n, n += 1 and n -= 1 used (x = ...), locally and statically, from the same
+**   seven values: LongStep, which leaves A and X undefined, must not take a step whose value is wanted.
+** - A long's add of a byte, both ways round, with and without a carry into the high word: OnStack's high-word-0
+**   form is for AND, OR and XOR only (an add's high word takes the carry).
 ** - while (n--) over $10001 counts, and CRC-32 and CRC-32C of "123456789" in liboofs's shape.
 ** expect: 42 */
 unsigned long gn;
@@ -120,6 +124,20 @@ static int steps(unsigned long v)
     return 0;
 }
 
+static int values(unsigned long v)
+/* 0, or the number of the check that failed: each step's value used */
+{
+    unsigned long n, x;
+    n = v; x = ++n; if (x != v + 1 || n != v + 1) return 1;
+    gn = v; x = --gn; if (x != v - 1 || gn != v - 1) return 2;
+    n = v; x = (n += 1); if (x != v + 1 || n != v + 1) return 3;
+    gn = v; x = (gn -= 1); if (x != v - 1 || gn != v - 1) return 4;
+    return 0;
+}
+
+static unsigned long addb(unsigned long l, const unsigned char* p) { return l + *p; }
+static unsigned long badd(unsigned long l, const unsigned char* p) { return *p + l; }
+
 static unsigned long pick(int t, unsigned long l, unsigned long l2, const unsigned char* p)
 {
     return l ^ (t? l2 : *p);
@@ -165,6 +183,16 @@ int main(void)
     for (i = 0; i < 7; i++) {
         if ((r = steps(starts[i])) != 0) return 103 + 16 * i + r - 1;
     }
+    for (i = 0; i < 7; i++) {
+        if ((r = values(starts[i])) != 0) return 1 + 4 * i + r - 1;
+    }
+    b = 0xFF;
+    if (addb(0x1FFFFUL, &b) != 0x200FEUL) return 216;
+    if (badd(0x1FFFFUL, &b) != 0x200FEUL) return 217;
+    b = 0x10;
+    if (addb(0x12345678UL, &b) != 0x12345688UL) return 218;
+    if (badd(0x12345678UL, &b) != 0x12345688UL) return 219;
+    b = 0xA5;
     if (pick(1, 0x12345678UL, 0x0F0F1234UL, &b) != 0x1D3B444CUL) return 214;
     if (pick(0, 0x12345678UL, 0x0F0F1234UL, &b) != 0x123456DDUL) return 215;
     n = 0x10001UL;

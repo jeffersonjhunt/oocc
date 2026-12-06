@@ -392,3 +392,12 @@ A create is now 2.0% under vbcc `-O0`'s, so every S1 figure is under it. Each ch
 other in place:
 - HighWordZero: a create 5,488,470 without it, 166,728 cycles;
 - LongStep: 5,628,232 without it, 306,490 cycles.
+
+### C3(e) review round 1 (2026-12-06, at 92051a1bf): F1 and F2, tests only
+
+- F1 fixed: nothing failed without LongStep's `CF_NOKEEP` check. `crcloop.c` now uses each step's value
+  (`x = ++n`, `x = --gn`, `x = (n += 1)`, `x = (gn -= 1)`) from the seven start values. With the mask made
+  `(Flags & (CF_CONST | CF_TEST)) != CF_CONST`, it fails (2), plain and with `-O`.
+- F2 fixed: nothing failed without OnStack's `First == 0`, which keeps an add away from the high-word-0 form. It
+  checks `l + *p` and `*p + l` with and without a carry into the high word ($1FFFF + $FF = $200FE). With
+  `First == 0` dropped, it fails (216), plain and with `-O`.
