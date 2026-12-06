@@ -163,10 +163,13 @@ static void DoConversion (ExprDesc* Expr, const Type* NewType, int Explicit)
     NewBits = CheckedSizeOf (NewType) * CHAR_BITS;
 
     /* lvalue? */
-    if (IntToFarPtr (OldType, NewType) && !ED_IsConstAbs (Expr)) {
+    if (IntToFarPtr (OldType, NewType) && !ED_IsConstAbs (Expr) &&
+        !(OldBits > 16 && ED_IsQuasiConstAddr (Expr))) {
 
         /* oocc: an integer made a data pointer in the large data model,
-        ** always converted (a long's byte 3 is cleared)
+        ** converted even from a long (its byte 3 is cleared), but for an
+        ** object's address made a long, which is 24 bits already and may be
+        ** a static initialiser's ((char *) (long) buf)
         */
         LoadExpr (CF_NONE, Expr);
         FarPtrFromInt (OldBits, OldType);

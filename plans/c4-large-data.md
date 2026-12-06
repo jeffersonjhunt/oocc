@@ -308,7 +308,9 @@ the 6502's output as said; a fresh adversarial review.
 - **4. Conversions** (point 6, typeconv.c): an integer of 16 bits or less made a data pointer is zero-extended
   (the small model's 16 bits, bank 0), a long has byte 3 cleared (`and` of X), constants alike; a data pointer made
   an integer narrower than 24 bits warns that the bank is lost; between data and function pointers the C1(d)
-  error stands.
+  error stands. An object's address made a long and back (`(char *) (long) buf`, `+ 1`) is left as it is, since
+  it is 24 bits already: converted at run time, it was refused as a static initialiser (farptr.c's 37 and 38
+  check the initialisers).
 - **Found beyond the plan:** the front end folds a constant added to a local's address made a long into the
   local's offset (`(long) lbuf + 0x20000L`), and `n816_leasp` cut it to 16 bits; it adds the high word now (with
   the carry), and `n816_addaddr_local` likewise.

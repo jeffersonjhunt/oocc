@@ -21,6 +21,10 @@ static int stab[8] = { 10, 11, 12, 13, 14, 15, 16, 17 };
 static char *ptrs[3];                       /* BSS, bank 2 */
 static struct node snode;
 static int *sp;
+static char *sinit = (char *) ((long) sbuf + 2);   /* static initialisers: 24-bit addresses */
+static long linit = (long) stab;
+static char *finit = FAR + 1;
+static char *strs[] = { "lit", sbuf + 1 };
 
 static int bank(const void *p) { return (int) ((unsigned long) p >> 16); }
 static unsigned low(const void *p) { return (unsigned) (unsigned long) p; }
@@ -163,6 +167,10 @@ static int checks(void)
             if (held[1] != base + 30000 || *hp - base != 30000) return 36;
         }
     }
+
+    /* static initialisers */
+    if (*sinit != 'a' || (int *) linit != stab || bank (sinit) != 2 || (linit >> 16) != 2) return 37;
+    if (*finit != 'B' || bank (finit) != 3 || *strs[0] != 'l' || *strs[1] != 't' || bank (strs[0]) != 2) return 38;
     return 0;
 }
 
