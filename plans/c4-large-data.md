@@ -589,3 +589,125 @@ said; the `mem*` measurement recorded here, with (c) kept or brought back to the
   own headers. Against main (316c3cfdb), the small library's 175 C objects' assembly is byte-identical, its
   assembly sources emit the same bytes and symbols, both small libraries' members are in the same order, and
   40 run816 test programs link to byte-identical images with main's library and the branch's.
+
+## C4(d): across banks and the trial (the owner's go, 2026-12-06: "go C4(d)")
+
+On branch `feat/c4d-trial`, off main a65605408 (C4(a)-(c) merged). The last unit of C4, carrying out answer 6:
+BRIEF's condition, the native suites in both models (done in C4(c)), and **oodos's S1 trial built in the large
+model**, byte-identical to the host's, its figures beside vbcc `-O0`'s and the small model's.
+
+**BRIEF's condition, "tests for data across banks".** C4(b) and C4(c) wrote them: `test/oocc/large/` (`farptr.c`,
+`farcopy.c`, `bigframe.c`, `volread.c`: globals in the data bank, locals in bank 0, buffers in a third bank) and
+`test/oocc/c/` in both models (`farmem.c`, `heapbank.c`, `qsortbig.c`), and the OO-2's `nested.c`. C4(d) lists them
+here against the condition and adds what a check finds missing; no duplicate tests.
+
+**The S1 trial, large.**
+
+- `test/oo2/s1.sh` gains the model (e.g. `OOCC_MODEL=large`): liboofs and the trial's shared sources built with
+  `--data-model large`, linked with `lib/oo2-large.lib` by a large form of the trial's link layout (the code packed
+  across banks by size as now; the data bank the large config's; the RAM device where it is).
+- The trial's own glue (`test/oo2/s1/s1.s`, `main816.c`) written for the large model where it takes or returns a data
+  pointer. In the large model a C pointer reaches the RAM device directly, so `oo2_farcopy` can become the library's
+  `memcpy` there. The small model's glue and build are unchanged.
+- It passes only as the small trial does: the harness's checks (back to the monitor, COM1's lines the host's, the
+  RAM device the host's, byte for byte).
+- **Figures**, both models and vbcc `-O0` (oodos's, as in plans/c3-optimiser.md): liboofs's code, mkfs, a 4 KB
+  create (median), a lookup (median), the whole run, the stack. These are records, not gates: the large model is
+  expected slower than the small one, and the figures say by how much and where (a profile of the large run, as
+  C3's was, if it is far behind vbcc's).
+- The gate runs the trial in both models.
+
+**Done (answer 6):** the condition's tests listed; the S1 trial passing in the large model in both gates; the
+figures recorded here and in the report to the owner; a fresh adversarial review. Then C4 is closed.
+
+## C4(d) progress
+
+- **1. BRIEF's condition, "tests for data across banks", against the plan** (the design's C4(d) point and the Tests
+  section). Every case the plan names has a test; none was missing, so none was added:
+
+  | The plan's case | Where |
+  |---|---|
+  | globals in the data bank | `large/farptr.c` (bank 2 under run816), `large/farcopy.c`, `c/farmem.c` |
+  | locals in bank 0 | `large/farptr.c` 2-14, `large/bigframe.c` (past 255 bytes), `large/farcopy.c`, `c/farmem.c` |
+  | the heap in a bank of its own | `c/heapbank.c` (every block in its bank, none at its last byte), `c/farmem.c`, `c/qsortbig.c` |
+  | other banks (buffers made from longs) | `large/farptr.c` (bank 3), `large/farcopy.c` (3), `c/farmem.c` (6, 7, 8), `c/qsortbig.c` (6) |
+  | pointers to each passed and returned | `large/farptr.c` 3-6 (A and X, and a 4-byte slot) |
+  | stored (statics, locals, arrays, structs, ->) | `large/farptr.c` 7-14, 26-28; static initialisers 37, 38, 40 |
+  | compared | `large/farptr.c` 15-18 (equal low words in different banks unequal; offset 0 of bank 1 not null), 19 |
+  | arithmetic within an object | `large/farptr.c` 19-25, 32-36 (60,000 bytes in bank 3) |
+  | copied between | `c/farmem.c` (every pair of places, both ways), `large/farcopy.c` (structs), `oo2/c/nested.c` (in an interrupt) |
+
+  The plan's three must-fail cases: a pointer's bank dropped on a store and `==` on 16 bits are `farptr.c`'s
+  (recorded in C4(b)); "a far `memcpy` copying within one bank" had no record, so it was tried: the large `memcpy`
+  with the destination's bank given for both (a scratch copy, linked ahead of the library), and `farmem.c` fails
+  (3). Its header now says so. The heap is one bank in each large config, so "heap blocks in two other banks" is the
+  heap and buffers in banks of their own, as above.
+- **2. The large trial** (`test/oo2/s1.sh`, `OOCC_MODEL=large`): every C file with `--data-model large`, `s1.s`
+  with `__OOCC_LARGE__`, `lib/oo2-large.lib` by `lib/oo2-large.cfg` (code banks 1-3 as `oo2.cfg`'s, the data bank
+  4, the heap 5; the RAM device at banks $10-$1F, where it was). The glue: `main816.c` copies each sector by the
+  library's `memcpy` through pointers made from the RAM device's addresses, and `s1.s` leaves `oo2_farcopy` out;
+  `s1_putc`, `s1_mark` and `s1_asm_sum` take no data pointer and keep DBR, so they are as they were.
+  **The layout's one change:** the large model's code doesn't fit the image oodos's harness takes. With every
+  liboofs file linked, banks 1-3 would need 200,169 bytes (the all-files measuring link's total: code 177,526, the library's 6,217, the data's images
+  16,314, the startup 112), and `run816.cpp` takes an image of at most $30000 (196,608). So the large build links
+  liboofs as a library (`ar65`), only the files the trial calls are in the image and packed (`manifest.c`,
+  `single.c` and `types.c` are not, at this pin), and 190,526 bytes fit. liboofs's code is still counted whole.
+  oodos is unchanged. The small model links every object as before. **The margin is small** (review F1): bank 3
+  ends at $03E83D, 6,082 bytes (about 3%) under the harness's limit, with banks 1 and 2 full to within 224 and
+  99 bytes. A larger oofs pin or large-model code growth fails the gate (loudly: the link or the harness's image
+  check). The limit is oodos's harness's, not oocc's: the code-splitting unit doesn't lift it; raising it is a
+  change to agree with oodos. The large model's static-array indexing (below, the profile) is the obvious
+  relief: the next unit.
+- **3. It passes:** the image returns to the monitor, COM1's lines are the host's, and the RAM device is the host's
+  byte for byte. The small model's image is byte for byte main's (sha256 199fbdea...), its figures as C3(e)'s.
+- **4. The figures** (kit 0.9, `-O`; vbcc `-O0`'s from plans/c3-optimiser.md, its own large data model):
+
+  | | vbcc `-O0` | oocc small | oocc large | large against vbcc | against small |
+  |---|---|---|---|---|---|
+  | liboofs's code (bytes) | 123,749 | 119,171 | 171,566 | +38.6% | +44.0% |
+  | mkfs (cycles) | 2,987,480 | 2,843,125 | 3,290,066 | +10.1% | +15.7% |
+  | a 4 KB create (median) | 5,431,967 | 5,321,742 | 7,230,644 | +33.1% | +35.9% |
+  | a lookup (median) | 184,967 | 172,908 | 225,570 | +22.0% | +30.5% |
+  | the whole run | 680 M | 674 M | 912 M | +34.1% | +35.3% |
+  | the stack (bytes) | 581 | 430 | 531 | -8.6% | +23.5% |
+
+  **The profile** (the create and the whole run are over 25% behind vbcc's): both models' images run as the harness
+  runs them, the program counter read every 1,000 cycles and mapped by ld65's map (scratch). The large run is 238 M
+  cycles longer; by function (a static function counted with the export before it):
+
+  | | small | large | more |
+  |---|---|---|---|
+  | `oofs_crc32c` (`bytes.c`, the log's CRC, a table of 256 longs) | 280 M | 409 M | 129 M |
+  | `oofs_crc32` (`bytes.c`) | 57 M | 78 M | 21 M |
+  | `oofs_get16le` (`bytes.c`) | 15 M | 36 M | 21 M |
+  | `oofs_nd_off`, `oofs_bt_read` (`node.c`, `btree.c`) | 37 M | 61 M | 24 M |
+  | the RAM device's copy (the MVN stub in bank 0: the data, the stack) | 107 M | 112 M | 5 M |
+  | `log.c`, `node.c`, `btree.c` in all | 162 M | 211 M | 49 M |
+
+  `bytes.c` is 59% of the large run and three quarters of what it adds. Its loop shows why: a static table indexed
+  by a variable, `crcc_table[i]`, is reached in the small model by `lda a:_crcc_table,y`; in the large one the
+  index is made a long, shifted in `r1`, added to the table's 24-bit address and the result read twice by `[r0],y`,
+  though 9.4 allows `a:` through DBR for static data reached by name. Each byte read through `p++` is a 24-bit step
+  and a store of the pointer to `r0` before `[r0],y`. Not optimised here: a later unit's.
+- **5. The gate** runs the trial in both models: `step env OOCC_MODEL=large sh test/oo2/s1.sh bin` beside the large
+  model's suites (once: `s1.sh` always compiles with `-O`).
+
+## Next: a file's code across banks (the owner, 2026-12-06: "after C4(d)")
+
+A unit of its own after C4(d), to be planned then: the compiler starts a new code segment (`CODE2`, `CODE3` ...)
+between functions when one file's code nears a bank, and the default link configs give each a bank, so that no
+single source file is limited to 64 KB of code (a function still is: the 65816's program counter doesn't cross a
+bank). Today only generated stress tests (`compare-rev`) and PDCLib's printf test drivers reach it; real programs
+place their files across banks by `--code-name`, as the S1 trial does. It lifts C1(e)'s question 9 and C4(c)'s
+size skips.
+
+### The owner's answers on the C4(d) review (2026-12-06)
+
+"as recommended"
+
+- F1 and F2 documented in progress item 2 (the margin under the harness's limit; where 200,169 comes from); F3
+  fixed in `test/oo2/s1.sh`'s header (the skipped files named as at this pin).
+- Linking liboofs as a library in the large trial: kept.
+- **The next unit is the large model's indexing of static arrays by a computed value** (the profile's cause:
+  `crcc_table[...]` through a 24-bit address and `[r0],y`, where 9.4 allows `a:` through DBR), before the
+  code-splitting unit, which follows it.

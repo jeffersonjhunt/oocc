@@ -2,12 +2,19 @@
 ; compiler's own assembler, called from C and calling back into it), to oocc's convention (spec/abi-65816.md):
 ; the first argument in A (a 32-bit one in A and X), the rest from 4,s; the result in A (and X); X, Y and r0-r3
 ; scratch. And oo2_farcopy, for main816.c's RAM disk outside bank 0.
+;
+; C4(d): assembled with __OOCC_LARGE__ defined for the large data model (spec/abi-65816.md section 9), where none of
+; s1_putc, s1_mark and s1_asm_sum takes or returns a data pointer, and each keeps DBR (the data bank) as it is called
+; with, so they are as above; oo2_farcopy isn't built, as main816.c copies by memcpy there.
 
         .setcpu "65816"
         .a16
         .i16
 
-        .export _s1_putc, _s1_mark, _s1_asm_sum, _oo2_farcopy
+        .export _s1_putc, _s1_mark, _s1_asm_sum
+.ifndef __OOCC_LARGE__
+        .export _oo2_farcopy
+.endif
         .import _s1_callback, __oo2_putc, __oo2_mark
 
         .code
@@ -34,6 +41,7 @@ _s1_asm_sum:
         inx
 :       rtl
 
+.ifndef __OOCC_LARGE__
 ; void oo2_farcopy(uint32_t dst, uint32_t src, unsigned n): n bytes from the 24-bit address src to dst by a block
 ; move (C3(a), plans/c3-optimiser.md answer 4), 7 cycles a byte. MVN takes its banks as operands, so they are
 ; written into mvstub, in bank 0 data, for each call, and the stub is called; MVN leaves DBR at dst's bank, so
@@ -63,3 +71,4 @@ done:   rtl
 
 ; MVN dst,src, then RTL: the operands are written by oo2_farcopy (MVN's machine order: destination, then source)
 mvstub: .byte   $54, $00, $00, $6B
+.endif

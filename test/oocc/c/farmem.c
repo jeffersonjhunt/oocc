@@ -4,8 +4,8 @@
 ** even; memmove over an overlap upward and downward in each place; and in the large model memset and memmove at a
 ** bank's end (to $06FFFE, its last byte untouched) and 65,535 bytes, a whole bank but its last byte, set and copied
 ** between banks. Seen to fail (each in a scratch copy of the library): the stub's banks swapped (the copy goes the
-** other way), MVN where memmove needs MVP (an overlap upward copied over itself), memset's count one short.
-** expect: 42 */
+** other way), MVN where memmove needs MVP (an overlap upward copied over itself), memset's count one short; and
+** (C4(d)) memcpy's stub given the destination's bank for both, a copy within one bank (3). expect: 42 */
 #include <stdlib.h>
 #include <string.h>
 

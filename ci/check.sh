@@ -90,6 +90,8 @@ for o in "" -O; do
     step env OOCC_MODEL=large OOCC_OPT="$o" sh test/oocc/misc.sh "$RUN816" bin
     step env OOCC_MODEL=large OOCC_OPT="$o" sh test/oo2/lib.sh bin
 done
+# oodos's S1 trial built large (C4(d)): it always compiles with -O, so once
+step env OOCC_MODEL=large sh test/oo2/s1.sh bin
 # 500 seeds past the small model's, about a quarter of its time
 step env OOCC_MODEL=large OOCC_DIFF_SEED=3001 OOCC_DIFF_COUNT=500 sh test/oocc/diff.sh "$RUN816" bin
 
