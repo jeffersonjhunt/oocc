@@ -4,8 +4,9 @@
 ** compared, subtracted, indexed and stepped, and read back through. Pointers in different banks with equal low
 ** words must compare unequal. Each check returns its own number; all pass: 42.
 ** Seen to fail (plans/c4-large-data.md): a pointer's bank dropped on a store through a pointer, == on the low word
-** only, a dereference through DBR, an integer made a pointer sign-extended, and an index scaled before it is made
-** a long. expect: 42 */
+** only, a dereference through DBR, an integer made a pointer sign-extended, an index scaled before it is made a
+** long, a local's address plus a constant without its carry into the bank (39), and a void initialiser's addresses
+** counted as 2 bytes (40). expect: 42 */
 
 #define FAR ((char *) 0x031000L)            /* bank 3: RAM in run816, neither the stack's bank nor the data's */
 #define FARNODE ((struct node *) 0x031100L) /* a struct there */
