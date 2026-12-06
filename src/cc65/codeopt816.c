@@ -24,12 +24,18 @@
 **
 ** C4(b), the large data model (spec/abi-65816.md section 9): a data pointer is
 ** A and X, dereferenced through [r0],y or [r1],y. The steps follow registers
-** and flags, not what a pointer means, and hold there as they are, but for
-** TableIndex, kept off in the large model: its pattern is an address of 16
-** bits in Y read by a:$n,y through DBR (the small model's n816_getind), which
-** the large model's templates never make (there an address is 24 bits and a
-** load through it is [r0],y), and whose bank, out of a template (inline
-** assembly), it can't know.
+** and flags, not what a pointer means, and hold there as they are.
+**
+** C4(e): TableIndex runs in the large model too (C4(b) kept it off there).
+** Its pattern, an address of 16 bits in Y read by a:$n,y, is made there only
+** for a static object's element (n816_addaddr_static's data bank form, then
+** n816_getind with CF_DATABANK): "adc #.loword(sym)", and sym is in the data
+** bank, which is DBR (9.3). The step changes no bank: before and after, the
+** load is through DBR. What it changes is where 16 bits wrap (ADC at $FFFF,
+** an index into the next bank), the same as in the small model, and the same
+** bound (OffsetBounded) settles it: an offset not negative, and an element
+** within its object, which never crosses a bank. Inline assembly with the
+** pattern is read through DBR either way, as in the small model.
 */
 
 
@@ -859,9 +865,7 @@ void RunOpt816 (CodeSeg* S)
         if (StepOn ("DeadCode"))        Changes += OptDeadCode (S);
         if (StepOn ("StoreLoad"))       Changes += OptStoreLoad (S);
         if (StepOn ("LoadStore"))       Changes += OptLoadStore (S);
-        if (StepOn ("TableIndex") && !DataModelLarge) {
-            Changes += OptTableIndex (S);
-        }
+        if (StepOn ("TableIndex"))      Changes += OptTableIndex (S);
         if (StepOn ("CmpZero"))         Changes += OptCmpZero (S);
         if (StepOn ("UnusedWrites"))    Changes += OptUnusedWrites (S);
         if (++Pass > 50) {
