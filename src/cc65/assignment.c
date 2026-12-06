@@ -757,6 +757,14 @@ void OpAddSubAssign (const GenDesc* Gen, ExprDesc *Expr, const char* Op)
     /* Setup the code generator flags */
     lflags |= CG_TypeOf (Expr->Type) | CG_AddrModeFlags (Expr) | CF_FORCECHAR;
     rflags |= CG_TypeOf (Expr2.Type) | CF_FORCECHAR;
+    if (MustScale && DataModelLarge && !ED_IsLocAbs (Expr)) {
+        /* oocc C4(e): a pointer variable's += and -= on its low word, the
+        ** right side made an int and scaled in 16 bits (spec/abi-65816.md
+        ** 9.5; codegen.h's CF_PTRLOW). Not a numeric address's (f:): its
+        ** templates take only a long.
+        */
+        lflags |= CF_PTRLOW;
+    }
 
     if (ED_IsConstAbs (&Expr2)) {
         /* The resulting value is a constant */
@@ -771,15 +779,23 @@ void OpAddSubAssign (const GenDesc* Gen, ExprDesc *Expr, const char* Op)
         /* Not constant, load into the primary */
         LoadExpr (CF_NONE, &Expr2);
 
-        /* Convert the type of the rhs to that of the lhs */
-        g_typecast (lflags, rflags & ~CF_FORCECHAR);
-
-        if (MustScale) {
-            /* lhs is a pointer, scale rhs (oocc: in the large data model as
-            ** the long the cast above made it)
+        if (lflags & CF_PTRLOW) {
+            /* oocc C4(e): the right side an int (a long's low word), scaled
+            ** in 16 bits
             */
-            g_scale (DataModelLarge? (lflags & (CF_TYPEMASK | CF_UNSIGNED)) : CG_TypeOf (Expr2.Type),
-                     CheckedSizeOf (Indirect (Expr->Type)));
+            g_typecast (CF_INT, rflags & ~CF_FORCECHAR);
+            g_scale (CF_INT, CheckedSizeOf (Indirect (Expr->Type)));
+        } else {
+            /* Convert the type of the rhs to that of the lhs */
+            g_typecast (lflags, rflags & ~CF_FORCECHAR);
+
+            if (MustScale) {
+                /* lhs is a pointer, scale rhs (oocc: in the large data model
+                ** as the long the cast above made it)
+                */
+                g_scale (DataModelLarge? (lflags & (CF_TYPEMASK | CF_UNSIGNED)) : CG_TypeOf (Expr2.Type),
+                         CheckedSizeOf (Indirect (Expr->Type)));
+            }
         }
     }
 

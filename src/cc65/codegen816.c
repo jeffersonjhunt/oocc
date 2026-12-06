@@ -530,6 +530,32 @@ static int IsL (unsigned Flags)
 
 
 
+static int PtrLow (unsigned Flags)
+/* C4(e): a data pointer's arithmetic on its low word only (CF_PTRLOW, the
+** large data model): the integer operand is 16 bits, and the bank is kept
+*/
+{
+    return DataModelLarge && IsL (Flags) && (Flags & CF_PTRLOW) != 0;
+}
+
+
+
+static void PtrLowConst (unsigned long Val, int Sub)
+/* C4(e): A (a pointer's low word) += Val, or -=; X, the bank, kept. CLC or
+** SEC as any add or subtraction has it, so C after is the ADC's or SBC's, not
+** one left from before (codeopt816.c's steps see C made here, not live).
+*/
+{
+    unsigned V = (unsigned) (Val & 0xFFFF);
+    if (V == 0) {
+        return;
+    }
+    AddCodeLine (Sub? "sec" : "clc");
+    AddCodeLine (Sub? "sbc #$%04X" : "adc #$%04X", V);
+}
+
+
+
 typedef enum { REL_EQ, REL_NE, REL_LT, REL_LE, REL_GT, REL_GE } rel_t;
 
 /* The 32-bit operations, at the end */
@@ -679,6 +705,21 @@ static int OnStack (unsigned Flags, const char* First, const char* Insn)
 void n816_add (unsigned Flags, unsigned long Val)
 /* Primary = TOS + Primary, or Primary + Val for a constant */
 {
+    if (PtrLow (Flags)) {
+        /* C4(e): Val, or the 16-bit index in A, added to the pointer's low
+        ** word; the pointer's bank is X, or the pushed one's high word
+        */
+        if (Flags & CF_CONST) {
+            PtrLowConst (Val, 0);
+        } else {
+            AddCodeLine ("clc");
+            AddCodeLine ("adc 1,s");
+            AddCodeLine ("ply");
+            AddCodeLine ("plx");
+            StackPtr += 4;
+        }
+        return;
+    }
     if (OnStack (Flags, "clc", "adc")) {
         return;
     }
@@ -696,6 +737,20 @@ void n816_add (unsigned Flags, unsigned long Val)
 void n816_sub (unsigned Flags, unsigned long Val)
 /* Primary = TOS - Primary, or Primary - Val for a constant */
 {
+    if (PtrLow (Flags)) {
+        /* C4(e): Val, or the 16-bit index in A, from the pointer's low word */
+        if (Flags & CF_CONST) {
+            PtrLowConst (Val, 1);
+        } else {
+            AddCodeLine ("sta r0");
+            AddCodeLine ("pla");
+            AddCodeLine ("sec");
+            AddCodeLine ("sbc r0");
+            AddCodeLine ("plx");
+            StackPtr += 4;
+        }
+        return;
+    }
     if (IsL (Flags)) {
         LongArith (Flags, Val, "sec", "sbc");
     } else {
@@ -1076,7 +1131,9 @@ void n816_branch (unsigned Label)
 void n816_inc (unsigned Flags, unsigned long Val)
 /* Primary += Val */
 {
-    if (IsL (Flags)) {
+    if (PtrLow (Flags)) {
+        PtrLowConst (Val, 0);
+    } else if (IsL (Flags)) {
         LongIncDec (Val, 0);
     } else {
         Extend (Flags);
@@ -1094,7 +1151,9 @@ void n816_inc (unsigned Flags, unsigned long Val)
 void n816_dec (unsigned Flags, unsigned long Val)
 /* Primary -= Val */
 {
-    if (IsL (Flags)) {
+    if (PtrLow (Flags)) {
+        PtrLowConst (Val, 1);
+    } else if (IsL (Flags)) {
         LongIncDec (Val, 1);
     } else {
         Extend (Flags);
@@ -1254,29 +1313,40 @@ void n816_putstatic (unsigned Flags, uintptr_t Label, long Offs)
 
 
 
+static void FarLoad (unsigned Offs)
+/* C4(e): A = the word at r0's 24-bit pointer plus Offs: [r0] for Offs 0
+** (no LDY: 3 cycles less), else [r0],y
+*/
+{
+    if (Offs == 0) {
+        AddCodeLine ("lda [r0]");
+    } else {
+        AddCodeLine ("ldy #$%04X", Offs);
+        AddCodeLine ("lda [r0],y");
+    }
+}
+
+
+
 static void FarGetind (unsigned Flags, unsigned Offs)
 /* n816_getind in the large data model: the pointer (A/X) into r0, the object
-** read by [r0],y
+** read by [r0],y ([r0] at offset 0)
 */
 {
     AddCodeLine ("sta r0");
     AddCodeLine ("stx r0+2");
     switch (Flags & CF_TYPEMASK) {
         case CF_CHAR:
-            AddCodeLine ("ldy #$%04X", Offs);
-            AddCodeLine ("lda [r0],y");
+            FarLoad (Offs);
             ExtendChar (Flags);
             break;
         case CF_INT:
-            AddCodeLine ("ldy #$%04X", Offs);
-            AddCodeLine ("lda [r0],y");
+            FarLoad (Offs);
             break;
         case CF_LONG:
-            AddCodeLine ("ldy #$%04X", (Offs + 2) & 0xFFFF);
-            AddCodeLine ("lda [r0],y");
+            FarLoad ((Offs + 2) & 0xFFFF);
             AddCodeLine ("tax");
-            AddCodeLine ("ldy #$%04X", Offs);
-            AddCodeLine ("lda [r0],y");
+            FarLoad (Offs);
             if (Flags & CF_TEST) {
                 AddCodeLine ("stx r1");
                 AddCodeLine ("ora r1");
@@ -1296,10 +1366,13 @@ void n816_getind (unsigned Flags, unsigned Offs)
 ** r0 and read by (r0),y, twice the cycles)
 */
 {
-    if (DataModelLarge) {
+    if (DataModelLarge && (Flags & CF_DATABANK) == 0) {
         FarGetind (Flags, Offs);
         return;
     }
+    /* C4(e): in the large data model with CF_DATABANK, the address is in the
+    ** data bank, so its low 16 bits in Y reach it through DBR as here
+    */
     AddCodeLine ("tay");
     switch (Flags & CF_TYPEMASK) {
         case CF_CHAR:
@@ -1327,7 +1400,7 @@ void n816_getind (unsigned Flags, unsigned Offs)
 
 static void FarPutind (unsigned Flags, unsigned Offs)
 /* n816_putind in the large data model: the address (4 bytes) pulled into r0,
-** the primary stored by [r0],y and kept
+** the primary stored by [r0],y ([r0] at offset 0) and kept
 */
 {
     AddCodeLine ("tay");
@@ -1336,19 +1409,22 @@ static void FarPutind (unsigned Flags, unsigned Offs)
     AddCodeLine ("pla");
     AddCodeLine ("sta r0+2");
     AddCodeLine ("tya");
-    AddCodeLine ("ldy #$%04X", Offs);
+    /* C4(e): [r0] at offset 0, no LDY */
+    if (Offs != 0) {
+        AddCodeLine ("ldy #$%04X", Offs);
+    }
     switch (Flags & CF_TYPEMASK) {
         case CF_CHAR:
             AddCodeLine ("sep #$20");
-            AddCodeLine ("sta [r0],y");
+            AddCodeLine (Offs? "sta [r0],y" : "sta [r0]");
             AddCodeLine ("rep #$20");
             KeepChar (Flags);
             break;
         case CF_INT:
-            AddCodeLine ("sta [r0],y");
+            AddCodeLine (Offs? "sta [r0],y" : "sta [r0]");
             break;
         case CF_LONG:
-            AddCodeLine ("sta [r0],y");
+            AddCodeLine (Offs? "sta [r0],y" : "sta [r0]");
             AddCodeLine ("pha");
             AddCodeLine ("txa");
             AddCodeLine ("ldy #$%04X", (Offs + 2) & 0xFFFF);
@@ -1369,10 +1445,14 @@ void n816_putind (unsigned Flags, unsigned Offs)
 ** the address. The primary is kept.
 */
 {
-    if (DataModelLarge) {
+    if (DataModelLarge && (Flags & CF_DATABANK) == 0) {
         FarPutind (Flags, Offs);
         return;
     }
+    /* C4(e): in the large data model with CF_DATABANK, the address pushed is
+    ** in the data bank, so its low word at 1,s reaches it through DBR as here
+    ** ((n,s),y takes its bank from DBR); its high word is dropped below
+    */
     switch (Flags & CF_TYPEMASK) {
         case CF_CHAR:
             AddCodeLine ("ldy #$%04X", Offs);
@@ -1400,6 +1480,10 @@ void n816_putind (unsigned Flags, unsigned Offs)
     }
     AddCodeLine ("ply");
     StackPtr += 2;
+    if (DataModelLarge) {
+        AddCodeLine ("ply");
+        StackPtr += 2;
+    }
 }
 
 
@@ -1466,11 +1550,22 @@ void n816_leasp (int Offs)
 
 
 
-void n816_addaddr_local (int Offs)
+void n816_addaddr_local (unsigned Flags, int Offs)
 /* Primary += the address of a local (in the large data model the primary is
 ** a long, and the address is S plus Offs as a long: AddrOffsHigh)
 */
 {
+    if (PtrLow (Flags)) {
+        /* C4(e): a 16-bit index into a local object, in bank 0 (9.3) */
+        AddCodeLine ("sta r0");
+        AddCodeLine ("tsc");
+        AddCodeLine ("clc");
+        AddCodeLine ("adc #%s", AddrOffs (Offs));
+        AddCodeLine ("clc");
+        AddCodeLine ("adc r0");
+        AddCodeLine ("ldx #$0000");
+        return;
+    }
     if (DataModelLarge) {
         AddCodeLine ("sta r0");
         AddCodeLine ("stx r0+2");
@@ -1507,6 +1602,19 @@ void n816_addaddr_static (unsigned Flags, uintptr_t Label, long Offs)
 */
 {
     const char* L = GetLabelName (Flags, Label, Offs);
+    if (DataModelLarge && (Flags & CF_DATABANK)) {
+        /* C4(e): an int offset, in 16 bits, into a static object (expr.c's
+        ** subscript of a static by name): its address's low word added, the
+        ** bank the object's, ^sym without the offset (an object never
+        ** crosses a bank: spec/abi-65816.md 9.3). X is set first, so that
+        ** clc, adc, tay stay together for TableIndex (codeopt816.c).
+        ** GetLabelName's buffer is static: each name is used before the next.
+        */
+        AddCodeLine ("ldx #^(%s)", GetLabelName (Flags, Label, 0));
+        AddCodeLine ("clc");
+        AddCodeLine ("adc #.loword(%s)", GetLabelName (Flags, Label, Offs));
+        return;
+    }
     if (DataModelLarge) {
         AddCodeLine ("clc");
         AddCodeLine ("adc #.loword(%s)", L);
@@ -1635,6 +1743,48 @@ static int LongStep (unsigned Flags, unsigned long Val, int Sub,
 
 
 
+static int PtrLowOpEq (unsigned Flags, unsigned long Val, int Sub,
+                       const char* Lo, const char* Hi, int HiByA)
+/* C4(e): a pointer variable, its words' operands Lo and Hi, += (or -=) Val,
+** or the 16-bit integer in A, on its low word (CF_PTRLOW), the bank left as
+** it is; the result in A and X unless CF_NOKEEP (X loaded from Hi: through A
+** if HiByA, for a stack slot, which LDX can't take). Returns 0, having done
+** nothing, for an operation that isn't one, or one that is tested.
+*/
+{
+    if (!PtrLow (Flags) || (Flags & CF_TEST) != 0) {
+        return 0;
+    }
+    if ((Flags & CF_CONST) == 0) {
+        AddCodeLine ("sta r0");
+    }
+    if ((Flags & CF_CONST) == 0 || (Val & 0xFFFF) != 0) {
+        AddCodeLine ("lda %s", Lo);
+        if (Flags & CF_CONST) {
+            PtrLowConst (Val, Sub);
+        } else {
+            AddCodeLine (Sub? "sec" : "clc");
+            AddCodeLine (Sub? "sbc r0" : "adc r0");
+        }
+        AddCodeLine ("sta %s", Lo);
+    } else if ((Flags & CF_NOKEEP) == 0) {
+        AddCodeLine ("lda %s", Lo);
+    }
+    if ((Flags & CF_NOKEEP) == 0) {
+        if (HiByA) {
+            AddCodeLine ("tay");
+            AddCodeLine ("lda %s", Hi);
+            AddCodeLine ("tax");
+            AddCodeLine ("tya");
+        } else {
+            AddCodeLine ("ldx %s", Hi);
+        }
+    }
+    return 1;
+}
+
+
+
 void n816_addeqlocal (unsigned Flags, int Offs, unsigned long Val, int Sub)
 /* A local += (or -=) the primary or Val; the result in the primary */
 {
@@ -1642,6 +1792,9 @@ void n816_addeqlocal (unsigned Flags, int Offs, unsigned long Val, int Sub)
         char Lo[128], Hi[128];
         snprintf (Lo, sizeof (Lo), "%s,s", SROffs (Offs, 0));
         snprintf (Hi, sizeof (Hi), "%s,s", SROffs (Offs, 2));
+        if (PtrLowOpEq (Flags, Val, Sub, Lo, Hi, 1)) {
+            return;
+        }
         if (LongStep (Flags, Val, Sub, Lo, Hi)) {
             return;
         }
@@ -1668,6 +1821,12 @@ void n816_addeqstatic (unsigned Flags, uintptr_t Label, long Offs,
     char Lo[300], Hi[304];
     snprintf (Lo, sizeof (Lo), "%s", AbsName (Flags, Label, Offs));
     snprintf (Hi, sizeof (Hi), "%s+2", Lo);
+    if (!IsFarAbs (Flags) && PtrLowOpEq (Flags, Val, Sub, Lo, Hi, 0)) {
+        /* (a numeric address, f:, takes the long form below: LDX has no
+        ** long mode, and expr.c gives it no CF_PTRLOW)
+        */
+        return;
+    }
     if (LongStep (Flags, Val, Sub, Lo, Hi)) {
         return;
     }
@@ -1692,12 +1851,31 @@ void n816_addeqind (unsigned Flags, unsigned Offs, unsigned long Val, int Sub)
 */
 {
     /* In the large data model the pointer is 24 bits, r1 to r1+2, and the
-    ** object reached by [r1],y
+    ** object reached by [r1],y; but by (r1),y through DBR with CF_DATABANK
+    ** (C4(e)), as the object is in the data bank
     */
-    const char* R = DataModelLarge? "[r1],y" : "(r1),y";
+    int Far = DataModelLarge && (Flags & CF_DATABANK) == 0;
+    const char* R = Far? "[r1],y" : "(r1),y";
     AddCodeLine ("sta r1");
-    if (DataModelLarge) {
+    if (Far) {
         AddCodeLine ("stx r1+2");
+    }
+    if (PtrLow (Flags) && (Flags & CF_TEST) == 0) {
+        /* C4(e): a pointer stepped on its low word (always by a constant
+        ** here: DoInc and DoDec)
+        */
+        AddCodeLine ("ldy #$%04X", Offs);
+        AddCodeLine ("lda %s", R);
+        PtrLowConst (Val, Sub);
+        AddCodeLine ("sta %s", R);
+        if ((Flags & CF_NOKEEP) == 0) {
+            AddCodeLine ("pha");
+            AddCodeLine ("ldy #$%04X", Offs + 2);
+            AddCodeLine ("lda %s", R);
+            AddCodeLine ("tax");
+            AddCodeLine ("pla");
+        }
+        return;
     }
     if (IsL (Flags)) {
         AddCodeLine ("ldy #$%04X", Offs + 2);

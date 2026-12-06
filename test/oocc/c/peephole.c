@@ -12,9 +12,32 @@
 **   would read bank 1);
 ** - dead transfers and loads, beside live ones (a call's argument is live: put(9), then A loaded again);
 ** - a load and a store straight back to the same place (a long's shift by 9 or 25);
-** - long and short branches across a large function body.
+** - long and short branches across a large function body;
+** - (C4(e)) a pointer's high word stored to a pseudo-register through X, "tax ... sta r0; stx r0+2" (the large
+**   model's FarGetind), by inline assembly: made "sta r0+2 ... sta r0" where X is dead after, the word stored the
+**   one A held at the TAX; kept where X is read after (TXA). Its N/Z guard isn't seen failing here: TAX sets N/Z
+**   from the A that the insn before it set them from.
 ** expect: 42 */
 static int calls;
+static unsigned farhi, farx;
+static void farptr(void)
+{
+    asm ("lda #$1234");
+    asm ("tax");
+    asm ("lda #$5678");
+    asm ("sta r0");
+    asm ("stx r0+2");
+    asm ("ldx #$0000");
+    asm ("lda r0+2");
+    asm ("sta %v", farhi);
+    asm ("lda #$4321");
+    asm ("tax");
+    asm ("lda #$8765");
+    asm ("sta r0");
+    asm ("stx r0+2");
+    asm ("txa");
+    asm ("sta %v", farx);
+}
 static int g(int v) { ++calls; return v; }
 static void set(int *p, int v) { *p = v; }
 static int last;
@@ -211,6 +234,10 @@ int main(void)
     /* a long shifted by 9 and by 25: a byte move into r1, loaded and stored straight back, then the bit loop */
     if ((l3 << 9) != 0x2000200L || (l3 >> 9) != 0x80L || (-l3 >> 9) != -0x81L) return 49;
     if (((unsigned long) l3 << 25) != 0x2000000UL || (l3 >> 25) != 0 || (-l3 >> 25) != -1L) return 50;
+
+    /* a pointer's high word through X, to r0+2 */
+    farptr();
+    if (farhi != 0x1234 || farx != 0x4321) return 52;
 
     /* long and short branches */
     calls = 0;

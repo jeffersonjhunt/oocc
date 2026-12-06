@@ -24,12 +24,18 @@
 **
 ** C4(b), the large data model (spec/abi-65816.md section 9): a data pointer is
 ** A and X, dereferenced through [r0],y or [r1],y. The steps follow registers
-** and flags, not what a pointer means, and hold there as they are, but for
-** TableIndex, kept off in the large model: its pattern is an address of 16
-** bits in Y read by a:$n,y through DBR (the small model's n816_getind), which
-** the large model's templates never make (there an address is 24 bits and a
-** load through it is [r0],y), and whose bank, out of a template (inline
-** assembly), it can't know.
+** and flags, not what a pointer means, and hold there as they are.
+**
+** C4(e): TableIndex runs in the large model too (C4(b) kept it off there).
+** Its pattern, an address of 16 bits in Y read by a:$n,y, is made there only
+** for a static object's element (n816_addaddr_static's data bank form, then
+** n816_getind with CF_DATABANK): "adc #.loword(sym)", and sym is in the data
+** bank, which is DBR (9.3). The step changes no bank: before and after, the
+** load is through DBR. What it changes is where 16 bits wrap (ADC at $FFFF,
+** an index into the next bank), the same as in the small model, and the same
+** bound (OffsetBounded) settles it: an offset not negative, and an element
+** within its object, which never crosses a bank. Inline assembly with the
+** pattern is read through DBR either way, as in the small model.
 */
 
 
@@ -655,6 +661,122 @@ static unsigned OptTableIndex (CodeSeg* S)
 
 
 
+static int RunKeepsX (const CodeEntry* E)
+/* True if E may come between OptFarPointer's TAX and its STA: an insn on A,
+** C and N/Z only (no stack push or pull, no X, no branch, no label), not
+** touching a pseudo-register
+*/
+{
+    static const char* const Ok[] = {
+        "lda", "adc", "sbc", "and", "ora", "eor", "cmp", "clc", "sec",
+        "asl", "lsr", "rol", "ror", "inc", "dec"
+    };
+    unsigned K;
+    RegEffect R;
+    for (K = 0; K < sizeof (Ok) / sizeof (Ok[0]); ++K) {
+        if (Is (E, Ok[K])) {
+            break;
+        }
+    }
+    if (K == sizeof (Ok) / sizeof (Ok[0]) || CE_HasLabel (E)) {
+        return 0;
+    }
+    switch (E->AM) {
+        case AM65_IMM:
+        case AM65_SR:
+        case AM65_ACC:
+        case AM65_IMP:
+            break;
+        case AM65_ZP:
+        case AM65_ABS:
+            if (IsReg (E->Arg)) {
+                return 0;
+            }
+            break;
+        default:
+            return 0;
+    }
+    R = Effect (E);
+    return !R.Stop && ((R.Reads | R.Writes) & R_X) == 0;
+}
+
+
+
+static unsigned OptFarPointer (CodeSeg* S)
+/* C4(e), the large data model: a pointer's high word stored to a
+** pseudo-register's bank through X (n816_getlocal's or n816_getstatic's long
+** load, then FarGetind's or n816_addeqind's STA, STX):
+**
+**              tax                     sta     r0+2
+**              (insns on A)            (the same)
+**              sta     r0              sta     r0
+**              stx     r0+2
+**
+** Only if X is dead after (it held the high word; it is now what it was
+** before), and the insns between touch neither X nor the pseudo-register nor
+** the stack, and have no labels. N/Z: TAX set them, STA doesn't, so one of
+** the insns between must set them too, or they must be dead after.
+*/
+{
+    unsigned Changes = 0;
+    unsigned I = 0;
+
+    while (I + 2 < CS_GetEntryCount (S)) {
+        CodeEntry* T = CS_GetEntry (S, I);
+        unsigned   J = I + 1;
+        int        NZ = 0;
+        CodeEntry* Lo;
+        CodeEntry* Hi;
+        char       Buf[64];
+
+        if (!Is (T, "tax")) {
+            ++I;
+            continue;
+        }
+        /* The insns on A, up to an STA to a pseudo-register */
+        while (J < CS_GetEntryCount (S)) {
+            CodeEntry* E = CS_GetEntry (S, J);
+            if (Is (E, "sta") && (E->AM == AM65_ZP || E->AM == AM65_ABS) &&
+                IsReg (E->Arg) && E->Arg[2] == '\0') {
+                break;
+            }
+            if (!RunKeepsX (E)) {
+                J = CS_GetEntryCount (S);
+                break;
+            }
+            if (Effect (E).Writes & R_NZ) {
+                NZ = 1;
+            }
+            ++J;
+        }
+        if (J + 1 >= CS_GetEntryCount (S)) {
+            ++I;
+            continue;
+        }
+        Lo = CS_GetEntry (S, J);
+        Hi = CS_GetEntry (S, J + 1);
+        snprintf (Buf, sizeof (Buf), "%s+2", Lo->Arg);
+        if (!Is (Hi, "stx") || Hi->AM != Lo->AM || strcmp (Hi->Arg, Buf) != 0 ||
+            CE_HasLabel (Lo) || CE_HasLabel (Hi) ||
+            !RegsDead (S, J + 2, NZ? R_X : (R_X | R_NZ))) {
+            ++I;
+            continue;
+        }
+        {
+            CodeEntry* N = NewCodeEntry (OP65_STA, Lo->AM, Buf, 0, T->LI);
+            CS_InsertEntry (S, N, I + 1);
+            CS_MoveLabels (S, T, N);
+            CS_DelEntry (S, I);                 /* the TAX */
+            CS_DelEntry (S, J + 1);             /* the STX (J+1, the TAX gone, N in) */
+        }
+        ++Changes;
+        ++I;
+    }
+    return Changes;
+}
+
+
+
 static unsigned OptCmpZero (CodeSeg* S)
 /* A "cmp #$0000" whose N and Z the insn before it has set already, from A,
 ** and which only a branch on Z or N reads: it goes. Its C (always 1) must be
@@ -859,10 +981,9 @@ void RunOpt816 (CodeSeg* S)
         if (StepOn ("DeadCode"))        Changes += OptDeadCode (S);
         if (StepOn ("StoreLoad"))       Changes += OptStoreLoad (S);
         if (StepOn ("LoadStore"))       Changes += OptLoadStore (S);
-        if (StepOn ("TableIndex") && !DataModelLarge) {
-            Changes += OptTableIndex (S);
-        }
+        if (StepOn ("TableIndex"))      Changes += OptTableIndex (S);
         if (StepOn ("CmpZero"))         Changes += OptCmpZero (S);
+        if (StepOn ("FarPointer"))      Changes += OptFarPointer (S);
         if (StepOn ("UnusedWrites"))    Changes += OptUnusedWrites (S);
         if (++Pass > 50) {
             Internal ("The native optimizer doesn't settle");

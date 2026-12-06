@@ -95,7 +95,7 @@ unsigned CG_AddrModeFlags (const ExprDesc* Expr)
         case E_LOC_REGISTER:    return CF_REGVAR;
         case E_LOC_STACK:       return CF_STACK;
         case E_LOC_PRIMARY:     return CF_PRIMARY;
-        case E_LOC_EXPR:        return CF_EXPR;
+        case E_LOC_EXPR:        return ED_IsDataBankExpr (Expr)? (CF_EXPR | CF_DATABANK) : CF_EXPR;
         case E_LOC_LITERAL:     return CF_LITERAL;
         case E_LOC_CODE:        return CF_CODE;
         default:
@@ -495,6 +495,18 @@ static void DeferDec (const ExprDesc* Expr)
 
 
 
+static unsigned PtrLowFlags (const ExprDesc* Expr)
+/* oocc C4(e): CF_PTRLOW natively in the large data model if Expr is a data
+** pointer stepped or added to on its low word (spec/abi-65816.md 9.5): not
+** one at a numeric address (its long form, f:, has no LDX), whose templates
+** take only a long
+*/
+{
+    return (DataModelLarge && IsTypePtr (Expr->Type) && !ED_IsLocAbs (Expr))? CF_PTRLOW : 0;
+}
+
+
+
 static void DoInc (ExprDesc* Expr, unsigned KeepResult)
 /* Do increment */
 {
@@ -516,6 +528,7 @@ static void DoInc (ExprDesc* Expr, unsigned KeepResult)
         /* No need to get the result */
         Flags |= CF_NOKEEP;
     }
+    Flags |= PtrLowFlags (Expr);
 
     if (KeepResult == OA_NEED_OLD) {
 
@@ -603,6 +616,7 @@ static void DoDec (ExprDesc* Expr, unsigned KeepResult)
         /* No need to get the result */
         Flags |= CF_NOKEEP;
     }
+    Flags |= PtrLowFlags (Expr);
 
     if (KeepResult == OA_NEED_OLD) {
 
@@ -3121,6 +3135,27 @@ static void hie9 (ExprDesc *Expr)
 
 
 
+static int IsDataBankAddr (const ExprDesc* Expr)
+/* oocc C4(e): true natively in the large data model if Expr is the address of
+** a static object by name (a global, a static or a literal, with a constant
+** offset), so in the data bank (spec/abi-65816.md 9.3)
+*/
+{
+    if (!DataModelLarge || !ED_IsAddrExpr (Expr)) {
+        return 0;
+    }
+    switch (ED_GetLoc (Expr)) {
+        case E_LOC_GLOBAL:
+        case E_LOC_STATIC:
+        case E_LOC_LITERAL:
+            return 1;
+        default:
+            return 0;
+    }
+}
+
+
+
 static void ScaleIndex (unsigned Flags, const Type* IdxType, long Scale)
 /* Scale the index of a pointer's arithmetic, in the primary, by Scale, as
 ** g_scale (Flags, Scale) does. oocc: in the large data model the pointer is a
@@ -3323,7 +3358,23 @@ static void parseadd (ExprDesc* Expr, int DoArrayRef)
             if (IsClassPtr (lhst) && IsClassInt (rhst)) {
                 /* Left is pointer, right is int, must scale rhs */
                 rscale = CheckedPSizeOf (lhst);
-                ScaleIndex (CF_INT, rhst, rscale);
+                if (IsDataBankAddr (Expr)) {
+                    /* oocc C4(e): a static object's address, in the data
+                    ** bank: the index scaled in 16 bits, its low word all
+                    ** that's added (an object is under 64 KB and never
+                    ** crosses a bank: spec/abi-65816.md 9.3, 9.5)
+                    */
+                    g_scale (CF_INT, rscale);
+                    flags |= CF_DATABANK;
+                } else if (DataModelLarge && ED_IsLocStack (Expr) && ED_IsAddrExpr (Expr)) {
+                    /* oocc C4(e): a local object's address, in bank 0: the
+                    ** same, by n816_addaddr_local's CF_PTRLOW form
+                    */
+                    g_scale (CF_INT, rscale);
+                    flags |= CF_PTRLOW;
+                } else {
+                    ScaleIndex (CF_INT, rhst, rscale);
+                }
                 /* Operate on pointers, result type is a pointer */
                 flags |= CF_PTR;
             } else if (IsClassInt (lhst) && IsClassPtr (rhst)) {
@@ -3424,8 +3475,10 @@ static void parseadd (ExprDesc* Expr, int DoArrayRef)
             if (IsClassPtr (lhst) && IsClassInt (rhst)) {
                 /* Left is pointer, right is int, must scale rhs */
                 Expr2.IVal *= CheckedPSizeOf (lhst);
-                /* Operate on pointers, result type is a pointer */
-                flags = CF_PTR;
+                /* Operate on pointers, result type is a pointer (oocc C4(e):
+                ** in the large data model on its low word)
+                */
+                flags = CF_PTR | (DataModelLarge? CF_PTRLOW : 0);
             } else if (IsClassInt (lhst) && IsClassPtr (rhst)) {
                 /* Left is int, right is pointer, must scale lhs (ptr only) */
                 ScaleIndex (CF_INT | CF_CONST, lhst, CheckedPSizeOf (rhst));
@@ -3447,23 +3500,26 @@ static void parseadd (ExprDesc* Expr, int DoArrayRef)
 
             /* Lhs and rhs are not so "numeric constant". Check for pointer arithmetic. */
             if (IsClassPtr (lhst) && IsClassInt (rhst)) {
-                /* Left is pointer, right is int, must scale rhs */
+                /* Left is pointer, right is int, must scale rhs (oocc C4(e):
+                ** in the large data model in 16 bits, and added to the
+                ** pointer's low word: CF_PTRLOW)
+                */
                 rscale = CheckedPSizeOf (lhst);
                 if (ED_IsAbs (&Expr2)) {
                     Expr2.IVal *= rscale;
                     /* Load rhs into the primary */
                     LoadExpr (CF_NONE, &Expr2);
-                    if (DataModelLarge) {
-                        /* oocc: made a long */
-                        ScaleIndex (CF_INT, rhst, 1);
-                    }
                 } else {
                     /* Load rhs into the primary */
                     LoadExpr (CF_NONE, &Expr2);
-                    ScaleIndex (CF_INT, rhst, rscale);
+                    if (DataModelLarge) {
+                        g_scale (CF_INT, rscale);
+                    } else {
+                        ScaleIndex (CF_INT, rhst, rscale);
+                    }
                 }
                 /* Operate on pointers, result type is a pointer */
-                flags = CF_PTR;
+                flags = CF_PTR | (DataModelLarge? CF_PTRLOW : 0);
             } else if (IsClassInt (lhst) && IsClassPtr (rhst)) {
                 /* Left is int, right is pointer, must scale lhs */
                 lscale = CheckedPSizeOf (rhst);
@@ -3538,6 +3594,13 @@ static void parseadd (ExprDesc* Expr, int DoArrayRef)
         */
         ED_IndExpr (Expr);
         Expr->Type = Indirect (Expr->Type);
+
+        /* oocc C4(e): a static object's element, its address made by
+        ** n816_addaddr_static's data bank form above, is in the data bank
+        */
+        if (flags & CF_DATABANK) {
+            Expr->Flags |= E_DATA_BANK;
+        }
 
         /* An array element is actually a variable. So the rules for variables with
         ** respect to the reference type apply: If it's an array, it is virtually
@@ -3822,6 +3885,9 @@ static void parsesub (ExprDesc* Expr)
                 if (IsClassInt (lhst)) {
                     /* Adjust the types */
                     flags = typeadjust (Expr, &Expr2, 1);
+                } else if (DataModelLarge) {
+                    /* oocc C4(e): from the pointer's low word */
+                    flags |= CF_PTRLOW;
                 }
                 /* Do the subtraction */
                 g_dec (flags | CF_CONST, Expr2.IVal * rscale);
@@ -3855,8 +3921,16 @@ static void parsesub (ExprDesc* Expr)
 
         /* Check for pointer arithmetic */
         if (IsClassPtr (lhst) && IsClassInt (rhst)) {
-            /* Left is pointer, right is int, must scale rhs */
-            ScaleIndex (CF_INT, rhst, rscale);
+            /* Left is pointer, right is int, must scale rhs (oocc C4(e): in
+            ** the large data model in 16 bits, and taken from the pointer's
+            ** low word: CF_PTRLOW)
+            */
+            if (DataModelLarge) {
+                g_scale (CF_INT, rscale);
+                flags |= CF_PTRLOW;
+            } else {
+                ScaleIndex (CF_INT, rhst, rscale);
+            }
         } else if (IsClassInt (lhst) && IsClassInt (rhst)) {
             /* Adjust operand types */
             flags = typeadjust (Expr, &Expr2, 0);
