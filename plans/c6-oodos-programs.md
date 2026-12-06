@@ -159,3 +159,28 @@ All four answered: C6(a) can start once C4(e) is merged.
   - Their first run (a56ed1b4f) failed remotely. x86-64 gcc evaluated `first.c`'s printf arguments right to left,
     so the host build reported errno before the call it reports on. The calls now come first. The library was not
     at fault.
+- **Review, round 1 (the owner: "as recommended", 2026-12-06):**
+  - **F1, fixed (1e8522e32):** the loader may put the data segment on any page of its bank, its last too. A data
+    segment of whole pages could then end on the bank's last byte with its last object (spec 9.3; one past it wraps,
+    9.5). ld65 now gives a rw memory area whose size in memory is whole pages one byte of BSS more. The
+    reviewer's repro, a page-multiple data area from a `static char` array, comes out a byte bigger (7,424 to
+    7,425 with this library). Code areas aren't padded, since `oodos.cfg` keeps RODATA in the rw data area; there
+    is no separate rodata segment. `ld65.sh` checks 256 bytes become 257 and 300 stay 300. Without the pad it
+    failed: "256 in memory, not 257". `cmp816.py` allows ld65's data segment that one byte over mk816.py's.
+  - **F2, fixed (a098d0be8):**
+    - `FIRST keys`: Backspace, including at a line's start.
+    - `FIRST tmpfile`: written, rewound, read, there while open, gone once closed.
+    - `FIRST ret`: an atexit function that must print after main's return.
+    - All are compared with the host.
+  - **F3, documented:** `o816.c`'s comment and `doc/oodos.md`. A field is classified by moving each segment a page,
+    a bank and to its last page, so a non-linear use such as `^sym >> 1` can look constant and be written
+    unrelocated. mk816.py has the same limit, and no compiler output does this.
+- **^Z (the owner, 2026-12-06):** "Ctrl-D at the start of a line as end-of-file on the console stays as it is. Also
+  treat $1A (^Z) from CON_IN as end-of-file, anywhere in the input": at a line's start or mid-line. A pending
+  partial line is returned first, as with Ctrl-D's usual Unix rule, and the next read gives EOF. Why: from OODOS 2.3
+  (scheduler stage P8, oodos `hw/future/sched.md` question 20), a program whose input is redirected from a file gets
+  $1A on every CON_IN past the file's end, and CON_STATUS says 1 then.
+  - Done in f0b0ba9e7. `FIRST keys` types ^Z at a line's start and mid-line, then Ctrl-D, with clearerr between.
+    The host reads the same rounds from a file through stdio, its end mid-line in the second.
+  - Seen to fail with ^Z ignored, and with ^Z honoured only at a line's start: the keys run never ended.
+  - Documented in `doc/oodos.md`.
