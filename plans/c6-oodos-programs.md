@@ -127,10 +127,31 @@ All four answered: C6(a) can start once C4(e) is merged.
   `cfg/oodos.cfg`). Ctrl-D at a line's start is the console's end of file: oocc's choice.
 - **Pins:** ooe-6502 to cc9634a (kit oo2/0.11): the S1 trial unchanged in both models. oofs to 2e75c89 (format
   1, which OODOS 2.x needs): S1 still passes, liboofs a little larger (the commit gives the figures).
-- **Part 6, the first program:** the card fetched and checked (`ci/fetch-card.sh`); the harness, `RUNNER.816` and
-  `FIRST.816` (`test/oodos/`) run under OODOS 2.2 in about 15 s, and the output matches the host's gcc build but
-  for one line. **Stopped there:** PDCLib's `_PDCLIB_prepread` refuses to read a stream with `_PDCLIB_FAPPEND`, so
-  an `"a+"` stream can't be read (EBADF), in every native library, under run816 too; reported to the owner with a
-  proposed fix. Not yet in `ci/check.sh`.
-- **To do:** the fix (on the owner's word), `test/oodos/run.sh` and `ld65.sh` in the gate, the guards seen to fail,
-  `doc/oodos.md`, the identity checks against main, the gates.
+- **Part 6, the first program:** `test/oodos/run.sh`, in the gate. The card fetched and checked
+  (`ci/fetch-card.sh`, `test/oodos/card.pin`). The harness (`harness.cpp`) boots it on kit oo2/0.11 with an OOFS
+  volume (the oofs pin's `mkfs.oofs` and `oofs`) as `TESTS.IMG`. `RUNNER.816` (C6(b)'s too) runs `FIRST.816`'s
+  seven runs by `PROC_RUN`: argv, files, heap, time, echo, exit 7, return 42. COM1 is the host gcc build's, line for
+  line. The deepest stack: 131 to 292 bytes of 4,096. About 20 s.
+- **A library bug it found, fixed (the owner: "fix it"):** PDCLib's `_PDCLIB_prepread` refused any stream with
+  `_PDCLIB_FAPPEND`, so `"a+"` couldn't be read (EBADF) in any native library. The flag is out of the mask.
+  `test/oocc/c/fileio.c` checks it in both models (exit 28 before, 42 after) and that `"a"` still refuses a read.
+  Recorded in `pdclib/README-oocc.md`.
+- **The cross-check:** `test/oodos/ld65.sh`, in the gate. `kinds.s` (every relocation form), `FIRST.816` and
+  `RUNNER.816`, by ld65 and by the pinned mk816.py, agree field by field (`cmp816.py`). The stack's bounds, two
+  addresses the format can't relocate, and a small-model object are refused.
+- **Guards seen to fail**, each against its mistake, then put back:
+  - a high relocation written as a bank: `ld65.sh` 3 failed, and `run.sh`'s runner never ran;
+  - `--stack-size 255` accepted: `ld65.sh`;
+  - argv's quotes kept: `run.sh`, `["two words"]`;
+  - `"a"` opened with `FSO_TRUNC` for `FSO_APPEND`: `run.sh`, the file cut;
+  - `E_EXISTS` as `EIO`: `run.sh`;
+  - a block of its own without its extra byte: `run.sh`, `malloc 65530: had`.
+- **Part 7:** `doc/oodos.md`.
+- **Identity against main (9a9d4aaea):** both built at one path with the same file times and `BUILD_ID`, then
+  compared object by object.
+  - All 24,706 library objects match, setting aside each object's own assembly and file times, time.h's recorded
+    size (its `__OODOS__` line), and atmos's `tapehdr` (`.time` in its bytes).
+  - The exception is the two `_PDCLIB_prepread` objects: one byte, `and #$0E30` to `#$0E10`.
+  - The compilers' output is identical on 172 native compiles (`test/oocc/c`, both models, with and without `-O`)
+    and 318 6502 compiles (`test/val`, sim6502, `-Osir`).
+  - The suites' counts are as they were: the a+ check went into `fileio.c`.
