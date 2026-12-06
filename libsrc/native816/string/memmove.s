@@ -29,6 +29,7 @@ r0      = $00                   ; scratch, through D
 r2      = $08
 
 _memmove:
+        tay                     ; Y = s1, the destination
         sta     r0              ; s1, the result
         stx     r0+2
         lda     8,s
@@ -42,18 +43,15 @@ _memmove:
         bcs     down            ; s1 above s2: from the ends down
 up:     phb
         lda     7,s             ; s2's bank
-        STUB    $54             ; MVN s1's bank, s2's
-        ENTER   back
+        STUB    $54, back       ; MVN s1's bank, s2's
         lda     15,s
         tax                     ; X = s2
-        ldy     r0              ; Y = s1
         lda     19,s
         dec     a
         rtl                     ; to the stub: A+1 bytes from X up to Y up
 down:   phb
         lda     7,s             ; s2's bank, the same as s1's
-        STUB    $44             ; MVP
-        ENTER   back
+        STUB    $44, back       ; MVP
         lda     19,s
         dec     a
         sta     r2              ; n - 1
@@ -66,9 +64,7 @@ down:   phb
         tax                     ; X = s2's last byte
         lda     r2
         rtl                     ; to the stub: A+1 bytes from X down to Y down
-back:   pla                     ; the stub off
-        pla
-        plb
+back:   LEAVE                   ; the stub off, DBR back
 done:   lda     r0
         ldx     r0+2
         rtl

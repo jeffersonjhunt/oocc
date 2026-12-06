@@ -26,23 +26,20 @@
 r0      = $00                   ; scratch, through D
 
 _memcpy:
+        tay                     ; Y = s1, the destination
         sta     r0              ; s1, returned
         stx     r0+2
         lda     8,s
         beq     done            ; no bytes (MVN's count of 0 means one)
         phb
         lda     7,s             ; s2's bank
-        STUB    $54             ; MVN s1's bank, s2's
-        ENTER   back
+        STUB    $54, back       ; MVN s1's bank, s2's
         lda     15,s
         tax                     ; X = s2, the source
-        ldy     r0              ; Y = s1, the destination
         lda     19,s
         dec     a               ; n - 1
         rtl                     ; to the stub: A+1 bytes from X up to Y up
-back:   pla                     ; the stub off
-        pla
-        plb
+back:   LEAVE                   ; the stub off, DBR back
 done:   lda     r0
         ldx     r0+2
         rtl

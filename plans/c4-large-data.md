@@ -496,8 +496,8 @@ said; the `mem*` measurement recorded here, with (c) kept or brought back to the
   (an interrupt pushes below S), so it is entered by RTL to a computed address and taken off afterwards.
   **(c) is not within a few percent of (a) at 16 bytes** (9.3% tightened, 12.1% as built); it is within 3% from
   about 110 bytes, and within 5% from about 55. As the owner's answer 4 and the plan's point 5 require, **this
-  goes back to the owner before (c) is kept; the work stopped here** (the large library's `mem*` are (c) as built
-  meanwhile; every copy above was checked correct for each variant). Options:
+  went back to the owner before (c) was kept, and the work stopped there** (every copy above was checked correct
+  for each variant). Options:
   - (i) keep (c), tightened: 27 cycles a call for being safe in an interrupt handler (the reason for answer
     4 (c): OODOS's drivers may be C, copying in interrupt context);
   - (ii) (a): the fastest from 16 bytes, unsafe if an interrupt handler copies while another copy is under way;
@@ -507,6 +507,11 @@ said; the `mem*` measurement recorded here, with (c) kept or brought back to the
   **Recommended: (i).** The 27 cycles are a fixed cost a call that MVN's 7 a byte outweighs from about 100
   bytes; the compiler's own struct copies are in-line, not calls to `memcpy`, so the calls left are mostly the
   library's buffers and the program's own copies.
+
+  **The owner's answer (2026-12-06):** "i". Kept: (c) tightened, `farmove_c.s`'s form with JML back, 27 cycles a
+  call for interrupt safety. The library's `memcpy`, `memmove` and `memset` are now that form (`string/farmove.inc`:
+  `STUB op, back` and `LEAVE`), Y set from A on entry; `farmove.sh`'s "lib" column now equals its "c" to the cycle
+  (16 bytes 344.2 a call with the loop, 256 bytes 2,023.9, 4,096 bytes 28,903.8).
 - **Not done yet:** the rest of points 3 and 7 (the suites in the large model will find what else assumes 2-byte
   pointers), point 4 (the heap's 24-bit blocks), point 6 beyond the mailbox (the OO-2's `sys.c` compiles large
   unchanged; not yet run), the suites in both models and the large differential run, the OO-2's `lib.sh` in the

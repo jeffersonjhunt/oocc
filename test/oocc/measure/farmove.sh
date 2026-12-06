@@ -1,11 +1,11 @@
 #!/bin/sh
 # oocc C4(c): the far memcpy measurement (plans/c4-large-data.md, C4(c) point 5). farmove.c is built in the large
 # data model with -O and linked with lib/native816-large.lib and, but for "lib", one of the memcpys here in place of
-# the library's: lib, the library's (answer 4 (c), string/farmove.inc); a, a stub in the data bank (4 (a)); b, a word
-# loop (4 (b)); c, 4 (c) tightened; n, one that copies nothing. Each is run with 100 and with 2,100 calls, and the
-# difference over 2,000 is the cycles a call: the loop, the arguments, the JSL, the copy and the return. (run816's
-# totals are rounded to its 2,000-cycle slices by the program's host requests at its exit, so a smaller difference
-# isn't exact.) The loop alone is printed first, to be taken off.
+# the library's: lib, the library's (answer 4 (c), string/farmove.inc: the same as c since the owner's "i"); a, a
+# stub in the data bank (4 (a)); b, a word loop (4 (b)); c, 4 (c) tightened; n, one that copies nothing. Each is run
+# with 100 and with 2,100 calls, and the difference over 2,000 is the cycles a call: the loop, the arguments, the
+# JSL, the copy and the return. (run816's totals are rounded to its 2,000-cycle slices by the program's host
+# requests at its exit, so a smaller difference isn't exact.) The loop alone is printed first, to be taken off.
 #
 # Usage: test/oocc/measure/farmove.sh RUN816 BINDIR
 set -e

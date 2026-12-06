@@ -41,8 +41,7 @@ _memset:
         beq     done
         phb
         lda     r0+2            ; s's bank, both ways
-        STUB    $54
-        ENTER   back
+        STUB    $54, back
         ldx     r0
         txy
         iny                     ; to s + 1 from s, a byte behind
@@ -50,9 +49,7 @@ _memset:
         dec     a
         dec     a               ; MVN's count: n - 1 bytes, one less
         rtl                     ; to the stub
-back:   pla                     ; the stub off
-        pla
-        plb
+back:   LEAVE                   ; the stub off, DBR back
 done:   lda     r0
         ldx     r0+2
         rtl
