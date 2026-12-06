@@ -589,3 +589,42 @@ said; the `mem*` measurement recorded here, with (c) kept or brought back to the
   own headers. Against main (316c3cfdb), the small library's 175 C objects' assembly is byte-identical, its
   assembly sources emit the same bytes and symbols, both small libraries' members are in the same order, and
   40 run816 test programs link to byte-identical images with main's library and the branch's.
+
+## C4(d): across banks and the trial (the owner's go, 2026-12-06: "go C4(d)")
+
+On branch `feat/c4d-trial`, off main a65605408 (C4(a)-(c) merged). The last unit of C4, carrying out answer 6:
+BRIEF's condition, the native suites in both models (done in C4(c)), and **oodos's S1 trial built in the large
+model**, byte-identical to the host's, its figures beside vbcc `-O0`'s and the small model's.
+
+**BRIEF's condition, "tests for data across banks".** C4(b) and C4(c) wrote them: `test/oocc/large/` (`farptr.c`,
+`farcopy.c`, `bigframe.c`, `volread.c`: globals in the data bank, locals in bank 0, buffers in a third bank) and
+`test/oocc/c/` in both models (`farmem.c`, `heapbank.c`, `qsortbig.c`), and the OO-2's `nested.c`. C4(d) lists them
+here against the condition and adds what a check finds missing; no duplicate tests.
+
+**The S1 trial, large.**
+
+- `test/oo2/s1.sh` gains the model (e.g. `OOCC_MODEL=large`): liboofs and the trial's shared sources built with
+  `--data-model large`, linked with `lib/oo2-large.lib` by a large form of the trial's link layout (the code packed
+  across banks by size as now; the data bank the large config's; the RAM device where it is).
+- The trial's own glue (`test/oo2/s1/s1.s`, `main816.c`) written for the large model where it takes or returns a data
+  pointer. In the large model a C pointer reaches the RAM device directly, so `oo2_farcopy` can become the library's
+  `memcpy` there. The small model's glue and build are unchanged.
+- It passes only as the small trial does: the harness's checks (back to the monitor, COM1's lines the host's, the
+  RAM device the host's, byte for byte).
+- **Figures**, both models and vbcc `-O0` (oodos's, as in plans/c3-optimiser.md): liboofs's code, mkfs, a 4 KB
+  create (median), a lookup (median), the whole run, the stack. These are records, not gates: the large model is
+  expected slower than the small one, and the figures say by how much and where (a profile of the large run, as
+  C3's was, if it is far behind vbcc's).
+- The gate runs the trial in both models.
+
+**Done (answer 6):** the condition's tests listed; the S1 trial passing in the large model in both gates; the
+figures recorded here and in the report to the owner; a fresh adversarial review. Then C4 is closed.
+
+## Next: a file's code across banks (the owner, 2026-12-06: "after C4(d)")
+
+A unit of its own after C4(d), to be planned then: the compiler starts a new code segment (`CODE2`, `CODE3` ...)
+between functions when one file's code nears a bank, and the default link configs give each a bank, so that no
+single source file is limited to 64 KB of code (a function still is: the 65816's program counter doesn't cross a
+bank). Today only generated stress tests (`compare-rev`) and PDCLib's printf test drivers reach it; real programs
+place their files across banks by `--code-name`, as the S1 trial does. It lifts C1(e)'s question 9 and C4(c)'s
+size skips.
