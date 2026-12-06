@@ -326,3 +326,16 @@ the 6502's output as said; a fresh adversarial review.
   - an integer made a pointer sign-extended (`FarPtrFromInt` without `CF_UNSIGNED`): farptr.c 30;
   - an index scaled in 16 bits before it is made a long (`ScaleIndex`'s order swapped): farptr.c 32.
   Each also fails some of the 30 shared tests, but for the last two, which only farptr.c catches.
+- **7. The peephole pass in the large model** (point 8; codeopt816.c's top comment): the steps follow registers
+  and flags, not what a pointer means. Checked against the large model's templates:
+  - kept on, as they are: BoolBranch and BranchOverJump (a compare's 0 or 1 and its branch; a long compare's
+    result is an int in A like any other), the jump steps and DeadCode (cc65's, width-free), StoreLoad and
+    LoadStore (adjacent stores and loads of one stack slot or pseudo-register: the new templates' `sta r0`,
+    `stx r0+2` and `[r0],y` don't match them), CmpZero (`lda [r0],y` sets N and Z from A as any load does;
+    `Effect` knows `[dp],y` reads Y) and UnusedWrites (a call or `rtl` reads X, so a pointer result in X is
+    live; a pointer's `ldx` or `stx r0+2` goes only when X is dead);
+  - **kept off: TableIndex**. Its pattern is a table's 16-bit address in Y read by `a:$n,y` through DBR, the
+    small model's `n816_getind`; the large model's templates never make it (an address is 24 bits there and a
+    load through it is `[r0],y`), and out of a template (inline assembly) the address's bank isn't known. Off,
+    the large model's `-O` code for test/oocc/c, test/oocc/large and test/val is the same as with it on.
+  The library-free suite passes with `-O`, and each mutant above fails it with `-O` as without.

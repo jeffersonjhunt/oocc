@@ -21,6 +21,15 @@
 ** reads it (CLC or SEC before ADC or SBC; a compare or a shift before a
 ** branch or a rotate), so C is dead at a template's start; and a call or a
 ** return reads A and X and leaves Y and the flags undefined.
+**
+** C4(b), the large data model (spec/abi-65816.md section 9): a data pointer is
+** A and X, dereferenced through [r0],y or [r1],y. The steps follow registers
+** and flags, not what a pointer means, and hold there as they are, but for
+** TableIndex, kept off in the large model: its pattern is an address of 16
+** bits in Y read by a:$n,y through DBR (the small model's n816_getind), which
+** the large model's templates never make (there an address is 24 bits and a
+** load through it is [r0],y), and whose bank, out of a template (inline
+** assembly), it can't know.
 */
 
 
@@ -847,7 +856,9 @@ void RunOpt816 (CodeSeg* S)
         if (StepOn ("DeadCode"))        Changes += OptDeadCode (S);
         if (StepOn ("StoreLoad"))       Changes += OptStoreLoad (S);
         if (StepOn ("LoadStore"))       Changes += OptLoadStore (S);
-        if (StepOn ("TableIndex"))      Changes += OptTableIndex (S);
+        if (StepOn ("TableIndex") && !DataModelLarge) {
+            Changes += OptTableIndex (S);
+        }
         if (StepOn ("CmpZero"))         Changes += OptCmpZero (S);
         if (StepOn ("UnusedWrites"))    Changes += OptUnusedWrites (S);
         if (++Pass > 50) {
