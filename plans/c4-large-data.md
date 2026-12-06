@@ -360,6 +360,28 @@ the 6502's output as said; a fresh adversarial review.
   the small model's assembly for test/oocc/c and test/val, plain and `-O`, differs by the model import line alone
   (702 files); the 6502's for test/val, test/ref and test/misc (`-t sim6502`, plain and `-Oirs`) and for
   libsrc/common, c64, cbm and conio (`-t c64 -Oirs`, and upstream's `--cpu 65816 -O`) not at all.
-- **Left for later, as the plan says:** 9.5's cheaper forms (arithmetic and order on the low word), measured, once
-  C4(c) and C4(d) give the large model its library and its trial; the differential suite in the large model
-  (needs `printf`: C4(c)). Large frames (an operand past 255 bytes from S) are refused in both models, as before.
+- **Left for later, as the plan says:** 9.5's cheaper forms (arithmetic and order on the low word, where they give
+  the same result), measured, once C4(c) and C4(d) give the large model its library and its trial; the differential
+  suite in the large model (needs `printf`: C4(c)). Large frames (an operand past 255 bytes from S) are refused in
+  both models, as before; section 6 and 9.4 now say so (review F5).
+- **9. The review of 1535d4042** (the owner, 2026-12-06, "as recommended" on all seven findings):
+  - **F1:** a constant under 64K added to a local's address made a long is folded into the offset, and
+    `n816_leasp`'s shortcut (`ldx #$0000`, no carry) dropped its carry into the bank. The shortcut is now taken only
+    for an offset within the frame (`InFrame`: from StackPtr to the arguments' end); any other is added as a long.
+    farptr.c 39. A cost: `va_start`'s address (just past the fixed arguments) takes the long add, 4 bytes more
+    (c/varargs.c), correct either way.
+  - **F2:** OptUnusedWrites took `lda [r0],y` as a pseudo-register load, so `-O` dropped a volatile read whose value
+    was unused. It now takes only immediate, stack-relative, and direct or absolute pseudo-register operands, as
+    SameSlot does. The small model's `-O` output is unchanged. volread.c, counted by run.sh with `-O`. This
+    corrects item 7's "UnusedWrites ... kept on, as it is".
+  - **F3:** the native library's assembly taking bank-0 pointers (string/memcpy, memset, memmove, memcmp; setjmp;
+    sys/host.s) imports `__oocc_model_small`; rt816.s and oo2/bios.s are model-free. run.sh checks a large object
+    with only the small memcpy fails to link.
+  - **F4, the spec amended (the owner, 2026-12-06, "as recommended" on review F4):** 9.5 now says `p - q` is exact
+    for any object (the long difference, then narrowed), that arithmetic and order may use all 24 bits as the bank
+    never changes in any case C defines, and that the low-16-bit forms are an optimisation only where they agree.
+    The low-16-bit `p - q` is wrong for an object over 32 KB of elements wider than a byte (farptr.c 34).
+  - **F5:** section 6's large-frame path and 9.4's large-model form of it are marked not yet built.
+  - **F6:** ParseVoidInit counted a 4-byte address as 2; natively it now counts what AddrType stores. farptr.c 40.
+  - **F7:** run.sh's floor is the 34 tests that run; a test/oocc/large test with `#include` fails, and so does a
+    missing lib/native816.lib.
