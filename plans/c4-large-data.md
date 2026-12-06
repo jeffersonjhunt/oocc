@@ -199,3 +199,16 @@ and changes if the owner answers otherwise.
 6. **run816 unchanged:** it keeps writing `argv` as 16-bit pointers into bank 0, and the large model's crt0 widens
    them into a 4-byte array. The plan said run816 would write 4-byte pointers for a large image. **Recommended: the
    crt0**, since it needs no marker in the image and no change to run816.
+
+### The owner's answers on C4(a) (2026-12-05)
+
+"as recommended"
+
+1. `--data-model large|small`, small the default; `__OOCC_LARGE__` in the large model.
+2. (a) The link-time guard: each compiled object imports its model's symbol, which only that model's crt0 exports.
+3. (a) No C object includes a bank's last byte; answer 3 stands.
+4. Static data as one segment under OODOS.
+5. A cast between a data pointer and a function pointer stays an error.
+6. run816 unchanged; the large crt0 widens `argv`.
+
+Section 9 is agreed as written. Its status line says so from this commit.
