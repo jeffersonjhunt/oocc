@@ -99,4 +99,15 @@ is deferred, to revisit later").
 stack is shared bank 0 memory; the suites' harness reporting each program's deepest stack use (run816 and the
 S1 harness already measure it). **Later, not C6:** an optional compiler stack check.
 
-Questions 1 (ld65 writes `.816` itself, and `cl65 -t oodos`) and 3 (a runner program by `PROC_RUN`) are still open.
+**Question 1 (how a program is built): (a).** The owner: "No that was we as in you and me and oocc project are
+placing mk816.py native C tool. using cl65 -t oodos is fine." So the native C tool that replaces `mk816.py` is
+oocc's: **ld65 writes `.816` itself** (a new output format, `src/ld65/o816.c`), and **`cl65 -t oodos`** is the one
+command from source to `PROG.816`, the stack size included. It runs wherever ld65 does, on the host now and under
+OODOS when oocc is self-hosted (C5). `mk816.py` stays as a host-side cross-check in oocc's gate until oodos retires
+it; oodos's own programs (vbcc, ca65) move to ld65's format when oodos chooses.
+
+**Question 3 (how the suites run): (a)** (the owner: "sounds fine"): a runner program built by oocc runs each test
+by `PROC_RUN` in one boot, reporting each exit code, on a volume made by oofs's tools beside the pinned card; the
+harness reports each program's deepest stack use.
+
+All four answered: C6(a) can start once C4(e) is merged.
