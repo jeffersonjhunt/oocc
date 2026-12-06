@@ -85,6 +85,7 @@ static int ConWrite (const char* Buf, unsigned N)
 static char     Line[LINEMAX + 2];
 static unsigned LineLen;
 static unsigned LinePos;
+static unsigned char EofNext;   /* ^Z ended a line part-typed: its bytes, then the end of the file */
 
 static void Echo (char C)
 {
@@ -100,6 +101,10 @@ static int ConRead (char* Buf, unsigned N)
     }
     if (LinePos >= LineLen) {
         LineLen = LinePos = 0;
+        if (EofNext) {
+            EofNext = 0;
+            return 0;
+        }
         for (;;) {
             unsigned C;
             oodos_call (CON_IN, 0);
@@ -121,6 +126,17 @@ static int ConRead (char* Buf, unsigned N)
                 if (LineLen == 0) {
                     return 0;               /* Ctrl-D: the end of the file */
                 }
+            } else if (C == 0x1A) {
+                /* ^Z, anywhere: the end of the file (the owner, 2026-12-06).
+                ** OODOS 2.3 gives a program whose input is redirected from a
+                ** file $1A on every CON_IN past its end. A line part-typed is
+                ** read first, as Ctrl-D's Unix rule has it.
+                */
+                if (LineLen == 0) {
+                    return 0;
+                }
+                EofNext = 1;
+                break;
             } else if (LineLen < LINEMAX) {
                 Line[LineLen++] = (char) C;
                 Echo ((char) C);
