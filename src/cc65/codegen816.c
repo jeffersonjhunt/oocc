@@ -1296,10 +1296,13 @@ void n816_getind (unsigned Flags, unsigned Offs)
 ** r0 and read by (r0),y, twice the cycles)
 */
 {
-    if (DataModelLarge) {
+    if (DataModelLarge && (Flags & CF_DATABANK) == 0) {
         FarGetind (Flags, Offs);
         return;
     }
+    /* C4(e): in the large data model with CF_DATABANK, the address is in the
+    ** data bank, so its low 16 bits in Y reach it through DBR as here
+    */
     AddCodeLine ("tay");
     switch (Flags & CF_TYPEMASK) {
         case CF_CHAR:
@@ -1369,10 +1372,14 @@ void n816_putind (unsigned Flags, unsigned Offs)
 ** the address. The primary is kept.
 */
 {
-    if (DataModelLarge) {
+    if (DataModelLarge && (Flags & CF_DATABANK) == 0) {
         FarPutind (Flags, Offs);
         return;
     }
+    /* C4(e): in the large data model with CF_DATABANK, the address pushed is
+    ** in the data bank, so its low word at 1,s reaches it through DBR as here
+    ** ((n,s),y takes its bank from DBR); its high word is dropped below
+    */
     switch (Flags & CF_TYPEMASK) {
         case CF_CHAR:
             AddCodeLine ("ldy #$%04X", Offs);
@@ -1400,6 +1407,10 @@ void n816_putind (unsigned Flags, unsigned Offs)
     }
     AddCodeLine ("ply");
     StackPtr += 2;
+    if (DataModelLarge) {
+        AddCodeLine ("ply");
+        StackPtr += 2;
+    }
 }
 
 
@@ -1507,6 +1518,19 @@ void n816_addaddr_static (unsigned Flags, uintptr_t Label, long Offs)
 */
 {
     const char* L = GetLabelName (Flags, Label, Offs);
+    if (DataModelLarge && (Flags & CF_DATABANK)) {
+        /* C4(e): an int offset, in 16 bits, into a static object (expr.c's
+        ** subscript of a static by name): its address's low word added, the
+        ** bank the object's, ^sym without the offset (an object never
+        ** crosses a bank: spec/abi-65816.md 9.3). X is set first, so that
+        ** clc, adc, tay stay together for TableIndex (codeopt816.c).
+        ** GetLabelName's buffer is static: each name is used before the next.
+        */
+        AddCodeLine ("ldx #^(%s)", GetLabelName (Flags, Label, 0));
+        AddCodeLine ("clc");
+        AddCodeLine ("adc #.loword(%s)", GetLabelName (Flags, Label, Offs));
+        return;
+    }
     if (DataModelLarge) {
         AddCodeLine ("clc");
         AddCodeLine ("adc #.loword(%s)", L);
@@ -1692,11 +1716,13 @@ void n816_addeqind (unsigned Flags, unsigned Offs, unsigned long Val, int Sub)
 */
 {
     /* In the large data model the pointer is 24 bits, r1 to r1+2, and the
-    ** object reached by [r1],y
+    ** object reached by [r1],y; but by (r1),y through DBR with CF_DATABANK
+    ** (C4(e)), as the object is in the data bank
     */
-    const char* R = DataModelLarge? "[r1],y" : "(r1),y";
+    int Far = DataModelLarge && (Flags & CF_DATABANK) == 0;
+    const char* R = Far? "[r1],y" : "(r1),y";
     AddCodeLine ("sta r1");
-    if (DataModelLarge) {
+    if (Far) {
         AddCodeLine ("stx r1+2");
     }
     if (IsL (Flags)) {

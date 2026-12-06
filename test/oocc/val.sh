@@ -142,8 +142,8 @@ CTYPE="lib_common_ctype"
 LARGE_BIG=
 LARGE_MODEL=
 if [ "$LIBNAME" = native816-large ]; then
-    LARGE_BIG="compare-rev12 compare-rev34 compare-rev51"
-    case " $OOCC_OPT " in *" -O "*) LARGE_BIG="compare-rev32 compare-rev34 compare-rev51" ;; esac
+    LARGE_BIG="compare-rev12"
+    case " $OOCC_OPT " in *" -O "*) LARGE_BIG="compare-rev32" ;; esac
     LARGE_MODEL="bzero pptest3 void-size1 lib_common_malloc"
 fi
 SKIP=" $(echo $ASM6502 $GOTO_WRAP $FNPTR $WRONG $ZP $BIG $CTYPE $LARGE_BIG $LARGE_MODEL) "

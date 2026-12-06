@@ -95,7 +95,7 @@ unsigned CG_AddrModeFlags (const ExprDesc* Expr)
         case E_LOC_REGISTER:    return CF_REGVAR;
         case E_LOC_STACK:       return CF_STACK;
         case E_LOC_PRIMARY:     return CF_PRIMARY;
-        case E_LOC_EXPR:        return CF_EXPR;
+        case E_LOC_EXPR:        return ED_IsDataBankExpr (Expr)? (CF_EXPR | CF_DATABANK) : CF_EXPR;
         case E_LOC_LITERAL:     return CF_LITERAL;
         case E_LOC_CODE:        return CF_CODE;
         default:
@@ -3121,6 +3121,27 @@ static void hie9 (ExprDesc *Expr)
 
 
 
+static int IsDataBankAddr (const ExprDesc* Expr)
+/* oocc C4(e): true natively in the large data model if Expr is the address of
+** a static object by name (a global, a static or a literal, with a constant
+** offset), so in the data bank (spec/abi-65816.md 9.3)
+*/
+{
+    if (!DataModelLarge || !ED_IsAddrExpr (Expr)) {
+        return 0;
+    }
+    switch (ED_GetLoc (Expr)) {
+        case E_LOC_GLOBAL:
+        case E_LOC_STATIC:
+        case E_LOC_LITERAL:
+            return 1;
+        default:
+            return 0;
+    }
+}
+
+
+
 static void ScaleIndex (unsigned Flags, const Type* IdxType, long Scale)
 /* Scale the index of a pointer's arithmetic, in the primary, by Scale, as
 ** g_scale (Flags, Scale) does. oocc: in the large data model the pointer is a
@@ -3323,7 +3344,17 @@ static void parseadd (ExprDesc* Expr, int DoArrayRef)
             if (IsClassPtr (lhst) && IsClassInt (rhst)) {
                 /* Left is pointer, right is int, must scale rhs */
                 rscale = CheckedPSizeOf (lhst);
-                ScaleIndex (CF_INT, rhst, rscale);
+                if (IsDataBankAddr (Expr)) {
+                    /* oocc C4(e): a static object's address, in the data
+                    ** bank: the index scaled in 16 bits, its low word all
+                    ** that's added (an object is under 64 KB and never
+                    ** crosses a bank: spec/abi-65816.md 9.3, 9.5)
+                    */
+                    g_scale (CF_INT, rscale);
+                    flags |= CF_DATABANK;
+                } else {
+                    ScaleIndex (CF_INT, rhst, rscale);
+                }
                 /* Operate on pointers, result type is a pointer */
                 flags |= CF_PTR;
             } else if (IsClassInt (lhst) && IsClassPtr (rhst)) {
@@ -3538,6 +3569,13 @@ static void parseadd (ExprDesc* Expr, int DoArrayRef)
         */
         ED_IndExpr (Expr);
         Expr->Type = Indirect (Expr->Type);
+
+        /* oocc C4(e): a static object's element, its address made by
+        ** n816_addaddr_static's data bank form above, is in the data bank
+        */
+        if (flags & CF_DATABANK) {
+            Expr->Flags |= E_DATA_BANK;
+        }
 
         /* An array element is actually a variable. So the rules for variables with
         ** respect to the reference type apply: If it's an array, it is virtually

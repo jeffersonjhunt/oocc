@@ -230,7 +230,7 @@ void LoadExpr (unsigned Flags, struct ExprDesc* Expr)
 
             case E_LOC_EXPR:
                 /* Reference to address in primary with offset in Expr */
-                g_getind (Flags, Expr->IVal);
+                g_getind (ED_IsDataBankExpr (Expr)? (Flags | CF_DATABANK) : Flags, Expr->IVal);
 
                 /* Since the content in primary is now overwritten with the
                 ** dereference value, we might want to change the expression
