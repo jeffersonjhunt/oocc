@@ -1371,11 +1371,6 @@ static void OpEq (unsigned Flags, unsigned long Val, int Sub)
         LongOpEq (Flags, Val, Sub);
         return;
     }
-    if ((Flags & CF_CONST) && ConstWord (Flags, Val) == 1) {
-        /* C3(e): a step of 1 (p++, i--); C is dead after a template */
-        AddCodeLine (Sub? "dec a" : "inc a");
-        return;
-    }
     if (Sub) {
         AddCodeLine ("sec");
         if (Flags & CF_CONST) {
@@ -1397,57 +1392,41 @@ static void OpEq (unsigned Flags, unsigned long Val, int Sub)
 
 static int LongStep (unsigned Flags, unsigned long Val, int Sub,
                      const char* Lo, const char* Hi)
-/* C3(e): a long variable, its words' operands Lo and Hi, += (or -=) the
-** constant Val when the result isn't wanted (a statement's or a deferred
-** i++ or n--), word by word in A: with Val's high word 0, the high word is
-** changed only on a carry or borrow out of the low word. Returns 0, having
-** done nothing, for any other operation. A and X are left undefined.
+/* C3(e): a long variable, its words' operands Lo and Hi, stepped by 1 (n--,
+** i++: DoInc and DoDec) when the result isn't wanted, the old value having
+** been tested already if it was: the high word is changed only on a borrow
+** from or carry into it. Returns 0, having done nothing, for any other
+** operation (a compound assignment's is never CF_NOKEEP). A and X are left
+** undefined.
 */
 {
-    unsigned VLo = (unsigned) (Val & 0xFFFF);
-    unsigned VHi = (unsigned) ((Val >> 16) & 0xFFFF);
-    unsigned Skip;
-    if (!IsL (Flags) || (Flags & (CF_CONST | CF_NOKEEP | CF_TEST)) != (CF_CONST | CF_NOKEEP)) {
+    unsigned L;
+    if (!IsL (Flags) || Val != 1 ||
+        (Flags & (CF_CONST | CF_NOKEEP | CF_TEST)) != (CF_CONST | CF_NOKEEP)) {
         return 0;
     }
-    if (VHi == 0 && VLo == 1 && Sub) {
-        /* The low word 0 before is the borrow */
-        unsigned Low = GetLocalLabel ();
-        AddCodeLine ("lda %s", Lo);
-        AddCodeLine ("bne %s", LocalLabelName (Low));
+    L = GetLocalLabel ();
+    AddCodeLine ("lda %s", Lo);
+    if (Sub) {
+        /* The low word 0 before is the borrow; then it is 0 again in A */
+        AddCodeLine ("bne %s", LocalLabelName (L));
         AddCodeLine ("lda %s", Hi);
         AddCodeLine ("dec a");
         AddCodeLine ("sta %s", Hi);
         AddCodeLine ("lda #$0000");
-        g_defcodelabel (Low);
+        g_defcodelabel (L);
         AddCodeLine ("dec a");
         AddCodeLine ("sta %s", Lo);
-        return 1;
-    }
-    Skip = GetLocalLabel ();
-    AddCodeLine ("lda %s", Lo);
-    if (VHi == 0 && VLo == 1) {
+    } else {
         /* The low word 0 after is the carry */
         AddCodeLine ("inc a");
         AddCodeLine ("sta %s", Lo);
-        AddCodeLine ("bne %s", LocalLabelName (Skip));
-    } else {
-        AddCodeLine (Sub? "sec" : "clc");
-        AddCodeLine ("%s #$%04X", Sub? "sbc" : "adc", VLo);
-        AddCodeLine ("sta %s", Lo);
-        if (VHi != 0) {
-            /* LDA leaves C */
-            AddCodeLine ("lda %s", Hi);
-            AddCodeLine ("%s #$%04X", Sub? "sbc" : "adc", VHi);
-            AddCodeLine ("sta %s", Hi);
-            return 1;
-        }
-        AddCodeLine ("%s %s", Sub? "bcs" : "bcc", LocalLabelName (Skip));
+        AddCodeLine ("bne %s", LocalLabelName (L));
+        AddCodeLine ("lda %s", Hi);
+        AddCodeLine ("inc a");
+        AddCodeLine ("sta %s", Hi);
+        g_defcodelabel (L);
     }
-    AddCodeLine ("lda %s", Hi);
-    AddCodeLine (Sub? "dec a" : "inc a");
-    AddCodeLine ("sta %s", Hi);
-    g_defcodelabel (Skip);
     return 1;
 }
 
