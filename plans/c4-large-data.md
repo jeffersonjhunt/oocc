@@ -142,3 +142,18 @@ banks". The owner's go: "start C4's plan" (2026-12-05), after C3 merged (main fb
    revisit its figures, and the OODOS road is planned with oodos once D2 says which compiler OODOS uses.
 
 The answers are recorded verbatim below before code.
+
+## The owner's answers (2026-12-05)
+
+"For C4 as recommended."
+
+1. (a) Both models, chosen by an option; the small model the default; both in the gate.
+2. (a) Static data in one data bank, DBR pointing at it, globals by `a:`.
+3. (a) `==`/`!=` on 24 bits; order and difference on the low 16; `size_t`/`ptrdiff_t` 16-bit; pointer to and from
+   `long` with byte 3 cleared, to `int` with a warning.
+4. (c) MVN through a stub built on the stack per call; measured in C4(c) against (a) and (b), back to the owner if
+   it disappoints.
+5. (a) Four units: C4(a) the convention (owner-reviewed before code), C4(b) the compiler, C4(c) the library and
+   link, C4(d) the tests across banks and the S1 trial.
+6. (a) Done: BRIEF's condition, the native suites in both models, S1 built large byte-identical with figures beside
+   vbcc's; running under OODOS is not C4's.
