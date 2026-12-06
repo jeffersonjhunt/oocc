@@ -385,3 +385,54 @@ the 6502's output as said; a fresh adversarial review.
   - **F6:** ParseVoidInit counted a 4-byte address as 2; natively it now counts what AddrType stores. farptr.c 40.
   - **F7:** run.sh's floor is the 34 tests that run; a test/oocc/large test with `#include` fails, and so does a
     missing lib/native816.lib.
+
+## C4(c): the library and the link (the owner's go, 2026-12-06: "go C4(c)")
+
+On branch `feat/c4c-library`, off main 316c3cfdb (C4(a)-(b) merged). It carries out spec section 9.7 and the
+owner's answer 4. The choices below are the conventional ones under section 9.
+
+**The design.**
+
+1. **The library built twice** by `make -C libsrc native816`: `lib/native816.lib` and `lib/oo2.lib` as now (small),
+   and `lib/native816-large.lib` and `lib/oo2-large.lib` (large), each with its `.cfg`
+   (`native816-large.cfg`, `oo2-large.cfg`). The C sources are compiled once per model into their own work folders.
+   Each assembly source is assembled once per model too: a symbol given on ca65's command line selects the model,
+   and the source imports `__oocc_model_small` or `__oocc_model_large` accordingly (9.1). Model-free sources
+   (rt816.s, oo2/bios.s) are shared.
+2. **The large crt0s** (run816's and the OO-2's): copy `RODATA` and `DATA` into the data bank and clear `BSS`, set DBR
+   to the data bank, export `__oocc_model_large`, and give `main` an `argv` of 4-byte pointers. run816's crt0
+   widens the 16-bit `argv` run816 writes into bank 0 (C4(a) answer 6).
+3. **The link configs**: in `native816-large.cfg`, static data in **bank 2** at most 65,535 bytes (`RODATA`, `DATA`
+   and `BSS` together, 9.3), the heap in a bank of its own, the stack and direct page in bank 0, code in banks 1
+   and up as now. `oo2-large.cfg` is the same shape for the OO-2's RAM.
+4. **The heap** (`stdlib/heap.c`): 24-bit blocks in a heap bank, no block ending at a bank's last byte (9.3).
+   Bounds are exported by crt0 as now (`_oocc_heap_lo`/`hi`, 4-byte pointers in the large model).
+5. **`memcpy`, `memmove` and `memset` between any banks** (answer 4, (c)): MVN or MVP through a 4-byte stub built on
+   the stack per call (`MVN`, the two banks, `RTL`) and called by `JSL` into bank 0. **Measured** against (a), a
+   stub in the data bank, and (b), a `[dp],y` word loop: cycles per byte and per call, for copies of 1, 16, 256
+   and 4,096 bytes, within a bank and across banks. If (c) is not within a few percent of (a) for copies of 16
+   bytes or more, it goes back to the owner before it is kept. `memcmp` and `setjmp` take 24-bit pointers.
+6. **The system layer** (`sys/`, run816's mailbox, and the OO-2's `oo2/sys.c`): 24-bit buffers throughout. C1(e2)
+   made the host I/O buffer a 24-bit address already.
+7. **PDCLib and the rest of the C library** compiled large. Each place that assumes a 2-byte pointer is fixed for
+   both models alike where possible, and under `__OOCC_LARGE__` only where it must be, recorded in
+   `pdclib/README-oocc.md`.
+
+**Tests.**
+
+- Every native suite in both models: `test/oocc/run.sh`, `val.sh`, `pdclib.sh`, `ref.sh`, `misc.sh` and the OO-2's
+  `test/oo2/lib.sh`, selected by an environment variable (e.g. `OOCC_MODEL=large`), each plain and with `-O`.
+  The gate runs them all: four passes instead of two.
+- `test/oocc/diff.sh` in the large model too: its own build pairs (plain against `-O`) with `--data-model large`,
+  once in the gate. The seed count is set so the x86-64 gate stays reasonable (measure it).
+- New tests: the far `mem*` across banks (the data bank, bank 0 locals, the heap bank, a third bank), overlapping
+  `memmove` both ways in each, `memset` at a bank's end, lengths 0, 1, odd, even and 64 KB-1, each seen to fail
+  against a plausible mistake (the banks swapped, MVN where MVP is needed, a stub built in the data bank and
+  overwritten by a nested call). `malloc` blocks in the heap bank, freed and reused, none crossing or ending at a
+  bank's top. `argv` in the large model.
+- The small model and the 6502 unchanged: the small library's objects identical but for model-symbol lines, and
+  the 6502 output as always.
+- The S1 trial stays small here (built large in C4(d)).
+
+**Done:** both gates pass with the four passes and the large differential run; the tests above seen to fail as
+said; the `mem*` measurement recorded here, with (c) kept or brought back to the owner; a fresh adversarial review.
