@@ -6,7 +6,8 @@
    is in the public domain (CC0). This is an altered version.
 
    The model: char 8 bits (unsigned, as cc65 has it), short and int 16, long
-   32; data pointers 16 bits (bank 0), function pointers 4 bytes; no long
+   32; data pointers 16 bits (bank 0) in the small data model and 24 bits in 4
+   bytes in the large one (oocc C4), function pointers 4 bytes; no long
    long and no floating-point arithmetic (cc65 has neither). _PDCLIB_NO_LLONG
    is oocc's switch for that: the 64-bit and long long parts of PDCLib's
    headers and functions are left out under it, not removed. Floating point is
@@ -188,12 +189,23 @@ struct _PDCLIB_ldiv_t
 #define _PDCLIB_WINT_MAX 2147483647L
 #define _PDCLIB_WINT_MIN _PDCLIB_MIN_CALC( 2147483647L )
 
+#ifdef __OOCC_LARGE__
+/* oocc C4(c): the large data model's data pointer is 24 bits in 4 bytes (spec/abi-65816.md 9.2), so intptr_t and
+   uintptr_t are 32 bits; size_t and ptrdiff_t stay 16
+*/
+#define _PDCLIB_intptr_t     long
+#define _PDCLIB_INTPTR_MAX   2147483647L
+#define _PDCLIB_INTPTR_MIN   _PDCLIB_MIN_CALC( 2147483647L )
+#define _PDCLIB_uintptr_t    unsigned long
+#define _PDCLIB_UINTPTR_MAX  4294967295UL
+#else
 /* A data pointer is 16 bits (spec/abi-65816.md section 2) */
 #define _PDCLIB_intptr_t     int
 #define _PDCLIB_INTPTR_MAX   32767
 #define _PDCLIB_INTPTR_MIN   _PDCLIB_MIN_CALC( 32767 )
 #define _PDCLIB_uintptr_t    unsigned int
 #define _PDCLIB_UINTPTR_MAX  65535u
+#endif
 
 /* The largest integer type is long (oocc) */
 #define _PDCLIB_intmax_t     long
@@ -291,7 +303,14 @@ struct _PDCLIB_imaxdiv_t
 /* Platform-dependent macros defined by the standard headers.                 */
 /* -------------------------------------------------------------------------- */
 
+#ifdef __OOCC_LARGE__
+/* oocc C4(c): through unsigned long, as a 24-bit pointer converted to size_t
+   is warned of (the bank lost); still a constant expression
+*/
+#define _PDCLIB_offsetof( type, member ) ( (size_t) (unsigned long) &( ( (type *) 0 )->member ) )
+#else
 #define _PDCLIB_offsetof( type, member ) ( (size_t) &( ( (type *) 0 )->member ) )
+#endif
 
 /* Variable arguments (spec/abi-65816.md section 3): every argument of a
    variadic function on the stack, the first nearest S, in slots of 2 bytes

@@ -38,7 +38,15 @@ static _PDCLIB_inline void memswp( char * i, char * j, size_t size )
          Worst-case nmemb is platform dependent and should probably be
          configured through _PDCLIB_config.h.
 */
+#ifdef __OOCC_LARGE__
+/* oocc C4(c): 64 4-byte pointers put the frame past what the native back end
+   reaches from S (255 bytes); where size_t is 16 bits, nmemb < 65536 and the
+   larger part is the one stacked, so 16 levels of 2 entries are enough.
+*/
+#define STACKSIZE 32
+#else
 #define STACKSIZE 64
+#endif
 
 errno_t qsort_s( void * base, rsize_t nmemb, rsize_t size, int ( *compar )( const void *, const void *, void * ), void * context )
 {

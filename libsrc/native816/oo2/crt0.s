@@ -12,18 +12,31 @@
 ; RAMHI.
 ;
 ; DPAGE and STACK_TOP are S1's ($3F00, and $7FFF down to $4000), so S1's harness measures them as it does vbcc's.
+;
+; C4(c): assembled with __OOCC_LARGE__ defined, the large data model's (spec/abi-65816.md section 9,
+; lib/oo2-large.cfg): RODATA and DATA are copied into the data bank (DBANK, bank 4) and BSS cleared there, DBR is
+; set to the data bank before any C runs; argv is a 4-byte pointer to a list of one 4-byte null pointer; the heap
+; is a bank of its own (HEAP, bank 5), its bounds 4-byte pointers; and it exports __oocc_model_large (9.1).
 
         .setcpu "65816"
         .a16
         .i16
 
         .export __STARTUP__ : absolute = 1
+.ifdef __OOCC_LARGE__
+        .export __oocc_model_large : absolute = 1       ; the large data model's (spec/abi-65816.md 9.1)
+.else
         .export __oocc_model_small : absolute = 1       ; the small data model's (spec/abi-65816.md 9.1)
+.endif
         .export __oo2_mark              ; void _oo2_mark(unsigned id): an RTL at $010004
         .export __oocc_exit             ; void _oocc_exit(int status), ../sys/oocc_sys.h
         .export _oocc_heap_lo, _oocc_heap_hi    ; char* const, ../stdlib/heap.c
         .import _main, _exit
+.ifdef __OOCC_LARGE__
+        .import __DBANK_START__, __HEAP_START__, __HEAP_SIZE__
+.else
         .import __RAMHI_START__, __RAMHI_SIZE__
+.endif
         .import __RODATA_LOAD__, __RODATA_RUN__, __RODATA_SIZE__
         .import __DATA_LOAD__, __DATA_RUN__, __DATA_SIZE__
         .import __BSS_RUN__, __BSS_SIZE__
@@ -62,6 +75,30 @@ start:  php                     ; the monitor's P, DBR and D, on its stack
         phx                     ; kept on C's stack, for _oocc_exit
         pea     DPAGE
         pld
+.ifdef __OOCC_LARGE__
+        COPY    __RODATA_LOAD__, __RODATA_RUN__, __RODATA_SIZE__
+        COPY    __DATA_LOAD__, __DATA_RUN__, __DATA_SIZE__
+        pea     ^__DBANK_START__ * $0101        ; DBR = the data bank (9.3), before BSS is cleared through it
+        plb                     ; (PLB pulls one byte; the second PLB the other)
+        plb
+        ldx     #0
+        cpx     #__BSS_SIZE__
+        beq     bssdone
+        sep     #$20
+        .a8
+clear:  stz     .loword(__BSS_RUN__),x  ; upward: BSS may start at the bank's first byte
+        inx
+        cpx     #__BSS_SIZE__
+        bne     clear
+        rep     #$20
+        .a16
+bssdone:
+        tsc
+        sta     f:exit_sp       ; where _oocc_exit unwinds to
+        pea     ^noargs         ; argv: a list holding only its null pointer, 4 bytes
+        pea     .loword(noargs)
+        lda     #0              ; argc
+.else
         pea     $0000
         plb                     ; DBR = 0 (PLB pulls one byte; the second PLB the other)
         plb
@@ -81,13 +118,18 @@ bssdone:
         sta     exit_sp         ; where _oocc_exit unwinds to
         pea     noargs          ; argv: a list holding only its null pointer
         lda     #0              ; argc
+.endif
         jsl     f:_main
         jsl     f:_exit         ; exit(main's result): no return
 
 ; void _oocc_exit(int status): the end of the program, from exit(), abort() and _Exit()
 __oocc_exit:
         tay                     ; status
+.ifdef __OOCC_LARGE__
+        lda     f:exit_sp
+.else
         lda     exit_sp
+.endif
         tcs
         pla                     ; the monitor's S
         tcs
@@ -98,12 +140,21 @@ __oocc_exit:
         rtl
 
         .rodata
+.ifdef __OOCC_LARGE__
+noargs:
+        .dword  0
+_oocc_heap_lo:                  ; the heap bank (HEAP), 4-byte pointers
+        .dword  __HEAP_START__
+_oocc_heap_hi:                  ; one past its end: HEAP stops a byte short of the bank's last (9.3)
+        .dword  __HEAP_START__ + __HEAP_SIZE__
+.else
 noargs:
         .addr   0
 _oocc_heap_lo:
         .addr   __BSS_RUN__ + __BSS_SIZE__
 _oocc_heap_hi:
         .addr   __RAMHI_START__ + __RAMHI_SIZE__
+.endif
 
         .bss
 exit_sp:
