@@ -17,7 +17,8 @@
 # data is in the data bank (4), and main816.c reaches the RAM device by C pointers. The checks are the same. Its code
 # is larger than the small model's: with every liboofs file in it the image would be more than the harness takes
 # (banks 1-3, $30000 bytes: oodos's run816.cpp), so liboofs is linked as a library, and only the files the trial
-# calls are in the image and packed (it calls none of manifest.c, single.c and types.c). liboofs's code is counted
+# calls are in the image and packed (worked out from the map; at this pin it calls none of manifest.c, single.c
+# and types.c). liboofs's code is counted
 # whole, as in the small model.
 #
 # Usage: test/oo2/s1.sh BINDIR [OUTDIR]

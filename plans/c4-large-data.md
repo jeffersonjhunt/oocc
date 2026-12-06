@@ -648,11 +648,16 @@ figures recorded here and in the report to the owner; a fresh adversarial review
   library's `memcpy` through pointers made from the RAM device's addresses, and `s1.s` leaves `oo2_farcopy` out;
   `s1_putc`, `s1_mark` and `s1_asm_sum` take no data pointer and keep DBR, so they are as they were.
   **The layout's one change:** the large model's code doesn't fit the image oodos's harness takes. With every
-  liboofs file linked, banks 1-3 would need 200,169 bytes (code 177,526, the library's 6,217, the data's images
+  liboofs file linked, banks 1-3 would need 200,169 bytes (the all-files measuring link's total: code 177,526, the library's 6,217, the data's images
   16,314, the startup 112), and `run816.cpp` takes an image of at most $30000 (196,608). So the large build links
   liboofs as a library (`ar65`), only the files the trial calls are in the image and packed (`manifest.c`,
-  `single.c` and `types.c` are not), and 190,526 bytes fit. liboofs's code is still counted whole. oodos is
-  unchanged. The small model links every object as before.
+  `single.c` and `types.c` are not, at this pin), and 190,526 bytes fit. liboofs's code is still counted whole.
+  oodos is unchanged. The small model links every object as before. **The margin is small** (review F1): bank 3
+  ends at $03E83D, 6,082 bytes (about 3%) under the harness's limit, with banks 1 and 2 full to within 224 and
+  99 bytes. A larger oofs pin or large-model code growth fails the gate (loudly: the link or the harness's image
+  check). The limit is oodos's harness's, not oocc's: the code-splitting unit doesn't lift it; raising it is a
+  change to agree with oodos. The large model's static-array indexing (below, the profile) is the obvious
+  relief: the next unit.
 - **3. It passes:** the image returns to the monitor, COM1's lines are the host's, and the RAM device is the host's
   byte for byte. The small model's image is byte for byte main's (sha256 199fbdea...), its figures as C3(e)'s.
 - **4. The figures** (kit 0.9, `-O`; vbcc `-O0`'s from plans/c3-optimiser.md, its own large data model):
@@ -695,3 +700,14 @@ single source file is limited to 64 KB of code (a function still is: the 65816's
 bank). Today only generated stress tests (`compare-rev`) and PDCLib's printf test drivers reach it; real programs
 place their files across banks by `--code-name`, as the S1 trial does. It lifts C1(e)'s question 9 and C4(c)'s
 size skips.
+
+### The owner's answers on the C4(d) review (2026-12-06)
+
+"as recommended"
+
+- F1 and F2 documented in progress item 2 (the margin under the harness's limit; where 200,169 comes from); F3
+  fixed in `test/oo2/s1.sh`'s header (the skipped files named as at this pin).
+- Linking liboofs as a library in the large trial: kept.
+- **The next unit is the large model's indexing of static arrays by a computed value** (the profile's cause:
+  `crcc_table[...]` through a 24-bit address and `[r0],y`, where 9.4 allows `a:` through DBR), before the
+  code-splitting unit, which follows it.
