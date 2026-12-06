@@ -562,6 +562,29 @@ said; the `mem*` measurement recorded here, with (c) kept or brought back to the
   `lib.sh`, plain and `-O` (`val.sh` and `pdclib.sh -O` from the owner's "a"), and 500 differential seeds
   (3001-3500, past the small model's: 3.0 s here; 27 s on the x86-64 host, against 89 s for the small model's
   2,000).
+- **10. Review fixes** (review of 893295b0a; the owner, "as recommended"):
+  - **F1 (major), qsort:** `qsort.c` and `qsort_s.c` compared their two parts' sizes as `ptrdiff_t`, 16 bits, so
+    a part over 32,767 bytes compared as negative, the smaller part was stacked, and the stack overran: a
+    65,000-byte sort in the large model never finished. They compare as `size_t` now, in both models (the
+    owner chose both: the small model had the same comparison); the large model's 32-entry stack is kept, as
+    the larger part stacked bounds it at about 14 levels. `test/oocc/c/qsortbig.c`, 16-byte elements in an organ
+    pipe with runs of equal keys (65,000 bytes in bank 6 large; 40,000 from the heap small), sorts in about 82
+    million cycles, so `run.sh` now takes a test's `cycles: N` comment (10,000,000 otherwise). Seen to fail in
+    the large model against the old comparison (a scratch copy of `qsort.c`): it never finishes (254 at 200
+    million cycles). The small model's old `qsort` sorts it (its 64 entries hold).
+  - **F2 (minor), the heap:** on an empty large heap `_heapmaxavail()` said 65,532, but `malloc` takes at most
+    0xFFF0, so `malloc(_heapmaxavail())` was NULL. `Usable` caps at 0xFFF0 in the large model (the small
+    model's heap, in bank 0, never reaches it, so its object is unchanged). `_heapmemavail()` is a sum of free
+    bytes, not a request, and is unchanged. `heapbank.c` checks `malloc(_heapmaxavail())` on an empty heap:
+    failed (14) against the unfixed heap in the large model; its last check now allows for the cap.
+  - **F3 (nit), val.sh:** each `LARGE_MODEL` skip records its expected failure in `model_fails` (bzero exit 1,
+    pptest3 254, void-size1 1, lib_common_malloc 1 with "malloc (61000) returned something"), and the stale
+    check tests both. Seen to fail: bzero recorded as 2, and lib_common_malloc's line changed, each reported.
+  - **Not a fix:** PDCLib's `sprintf` writing exactly 32,767 characters drops the last, and 32,768 or more
+    writes nothing; in both models, before C4; recorded in `pdclib/README-oocc.md` under known limits.
+  - **Small-model identity after the fixes:** of the small library's 175 C objects, only `qsort` and `qsort_s`
+    differ from main, as intended (the signed compare made unsigned); the assembly sources, the libraries'
+    member order and the 40 linked images are as before.
 - **The small model and the 6502 unchanged:** the branch changes nothing in `src/`, the 6502 libraries or cc65's
   own headers. Against main (316c3cfdb), the small library's 175 C objects' assembly is byte-identical, its
   assembly sources emit the same bytes and symbols, both small libraries' members are in the same order, and

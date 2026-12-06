@@ -43,6 +43,11 @@ gives cc65's sequence).
 
 ## Bugs fixed
 
+- `qsort()` and `qsort_s()` compared the sizes of their two parts, to stack the larger, as `ptrdiff_t`, which
+  is 16 bits here: a part over 32,767 bytes compared as negative, so the smaller part was stacked and the larger
+  sorted, and the stack of parts could overrun. They compare as `size_t` now, in both data models (oocc C4(c),
+  review F1; the small library's `qsort` and `qsort_s` objects changed with it). Found by a 65,000-byte sort in
+  the large model, which never finished; `test/oocc/c/qsortbig.c`.
 - `fsetpos()` left an update stream (`"w+"`, `"r+"`) in the state its last call put it, so a read after a write
   and an `fsetpos()` gave EOF, and it left the end-of-file flag set; C (7.21.9.3) has it clear the flag, and a
   read or write may follow it. It does both now, as `fseek()` does. Found by `test/oocc/c/fileio.c`.
@@ -66,7 +71,9 @@ things change; the small model's code is as before:
   converted to the 2-byte `size_t` (it is still a constant expression).
 - `qsort.c` and `qsort_s.c`: the stack of pending partitions has 32 pointers, not 64. 64 four-byte pointers put
   the frame past the 255 bytes the native back end reaches from S, and 32 is enough where `size_t` is 16 bits:
-  the larger part is stacked, so at most 16 levels of two.
+  the larger part is the one stacked, so each level stacked at least halves what is left, and a part of 7
+  elements or fewer isn't partitioned: at most about 14 levels of two pointers, under 65,536 bytes. That holds
+  only with the fix below to the comparison that picks the larger part.
 
 ## Two files tidied for cc65's style check
 
@@ -100,3 +107,8 @@ include both; `time.h` is always cc65's. For that:
 layer, `libsrc/native816/sys/oocc_sys.h`, which is where the machine is: under run816, each call is a request
 through run816's mailbox (`spec/run816-hostio.md`, C1(e2)), so files, stdin, stdout, stderr and the time are the
 host's. `tmpfile()` makes a host file, `tmpNNNNN.ooc` in run816's working directory, removed when it is closed.
+
+## Known limits
+
+- `sprintf()` (and its kin) writing exactly 32,767 characters drops the last one, and writing 32,768 or more
+  writes nothing. This is so in both data models and predates C4 (oocc C4(c) review); it is to be fixed later.
