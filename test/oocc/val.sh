@@ -131,9 +131,9 @@ CTYPE="lib_common_ctype"
 #   unless it doesn't link, so a stale entry fails the run: one of LARGE_BIG that links, or one of LARGE_MODEL
 #   that passes.
 #   - one file's code larger than the large model's code bank (bank 1, native816-large.cfg), by the measured
-#     overflow: unoptimised, compare-rev12 by 565 bytes, compare-rev34 by 13,405, compare-rev51 by 10,864
-#     (compare-rev31 and compare-rev32, BIG above, overflow by 4,899 and 9,939); with -O, compare-rev32 by
-#     2,714, compare-rev34 by 8,956, compare-rev51 by 6,818:
+#     overflow: unoptimised, compare-rev12 by 565 bytes (compare-rev31 and compare-rev32, BIG above, overflow
+#     by 4,899 and 9,939); with -O, compare-rev32 by 2,714. compare-rev34 and compare-rev51 fit from C4(e)
+#     (static arrays indexed through DBR):
 #   - what the test assumes of the small model: bzero sets a pointer from __AX__, 16 bits, so its bank is 0
 #     (spec/abi-65816.md 9.5); pptest3 passes a pointer for %d, which is undefined, and %s then reads a pointer
 #     out of line, into an unmapped bank; void-size1 expects 2-byte pointers; lib_common_malloc expects
