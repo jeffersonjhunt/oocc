@@ -155,3 +155,7 @@ All four answered: C6(a) can start once C4(e) is merged.
   - The compilers' output is identical on 172 native compiles (`test/oocc/c`, both models, with and without `-O`)
     and 318 6502 compiles (`test/val`, sim6502, `-Osir`).
   - The suites' counts are as they were: the a+ check went into `fileio.c`.
+- **The gates (16d1684ad):** local (aarch64) passed, 3 min 8 s; remote (x86-64, intel-nuc) passed, 13 min 47 s.
+  - Their first run (a56ed1b4f) failed remotely. x86-64 gcc evaluated `first.c`'s printf arguments right to left,
+    so the host build reported errno before the call it reports on. The calls now come first. The library was not
+    at fault.
