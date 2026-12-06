@@ -577,6 +577,23 @@ static const char* Operands (unsigned Flags, unsigned long Val)
 
 
 
+static int HighWordZero (void)
+/* True if X is known to be 0 here: the last insn emitted is LDX #$0000 (as
+** n816_reglong makes an unsigned value long) and no label waits for the next
+** one, so no other path reaches here.
+*/
+{
+    unsigned Count = CS_GetEntryCount (CS->Code);
+    const CodeEntry* E;
+    if (Count == 0 || CS_HavePendingLabel (CS->Code)) {
+        return 0;
+    }
+    E = CS_GetEntry (CS->Code, Count - 1);
+    return E->OPC == OP65_LDX && CE_IsKnownImm (E, 0);
+}
+
+
+
 static int OnStack (unsigned Flags, const char* First, const char* Insn)
 /* Primary = TOS Insn Primary for a commutative Insn (adc, and, ora, eor),
 ** the top of the stack used where it is and then dropped (C3(b)): it was
@@ -595,6 +612,21 @@ static int OnStack (unsigned Flags, const char* First, const char* Insn)
     /* No Extend: a forced char, the one it acts on, is pushed as one byte,
     ** and turned away above
     */
+    if (Size == 4 && First == 0 && HighWordZero ()) {
+        /* C3(e): the primary's high word is 0 (a byte or an unsigned int made
+        ** long), so the result's is the operand's own, or 0 for an AND
+        */
+        AddCodeLine ("%s 1,s", Insn);
+        if (strcmp (Insn, "and") == 0) {
+            AddCodeLine ("ply");
+            AddCodeLine ("ply");        /* X, 0, kept */
+        } else {
+            AddCodeLine ("plx");
+            AddCodeLine ("plx");        /* the operand's high word into X */
+        }
+        StackPtr += 4;
+        return 1;
+    }
     if (First) {
         AddCodeLine ("%s", First);
     }
@@ -1339,6 +1371,11 @@ static void OpEq (unsigned Flags, unsigned long Val, int Sub)
         LongOpEq (Flags, Val, Sub);
         return;
     }
+    if ((Flags & CF_CONST) && ConstWord (Flags, Val) == 1) {
+        /* C3(e): a step of 1 (p++, i--); C is dead after a template */
+        AddCodeLine (Sub? "dec a" : "inc a");
+        return;
+    }
     if (Sub) {
         AddCodeLine ("sec");
         if (Flags & CF_CONST) {
@@ -1358,9 +1395,75 @@ static void OpEq (unsigned Flags, unsigned long Val, int Sub)
 
 
 
+static int LongStep (unsigned Flags, unsigned long Val, int Sub,
+                     const char* Lo, const char* Hi)
+/* C3(e): a long variable, its words' operands Lo and Hi, += (or -=) the
+** constant Val when the result isn't wanted (a statement's or a deferred
+** i++ or n--), word by word in A: with Val's high word 0, the high word is
+** changed only on a carry or borrow out of the low word. Returns 0, having
+** done nothing, for any other operation. A and X are left undefined.
+*/
+{
+    unsigned VLo = (unsigned) (Val & 0xFFFF);
+    unsigned VHi = (unsigned) ((Val >> 16) & 0xFFFF);
+    unsigned Skip;
+    if (!IsL (Flags) || (Flags & (CF_CONST | CF_NOKEEP | CF_TEST)) != (CF_CONST | CF_NOKEEP)) {
+        return 0;
+    }
+    if (VHi == 0 && VLo == 1 && Sub) {
+        /* The low word 0 before is the borrow */
+        unsigned Low = GetLocalLabel ();
+        AddCodeLine ("lda %s", Lo);
+        AddCodeLine ("bne %s", LocalLabelName (Low));
+        AddCodeLine ("lda %s", Hi);
+        AddCodeLine ("dec a");
+        AddCodeLine ("sta %s", Hi);
+        AddCodeLine ("lda #$0000");
+        g_defcodelabel (Low);
+        AddCodeLine ("dec a");
+        AddCodeLine ("sta %s", Lo);
+        return 1;
+    }
+    Skip = GetLocalLabel ();
+    AddCodeLine ("lda %s", Lo);
+    if (VHi == 0 && VLo == 1) {
+        /* The low word 0 after is the carry */
+        AddCodeLine ("inc a");
+        AddCodeLine ("sta %s", Lo);
+        AddCodeLine ("bne %s", LocalLabelName (Skip));
+    } else {
+        AddCodeLine (Sub? "sec" : "clc");
+        AddCodeLine ("%s #$%04X", Sub? "sbc" : "adc", VLo);
+        AddCodeLine ("sta %s", Lo);
+        if (VHi != 0) {
+            /* LDA leaves C */
+            AddCodeLine ("lda %s", Hi);
+            AddCodeLine ("%s #$%04X", Sub? "sbc" : "adc", VHi);
+            AddCodeLine ("sta %s", Hi);
+            return 1;
+        }
+        AddCodeLine ("%s %s", Sub? "bcs" : "bcc", LocalLabelName (Skip));
+    }
+    AddCodeLine ("lda %s", Hi);
+    AddCodeLine (Sub? "dec a" : "inc a");
+    AddCodeLine ("sta %s", Hi);
+    g_defcodelabel (Skip);
+    return 1;
+}
+
+
+
 void n816_addeqlocal (unsigned Flags, int Offs, unsigned long Val, int Sub)
 /* A local += (or -=) the primary or Val; the result in the primary */
 {
+    if (IsL (Flags)) {
+        char Lo[128], Hi[128];
+        snprintf (Lo, sizeof (Lo), "%s,s", SROffs (Offs, 0));
+        snprintf (Hi, sizeof (Hi), "%s,s", SROffs (Offs, 2));
+        if (LongStep (Flags, Val, Sub, Lo, Hi)) {
+            return;
+        }
+    }
     if ((Flags & CF_CONST) == 0) {
         Extend (Flags);
         AddCodeLine ("sta r0");
@@ -1380,6 +1483,12 @@ void n816_addeqstatic (unsigned Flags, uintptr_t Label, long Offs,
                        unsigned long Val, int Sub)
 /* A global or static += (or -=) the primary or Val; the result in the primary */
 {
+    char Lo[300], Hi[304];
+    snprintf (Lo, sizeof (Lo), "%s", AbsName (Flags, Label, Offs));
+    snprintf (Hi, sizeof (Hi), "%s+2", Lo);
+    if (LongStep (Flags, Val, Sub, Lo, Hi)) {
+        return;
+    }
     if ((Flags & CF_CONST) == 0) {
         Extend (Flags);
         AddCodeLine ("sta r0");
