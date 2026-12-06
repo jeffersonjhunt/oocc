@@ -15,8 +15,8 @@
 #   reported as a hang, and the harness (harness.cpp) boots again and goes on after it. A run that ends by a fault,
 #   or doesn't start, is reported as such.
 # - The checks must be able to fail: a program that hangs, then one that returns 3 and one that executes BRK, are a
-#   batch of their own, and must be reported so (the last two after the boot again); and cf's output with its last
-#   line altered must not compare equal to gcc's.
+#   batch of their own, and must be reported so (the last two after the boot again); and cf's run with its
+#   output's last line altered must fail.
 #
 # Figures, records and not checks: each run's deepest stack use (the harness's), the largest named; the time the
 # boots took; each program's code (its own and the library's) and data, from its .816's header.
@@ -255,11 +255,12 @@ nprog=$(wc -l <"$W/programs")
 nexit=$(grep -c -v '^G/' "$W/runs/exits" || true)
 [ "$nexit" -eq "$nprog" ] || bad "$nprog programs to run, but $nexit exit lines"
 [ "$vpass" -gt 0 ] && [ "$rpass" -gt 0 ] || bad "no test/val or no test/ref program passed"
-# A changed line must be caught: cf's output with its last line altered
-if [ -s "$W/runs/R_cf.816" ] && [ -s "$W/gcc/cf.ref" ]; then
-    sed '$ s/$/!/' "$W/runs/R_cf.816" >"$W/cf.bad"
-    if "$W/isequal" "$W/cf.bad" "$W/gcc/cf.ref" >/dev/null 2>&1; then
-        bad "an output with a line changed compared equal: the check can't fail"
+# A changed line must be caught: cf's run again, by the same verdict, its output's last line altered
+if [ -s "$W/runs/R_cf.816" ] && [ -s "$W/gcc/cf.ref" ] && [ "$(exitof R/cf.816)" = "code 0 how 0" ]; then
+    sed '$ s/$/!/' "$W/runs/R_cf.816" >"$W/runs/R_cf-changed.816"
+    echo "R/cf-changed.816 code 0 how 0" >>"$W/runs/exits"
+    if verdict ref R/cf-changed.816 cf >/dev/null; then
+        bad "an output with a line changed passed: the check can't fail"
     fi
 else
     bad "cf's outputs are missing, so the must-fail check didn't run"
