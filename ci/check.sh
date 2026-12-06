@@ -67,6 +67,7 @@ step sh test/oocc/val.sh "$RUN816" bin
 step sh test/oocc/pdclib.sh "$RUN816" bin
 step sh test/oocc/ref.sh "$RUN816" bin
 step sh test/oocc/misc.sh "$RUN816" bin
+step sh test/oocc/large/run.sh "$RUN816" bin
 # -O against no -O over generated programs: it builds both ways itself, so it isn't run again below
 step sh test/oocc/diff.sh "$RUN816" bin
 echo "=== the OO-2 under its ROM monitor (C2) ($(date +%T))"
@@ -78,6 +79,7 @@ step env OOCC_OPT=-O sh test/oocc/val.sh "$RUN816" bin
 step env OOCC_OPT=-O sh test/oocc/pdclib.sh "$RUN816" bin
 step env OOCC_OPT=-O sh test/oocc/ref.sh "$RUN816" bin
 step env OOCC_OPT=-O sh test/oocc/misc.sh "$RUN816" bin
+step env OOCC_OPT=-O sh test/oocc/large/run.sh "$RUN816" bin
 step env OOCC_OPT=-O sh test/oo2/lib.sh bin
 
 echo "=== oocc ci PASSED: $SHA on $(uname -m) ($(date +%T))"
