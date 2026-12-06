@@ -157,3 +157,45 @@ The answers are recorded verbatim below before code.
    link, C4(d) the tests across banks and the S1 trial.
 6. (a) Done: BRIEF's condition, the native suites in both models, S1 built large byte-identical with figures beside
    vbcc's; running under OODOS is not C4's.
+
+## C4(a): the convention
+
+Written into spec/abi-65816.md section 9 (it replaces section 9's reservation; the status line and the intro name
+the two models). Class `interface`: the owner reviews it before C4(b) writes code to it. It follows the answers
+above and oodos's S7 loader (`hw/future/s7-loader.md`: the data bank is the data segment's, relocations a high byte,
+a bank byte or a 24-bit address, segments within a bank and on a page or a bank's start, a segment up to 65,536
+bytes).
+
+Writing it out raised six points the plan's questions didn't settle; each is in the section as recommended below,
+and changes if the owner answers otherwise.
+
+### Questions on C4(a) (2026-12-05)
+
+1. **The option and the macro.** `--data-model large|small` (small the default), `__OOCC_LARGE__` predefined in the
+   large model. **Recommended: as written.**
+2. **A link-time guard against mixing models.** Each compiled object imports `__oocc_model_small` or
+   `__oocc_model_large`; only that model's crt0 exports it, so a small object linked with the large library (or the
+   reverse) fails to link. It adds one `.import` line to every small-model object's assembly (no code, no bytes),
+   and the OO-2's and run816's crt0s and the S1 trial's own glue, if it has a crt0, export the symbol.
+   (a) The guard, as written. (b) No guard: the library's name is the only protection. **Recommended: (a)**; a
+   mixed link would otherwise run with every pointer argument's size wrong.
+3. **No C object includes a bank's last byte (`$xxFFFF`). This corrects a fact behind answer 3.** The plan said
+   ordering on the low 16 bits is enough for everything C defines. It isn't quite: C defines `p < end` for a
+   pointer one past an object's end, and an object ending at `$xxFFFF` has that pointer at `$xx0000` in the low 16
+   bits, smaller than every pointer into the object. `for (p = a; p < a + n; p++)` would then never run. The
+   section adds the rule that no object includes that byte: the link's data bank at most 65,535 bytes, `malloc`
+   never handing out a block ending there, and a buffer from OODOS's `MEM_ALLOC` (whole pages, so it can end
+   there) used as a C object only up to the byte before. (a) The rule, as written; answer 3 stands. (b) Ordering
+   on all 24 bits after all (answer 3(b)), which doesn't fix it either: the bank doesn't carry, so the one-past
+   pointer is still `$xx0000`. (c) Pointer arithmetic carries into the bank (24-bit adds): it fixes it, at a second
+   add on every pointer step. **Recommended: (a).** The cost is one byte a bank, and the only case a program meets
+   is a `MEM_ALLOC` buffer filling a bank to its end and walked by `<`.
+4. **Static data as one segment under OODOS.** Constants, initialised data and BSS all in the data bank, so a
+   large-model `.816` has one data segment (BSS its zeroed tail), not separate constants and BSS segments in other
+   banks as vbcc's link makes them. **Recommended: as written**: `a:` through DBR reaches all static data, and it
+   is 64 KB at most, as answer 2 chose.
+5. **A cast between a data pointer and a function pointer stays an error** in the large model, though both are 4
+   bytes. **Recommended: as written**: one rule for both models.
+6. **run816 unchanged:** it keeps writing `argv` as 16-bit pointers into bank 0, and the large model's crt0 widens
+   them into a 4-byte array. The plan said run816 would write 4-byte pointers for a large image. **Recommended: the
+   crt0**, since it needs no marker in the image and no change to run816.
