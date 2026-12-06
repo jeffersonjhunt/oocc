@@ -11,14 +11,29 @@
 # the data's image) or CODE3 (bank 3), packed by size, largest first (oo2.cfg). The sizes, the cycles and the
 # stack are printed, and kept in OUTDIR if one is given.
 #
+# C4(d): OOCC_MODEL=large builds the trial in the large data model (spec/abi-65816.md section 9,
+# plans/c4-large-data.md): every C file with --data-model large, s1.s with __OOCC_LARGE__ defined, linked with
+# lib/oo2-large.lib by lib/oo2-large.cfg, whose code banks are oo2.cfg's, so the files are packed as above. Its static
+# data is in the data bank (4), and main816.c reaches the RAM device by C pointers. The checks are the same. Its code
+# is larger than the small model's: with every liboofs file in it the image would be more than the harness takes
+# (banks 1-3, $30000 bytes: oodos's run816.cpp), so liboofs is linked as a library, and only the files the trial
+# calls are in the image and packed (it calls none of manifest.c, single.c and types.c). liboofs's code is counted
+# whole, as in the small model.
+#
 # Usage: test/oo2/s1.sh BINDIR [OUTDIR]
+# OOCC_MODEL: small, the default, or large
 set -e
+case ${OOCC_MODEL:-small} in
+    small) MODEL= ; LIBNAME=oo2 ; ASMODEL= ;;
+    large) MODEL="--data-model large" ; LIBNAME=oo2-large ; ASMODEL="-D __OOCC_LARGE__=1" ;;
+    *) echo "$0: OOCC_MODEL is small or large, not '$OOCC_MODEL'" >&2; exit 2 ;;
+esac
 [ $# -ge 1 ] || { echo "usage: $0 BINDIR [OUTDIR]" >&2; exit 2; }
 BIN=$(cd "$1" && pwd)
 R=$(cd "$(dirname "$0")/../.." && pwd)
 T=$R/test/oo2/s1
-[ -f "$R/lib/oo2.lib" ] && [ -f "$R/lib/oo2.cfg" ] ||
-    { echo "no lib/oo2.lib: build it with make -C libsrc native816" >&2; exit 2; }
+[ -f "$R/lib/$LIBNAME.lib" ] && [ -f "$R/lib/$LIBNAME.cfg" ] ||
+    { echo "no lib/$LIBNAME.lib: build it with make -C libsrc native816" >&2; exit 2; }
 OODOS=$(sh "$R/ci/fetch-pin.sh" oodos)
 OOFS=$(sh "$R/ci/fetch-pin.sh" oofs)
 S1=$OODOS/test/s1
@@ -43,7 +58,7 @@ HOSTCC=${HOSTCC:-gcc}
 (cd "$W" && ./host_ref ref.img >ref.txt) || { echo "FAIL: the host's reference failed"; exit 1; }
 
 # The trial by oocc: each C file compiled once to measure its code, then again into the segment chosen for it
-CFLAGS="--native816 -O --standard c99 -I $R/include/native816 -I $OOFS/include -I $OOFS/lib -I $S1"
+CFLAGS="--native816 $MODEL -O --standard c99 -I $R/include/native816 -I $OOFS/include -I $OOFS/lib -I $S1"
 SRCS="$OOFS/lib/*.c $S1/smoke.c $S1/trial.c $S1/print.c $T/main816.c"
 : >"$W/sizes"
 for f in $SRCS; do
@@ -53,15 +68,40 @@ for f in $SRCS; do
         { cat "$W/$n.log"; echo "FAIL: $n didn't compile"; exit 1; }
     echo "$("$BIN/od65" --dump-segsize "$W/$n.o" | awk '$1 == "CODE:" { print $2 }') $f" >>"$W/sizes"
 done
-"$BIN/ca65" -o "$W/s1asm.o" "$T/s1.s"
+# shellcheck disable=SC2086 # ASMODEL is words
+"$BIN/ca65" $ASMODEL -o "$W/s1asm.o" "$T/s1.s"
+
+# link CFG MAP OUT: the trial's link. The small model links every object; the large one liboofs's as a library, so
+# that only the files the trial calls are linked
+LIBOBJS=
+for f in $OOFS/lib/*.c; do LIBOBJS="$LIBOBJS $W/$(basename "$f" .c).o"; done
+link() {
+    if [ "$LIBNAME" = oo2-large ]; then
+        rm -f "$W/oofs.lib"
+        # shellcheck disable=SC2086 # LIBOBJS are words
+        "$BIN/ar65" a "$W/oofs.lib" $LIBOBJS &&
+            "$BIN/ld65" -C "$1" -m "$2" -o "$3" "$W/s1asm.o" "$W/smoke.o" "$W/trial.o" "$W/print.o" "$W/main816.o" \
+                "$W/oofs.lib" "$R/lib/$LIBNAME.lib"
+    else
+        "$BIN/ld65" -C "$1" -m "$2" -o "$3" "$W"/*.o "$R/lib/$LIBNAME.lib"
+    fi
+}
 
 # What bank 1 and bank 2 hold besides: a link with all the code in one place gives the startup's, the library's
 # and the data's sizes
 sed -e 's/BANK1: start = \$010000, size = \$10000/BANK1: start = $010000, size = $100000/' \
     -e 's/load = BANK[23], type = ro/load = BANK1, type = ro/' -e 's/load = BANK2, run/load = BANK1, run/' \
-    "$R/lib/oo2.cfg" >"$W/measure.cfg"
-"$BIN/ld65" -C "$W/measure.cfg" -m "$W/measure.map" -o "$W/measure.bin" "$W"/*.o "$R/lib/oo2.lib" ||
-    { echo "FAIL: the trial didn't link"; exit 1; }
+    "$R/lib/$LIBNAME.cfg" >"$W/measure.cfg"
+link "$W/measure.cfg" "$W/measure.map" "$W/measure.bin" || { echo "FAIL: the trial didn't link"; exit 1; }
+# the large model packs only the liboofs files the link took (the map's "oofs.lib(NAME.o):" lines)
+if [ "$LIBNAME" = oo2-large ]; then
+    sed -n 's/^.*oofs\.lib(\(.*\)\.o):$/\1/p' "$W/measure.map" >"$W/linked"
+    [ -s "$W/linked" ] || { echo "FAIL: no liboofs file in the map"; exit 1; }
+    awk -v d="$OOFS/lib/" 'NR == FNR { in_[$1] = 1; next }
+        { f = $2; n = f; sub(/.*\//, "", n); sub(/\.c$/, "", n) }
+        index(f, d) != 1 || (n in in_)' "$W/linked" "$W/sizes" >"$W/sizes.linked"
+    mv "$W/sizes.linked" "$W/sizes"
+fi
 # a segment's size from the map's segment list (name, start, end, size in hex), 0 if it isn't there
 seg() { echo $((0x$(awk -v s="$1" '$1 == s && NF >= 4 { v = $4 } END { print v != "" ? v : 0 }' "$W/measure.map"))); }
 # bank 1 holds the startup and s1.s's code beside the files packed there
@@ -85,7 +125,7 @@ while read -r b f; do
     "$BIN/cc65" $CFLAGS --code-name "$seg" -o "$W/$n.s" "$f" >"$W/$n.log" 2>&1 &&
         "$BIN/ca65" -o "$W/$n.o" "$W/$n.s" >>"$W/$n.log" 2>&1 || { cat "$W/$n.log"; exit 1; }
 done <"$W/plan"
-"$BIN/ld65" -C "$R/lib/oo2.cfg" -m "$OUT/s1.map" -o "$OUT/s1.bin" "$W"/*.o "$R/lib/oo2.lib" ||
+link "$R/lib/$LIBNAME.cfg" "$OUT/s1.map" "$OUT/s1.bin" ||
     { echo "FAIL: the trial didn't link into banks 1-3"; exit 1; }
 
 # The run
@@ -109,4 +149,4 @@ for f in "$OOFS"/lib/*.c; do
 done
 echo "liboofs: $lib bytes of code, $ro of constants; the image $(wc -c <"$OUT/s1.bin") bytes"
 rm -rf "$W"
-[ "$fail" -eq 0 ] && echo "oocc's S1 trial on the OO-2: passed"
+[ "$fail" -eq 0 ] && echo "oocc's S1 trial on the OO-2 (${OOCC_MODEL:-small} model): passed"

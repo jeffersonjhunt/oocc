@@ -2,8 +2,15 @@
  * device of RAM at RAMDISK_BASE, which the harness reads back and compares with the host's image. As oodos's,
  * but for how the RAM disk is reached: oocc's data pointers reach bank 0 only (spec/abi-65816.md section 2), so
  * each sector is copied between it and the caller's buffer by oo2_farcopy (s1.s), with long addresses.
- * Everything else, and the trial's other files, are oodos's, unchanged (plans/c2-oo2.md, answer 3). */
+ * Everything else, and the trial's other files, are oodos's, unchanged (plans/c2-oo2.md, answer 3).
+ *
+ * C4(d): in the large data model (__OOCC_LARGE__, spec/abi-65816.md section 9) a C pointer reaches any bank, so the
+ * RAM disk is reached by pointers made from its 24-bit addresses and each sector copied by the library's memcpy
+ * (MVN between any two banks, 9.7); oo2_farcopy isn't built. The small model's code is as it was. */
 #include <stdint.h>
+#ifdef __OOCC_LARGE__
+#include <string.h>
+#endif
 #include "oofs.h"
 #include "s1.h"
 
@@ -13,8 +20,10 @@
 void smoke(void);
 int trial(const struct oofs_dev *dev);
 
+#ifndef __OOCC_LARGE__
 /* s1.s: copy n bytes from the 24-bit address src to the 24-bit address dst (bank 0's are the C pointers' own) */
 void oo2_farcopy(uint32_t dst, uint32_t src, unsigned n);
+#endif
 
 /* A sector never crosses a bank (each starts on a 512-byte boundary) */
 static int rd_read(void *user, uint32_t lba, uint32_t count, void *buf)
@@ -25,7 +34,11 @@ static int rd_read(void *user, uint32_t lba, uint32_t count, void *buf)
     if (lba > RAMDISK_SECTORS || count > RAMDISK_SECTORS - lba)
         return OOFS_EIO;
     while (count--) {
+#ifdef __OOCC_LARGE__
+        memcpy(dst, (const void *)(RAMDISK_BASE + lba * OOFS_SECTOR), OOFS_SECTOR);
+#else
         oo2_farcopy((uintptr_t)dst, RAMDISK_BASE + lba * OOFS_SECTOR, OOFS_SECTOR);
+#endif
         dst += OOFS_SECTOR;
         lba++;
     }
@@ -40,7 +53,11 @@ static int rd_write(void *user, uint32_t lba, uint32_t count, const void *buf)
     if (lba > RAMDISK_SECTORS || count > RAMDISK_SECTORS - lba)
         return OOFS_EIO;
     while (count--) {
+#ifdef __OOCC_LARGE__
+        memcpy((void *)(RAMDISK_BASE + lba * OOFS_SECTOR), src, OOFS_SECTOR);
+#else
         oo2_farcopy(RAMDISK_BASE + lba * OOFS_SECTOR, (uintptr_t)src, OOFS_SECTOR);
+#endif
         src += OOFS_SECTOR;
         lba++;
     }
