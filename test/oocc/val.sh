@@ -48,8 +48,21 @@ if [ "$1" = "--one" ]; then
     fi
     exit 0
 fi
+# why NAME, one of LARGE_MODEL below, fails in the large model: its exit code, a space, and a line of what it prints
+# (or nothing), as measured; plain and with -O alike
+model_fails() {
+    case $1 in
+        bzero) echo "1 " ;;                     # one check fails: p1, from __AX__, in bank 0
+        pptest3) echo "254 " ;;                 # the misread %s pointer: strlen runs to the cycle limit
+        void-size1) echo "1 " ;;                # its sizeof check
+        lib_common_malloc) echo "1 malloc (61000) returned something" ;;
+        *) echo "none" ;;
+    esac
+}
+
 # One listed program of the large model's, for xargs: "val.sh --stale RUN816 BINDIR REPO WORKDIR KIND FILE", KIND
-# "size" (it must still overflow a bank) or "model" (it must still fail); a line in WORKDIR/stale if it doesn't
+# "size" (it must still overflow a bank) or "model" (it must still fail as model_fails says); a line in
+# WORKDIR/stale if it doesn't
 if [ "$1" = "--stale" ]; then
     RUN816=$2
     BIN=$3
@@ -63,8 +76,23 @@ if [ "$1" = "--stale" ]; then
                 echo "$n: listed as larger than a bank in the large model, but fails otherwise: $out" >>"$W/stale" ;;
             *) echo "$n: listed as larger than a bank in the large model, but it fits: take it off" >>"$W/stale" ;;
         esac
-    elif run "$7" >/dev/null; then
+    elif out=$(run "$7"); then
         echo "$n: listed as failing in the large model, but it passes: take it off" >>"$W/stale"
+    else
+        why=$(model_fails "$n")
+        code=${why%% *}
+        text=${why#* }
+        case "$out" in
+            *"didn't build"*) ok=no ;;
+            *": exit $code, expected 0"*) ok=yes ;;
+            *) ok=no ;;
+        esac
+        if [ "$ok" = yes ] && [ -n "$text" ] && ! grep -qF "$text" "$W/$n.out"; then
+            ok=no
+        fi
+        [ "$ok" = yes ] ||
+            echo "$n: listed as failing in the large model with exit $code${text:+ and \"$text\"}, but: $out" \
+                >>"$W/stale"
     fi
     exit 0
 fi
@@ -109,7 +137,8 @@ CTYPE="lib_common_ctype"
 #   - what the test assumes of the small model: bzero sets a pointer from __AX__, 16 bits, so its bank is 0
 #     (spec/abi-65816.md 9.5); pptest3 passes a pointer for %d, which is undefined, and %s then reads a pointer
 #     out of line, into an unmapped bank; void-size1 expects 2-byte pointers; lib_common_malloc expects
-#     malloc(61000) to fail, but the large model's heap is a bank of its own:
+#     malloc(61000) to fail, but the large model's heap is a bank of its own. Each must fail as model_fails
+#     (above) records, or the run fails:
 LARGE_BIG=
 LARGE_MODEL=
 if [ "$LIBNAME" = native816-large ]; then
@@ -141,7 +170,9 @@ xargs -P "$(nproc 2>/dev/null || echo 4)" -n 1 sh "$0" --one "$RUN816" "$BIN" "$
 : >"$W/stale"
 for n in $LARGE_BIG; do echo "size $VAL/$n.c"; done >"$W/stalelist"
 for n in $LARGE_MODEL; do echo "model $VAL/$n.c"; done >>"$W/stalelist"
-xargs -P "$(nproc 2>/dev/null || echo 4)" -n 2 sh "$0" --stale "$RUN816" "$BIN" "$R" "$W" <"$W/stalelist"
+# (xargs runs its command once on empty input: the small model has none)
+[ ! -s "$W/stalelist" ] ||
+    xargs -P "$(nproc 2>/dev/null || echo 4)" -n 2 sh "$0" --stale "$RUN816" "$BIN" "$R" "$W" <"$W/stalelist"
 sed 's/^/FAIL: /' "$W/stale"
 fail=$((fail + $(wc -l <"$W/stale")))
 pass=$(grep -c '^PASS ' "$W/results" || true)
