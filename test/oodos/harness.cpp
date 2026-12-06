@@ -1,13 +1,13 @@
 /**
  * @file harness.cpp
- * @brief oocc C6(a): programs built by cl65 -t oodos run under OODOS 2.x on the emulated OO-2
- *        (plans/c6-oodos-programs.md, part 6), against ooe-6502's test API, as test/oo2's runners are.
+ * @brief oocc C6(a) and C6(b): programs built by cl65 -t oodos run under OODOS 2.x on the emulated OO-2
+ *        (plans/c6-oodos-programs.md, part 6 and C6(b)), against ooe-6502's test API, as test/oo2's runners are.
  *
- *   oodosrun KIT CARD VOLUME STACK [KEYS...]
+ *   oodosrun [-x CYCLES] [-d DIR] KIT CARD VOLUME STACK [KEYS...]
  *
- * CARD is OODOS's published card (ci/fetch-card.sh); VOLUME an OOFS image (test/oodos/run.sh makes it with mkfs.oofs
- * and oofs, from the oofs pin), which is added to the card's FAT side as TESTS.IMG, in memory: the card's file is
- * only read. The kit boots the card to the shell's prompt, and the harness types
+ * CARD is OODOS's published card (ci/fetch-card.sh); VOLUME an OOFS image (test/oodos/run.sh and suites.sh make it
+ * with mkfs.oofs and oofs, from the oofs pin), which is added to the card's FAT side as TESTS.IMG, in memory: the
+ * card's file is only read. The kit boots the card to the shell's prompt, and the harness types
  *
  *     MOUNT T: TESTS.IMG
  *     CD T:/
@@ -17,15 +17,24 @@
  * "g" and then KEYS[i] for the i-th run (\r in them as Return, \d as Ctrl-D, \b as Backspace, \z as ^Z), if
  * given. What COM1 says from the RUNNER line on (its echo left out) goes to stdout, CR LF as LF.
  *
- * The stack: STACK is the programs' stack in bytes (their .816 header's). After each key the harness steps the CPU
- * an instruction at a time until the program starts: native mode, the PC at a page's start (the entry, at its code
- * segment's start: lib/oodos.cfg), X a page's start in bank 0 holding the run's command line, Y 0 (OODOS's start
- * state, the OODOS 2.x Programmer's Guide, chapter 6). There S is the stack's top; the stack's pages below it are
- * filled with a pattern, and once the program has said its "exit:" line the lowest byte changed says the deepest it
- * went, OODOS's calls on it included. stderr gets a line a run: "stack: N bytes of STACK: LINE", and "reached its
- * bottom" if the pattern was gone to the last byte (the stack may have overflowed).
+ * A run's time: from the key, CYCLES of the CPU's (-x; 60 s of the machine's time to start and 600 s to end, if not
+ * given) for the program to start, and as many again from its start to the runner's "exit:" line. A run that takes
+ * longer (a hang), or after which the shell's prompt comes back (the runner gone), goes in stdout as its exit line,
+ * "exit: a hang, after N cycles" ("the runner ended", "it never started"); then the harness boots a new machine
+ * with the card as given and types "RUNNER -k -s N LIST.TXT" to go on after it. stderr gets "cycles: N: LINE" for
+ * each run that ended, from the key to its exit line.
  *
- * Exit 0 if the runner ran every line and the shell's prompt came back; 1 if not; 2 for a bad argument.
+ * The stack: STACK is the programs' stack in bytes (their .816 header's), or with -d each program's from the header
+ * of its file in DIR (DIR/PATH, PATH as LIST.TXT names it). After each key the harness steps the CPU an instruction
+ * at a time until the program starts: native mode, the PC at a page's start (the entry, at its code segment's
+ * start: lib/oodos.cfg), X a page's start in bank 0 holding the run's command line, Y 0 (OODOS's start state, the
+ * OODOS 2.x Programmer's Guide, chapter 6). There S is the stack's top; the stack's pages below it are filled with a
+ * pattern, and once the program has said its "exit:" line the lowest byte changed says the deepest it went, OODOS's
+ * calls on it included. stderr gets a line a run: "stack: N bytes of STACK: LINE", and "reached its bottom" if the
+ * pattern was gone to the last byte (the stack may have overflowed).
+ *
+ * Exit 0 if the runner ran every line, none hung and none reached its stack's bottom, and the shell's prompt came
+ * back; 1 if not (stdout has what the runs said, a hang's exit line with them); 2 for a bad argument.
  */
 
 #include "ooe/test_api.h"
@@ -35,7 +44,9 @@
 #include <cstdlib>
 #include <cstring>
 #include <fstream>
+#include <algorithm>
 #include <iterator>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -128,20 +139,20 @@ namespace
         return s;
     }
 
-    /// COM1, all of it so far
+    /// COM1, all of it so far, since the machine's last boot
     struct Com1
     {
-        Rig &rig;
+        Rig *rig;
         std::string out;
         size_t seen = 0;
         /// Until `text` comes after what the last until() found (`limit_s` of the machine's time). @return whether
         bool until(const std::string &text, unsigned limit_s)
         {
-            out += rig.take_output();
+            out += rig->take_output();
             if (out.find(text, seen) == std::string::npos)
             {
-                rig.wait_for(text, seconds(limit_s));
-                out += rig.take_output();
+                rig->wait_for(text, seconds(limit_s));
+                out += rig->take_output();
             }
             const size_t f = out.find(text, seen);
             if (f == std::string::npos)
@@ -156,18 +167,41 @@ namespace
             return out.substr(from, e == std::string::npos ? std::string::npos : e - from);
         }
     };
+
+    /// `t` with each CR LF as LF
+    std::string lf(const std::string &t)
+    {
+        std::string o;
+        for (size_t i = 0; i < t.size(); ++i)
+            if (!(t[i] == '\r' && i + 1 < t.size() && t[i + 1] == '\n'))
+                o += t[i];
+        return o;
+    }
 } // namespace
 
 int main(int argc, char **argv)
 {
-    if (argc < 5)
+    uint64_t limit = 0;
+    std::string dir;
+    int a = 1;
+    for (; a + 1 < argc && argv[a][0] == '-'; a += 2)
+        if (std::strcmp(argv[a], "-x") == 0)
+            limit = std::strtoull(argv[a + 1], nullptr, 0);
+        else if (std::strcmp(argv[a], "-d") == 0)
+            dir = argv[a + 1];
+        else
+            break;
+    if (argc - a < 4 || argv[a][0] == '-')
     {
-        std::fprintf(stderr, "usage: oodosrun KIT CARD VOLUME STACK [KEYS...]\n");
+        std::fprintf(stderr, "usage: oodosrun [-x CYCLES] [-d DIR] KIT CARD VOLUME STACK [KEYS...]\n");
         return 2;
     }
-    std::vector<uint8_t> card = read_file(argv[2]);
-    const std::vector<uint8_t> vol = read_file(argv[3]);
-    const unsigned long stack = std::strtoul(argv[4], nullptr, 0);
+    const char *kit = argv[a];
+    std::vector<uint8_t> card = read_file(argv[a + 1]);
+    const std::vector<uint8_t> vol = read_file(argv[a + 2]);
+    const unsigned long stack = std::strtoul(argv[a + 3], nullptr, 0);
+    char **keys = argv + a + 4;
+    const int nkeys = argc - a - 4;
     if (card.empty() || vol.empty() || stack < 256 || stack > 16384)
     {
         std::fprintf(stderr, "oodosrun: no card, no volume, or a stack outside 256 to 16384\n");
@@ -180,44 +214,72 @@ int main(int argc, char **argv)
         return 2;
     }
 
-    Rig rig;
-    Com1 com{rig, "", 0};
-    if (!rig.load_kit(argv[1]) || !rig.insert_sd(card))
-    {
-        std::fprintf(stderr, "oodosrun: %s\n", rig.error().c_str());
-        return 2;
-    }
-    auto fail = [&](const char *what) {
-        com.out += rig.take_output();
-        std::fprintf(stderr, "oodosrun: %s; COM1 said:\n%s\n", what, com.out.c_str());
+    std::unique_ptr<Rig> rig;
+    Com1 com{nullptr, "", 0};
+    std::string transcript; // COM1 from each boot's RUNNER line on, CR LF as LF, and the harness's hang lines
+    size_t from = 0;        // where this boot's runner began
+    auto fail = [&](const std::string &what) {
+        com.out += rig->take_output();
+        std::fprintf(stderr, "oodosrun: %s; COM1 said:\n%s\n", what.c_str(), com.out.c_str());
         return 1;
     };
-    if (!com.until("SYSTEM:/> ", 60))
-        return fail("no shell prompt");
-    rig.type("MOUNT T: TESTS.IMG\r");
-    if (!com.until("T: mounted (TESTS.IMG)\r\n", 20) || !com.until("SYSTEM:/> ", 10))
-        return fail("TESTS.IMG not mounted");
-    rig.type("CD T:/\r");
-    if (!com.until("T:/> ", 10))
-        return fail("no T:/ prompt");
-    const std::string runline = "RUNNER -k LIST.TXT";
-    rig.type(runline + "\r");
-    if (!com.until(runline + "\r\n", 10))
-        return fail("the runner's line wasn't echoed");
-    const size_t from = com.seen;
+    // A new machine, the card as it was given, and the runner started after the first `skip` runs. @return why not
+    auto boot = [&](int skip) -> std::string {
+        rig = std::make_unique<Rig>();
+        com = Com1{rig.get(), "", 0};
+        if (!rig->load_kit(kit) || !rig->insert_sd(card))
+            return rig->error();
+        if (!com.until("SYSTEM:/> ", 60))
+            return "no shell prompt";
+        rig->type("MOUNT T: TESTS.IMG\r");
+        if (!com.until("T: mounted (TESTS.IMG)\r\n", 20) || !com.until("SYSTEM:/> ", 10))
+            return "TESTS.IMG not mounted";
+        rig->type("CD T:/\r");
+        if (!com.until("T:/> ", 10))
+            return "no T:/ prompt";
+        const std::string runline = "RUNNER -k" + (skip ? " -s " + std::to_string(skip) : std::string()) + " LIST.TXT";
+        rig->type(runline + "\r");
+        if (!com.until(runline + "\r\n", 10))
+            return "the runner's line wasn't echoed";
+        from = com.seen;
+        return "";
+    };
+    // Run the machine until `text` comes after com.seen, or the machine's cycle count reaches `end`; "T:/> ", the
+    // shell's prompt, ends the wait too (the runner is gone). @return whether `text` came
+    auto within = [&](const std::string &text, uint64_t end) {
+        const uint64_t frame = rig->cpu_hz() / 60;
+        for (;;)
+        {
+            com.out += rig->take_output();
+            const size_t f = com.out.find(text, com.seen);
+            if (f != std::string::npos)
+            {
+                com.seen = f + text.size();
+                return true;
+            }
+            if (com.out.find("T:/> ", com.seen) != std::string::npos || rig->cycles() >= end)
+                return false;
+            rig->run(std::min<uint64_t>(frame, end - rig->cycles()));
+        }
+    };
+    std::string err = boot(0);
+    if (!err.empty())
+        return com.rig ? fail(err) : (std::fprintf(stderr, "oodosrun: %s\n", err.c_str()), 1);
 
-    const unsigned long pages = (stack + 255) / 256;
+    const uint64_t start_limit = limit ? limit : 60ULL * rig->cpu_hz();
+    const uint64_t run_limit = limit ? limit : 600ULL * rig->cpu_hz();
     int status = 0;
+    std::string hung; // the run that hung, until the next run line
     for (int run = 0;; ++run)
     {
         // The runner's next "run:" line, or its last
-        com.out += rig.take_output();
+        com.out += rig->take_output();
         while (com.out.find("run: ", com.seen) == std::string::npos &&
                com.out.find("runner: ", com.seen) == std::string::npos)
         {
-            if (!rig.wait_for("\r\n", seconds(30)))
+            if (!rig->wait_for("\r\n", seconds(30)))
                 return fail("the runner said nothing more");
-            com.out += rig.take_output();
+            com.out += rig->take_output();
         }
         const size_t r = com.out.find("run: ", com.seen), e = com.out.find("runner: ", com.seen);
         if (e != std::string::npos && (r == std::string::npos || e < r))
@@ -226,55 +288,106 @@ int main(int argc, char **argv)
         if (!com.until("\r\n", 10))
             return fail("no whole run line");
         const std::string line = com.line_at(r + 5);
+        // After a boot again, the runner must have gone on past the run that hung, or this would never end
+        if (line == hung)
+        {
+            std::fwrite(transcript.data(), 1, transcript.size(), stdout);
+            return fail("the runner ran " + line + " again after it hung: it didn't skip it");
+        }
+        hung.clear();
         const size_t sp = line.find(' ');
         const std::string args = sp == std::string::npos ? "" : line.substr(sp + 1);
 
-        rig.type("g" + (5 + run < argc ? unescape(argv[5 + run]) : std::string()));
-        // The program's start (chapter 6's state), an instruction at a time
-        const uint64_t end = rig.cycles() + 60ULL * rig.cpu_hz();
+        // The run's stack: STACK, or its file's header's (-d), 0 there meaning 4096
+        unsigned long size = stack;
+        if (!dir.empty())
+        {
+            const std::vector<uint8_t> h = read_file((dir + "/" + line.substr(0, sp)).c_str());
+            size = h.size() < 18 ? 0 : get16(h, 16) ? get16(h, 16) : 4096;
+            if (size < 256 || size > 16384)
+                return fail("no stack size in the header of " + dir + "/" + line.substr(0, sp));
+        }
+        const unsigned long pages = (size + 255) / 256;
+
+        rig->type("g" + (run < nkeys ? unescape(keys[run]) : std::string()));
+        // The program's start (chapter 6's state), an instruction at a time; or its exit line, if PROC_RUN failed
+        const uint64_t t0 = rig->cycles();
         auto started = [&] {
-            const auto &g = rig.regs816();
+            const auto &g = rig->regs816();
             if (g.e || (g.pc & 0xFF) != 0 || g.y != 0 || (g.x & 0xFF) != 0 || g.pbr == 0)
                 return false;
             for (size_t i = 0; i <= args.size(); ++i)
-                if (rig.peek_cpu(g.x + i) != (i < args.size() ? static_cast<uint8_t>(args[i]) : 0))
+                if (rig->peek_cpu(g.x + i) != (i < args.size() ? static_cast<uint8_t>(args[i]) : 0))
                     return false;
             return true;
         };
-        while (rig.cycles() < end && !started())
-            rig.run(1);
-        if (!started())
-            return fail(("the program didn't start: " + line).c_str());
-        const uint32_t s = rig.regs816().s;
-        const uint32_t bottom = ((s | 0xFF) + 1) - pages * 256;
+        bool go = false, ended = false;
+        for (unsigned long n = 0; rig->cycles() - t0 < start_limit && !(go = started()) && !ended; ++n)
+        {
+            rig->run(1);
+            if (n % 4096 == 0)
+            {
+                com.out += rig->take_output();
+                ended = com.out.find("exit: ", com.seen) != std::string::npos;
+            }
+        }
+        uint32_t s = 0, bottom = 0;
         const uint8_t FILL = 0x5A;
-        bool mapped = true;
-        for (uint32_t a = bottom; a <= s; ++a)
-            mapped = mapped && rig.peek_cpu(a) == rig.peek_physical(a);
-        if (!mapped || s >= 0x10000 || bottom >= s)
-            return fail("the stack isn't bank 0's RAM as the harness reads it");
-        rig.write_physical(bottom, std::vector<uint8_t>(s - bottom + 1, FILL));
-
-        if (!com.until("exit: ", 600) || !com.until("\r\n", 10))
-            return fail(("no exit line: " + line).c_str());
-        const std::vector<uint8_t> after = rig.read_physical(bottom, s - bottom + 1);
-        size_t low = 0;
-        while (low < after.size() && after[low] == FILL)
-            ++low;
-        const unsigned long deep = after.size() - low;
-        std::fprintf(stderr, "stack: %lu bytes of %lu: %s%s\n", deep, stack, line.c_str(),
-                     low == 0 ? " (reached its bottom)" : "");
-        if (low == 0)
+        if (go)
+        {
+            s = rig->regs816().s;
+            bottom = ((s | 0xFF) + 1) - pages * 256;
+            bool mapped = true;
+            for (uint32_t b = bottom; b <= s; ++b)
+                mapped = mapped && rig->peek_cpu(b) == rig->peek_physical(b);
+            if (!mapped || s >= 0x10000 || bottom >= s)
+                return fail("the stack isn't bank 0's RAM as the harness reads it");
+            rig->write_physical(bottom, std::vector<uint8_t>(s - bottom + 1, FILL));
+        }
+        const uint64_t t1 = rig->cycles();
+        const bool exited = (go || ended) && within("exit: ", t1 + run_limit) && com.until("\r\n", 10);
+        if (go)
+        {
+            const std::vector<uint8_t> after = rig->read_physical(bottom, s - bottom + 1);
+            size_t low = 0;
+            while (low < after.size() && after[low] == FILL)
+                ++low;
+            std::fprintf(stderr, "stack: %lu bytes of %lu: %s%s\n", static_cast<unsigned long>(after.size() - low),
+                         size, line.c_str(), low == 0 ? " (reached its bottom)" : "");
+            if (low == 0)
+                status = 1;
+        }
+        if (exited)
+            std::fprintf(stderr, "cycles: %llu: %s\n", static_cast<unsigned long long>(rig->cycles() - t0),
+                         line.c_str());
+        else
+        {
+            // A hang, or the runner gone: say so in the transcript as its exit line, and boot again for the rest
+            com.out += rig->take_output();
+            std::string seg = lf(com.out.substr(from));
+            if (!seg.empty() && seg.back() != '\n')
+                seg += '\n';
+            const unsigned long long used = rig->cycles() - (go ? t1 : t0);
+            const bool gone = com.out.find("T:/> ", com.seen) != std::string::npos;
+            const std::string what = gone ? "the runner ended" : !go && !ended ? "it never started" : "a hang";
+            transcript += seg + "exit: " + what + ", after " + std::to_string(used) + " cycles\n";
+            std::fprintf(stderr, "oodosrun: %s, after %llu cycles: %s; booting again\n", what.c_str(), used,
+                         line.c_str());
             status = 1;
+            hung = line;
+            err = boot(run + 1);
+            if (!err.empty())
+            {
+                std::fwrite(transcript.data(), 1, transcript.size(), stdout);
+                return fail(err);
+            }
+        }
     }
     if (!com.until("runner: ", 10) || !com.until("\r\n", 10) || !com.until("T:/> ", 10))
         return fail("the runner didn't end");
 
     // COM1 from the runner on, without the prompt after it, CR LF as LF
-    std::string t = com.out.substr(from, com.out.rfind("T:/> ") - from), o;
-    for (size_t i = 0; i < t.size(); ++i)
-        if (!(t[i] == '\r' && i + 1 < t.size() && t[i + 1] == '\n'))
-            o += t[i];
-    std::fwrite(o.data(), 1, o.size(), stdout);
+    transcript += lf(com.out.substr(from, com.out.rfind("T:/> ") - from));
+    std::fwrite(transcript.data(), 1, transcript.size(), stdout);
     return status;
 }
