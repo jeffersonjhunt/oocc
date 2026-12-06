@@ -197,6 +197,7 @@ static const TargetEntry TargetMap[] = {
     {   "module",       TGT_MODULE       },
     {   "nes",          TGT_NES          },
     {   "none",         TGT_NONE         },
+    {   "oodos",        TGT_OODOS        },
     {   "osic1p",       TGT_OSIC1P       },
     {   "pce",          TGT_PCENGINE     },
     {   "pet",          TGT_PET          },
@@ -259,6 +260,7 @@ static const TargetProperties PropertyTable[TGT_COUNT] = {
     { "geos-c-prn",     CPU_6502,       BINFMT_BINARY,      CTNone  },
     { "geos-c-in",      CPU_6502,       BINFMT_BINARY,      CTNone  },
     { "geos-c-in128",   CPU_6502,       BINFMT_BINARY,      CTNone  },
+    { "oodos",          CPU_65816,      BINFMT_O816,        CTNone  },  /* oocc */
 };
 
 /* Target system */

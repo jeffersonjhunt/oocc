@@ -97,6 +97,7 @@ typedef enum {
     TGT_GEOS_CBM_PRINTER,
     TGT_GEOS_CBM_INPUT,
     TGT_GEOS_CBM_INPUT128,
+    TGT_OODOS,                  /* oocc: OODOS 2.x's .816 programs, native 65816 */
     TGT_COUNT                   /* Number of target systems */
 } target_t;
 
@@ -117,6 +118,7 @@ extern target_t         Target;
 #define BINFMT_BINARY           1       /* Straight binary format */
 #define BINFMT_O65              2       /* Andre Fachat's o65 format */
 #define BINFMT_ATARIEXE         3       /* Standard Atari binary load */
+#define BINFMT_O816             4       /* oocc: OODOS 2.x's .816 programs */
 
 
 

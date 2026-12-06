@@ -1,0 +1,11 @@
+# oocc C6(a)'s harness for OODOS 2.x on the emulated OO-2 (harness.cpp), against ooe-6502's test API at the pinned
+# commit; test/oodos/run.sh builds it:
+#   cmake -S test/oodos -B build -Dooe-6502_DIR=<ooe-6502 build tree>
+cmake_minimum_required(VERSION 3.20)
+project(oodosrun CXX)
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+find_package(ooe-6502 REQUIRED COMPONENTS test_api)
+add_executable(oodosrun harness.cpp)
+target_link_libraries(oodosrun PRIVATE ooe::test_api)
+target_compile_options(oodosrun PRIVATE -Wall -Wextra -Werror)

@@ -108,6 +108,7 @@
     <ClInclude Include="ld65\mapfile.h" />
     <ClInclude Include="ld65\memarea.h" />
     <ClInclude Include="ld65\o65.h" />
+    <ClInclude Include="ld65\o816.h" />
     <ClInclude Include="ld65\objdata.h" />
     <ClInclude Include="ld65\objfile.h" />
     <ClInclude Include="ld65\scanner.h" />
@@ -142,6 +143,7 @@
     <ClCompile Include="ld65\mapfile.c" />
     <ClCompile Include="ld65\memarea.c" />
     <ClCompile Include="ld65\o65.c" />
+    <ClCompile Include="ld65\o816.c" />
     <ClCompile Include="ld65\objdata.c" />
     <ClCompile Include="ld65\objfile.c" />
     <ClCompile Include="ld65\scanner.c" />

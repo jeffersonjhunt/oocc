@@ -56,6 +56,12 @@ gives cc65's sequence).
 - `toupper(EOF)` and `tolower(EOF)` gave 0: the C locale table's EOF entry holds its results as `unsigned char`.
   C (7.4.2) has them give EOF; they do now. Found by `test/oocc/c/ctype.c`.
 
+- `_PDCLIB_prepread()` refused a stream with `_PDCLIB_FAPPEND`, so an `"a+"` stream could never be read: the first
+  read after a write and a seek gave EOF and EBADF. C (7.21.5.3) lets `"a+"` be read anywhere and written at the
+  end. The flag is out of the refusal now; `"a"` alone is still refused, as it has neither `_PDCLIB_FREAD` nor
+  `_PDCLIB_FRW`. Every native library changes, in that one object only (oocc C6(a)). Found by C6(a)'s first
+  program under OODOS; `test/oocc/c/fileio.c`.
+
 - `vsnprintf()` (and so `snprintf()`) left the output unterminated when it was cut short in plain text after the
   last conversion: only `_PDCLIB_print()` put the null character at `s[n-1]`, so only a cut inside a conversion
   got one. C (7.21.6.5) wants it in either case.

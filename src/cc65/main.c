@@ -332,6 +332,15 @@ static void SetSys (const char* Sys)
             DefineNumericMacro ("__AGAT__", 1);
             break;
 
+        case TGT_OODOS:
+            /* oocc: OODOS 2.x's programs are native code of the large data
+            ** model only (plans/c6-oodos-programs.md, answer 2)
+            */
+            DefineNumericMacro ("__OODOS__", 1);
+            Native816 = 1;
+            DataModelLarge = 1;
+            break;
+
         default:
             AbEnd ("Unknown target system '%s'", Sys);
     }

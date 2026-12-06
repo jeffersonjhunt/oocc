@@ -74,6 +74,7 @@ int RelocatableBinFmt (unsigned Format)
 
         case BINFMT_BINARY:
         case BINFMT_ATARIEXE:
+        case BINFMT_O816:       /* oocc: written as placed, relocations from each field (o816.c) */
             Reloc = 0;
             break;
 

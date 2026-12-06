@@ -75,6 +75,9 @@ static Segment*         HashTab[HASHTAB_SIZE];
 /* List of all segments */
 static Collection       SegmentList = STATIC_COLLECTION_INITIALIZER;
 
+/* oocc: why a SegWriteFunc returned SEG_EXPR_NOT_RELOCATABLE */
+const char* SegExprWhy = 0;
+
 
 
 /*****************************************************************************/
@@ -519,6 +522,14 @@ void SegWrite (const char* TgtName, FILE* Tgt, Segment* S, SegWriteFunc F, void*
                             Error ("Expression too complex in module `%s', line %u",
                                    GetFragmentSourceName (Frag),
                                    GetFragmentSourceLine (Frag));
+                            break;
+
+                        case SEG_EXPR_NOT_RELOCATABLE:
+                            /* oocc: the .816 format (o816.c) */
+                            Error ("An address .816 can't relocate in module `%s', line %u: %s",
+                                   GetFragmentSourceName (Frag),
+                                   GetFragmentSourceLine (Frag),
+                                   SegExprWhy? SegExprWhy : "no reason given");
                             break;
 
                         case SEG_EXPR_INVALID:

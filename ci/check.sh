@@ -28,7 +28,7 @@ done
 ROOT=$(git -C "$(dirname "$0")" rev-parse --show-toplevel)
 # OOCC_SHA: the commit as ci/remote.sh names it (its remote copy is a new one-commit repository).
 SHA=${OOCC_SHA:-$(git -C "$ROOT" rev-parse --short HEAD)}
-# Where run816.sh clones ooe-6502 from, and fetch-pin.sh oodos and oofs (C2): the export has no origin to derive
+# Where run816.sh clones ooe-6502 from, and fetch-pin.sh oodos and oofs (C2; C6(a)'s test/oodos too): the export has no origin to derive
 # them from, so derive them here, each only if it isn't given.
 sib() { git -C "$ROOT" remote get-url origin | sed "s#/oocc\(\.git\)*\$#/$1.git#"; }
 [ -n "$OOE6502_URL" ] || OOE6502_URL=$(sib ooe-6502)
@@ -73,6 +73,9 @@ step sh test/oocc/diff.sh "$RUN816" bin
 echo "=== the OO-2 under its ROM monitor (C2) ($(date +%T))"
 step sh test/oo2/lib.sh bin
 step sh test/oo2/s1.sh bin
+echo "=== OODOS 2.x's programs, cl65 -t oodos (C6(a)) ($(date +%T))"
+step sh test/oodos/ld65.sh bin
+step sh test/oodos/run.sh bin
 echo "=== the native suites again, optimised: OOCC_OPT=-O (C3(c)) ($(date +%T))"
 step env OOCC_OPT=-O sh test/oocc/run.sh "$RUN816" bin
 step env OOCC_OPT=-O sh test/oocc/val.sh "$RUN816" bin

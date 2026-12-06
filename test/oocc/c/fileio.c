@@ -1,7 +1,8 @@
 /* oocc C1(e2): stdio on the host's files through run816's mailbox (libsrc/native816/sys, spec/run816-hostio.md):
 ** a file written, appended to, read back, positioned with fseek/ftell, fgetpos/fsetpos and SEEK_CUR (with bytes
 ** unwritten), updated in place ("r+"), renamed and
-** removed; the errors run816 answers with (ENOENT, EBADF); a temporary file; stdin at its end (run.sh gives
+** removed; "a+" read and written (C6(a)); the errors run816 answers with (ENOENT, EBADF); a temporary file;
+** stdin at its end (run.sh gives
 ** /dev/null); stderr written apart from stdout; and the host's time. run.sh runs it in a work folder. expect: 42 */
 #include <errno.h>
 #include <stdio.h>
@@ -63,6 +64,20 @@ int main (void)
     if (remove ("io2.txt") == 0 || errno != ENOENT) return 17;
     errno = 0;
     if (close (12) != -1 || errno != EBADF) return 18;
+
+    /* C6(a): "a+" read after a write and a rewind (PDCLib's _PDCLIB_prepread refused any stream with
+    ** _PDCLIB_FAPPEND: EBADF), and written again at the end after the read; "a" alone still can't be read */
+    if ((f = fopen ("ap.txt", "w")) == 0 || fputs ("one\n", f) == EOF || fclose (f) != 0) return 26;
+    if ((f = fopen ("ap.txt", "a+")) == 0 || fputs ("two\n", f) == EOF) return 27;
+    rewind (f);
+    if (fgets (b, sizeof b, f) == 0 || strcmp (b, "one\n") != 0) return 28;
+    if (fseek (f, 0, SEEK_CUR) != 0 || fputs ("three\n", f) == EOF || fclose (f) != 0) return 29;
+    if ((f = fopen ("ap.txt", "r")) == 0 || fread (b, 1, sizeof b, f) != 14 || memcmp (b, "one\ntwo\nthree\n", 14) != 0)
+        return 30;
+    fclose (f);
+    if ((f = fopen ("ap.txt", "a")) == 0 || getc (f) != EOF || !ferror (f)) return 31;
+    fclose (f);
+    remove ("ap.txt");
 
     /* a temporary file, gone when closed */
     if ((f = tmpfile ()) == 0) return 19;

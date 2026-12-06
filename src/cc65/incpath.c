@@ -33,6 +33,9 @@
 
 
 
+/* common */
+#include "target.h"
+
 /* cc65 */
 #include "incpath.h"
 
@@ -68,6 +71,18 @@ void InitIncludePaths (void)
 void FinishIncludePaths (void)
 /* Finish creating the include path search lists. */
 {
+    /* oocc C6(a): an OODOS program's headers are the native library's
+    ** (include/native816, PDCLib's), found before cc65's own; the other
+    ** native builds name them with -I, as they always have
+    */
+    if (Target == TGT_OODOS) {
+        AddSubSearchPathFromEnv (SysIncSearchPath, "CC65_HOME", "include/native816");
+#if defined(CC65_INC) && !defined(_WIN32) && !defined(_AMIGA)
+        AddSearchPath (SysIncSearchPath, CC65_INC "/native816");
+#endif
+        AddSubSearchPathFromBin (SysIncSearchPath, "include/native816");
+    }
+
     /* Add specific paths from the environment */
     AddSearchPathFromEnv (SysIncSearchPath, "CC65_INC");
     AddSearchPathFromEnv (UsrIncSearchPath, "CC65_INC");
