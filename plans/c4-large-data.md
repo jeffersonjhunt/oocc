@@ -324,7 +324,8 @@ the 6502's output as said; a fresh adversarial review.
   - a local's address given the data bank (`n816_leasp`'s X 2, not 0): bigframe.c 1, farptr.c 2, farcopy.c 1;
     with X left as it was instead, bigframe.c passes by luck (X was 0) and farptr.c 3 and farcopy.c 3 fail;
   - an integer made a pointer sign-extended (`FarPtrFromInt` without `CF_UNSIGNED`): farptr.c 30;
-  - an index scaled in 16 bits before it is made a long (`ScaleIndex`'s order swapped): farptr.c 32.
+  - an index scaled in 16 bits before it is made a long (`ScaleIndex`'s order swapped): farptr.c 32; the same in
+    the compound assignment's path (assignment.c, `*hp -= n`): farptr.c 35.
   Each also fails some of the 30 shared tests, but for the last two, which only farptr.c catches.
 - **7. The peephole pass in the large model** (point 8; codeopt816.c's top comment): the steps follow registers
   and flags, not what a pointer means. Checked against the large model's templates:
@@ -353,3 +354,10 @@ the 6502's output as said; a fresh adversarial review.
   Pointer-heavy code is 35-45% larger and slower; code that reaches its data by name (crcloop.c) about 1%. The
   cheaper forms of 9.5 (arithmetic and order on the low word) are not done: they are point 3's later
   optimisation.
+- **8. The small model and the 6502, proved unchanged** at the branch's end against main's compiler (c583b3f62):
+  the small model's assembly for test/oocc/c and test/val, plain and `-O`, differs by the model import line alone
+  (702 files); the 6502's for test/val, test/ref and test/misc (`-t sim6502`, plain and `-Oirs`) and for
+  libsrc/common, c64, cbm and conio (`-t c64 -Oirs`, and upstream's `--cpu 65816 -O`) not at all.
+- **Left for later, as the plan says:** 9.5's cheaper forms (arithmetic and order on the low word), measured, once
+  C4(c) and C4(d) give the large model its library and its trial; the differential suite in the large model
+  (needs `printf`: C4(c)). Large frames (an operand past 255 bytes from S) are refused in both models, as before.
