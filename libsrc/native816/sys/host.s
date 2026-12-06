@@ -11,6 +11,7 @@
         .i16
 
         .export __oocc_host
+        .forceimport __oocc_model_small  ; bank-0 pointers: the small model's (spec/abi-65816.md 9.1)
 
 MBOX    = $0FFF00               ; go, then the request's fields, as in sys/oocc_sys.h's struct _oocc_req
 RESULT  = 16                    ; the offset of result: what run816 writes, with err after it

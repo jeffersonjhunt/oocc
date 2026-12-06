@@ -9,6 +9,7 @@
         .i16
 
         .export _memset
+        .forceimport __oocc_model_small  ; bank-0 pointers: the small model's (spec/abi-65816.md 9.1)
 
         .segment "LIBCODE"
 
