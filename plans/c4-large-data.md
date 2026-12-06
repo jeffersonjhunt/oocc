@@ -535,8 +535,16 @@ said; the `mem*` measurement recorded here, with (c) kept or brought back to the
     and `rev32` and also `rev12`, `rev34`, `rev51`; with `-O`, where `BIG` is empty: `rev32`, `rev34`, `rev51`) and the
     four small-model assumptions; in `pdclib.sh`, keep the stream drivers out in the large model with `-O` as
     without it in the small model. Or give the large config more code room (bank 1 is the program's only code
-    bank under run816; bank 3, the library's, has room). Until the owner answers, `ci/check.sh` leaves `val.sh`
-    and `pdclib.sh -O` out of the large model's passes.
+    bank under run816; bank 3, the library's, has room).
+  - **The owner's answer (2026-12-06):** "a". Skipped in the large model only, each with its reason in the
+    script: in `val.sh`, `LARGE_BIG` by the measured overflow of bank 1 (plain: `compare-rev12` 565 bytes,
+    `rev34` 13,405, `rev51` 10,864; `-O`: `rev32` 2,714, `rev34` 8,956, `rev51` 6,818) and `LARGE_MODEL`
+    (`bzero`, `pptest3`, `void-size1`, `lib_common_malloc`); in `pdclib.sh` with `-O`, `LARGE_BIG` (`fprintf`
+    16,825, `printf` 13,723, `vfprintf` 17,377, `vprintf` 16,985). The lists are exact: each listed program is
+    still built, and a size skip that links, or a model skip that passes, fails the run ("take it off"); seen to
+    fail with `compare-rev31` listed with `-O` (it fits), `add1` listed as a model skip, and `strlen` among
+    pdclib's. Programs not listed run as before. Large-model counts: `val.sh` 281 passed, 37 not run plain; 283
+    and 35 with `-O`; `pdclib.sh` 150 passed, 11 not run, both ways. Both run in `ci/check.sh` again.
 - **8. Tests** (each seen to fail against a scratch copy):
   - `test/oocc/c/farmem.c`: `memcpy`, `memmove`, `memset` between static data, a local, the heap and another
     bank, every pair both ways, lengths 0, 1, 7, 8, 255, 300; overlaps both ways in each place; at a bank's end
@@ -550,9 +558,10 @@ said; the `mem*` measurement recorded here, with (c) kept or brought back to the
     run (the key oo2run types lands in one). It passes in both models; `lib.sh` also links it, large, with
     `farmove_a.s`'s data-bank stub, and that must fail: it does ("the interrupted copy is wrong from byte
     1607"), as the handler's copy rewrites the stub's banks and MVN reads them again for each byte.
-- **9. The gate** (`ci/check.sh`): the large model's `run.sh`, `ref.sh`, `misc.sh` and `lib.sh`, plain and `-O`,
-  `pdclib.sh` plain, and 500 differential seeds (3001-3500, past the small model's: 3.0 s here, a quarter of
-  the small run's time, so about 22 s on the x86-64 host).
+- **9. The gate** (`ci/check.sh`): the large model's `run.sh`, `val.sh`, `pdclib.sh`, `ref.sh`, `misc.sh` and
+  `lib.sh`, plain and `-O` (`val.sh` and `pdclib.sh -O` from the owner's "a"), and 500 differential seeds
+  (3001-3500, past the small model's: 3.0 s here; 27 s on the x86-64 host, against 89 s for the small model's
+  2,000).
 - **The small model and the 6502 unchanged:** the branch changes nothing in `src/`, the 6502 libraries or cc65's
   own headers. Against main (316c3cfdb), the small library's 175 C objects' assembly is byte-identical, its
   assembly sources emit the same bytes and symbols, both small libraries' members are in the same order, and

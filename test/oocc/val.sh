@@ -48,6 +48,26 @@ if [ "$1" = "--one" ]; then
     fi
     exit 0
 fi
+# One listed program of the large model's, for xargs: "val.sh --stale RUN816 BINDIR REPO WORKDIR KIND FILE", KIND
+# "size" (it must still overflow a bank) or "model" (it must still fail); a line in WORKDIR/stale if it doesn't
+if [ "$1" = "--stale" ]; then
+    RUN816=$2
+    BIN=$3
+    R=$4
+    W=$5
+    n=$(basename "$7" .c)
+    if [ "$6" = size ]; then
+        out=$(run "$7") || true
+        case "$out" in
+            *"didn't build"*) grep -q "overflows memory area" "$W/$n.log" ||
+                echo "$n: listed as larger than a bank in the large model, but fails otherwise: $out" >>"$W/stale" ;;
+            *) echo "$n: listed as larger than a bank in the large model, but it fits: take it off" >>"$W/stale" ;;
+        esac
+    elif run "$7" >/dev/null; then
+        echo "$n: listed as failing in the large model, but it passes: take it off" >>"$W/stale"
+    fi
+    exit 0
+fi
 
 [ $# -eq 2 ] || { echo "usage: $0 RUN816 BINDIR" >&2; exit 2; }
 RUN816=$1
@@ -79,7 +99,25 @@ BIG="compare-rev31 compare-rev32"
 case " $OOCC_OPT " in *" -O "*) BIG= ;; esac
 # - answer 10: cc65's classification of DEL and of 128 to 255, its targets' character sets', not C's:
 CTYPE="lib_common_ctype"
-SKIP=" $(echo $ASM6502 $GOTO_WRAP $FNPTR $WRONG $ZP $BIG $CTYPE) "
+# - C4(c), the owner's answer "a" (plans/c4-large-data.md), the large model only. Each is still compiled, and run
+#   unless it doesn't link, so a stale entry fails the run: one of LARGE_BIG that links, or one of LARGE_MODEL
+#   that passes.
+#   - one file's code larger than the large model's code bank (bank 1, native816-large.cfg), by the measured
+#     overflow: unoptimised, compare-rev12 by 565 bytes, compare-rev34 by 13,405, compare-rev51 by 10,864
+#     (compare-rev31 and compare-rev32, BIG above, overflow by 4,899 and 9,939); with -O, compare-rev32 by
+#     2,714, compare-rev34 by 8,956, compare-rev51 by 6,818:
+#   - what the test assumes of the small model: bzero sets a pointer from __AX__, 16 bits, so its bank is 0
+#     (spec/abi-65816.md 9.5); pptest3 passes a pointer for %d, which is undefined, and %s then reads a pointer
+#     out of line, into an unmapped bank; void-size1 expects 2-byte pointers; lib_common_malloc expects
+#     malloc(61000) to fail, but the large model's heap is a bank of its own:
+LARGE_BIG=
+LARGE_MODEL=
+if [ "$LIBNAME" = native816-large ]; then
+    LARGE_BIG="compare-rev12 compare-rev34 compare-rev51"
+    case " $OOCC_OPT " in *" -O "*) LARGE_BIG="compare-rev32 compare-rev34 compare-rev51" ;; esac
+    LARGE_MODEL="bzero pptest3 void-size1 lib_common_malloc"
+fi
+SKIP=" $(echo $ASM6502 $GOTO_WRAP $FNPTR $WRONG $ZP $BIG $CTYPE $LARGE_BIG $LARGE_MODEL) "
 
 fail=0
 skipped=0
@@ -99,6 +137,13 @@ for n in $SKIP; do
 done
 : >"$W/results"
 xargs -P "$(nproc 2>/dev/null || echo 4)" -n 1 sh "$0" --one "$RUN816" "$BIN" "$R" "$W" <"$W/list"
+# The large model's listed programs must still fail as listed
+: >"$W/stale"
+for n in $LARGE_BIG; do echo "size $VAL/$n.c"; done >"$W/stalelist"
+for n in $LARGE_MODEL; do echo "model $VAL/$n.c"; done >>"$W/stalelist"
+xargs -P "$(nproc 2>/dev/null || echo 4)" -n 2 sh "$0" --stale "$RUN816" "$BIN" "$R" "$W" <"$W/stalelist"
+sed 's/^/FAIL: /' "$W/stale"
+fail=$((fail + $(wc -l <"$W/stale")))
 pass=$(grep -c '^PASS ' "$W/results" || true)
 grep '^FAIL ' "$W/results" | sed 's/^FAIL //' | sort || true
 fail=$((fail + $(grep -c '^FAIL ' "$W/results" || true)))
