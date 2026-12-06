@@ -38,8 +38,10 @@ static _PDCLIB_inline void memswp( char * i, char * j, size_t size )
 */
 #ifdef __OOCC_LARGE__
 /* oocc C4(c): 64 4-byte pointers put the frame past what the native back end
-   reaches from S (255 bytes); where size_t is 16 bits, nmemb < 65536 and the
-   larger part is the one stacked, so 16 levels of 2 entries are enough.
+   reaches from S (255 bytes). The larger part is the one stacked, so each
+   level stacked at least halves what is left; where size_t is 16 bits, fewer
+   than 65,536 bytes, and a part of T elements or fewer is not partitioned, so
+   at most about 14 levels of 2 entries: 16 are enough.
 */
 #define STACKSIZE 32
 #else
@@ -113,7 +115,11 @@ void qsort( void * base, size_t nmemb, size_t size, int ( *compar )( const void 
             memswp( base_, j, size );
 
             /* larger subfile base / limit to stack, sort smaller */
-            if ( j - base_ > limit - i )
+            /* oocc C4(c) review F1: compared as size_t; as ptrdiff_t, which is
+               16 bits, a part over 32,767 bytes compared as negative, so the
+               smaller part was stacked and the stack overran (in both models).
+            */
+            if ( ( size_t )( j - base_ ) > ( size_t )( limit - i ) )
             {
                 /* left is larger */
                 PUSH( base_, j );

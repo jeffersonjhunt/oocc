@@ -2,7 +2,8 @@
 # oocc's native 65816 tests: each test/oocc/c/*.c is compiled with cc65 --native816, assembled, linked with
 # the native library (lib/native816.lib: crt0, the runtime and the C library), and run in run816, in a work folder
 # of its own (files it writes go there) with the words of its "args: ..." comment, if it has one, after the image
-# and stdin from /dev/null; its exit code must be the one its "expect: N" comment gives.
+# and stdin from /dev/null; its exit code must be the one its "expect: N" comment gives. It has 10,000,000 cycles,
+# or the number its "cycles: N" comment gives (C4(c): qsortbig.c).
 # run816 turns a crash into 255 and a hang into 254; a function that leaves the stack unbalanced does one or the
 # other, since its RTL returns somewhere else.
 # test/oocc/abi/calls.s, the convention's call sequences by hand, must exit 42 too.
@@ -42,7 +43,7 @@ one() {
     shift 2
     set +e
     mkdir -p "$W/run.$n"
-    (cd "$W/run.$n" && "$RUN816" -x 10000000 "../$n.bin" "$@" <"/dev/null" >"../$n.out" 2>&1)
+    (cd "$W/run.$n" && "$RUN816" -x "$CYCLES" "../$n.bin" "$@" <"/dev/null" >"../$n.out" 2>&1)
     rc=$?
     set -e
     [ "$rc" -eq "$e" ] || { echo "$n: exit $rc, expected $e $(cat "$W/$n.out")"; return 1; }
@@ -59,6 +60,8 @@ set -e
 if [ "$rc" -eq 42 ]; then pass=$((pass + 1)); else echo "abi/calls.s: exit $rc, expected 42"; fail=$((fail + 1)); fi
 for t in "$H"/c/*.c; do
     expect=$(sed -n 's/.*expect: \([0-9][0-9]*\).*/\1/p' "$t" | head -1)
+    CYCLES=$(sed -n 's/.*cycles: \([0-9][0-9]*\).*/\1/p' "$t" | head -1)
+    CYCLES=${CYCLES:-10000000}
     if [ -z "$expect" ]; then
         echo "$(basename "$t"): no 'expect: N' comment"
         fail=$((fail + 1))
@@ -76,6 +79,7 @@ if [ $((pass + fail)) -eq 0 ]; then
     rm -rf "$W"
     exit 1
 fi
+CYCLES=10000000
 if one "$H/c/ret42.c" 43 >/dev/null; then
     echo "FAIL: ret42.c held to 43 passed: the check can't fail"
     fail=$((fail + 1))
