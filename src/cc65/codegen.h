@@ -85,6 +85,20 @@
 #define CF_FIXARGC      0x0100  /* Function has fixed arg count */
 #define CF_FORCECHAR    0x0200  /* Handle chars as chars, not ints */
 #define CF_NOKEEP       0x0400  /* Value may get destroyed when storing */
+/* oocc C4(e): natively in the large data model, the address in the primary
+** (an indirect access's, or an address added to by n816_addaddr_static) is in
+** the data bank, so reached by its low 16 bits through DBR
+** (spec/abi-65816.md 9.3, 9.4): exprdesc.h's E_DATA_BANK
+*/
+#define CF_DATABANK     0x10000
+/* oocc C4(e): natively in the large data model, a data pointer's arithmetic
+** with an integer (p + i, p - i, p++, p += n) on its low word only: the bank
+** (X, or the variable's high word) is kept, and the integer, scaled, is 16
+** bits (spec/abi-65816.md 9.5's low-16-bit form: the same result for every
+** case C defines, as an object never crosses a bank and no object includes a
+** bank's last byte, 9.3)
+*/
+#define CF_PTRLOW       0x20000
 
 /* Type of address */
 #define CF_ADDRMASK     0xF000  /* Bit mask of address type */

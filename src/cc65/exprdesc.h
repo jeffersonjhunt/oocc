@@ -181,6 +181,16 @@ enum {
     /* Expression result must be known to the compiler and generate no code to load */
     E_EVAL_C_CONST          = E_EVAL_COMPILER_KNOWN | E_EVAL_NO_CODE,
 
+    /* oocc C4(e): natively in the large data model, an E_LOC_EXPR whose
+    ** address in the primary is a static object's element, so in the data
+    ** bank (spec/abi-65816.md 9.3): A and X hold all 24 bits as for any
+    ** pointer, and the templates may reach it by its low 16 through DBR
+    ** (9.4). Set only by parseadd's subscript of a static by name, after
+    ** ED_IndExpr; cleared wherever the location changes, and kept by none of
+    ** the masks below.
+    */
+    E_DATA_BANK             = 0x1000000,
+
     /* Flags to combine from subexpressions */
     E_MASK_VIRAL            = E_SIDE_EFFECTS,
 
@@ -299,6 +309,14 @@ static inline int ED_IsLocExpr (const ExprDesc* Expr)
 /* Return true if the expression is an expression referenced in the primary */
 {
     return (Expr->Flags & E_MASK_LOC) == E_LOC_EXPR;
+}
+
+static inline int ED_IsDataBankExpr (const ExprDesc* Expr)
+/* oocc: true if the expression is E_LOC_EXPR and its address is known to be
+** in the data bank (E_DATA_BANK)
+*/
+{
+    return (Expr->Flags & (E_MASK_LOC | E_DATA_BANK)) == (E_LOC_EXPR | E_DATA_BANK);
 }
 
 static inline int ED_IsLocLiteral (const ExprDesc* Expr)

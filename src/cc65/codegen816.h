@@ -93,7 +93,7 @@ void n816_putstatic (unsigned Flags, uintptr_t Label, long Offs);
 void n816_getind (unsigned Flags, unsigned Offs);
 void n816_putind (unsigned Flags, unsigned Offs);
 void n816_leasp (int Offs);
-void n816_addaddr_local (int Offs);
+void n816_addaddr_local (unsigned Flags, int Offs);
 void n816_addaddr_static (unsigned Flags, uintptr_t Label, long Offs);
 void n816_addlocal (unsigned Flags, int Offs);
 void n816_addstatic (unsigned Flags, uintptr_t Label, long Offs);

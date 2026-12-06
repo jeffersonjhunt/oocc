@@ -3,7 +3,7 @@
 # library-free test in test/oocc/c (those with no #include: the large model's library is C4(c)'s) and every test in
 # test/oocc/large/ is compiled with cc65 --native816 --data-model large, linked with test/oocc/large/crt0.s (static
 # data in bank 2, DBR set to it) and the runtime helpers (libsrc/native816/rt816.s) by large.cfg, and run; its exit
-# code must be the one its "expect: N" comment gives. run816 turns a crash into 255 and a hang into 254. All 34 must
+# code must be the one its "expect: N" comment gives. run816 turns a crash into 255 and a hang into 254. All 36 must
 # run (a test in test/oocc/large/ with #include is a failure, not skipped); volread.c's volatile reads must survive -O.
 # Then the checks are shown to fail: ret42.c held to 43 must be reported as a failure; and the model guard (9.1): a
 # large object must not link with the small model's library (lib/native816.lib, which must be built), nor with its
@@ -58,14 +58,15 @@ for t in "$R"/test/oocc/c/*.c "$H"/*.c; do
     fi
 done
 # Every test that runs today: 30 library-free ones from test/oocc/c and test/oocc/large's own. Raise it with each new one.
-if [ "$pass" -lt 34 ]; then
-    echo "FAIL: only $pass tests passed, not 34: fewer found than there are"
+if [ "$pass" -lt 36 ]; then
+    echo "FAIL: only $pass tests passed, not 36: fewer found than there are"
     fail=$((fail + 1))
 fi
-# Review F2: under -O, volatile reads through pointers whose values are unused stay (volread.c: five loads)
+# Review F2: under -O, volatile reads through pointers whose values are unused stay (volread.c: five loads, by
+# [r0],y or, at offset 0, [r0]: C4(e))
 # shellcheck disable=SC2086 # options are words
 "$BIN/cc65" $CC -O -o "$W/volread-O.s" "$H/volread.c"
-nread=$(grep -c 'lda[[:space:]]*\[r0\],y' "$W/volread-O.s" || true)
+nread=$(grep -c 'lda[[:space:]]*\[r0\]' "$W/volread-O.s" || true)
 if [ "$nread" -ne 5 ]; then
     echo "FAIL: volread.c with -O reads through a pointer $nread times, not 5: a volatile read was dropped"
     fail=$((fail + 1))

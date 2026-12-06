@@ -379,7 +379,7 @@ ExprDesc* ED_MakeConstBool (ExprDesc* Expr, long Value)
 ExprDesc* ED_FinalizeRValLoad (ExprDesc* Expr)
 /* Finalize the result of LoadExpr to be an rvalue in the primary register */
 {
-    Expr->Flags &= ~(E_MASK_LOC | E_MASK_RTYPE | E_ADDRESS_OF);
+    Expr->Flags &= ~(E_MASK_LOC | E_MASK_RTYPE | E_ADDRESS_OF | E_DATA_BANK);
     Expr->Flags &= ~E_CC_SET;
     Expr->Flags |= (E_LOC_PRIMARY | E_RTYPE_RVAL);
     Expr->Sym   = 0;
@@ -400,7 +400,7 @@ void ED_AddrExpr (ExprDesc* Expr)
             break;
 
         case E_LOC_EXPR:
-            Expr->Flags &= ~(E_MASK_LOC | E_MASK_RTYPE);
+            Expr->Flags &= ~(E_MASK_LOC | E_MASK_RTYPE | E_DATA_BANK);
             Expr->Flags |= E_LOC_PRIMARY | E_RTYPE_RVAL;
             break;
 
@@ -427,6 +427,12 @@ void ED_AddrExpr (ExprDesc* Expr)
 void ED_IndExpr (ExprDesc* Expr)
 /* Dereference Expr */
 {
+    /* oocc: whatever the primary held, it doesn't hold a data bank address
+    ** now (parseadd sets E_DATA_BANK again after this where it holds).
+    ** Defensive: ED_FinalizeRValLoad and ED_AddrExpr already drop it on every
+    ** path the C4(e) review could build (its R3); no test fails without it.
+    */
+    Expr->Flags &= ~E_DATA_BANK;
     switch (Expr->Flags & E_MASK_LOC) {
         case E_LOC_NONE:
             Expr->Flags &= ~(E_MASK_LOC | E_MASK_RTYPE);
