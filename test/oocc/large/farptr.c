@@ -25,6 +25,8 @@ static char *sinit = (char *) ((long) sbuf + 2);   /* static initialisers: 24-bi
 static long linit = (long) stab;
 static char *finit = FAR + 1;
 static char *strs[] = { "lit", sbuf + 1 };
+static void vinit = { (char) 1, sbuf, FAR, 0x1234 };   /* cc65's void initialiser: addresses of 4 bytes */
+static int vafter = 77;
 
 static int bank(const void *p) { return (int) ((unsigned long) p >> 16); }
 static unsigned low(const void *p) { return (unsigned) (unsigned long) p; }
@@ -180,6 +182,11 @@ static int checks(void)
     /* static initialisers */
     if (*sinit != 'a' || (int *) linit != stab || bank (sinit) != 2 || (linit >> 16) != 2) return 37;
     if (*finit != 'B' || bank (finit) != 3 || *strs[0] != 'l' || *strs[1] != 't' || bank (strs[0]) != 2) return 38;
+    {
+        unsigned char *v = (unsigned char *) &vinit;
+        if (sizeof vinit != 11 || v[0] != 1 || *(char **) (v + 1) != sbuf || *(char **) (v + 5) != FAR) return 40;
+        if (*(int *) (v + 9) != 0x1234 || vafter != 77) return 40;
+    }
     return 0;
 }
 

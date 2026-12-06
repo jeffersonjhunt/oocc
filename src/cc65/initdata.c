@@ -708,12 +708,23 @@ static unsigned ParseVoidInit (Type* T)
                 Size += SIZEOF_CHAR;
                 break;
 
+            case T_PTR:
+            case T_ARRAY:
+                /* oocc: natively an address is stored in its type's size
+                ** (AddrType): 4 bytes for a function pointer, and for any
+                ** address in the large data model. Counted as stored.
+                */
+                if (Native816 && (CG_TypeOf (Expr.Type) & CF_TYPEMASK) == CF_LONG) {
+                    DefineData (&Expr);
+                    Size += SIZEOF_LONG;
+                    break;
+                }
+                /* FALLTHROUGH */
+
             case T_SHORT:
             case T_USHORT:
             case T_INT:
             case T_UINT:
-            case T_PTR:
-            case T_ARRAY:
                 if (ED_IsConstAbsInt (&Expr)) {
                     /* Make it word sized */
                     Expr.IVal &= 0xFFFF;
