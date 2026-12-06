@@ -1,0 +1,86 @@
+#!/bin/sh
+# oocc C6(a): programs built by cl65 -t oodos run under OODOS 2.x on the emulated OO-2 (plans/c6-oodos-programs.md,
+# part 6). The published OODOS 2.2 card (ci/fetch-card.sh), kit oo2/0.11 of ooe-6502 at util/run816/ooe-6502.pin,
+# and an OOFS volume made by mkfs.oofs and oofs (built from oofs at util/run816/oofs.pin, as oodos's own tests make
+# theirs) holding RUNNER.816 (runner.c), FIRST.816 (first.c), LIST.TXT (below) and DIR/IN.TXT. The harness
+# (harness.cpp) boots the card, mounts the volume and has RUNNER run LIST.TXT's lines, each by PROC_RUN, typing the
+# echo run's line and Ctrl-D. What COM1 says must be what the same two sources built by the host's gcc say, run the
+# same way in a host folder holding the same files (runner.c's host build: fork and exec, argv[0] "", the command
+# line split by crt0's rules, coded apart), stdin the echo run's line. The deepest stack each run used is printed,
+# and a run whose stack was used to its last byte fails.
+#
+# Usage: test/oodos/run.sh BINDIR [OUTDIR]     OUTDIR keeps COM1's text, the host's and the stack lines
+set -e
+[ $# -ge 1 ] || { echo "usage: $0 BINDIR [OUTDIR]" >&2; exit 2; }
+BIN=$(cd "$1" && pwd)
+H=$(cd "$(dirname "$0")" && pwd)
+R=$(cd "$H/../.." && pwd)
+[ -f "$R/lib/oodos.lib" ] && [ -f "$R/lib/oodos.cfg" ] ||
+    { echo "no lib/oodos.lib: build it with make -C libsrc native816" >&2; exit 2; }
+OOFS=$(sh "$R/ci/fetch-pin.sh" oofs)
+CARD=$(sh "$R/ci/fetch-card.sh")
+PIN=$(head -1 "$R/util/run816/ooe-6502.pin")
+OOE=${OOCC_CACHE:-$HOME/.cache/oocc}/ooe-6502-$PIN
+[ -f "$OOE/.oocc-built" ] || sh "$R/ci/run816.sh" "$(mktemp -d)" >/dev/null
+W=$(mktemp -d "${TMPDIR:-/tmp}/oocc-oodos.XXXXXX")
+OUT=${2:-$W/out}
+mkdir -p "$OUT"
+HOSTCC=${HOSTCC:-gcc}
+
+# The harness, and oofs's tools (its Makefile's sources, built here: the pin's checkout is only read)
+cmake -S "$H" -B "$W/harness" -DCMAKE_BUILD_TYPE=Release -Dooe-6502_DIR="$OOE/build" >"$W/harness.log" 2>&1 &&
+    cmake --build "$W/harness" >>"$W/harness.log" 2>&1 || { cat "$W/harness.log"; echo "FAIL: the harness"; exit 1; }
+"$HOSTCC" -std=c99 -O1 -I "$OOFS/include" -I "$OOFS/lib" -I "$OOFS/host" -o "$W/mkfs.oofs" \
+    "$OOFS/cmd/mkfs.c" "$OOFS"/lib/*.c "$OOFS"/host/*.c
+"$HOSTCC" -std=c99 -O1 -I "$OOFS/include" -I "$OOFS/lib" -I "$OOFS/host" -I "$OOFS/cmd" -I "$OOFS/fuse" \
+    -o "$W/oofs" "$OOFS/cmd/oofs.c" "$OOFS/cmd/vol.c" "$OOFS/cmd/osg.c" "$OOFS/cmd/bundle.c" "$OOFS/fuse/fmap.c" \
+    "$OOFS"/lib/*.c "$OOFS"/host/*.c
+
+# The programs, both ways
+"$BIN/cl65" -t oodos -O -o "$W/RUNNER.816" "$H/runner.c"
+"$BIN/cl65" -t oodos -O -o "$W/FIRST.816" "$H/first.c"
+"$HOSTCC" -std=c99 -D_POSIX_C_SOURCE=200809L -DRUNNER_HOST -O1 -o "$W/host-runner" "$H/runner.c"
+mkdir "$W/host"
+"$HOSTCC" -std=c99 -D_POSIX_C_SOURCE=200809L -O1 -o "$W/host/FIRST.816" "$H/first.c"
+STACK=$(od -An -tu2 -j16 -N2 "$W/FIRST.816" | tr -d ' ')
+
+# The list: what the program is run with, the echo run's input
+cat >"$W/LIST.TXT" <<'LIST'
+# test/oodos/run.sh: FIRST.816's runs
+FIRST.816 args one "two words"  "" x"y z"w end
+FIRST.816 files
+FIRST.816 heap
+FIRST.816 time
+FIRST.816 echo
+FIRST.816 exit 7
+FIRST.816 ret 42
+LIST
+echo in >"$W/IN.TXT"
+
+# The volume
+"$W/mkfs.oofs" -q -s 512K -b 1024 -n 2048 -L Tests -T 2026-12-04T12:00:00 "$W/TESTS.IMG"
+for f in RUNNER.816 FIRST.816 LIST.TXT; do "$W/oofs" "$W/TESTS.IMG" cp "$W/$f" ":/$f"; done
+"$W/oofs" "$W/TESTS.IMG" mkdir :/DIR
+"$W/oofs" "$W/TESTS.IMG" cp "$W/IN.TXT" :/DIR/IN.TXT
+
+# The host's run
+cp "$W/LIST.TXT" "$W/host/LIST.TXT"
+mkdir "$W/host/DIR"
+cp "$W/IN.TXT" "$W/host/DIR/IN.TXT"
+(cd "$W/host" && printf 'abc def\n' | ../host-runner LIST.TXT) >"$OUT/host.txt" || true
+
+# OODOS's: the echo run (the fifth) types its line and Ctrl-D
+fail=0
+"$W/harness/oodosrun" "$OOE/oo2/0.11" "$CARD" "$W/TESTS.IMG" "$STACK" "" "" "" "" 'abc def\r\d' \
+    >"$OUT/com1.txt" 2>"$OUT/stack.txt" || { echo "FAIL: the harness"; fail=1; }
+cat "$OUT/stack.txt"
+if ! cmp -s "$OUT/host.txt" "$OUT/com1.txt"; then
+    echo "FAIL: COM1 isn't the host's:"
+    diff "$OUT/host.txt" "$OUT/com1.txt" | head -20
+    fail=1
+fi
+runs=$(grep -c '^exit: code' "$OUT/com1.txt" || true)
+[ "$runs" -eq 7 ] || { echo "FAIL: $runs runs ended, not 7"; fail=1; }
+rm -rf "$W"
+if [ "$fail" -eq 0 ]; then echo "OODOS programs: $runs runs, COM1 the host's"; else echo "OODOS programs: FAILED"; fi
+[ "$fail" -eq 0 ]
