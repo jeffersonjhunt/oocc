@@ -52,7 +52,7 @@ struct Arena {
 #define OWN_HDR         6u      /* A block of its own's header: pages, distance, 1 */
 #define OWN_MARK        1u
 
-static Arena*   Arenas;         /* The arenas, newest first */
+static Arena*   Arenas;         /* The arenas, oldest first */
 
 
 
@@ -102,8 +102,17 @@ static Arena* NewArena (void)
     F->Next = 0;
     A->Free = F;
     A->End = (char*) F + F->Size;
-    A->Next = Arenas;
-    Arenas = A;
+    A->Next = 0;
+    /* At the list's end: the first arenas, the data bank's, are tried first */
+    if (Arenas == 0) {
+        Arenas = A;
+    } else {
+        Arena* L = Arenas;
+        while (L->Next != 0) {
+            L = L->Next;
+        }
+        L->Next = A;
+    }
     return A;
 }
 
