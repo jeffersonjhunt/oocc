@@ -28,15 +28,20 @@ owner tells it).
 
 ## Questions for the owner
 
-1. **How a program is built.** OODOS's `.816` is made by oodos's `tools/mk816.py`, which runs the link itself
-   several times (once a segment's base moves) and compares.
-   - (a) A script, `bin/oodos-cc` (or a name you choose), that compiles with `--native816 --data-model large`,
-     and links with `lib/oodos.lib` by `lib/oodos.cfg` through a pinned `mk816.py`, giving `PROG.816`. No change to
-     cc65's target list.
-   - (b) A cc65 target, `cl65 -t oodos`, in `src/common/target.c` and cl65, which runs `mk816.py` itself.
+1. **How a program is built.** (Revised 2026-12-06 on the owner's point: no Python on OODOS or the OO-2, and oocc
+   compiled by oocc is to run under OODOS, stage C5, so the tool chain can't depend on Python or a shell script.)
+   - (a) **ld65 writes `.816` itself**, a new output format beside its `bin`, `o65` and `xex` (`src/ld65/o816.c`,
+     chosen by the link config's `FORMAT`). ld65 already knows every relocation from its fixups, so it writes the
+     table directly (high byte, bank byte, 24-bit address, ch. 6) in one link. **And `cl65 -t oodos`**, a cc65
+     target: the large model, `lib/oodos.lib`, `oodos.cfg`, one command from source to `PROG.816`. Both are C, so
+     they come along when oocc is built by oocc. oodos's `mk816.py` stays as a host-side check in oocc's gate only:
+     the same program made both ways, and both files checked with `mk816.py --dump` (as the loader checks them);
+     the card's own loader is the final check.
+   - (b) A shell script driving oodos's `mk816.py` (the earlier recommendation): quickest now, but Python and the
+     shell don't exist on OODOS, so it would be replaced before C5.
 
-   **Recommended: (a).** It's what OODOS needs today with no change to cl65; a `-t oodos` can wrap it later if
-   users want `cl65`'s one command.
+   **Recommended: (a).** A new ld65 format is upstream's own pattern (o65 is the model for it), and it's the only
+   one of the two that survives self-hosting. It adds a part to C6(a): the format and the target, before crt0.
 2. **Models.** OODOS never gives a program its data in bank 0, so **only the large model** is built for OODOS
    (`lib/oodos.lib` is large, and the model guard refuses a small object). **Recommended: large only.**
 3. **How the suites run on the card.**
