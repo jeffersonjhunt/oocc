@@ -27,6 +27,15 @@
 ** The pseudo-registers: r0 and r1 are each operation's scratch (a binary
 ** operation's right operand is in r0), r2 the runtime helpers', and r3 the
 ** hold register of g_save and g_restore.
+**
+** C4(b): the large data model (spec/abi-65816.md section 9, DataModelLarge).
+** A data pointer is a long to the front end (CF_PTR, CG_TypeOf), so its loads,
+** stores, pushes, compares and arithmetic are the long templates; what differs
+** is here: an address is A (low 16) and X (bank: a static's ^sym, a local's
+** 0), and a pointer is dereferenced by long addressing, [r0],y or [r1],y with
+** all 24 bits stored there, since DBR is the data bank, not bank 0. Statics by
+** name stay a:, through DBR; a numeric address (CF_ABSOLUTE) is f:, its bank
+** the address's own.
 */
 
 
@@ -467,13 +476,29 @@ void n816_drop (unsigned Space)
 
 
 
+static int IsFarAbs (unsigned Flags)
+/* True for a numeric address in the large data model: reached by f: (long),
+** as its bank is its own, not DBR's (spec/abi-65816.md 9.4)
+*/
+{
+    return DataModelLarge && (Flags & CF_ADDRMASK) == CF_ABSOLUTE;
+}
+
+
+
 static const char* AbsName (unsigned Flags, uintptr_t Label, long Offs)
 /* A global's or static's operand, forced absolute ("a:"): a numeric address
 ** below $100 would otherwise assemble as direct page, which is D-relative.
+** In the large data model a numeric address is long ("f:", IsFarAbs): only
+** LDA, STA and the ALU insns take it, never LDX, STX, INC or DEC.
 */
 {
     static char Buf[256];
-    snprintf (Buf, sizeof (Buf), "a:%s", GetLabelName (Flags, Label, Offs));
+    if (IsFarAbs (Flags)) {
+        snprintf (Buf, sizeof (Buf), "f:$%06lX", (unsigned long) (Label + Offs) & 0xFFFFFFUL);
+    } else {
+        snprintf (Buf, sizeof (Buf), "a:%s", GetLabelName (Flags, Label, Offs));
+    }
     return Buf;
 }
 
@@ -1177,7 +1202,12 @@ void n816_getstatic (unsigned Flags, uintptr_t Label, long Offs)
             AddCodeLine ("lda %s", L);
             break;
         case CF_LONG:
-            AddCodeLine ("ldx %s+2", L);
+            if (IsFarAbs (Flags)) {
+                AddCodeLine ("lda %s+2", L);
+                AddCodeLine ("tax");
+            } else {
+                AddCodeLine ("ldx %s+2", L);
+            }
             AddCodeLine ("lda %s", L);
             if (Flags & CF_TEST) {
                 AddCodeLine ("ora %s+2", L);
@@ -1207,10 +1237,53 @@ void n816_putstatic (unsigned Flags, uintptr_t Label, long Offs)
             break;
         case CF_LONG:
             AddCodeLine ("sta %s", L);
-            AddCodeLine ("stx %s+2", L);
+            if (IsFarAbs (Flags)) {
+                AddCodeLine ("pha");
+                AddCodeLine ("txa");
+                AddCodeLine ("sta %s+2", L);
+                AddCodeLine ("pla");
+            } else {
+                AddCodeLine ("stx %s+2", L);
+            }
             break;
         default:
             n816_todo ("a global of this type");
+            break;
+    }
+}
+
+
+
+static void FarGetind (unsigned Flags, unsigned Offs)
+/* n816_getind in the large data model: the pointer (A/X) into r0, the object
+** read by [r0],y
+*/
+{
+    AddCodeLine ("sta r0");
+    AddCodeLine ("stx r0+2");
+    switch (Flags & CF_TYPEMASK) {
+        case CF_CHAR:
+            AddCodeLine ("ldy #$%04X", Offs);
+            AddCodeLine ("lda [r0],y");
+            ExtendChar (Flags);
+            break;
+        case CF_INT:
+            AddCodeLine ("ldy #$%04X", Offs);
+            AddCodeLine ("lda [r0],y");
+            break;
+        case CF_LONG:
+            AddCodeLine ("ldy #$%04X", (Offs + 2) & 0xFFFF);
+            AddCodeLine ("lda [r0],y");
+            AddCodeLine ("tax");
+            AddCodeLine ("ldy #$%04X", Offs);
+            AddCodeLine ("lda [r0],y");
+            if (Flags & CF_TEST) {
+                AddCodeLine ("stx r1");
+                AddCodeLine ("ora r1");
+            }
+            break;
+        default:
+            n816_todo ("an access of this type through a pointer");
             break;
     }
 }
@@ -1223,6 +1296,10 @@ void n816_getind (unsigned Flags, unsigned Offs)
 ** r0 and read by (r0),y, twice the cycles)
 */
 {
+    if (DataModelLarge) {
+        FarGetind (Flags, Offs);
+        return;
+    }
     AddCodeLine ("tay");
     switch (Flags & CF_TYPEMASK) {
         case CF_CHAR:
@@ -1248,11 +1325,54 @@ void n816_getind (unsigned Flags, unsigned Offs)
 
 
 
+static void FarPutind (unsigned Flags, unsigned Offs)
+/* n816_putind in the large data model: the address (4 bytes) pulled into r0,
+** the primary stored by [r0],y and kept
+*/
+{
+    AddCodeLine ("tay");
+    AddCodeLine ("pla");
+    AddCodeLine ("sta r0");
+    AddCodeLine ("pla");
+    AddCodeLine ("sta r0+2");
+    AddCodeLine ("tya");
+    AddCodeLine ("ldy #$%04X", Offs);
+    switch (Flags & CF_TYPEMASK) {
+        case CF_CHAR:
+            AddCodeLine ("sep #$20");
+            AddCodeLine ("sta [r0],y");
+            AddCodeLine ("rep #$20");
+            KeepChar (Flags);
+            break;
+        case CF_INT:
+            AddCodeLine ("sta [r0],y");
+            break;
+        case CF_LONG:
+            AddCodeLine ("sta [r0],y");
+            AddCodeLine ("pha");
+            AddCodeLine ("txa");
+            AddCodeLine ("ldy #$%04X", (Offs + 2) & 0xFFFF);
+            AddCodeLine ("sta [r0],y");
+            AddCodeLine ("pla");
+            break;
+        default:
+            n816_todo ("a store of this type through a pointer");
+            break;
+    }
+    StackPtr += 4;
+}
+
+
+
 void n816_putind (unsigned Flags, unsigned Offs)
 /* Store the primary at the address on the top of the stack, plus Offs; pop
 ** the address. The primary is kept.
 */
 {
+    if (DataModelLarge) {
+        FarPutind (Flags, Offs);
+        return;
+    }
     switch (Flags & CF_TYPEMASK) {
         case CF_CHAR:
             AddCodeLine ("ldy #$%04X", Offs);
@@ -1295,31 +1415,60 @@ static const char* AddrOffs (int Offs)
 
 
 void n816_leasp (int Offs)
-/* The primary = the address of a local (the stack is in bank 0) */
+/* The primary = the address of a local (the stack is in bank 0; in the large
+** data model the bank, 0, is in X)
+*/
 {
     AddCodeLine ("tsc");
     AddCodeLine ("clc");
     AddCodeLine ("adc #%s", AddrOffs (Offs));
+    if (DataModelLarge) {
+        AddCodeLine ("ldx #$0000");
+    }
 }
 
 
 
 void n816_addaddr_local (int Offs)
-/* Primary += the address of a local */
+/* Primary += the address of a local (in the large data model the primary is
+** a long, and the address's bank is 0)
+*/
 {
     AddCodeLine ("sta r0");
-    n816_leasp (Offs);
+    AddCodeLine ("tsc");
+    AddCodeLine ("clc");
+    AddCodeLine ("adc #%s", AddrOffs (Offs));
     AddCodeLine ("clc");
     AddCodeLine ("adc r0");
+    if (DataModelLarge) {
+        AddCodeLine ("tay");
+        AddCodeLine ("txa");
+        AddCodeLine ("adc #$0000");
+        AddCodeLine ("tax");
+        AddCodeLine ("tya");
+    }
 }
 
 
 
 void n816_addaddr_static (unsigned Flags, uintptr_t Label, long Offs)
-/* Primary += the address of a global or static */
+/* Primary += the address of a global or static (in the large data model the
+** primary is a long, and the address's bank is the data bank, ^sym)
+*/
 {
+    const char* L = GetLabelName (Flags, Label, Offs);
+    if (DataModelLarge) {
+        AddCodeLine ("clc");
+        AddCodeLine ("adc #.loword(%s)", L);
+        AddCodeLine ("tay");
+        AddCodeLine ("txa");
+        AddCodeLine ("adc #^(%s)", L);
+        AddCodeLine ("tax");
+        AddCodeLine ("tya");
+        return;
+    }
     AddCodeLine ("clc");
-    AddCodeLine ("adc #%s", GetLabelName (Flags, Label, Offs));
+    AddCodeLine ("adc #%s", L);
 }
 
 
@@ -1492,41 +1641,47 @@ void n816_addeqind (unsigned Flags, unsigned Offs, unsigned long Val, int Sub)
 ** result in the primary.
 */
 {
+    /* In the large data model the pointer is 24 bits, r1 to r1+2, and the
+    ** object reached by [r1],y
+    */
+    const char* R = DataModelLarge? "[r1],y" : "(r1),y";
+    AddCodeLine ("sta r1");
+    if (DataModelLarge) {
+        AddCodeLine ("stx r1+2");
+    }
     if (IsL (Flags)) {
-        AddCodeLine ("sta r1");
         AddCodeLine ("ldy #$%04X", Offs + 2);
-        AddCodeLine ("lda (r1),y");
+        AddCodeLine ("lda %s", R);
         AddCodeLine ("tax");
         AddCodeLine ("ldy #$%04X", Offs);
-        AddCodeLine ("lda (r1),y");
+        AddCodeLine ("lda %s", R);
         LongOpEq (Flags | CF_CONST, Val, Sub);
         AddCodeLine ("ldy #$%04X", Offs);
-        AddCodeLine ("sta (r1),y");
+        AddCodeLine ("sta %s", R);
         AddCodeLine ("pha");
         AddCodeLine ("txa");
         AddCodeLine ("ldy #$%04X", Offs + 2);
-        AddCodeLine ("sta (r1),y");
+        AddCodeLine ("sta %s", R);
         AddCodeLine ("pla");
         return;
     }
-    AddCodeLine ("sta r1");
     AddCodeLine ("ldy #$%04X", Offs);
-    AddCodeLine ("lda (r1),y");
+    AddCodeLine ("lda %s", R);
     OpEq (Flags | CF_CONST, Val, Sub);
     if ((Flags & CF_TYPEMASK) == CF_CHAR) {
         AddCodeLine ("sep #$20");
-        AddCodeLine ("sta (r1),y");
+        AddCodeLine ("sta %s", R);
         AddCodeLine ("rep #$20");
         ExtendChar (Flags);
     } else {
-        AddCodeLine ("sta (r1),y");
+        AddCodeLine ("sta %s", R);
     }
 }
 
 
 
 static void CopyBytes (const char* Src, const char* Dst, unsigned Size)
-/* Copy Size bytes from Src (absolute) to Dst ("(r0)" or an absolute) */
+/* Copy Size bytes from Src (absolute) to Dst ("(r0)", "[r0]" or an absolute) */
 {
     unsigned L = GetLocalLabel ();
     if (Size == 0) {
@@ -1540,8 +1695,8 @@ static void CopyBytes (const char* Src, const char* Dst, unsigned Size)
     AddCodeLine ("sep #$20");
     g_defcodelabel (L);
     AddCodeLine ("lda %s,y", Src);
-    if (strcmp (Dst, "(r0)") == 0) {
-        AddCodeLine ("sta (r0),y");
+    if (strcmp (Dst, "(r0)") == 0 || strcmp (Dst, "[r0]") == 0) {
+        AddCodeLine ("sta %s,y", Dst);
     } else {
         AddCodeLine ("sta %s,y", Dst);
     }
@@ -1558,6 +1713,12 @@ void n816_initauto (unsigned Label, unsigned Size)
     AddCodeLine ("tsc");
     AddCodeLine ("inc a");
     AddCodeLine ("sta r0");
+    if (DataModelLarge) {
+        /* The stack is in bank 0, DBR the data bank: long addressing */
+        AddCodeLine ("stz r0+2");
+        CopyBytes (AbsName (CF_STATIC, Label, 0), "[r0]", Size);
+        return;
+    }
     CopyBytes (AbsName (CF_STATIC, Label, 0), "(r0)", Size);
 }
 
@@ -1593,11 +1754,23 @@ void n816_copy (unsigned Size)
 */
 {
     unsigned L = GetLocalLabel ();
+    /* In the large data model each address is 4 bytes, the copy by long
+    ** addressing, and the result's bank in X
+    */
     AddCodeLine ("pla");
     AddCodeLine ("sta r1");
+    if (DataModelLarge) {
+        AddCodeLine ("pla");
+        AddCodeLine ("sta r1+2");
+    }
     AddCodeLine ("pla");
     AddCodeLine ("sta r0");
     StackPtr += 4;
+    if (DataModelLarge) {
+        AddCodeLine ("pla");
+        AddCodeLine ("sta r0+2");
+        StackPtr += 4;
+    }
     if (Size == 0) {
         return;
     }
@@ -1608,12 +1781,15 @@ void n816_copy (unsigned Size)
     AddCodeLine ("ldy #$%04X", Size - 1);
     AddCodeLine ("sep #$20");
     g_defcodelabel (L);
-    AddCodeLine ("lda (r1),y");
-    AddCodeLine ("sta (r0),y");
+    AddCodeLine (DataModelLarge? "lda [r1],y" : "lda (r1),y");
+    AddCodeLine (DataModelLarge? "sta [r0],y" : "sta (r0),y");
     AddCodeLine ("dey");
     AddCodeLine ("bpl %s", LocalLabelName (L));
     AddCodeLine ("rep #$20");
     AddCodeLine ("lda r0");
+    if (DataModelLarge) {
+        AddCodeLine ("ldx r0+2");
+    }
 }
 
 

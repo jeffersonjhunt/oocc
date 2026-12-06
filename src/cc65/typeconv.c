@@ -83,8 +83,41 @@ static int FuncDataPtrMix (const ExprDesc* Expr, const Type* NewType)
     if (OldFunc && IsClassInt (NewType) && SizeOf (NewType) < 3) {
         Warning ("Natively, a function pointer is 24 bits: converting it to '%s' loses its bank",
                  GetFullTypeName (NewType));
+    } else if (DataModelLarge && IsClassPtr (OldType) && IsClassInt (NewType) && SizeOf (NewType) < 3) {
+        /* oocc: so is a data pointer in the large data model
+        ** (spec/abi-65816.md 9.5)
+        */
+        Warning ("In the large data model, a data pointer is 24 bits: converting it to '%s' loses its bank",
+                 GetFullTypeName (NewType));
     }
     return 0;
+}
+
+
+
+static int IntToFarPtr (const Type* OldType, const Type* NewType)
+/* oocc: true for an integer made a data pointer in the large data model,
+** which spec/abi-65816.md 9.5 defines: from 16 bits or less, the value's low
+** 16 bits in bank 0 (as the small model has it); from 32, its low 24 bits
+** (byte 3 cleared). A function pointer can't be made from an integer here.
+*/
+{
+    return DataModelLarge && IsClassInt (OldType) && IsClassPtr (NewType) &&
+           !IsTypeFuncPtr (NewType) && !IsTypeBitField (OldType);
+}
+
+
+
+static void FarPtrFromInt (unsigned OldBits, const Type* OldType)
+/* oocc: the integer in the primary (of OldType and OldBits) made a data
+** pointer in the large data model, by IntToFarPtr's rule
+*/
+{
+    if (OldBits <= 16) {
+        g_typecast (CF_LONG | CF_UNSIGNED, CG_TypeOf (OldType) | CF_UNSIGNED);
+    } else {
+        g_and (CF_LONG | CF_UNSIGNED | CF_CONST, 0x00FFFFFFUL);
+    }
 }
 
 
@@ -130,7 +163,16 @@ static void DoConversion (ExprDesc* Expr, const Type* NewType, int Explicit)
     NewBits = CheckedSizeOf (NewType) * CHAR_BITS;
 
     /* lvalue? */
-    if (ED_IsLVal (Expr)) {
+    if (IntToFarPtr (OldType, NewType) && !ED_IsConstAbs (Expr)) {
+
+        /* oocc: an integer made a data pointer in the large data model,
+        ** always converted (a long's byte 3 is cleared)
+        */
+        LoadExpr (CF_NONE, Expr);
+        FarPtrFromInt (OldBits, OldType);
+        ED_FinalizeRValLoad (Expr);
+
+    } else if (ED_IsLVal (Expr)) {
 
         /* We have an lvalue. If the new size is smaller than the old one,
         ** we don't need to do anything. The compiler will generate code
@@ -189,6 +231,13 @@ static void DoConversion (ExprDesc* Expr, const Type* NewType, int Explicit)
             if ((OldVal != Expr->IVal) && IS_Get (&WarnConstOverflow) && !Explicit) {
                 Warning ("Implicit conversion of constant overflows %d-bit destination", NewBits);
             }
+        }
+
+        /* oocc: an integer constant made a data pointer in the large data
+        ** model: 16 bits zero-extended, or 32 cut to 24
+        */
+        if (IntToFarPtr (OldType, NewType)) {
+            Expr->IVal &= (OldBits <= 16)? 0xFFFFL : 0xFFFFFFL;
         }
 
         /* Do the integer constant <-> absolute address conversion if necessary */

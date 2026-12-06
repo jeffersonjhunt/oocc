@@ -599,20 +599,31 @@ static void OpAssignArithmetic (const GenDesc* Gen, ExprDesc* Expr, const char* 
             /* If necessary, load the value into the primary register */
             LoadExpr (CF_NONE, &Expr2);
 
-            if (MustScale) {
-                /* lhs is a pointer, scale rhs */
-                g_scale (CG_TypeOf (Expr2.Type), CheckedSizeOf (Expr->Type+1));
-            }
+            if (MustScale && DataModelLarge) {
+                /* oocc: in the large data model the pointer is a long: rhs
+                ** made a long by its type first, then scaled as one
+                ** (plans/c4-large-data.md, C4(b) point 3)
+                */
+                unsigned RFlags = CG_TypeOf (Expr2.Type);
+                g_reglong (RFlags);
+                g_scale (CF_LONG | (RFlags & CF_UNSIGNED), CheckedSizeOf (Expr->Type+1));
+                Gen->Func (g_typeadjust (Flags, CF_LONG | (RFlags & CF_UNSIGNED)), 0);
+            } else {
+                if (MustScale) {
+                    /* lhs is a pointer, scale rhs */
+                    g_scale (CG_TypeOf (Expr2.Type), CheckedSizeOf (Expr->Type+1));
+                }
 
-            /* If the lhs is character sized, the operation may be later done
-            ** with characters.
-            */
-            if (CheckedSizeOf (Expr->Type) == SIZEOF_CHAR) {
-                Flags |= CF_FORCECHAR;
-            }
+                /* If the lhs is character sized, the operation may be later done
+                ** with characters.
+                */
+                if (CheckedSizeOf (Expr->Type) == SIZEOF_CHAR) {
+                    Flags |= CF_FORCECHAR;
+                }
 
-            /* Adjust the types of the operands if needed */
-            Gen->Func (g_typeadjust (Flags, CG_TypeOf (Expr2.Type)), 0);
+                /* Adjust the types of the operands if needed */
+                Gen->Func (g_typeadjust (Flags, CG_TypeOf (Expr2.Type)), 0);
+            }
 
         }
     }
@@ -764,8 +775,11 @@ void OpAddSubAssign (const GenDesc* Gen, ExprDesc *Expr, const char* Op)
         g_typecast (lflags, rflags & ~CF_FORCECHAR);
 
         if (MustScale) {
-            /* lhs is a pointer, scale rhs */
-            g_scale (CG_TypeOf (Expr2.Type), CheckedSizeOf (Indirect (Expr->Type)));
+            /* lhs is a pointer, scale rhs (oocc: in the large data model as
+            ** the long the cast above made it)
+            */
+            g_scale (DataModelLarge? (lflags & (CF_TYPEMASK | CF_UNSIGNED)) : CG_TypeOf (Expr2.Type),
+                     CheckedSizeOf (Indirect (Expr->Type)));
         }
     }
 

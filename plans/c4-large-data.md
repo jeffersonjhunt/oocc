@@ -281,3 +281,27 @@ the 6502's output as said; a fresh adversarial review.
   `__oocc_model_small`. Checked: the small model's assembly for test/oocc/c and test/val, plain and `-O`, differs
   from main's by that line alone (702 files), and the 6502's for test/val, test/ref and test/misc, plain and
   `-Oirs`, not at all.
+- **2. The pointer through the front end** (points 2 and 3): `SizeOf` gives a data pointer 4 bytes in the large
+  model (`SIZEOF_DATAPTR816L`; `SIZEOF_PTR` itself is left the int's, as only upstream's 6502 paths still use it),
+  `CG_TypeOf` gives a pointer, an array's address and a struct's address `CF_LONG | CF_UNSIGNED`, `CF_PTR` is the
+  model's (`DataModelLarge? CF_LONG : CF_INT`; codegen.h, not a constant now), and `LoadExpr` loads every address
+  as 24 bits. Pointer arithmetic: the index made a long by its own type, then scaled as a long (`ScaleIndex` in
+  expr.c, and the same in assignment.c's `+=` and `-=`): scaling in 16 bits and widening after is wrong for a
+  C-defined case (`p -= 20000` on a `short *` 40,000 bytes into a 60,000-byte array carries into the bank).
+  `p - q` is the low words' difference (`g_tosint` on the left pointer): exactly a long difference narrowed to
+  `ptrdiff_t`. `<` and `>` are the long compare. **Found beyond the plan:** `?:` with an integer null pointer
+  constant beside a data pointer (`c ? p : 0`) loaded the 0 as an int, X left as it was (peephole.c's 37 failed);
+  it is widened now as C1(d) widens it beside a function pointer.
+- **3. Addresses and dereferences** (points 4, 5 and 9): an address is A and X (`.loword`/`^` for a static, X 0
+  for a local: `n816_leasp`); `n816_getind`, `n816_putind`, `n816_addeqind`, `n816_copy` and `n816_initauto`'s
+  copy go through `[r0],y` or `[r1],y` with all 24 bits stored (r0 and r1 as before, r3 untouched); an address
+  added to an index (`n816_addaddr_local`, `n816_addaddr_static`) is a long add. A numeric address
+  (`E_LOC_ABS`: `*(int *) 0x0F00`) is `f:$00_0F00` in the large model, not `a:`, which DBR would put in the data
+  bank (bss.c's `(int *) 0x0F00` is one); `ldx`/`stx` have no long mode, so its long loads and stores go through A.
+  Point 9's large frames: the code generator has none in either model yet (an operand past 255 bytes from S is
+  `n816_todo`), so there is nothing to change; a local array past 255 bytes is reached through its address, which
+  the large model makes 24-bit (bank 0).
+- **4. Conversions** (point 6, typeconv.c): an integer of 16 bits or less made a data pointer is zero-extended
+  (the small model's 16 bits, bank 0), a long has byte 3 cleared (`and` of X), constants alike; a data pointer made
+  an integer narrower than 24 bits warns that the bank is lost; between data and function pointers the C1(d)
+  error stands.

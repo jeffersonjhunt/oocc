@@ -145,15 +145,23 @@ unsigned CG_TypeOf (const Type* T)
             return CF_INT;
 
         case T_PTR:
-            /* oocc: natively a function pointer is 24 bits in 4 bytes */
-            if (Native816 && IsTypeFunc (T + 1)) {
+            /* oocc: natively a function pointer is 24 bits in 4 bytes, and in
+            ** the large data model a data pointer too
+            */
+            if (Native816 && (IsTypeFunc (T + 1) || DataModelLarge)) {
+                return CF_LONG | CF_UNSIGNED;
+            }
+            return CF_INT | CF_UNSIGNED;
+
+        case T_ARRAY:
+            /* An array's address: oocc: 24 bits in the large data model */
+            if (DataModelLarge) {
                 return CF_LONG | CF_UNSIGNED;
             }
             return CF_INT | CF_UNSIGNED;
 
         case T_USHORT:
         case T_UINT:
-        case T_ARRAY:
             return CF_INT | CF_UNSIGNED;
 
         case T_LONG:
@@ -177,8 +185,8 @@ unsigned CG_TypeOf (const Type* T)
             if (CG_Type != CF_NONE) {
                 return CG_Type;
             }
-            /* Address of ... */
-            return CF_INT | CF_UNSIGNED;
+            /* Address of ... (oocc: 24 bits in the large data model) */
+            return DataModelLarge? (CF_LONG | CF_UNSIGNED) : (CF_INT | CF_UNSIGNED);
 
         case T_VOID:
         case T_ENUM:
@@ -3113,6 +3121,25 @@ static void hie9 (ExprDesc *Expr)
 
 
 
+static void ScaleIndex (unsigned Flags, const Type* IdxType, long Scale)
+/* Scale the index of a pointer's arithmetic, in the primary, by Scale, as
+** g_scale (Flags, Scale) does. oocc: in the large data model the pointer is a
+** long, so the index is made one first, by its own type (sign-extended if
+** signed), and scaled as a long (plans/c4-large-data.md, C4(b) point 3); this
+** is done even for a scale of 1.
+*/
+{
+    if (DataModelLarge) {
+        unsigned F = CG_TypeOf (IdxType);
+        g_reglong (F);
+        g_scale (CF_LONG | (F & CF_UNSIGNED), Scale);
+    } else {
+        g_scale (Flags, Scale);
+    }
+}
+
+
+
 static void parseadd (ExprDesc* Expr, int DoArrayRef)
 /* Parse an expression with the binary plus or subscript operator. Expr contains
 ** the unprocessed left hand side of the expression and will contain the result
@@ -3230,7 +3257,7 @@ static void parseadd (ExprDesc* Expr, int DoArrayRef)
                     /* Rhs needs scaling but is not numeric. Load it. */
                     LoadExpr (CF_NONE, &Expr2);
                     /* Scale rhs */
-                    g_scale (CF_INT, rscale);
+                    ScaleIndex (CF_INT, rhst, rscale);
                     /* Generate the code for the add */
                     if (ED_IsAbs (Expr)) {
                         /* Numeric constant */
@@ -3245,8 +3272,12 @@ static void parseadd (ExprDesc* Expr, int DoArrayRef)
                 } else {
                     /* Lhs is not numeric. Load it. */
                     LoadExpr (CF_NONE, Expr);
-                    /* Scale lhs if necessary */
-                    if (lscale != 1) {
+                    /* Scale lhs if necessary (oocc: in the large data model
+                    ** an integer lhs is always made a long)
+                    */
+                    if (DataModelLarge && IsClassInt (lhst)) {
+                        ScaleIndex (CF_INT, lhst, lscale);
+                    } else if (lscale != 1) {
                         g_scale (CF_INT, lscale);
                     }
                     /* Generate the code for the add */
@@ -3292,7 +3323,7 @@ static void parseadd (ExprDesc* Expr, int DoArrayRef)
             if (IsClassPtr (lhst) && IsClassInt (rhst)) {
                 /* Left is pointer, right is int, must scale rhs */
                 rscale = CheckedPSizeOf (lhst);
-                g_scale (CF_INT, rscale);
+                ScaleIndex (CF_INT, rhst, rscale);
                 /* Operate on pointers, result type is a pointer */
                 flags |= CF_PTR;
             } else if (IsClassInt (lhst) && IsClassPtr (rhst)) {
@@ -3330,7 +3361,7 @@ static void parseadd (ExprDesc* Expr, int DoArrayRef)
                     !IsTypeBitField (Expr2.Type) &&
                     rscale == 1                  &&
                     IsRankChar (Expr2.Type)      &&
-                    !(Native816 && SizeOf (Expr->Type) > SIZEOF_INT)) {
+                    !(Native816 && (DataModelLarge || SizeOf (Expr->Type) > SIZEOF_INT))) {
                     /* Change the order back */
                     RemoveCode (&Mark);
                     /* Load lhs */
@@ -3360,7 +3391,7 @@ static void parseadd (ExprDesc* Expr, int DoArrayRef)
                     */
                     g_push (CG_TypeOf (Expr2.Type), 0); /* rhs --> stack */
                     LoadExpr (CF_NONE, Expr);
-                    g_scale (CF_PTR, lscale);
+                    ScaleIndex (CF_PTR, lhst, lscale);
                     g_add (CF_PTR, 0);
                 }
             }
@@ -3397,7 +3428,7 @@ static void parseadd (ExprDesc* Expr, int DoArrayRef)
                 flags = CF_PTR;
             } else if (IsClassInt (lhst) && IsClassPtr (rhst)) {
                 /* Left is int, right is pointer, must scale lhs (ptr only) */
-                g_scale (CF_INT | CF_CONST, CheckedPSizeOf (rhst));
+                ScaleIndex (CF_INT | CF_CONST, lhst, CheckedPSizeOf (rhst));
                 /* Operate on pointers, result type is a pointer */
                 flags = CF_PTR;
                 Expr->Type = Expr2.Type;
@@ -3422,10 +3453,14 @@ static void parseadd (ExprDesc* Expr, int DoArrayRef)
                     Expr2.IVal *= rscale;
                     /* Load rhs into the primary */
                     LoadExpr (CF_NONE, &Expr2);
+                    if (DataModelLarge) {
+                        /* oocc: made a long */
+                        ScaleIndex (CF_INT, rhst, 1);
+                    }
                 } else {
                     /* Load rhs into the primary */
                     LoadExpr (CF_NONE, &Expr2);
-                    g_scale (CF_INT, rscale);
+                    ScaleIndex (CF_INT, rhst, rscale);
                 }
                 /* Operate on pointers, result type is a pointer */
                 flags = CF_PTR;
@@ -3434,9 +3469,19 @@ static void parseadd (ExprDesc* Expr, int DoArrayRef)
                 lscale = CheckedPSizeOf (rhst);
                 if (ED_CodeRangeIsEmpty (&Expr2)) {
                     RemoveCode (&Mark);             /* Remove pushed value from stack */
-                    g_scale (CF_INT, lscale);
+                    ScaleIndex (CF_INT, lhst, lscale);
                     g_push (CF_PTR, 0);             /* --> stack */
                     LoadExpr (CF_NONE, &Expr2);     /* Load rhs into primary register */
+                } else if (DataModelLarge) {
+                    /* oocc: the index on the stack made a long by its type,
+                    ** then scaled as one
+                    */
+                    g_toslong (CG_TypeOf (lhst));
+                    LoadExpr (CF_NONE, &Expr2);     /* Load rhs into primary register */
+                    if (lscale != 1) {
+                        g_swap (CF_LONG);           /* Swap TOS and primary */
+                        g_scale (CF_LONG, lscale);
+                    }
                 } else {
                     g_tosint (CG_TypeOf (lhst));    /* Make sure TOS is int */
                     LoadExpr (CF_NONE, &Expr2);     /* Load rhs into primary register */
@@ -3645,6 +3690,13 @@ static void parsesub (ExprDesc* Expr)
             } else {
                 /* load into the primary */
                 LoadExpr (CF_NONE, &Expr2);
+                /* oocc: in the large data model the difference is the low
+                ** words' (a long difference narrowed to ptrdiff_t): the left
+                ** pointer on the stack is cut to its low word first
+                */
+                if (DataModelLarge) {
+                    g_tosint (CF_LONG);
+                }
                 /* Generate code for the sub */
                 g_sub (CF_INT, 0);
             }
@@ -3718,7 +3770,11 @@ static void parsesub (ExprDesc* Expr)
                     }
                     /* Load rhs into the primary */
                     LoadExpr (CF_NONE, &Expr2);
-                    g_scale (CG_TypeOf (rhst), rscale);
+                    if (IsClassPtr (lhst)) {
+                        ScaleIndex (CG_TypeOf (rhst), rhst, rscale);
+                    } else {
+                        g_scale (CG_TypeOf (rhst), rscale);
+                    }
                     /* Generate code for the sub (the & is a hack here) */
                     g_sub (flags & ~CF_CONST, 0);
                 }
@@ -3755,7 +3811,11 @@ static void parsesub (ExprDesc* Expr)
                 }
                 /* Load rhs into the primary */
                 LoadExpr (CF_NONE, &Expr2);
-                g_scale (CG_TypeOf (rhst), rscale);
+                if (IsClassPtr (lhst)) {
+                    ScaleIndex (CG_TypeOf (rhst), rhst, rscale);
+                } else {
+                    g_scale (CG_TypeOf (rhst), rscale);
+                }
                 /* Generate code for the sub (the & is a hack here) */
                 g_sub (flags & ~CF_CONST, 0);
             }
@@ -3775,7 +3835,7 @@ static void parsesub (ExprDesc* Expr)
         /* Check for pointer arithmetic */
         if (IsClassPtr (lhst) && IsClassInt (rhst)) {
             /* Left is pointer, right is int, must scale rhs */
-            g_scale (CF_INT, rscale);
+            ScaleIndex (CF_INT, rhst, rscale);
         } else if (IsClassInt (lhst) && IsClassInt (rhst)) {
             /* Adjust operand types */
             flags = typeadjust (Expr, &Expr2, 0);
@@ -4436,6 +4496,29 @@ static void hieQuest (ExprDesc* Expr)
                 Error ("Natively, a function pointer and a data pointer can't be converted to each other");
                 /* The data pointer's type: no second error where it's used */
                 ResultType = TypeDup (IsTypeFuncPtr (Expr2.Type)? Expr3.Type : Expr2.Type);
+            }
+
+        } else if (DataModelLarge &&
+                   ((IsClassPtr (Expr2.Type) && Expr3IsNULL && IsClassInt (Expr3.Type)) ||
+                    (Expr2IsNULL && IsClassInt (Expr2.Type) && IsClassPtr (Expr3.Type)))) {
+            /* oocc: in the large data model a data pointer is 4 bytes, so an
+            ** integer null pointer constant beside one is widened too, as
+            ** beside a function pointer above: the result is the pointer's
+            ** type, and the null branch, if loaded, has X set
+            */
+            int NullIs3 = IsClassPtr (Expr2.Type) && Expr3IsNULL && IsClassInt (Expr3.Type);
+            ResultType = TypeDup (NullIs3? Expr2.Type : Expr3.Type);
+            if (!ConstantCond) {
+                if (NullIs3) {
+                    g_typecast (CG_TypeOf (ResultType), CG_TypeOf (Expr3.Type) | CF_UNSIGNED);
+                } else {
+                    CodeMark CvtCodeStart;
+                    CodeMark CvtCodeEnd;
+                    GetCodePos (&CvtCodeStart);
+                    g_typecast (CG_TypeOf (ResultType), CG_TypeOf (Expr2.Type) | CF_UNSIGNED);
+                    GetCodePos (&CvtCodeEnd);
+                    MoveTrueCvt (&CvtCodeStart, &CvtCodeEnd, &TrueCodeEnd);
+                }
             }
 
         } else if (IsClassInt (Expr2.Type) && IsClassInt (Expr3.Type)) {
