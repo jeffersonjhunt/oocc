@@ -851,6 +851,516 @@ static unsigned OptUnusedWrites (CodeSeg* S)
 
 
 
+
+/*****************************************************************************/
+/*                What the registers hold (the r0 pointer stage)             */
+/*****************************************************************************/
+
+
+
+/* plans/r0-pointer.md, step 1: a value number for each word the code holds,
+** so that a load or store of a value already where it goes can go. The words
+** followed: A, X and Y; the direct page's pseudo-registers (r0-r7, a word at
+** each byte offset); and the stack's slots, keyed by their offset from S less
+** the bytes pushed since the key's base (a push or pull moves every n,s, not
+** the key). Two words with the same number hold the same 16 bits.
+**
+** A load gives its register the number the word loaded has (a new one if it
+** has none, which the word then has too); a store gives the word its
+** register's; a push writes the slot it makes, a pull reads its slot and
+** forgets it (below S, an interrupt may change it). Whatever else writes a
+** register gives it a new number. Forgotten:
+** - a word written in any other way (inc, asl ... on a pseudo-register), and
+**   the words a store overlaps;
+** - every stack slot and pseudo-register, at a store to anything else: through
+**   a pointer ([r0],y, (r0),y, (n,s),y, a:$n,y, f:), to a static, or to a
+**   direct page address by number, as any of these may reach them (a
+**   parameter whose address was taken);
+** - every stack slot at TCS (the key's base is then made anew);
+** - everything at a label (a join), a call, a jump or return, and anything not
+**   known here (Effect's Stop: SEP but #$20, block moves, BIT, ...).
+** A (as C, 16 bits) gets a new number at every write while SEP #$20 has made
+** it 8 bits, and a store of it then writes a byte; nothing goes there.
+**
+** A function is left as it is if it holds a SEP or REP other than #$20 (#$30
+** for REP), an XCE, a PHP while A is 8 bits, or a label, branch or jump while A
+** is 8 bits: inline assembly whose widths the numbers wouldn't follow.
+**
+** What goes (none while A is 8 bits, nor with a label on it):
+** - a store (STA, STX, STY, STZ) to a pseudo-register or stack slot that holds
+**   its value already: it writes what is there;
+** - a load (from a constant, a stack slot or a pseudo-register) or a transfer
+**   whose register holds the value already, if N/Z are dead after it.
+** OptUnusedWrites then removes the loads made dead.
+*/
+
+#define RT_DPWORDS      32      /* r0-r7, a word at each byte */
+#define RT_SLOTS        64
+#define RT_IMMS         32
+
+typedef struct {
+    int      Key;
+    unsigned VN;
+} RTSlot;
+
+typedef struct {
+    unsigned A, X, Y;                   /* 0: not known */
+    unsigned DP[RT_DPWORDS];
+    RTSlot   Slot[RT_SLOTS];
+    unsigned Slots;
+    int      Pushed;                    /* bytes pushed since the keys' base */
+    int      M8;                        /* A is 8 bits */
+    unsigned Next;                      /* the next new number */
+    char     Imm[RT_IMMS][32];          /* the constants seen, numbered */
+    unsigned ImmVN[RT_IMMS];
+    unsigned Imms;
+} RTState;
+
+
+
+static unsigned RTNew (RTState* T)
+/* A new value number */
+{
+    return T->Next++;
+}
+
+
+
+static void RTForgetMem (RTState* T)
+/* Every stack slot and pseudo-register forgotten */
+{
+    memset (T->DP, 0, sizeof (T->DP));
+    T->Slots = 0;
+}
+
+
+
+static void RTForgetAll (RTState* T)
+/* Everything forgotten */
+{
+    T->A = T->X = T->Y = 0;
+    RTForgetMem (T);
+    T->Pushed = 0;
+    T->M8 = 0;
+}
+
+
+
+static unsigned RTConst (RTState* T, const char* Buf)
+/* The number of the constant Buf, the same for the same text */
+{
+    unsigned I;
+    if (strlen (Buf) >= sizeof (T->Imm[0])) {
+        return RTNew (T);
+    }
+    for (I = 0; I < T->Imms; ++I) {
+        if (strcmp (T->Imm[I], Buf) == 0) {
+            return T->ImmVN[I];
+        }
+    }
+    if (T->Imms == RT_IMMS) {
+        return RTNew (T);
+    }
+    strcpy (T->Imm[T->Imms], Buf);
+    T->ImmVN[T->Imms] = RTNew (T);
+    return T->ImmVN[T->Imms++];
+}
+
+
+
+static unsigned RTImm (RTState* T, const CodeEntry* E)
+/* The number of E's immediate operand: a number by its 16 bits, else by its
+** text (a symbol's address, the same at link time)
+*/
+{
+    char Buf[32];
+    if (CE_IsConstImm (E)) {
+        snprintf (Buf, sizeof (Buf), "$%04lX", E->Num & 0xFFFFUL);
+        return RTConst (T, Buf);
+    }
+    return RTConst (T, E->Arg);
+}
+
+
+
+static int RTNumber (const char* S, long* N)
+/* True if S is a whole number, decimal or $hex, put in *N */
+{
+    char* End;
+    if (*S == '$') {
+        *N = strtol (S + 1, &End, 16);
+    } else {
+        *N = strtol (S, &End, 10);
+    }
+    return End != S && *End == '\0' && (*S != '$' || End != S + 1);
+}
+
+
+
+static int RTWhere (const CodeEntry* E, int* IsDP, int* Key, const RTState* T)
+/* True if E's operand is a pseudo-register's byte (*IsDP, *Key its offset)
+** or a stack slot (*Key its key)
+*/
+{
+    long N;
+    if ((E->AM == AM65_ZP || E->AM == AM65_ABS) && IsReg (E->Arg)) {
+        N = 0;
+        if (E->Arg[2] == '+' && !RTNumber (E->Arg + 3, &N)) {
+            return 0;
+        }
+        *Key = (E->Arg[1] - '0') * 4 + (int) N;
+        *IsDP = 1;
+        return *Key >= 0 && *Key < RT_DPWORDS;
+    }
+    if (E->AM == AM65_SR && RTNumber (E->Arg, &N) && N >= 0 && N <= 255) {
+        *Key = (int) N - T->Pushed;
+        *IsDP = 0;
+        return 1;
+    }
+    return 0;
+}
+
+
+
+static unsigned* RTSlotAt (RTState* T, int Key)
+/* The number of the stack word at Key, or 0 if none is kept */
+{
+    unsigned I;
+    for (I = 0; I < T->Slots; ++I) {
+        if (T->Slot[I].Key == Key) {
+            return &T->Slot[I].VN;
+        }
+    }
+    return 0;
+}
+
+
+
+static unsigned RTGet (RTState* T, int IsDP, int Key)
+/* The word's number, a new one given to it if it has none */
+{
+    if (IsDP) {
+        if (T->DP[Key] == 0) {
+            T->DP[Key] = RTNew (T);
+        }
+        return T->DP[Key];
+    } else {
+        unsigned* V = RTSlotAt (T, Key);
+        if (V) {
+            return *V;
+        }
+        if (T->Slots == RT_SLOTS) {
+            return RTNew (T);           /* not kept: never matches */
+        }
+        T->Slot[T->Slots].Key = Key;
+        T->Slot[T->Slots].VN  = RTNew (T);
+        return T->Slot[T->Slots++].VN;
+    }
+}
+
+
+
+static unsigned RTPeek (const RTState* T, int IsDP, int Key)
+/* The word's number, 0 if it has none */
+{
+    unsigned I;
+    if (IsDP) {
+        return T->DP[Key];
+    }
+    for (I = 0; I < T->Slots; ++I) {
+        if (T->Slot[I].Key == Key) {
+            return T->Slot[I].VN;
+        }
+    }
+    return 0;
+}
+
+
+
+static void RTWrite (RTState* T, int IsDP, int Key, unsigned Bytes, unsigned VN)
+/* Bytes (1 or 2) written at Key: the words they overlap forgotten, then, for
+** a word written whole with a known number, the word given it
+*/
+{
+    int K;
+    for (K = Key - 1; K < Key + (int) Bytes; ++K) {
+        if (IsDP) {
+            if (K >= 0 && K < RT_DPWORDS) {
+                T->DP[K] = 0;
+            }
+        } else {
+            unsigned I = 0;
+            while (I < T->Slots) {
+                if (T->Slot[I].Key == K) {
+                    T->Slot[I] = T->Slot[--T->Slots];
+                } else {
+                    ++I;
+                }
+            }
+        }
+    }
+    if (Bytes == 2 && VN != 0) {
+        if (IsDP) {
+            T->DP[Key] = VN;
+        } else if (T->Slots < RT_SLOTS) {
+            T->Slot[T->Slots].Key = Key;
+            T->Slot[T->Slots++].VN = VN;
+        }
+    }
+}
+
+
+
+static unsigned RTSource (RTState* T, const CodeEntry* E)
+/* The number of what a load E reads: its constant, slot or pseudo-register's,
+** else new
+*/
+{
+    int IsDP, Key;
+    if (E->AM == AM65_IMM) {
+        return RTImm (T, E);
+    }
+    if (RTWhere (E, &IsDP, &Key, T)) {
+        return RTGet (T, IsDP, Key);
+    }
+    return RTNew (T);
+}
+
+
+
+static unsigned* RTReg (RTState* T, char R)
+/* A, X or Y's number */
+{
+    return R == 'a'? &T->A : (R == 'x'? &T->X : &T->Y);
+}
+
+
+
+static int RTFollows (CodeSeg* S)
+/* True if S's widths are the compiler's: see OptRegTrack */
+{
+    unsigned I;
+    int M8 = 0;
+    for (I = 0; I < CS_GetEntryCount (S); ++I) {
+        const CodeEntry* E = CS_GetEntry (S, I);
+        if (Is (E, "sep") || Is (E, "rep")) {
+            if (E->AM != AM65_IMM || !CE_IsConstImm (E)) {
+                return 0;
+            }
+            if (Is (E, "sep")) {
+                if (E->Num != 0x20) {
+                    return 0;
+                }
+                M8 = 1;
+            } else {
+                if (E->Num != 0x20 && E->Num != 0x30) {
+                    return 0;
+                }
+                M8 = 0;
+            }
+        } else if (Is (E, "xce")) {
+            return 0;
+        } else if (M8 && (Is (E, "php") || CE_HasLabel (E) || E->JumpTo != 0 ||
+                          (E->Info & (OF_CBRA | OF_UBRA)) != 0)) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+
+
+static unsigned OptRegTrack (CodeSeg* S)
+/* See above */
+{
+    unsigned Changes = 0;
+    unsigned I = 0;
+    RTState  T;
+
+    if (!RTFollows (S)) {
+        return 0;
+    }
+    memset (&T, 0, sizeof (T));
+    T.Next = 1;
+
+    while (I < CS_GetEntryCount (S)) {
+        CodeEntry* E = CS_GetEntry (S, I);
+        RegEffect  R;
+        int        IsDP, Key;
+        const char* M = GetOPCDesc (E->OPC)->Mnemo;
+
+        if (CE_HasLabel (E)) {
+            RTForgetAll (&T);
+        }
+
+        /* Stores: what goes, then the word written */
+        if (Is (E, "sta") || Is (E, "stx") || Is (E, "sty") || Is (E, "stz")) {
+            int Byte = T.M8 && (M[2] == 'a' || M[2] == 'z');
+            unsigned VN = 0;
+            if (Byte) {
+                /* a byte: the word it is part of forgotten */
+            } else if (M[2] == 'z') {
+                VN = RTConst (&T, "$0000");
+            } else {
+                unsigned* Reg = RTReg (&T, M[2]);
+                if (*Reg == 0) {
+                    *Reg = RTNew (&T);          /* what it holds, named */
+                }
+                VN = *Reg;
+            }
+            if (RTWhere (E, &IsDP, &Key, &T)) {
+                if (VN != 0 && !CE_HasLabel (E) && RTPeek (&T, IsDP, Key) == VN) {
+                    CS_DelEntry (S, I);
+                    ++Changes;
+                    continue;
+                }
+                RTWrite (&T, IsDP, Key, Byte? 1 : 2, VN);
+            } else {
+                RTForgetMem (&T);
+            }
+            ++I;
+            continue;
+        }
+
+        /* Loads */
+        if ((Is (E, "lda") || Is (E, "ldx") || Is (E, "ldy")) &&
+            (E->AM == AM65_IMM || E->AM == AM65_SR || E->AM == AM65_ZP || E->AM == AM65_ABS)) {
+            unsigned* Reg = RTReg (&T, M[2]);
+            if (M[2] == 'a' && T.M8) {
+                *Reg = RTNew (&T);
+            } else {
+                unsigned VN = RTSource (&T, E);
+                if (!T.M8 && *Reg == VN && !CE_HasLabel (E) && RegsDead (S, I + 1, R_NZ)) {
+                    CS_DelEntry (S, I);
+                    ++Changes;
+                    continue;
+                }
+                *Reg = VN;
+            }
+            ++I;
+            continue;
+        }
+
+        /* Transfers between A, X and Y (16 bits, or into X or Y from C) */
+        if (strlen (M) == 3 && M[0] == 't' && strchr ("axy", M[1]) && strchr ("axy", M[2]) &&
+            M[1] != M[2]) {
+            unsigned* From = RTReg (&T, M[1]);
+            unsigned* To   = RTReg (&T, M[2]);
+            if (T.M8 && M[2] == 'a') {
+                *To = RTNew (&T);
+            } else if (!T.M8 && *From != 0 && *To == *From && !CE_HasLabel (E) &&
+                       RegsDead (S, I + 1, R_NZ)) {
+                CS_DelEntry (S, I);
+                ++Changes;
+                continue;
+            } else {
+                *To = *From != 0? *From : RTNew (&T);
+                if (*From == 0) {
+                    *From = *To;
+                }
+            }
+            ++I;
+            continue;
+        }
+
+        /* Pushes and pulls */
+        if (Is (E, "pha") || Is (E, "phx") || Is (E, "phy") || Is (E, "pea") || Is (E, "php") ||
+            Is (E, "phb") || Is (E, "phk") || Is (E, "phd")) {
+            unsigned Bytes = (Is (E, "php") || Is (E, "phb") || Is (E, "phk") ||
+                              (Is (E, "pha") && T.M8))? 1 : 2;
+            unsigned VN = 0;
+            if ((Is (E, "pha") && !T.M8) || Is (E, "phx") || Is (E, "phy")) {
+                unsigned* Reg = RTReg (&T, M[2]);
+                if (*Reg == 0) {
+                    *Reg = RTNew (&T);
+                }
+                VN = *Reg;
+            }
+            T.Pushed += Bytes;
+            RTWrite (&T, 0, 1 - T.Pushed, Bytes, VN);
+            ++I;
+            continue;
+        }
+        if (Is (E, "pla") || Is (E, "plx") || Is (E, "ply") || Is (E, "plp")) {
+            unsigned Bytes = (Is (E, "plp") || (Is (E, "pla") && T.M8))? 1 : 2;
+            if (Bytes == 2) {
+                *RTReg (&T, M[2]) = RTGet (&T, 0, 1 - T.Pushed);
+            } else if (Is (E, "pla")) {
+                T.A = RTNew (&T);
+            }
+            RTWrite (&T, 0, 1 - T.Pushed, Bytes, 0);
+            T.Pushed -= Bytes;
+            ++I;
+            continue;
+        }
+
+        /* Widths */
+        if (Is (E, "sep")) {
+            T.M8 = 1;
+            ++I;
+            continue;
+        }
+        if (Is (E, "rep")) {
+            T.M8 = 0;
+            T.A = RTNew (&T);
+            ++I;
+            continue;
+        }
+        if (Is (E, "tcd") || Is (E, "pld") || Is (E, "plb")) {
+            /* D or DBR anew */
+            RTForgetAll (&T);
+            ++I;
+            continue;
+        }
+        if (Is (E, "tcs")) {
+            /* S anew: the slots' keys from here */
+            T.Slots = 0;
+            T.Pushed = 0;
+            ++I;
+            continue;
+        }
+
+        /* Branches: a conditional one goes on (its target has a label);
+        ** anything after a jump is reached by a label or not at all
+        */
+        if ((E->Info & OF_CBRA) != 0 && E->JumpTo != 0) {
+            ++I;
+            continue;
+        }
+        R = Effect (E);
+        if (R.Stop || Is (E, "jsl") || Is (E, "rtl") || (E->Info & OF_UBRA) != 0) {
+            RTForgetAll (&T);
+            ++I;
+            continue;
+        }
+
+        /* A write to memory other than by a store: inc, dec, a shift */
+        if (E->AM != AM65_ACC && E->AM != AM65_IMP &&
+            (Is (E, "inc") || Is (E, "dec") || Is (E, "asl") || Is (E, "lsr") ||
+             Is (E, "rol") || Is (E, "ror"))) {
+            if (RTWhere (E, &IsDP, &Key, &T)) {
+                RTWrite (&T, IsDP, Key, T.M8? 1 : 2, 0);
+            } else {
+                RTForgetMem (&T);
+            }
+        }
+
+        /* Any register written, new */
+        if (R.Writes & R_A) {
+            T.A = RTNew (&T);
+        }
+        if (R.Writes & R_X) {
+            T.X = RTNew (&T);
+        }
+        if (R.Writes & R_Y) {
+            T.Y = RTNew (&T);
+        }
+        ++I;
+    }
+    return Changes;
+}
+
+
 /*****************************************************************************/
 /*                                   Code                                    */
 /*****************************************************************************/
@@ -985,6 +1495,7 @@ void RunOpt816 (CodeSeg* S)
         if (StepOn816 ("TableIndex"))     Changes += OptTableIndex (S);
         if (StepOn816 ("CmpZero"))        Changes += OptCmpZero (S);
         if (StepOn816 ("FarPointer"))     Changes += OptFarPointer (S);
+        if (StepOn816 ("RegTrack"))       Changes += OptRegTrack (S);
         if (StepOn816 ("UnusedWrites"))   Changes += OptUnusedWrites (S);
         if (++Pass > 50) {
             Internal ("The native optimizer doesn't settle");
