@@ -10,7 +10,8 @@
 # test/oocc/err/fpcast.c must fail to compile, with its errors on the lines it marks; test/oocc/err/fpint.c must
 # compile, with its warnings on the lines it marks; test/oocc/err/bigfunc.c must be refused, a function larger than
 # the code bank limit (the code split), on the line it marks. test/oocc/err/structrv.c must be refused, an error on
-# each line it marks (a member of a struct rvalue stored to); test/oocc/err/structrvok.c, read, must compile.
+# each line it marks (a member of a struct rvalue stored to); test/oocc/err/structrvok.c, read, must compile; so must
+# test/oocc/err/rvaddr.c and rvaddrok.c (what isn't an lvalue: H4-H6).
 # Then the checks are shown to fail: ret42.c held to 43 must be reported as a failure, and ret42.c with a push
 # added after it loads its result (an unbalanced stack) must not pass.
 #
@@ -154,6 +155,23 @@ if [ -n "$want" ] && [ "$want" = "$got" ] && [ ! -e "$W/err-structrv.s" ] &&
 else
     echo "err/structrv.c: errors on lines '$got', expected '$want'; or other messages; or it wrote output; or" \
         "structrvok.c didn't compile cleanly: $ok"
+    fail=$((fail + 1))
+fi
+# test/oocc/err/rvaddr.c (plans/rvalue-addr.md, H4-H6) must be refused the same way, one error on each line marked
+# ERR (a struct that is no lvalue assigned to, sizeof of a bit-field of one, & of an array member of one, a comma's
+# result used as an lvalue) and no other message, no internal error among them; rvaddrok.c, read, must compile
+want=$(grep -n 'ERR \*/' "$H/err/rvaddr.c" | cut -d: -f1 | tr '\n' ' ')
+msgs=$("$BIN/cc65" --native816 $MODEL $OOCC_OPT -o "$W/err-rvaddr.s" "$H/err/rvaddr.c" 2>&1 || true)
+got=$(echo "$msgs" | sed -n "s/.*rvaddr\.c:\([0-9]*\): Error: \(Assignment to rvalue\|Invalid lvalue in assignment\|Invalid lvalue\|Illegal address\|Cannot apply 'sizeof' to bit-field\)\$/\1/p" |
+    tr '\n' ' ')
+if [ -n "$want" ] && [ "$want" = "$got" ] && [ ! -e "$W/err-rvaddr.s" ] &&
+    [ "$(echo "$msgs" | wc -l | tr -d ' ')" -eq "$(($(echo "$want" | wc -w) + 1))" ] &&
+    echo "$msgs" | grep -q "^$(echo "$want" | wc -w | tr -d ' ') errors and 0 warnings generated" &&
+    ok=$("$BIN/cc65" --native816 $MODEL $OOCC_OPT -o "$W/err-rvaddrok.s" "$H/err/rvaddrok.c" 2>&1) && [ -z "$ok" ]; then
+    pass=$((pass + 1))
+else
+    echo "err/rvaddr.c: errors on lines '$got', expected '$want'; or other messages; or it wrote output; or" \
+        "rvaddrok.c didn't compile cleanly: $ok"
     fail=$((fail + 1))
 fi
 rm -rf "$W"
