@@ -31,7 +31,9 @@ choosing. A function larger than 60 KB is a compile-time error naming it. `cl65 
 60 KB (0 turns the split off). The library's code is in `LIBCODE`, a segment of its own (`LIBCODE2` is there for a
 library file larger than the limit).
 
-So a single-file program has up to about 240 KB of its own code, in at most four segments, plus the library's. A
+So a single-file program has up to four times the limit of its own code, about 240 KB at the default, in at most
+four segments, plus the library's; with a lower limit, code past four times it would need segments `oodos.cfg`
+doesn't give (it has `CODE` to `CODE4`). A
 program of several files is different. Each file's code starts in `CODE`, and ld65 doesn't split a segment, so the
 files' `CODE` together must fit in one bank, beside crt0's few hundred bytes. Past that, place files apart with
 `--code-name CODE2` (and so on), each such segment up to a bank. A `.816` has at most 16 segments.
