@@ -80,3 +80,15 @@ default range), and a build failure in either mode is a failure (question 2).
    failure in every run, with no "known bug" exception. Any new front-end fault then shows up in the gate.
 
 Say "as recommended", or answer by number. The answers are recorded below, verbatim, before any code.
+
+## The owner's answers (2026-12-07)
+
+The owner first asked what "the 6502 output stays as upstream has it" means. They were told: shared front-end fixes
+are made for the native back end only, so oocc's 6502 targets keep upstream's bugs, and every gate proves the 6502
+output unchanged. The owner deferred that question to a review after oocc 1.0 ("Let's review it when we are stable,
+after we ship 1.0 of the OOCC"). Then:
+
+"as recommended"
+
+1. A constant index is folded modulo 2^16 natively, as a variable index already is.
+2. Afterwards, a program that doesn't build is a failure in every differential run, with no "known bug" exception.
