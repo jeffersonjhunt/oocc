@@ -210,6 +210,11 @@ void CS_MoveLabels (CodeSeg* S, struct CodeEntry* Old, struct CodeEntry* New);
 ** afterwards.
 */
 
+void CS_PoolLabels (CodeSeg* S, struct CodeEntry* E);
+/* oocc: move the labels of E back to the label pool, so that they are
+** attached to the next instruction added.
+*/
+
 void CS_RemoveLabelRef (CodeSeg* S, struct CodeEntry* E);
 /* Remove the reference between E and the label it jumps to. The reference
 ** will be removed on both sides and E->JumpTo will be 0 after that. If

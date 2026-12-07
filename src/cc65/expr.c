@@ -4469,11 +4469,18 @@ static void MoveTrueCvt (const CodeMark* Start, const CodeMark* End, const CodeM
 ** labels on that jump, where the true branch's own code ends (its "!x",
 ** "a < b", "x && y" or a nested "?:" ends in a label), move to the
 ** conversion's first insn: the paths that reach them must be converted too.
-** On the 6502 the labels stay (upstream's bug, UPSTREAM-BUGS.md: there they
-** skip axlong).
+** And natively, the labels the conversion's first insn took when it was made,
+** where the false branch's own code ends (a nested "?:" there, oodos's ask
+** 6), stay at the end: they go back to the label pool, for the insn after the
+** "?:". The conversion is the true branch's alone. On the 6502 the labels stay
+** where they are (upstream's bugs, UPSTREAM-BUGS.md: there the first skips
+** axlong, and the second goes through it a second time).
 */
 {
     unsigned N = End->Pos - Start->Pos;
+    if (Native816 && N > 0) {
+        CS_PoolLabels (CS->Code, CS_GetEntry (CS->Code, Start->Pos));
+    }
     MoveCode (Start, End, Target);
     if (Native816 && N > 0) {
         CodeEntry* First = CS_GetEntry (CS->Code, Target->Pos);

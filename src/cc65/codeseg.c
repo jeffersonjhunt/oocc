@@ -1079,6 +1079,16 @@ void CS_MergeLabels (CodeSeg* S)
 
 
 
+void CS_PoolLabels (CodeSeg* S, struct CodeEntry* E)
+/* oocc: move the labels of E back to the label pool, so that they are
+** attached to the next instruction added.
+*/
+{
+    CS_MoveLabelsToPool (S, E);
+}
+
+
+
 void CS_MoveLabels (CodeSeg* S, struct CodeEntry* Old, struct CodeEntry* New)
 /* Move all labels from Old to New. The routine will move the labels itself
 ** if New does not have any labels, and move references if there is at least
