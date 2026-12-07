@@ -122,6 +122,17 @@ the gain is dereferencing a 24-bit pointer where it sits, without the copy into 
 3. Yes: a note to oodos through the owner before the merge (`$10`-`$1F` of its direct page kept by its assembly).
 4. Target: the large create and lookup at or below vbcc `-O0`'s; a target, not a gate.
 
+
+## The owner's answers on the builder's report (2026-12-07)
+
+"as recommended"
+
+- The `jmp_buf` change is kept (`r4`-`r7` kept in it, 8 bytes to 24): correctness needs it.
+- The return's labels moved onto the restore, which no negative test catches (no compiled RTL carries a label), is
+  kept as a guard.
+- Seed 741379's failure is upstream cc65's: main and the 6502 target do the same (reproduced by the coordinator). It
+  is recorded in UPSTREAM-BUGS.md, not fixed here.
+- The note for oodos (below) goes to the owner at merge time.
 ## Progress
 
 Each step was measured with the S1 trial (`test/oo2/s1.sh`) in both models, the libraries rebuilt each time with the
