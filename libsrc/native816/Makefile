@@ -27,6 +27,11 @@
 # (_PDCLIB_filemode), and oodos/'s in their place. oodos.cfg's source is ../../cfg/oodos.cfg, where ld65 -t oodos
 # finds it.
 #
+# lib/native816-free-large.lib (plans/oodos-kernel-asks.md, ask 1) is the large model's freestanding library, for an
+# image with no crt0 (OODOS's OOFS.BIN): string.h's freestanding functions, the runtime helpers and free/model.s,
+# which exports the model's mark; native816-large.lib's own objects but the mark's. No crt0, system layer or heap,
+# and no config: the image brings its own (doc/oodos.md; spec/abi-65816.md 9.7).
+#
 # C4(c): each is built for both data models (spec/abi-65816.md section 9): the small model's as above, and the
 # large model's, lib/native816-large.lib with native816-large.cfg and lib/oo2-large.lib with oo2-large.cfg. The C
 # sources are compiled once per model (cc65 --data-model large for the large one), each model in its own work
@@ -57,6 +62,9 @@ LIBD    := $(TOP)/lib/oodos.lib
 CFGD    := $(TOP)/lib/oodos.cfg
 LIB2L   := $(TOP)/lib/oo2-large.lib
 CFG2L   := $(TOP)/lib/oo2-large.cfg
+# The freestanding large model's (plans/oodos-kernel-asks.md)
+WRKF    := $(TOP)/libwrk/native816-free-large
+LIBF    := $(TOP)/lib/native816-free-large.lib
 
 CC65    := $(BIN)/cc65
 CA65    := $(BIN)/ca65
@@ -122,7 +130,7 @@ vpath %.s . sys string
 .PHONY: all clean pdclib-srcs
 .SUFFIXES:
 
-all: $(LIB) $(CFG) $(LIB2) $(CFG2) $(LIBL) $(CFGL) $(LIB2L) $(CFG2L) $(LIBD) $(CFGD)
+all: $(LIB) $(CFG) $(LIB2) $(CFG2) $(LIBL) $(CFGL) $(LIB2L) $(CFG2L) $(LIBD) $(CFGD) $(LIBF)
 
 # The model-free objects
 $(RT_OBJ): rt816.s Makefile | $(WRK)
@@ -169,9 +177,10 @@ $(1)/%.o: %.c $(CC65) | $(1)
 $(1)/%.o: %.s | $(1)
 	$$(CA65) $(10) -o $$@ $$<
 
-# string/'s, by a static pattern rule: the .c rule above would find PDCLib's sources of the same names by vpath
+# string/'s, by a static pattern rule: the .c rule above would find PDCLib's sources of the same names by vpath;
+# farmove.inc, which three of them include, rebuilds them all
 $(1)_STRING_OBJS := $(addprefix $(1)/,$(notdir $(filter string/%,$(S_SRCS:.s=.o))))
-$$($(1)_STRING_OBJS): $(1)/%.o: string/%.s | $(1)
+$$($(1)_STRING_OBJS): $(1)/%.o: string/%.s string/farmove.inc | $(1)
 	$$(CA65) $(10) -o $$@ $$<
 
 # A header change rebuilds everything: the headers are few and the library is small
@@ -207,12 +216,30 @@ $(WRKD)/%.o: oodos/%.s Makefile | $(WRKD)
 $(WRKD):
 	mkdir -p $@
 
+# The freestanding large model's: string.h's functions that need nothing outside the set (strtok, strerror, the _s
+# functions and cc65's extras reach the constraint handler, PDCLib's locale and stdio, or malloc: doc/oodos.md),
+# memcpy, memmove and memset with their stack stub (string/farmove.inc), the runtime helpers, and the mark.
+# test/oocc/free/link.sh checks that every import is met within it.
+FREE_STRING := memchr memcmp memcpy memmove memset strcat strchr strcmp strcoll strcpy strcspn strlen strncat \
+               strncmp strncpy strpbrk strrchr strspn strstr strxfrm
+FREE_OBJS := $(addprefix $(WRKL)/,$(addsuffix .o,$(FREE_STRING))) $(RT_OBJ) $(WRKF)/model.o
+
+$(LIBF): $(FREE_OBJS) Makefile | $(TOP)/lib
+	$(RM) $@
+	$(AR65) a $@ $(filter %.o,$^)
+
+$(WRKF)/model.o: free/model.s Makefile | $(WRKF)
+	$(CA65) -o $@ $<
+
+$(WRKF):
+	mkdir -p $@
+
 $(TOP)/lib:
 	mkdir -p $@
 
 clean:
 	$(RM) -r $(WRK) $(WRK2) $(LIB) $(CFG) $(LIB2) $(CFG2) $(WRKL) $(WRK2L) $(LIBL) $(CFGL) $(LIB2L) $(CFG2L) \
-	    $(WRKD) $(LIBD) $(CFGD)
+	    $(WRKD) $(LIBD) $(CFGD) $(WRKF) $(LIBF)
 
 # The PDCLib sources built, one a line, for test/oocc/pdclib.sh
 pdclib-srcs:

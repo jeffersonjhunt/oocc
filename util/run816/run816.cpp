@@ -2,10 +2,17 @@
  * run816: run a flat 65816 image on ooe-6502's W65C816S core, through its test API, as sim65 runs a 6502
  * program for cc65's tests. oocc C0 (U4); see plans/c0-fork-setup.md.
  *
- *   run816 [-x CYCLES] [-c] [--load ADDR] IMAGE [ARG...]
+ *   run816 [-x CYCLES] [-c] [--load ADDR] [--irq CYCLES [--irq-every N] --irq-handler ADDR] IMAGE [ARG...]
  *
  * -x CYCLES: stop with 254 after that many cycles; 0 is no limit, as in sim65. --load ADDR is hex. A number with
  * anything after it, or too big, is refused (255).
+ *
+ * --irq CYCLES (plans/oodos-kernel-asks.md): pull /IRQ at the first instruction boundary at or after that many
+ * cycles, and with --irq-every N again every N cycles after it. --irq-handler ADDR (hex, 24 bits) is the image's
+ * handler: the ROM's native IRQ vector leads to a JML to it, so it is entered as any native IRQ handler is (PB, PC
+ * and P pushed, I set, PB 0 until the JML) and returns by RTI. /IRQ is held until the CPU takes it (its fetch of
+ * the native IRQ vector, as the OO-2's bridge acknowledges it), so with I set it waits; one not yet taken when
+ * the next is due stays one. Without --irq, every IRQ still traps, as below.
  *
  * The machine is a bare 65816, not an OO-2: RAM at $0000-$EFFF and in banks 1-15, an ACIA at $F000 for output,
  * and a 256-byte ROM at $FF00 that this program writes. The ROM resets into native mode with 16-bit registers,
@@ -59,6 +66,8 @@ namespace
 #endif
     constexpr uint32_t ROM_BASE = 0xFF00;
     constexpr uint16_t RETURN_STP = 0xFF15, TRAP_STP = 0xFF20; // the ROM's two STPs
+    constexpr uint16_t IRQ_JML = 0xFF30, IRQ_VECTOR = 0xFFEE;   // --irq's: the JML to the image's handler, its vector
+    constexpr uint64_t NO_IRQ = UINT64_MAX;
 
     // Written to a temporary folder with the ROM; the rom line's image is replaced by load()'s `rom`.
     const char *const MACHINE = "# run816's bare 65816 (oocc util/run816/run816.cpp)\n"
@@ -70,8 +79,10 @@ namespace
                                 "rom      FF00-FFFF  run816.rom\n"
                                 "ram      010000-0FFFFF\n";
 
-    /// The ROM: 256 bytes at $FF00, the JSL's target patched in.
-    std::vector<uint8_t> rom_for(uint32_t load)
+    /// The ROM: 256 bytes at $FF00, the JSL's target patched in; with `irq_handler` (not NO_HANDLER), the native IRQ
+    /// vector leads to a JML to it.
+    constexpr uint32_t NO_HANDLER = UINT32_MAX;
+    std::vector<uint8_t> rom_for(uint32_t load, uint32_t irq_handler)
     {
         std::vector<uint8_t> rom(256, 0xFF);
         const uint8_t reset[] = {
@@ -98,6 +109,12 @@ namespace
                            0xFFF4, 0xFFF8, 0xFFFA, 0xFFFE})        // emulation COP, ABORT, NMI, IRQ/BRK
             vec(v, TRAP_STP);
         vec(0xFFFC, ROM_BASE); // RESET
+        if (irq_handler != NO_HANDLER)
+        {
+            const uint8_t jml[] = {0x5C, uint8_t(irq_handler), uint8_t(irq_handler >> 8), uint8_t(irq_handler >> 16)};
+            std::memcpy(&rom[IRQ_JML - ROM_BASE], jml, sizeof jml); // FF30  JML handler
+            vec(IRQ_VECTOR, IRQ_JML);
+        }
         return rom;
     }
 
@@ -124,9 +141,42 @@ namespace
 
     int usage()
     {
-        std::fprintf(stderr, "usage: run816 [-x CYCLES] [-c] [--load ADDR] IMAGE [ARG...]\n");
+        std::fprintf(stderr,
+                     "usage: run816 [-x CYCLES] [-c] [--load ADDR] [--irq CYCLES [--irq-every N] --irq-handler ADDR]\n"
+                     "              IMAGE [ARG...]\n"
+                     "  -x CYCLES          stop (exit 254) after that many cycles; 0: no limit\n"
+                     "  -c                 print the cycles run on stderr\n"
+                     "  --load ADDR        load and call the image at ADDR (hex, banks 1-15; default 010000)\n"
+                     "  --irq CYCLES       raise an IRQ at the first instruction boundary at or after CYCLES, held\n"
+                     "                     until the CPU takes it (its native IRQ vector fetch)\n"
+                     "  --irq-every N      and again every N cycles after it\n"
+                     "  --irq-handler ADDR the image's IRQ handler (hex, 24 bits), JML'd to from the native IRQ\n"
+                     "                     vector; it returns by RTI. Needed with --irq.\n"
+                     "Without --irq, any IRQ, NMI, BRK or COP traps (exit 255).\n");
         return EXIT_ERROR;
     }
+
+    /// --irq's source: /IRQ, mapped over the ROM's native IRQ vector ($00FFEE-$00FFEF), whose bytes it answers
+    /// with; the CPU's fetch of them takes the IRQ (lets /IRQ go), as the OO-2's bridge acknowledges one.
+    class IrqLine : public ooe::emu::Device
+    {
+    public:
+        IrqLine(uint8_t lo, uint8_t hi) : vec_{lo, hi} {}
+        size_t size() const override { return 2; }
+        uint8_t read(uint32_t offset) override
+        {
+            held_ = false;
+            return vec_[offset & 1];
+        }
+        uint8_t peek(uint32_t offset) const override { return vec_[offset & 1]; }
+        void write(uint32_t, uint8_t) override {}
+        bool irq() const override { return held_; }
+        void raise() { held_ = true; }
+
+    private:
+        uint8_t vec_[2];
+        bool held_{false};
+    };
 
     // ---- host I/O: the mailbox (spec/run816-hostio.md) ---------------------------------------------------------
 
@@ -445,6 +495,8 @@ int main(int argc, char **argv)
     uint64_t max_cycles = 4000000000ULL; // cc65's tests give sim65 -x 4000000000
     bool print_cycles = false;
     uint32_t load = 0x010000;
+    uint64_t irq_at = NO_IRQ, irq_every = 0;
+    uint32_t irq_handler = NO_HANDLER;
     std::string image;
     std::vector<std::string> args;
     for (int i = 1; i < argc; ++i)
@@ -465,6 +517,24 @@ int main(int argc, char **argv)
                 return usage();
             load = uint32_t(v);
         }
+        else if (a == "--irq" && i + 1 < argc)
+        {
+            if (!parse(argv[++i], 0, UINT64_MAX - 1, v))
+                return usage();
+            irq_at = v;
+        }
+        else if (a == "--irq-every" && i + 1 < argc)
+        {
+            if (!parse(argv[++i], 0, UINT64_MAX, v) || v == 0)
+                return usage();
+            irq_every = v;
+        }
+        else if (a == "--irq-handler" && i + 1 < argc)
+        {
+            if (!parse(argv[++i], 16, 0xFFFFFF, v))
+                return usage();
+            irq_handler = uint32_t(v);
+        }
         else if (a == "--version")
         {
             std::fprintf(stderr, "run816 (oocc): ooe-6502 %s, test API %s\n", OOE6502_PIN,
@@ -482,6 +552,9 @@ int main(int argc, char **argv)
             return usage();
     }
     if (image.empty())
+        return usage();
+    // --irq and --irq-handler go together; --irq-every only with them
+    if ((irq_at == NO_IRQ) != (irq_handler == NO_HANDLER) || (irq_every != 0 && irq_at == NO_IRQ))
         return usage();
     if (load < 0x010000 || load > 0x0FFFFF)
     {
@@ -512,7 +585,7 @@ int main(int argc, char **argv)
         return EXIT_ERROR;
     }
     const std::string dir = tmp, machine = dir + "/run816.machine", romfile = dir + "/run816.rom";
-    const std::vector<uint8_t> rom = rom_for(load);
+    const std::vector<uint8_t> rom = rom_for(load, irq_handler);
     const bool written = write_bytes(machine, MACHINE, std::strlen(MACHINE)) &&
                          write_bytes(romfile, rom.data(), rom.size());
     Rig rig;
@@ -527,6 +600,24 @@ int main(int argc, char **argv)
     }
     rig.write_physical(load, bytes);
 
+    // --irq: its line over the ROM's native IRQ vector, where the ROM's own mapping puts $00FFEE
+    IrqLine irq_line(uint8_t(IRQ_JML), uint8_t(IRQ_JML >> 8));
+    if (irq_at != NO_IRQ)
+    {
+        auto &bus = rig.session().machine().bus();
+        const uint32_t at = bus.physical(IRQ_VECTOR);
+        ooe::emu::Mapping m;
+        m.first = at;
+        m.last = at + 1;
+        m.device = &irq_line;
+        m.irq_wired = true;
+        if (!bus.map(m))
+        {
+            std::fprintf(stderr, "run816: --irq's line didn't map at %06X\n", unsigned(at));
+            return EXIT_ERROR;
+        }
+    }
+
     // Run in slices, passing output on as it comes and serving the mailbox between them. A request waits for the
     // slice's end, spinning: the slice is short so the wait is (2,000 cycles: measured, plans/c1e2-hostio.md).
     constexpr uint64_t SLICE = SLICE_CYCLES;
@@ -535,7 +626,18 @@ int main(int argc, char **argv)
     HostIO io(rig, args);
     for (;;)
     {
-        const uint64_t budget = max_cycles == 0 || max_cycles - ran >= SLICE ? SLICE : max_cycles - ran;
+        if (irq_at != NO_IRQ && ran >= irq_at) // due: /IRQ pulled, and the next one set
+        {
+            irq_line.raise();
+            if (irq_every == 0)
+                irq_at = NO_IRQ;
+            else
+                while (irq_at <= ran)
+                    irq_at = irq_at > UINT64_MAX - irq_every ? NO_IRQ : irq_at + irq_every;
+        }
+        uint64_t budget = max_cycles == 0 || max_cycles - ran >= SLICE ? SLICE : max_cycles - ran;
+        if (irq_at != NO_IRQ && irq_at - ran < budget) // the slice ends where the next IRQ is due
+            budget = irq_at - ran;
         r = rig.run(budget);
         ran += r.cycles;
         const std::string out = rig.take_output();
