@@ -48,8 +48,9 @@ static void saynum (unsigned n)
     }
 }
 
-/* CHECK(c): the next check; on its failure, say so and give its number */
-#define CHECK(c)    do { ++Check; if (!(c)) { say ("free: check "); saynum (Check); say (" failed\n"); return Check; } } while (0)
+/* CHECK(c): the next check; on its failure, say so and give its number, held below 250 (entry.s's guards' codes) */
+#define CHECK(c)    do { ++Check; if (!(c)) { say ("free: check "); saynum (Check); say (" failed\n"); \
+                                              return Check < 250 ? Check : 249; } } while (0)
 
 /* Every byte of [p, p+n) is v */
 static int all (const char* p, unsigned n, unsigned char v)
