@@ -5,8 +5,10 @@ ask 6 into this unit. This unit follows step 3 (merged 73614d9d1) and comes befo
 `undeployed`, class `behaviour`. One branch (`fix/upstream-three`), both gates (x86-64 on ren), one adversarial
 review. oodos moves its pin (its DS2c) once this unit merges.
 
-Three upstream bugs are open in oocc's native build. Each is fixed natively. The 6502's output stays as upstream
-has it, under the owner's ruling of 2026-12-04, and UPSTREAM-BUGS.md says which side is right.
+Three upstream bugs are open in oocc's native build. Each is fixed natively. The 6502 targets keep upstream's
+behaviour until a review after oocc 1.0 ships (the owner, 2026-12-07: "Let's review it when we are stable, after we
+ship 1.0 of the OOCC"). The goal for 1.0 is no known bugs in the native compiler. UPSTREAM-BUGS.md says which side
+is right.
 
 ## 1. oodos's ask 6: a nested `?:` loses the inner result's high word
 
