@@ -177,9 +177,10 @@ $(1)/%.o: %.c $(CC65) | $(1)
 $(1)/%.o: %.s | $(1)
 	$$(CA65) $(10) -o $$@ $$<
 
-# string/'s, by a static pattern rule: the .c rule above would find PDCLib's sources of the same names by vpath
+# string/'s, by a static pattern rule: the .c rule above would find PDCLib's sources of the same names by vpath;
+# farmove.inc, which three of them include, rebuilds them all
 $(1)_STRING_OBJS := $(addprefix $(1)/,$(notdir $(filter string/%,$(S_SRCS:.s=.o))))
-$$($(1)_STRING_OBJS): $(1)/%.o: string/%.s | $(1)
+$$($(1)_STRING_OBJS): $(1)/%.o: string/%.s string/farmove.inc | $(1)
 	$$(CA65) $(10) -o $$@ $$<
 
 # A header change rebuilds everything: the headers are few and the library is small
