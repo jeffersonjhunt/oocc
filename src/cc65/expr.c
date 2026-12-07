@@ -4551,6 +4551,17 @@ static void MoveTrueCvt (const CodeMark* Start, const CodeMark* End, const CodeM
 
 
 
+static int IsStructByAddr (const Type* T)
+/* oocc, the upstream fixes (review F3): true natively if T is a struct or
+** union that no basic type replaces (3 bytes, or more than 4), so that a
+** "?:" of it holds the chosen operand's address, not its value
+*/
+{
+    return Native816 && IsClassStruct (T) && GetStructReplacementType (T) == T;
+}
+
+
+
 static void hieQuest (ExprDesc* Expr)
 /* Parse the ternary operator */
 {
@@ -4563,6 +4574,7 @@ static void hieQuest (ExprDesc* Expr)
     int         Expr2IsNULL;    /* Expression 2 is a NULL pointer */
     int         Expr3IsNULL;    /* Expression 3 is a NULL pointer */
     Type*       ResultType;     /* Type of result */
+    int         ByAddr = 0;     /* oocc: a struct's address is the result */
 
     /* Call the lower level eval routine */
     ExprWithCheck (hieOr, Expr);
@@ -4627,7 +4639,16 @@ static void hieQuest (ExprDesc* Expr)
         if (!IsTypeVoid (Expr2.Type)    &&
             ED_YetToLoad (&Expr2)       &&
             (!ConstantCond || !ED_IsConst (&Expr2))) {
-            /* Load it into the primary */
+            /* Load it into the primary (oocc, review F3: natively, a struct
+            ** with no basic type to replace it by its address, as an
+            ** assignment's source and a member's access want it; upstream
+            ** loads its first bytes as if they were the address, or stops,
+            ** "Unknown address type", UPSTREAM-BUGS.md)
+            */
+            if (IsStructByAddr (Expr2.Type)) {
+                ByAddr = 1;
+                ED_AddrExpr (&Expr2);
+            }
             LoadExpr (CF_NONE, &Expr2);
 
             /* Append deferred inc/dec at sequence point */
@@ -4674,7 +4695,13 @@ static void hieQuest (ExprDesc* Expr)
         if (!IsTypeVoid (Expr3.Type)    &&
             ED_YetToLoad (&Expr3)       &&
             (!ConstantCond || !ED_IsConst (&Expr3))) {
-            /* Load it into the primary */
+            /* Load it into the primary (oocc: a struct by its address, as
+            ** the second expression above)
+            */
+            if (IsStructByAddr (Expr3.Type)) {
+                ByAddr = 1;
+                ED_AddrExpr (&Expr3);
+            }
             LoadExpr (CF_NONE, &Expr3);
 
             /* Append deferred inc/dec at sequence point */
@@ -4869,6 +4896,14 @@ static void hieQuest (ExprDesc* Expr)
 
         /* Setup the target expression */
         Expr->Type = ResultType;
+
+        /* oocc: a struct's address in the primary: the struct is referenced
+        ** there, an rvalue still (a "?:" is no lvalue)
+        */
+        if (ByAddr && IsStructByAddr (ResultType) && ED_IsLocPrimary (Expr)) {
+            ED_IndExpr (Expr);
+            ED_MarkExprAsRVal (Expr);
+        }
 
         /* Propagate viral flags */
         if ((Expr2.Flags & E_EVAL_UNEVAL) != E_EVAL_UNEVAL) {
