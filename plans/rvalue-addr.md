@@ -222,3 +222,18 @@ The adversarial review of 793d87ac3 found four things (J1-J4); its repros are in
   of 910001-910600 (600), in all four builds.
 - **diff.sh:** small, seeds 829001-830500, 1,500 agreed, and 750 promote (738 promoted); large, 830501-832000, 1,500
   agreed, and 750 promote (730 promoted).
+
+## The narrow review of J1-J3 and the owner's answer (2026-12-07)
+
+The narrow review of 24b5ef682 found J1 and J3 sound, and two faults in J2's `ReplacePlaceholder` (its probes are in
+/tmp/claude-1000/s/128337959258/scratchpad/rb/p/: k1.c, j2.c, j2c.c). The owner:
+
+"as recommended"
+
+- **K1 (medium, wrong code; in the build before J2 too): fixed.** With a temporary, an asm statement's
+  `lda %o+2-2,s` of an argument is `$08+__vaK+2-2`: the loop that sums the terms took `__vaK` for one and read
+  `2-2` as 2, dropping the `-2` (`lda 4+$08,s`, not $0A).
+- **K2 (low, a build failure): fixed.** `lda #<(%o+1)` with a temporary lost its `)`; two arguments' `%o` in one
+  operand (`lda #%o-%o`) had only one placeholder replaced with a temporary, and only the first taken out without.
+- The fix, one change in `ReplacePlaceholder` with no further review round: no summing; every `__vaN` bounded by
+  characters no symbol has is replaced by its size, and with no temporaries every one is taken out.
