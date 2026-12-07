@@ -3,6 +3,8 @@
 # is for an image with no crt0, no system layer and no heap, so every symbol its modules import must be exported
 # by one of them: the model's mark (free/model.s) among them. A module that reaches outside (a crt0 variable, the
 # system layer, PDCLib's stdio or locale, malloc) fails here, by name, instead of being pulled in from elsewhere.
+# And no module has static data (spec/abi-65816.md 9.7): a member with bytes in any segment but LIBCODE, its code,
+# fails, by od65's segment sizes.
 # And a program that calls a function the library leaves out (strtok, strerror, the _s functions, cc65's extras:
 # doc/oodos.md) fails to link against it alone.
 #
@@ -41,7 +43,21 @@ for o in "$W"/x/*.o; do
         fi
     done
 done
-echo "link: $(ls "$W"/x | wc -l | tr -d ' ') modules, $(wc -l <"$W/exports" | tr -d ' ') exports"
+# Static data: no bytes in a segment other than LIBCODE
+members=0
+for o in "$W"/x/*.o; do
+    members=$((members + 1))
+    segs=$("$BIN/od65" --dump-segments "$o" | awk '
+        /Name:/ { gsub(/"/, "", $2); name = $2 }
+        /Size:/ && name != "" { if ($2 != 0 && name != "LIBCODE") printf " %s (%d bytes)", name, $2; name = "" }')
+    if [ -z "$segs" ]; then
+        ok
+    else
+        bad "$(basename "$o") has static data or code outside LIBCODE:$segs"
+    fi
+done
+[ "$members" -eq "$(ls "$W"/x | wc -l)" ] && [ "$members" -gt 0 ] && ok || bad "no members examined"
+echo "link: $members modules examined, $(wc -l <"$W/exports" | tr -d ' ') exports"
 
 # A function left out: a program calling strtok links against the library alone only if strtok came from it
 if [ -z "$2" ]; then
