@@ -185,3 +185,40 @@ The adversarial review of 793d87ac3 found four things (J1-J4); its repros are in
 - **J3 (low, upstream): fixed natively.** `sizeof (x, arr)` gave the array's size, not a pointer's: a comma's right
   operand wasn't converted from array to pointer.
 - **J4: accepted, no change.**
+
+### Progress on J1-J3
+
+- **J1** (b78d3fcf3). The paths audited: a local's or an argument's address with a constant folded in reaches the
+  code generator only through `g_leasp` (`LoadExpr` of an `E_LOC_STACK` address: `buf + 3`, `&buf[3]`, `&v + 1`, a
+  struct member's address `s.b + 2`, a local array passed as an argument) and `g_addaddr_local` (`parseadd`'s three
+  forms, a variable index added to a local's address). Both now take `CF_STACKARG` or `CF_STACKLOCAL` from the
+  expression's symbol (`CG_StackFlags`: `SC_PARAM` or not), and `AddrOffs` decides the frame of temporaries by it,
+  and by the offset only with no symbol (as before). Loads and stores through `SROffs` are unchanged: they reach an
+  object's own bytes, a local's below 0 and an argument's from 0 up; the offset of a constant past an object (a
+  negative constant on an argument, `&a - 1`) is undefined in C. The large model's bank test (`InFrame`) is
+  unchanged. No valid program's native output changed (below).
+- **J2** (2bb389a81; it holds J3's hunk in `expr.c` too, which was meant for ba32afcc8: the split by hunks went wrong,
+  and history isn't rewritten). `ReplacePlaceholder`, when the name isn't a term of a sum, puts the size in where
+  the name stands, bounded by characters no symbol has: `$08+__va15-1+1` is `$08+4-1+1`. With no temporaries the
+  name was already taken out textually (`TmpRegionClose`), which handled these forms.
+- **J3** (ba32afcc8, UPSTREAM-BUGS.md's row). Natively, `hie0` converts the comma's result as `hieQuest` converts its
+  arms (`PtrConversion`): its address is as it was, an rvalue. `sizeof (x, a)` is 2 in the small model and 4 in the
+  large, `sizeof (x, "abcdefg")` the same, `sizeof (x, f)` 4 (a function pointer, both models; it was refused), and
+  `(x, a)[1]`, `(x, f)(5)` and `fp = (x, f)` work as before.
+- **Checks** (`test/oocc/c/rvend.c`, f8afe03a1), against gcc and in all four builds. Each function is made twice, with
+  a temporary and, as a control, without. Seen to fail against 793d87ac3, both models, plain and -O: the first
+  declared local's end checks with a temporary (an `int[3]` loop ran 4 times; a `long[2]` `!=` loop ran on and
+  trapped; `&v + 1` and a member's end missed), the `%o-1+1` and `<(%o)` asm forms with a temporary (ca65: range
+  error), and the comma's sizeofs (8, 10 and 12; 8 for the string; `sizeof (x, f)` refused). The last declared
+  local, the argument's address and every control were right there too.
+- **Output.** Against 793d87ac3 (469 files of test/val, ref, misc, oocc/c and oocc/large, 7 configurations each):
+  only rvend.c differs natively (new), and on the 6502 only bitlong's check message's line number in expr.c (it
+  stops there on the 6502, as upstream). Against main 884e97770: the same, plus H1-H6's questaddr, rvarray and
+  bitlong. The native libraries' 358 compiles are identical to both. No existing test used a comma's array, so J3
+  changed none.
+- **Fuzzing.** rvgen.py, extended with J1's shapes (end-pointer loops, `<` and `!=`, `p + n` and `&p[n]`, walked back,
+  over the first- and the last-declared local array of int16, int32 or uint8, beside an H2 temporary made before or
+  after them, then the arguments read): 793d87ac3 failed 34 of seeds 910001-910040; the fix agreed with gcc on all
+  of 910001-910600 (600), in all four builds.
+- **diff.sh:** small, seeds 829001-830500, 1,500 agreed, and 750 promote (738 promoted); large, 830501-832000, 1,500
+  agreed, and 750 promote (730 promoted).
