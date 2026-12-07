@@ -894,9 +894,10 @@ static unsigned CodeSize (CodeSeg* S)
 
 
 
-static int StepOn (const char* Name)
+int StepOn816 (const char* Name)
 /* A step is on unless OOCC_OPT816_OFF names it (a list, any separator), for
-** finding which one a wrong result comes from
+** finding which one a wrong result comes from. No step's name is part of
+** another's.
 */
 {
     const char* Off = getenv ("OOCC_OPT816_OFF");
@@ -974,17 +975,17 @@ void RunOpt816 (CodeSeg* S)
 
     do {
         Changes = 0;
-        if (StepOn ("BoolBranch"))      Changes += OptBoolBranch (S);
-        if (StepOn ("BranchOverJump"))  Changes += OptBranchOverJump (S);
-        if (StepOn ("JumpCascades"))    Changes += OptJumpCascades (S);
-        if (StepOn ("DeadJumps"))       Changes += OptDeadJumps (S);
-        if (StepOn ("DeadCode"))        Changes += OptDeadCode (S);
-        if (StepOn ("StoreLoad"))       Changes += OptStoreLoad (S);
-        if (StepOn ("LoadStore"))       Changes += OptLoadStore (S);
-        if (StepOn ("TableIndex"))      Changes += OptTableIndex (S);
-        if (StepOn ("CmpZero"))         Changes += OptCmpZero (S);
-        if (StepOn ("FarPointer"))      Changes += OptFarPointer (S);
-        if (StepOn ("UnusedWrites"))    Changes += OptUnusedWrites (S);
+        if (StepOn816 ("BoolBranch"))     Changes += OptBoolBranch (S);
+        if (StepOn816 ("BranchOverJump")) Changes += OptBranchOverJump (S);
+        if (StepOn816 ("JumpCascades"))   Changes += OptJumpCascades (S);
+        if (StepOn816 ("DeadJumps"))      Changes += OptDeadJumps (S);
+        if (StepOn816 ("DeadCode"))       Changes += OptDeadCode (S);
+        if (StepOn816 ("StoreLoad"))      Changes += OptStoreLoad (S);
+        if (StepOn816 ("LoadStore"))      Changes += OptLoadStore (S);
+        if (StepOn816 ("TableIndex"))     Changes += OptTableIndex (S);
+        if (StepOn816 ("CmpZero"))        Changes += OptCmpZero (S);
+        if (StepOn816 ("FarPointer"))     Changes += OptFarPointer (S);
+        if (StepOn816 ("UnusedWrites"))   Changes += OptUnusedWrites (S);
         if (++Pass > 50) {
             Internal ("The native optimizer doesn't settle");
         }

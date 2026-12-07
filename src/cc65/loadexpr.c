@@ -35,6 +35,7 @@
 
 /* cc65 */
 #include "codegen.h"
+#include "codeopt816.h"
 #include "error.h"
 #include "expr.h"
 #include "exprdesc.h"
@@ -46,6 +47,19 @@
 /*****************************************************************************/
 /*                                   Code                                    */
 /*****************************************************************************/
+
+
+
+static unsigned PtrOffsLow (const ExprDesc* Expr)
+/* oocc, the r0 pointer stage (plans/r0-pointer.md, step 2): in the large data
+** model, a pointer plus a constant offset (&p->m, and &p[k] now that p[k]
+** keeps k as the offset) is added on the low word, as C4(e) adds p + k
+** (spec/abi-65816.md 9.5): CF_PTRLOW, or 0
+*/
+{
+    return Native816 && DataModelLarge && IsClassPtr (Expr->Type) && Expr->IVal > 0 &&
+           StepOn816 ("ConstIndex")? CF_PTRLOW : 0;
+}
 
 
 
@@ -219,7 +233,7 @@ void LoadExpr (unsigned Flags, struct ExprDesc* Expr)
                     /* We have an expression in the primary plus a constant
                     ** offset. Adjust the value in the primary accordingly.
                     */
-                    g_inc (Flags | CF_CONST, Expr->IVal);
+                    g_inc (Flags | PtrOffsLow (Expr) | CF_CONST, Expr->IVal);
 
                     /* We might want to clear the offset, but we can't */
                 }
