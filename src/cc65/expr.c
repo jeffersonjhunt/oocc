@@ -1927,7 +1927,21 @@ static void StructRef (ExprDesc* Expr)
         ** primary. For bit fields, mask the value.
         */
         BitOffs = Field.V.Offs * CHAR_BITS;
-        if (SymIsBitField (&Field)) {
+        if (Native816 && SymIsBitField (&Field)) {
+            /* oocc (N4, plans/struct-rvalue.md): natively, the field is
+            ** extracted as a load from memory extracts it (shifted down,
+            ** masked at its promoted type's width, its sign extended), and
+            ** the value is then that promoted type, so no load extracts it
+            ** a second time. Upstream shifts and masks here at the int's
+            ** width, unsigned, and keeps the bit-field's type, so that a
+            ** load shifts it again (UPSTREAM-BUGS.md).
+            */
+            const Type* PType = IntPromotion (FinalType);
+            g_extractbitfield (Flags, CG_TypeOf (PType) | CF_UNSIGNED, IsSignSigned (FinalType),
+                               BitOffs + FinalType->A.B.Offs, FinalType->A.B.Width);
+            Expr->Type = PType;
+            return;
+        } else if (SymIsBitField (&Field)) {
             BitOffs += Field.Type->A.B.Offs;
             g_asr (Flags, BitOffs);
             /* Mask the value. This is unnecessary if the shift executed above
@@ -1939,6 +1953,16 @@ static void StructRef (ExprDesc* Expr)
             }
         } else {
             g_asr (Flags, BitOffs);
+            /* oocc (N4): natively, the bytes above the member are cleared or
+            ** filled with its sign, as its type says, unless the shift left
+            ** zeros there already (an unsigned member at the struct's top).
+            ** Upstream leaves its neighbours there: a char member of a 2-byte
+            ** struct is read as 16 bits (UPSTREAM-BUGS.md).
+            */
+            if (Native816 && IsClassInt (FinalType) &&
+                (IsSignSigned (FinalType) || Field.V.Offs + FieldSize < StructSize)) {
+                g_typecast (CG_TypeOf (FinalType), Flags & ~CF_CONST);
+            }
         }
 
         /* Use the new type */
