@@ -166,3 +166,22 @@ Say "as recommended", or answer by number. The answers are recorded below, verba
   822001-824000, 2,000 agreed, and 1,000 promote (982 promoted).
 - **H5** was this project's own regression (N4's extraction, plans/struct-rvalue.md); it is recorded here only.
   UPSTREAM-BUGS.md has a row each for H1, H2, H3, H4 and H6.
+
+## The review and the owner's answers (2026-12-07)
+
+The adversarial review of 793d87ac3 found four things (J1-J4); its repros are in
+/tmp/claude-1000/s/128337959258/scratchpad/rv/ (pe2.c and pe3.c for J1, h2c.c for J2, sz.c for J3). The owner:
+
+"as recommended"
+
+- **J1 (high, from H2): fixed.** In a function with an H2 temporary, a one-past-the-end address of the
+  first-declared local (`buf + 3`, `&buf[3]` with `int buf[3]`) folds to cc65's offset 0, which `StackOperand` took
+  for an argument's: it added the temporaries' placeholder, and the address landed that many bytes too far.
+  `for (p = buf; p < buf + 3; ++p)` ran 4 times and zeroed the temporary (pe2.c: gcc 31, run816 41); pe3.c's
+  `p != buf + 2` hung. The fix decides argument or local from the symbol, not from the offset's sign, on every path
+  with a computed offset.
+- **J2 (low, from H2): fixed.** An asm statement's `%o` of an argument, in a function with a temporary, followed by
+  anything but `+` or the end (`lda %o-1,s`, `lda #<(%o)`) left `__vaN` unresolved, and ca65 refused it.
+- **J3 (low, upstream): fixed natively.** `sizeof (x, arr)` gave the array's size, not a pointer's: a comma's right
+  operand wasn't converted from array to pointer.
+- **J4: accepted, no change.**
