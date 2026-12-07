@@ -1,0 +1,114 @@
+# oodos's asks 1 and 2: a freestanding large-model library, and `<oodos.h>` beside `os.h` — plan
+
+The owner, 2026-12-07: "bring oodos 1 and 2 forward". These are the first two of oodos's asks in its D2-switch plan
+(oodos `hw/future/d2-switch.md` section 8, at oodos fb60b5c). OODOS 2.x's kernel C (`OOFS.BIN`: fs.c, cpm.c, ld.c
+and liboofs) moves from vbcc to oocc's large model. This unit comes before the r0 pointer stage. Tier `undeployed`,
+class `interface`, because oodos builds against both pieces. One branch (`feat/oodos-kernel-asks`), both gates, and
+one adversarial review.
+
+## The asks, as oodos states them
+
+1. **A freestanding large-model start for an image with no `crt0`.**
+   - `OOFS.BIN` is entered by the kernel, not by a program's start. It needs `string.h`'s functions and the runtime
+     helpers, and no system layer, no heap and no `crt0`.
+   - It also needs a sanctioned way to satisfy `__oocc_model_large`.
+   - Today: linking `oo2-large.lib` with a header that exports the mark itself works, and pulls in only `strcpy`,
+     `strlen`, `rt816`, `memcpy`, `memmove`, `memset` and `memcmp`. But it leans on the library's insides.
+   - oodos also asks for a stated guarantee, with a test that holds it: those routines never assume DBR 0, a fixed D
+     or a `crt0` variable, and `memcpy`'s stack stub is safe in an interrupt.
+   - oodos wants this before its stage DS2.
+2. **`<oodos.h>` and oodos's `os.h` together.**
+   - Both define 68 of the same macros, and every one of the 68 is spelled differently. The values are the same.
+     62 are function numbers and the like, where oocc writes `0x0001` and `os.h` writes `0x0001u`. Six (`FSS_*`,
+     `PW_*`) are plain `0`, `1` and `2` in oocc against `0x000Nu` in `os.h`. Measured on oocc main and oodos
+     fb60b5c's `os.h`.
+   - So a program that includes both fails to compile ("Macro redefinition is not identical").
+   - `os.h` is frozen as a source API, so the fix is oocc's.
+   - oocc's other names (`oodos_call`, `oodos_callp`, `oodos_a`, `oodos_x`, `struct oodos_mem_*`) don't clash with
+     `os.h`.
+
+## The work
+
+1. **A freestanding large-model library** (question 1 picks its form, question 2 its contents).
+   - Large model only, with no `crt0` and no system layer.
+   - It holds a module that exports `__oocc_model_large`, so linking the library satisfies the mark the compiler
+     forces.
+   - Built by `make -C libsrc native816` with the others, into `lib/`.
+   - oodos links it with its own config (`oofs.cfg`) and entry (`head.s`). oocc ships no config for it.
+2. **The guarantee, in spec 9.7** (a new paragraph, "The freestanding library"). Every routine in it:
+   - reaches its data only through its arguments, the stack and the direct page as D points;
+   - assumes neither DBR = 0 nor any particular D;
+   - reads no `crt0` variable;
+   - for `memcpy`, `memmove` and `memset`, is safe to call from an interrupt handler that interrupted another call
+     to them.
+
+   The caller's duty is stated too: DBR is the data bank of the C that calls it (9.7, 9.8).
+3. **`<oodos.h>`'s 68 shared macros spelled as `os.h` spells them**, token for token (`0x0001u`), so including both,
+   in either order, is clean. The other macros in `<oodos.h>` follow the same style.
+4. **Docs:**
+   - doc/oodos.md: the freestanding library (what's in it, how to link it, the guarantee) and `<oodos.h>` beside
+     `os.h`;
+   - spec 9.7.
+
+## Tests
+
+- **Freestanding, under run816:** a test image with no `crt0`, linked against the new library only.
+  - Its own entry sets D to a page other than oocc's usual and DBR to a data bank that isn't bank 0.
+  - It calls every routine in the library, with source and destination in different banks, including copies ending
+    at a bank's last byte that 9.3 allows, overlapping `memmove` both ways, and `memcmp`/`strcmp` signs.
+  - It checks the results.
+  - It is seen to fail against a library routine that reads bank 0 by a 16-bit absolute address, and against one that
+    assumes D = 0.
+- **The link check:** the library's imports are all met within itself, plus the model mark. A module that imports a
+  `crt0` or system-layer symbol fails the check, and that is shown once.
+- **Interrupt safety** (question 3): a `memcpy` interrupted by a handler that itself calls `memcpy`, `memmove` and
+  `memset`, with both results checked.
+- **`<oodos.h>` with `os.h`:** a program including both, in both orders, compiles under `-W error`, and its function
+  numbers are checked equal.
+  - `os.h` is taken from the pinned oodos (`util/run816/oodos.pin`, fetched by `ci/fetch-pin.sh`), so a later
+    difference between the two shows in the gate.
+  - Shown failing against today's `<oodos.h>` ("Macro redefinition is not identical").
+- **No change elsewhere:** `oodos.lib`'s and every other library's object code, apart from the new library, is
+  unchanged. The C6 suites still pass under OODOS.
+
+## Not this unit
+
+oodos's asks 3–5:
+- a lean start for programs that use only `os.h`;
+- ld65 packing code across banks;
+- the `o816` layouts to retire `mk816.py`.
+
+The order the owner set (2026-12-07) is this unit, then the r0 pointer stage, then those.
+
+## Questions for the owner
+
+1. **The form of the freestanding piece.**
+   - (a) **A library of its own,** `lib/native816-free-large.lib`. It holds `string.h`'s functions, the runtime
+     helpers, `mem*` and a module exporting the model mark, and nothing else. A kernel that calls `printf` or
+     `malloc` by mistake then fails to link, instead of quietly pulling in the system layer.
+   - (b) **Only an object exporting the mark** (`lib/model-large.o`), used with `oo2-large.lib` as oodos does now.
+     This is smaller to build, but the set of routines is whatever that library happens to hold, so it still leans
+     on its insides.
+
+   **Recommended: (a).** It is what oodos calls "sanctioned", and the guarantee then covers a fixed, named set.
+2. **What goes in it.**
+   - **Recommended:** `string.h`'s functions (all of them, not just the seven oodos uses now), the runtime helpers
+     (`rt816`), and `memcpy`/`memmove`/`memset`'s stub.
+   - Nothing from `stdlib`, `stdio` or `ctype` until oodos asks. Adding a pure function later is cheap; taking one
+     away once oodos uses it isn't.
+3. **The interrupt test.**
+   - run816 can't raise an interrupt today: its ROM traps every IRQ and NMI as an error.
+   - **Recommended:** add an option to run816 that raises an IRQ after a given number of cycles, through a vector the
+     image provides, and test `memcpy` interrupted by a handler that calls `mem*` itself.
+   - This is oocc's own emulator front end (util/run816), so it's ours to change.
+   - The alternative is to leave the property argued from the code (the stub is built afresh on the stack for each
+     call) with no test. oodos asked for a test.
+4. **`<oodos.h>`'s fix.**
+   - (a) **Spell the 68 as `os.h` does.** This works whichever header comes first and whether or not `os.h` is
+     there.
+   - (b) **Leave them to `os.h` when it is included** (`#ifndef OODOS2_OS_H`). This depends on the order: `os.h`
+     after `<oodos.h>` would still clash.
+
+   **Recommended: (a).**
+
+Say "as recommended", or answer by number. The answers are recorded below, verbatim, before any code.
