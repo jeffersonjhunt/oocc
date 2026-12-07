@@ -81,3 +81,22 @@ Say "as recommended", or answer by number. The answers are recorded below, verba
    comma's result.
 2. A store through a member of a struct rvalue (`=`, compound assignment, `++`, `--`), and `&` of one, is an error,
    with cc65's existing messages ("Assignment to rvalue", "Illegal address"), not a warning.
+
+## The review and the owner's answer (2026-12-07)
+
+Both gates passed at 6eebf5c61. The adversarial review found no regression in the branch's wrong code. It found
+three upstream bugs in the same code, all of which main and the fork point have, and four lesser points. H1-H3 were
+reproduced on the branch.
+
+- **H1 (high):** a `?:` used only as a store's address in an expression statement is never loaded, so
+  `*(one ? &a : &b) = 5;` stores through the condition's value (gcc `5 0`, oocc `0 0`).
+- **H2 (high):** an array member of a 1-, 2- or 4-byte struct or union rvalue is indexed with the struct's value
+  as its address.
+- **H3 (medium):** a `long` bit-field past byte 0 of a carried 4-byte struct fails StructRef's size check.
+- **H4 (low):** `(c ? s1 : s2) = t` hits an internal error after its correct error.
+- **H5 (low, this branch):** `sizeof` of a bit-field of a carried struct is no longer refused.
+- **H6 (low):** `&` of an array member of a struct rvalue, `(c, x) = 5` and `&(c, x)` are still accepted.
+- **H7 (info):** a redundant `and #$00FF` in structval.c.
+
+The owner: "as recommended". This branch merges as it is. H1-H6 are a unit of their own, straight after the merge
+and before the lean start. H7 is left. oodos is told through the owner that the pin abff4c2a2 has H1 and H2.
