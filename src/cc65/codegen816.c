@@ -138,6 +138,16 @@ static ArgFrame ArgFrames[MAX_ARGFRAMES];
 static unsigned ArgFrameCount;
 static unsigned ArgFrameNextId;
 
+/* oocc (H2, plans/rvalue-addr.md): the function's temporaries, a frame of
+** this kind opened at its entry, always ArgFrames[0] in a function: made
+** below the first argument's slot with its size a placeholder, and that size
+** put in at its exit (n816_leave), when every temporary is known. With none,
+** the frame's code is taken out again, and the function is as it was.
+*/
+static unsigned TmpSize;        /* The bytes of temporaries made so far */
+static void TmpRegionOpen (void);
+static unsigned TmpRegionClose (void);
+
 
 
 static const char* StackOperand (unsigned D, int Offs)
@@ -286,6 +296,7 @@ void n816_enter (unsigned Flags attribute ((unused)),
         }
         AddCodeLine ("pha");
     }
+    TmpRegionOpen ();
 }
 
 
@@ -296,7 +307,7 @@ void n816_leave (void)
 */
 {
     const FuncDesc* D = CurrentFunc->Desc;
-    unsigned ToDrop = (unsigned) -StackPtr;
+    unsigned ToDrop = (unsigned) -StackPtr + TmpRegionClose ();
     if (N816_FirstInRegister (D)) {
         ToDrop += N816_ArgSlot (D->SymTab->SymHead->Type);
     }
@@ -2618,4 +2629,125 @@ void n816_argframe_end (unsigned Size)
         ReplacePlaceholder (CS_GetEntry (CS->Code, I), Name, Size);
     }
     StackPtr -= (int) Size;
+}
+
+
+
+static void TmpRegionOpen (void)
+/* The function's frame of temporaries: S moved down by a placeholder, below
+** the first argument's slot (cc65's offsets from 0 up are past it). Any frame
+** of an earlier function left open by an error is forgotten.
+*/
+{
+    ArgFrame* F = &ArgFrames[0];
+    ArgFrameCount = 1;
+    TmpSize = 0;
+    F->Base = 0;
+    F->Id = ++ArgFrameNextId;
+    AddCodeLine ("tsc");
+    AddCodeLine ("sec");
+    AddCodeLine ("sbc #__va%u", F->Id);
+    AddCodeLine ("tcs");
+}
+
+
+
+static unsigned TmpRegionClose (void)
+/* At the function's exit: the size of its temporaries put into every operand
+** that reaches past them, and returned; with none, the code that made the
+** frame is taken out.
+*/
+{
+    char Name[32];
+    unsigned I;
+    unsigned Count = CS_GetEntryCount (CS->Code);
+    if (ArgFrameCount != 1) {
+        Internal ("Argument frames left open at the function's end: %u", ArgFrameCount);
+    }
+    ArgFrameCount = 0;
+    sprintf (Name, "__va%u", ArgFrames[0].Id);
+    for (I = 0; I < Count; ++I) {
+        CodeEntry* E = CS_GetEntry (CS->Code, I);
+        if (TmpSize == 0 && I >= 2 && I + 1 < Count && E->OPC == OP65_SBC &&
+            E->Arg != 0 && strcmp (E->Arg, Name) == 0) {
+            /* tsc, sec, sbc #__vaN, tcs: not needed */
+            CHECK (CS_GetEntry (CS->Code, I - 1)->OPC == OP65_SEC);
+            CS_DelEntries (CS->Code, I - 2, 4);
+            Count -= 4;
+            I -= 3;
+            continue;
+        }
+        if (TmpSize > 0) {
+            ReplacePlaceholder (E, Name, TmpSize);
+        } else if (E->Arg != 0 && strstr (E->Arg, Name) != 0) {
+            /* "+__vaN" taken out: the operand as it would have been (an
+            ** asm statement's "$05+__vaN" stays "$05")
+            */
+            char Buf[128];
+            const char* P = strstr (E->Arg, Name);
+            size_t Pre = (size_t) (P - E->Arg);
+            CHECK (Pre > 0 && E->Arg[Pre - 1] == '+' && Pre + strlen (P) < sizeof (Buf));
+            memcpy (Buf, E->Arg, Pre - 1);
+            strcpy (Buf + Pre - 1, P + strlen (Name));
+            CE_SetArg (E, Buf);
+        }
+    }
+    return TmpSize;
+}
+
+
+
+const char* n816_tmpname (void)
+/* The placeholder of the function's frame of temporaries, for an asm
+** statement's offset of a local past it (asmstmt.c's %o)
+*/
+{
+    static char Name[32];
+    sprintf (Name, "__va%u", ArgFrames[0].Id);
+    return Name;
+}
+
+
+
+void n816_tmpaddr (unsigned Flags)
+/* oocc (H2): the primary, a struct of 1, 2 or 4 bytes carried in A (and X)
+** as a value of the type Flags gives, is put into a new temporary in the
+** function's frame of them; the primary is then its address (the stack is in
+** bank 0: in the large data model X is 0, spec/abi-65816.md 9.3). It lives
+** until the function returns, which is past the end of the full expression
+** that made it.
+*/
+{
+    unsigned Size = (Flags & CF_TYPEMASK) == CF_LONG? 4 : 2;
+    int      D    = ArgFrames[0].Base - StackPtr + 1 + (int) TmpSize;
+    char     Lo[160];
+    char     Hi[160];
+    int      LoLen, HiLen;
+    unsigned I;
+    if (ArgFrameCount < 1) {
+        Internal ("No frame of temporaries");
+    }
+    if (D < 1 || D + (int) Size - 2 > 255) {
+        n816_todo ("a temporary more than 255 bytes from the stack pointer");
+        return;
+    }
+    /* Past every argument frame made since: their placeholders */
+    LoLen = sprintf (Lo, "%d", D);
+    HiLen = sprintf (Hi, "%d", D + 2);
+    for (I = 1; I < ArgFrameCount && LoLen < 140; ++I) {
+        LoLen += sprintf (Lo + LoLen, "+__va%u", ArgFrames[I].Id);
+        HiLen += sprintf (Hi + HiLen, "+__va%u", ArgFrames[I].Id);
+    }
+    AddCodeLine ("sta %s,s", Lo);
+    if (Size == 4) {
+        AddCodeLine ("txa");
+        AddCodeLine ("sta %s,s", Hi);
+    }
+    AddCodeLine ("tsc");
+    AddCodeLine ("clc");
+    AddCodeLine ("adc #%s", Lo);
+    if (DataModelLarge) {
+        AddCodeLine ("ldx #$0000");
+    }
+    TmpSize += Size;
 }

@@ -41,6 +41,7 @@
 /* cc65 */
 #include "asmlabel.h"
 #include "codegen.h"
+#include "codegen816.h"
 #include "codeseg.h"
 #include "datatype.h"
 #include "error.h"
@@ -277,6 +278,14 @@ static void ParseLVarArg (StrBuf* T, unsigned Arg)
     /* Output the offset */
     xsprintf (Buf, sizeof (Buf), (Offs > 0xFF)? "$%04X" : "$%02X", Offs);
     SB_AppendStr (T, Buf);
+
+    /* oocc (H2): natively, an argument is past the function's frame of
+    ** temporaries, whose size is known at its end (codegen816.c)
+    */
+    if (Native816 && Sym->V.Offs >= 0) {
+        SB_AppendChar (T, '+');
+        SB_AppendStr (T, n816_tmpname ());
+    }
 }
 
 

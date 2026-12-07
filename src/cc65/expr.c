@@ -1901,6 +1901,22 @@ static void StructRef (ExprDesc* Expr)
         FinalType->C |= Q;
     }
 
+    if (Native816 &&
+        (IsTypeArray (Field.Type) ||
+         (IsClassStruct (Field.Type) && GetStructReplacementType (Field.Type) == Field.Type)) &&
+        ED_IsRVal (Expr) && ED_IsLocPrimary (Expr) && !IsTypePtr (Expr->Type)) {
+        /* oocc (H2): natively, an array member of a struct carried in A (and
+        ** X), or a member that is a struct of 3 bytes (carried by its address,
+        ** IsStructByAddr), is reached through the struct's copy in a temporary
+        ** on the stack: the primary is its address, and the member is at its
+        ** offset there, as in any struct reached by its address (upstream
+        ** takes the struct's value for the member's address, UPSTREAM-BUGS.md)
+        */
+        n816_tmpaddr (CG_TypeOf (GetStructReplacementType (Expr->Type)));
+        ED_IndExpr (Expr);
+        Expr->Flags |= E_NOT_LVAL;
+    }
+
     if (ED_IsRVal (Expr) && ED_IsLocPrimary (Expr) && !IsTypePtr (Expr->Type)) {
 
         unsigned Flags = 0;
