@@ -289,6 +289,13 @@ void LoadExpr (unsigned Flags, struct ExprDesc* Expr)
         } else {
             Flags |= CF_INT | CF_UNSIGNED;
         }
+        /* oocc (the upstream fixes, review F1): natively, an address whose
+        ** offset pointer arithmetic folded outside its object takes its bank
+        ** from the object
+        */
+        if (Native816 && (Expr->Flags & E_OBJ_BANK) != 0) {
+            Flags |= CF_OBJBANK;
+        }
         /* Constant of some sort, load it into the primary */
         LoadAddress (Flags, Expr);
 

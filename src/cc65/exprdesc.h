@@ -191,6 +191,16 @@ enum {
     */
     E_DATA_BANK             = 0x1000000,
 
+    /* oocc, the upstream fixes (review F1): natively, the address of a
+    ** static object, a global or a literal whose constant offset, folded by
+    ** pointer arithmetic (expr.c's WrapAddrOffs), lies outside the object
+    ** (from $8000 where its size isn't known): loaded as 24 bits its bank is
+    ** the object's, ^sym, as a variable index's is, and as an immediate it
+    ** is taken in 16 bits (CF_OBJBANK). An integer's fold clears it; kept by
+    ** none of the masks below.
+    */
+    E_OBJ_BANK              = 0x2000000,
+
     /* Flags to combine from subexpressions */
     E_MASK_VIRAL            = E_SIDE_EFFECTS,
 

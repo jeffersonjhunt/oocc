@@ -3208,14 +3208,21 @@ static void WrapAddrOffs (ExprDesc* Expr)
 ** and added in 16 bits, and a local is in bank 0: spec/abi-65816.md 9.4, 9.5),
 ** so that both reach the same element. Upstream folds it as it is, and an
 ** offset past 16 bits doesn't assemble (UPSTREAM-BUGS.md); a local's offset
-** past $7FFF in its frame is refused. Only those change. A static object's
-** or a literal's becomes the one from 0 to $FFFF, or that less $10000 where
-** that is past the object's end; a local's or a register variable's (an
-** offset in the frame or the register bank) the one from -$8000 to $7FFF.
+** past $7FFF in its frame is refused. A static object's or a literal's
+** becomes the one from 0 to $FFFF, or that less $10000 where that is past the
+** object's end; a local's or a register variable's (an offset in the frame or
+** the register bank) the one from -$8000 to $7FFF. And a static object's
+** offset from $8000 to $FFFF that is past its end, which didn't wrap, is
+** taken less $10000 too (review F2): as it is, it is past 16 bits once the
+** object's address is added, and ld65 refuses it. Only offsets outside the
+** object, undefined in C, change; the address is the same in 16 bits. And a
+** static object's, a global's or a literal's address with an offset below 0
+** or past its end (from $8000 where its size isn't known) is marked
+** E_OBJ_BANK: its bank is the object's, as a variable index's is (review
+** F1), and it is taken in 16 bits (.loword) where it is an immediate.
 */
 {
     unsigned long V;
-    int Signed;
 
     if (!Native816 || !ED_IsAddrExpr (Expr)) {
         return;
@@ -3225,27 +3232,47 @@ static void WrapAddrOffs (ExprDesc* Expr)
         case E_LOC_STATIC:
         case E_LOC_LITERAL:
             if (Expr->IVal >= -0x8000L && Expr->IVal <= 0xFFFFL) {
-                return;
+                if (Expr->IVal >= 0x8000L && Expr->Sym != 0 && SizeOf (Expr->Sym->Type) != 0 &&
+                    (unsigned long) Expr->IVal > SizeOf (Expr->Sym->Type)) {
+                    Expr->IVal -= 0x10000L;
+                }
+            } else {
+                V = (unsigned long) Expr->IVal & 0xFFFFUL;
+                if (V >= 0x8000UL && (Expr->Sym == 0 || V > SizeOf (Expr->Sym->Type))) {
+                    Expr->IVal = (long) V - 0x10000L;
+                } else {
+                    Expr->IVal = (long) V;
+                }
             }
-            Signed = 0;
-            break;
+            if (Expr->IVal < 0 ||
+                ((Expr->Sym == 0 || SizeOf (Expr->Sym->Type) == 0)?
+                 Expr->IVal > 0x7FFFL : (unsigned long) Expr->IVal > SizeOf (Expr->Sym->Type))) {
+                Expr->Flags |= E_OBJ_BANK;
+            } else {
+                Expr->Flags &= ~E_OBJ_BANK;
+            }
+            return;
         case E_LOC_STACK:
         case E_LOC_REGISTER:
             if (Expr->IVal >= -0x8000L && Expr->IVal <= 0x7FFFL) {
                 return;
             }
-            Signed = 1;
             break;
         default:
             return;
     }
     V = (unsigned long) Expr->IVal & 0xFFFFUL;
-    if (V >= 0x8000UL &&
-        (Signed || Expr->Sym == 0 || V > SizeOf (Expr->Sym->Type))) {
-        Expr->IVal = (long) V - 0x10000L;
-    } else {
-        Expr->IVal = (long) V;
-    }
+    Expr->IVal = (V >= 0x8000UL)? (long) V - 0x10000L : (long) V;
+}
+
+
+
+static unsigned ObjBank (const ExprDesc* Expr)
+/* oocc (the upstream fixes, review F1): CF_OBJBANK for an address whose
+** offset pointer arithmetic folded outside its object (E_OBJ_BANK)
+*/
+{
+    return (Native816 && (Expr->Flags & E_OBJ_BANK) != 0)? CF_OBJBANK : 0;
 }
 
 
@@ -3352,6 +3379,8 @@ static void parseadd (ExprDesc* Expr, int DoArrayRef)
                     Expr->IVal = Expr->IVal * lscale + Expr2.IVal * rscale;
                     if (flags == CF_PTR) {
                         WrapAddrOffs (Expr);
+                    } else {
+                        Expr->Flags &= ~E_OBJ_BANK;
                     }
                     AddDone = 1;
                 } else if (ED_IsAbs (Expr) &&
@@ -3366,6 +3395,8 @@ static void parseadd (ExprDesc* Expr, int DoArrayRef)
                     *Expr = Expr2;
                     if (flags == CF_PTR) {
                         WrapAddrOffs (Expr);
+                    } else {
+                        Expr->Flags &= ~E_OBJ_BANK;
                     }
                     AddDone = 1;
                 }
@@ -3404,7 +3435,7 @@ static void parseadd (ExprDesc* Expr, int DoArrayRef)
                         g_addaddr_local (flags, Expr->IVal);
                     } else {
                         /* Static address */
-                        g_addaddr_static (flags | CG_AddrModeFlags (Expr), Expr->Name, Expr->IVal);
+                        g_addaddr_static (flags | CG_AddrModeFlags (Expr) | ObjBank (Expr), Expr->Name, Expr->IVal);
                     }
                 } else {
                     /* Lhs is not numeric. Load it. */
@@ -3426,7 +3457,7 @@ static void parseadd (ExprDesc* Expr, int DoArrayRef)
                         g_addaddr_local (flags, Expr2.IVal);
                     } else {
                         /* Static address */
-                        g_addaddr_static (flags | CG_AddrModeFlags (&Expr2), Expr2.Name, Expr2.IVal);
+                        g_addaddr_static (flags | CG_AddrModeFlags (&Expr2) | ObjBank (&Expr2), Expr2.Name, Expr2.IVal);
                     }
                 }
 
@@ -3535,7 +3566,7 @@ static void parseadd (ExprDesc* Expr, int DoArrayRef)
                         /* Constant address */
                         g_addaddr_local (flags, Expr->IVal);
                     } else {
-                        g_addaddr_static (flags, Expr->Name, Expr->IVal);
+                        g_addaddr_static (flags | ObjBank (Expr), Expr->Name, Expr->IVal);
                     }
                 } else {
                     /* Since we do already have rhs in the primary, if lhs is
@@ -3957,6 +3988,8 @@ static void parsesub (ExprDesc* Expr)
                 Expr->IVal -= Expr2.IVal * rscale;
                 if (IsClassPtr (lhst)) {
                     WrapAddrOffs (Expr);
+                } else {
+                    Expr->Flags &= ~E_OBJ_BANK;
                 }
                 /* No runtime code */
                 SubDone = 1;

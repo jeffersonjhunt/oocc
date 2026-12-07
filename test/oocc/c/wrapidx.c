@@ -9,7 +9,23 @@
 ** constant index built (a static's: "Illegal addressing mode", "Range error" or "Number out of range" from ca65 or
 ** ld65; a local's: "a local more than 255 bytes from the stack pointer"), but cr5 in the large model, which built
 ** and took an address in the next bank.
+** The review's (plans/upstream-three.md, the owner's answers on the review): ka1-ka4. An address folded below its
+** object's start took its bank from ^(sym+offs) in the large model, the bank below for kb at the data bank's start
+** (F1: ka1 failed there); and an offset from $8000 past the object's end, which didn't wrap, gave an immediate
+** ld65 refused in the small model and the bank above in the large (F2: ka3 failed in both, and ka2 with xa,
+** whose size isn't known where it is indexed). Natively the bank is ^sym (codegen816.c's n816_getimmed), such an
+** offset is taken less $10000, and an address immediate with an offset below 0 or from $8000 is .loword's. ka4
+** guards that last: &kb[0x8000u] folds to _kb-32768, which ld65 refused as a plain immediate.
+** It includes a header, so that test/oocc/large/run.sh, whose data bank starts at $1000, leaves it out: run.sh runs
+** it in both models, linked by lib/native816-large.cfg in the large one, where kb is the bank's first byte.
 ** expect: 42 */
+
+#include <stddef.h>
+
+/* first: the first object of RODATA, at the data bank's start in the large model (checked below) */
+static const unsigned char kb[8] = { 11, 12, 13, 14, 15, 16, 17, 18 };
+/* an array declared without its size here, defined at the end */
+extern unsigned char xa[];
 
 struct rec {
     int a;
@@ -25,6 +41,7 @@ static unsigned char big[0x8100];
 static const unsigned ua[8] = { 1, 2, 3, 4, 5, 6, 7, 8 };
 
 /* the indexes, in variables */
+static volatile unsigned um1 = 0xFFFFu;              /* -1 */
 static volatile unsigned um2 = 0xFFFEu;              /* -2 */
 static volatile unsigned long ulm1 = 0xFFFFFFFFUL;   /* -1 */
 static volatile unsigned long ulm2 = 0xFFFFFFFEUL;   /* -2 */
@@ -60,6 +77,17 @@ static int up2(void) { return (ua + 4)[1UL - 2]; }
 /* an object over 32 KB: an offset from $8000 within it */
 static int br1(void) { return (big + 0x8000)[0xFFFFFFF0UL] == (big + 0x8000)[ulm16]; }
 static void bw1(void) { (big + 0x8000)[0xFFFFFFF0UL] = 0x77; }
+/* review F1: an address below the object's start, the object at the data bank's start in the large model, where
+** the bank was taken from ^(sym+offs), the bank below; and an array whose size isn't known where it is indexed */
+static int ka1(void) { return &(kb + 4)[0xFFFFFFF0UL] == &(kb + 4)[ulm16] && &(kb + 4)[1UL - 6] == &(kb + 4)[ulm1 - 4]; }
+static int ka2(void)
+{
+    return &(xa + 4)[0xFFFFFFF0UL] == &(xa + 4)[ulm16] && (xa + 4)[0xFFFFFFFEUL] == (xa + 4)[ulm2] &&
+           &xa[0xFFFFu] == &xa[um1] && xa[0xFFFFu] == xa[um1];
+}
+/* review F2: an offset from $8000 past the object's end, which didn't wrap; ld65 refused it in the small model */
+static int ka3(void) { return &ca[0xFFFFu] == &ca[um1] && &(ca + 1)[0xFFFEu] == &(ca + 1)[um2]; }
+static int ka4(void) { return (ca + 1)[0xFFFEu] == (ca + 1)[um2] && &kb[0x8000u] == &kb[um1 - 0x7FFF]; }
 /* locals */
 static int lc1(void)
 {
@@ -117,5 +145,15 @@ int main(void)
     if (!lc1()) return 19;
     if (!lc2()) return 20;
     if (up1() != ca[2] || up2() != 4) return 21;
+#ifdef __OOCC_LARGE__
+    if (((unsigned long) (const void *) kb & 0xFFFF) != 0) return 22;     /* else ka1 checks less */
+#endif
+    xa[2] = 0x2A;
+    if (!ka1()) return 23;
+    if (!ka2() || (xa + 4)[0xFFFFFFFEUL] != 0x2A) return 24;
+    if (!ka3()) return 25;
+    if (!ka4()) return 26;
     return 42;
 }
+
+unsigned char xa[8];

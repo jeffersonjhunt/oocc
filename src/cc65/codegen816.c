@@ -335,9 +335,28 @@ void n816_getimmed (unsigned Flags, uintptr_t Val, long Offs)
         const char* L = GetLabelName (Flags, Val, Offs);
         if ((Flags & CF_TYPEMASK) == CF_LONG) {
             /* 24 bits: a function's address (or an address made a long):
-            ** A the low 16, X the bank (section 4)
+            ** A the low 16, X the bank (section 4). With CF_OBJBANK, an
+            ** offset that pointer arithmetic folded outside the object, the
+            ** bank is the object's, ^sym without the offset (the upstream
+            ** fixes, review F1), as a variable index's is: an object never
+            ** crosses a bank (spec/abi-65816.md 9.3). Otherwise, an offset
+            ** within the object or an integer's (an address made a long with
+            ** a number added), the 24-bit sum's. GetLabelName's buffer is
+            ** static: each name is used before the next.
             */
-            AddCodeLine ("ldx #^(%s)", L);
+            if ((Flags & CF_OBJBANK) != 0 && Offs != 0) {
+                AddCodeLine ("ldx #^(%s)", GetLabelName (Flags, Val, 0));
+            } else {
+                AddCodeLine ("ldx #^(%s)", L);
+            }
+            AddCodeLine ("lda #.loword(%s)", GetLabelName (Flags, Val, Offs));
+        } else if (Offs < 0 || (Flags & CF_OBJBANK) != 0) {
+            /* A data address with an offset outside its object (undefined
+            ** in C, but what a wrapped constant index folds to: expr.c's
+            ** WrapAddrOffs): its low 16 bits, as a variable index reaches.
+            ** ld65 refuses an immediate word below 0 or past $FFFF; within
+            ** them .loword changes nothing.
+            */
             AddCodeLine ("lda #.loword(%s)", L);
         } else {
             /* A data address: bank 0, 16 bits (section 2) */
@@ -1637,7 +1656,8 @@ void n816_addaddr_static (unsigned Flags, uintptr_t Label, long Offs)
         return;
     }
     AddCodeLine ("clc");
-    AddCodeLine ("adc #%s", L);
+    /* an offset outside the object: its low 16 bits, as n816_getimmed */
+    AddCodeLine (Offs < 0 || (Flags & CF_OBJBANK) != 0? "adc #.loword(%s)" : "adc #%s", L);
 }
 
 

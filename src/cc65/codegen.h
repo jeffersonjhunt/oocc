@@ -99,6 +99,12 @@
 ** bank's last byte, 9.3)
 */
 #define CF_PTRLOW       0x20000
+/* oocc, the upstream fixes (review F1): natively, an object's address with
+** an offset outside the object (exprdesc.h's E_OBJ_BANK): loaded as 24 bits
+** (n816_getimmed) its bank is the object's, ^sym, not ^(sym+offs); as an
+** immediate word (n816_getimmed, n816_addaddr_static) it is .loword's
+*/
+#define CF_OBJBANK      0x40000
 
 /* Type of address */
 #define CF_ADDRMASK     0xF000  /* Bit mask of address type */
