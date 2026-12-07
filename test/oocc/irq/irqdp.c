@@ -1,7 +1,6 @@
-/* oocc, the r0 stage's step 3 (plans/r0-loop.md): an interrupt handler that keeps values in r4-r7 (-O's
-** PromoteSlots), interrupting code that keeps its own there, under run816 --irq (test/oocc/irq/run.sh). stub.s is
-** spec/abi-65816.md section 8's stub: the handler has a direct page of its own, so its r0-r7 are not the
-** interrupted code's.
+/* oocc, the r0 stage's step 3 (plans/r0-loop.md): an interrupt handler whose callee keeps values in r4-r7 (-O's
+** PromoteSlots), interrupting code that keeps its own there, under run816 --irq (test/oocc/irq/run.sh), with three
+** stubs (stub.s).
 ** - chk() keeps its total, pointer and counts in r4-r7 and uses r0-r3 throughout (the long multiply's operand and
 **   its helper's work, the indexed load's address in the large model); every 64 bytes it calls mix(), which keeps
 **   its own values in r4-r7, so it must save chk()'s and put them back.
@@ -9,9 +8,14 @@
 ** main() runs chk() with interrupts off for the reference, which must be the host's (E4321EEB: the same C, 32-bit
 ** unsigned, built by gcc), then on: the two must agree, and interrupts must have come (at least 10). Exit 42, else
 ** 1 (the totals differ), 2 (too few interrupts), 3 (the handler's own sums disagreed) or 4 (the reference isn't
-** the host's: chk()'s values lost across its call to mix(), say). Built with stub.s's SHARED_D (the handler on the interrupted code's direct page), it must fail:
-** run.sh's must-fail check. Seen to fail with -O against a pass broken in a scratch copy (plans/r0-loop.md,
-** progress). */
+** the host's: chk()'s values lost across its call to mix(), without any interrupt).
+** What each stub guards (review F2):
+** - its own direct page (spec 8's stub): passes. A handler's r0-r7 are its own, not the interrupted code's.
+** - SHARED_D, on the interrupted code's page, r0-r3 not kept: must fail, so the check can see lost scratch.
+** - SHARED_D and SAVE_R03, r0-r3 kept by the stub and r4-r7 not: passes only if the handler and its callees put
+**   back every r4-r7 they change (spec 5), mix() as PromoteSlots makes it. Seen to fail (1, both models) with a
+**   handler that changes r7 and doesn't put it back, which the first stub passes.
+** Seen to fail with -O against a pass broken in a scratch copy (plans/r0-loop.md, progress). */
 
 void irq_on (void);
 void irq_off (void);

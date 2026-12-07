@@ -3,7 +3,10 @@
 ; DBR and D on the interrupted code's stack, gives the handler a direct page of its own (IRQPAGE: r0-r7 its own, not
 ; the interrupted code's) and DBR (0, or the large model's data bank), calls handler() by JSL, and puts it all back.
 ; Assembled with -D SHARED_D, it leaves D as the interrupted code had it: the must-fail variant, which run.sh
-; requires to fail (the handler's r0-r3 are then the interrupted code's).
+; requires to fail (the handler's r0-r3 are then the interrupted code's). With -D SAVE_R03 as well, it keeps r0-r3
+; (16 bytes) on the stack around the call, and nothing of r4-r7: run.sh requires that to pass, so r4-r7 survive an
+; interrupt on the interrupted code's own direct page by the callee-saved rule alone (spec 5), the handler's callees
+; putting back what they use (review F2).
 ;
 ; Exports for the C: irq_on() and irq_off() (CLI, SEI).
 
@@ -35,6 +38,15 @@ irq_stub:
 .ifndef SHARED_D
         pea     IRQPAGE
         pld
+.elseif .defined(SAVE_R03)
+        pei     ($00)                           ; r0-r3, the interrupted code's scratch
+        pei     ($02)
+        pei     ($04)
+        pei     ($06)
+        pei     ($08)
+        pei     ($0A)
+        pei     ($0C)
+        pei     ($0E)
 .endif
 .ifdef __OOCC_LARGE__
         pea     ^__DBANK_START__ * $0101        ; DBR = the data bank (9.8)
@@ -44,6 +56,24 @@ irq_stub:
         plb
         plb
         jsl     f:_handler
+.if .defined(SHARED_D) .and .defined(SAVE_R03)
+        pla
+        sta     $0E
+        pla
+        sta     $0C
+        pla
+        sta     $0A
+        pla
+        sta     $08
+        pla
+        sta     $06
+        pla
+        sta     $04
+        pla
+        sta     $02
+        pla
+        sta     $00
+.endif
         pld
         plb
         ply
