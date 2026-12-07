@@ -379,7 +379,7 @@ ExprDesc* ED_MakeConstBool (ExprDesc* Expr, long Value)
 ExprDesc* ED_FinalizeRValLoad (ExprDesc* Expr)
 /* Finalize the result of LoadExpr to be an rvalue in the primary register */
 {
-    Expr->Flags &= ~(E_MASK_LOC | E_MASK_RTYPE | E_ADDRESS_OF | E_DATA_BANK);
+    Expr->Flags &= ~(E_MASK_LOC | E_MASK_RTYPE | E_ADDRESS_OF | E_DATA_BANK | E_NOT_LVAL);
     Expr->Flags &= ~E_CC_SET;
     Expr->Flags |= (E_LOC_PRIMARY | E_RTYPE_RVAL);
     Expr->Sym   = 0;
@@ -394,6 +394,8 @@ ExprDesc* ED_FinalizeRValLoad (ExprDesc* Expr)
 void ED_AddrExpr (ExprDesc* Expr)
 /* Take address of Expr. The result is always an rvalue */
 {
+    /* oocc (N4): an address is no object of its own */
+    Expr->Flags &= ~E_NOT_LVAL;
     switch (Expr->Flags & E_MASK_LOC) {
         case E_LOC_NONE:
             Error ("Cannot get the address of a numeric constant");
@@ -433,6 +435,10 @@ void ED_IndExpr (ExprDesc* Expr)
     ** path the C4(e) review could build (its R3); no test fails without it.
     */
     Expr->Flags &= ~E_DATA_BANK;
+    /* oocc (N4): what a pointer refers to is an lvalue, wherever the pointer
+    ** came from (ED_IsModifiable)
+    */
+    Expr->Flags &= ~E_NOT_LVAL;
     switch (Expr->Flags & E_MASK_LOC) {
         case E_LOC_NONE:
             Expr->Flags &= ~(E_MASK_LOC | E_MASK_RTYPE);

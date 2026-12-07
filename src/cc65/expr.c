@@ -1869,6 +1869,14 @@ static void StructRef (ExprDesc* Expr)
         ** dereference the rvalue address of the struct/union here all the time.
         */
         ED_IndExpr (Expr);
+        /* oocc (N4): natively, its members are no lvalues, though loaded
+        ** as ones: (c ? s : t).m = 1, its arms not loaded as the result is
+        ** unused, is refused (upstream stores through what the primary
+        ** holds, UPSTREAM-BUGS.md)
+        */
+        if (Native816) {
+            Expr->Flags |= E_NOT_LVAL;
+        }
 
     } else if (!ED_IsLocQuasiConst (Expr) && !ED_IsLocPrimaryOrExpr (Expr)) {
         /* Load the base address into the primary (and use it as a reference
@@ -2134,7 +2142,7 @@ static void PreInc (ExprDesc* Expr)
 
     /* Evaluate the expression and check that it is an lvalue */
     hie10 (Expr);
-    if (!ED_IsLVal (Expr)) {
+    if (!ED_IsModifiable (Expr)) {
         Error ("Invalid lvalue");
         return;
     }
@@ -2164,7 +2172,7 @@ static void PreDec (ExprDesc* Expr)
 
     /* Evaluate the expression and check that it is an lvalue */
     hie10 (Expr);
-    if (!ED_IsLVal (Expr)) {
+    if (!ED_IsModifiable (Expr)) {
         Error ("Invalid lvalue");
         return;
     }
@@ -2194,7 +2202,7 @@ static void PostInc (ExprDesc* Expr)
     NextToken ();
 
     /* The expression to increment must be an lvalue */
-    if (!ED_IsLVal (Expr)) {
+    if (!ED_IsModifiable (Expr)) {
         Error ("Invalid lvalue");
         return;
     }
@@ -2258,7 +2266,7 @@ static void PostDec (ExprDesc* Expr)
     NextToken ();
 
     /* The expression to decrement must be an lvalue */
-    if (!ED_IsLVal (Expr)) {
+    if (!ED_IsModifiable (Expr)) {
         Error ("Invalid lvalue");
         return;
     }
@@ -2477,7 +2485,8 @@ void hie10 (ExprDesc* Expr)
             ** applied to functions and arrays, even if they're not lvalues.
             */
             if (!IsTypeFunc (Expr->Type) && !IsTypeArray (Expr->Type)) {
-                if (ED_IsRVal (Expr)) {
+                if (!ED_IsModifiable (Expr)) {
+                    /* oocc (N4): natively, nor a struct rvalue's member */
                     Error ("Illegal address");
                     /* Continue anyway, just to avoid further warnings */
                 }
@@ -5128,6 +5137,14 @@ void hie0 (ExprDesc *Expr)
         Expr->Flags = Flags & ~E_MASK_VIRAL;
         NextToken ();
         hie1 (Expr);
+
+        /* oocc (N4): natively, a struct result is no lvalue, though loaded as
+        ** one (its loads as they were): (x, s).m = 1 is refused (upstream
+        ** stores to s, UPSTREAM-BUGS.md)
+        */
+        if (Native816 && IsClassStruct (Expr->Type)) {
+            Expr->Flags |= E_NOT_LVAL;
+        }
 
         /* Propagate viral flags */
         Expr->Flags |= Flags & E_MASK_VIRAL;

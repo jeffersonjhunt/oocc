@@ -137,6 +137,14 @@ static void CopyStruct (ExprDesc* LExpr, ExprDesc* RExpr)
 
         /* Restore the indirection level of lhs */
         ED_IndExpr (LExpr);
+
+        /* oocc (N4): natively, an rvalue still, though loaded as an lvalue,
+        ** its loads as they were: (s = t).m = 1 is refused (upstream stores
+        ** to s, UPSTREAM-BUGS.md)
+        */
+        if (Native816) {
+            LExpr->Flags |= E_NOT_LVAL;
+        }
     }
 
     /* Clear the tested flag set during loading. This is not neccessary
@@ -656,8 +664,10 @@ void OpAssign (const GenDesc* Gen, ExprDesc* Expr, const char* Op)
         /* Check for assignment to incomplete type */
         if (IsIncompleteESUType (ltype)) {
             Error ("Assignment to incomplete type '%s'", GetFullTypeName (ltype));
-        } else if (ED_IsRVal (Expr)) {
-            /* Assignment can only be used with lvalues */
+        } else if (!ED_IsModifiable (Expr)) {
+            /* Assignment can only be used with lvalues (oocc, N4: natively,
+            ** not a member of a struct rvalue loaded as an lvalue)
+            */
             if (IsTypeArray (ltype)) {
                 Error ("Array type '%s' is not assignable", GetFullTypeName (ltype));
             } else if (IsTypeFunc (ltype)) {
@@ -721,8 +731,8 @@ void OpAddSubAssign (const GenDesc* Gen, ExprDesc *Expr, const char* Op)
         ** break, so this is the best error recovery.
         */
     } else {
-        /* We must have an lvalue */
-        if (ED_IsRVal (Expr)) {
+        /* We must have an lvalue (oocc, N4: as above) */
+        if (!ED_IsModifiable (Expr)) {
             Error ("Invalid lvalue in assignment");
         } else if (IsQualConst (Expr->Type)) {
             /* The left side must not be const qualified */

@@ -210,6 +210,17 @@ enum {
     */
     E_INT_OFFS              = 0x4000000,
 
+    /* oocc (N4, plans/struct-rvalue.md): natively, a struct that C says is
+    ** no lvalue though it is loaded as one, so that its loads are as they
+    ** were (a comma's result, a struct assignment's value referenced in the
+    ** primary, a "?:" of a struct loaded by its address when its arms aren't
+    ** loaded), and its members: an assignment, ++, -- or & on it is refused
+    ** as on an rvalue (ED_IsModifiable). Cleared where the location changes
+    ** (ED_FinalizeRValLoad, ED_AddrExpr, ED_IndExpr), and kept by none of the
+    ** masks below.
+    */
+    E_NOT_LVAL              = 0x8000000,
+
     /* Flags to combine from subexpressions */
     E_MASK_VIRAL            = E_SIDE_EFFECTS,
 
@@ -444,6 +455,14 @@ static inline int ED_IsRVal (const ExprDesc* Expr)
 /* Return true if the expression is an rvalue */
 {
     return ((Expr)->Flags & E_MASK_RTYPE) == E_RTYPE_RVAL;
+}
+
+static inline int ED_IsModifiable (const ExprDesc* Expr)
+/* Return true if the expression is an lvalue that may be stored to or have
+** its address taken: oocc (N4), not one marked E_NOT_LVAL
+*/
+{
+    return ED_IsLVal (Expr) && (Expr->Flags & E_NOT_LVAL) == 0;
 }
 
 static inline int ED_IsAbs (const ExprDesc* Expr)
