@@ -23,6 +23,8 @@
 #include "assignment.h"
 #include "codegen.h"
 #include "codegen816.h"
+#include "codeopt816.h"
+#include "segments.h"
 #include "declare.h"
 #include "error.h"
 #include "funcdesc.h"
@@ -75,6 +77,41 @@ static GenDesc GenOASGN  = { TOK_OR_ASSIGN,     GEN_NOPUSH,     g_or  };
 static void parseadd (ExprDesc* Expr, int DoArrayRef);
 static void PostInc (ExprDesc* Expr);
 static void PostDec (ExprDesc* Expr);
+
+
+
+/* oocc, the r0 pointer stage (plans/r0-pointer.md, step 2): the last pointer
+** plus a constant that parseadd added natively, so that the * operator, if it
+** comes straight after, can take the add back and read at the offset instead:
+** *(p + k) as p[k]
+*/
+static struct {
+    const CodeSeg*   Code;      /* the function it was made in */
+    CodeMark         Start;     /* before the add */
+    unsigned         End;       /* the position after it */
+    const CodeEntry* Last;      /* the add's last entry */
+    long             Offs;      /* the constant, scaled */
+} LastPtrAdd;
+
+
+
+static int TakePtrAdd (long* Offs)
+/* True if the code ends with LastPtrAdd's add, made last, which is then
+** removed and its constant given in *Offs
+*/
+{
+    CodeMark Now;
+    GetCodePos (&Now);
+    if (LastPtrAdd.Code != CS->Code || LastPtrAdd.Last == 0 || Now.Pos != LastPtrAdd.End ||
+        Now.SP != LastPtrAdd.Start.SP || Now.Pos == 0 ||
+        CS_GetEntry (CS->Code, Now.Pos - 1) != LastPtrAdd.Last) {
+        return 0;
+    }
+    RemoveCode (&LastPtrAdd.Start);
+    *Offs = LastPtrAdd.Offs;
+    LastPtrAdd.Last = 0;
+    return 1;
+}
 
 
 
@@ -2378,7 +2415,15 @@ void hie10 (ExprDesc* Expr)
                 /* Expression not storable */
                 ED_MarkExprAsRVal (Expr);
             } else {
-                if (!ED_IsQuasiConstAddr (Expr)) {
+                long Offs;
+                if (Native816 && IsClassPtr (Expr->Type) && !IsTypeArray (Indirect (Expr->Type)) &&
+                    ED_IsLocPrimary (Expr) && ED_IsRVal (Expr) && Expr->IVal == 0 &&
+                    TakePtrAdd (&Offs)) {
+                    /* oocc (step 2): *(p + k), the pointer in the primary
+                    ** and k its offset, as p[k] (parseadd)
+                    */
+                    Expr->IVal = Offs;
+                } else if (!ED_IsQuasiConstAddr (Expr)) {
                     /* Not a constant address, load the pointer into the primary
                     ** and make it a calculated value.
                     */
@@ -3190,6 +3235,8 @@ static void parseadd (ExprDesc* Expr, int DoArrayRef)
     int lscale;
     int rscale;
     int AddDone;                /* No need to generate runtime code */
+    int KeepOffs = 0;           /* oocc: a constant subscript kept as the offset, */
+    long ConstOffs = 0;         /* this one */
 
     ED_Init (&Expr2);
     Expr2.Flags |= Expr->Flags & E_MASK_KEEP_SUBEXPR;
@@ -3479,6 +3526,22 @@ static void parseadd (ExprDesc* Expr, int DoArrayRef)
                 ** in the large data model on its low word)
                 */
                 flags = CF_PTR | (DataModelLarge? CF_PTRLOW : 0);
+                /* oocc, the r0 pointer stage (plans/r0-pointer.md, step 2):
+                ** natively, p[k] with k a constant not negative keeps k as
+                ** the element's offset, as a struct member's is, so that it
+                ** is read and written by Y (ldy #k; lda [r0],y, or the small
+                ** model's lda a:$k,y), not added to the pointer. Y adds
+                ** across all 24 bits; the element is within p's object,
+                ** which never crosses a bank (spec/abi-65816.md 9.3), so it
+                ** is the same byte. A negative k would carry into the next
+                ** bank, so it is added as before; so is an element that is
+                ** an array, whose address is the result.
+                */
+                if (Native816 && DoArrayRef && Expr2.IVal >= 0 && Expr2.IVal <= 0x7FFF &&
+                    !IsTypeArray (Indirect (lhst)) && StepOn816 ("ConstIndex")) {
+                    KeepOffs = 1;
+                    ConstOffs = Expr2.IVal;
+                }
             } else if (IsClassInt (lhst) && IsClassPtr (rhst)) {
                 /* Left is int, right is pointer, must scale lhs (ptr only) */
                 ScaleIndex (CF_INT | CF_CONST, lhst, CheckedPSizeOf (rhst));
@@ -3493,8 +3556,25 @@ static void parseadd (ExprDesc* Expr, int DoArrayRef)
                 AddDone = -1;
             }
 
-            /* Generate code for the add */
-            g_inc (flags | CF_CONST, Expr2.IVal);
+            /* Generate code for the add (oocc: natively, a pointer's add
+            ** kept in LastPtrAdd, for the * operator)
+            */
+            if (!KeepOffs) {
+                CodeMark Start, End;
+                GetCodePos (&Start);
+                g_inc (flags | CF_CONST, Expr2.IVal);
+                GetCodePos (&End);
+                LastPtrAdd.Last = 0;
+                if (Native816 && !DoArrayRef && (flags & CF_PTR) != 0 && IsClassPtr (lhst) &&
+                    Expr2.IVal > 0 && Expr2.IVal <= 0x7FFF && End.Pos > Start.Pos &&
+                    StepOn816 ("ConstIndex")) {
+                    LastPtrAdd.Code  = CS->Code;
+                    LastPtrAdd.Start = Start;
+                    LastPtrAdd.End   = End.Pos;
+                    LastPtrAdd.Last  = CS_GetEntry (CS->Code, End.Pos - 1);
+                    LastPtrAdd.Offs  = Expr2.IVal;
+                }
+            }
 
         } else {
 
@@ -3566,8 +3646,13 @@ static void parseadd (ExprDesc* Expr, int DoArrayRef)
 
         }
 
-        /* Result is an rvalue in primary register */
+        /* Result is an rvalue in primary register (oocc: plus the offset
+        ** kept, if one was)
+        */
         ED_FinalizeRValLoad (Expr);
+        if (KeepOffs) {
+            Expr->IVal = ConstOffs;
+        }
     }
 
     /* Deal with array ref */
