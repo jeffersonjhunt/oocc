@@ -2499,8 +2499,16 @@ void hie10 (ExprDesc* Expr)
                     /* Continue anyway, just to avoid further warnings */
                     Expr->Type = GetUnderlyingType (Expr->Type);
                 }
-                /* The & operator yields an rvalue address */
-                ED_AddrExpr (Expr);
+                /* The & operator yields an rvalue address (oocc, N4: natively,
+                ** after the error above, a value in the primary is left as it
+                ** is, typed as an address: upstream marks it as the address of
+                ** the primary, which no load knows, and stops, "Internal
+                ** compiler error: Unknown address type", on &f() or &(c ? x :
+                ** y) as on &f().m)
+                */
+                if (!(Native816 && ED_IsRVal (Expr) && ED_IsLocPrimary (Expr) && !ED_IsAddrExpr (Expr))) {
+                    ED_AddrExpr (Expr);
+                }
             }
             Expr->Type = AddressOf (Expr->Type);
             break;
