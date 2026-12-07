@@ -232,3 +232,18 @@ S1 trial figures, from cycles at 10.227 MHz. "create" is a 4 KB create's median.
 
 "as recommended": steps 1, 2 and 4 (with UnreadPush) are reviewed and merged as they stand. Step 3, a loop's pointer
 kept in `r0` across iterations (crc32c is 38.7% of the large run), is planned as a unit of its own next.
+
+## The owner's answers on the review (2026-12-07)
+
+"as recommended"
+
+- **F1 (critical, wrong code): fixed.** OptUnreadPush counted every PHA as 2 bytes; a PHA with A 8 bits wide (an
+  initialised char local, `sep #$20; pha; rep #$20`) pushes 1. Paired with the epilogue's 16-bit PLY, both were
+  deleted and the stack left a byte off, so RTL went astray (255 in both models). The pass now knows M's width, and
+  the shapes are in unreadpush.c.
+- **F2: fixed.** regtrack.c gains the reviewer's shape (a local's address taken, the local changed through it, then
+  stored again from a saved copy) and a call variant, both models; the "can't fail in the small model" note is
+  reworded.
+- **F5: fixed.** ShiftEight and KeepTest run only where A is known 16 bits wide.
+- **F3: documented.** spec/abi-65816.md 9.5: a constant subscript or member offset is added across 24 bits by Y.
+- **F4: documented.** Progress says which main each "before" figure came from.
