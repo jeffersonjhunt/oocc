@@ -1963,12 +1963,15 @@ static void StructRef (ExprDesc* Expr)
             g_asr (Flags, BitOffs);
             /* oocc (N4): natively, the bytes above the member are cleared or
             ** filled with its sign, as its type says, unless the shift left
-            ** zeros there already (an unsigned member at the struct's top).
-            ** Upstream leaves its neighbours there: a char member of a 2-byte
-            ** struct is read as 16 bits (UPSTREAM-BUGS.md).
+            ** zeros there already (an unsigned member at the top of a struct
+            ** of 2 or 4 bytes; a 1-byte struct's high byte may be its sign,
+            ** as a "?:" loads it as a signed char). Upstream leaves its
+            ** neighbours there: a char member of a 2-byte struct is read as
+            ** 16 bits (UPSTREAM-BUGS.md).
             */
             if (Native816 && IsClassInt (FinalType) &&
-                (IsSignSigned (FinalType) || Field.V.Offs + FieldSize < StructSize)) {
+                (IsSignSigned (FinalType) || StructSize == 1 ||
+                 Field.V.Offs + FieldSize < StructSize)) {
                 g_typecast (CG_TypeOf (FinalType), Flags & ~CF_CONST);
             }
         }
