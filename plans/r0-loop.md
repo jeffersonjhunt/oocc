@@ -302,6 +302,9 @@ runtime's helpers in bank 0.
 
 - Gates, at 49026c7cf: `ci/check.sh` "oocc ci PASSED: 49026c7cf on aarch64", 259 s; `ci/remote.sh` on ren
   "oocc ci PASSED: 49026c7cf on x86_64", 297 s.
+- Gates after the review's fixes, at 44b92d196: `ci/check.sh` "oocc ci PASSED: 44b92d196 on aarch64", 298 s;
+  `ci/remote.sh` on ren "oocc ci PASSED: 44b92d196 on x86_64", 307 s. Their differentials: small 2000 agreed,
+  promote 1000 agreed, 984 promoted; large 500 agreed, promote 250 agreed, 243 promoted; irq 4 passed, plain and `-O`.
 
 ### For oodos (a note through the owner, before the merge)
 
