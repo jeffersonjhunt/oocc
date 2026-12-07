@@ -22,6 +22,15 @@ model doesn't link.
 Every OODOS call is available through `<oodos.h>`, for what C's library doesn't do: `oodos_call(fn, arg)` and
 `oodos_callp(fn, pointer)` return 0 or OODOS's error, leaving A and X in `oodos_a` and `oodos_x`.
 
+**`<oodos.h>` beside oodos's `os.h`.** A program may include both, in either order. Each macro they share (the
+function numbers, the errors, the flags: 68 at oodos fb60b5c) is spelled in `<oodos.h>` exactly as `os.h` spells
+it, `0x0001u` and so on, so the second definition is identical to the first and not an error. The values are
+`unsigned int`, as `os.h`'s are. oocc's own names (`oodos_call`, `oodos_callp`, `oodos_a`, `oodos_x`,
+`struct oodos_*`) are not in `os.h`. `test/oodos/osh.sh` checks this against the pinned oodos's `os.h`
+(`util/run816/oodos.pin`); that pin predates S12f's memory calls, so it checks 62 of the 68 today, and
+`MEM_ALLOC`, `MEM_FREE`, `MEM_INFO`, `MAF_CROSS`, `MAF_BANK` and `MAF_INBANK` follow fb60b5c's spelling until the
+pin moves.
+
 ## How much code
 
 A function's code must fit in one bank, up to 64 KB, since the 65816's program counter wraps within its bank. A file's
@@ -81,6 +90,50 @@ bytes and the deepest 281 to 444, depending on the batching and where interrupts
   program with the status as its exit code.
 - **The heap.** `malloc` takes memory from OODOS as the program needs it, 4 KB at a time. A block bigger than that
   gets memory of its own, up to a bank: at most 65,529 bytes. Everything is freed when the program ends.
+
+## The freestanding library, for an image with no crt0
+
+OODOS's own C that the kernel enters (`OOFS.BIN`) has no program start: no crt0, no system layer, no heap. It
+links `lib/native816-free-large.lib` (spec/abi-65816.md 9.7, "The freestanding library"), which holds:
+
+- `string.h`'s functions that need nothing else: `memchr`, `memcmp`, `memcpy`, `memmove`, `memset`, `strcat`,
+  `strchr`, `strcmp`, `strcoll`, `strcpy`, `strcspn`, `strlen`, `strncat`, `strncmp`, `strncpy`, `strpbrk`,
+  `strrchr`, `strspn`, `strstr`, `strxfrm`;
+- the runtime helpers the compiler calls (`rt816`: multiply, divide and modulo, and `__callr0` for calls through a
+  pointer);
+- `memcpy`'s, `memmove`'s and `memset`'s block-move stub, built on the stack for each call;
+- a module exporting `__oocc_model_large`, the large model's mark (9.1), which a crt0 exports otherwise.
+
+Nothing else. **Left out until oodos asks**,
+because each reaches outside the library:
+
+- `strtok` and the Annex K `_s` functions (`memcpy_s`, `strcpy_s`, `strtok_s` and the rest) reach PDCLib's
+  constraint handler, and from it `abort()` and stdio. `strtok` also keeps static state.
+- `strerror` pulls in PDCLib's locale and stdio data (its `_PDCLIB_stdinit`).
+- cc65's extras (`strdup`, `stricmp`, `strnlen`, `bzero` and the rest, one module) need `malloc` and `toupper`.
+
+A program that calls one of them fails to link against this library alone ("Unresolved external"), rather than
+pulling in a system layer. `test/oocc/free/link.sh` checks that every import of every module is met within the
+library.
+
+**Linking it.** Compile with `cc65 --native816 --data-model large`, and link with your own config and entry:
+
+```
+ld65 -C oofs.cfg -o OOFS.BIN head.o fs.o cpm.o ... lib/native816-free-large.lib
+```
+
+oocc ships no config for it. The config places `LIBCODE` (the library's code) beside the image's code, and
+`RODATA`, `DATA` and `BSS` together in one bank, the data bank, up to 65,535 bytes (spec 9.3). The entry does what
+a crt0 would: puts `RODATA` and `DATA` in place if a loader hasn't, zeroes `BSS`, sets D to a direct page of at
+least 64 bytes and DBR to the data bank, then calls the C. `test/oocc/free/entry.s` and `free.cfg` are a worked
+example.
+
+**The guarantee** (spec 9.7): every routine reaches its data only through its arguments, the stack and the direct
+page as D points to it; assumes neither DBR = 0 nor any particular D; reads no crt0 variable; and `memcpy`,
+`memmove` and `memset` may be called from an interrupt handler that interrupted another call to them. The caller's
+part: DBR is the calling C's data bank, D a direct page of its own (an interrupt handler's too, section 8), and the
+stack in bank 0. `test/oocc/free/run.sh` holds it under run816, with D at $2A00, DBR bank 3 and buffers in four
+other banks, and with a long `memcpy` interrupted by run816's `--irq`.
 
 ## Pointers and banks
 

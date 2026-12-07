@@ -68,6 +68,10 @@ step sh test/oocc/pdclib.sh "$RUN816" bin
 step sh test/oocc/ref.sh "$RUN816" bin
 step sh test/oocc/misc.sh "$RUN816" bin
 step sh test/oocc/large/run.sh "$RUN816" bin
+# the freestanding library, for an image with no crt0: its imports, and it under run816, interrupted too
+# (plans/oodos-kernel-asks.md)
+step sh test/oocc/free/link.sh bin
+step sh test/oocc/free/run.sh "$RUN816" bin
 # a file with more code than a bank, split across banks (plans/code-split.md)
 step sh test/oocc/split.sh "$RUN816" bin
 # -O against no -O over generated programs: it builds both ways itself, so it isn't run again below
@@ -78,6 +82,8 @@ step sh test/oo2/s1.sh bin
 echo "=== OODOS 2.x's programs, cl65 -t oodos (C6(a), C6(b)) ($(date +%T))"
 step sh test/oodos/ld65.sh bin
 step sh test/oodos/run.sh bin
+# <oodos.h> beside the pinned oodos's os.h (plans/oodos-kernel-asks.md)
+step sh test/oodos/osh.sh bin
 # test/val and test/ref as OODOS programs (C6(b)): all of them on arm64; on x86-64 a sample, every fourth of
 # test/val's with all of test/ref and the guards (the owner's answer 3 on C6(b): the whole is about 10 minutes on
 # intel-nuc's 4 CPUs). ci/oodos-suites.sh runs the whole on another machine when wanted.
@@ -90,6 +96,7 @@ step env OOCC_OPT=-O sh test/oocc/pdclib.sh "$RUN816" bin
 step env OOCC_OPT=-O sh test/oocc/ref.sh "$RUN816" bin
 step env OOCC_OPT=-O sh test/oocc/misc.sh "$RUN816" bin
 step env OOCC_OPT=-O sh test/oocc/large/run.sh "$RUN816" bin
+step env OOCC_OPT=-O sh test/oocc/free/run.sh "$RUN816" bin
 step env OOCC_OPT=-O sh test/oocc/split.sh "$RUN816" bin
 step env OOCC_OPT=-O sh test/oo2/lib.sh bin
 echo "=== the large data model: OOCC_MODEL=large (C4(c)) ($(date +%T))"
