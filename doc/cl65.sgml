@@ -79,6 +79,7 @@ Long options:
   --cfg-path path               Specify a config file search path
   --check-stack                 Generate stack overflow checks
   --code-label name             Define and export a CODE segment label
+  --code-bank-limit n           Natively, split a file's code at n bytes a segment (oocc)
   --code-name seg               Set the name of the CODE segment
   --codesize x                  Accept larger code by factor x
   --color [on|auto|off]         Color diagnostics (default: auto)

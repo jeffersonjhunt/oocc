@@ -857,6 +857,7 @@ static void Usage (void)
             "  --cc-args options\t\tPass options to the compiler\n"
             "  --cfg-path path\t\tSpecify a config file search path\n"
             "  --check-stack\t\t\tGenerate stack overflow checks\n"
+            "  --code-bank-limit n\t\tNatively, split a file's code at n bytes a segment (oocc)\n"
             "  --code-label name\t\tDefine and export a CODE segment label\n"
             "  --code-name seg\t\tSet the name of the CODE segment\n"
             "  --codesize x\t\t\tAccept larger code by factor x\n"
@@ -1003,6 +1004,16 @@ static void OptCodeLabel (const char* Opt attribute ((unused)), const char* Arg)
 /* Handle the --code-label option */
 {
     CmdAddArg2 (&CO65, "--code-label", Arg);
+}
+
+
+
+static void OptCodeBankLimit (const char* Opt attribute ((unused)), const char* Arg)
+/* Handle the --code-bank-limit option (oocc): the compiler's, natively (the
+** code split, plans/code-split.md)
+*/
+{
+    CmdAddArg2 (&CC65, "--code-bank-limit", Arg);
 }
 
 
@@ -1491,6 +1502,7 @@ int main (int argc, char* argv [])
         { "--cfg-path",            1, OptCfgPath            },
         { "--check-stack",         0, OptCheckStack         },
         { "--code-label",          1, OptCodeLabel          },
+        { "--code-bank-limit",     1, OptCodeBankLimit      },
         { "--code-name",           1, OptCodeName           },
         { "--codesize",            1, OptCodeSize           },
         { "--color",               1, OptColor              },
