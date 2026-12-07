@@ -72,3 +72,12 @@ struct s6 { long x; int y; } s1, s2;
    to rvalue"), not a warning. C requires a diagnostic, and the code it accepts today stores to the wrong place.
 
 Say "as recommended", or answer by number. The answers are recorded below, verbatim, before any code.
+
+## The owner's answers (2026-12-07)
+
+"as recommended"
+
+1. Every struct rvalue is covered the same way: a `?:`'s result, a function's result, an assignment's value and a
+   comma's result.
+2. A store through a member of a struct rvalue (`=`, compound assignment, `++`, `--`), and `&` of one, is an error,
+   with cc65's existing messages ("Assignment to rvalue", "Illegal address"), not a warning.
