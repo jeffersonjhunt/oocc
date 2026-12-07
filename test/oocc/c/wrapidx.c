@@ -16,6 +16,8 @@
 ** whose size isn't known where it is indexed). Natively the bank is ^sym (codegen816.c's n816_getimmed), such an
 ** offset is taken less $10000, and an address immediate with an offset below 0 or from $8000 is .loword's. ka4
 ** guards that last: &kb[0x8000u] folds to _kb-32768, which ld65 refused as a plain immediate.
+** The second review's N2 (27): that address as a static initialiser, kinit, took its bank from _kb-1, the bank below
+** kb's in the large model (it failed there against the compiler before the fix); natively it is kb's.
 ** It includes a header, so that test/oocc/large/run.sh, whose data bank starts at $1000, leaves it out: run.sh runs
 ** it in both models, linked by lib/native816-large.cfg in the large one, where kb is the bank's first byte.
 ** expect: 42 */
@@ -86,6 +88,8 @@ static int ka2(void)
            &xa[0xFFFFu] == &xa[um1] && xa[0xFFFFu] == xa[um1];
 }
 /* review F2: an offset from $8000 past the object's end, which didn't wrap; ld65 refused it in the small model */
+/* the second review's N2: the address ka3 takes as an initialiser, one less $10000 past kb's end */
+static const unsigned char *kinit = &kb[0xFFFFu];
 static int ka3(void) { return &ca[0xFFFFu] == &ca[um1] && &(ca + 1)[0xFFFEu] == &(ca + 1)[um2]; }
 static int ka4(void) { return (ca + 1)[0xFFFEu] == (ca + 1)[um2] && &kb[0x8000u] == &kb[um1 - 0x7FFF]; }
 /* locals */
@@ -153,6 +157,7 @@ int main(void)
     if (!ka2() || (xa + 4)[0xFFFFFFFEUL] != 0x2A) return 24;
     if (!ka3()) return 25;
     if (!ka4()) return 26;
+    if (kinit != &kb[um1]) return 27;
     return 42;
 }
 
