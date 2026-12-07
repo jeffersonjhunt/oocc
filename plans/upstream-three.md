@@ -192,3 +192,24 @@ The second review of d5d4f9182 found four things. Its probes are in /tmp/claude-
 
 Only N1's, N2's and N3's fixes get a narrow review. Three of the four findings descend from the last round's fixes
 (N1 from F1 and 1286147f4, N2 from F2, N3 from F3), which is why the scope stops widening here.
+- The second review's fixes (2026-12-07):
+  - N3: a `?:` operand loaded by its address gives `DoDeferred` a data pointer's type for the save
+    (`DoDeferredArm`). structq.c 19-22; `pd6` and `pd8` stopped the compiler before.
+  - N1: an integer's constant fold marks an object's address `E_INT_OFFS` (`IntOffs`, where `E_OBJ_BANK` is
+    cleared). In the large model `WrapAddrOffs` leaves a later pointer step on it as upstream does, the 24-bit sum,
+    `^(sym+offs)`, with no wrap, no past-the-end rewrite and no `E_OBJ_BANK`. That is what the step reaches at run
+    time while it stays in the address's bank; a step that crosses the bank is undefined C (no object crosses one).
+    The small model wraps as before: its pointer is 16 bits, so the wrap is the integer's conversion to it.
+    farptr.c 41: +1, -1, `[-1]`, +0x8000 and a static initialiser, each failed against d5d4f9182 alone; farptr.c's
+    and statidx.c's output is now main's, byte for byte.
+  - N2: an initialiser's `E_OBJ_BANK` address is `CF_OBJBANK`'s (initdata.c's `AddrType`), and `g_defdata` gives it
+    in the large model as `.word .loword(sym+offs)` / `.byte ^(sym)` / `.byte $00`, as `n816_getimmed` loads it.
+    wrapidx.c 27 (large). It changes the text of the yacc tests' initialisers too, large model: `_yycrank-2` and
+    `_yycrank+510` (below and past the array, undefined C) now take `yycrank`'s bank, the same address unless the
+    array starts its bank.
+  - Verified: natively, against d5d4f9182 over test/val, ref, misc, oocc/c, oocc/large and free.c (1860 compiles,
+    both models, plain and -O), only structq.c, wrapidx.c (large), farptr.c and the yacc tests' initialisers
+    (above) change; the 6502's output is identical (928 compiles). The review's struct fuzzer on fresh seeds:
+    930002-931500 and, with `arr[n++ & 1]` and `arr[n-- & 1]` operands added, 931501-933000, all agree in both
+    models, plain and -O. The long differential: small 803001-805000, large 805001-807000, 2000 + 1000 promote
+    each, all agree.
