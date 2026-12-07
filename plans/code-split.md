@@ -221,3 +221,18 @@ After the code split, the next unit is the r0 pointer stage. It keeps a pointer 
 model stops rebuilding argument pointers into r0 for each access, and stops loading and storing the pointer as 4
 bytes on every `*p++`. Its aim is to close the large model's gap to vbcc -O0, which after C4(e) is: create +8.0%,
 lookup +10.5%, the whole run +8.8% (plans/c4e-large-speed.md). It will get its own plan, with questions.
+
+## The owner's answers on the deviations (2026-12-07)
+
+"as recommended, and bring oodos 1 and 2 forward"
+
+- **PDCLib's stream drivers stay skipped in the large model with `-O`.** The plan's premise was wrong. Each driver's
+  `main()` is one function larger than a bank (about 70 KB unoptimised and 83 KB with `-O`), and the split can't
+  split a function. They must be refused with "more than the code bank limit", so a driver that starts fitting
+  fails the run. Splitting PDCLib's test driver into several functions is left for later.
+- **ld65's `fillgap` is kept.** It wasn't in the plan; the alternative was to drop CODE4 and LIBCODE2 from
+  oo2-large.cfg.
+- **Order after this unit:** first a short unit for oodos's D2-switch asks 1 and 2 (oodos hw/future/d2-switch.md):
+  1. a freestanding large-model start, for an image with no crt0 and no OODOS calls;
+  2. `<oodos.h>` usable alongside oodos's frozen `os.h`.
+  Then the r0 pointer stage, then oodos's asks 3 to 5.
