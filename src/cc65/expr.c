@@ -1926,8 +1926,16 @@ static void StructRef (ExprDesc* Expr)
         unsigned StructSize = SizeOf (Expr->Type);
         unsigned FieldSize  = SizeOf (Field.Type);
 
-        /* Safety check */
-        CHECK (Field.V.Offs + FieldSize <= StructSize);
+        /* Safety check (oocc, H3: natively, a bit-field's by its bits, not
+        ** its declared type's size: a long one may start past byte 0 of a
+        ** 4-byte struct; upstream stops, UPSTREAM-BUGS.md)
+        */
+        if (Native816 && SymIsBitField (&Field)) {
+            CHECK (Field.V.Offs * CHAR_BITS + Field.Type->A.B.Offs + Field.Type->A.B.Width <=
+                   StructSize * CHAR_BITS);
+        } else {
+            CHECK (Field.V.Offs + FieldSize <= StructSize);
+        }
 
         /* The type of the operation depends on the type of the struct/union */
         switch (StructSize) {
