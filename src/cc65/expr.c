@@ -4704,9 +4704,27 @@ static void hieQuest (ExprDesc* Expr)
     int         Expr3IsNULL;    /* Expression 3 is a NULL pointer */
     Type*       ResultType;     /* Type of result */
     int         ByAddr = 0;     /* oocc: a struct's address is the result */
+    unsigned    Need = Expr->Flags & E_MASK_NEED;
+
+    /* oocc (H1): natively, only a "?:" that is the whole of an expression
+    ** statement or a for clause (or the arm of one) may leave its arms
+    ** unloaded, its value unused. Every operator below this level uses its
+    ** operand's value: *, ->, [], ++ and an assignment's left side use it as
+    ** an address, and a "?:" in parentheses there must be loaded. So the
+    ** operand is parsed as a value, and what was asked of this level is
+    ** given back after it (upstream passes "unused" down, and stores
+    ** through whatever the primary held, UPSTREAM-BUGS.md).
+    */
+    if (Native816) {
+        Expr->Flags &= ~E_MASK_NEED;
+    }
 
     /* Call the lower level eval routine */
     ExprWithCheck (hieOr, Expr);
+
+    if (Native816) {
+        Expr->Flags = (Expr->Flags & ~E_MASK_NEED) | Need;
+    }
 
     /* Check if it's a ternary expression */
     if (CurTok.Tok == TOK_QUEST) {
