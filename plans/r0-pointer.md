@@ -227,3 +227,8 @@ S1 trial figures, from cycles at 10.227 MHz. "create" is a 4 KB create's median.
   whole run meets the target; the create and lookup are still above it.
 - Large: create −6.7%, whole run −6.6%. Small: create −7.1%, whole run −6.7%.
 - The large image's margin under the harness limit ($30000, 196,608 bytes) went from 18,627 bytes to 28,013.
+
+## The owner's answer on step 3 (2026-12-07)
+
+"as recommended": steps 1, 2 and 4 (with UnreadPush) are reviewed and merged as they stand. Step 3, a loop's pointer
+kept in `r0` across iterations (crc32c is 38.7% of the large run), is planned as a unit of its own next.
