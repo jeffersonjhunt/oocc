@@ -80,6 +80,10 @@ Progress, as before.
 - A general register allocator: more than one value per register, live ranges, or spilling.
 - The unused-variable warning, which comes next.
 - oodos's asks 3–5.
+- (Review F3, a follow-up) The dead `pha; pla` left in a signed loop's compare (`lda r5+2; pha; pla; sec; sbc
+  r4`): about 9 cycles a pass.
+- (Review F4, a follow-up) DeadScratch counts a call to a runtime helper (`n816_*`) as reading all of `r0`-`r3`;
+  the helpers' operand is in `r0` alone, so stores to `r1`-`r3` before one could go too.
 
 ## Questions for the owner
 
@@ -133,6 +137,24 @@ the gain is dereferencing a 24-bit pointer where it sits, without the copy into 
 - Seed 741379's failure is upstream cc65's: main and the 6502 target do the same (reproduced by the coordinator). It
   is recorded in UPSTREAM-BUGS.md, not fixed here.
 - The note for oodos (below) goes to the owner at merge time.
+
+## The owner's answers on the review (2026-12-07)
+
+"as recommended"
+
+- **F1 (major): fixed.** diff.sh never reached PromoteSlots or the steps after it: every generated function's local
+  `int arr[6]` has its address made by TSC, and the char types' 8-bit A refuses the model, so no function promoted
+  (0 of 752 in 300 programs, both models). The 5000-seed runs this plan cited tested nothing of this unit. Now:
+  `gen.py SEED promote` writes programs PromoteSlots acts on, diff.sh runs half its seeds again in that mode in every
+  gate, both models, and fails if fewer than half of them promote; a long run on fresh seeds; promote.c check 9 for
+  DecLong's borrow. (Tests, below.)
+- **F2: fixed.** test/oocc/irq has a third stub, on the interrupted code's direct page, keeping `r0`-`r3` only: it
+  must pass, so `r4`-`r7` survive an interrupt by the callee-saved rule alone. The headers say what each stub guards.
+- **F3: a follow-up** (Not this unit).
+- **F4: a follow-up** (Not this unit).
+- **F5: fixed.** `<setjmp.h>`'s comment and spec 5's row say the `jmp_buf` is 24 bytes, from 8, and that code built
+  against the old one must be rebuilt.
+
 ## Progress
 
 Each step was measured with the S1 trial (`test/oo2/s1.sh`) in both models, the libraries rebuilt each time with the
@@ -244,11 +266,37 @@ runtime's helpers in bank 0.
   off: identical (with every new name off too).
 - The suites, both models, plain and `-O` (test/oocc/run.sh 54 each, val 290 and 286, pdclib 150 and 154 small,
   150 large, ref 54, misc 20, split, the OO-2 library, large/run 44, free 2, irq 2): all passed. diff.sh, both
-  models: 2000 agreed each. The long differential, fresh seeds: small 733001-738000, large 738001-743000:
-  small 5000 agreed; large 4999 agreed and seed 741379 didn't build, plain and `-O` alike: a front-end fault
-  that main's compiler has too, in both models and for the 6502 (`(a + 4)[1UL - 2]` on a `const unsigned a[8]`
-  gives the operand `_a+8589934598`, which ca65 refuses: the unsigned long index scaled past 32 bits). Stopped
-  there and reported, as the brief says; not this unit's.
+  models: 2000 agreed each. **Correction (review F1):** that, and the long differential first cited here (small
+  733001-738000, 5000 agreed; large 738001-743000, 4999 and seed 741379, below), didn't reach this unit: none of
+  their programs promoted. Seed 741379 didn't build, plain and `-O` alike: a front-end fault main's compiler has too,
+  in both models and for the 6502 (`(a + 4)[1UL - 2]` on a `const unsigned a[8]` gives the operand
+  `_a+8589934598`, which ca65 refuses: the unsigned long index scaled past 32 bits; UPSTREAM-BUGS.md).
+- **The promote programs (review F1).** `python3 -I test/oocc/gen/gen.py SEED promote`: each function's array
+  static, no char types (the struct's char members ints), and some loops counting a long down, `while (c0--)`,
+  across the low word's borrow and out at 0. The default's programs are unchanged for every seed. diff.sh runs its
+  first `OOCC_DIFF_PCOUNT` seeds (half its count by default) again in this mode, so in every gate, both models,
+  `-O`; and fails if under half of them promote (a STY to `r4`-`r7` in the `-O` build).
+  - Promotion, 300 programs (seeds 1001-1300), `-O`: 617 of 749 generated functions and 290 of 300 programs in
+    both models, from 0 of 752 and 0. In the gates' runs: 984 of 1000 (small, 1001-2000) and 243 of 250 (large,
+    3001-3250) programs.
+  - RegTrack (step 1 of the r0 stage, merged in cf2407be9), counted with PromoteSlots off both ways, RegTrack on
+    against off, over the same 300 seeds: the default's programs did reach it (it changed 644 of 752 generated
+    functions, 5,495 instructions fewer, small; 656 and 7,288 large); the promote programs reach it a little more
+    (665 of 749, 7,429 fewer, small; 665 and 7,514 large). So RegTrack's deletions were tested before, and are
+    still.
+  - Seen to fail: a PromoteSlots restore deleted (the low word's STY at the RTL) in a scratch copy, 400 seeds (200
+    promote), both models: 107 of the 200 promote programs differ, and the promotion count guard fails too (the
+    default's 400: all agree). DecLong without its borrow (the `dec X+2` on the low word's 0): not caught, as the
+    generated countdowns seldom take the form DecLong matches (about 1 program in 100; the rest keep the test by
+    PHP/PLP). So `test/oocc/c/promote.c` check 9 counts a long down from 65538: DecLong without its borrow hangs it
+    (254, both models). Each put back, all passing again.
+  - The long run, fresh seeds, both modes 3000 each: small 770001-773000, 3000 and 2998 agreed, 2937 promoted;
+    large 773001-776000, 2999 and 2999 agreed, 2925 promoted. No disagreement. The 4 that didn't build, plain and
+    `-O` alike, are the constant-index fold of UPSTREAM-BUGS.md: p771389 and 775437 the long index (`_a2+17179869192`,
+    `_a1+17179869192`), p771482 and p773846 the wrapped one (`_a0+131076`, `_a2+131076`).
+- irq/ (review F2): three stubs a model, 4 runs in a pass (the must-fail is no pass): its own page; SHARED_D, which
+  must fail (1); SHARED_D with SAVE_R03, keeping `r0`-`r3` only, which must pass. With `-O` a handler that changes
+  `r7` and doesn't put it back fails the third (1, both models) and passes the first.
 - `libsrc/native816` and the runtime use nothing in `$10`-`$1F` (only `asminc/oocc816.inc` names `r4`-`r7`); setjmp
   was the one place that had to change.
 
