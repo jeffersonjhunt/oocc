@@ -2,7 +2,8 @@
 # run816's self-test (oocc C0, U4): the hand-written 65816 program in util/run816/test must print its line and
 # exit 42, also when -x allows exactly the cycles it needs; the same program built with -D WRONG (exit 43) must be
 # rejected, so this check is seen to fail. Its -D TRAP build (a BRK) must exit 255 as a trap, and its -D SPIN
-# build must exit 254 under -x: the two ways a compiled test that crashes or hangs will fail.
+# build must exit 254 under -x: the two ways a compiled test that crashes or hangs will fail. And --irq's IRQs
+# (util/run816/test/irq.s) are counted.
 #
 # Usage: ci/check-run816.sh RUN816 BINDIR    (BINDIR holds this tree's ca65 and ld65)
 
@@ -76,5 +77,24 @@ set +e
 set -e
 [ "$rc" -eq 255 ] && grep -q "arguments need" "$W/long.err" ||
     fail "arguments too long for the program: exit $rc, not 255 with a message"
-echo "run816 self-test passed; the -D WRONG build was rejected; trap 255, timeout 254; host I/O, and its check fails"
+# --irq (util/run816/test/irq.s): no IRQ without it; one with --irq, taken once though held until taken; three
+# with --irq-every; none while I is set
+"$BIN/ca65" --cpu 65816 -o "$W/irq.o" "$T/irq.s"
+"$BIN/ld65" -C "$T/hostio.cfg" -o "$W/irq.bin" "$W/irq.o"
+"$BIN/ca65" --cpu 65816 -D MASKED -o "$W/masked.o" "$T/irq.s"
+"$BIN/ld65" -C "$T/hostio.cfg" -o "$W/masked.bin" "$W/masked.o"
+irq() { # irq EXPECT IMAGE [run816 options]
+    e=$1; i=$2; shift 2
+    set +e
+    "$RUN816" -x 2000000 "$@" "$W/$i.bin" >/dev/null 2>"$W/irq.err"; rc=$?
+    set -e
+    echo "$i $*: exit $rc $(cat "$W/irq.err")"
+    [ "$rc" -eq "$e" ] || fail "run816 $* with $i.s's image exited $rc, not $e"
+}
+irq 0 irq
+irq 1 irq --irq 100 --irq-handler 010002
+irq 3 irq --irq 100 --irq-every 1000 --irq-handler 010002
+irq 0 masked --irq 100 --irq-every 1000 --irq-handler 010002
+"$RUN816" --irq 100 "$W/irq.bin" >/dev/null 2>&1 && fail "--irq without --irq-handler was taken" || true
+echo "run816 self-test passed; the -D WRONG build was rejected; trap 255, timeout 254; host I/O, and its check fails; --irq"
 rm -rf "$W"
