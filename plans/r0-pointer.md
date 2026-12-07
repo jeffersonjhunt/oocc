@@ -123,3 +123,107 @@ Say "as recommended", or answer by number. The answers are recorded below, verba
 3. The waste not about `r0` (`xba` for shifts by 8, `php`/`plp` round a decrement's test) included, each measured and
    kept only if it gains.
 4. Both models; the small model's `-O` output changes on purpose, its figures recorded too.
+
+## Progress
+
+Each change was measured alone with the S1 trial (`test/oo2/s1.sh`) in both models, against main 6be653868: the
+branch's compiler with every other new step off (`OOCC_OPT816_OFF`), the libraries rebuilt with the same. With all
+of them off the trial's figures are main's to the cycle. "create" is a 4 KB create's median, in cycles; "image" is
+the S1 image's bytes.
+
+1. **Step 2: a constant subscript in Y. Kept.** commit 07ef7ae21, tests 131fda790
+   - `p[k]` and `*(p + k)`, `p` a pointer to a non-array and `k` a constant from 0 to $7FFF, keep `k` as the
+     element's offset (the expression's IVal), so the load or store is `ldy #k; lda [r0],y` (small: `ldy #k` on the
+     pointer's own index form), not an add to the pointer. In the large model `&p[k]` and `&p->m` add on the low
+     word (CF_PTRLOW), as `p + i` does since C4(e). A negative `k` is added to the pointer as before.
+   - The one change to plain (non `-O`) native output. `OOCC_OPT816_OFF=ConstIndex` gives main's plain output.
+   - Gain: large create 5,866,458 to 5,847,312 (−0.3%), image −2,826 bytes; small create 5,294,035 to 5,268,101
+     (−0.5%), image −1,041.
+   - Tests: `test/oocc/c/constidx.c` (both models) and `test/oocc/large/constedge.c` (objects ending at $02FFFE, in
+     bank 2 as ptrstep.c does, and $03FFFE). Plain and `-O`, they failed against:
+     - a negative `k` kept as the offset, wrapped to 16 bits: constidx fails at 5, constedge at 3;
+     - the constant kept unscaled: constidx fails at 2;
+     - FarLoad through DBR, `(r0),y`, not `[r0],y`: constedge fails at 22.
+2. **Step 1: RegTrack, what the registers hold. Kept.** commit 440f5ccd7, test 7c0df8865
+   - A `-O` pass (both models) numbering the values in A, X, Y, r0–r7 (a word at each byte) and up to 64 stack
+     slots (keyed by offset less the bytes pushed since the function's start). A store of a value already where it
+     goes is deleted; so is a load or transfer of one already in its register, where N/Z is dead and A is 16-bit.
+   - It forgets the memory it knows on any other store or read-modify-write; everything at a label, call, return,
+     unconditional branch, TCD/PLD/PLB, and any instruction it doesn't model; the slots at TCS. A function with a
+     SEP other than #$20, a REP other than #$20/#$30, XCE, or a PHP, label or branch while A is 8-bit, is left alone.
+   - Gain: large create to 5,772,227 (−1.6%), lookup 204,383 to 198,168, image −5,079; small create to 5,237,209
+     (−1.1%), image −3,166.
+   - Test: `test/oocc/c/regtrack.c` (both models). With `-O` it failed against:
+     - stores through a pointer forgetting nothing: 1 (large);
+     - calls forgetting nothing: 2 (large);
+     - labels forgetting nothing: 3 (both models);
+     - pushes and pulls not moving the slots' keys: 6 (both);
+     - the far store: guarded twice (its `sta [r0],y` forgets, and its `sta r0` renumbers r0). With stores through a
+       pointer forgetting nothing and a pseudo-register keeping its number at a store, it fails at 1, and at 4 with
+       check 1 taken out (large).
+     In the small model a pointer is held in Y, which a store through a pointer or a call changes anyway, so checks
+     1, 2 and 4 can't fail there.
+3. **Step 4a: ShiftEight, `xba` for shifts by 8. Kept.** commit 2c23e39e6
+   - The first eight of eight or more `asl a` (or `lsr a`) become `xba; and #$FF00` (`xba; and #$00FF`), the rest
+     kept; with exactly eight, only where C is dead after.
+   - The arithmetic right shift's form (`cmp #$8000; ror a` eight times) was dropped: no site in S1.
+   - Gain: large create to 5,847,713 (−0.3%), image −130; small create to 5,270,708 (−0.4%), image −266.
+   - Test: `test/oocc/c/shift8.c` (both models). With `-O` it failed against the shifts past eight dropped (1) and
+     the masks swapped (1). Its C guard isn't seen failing: no template reads C after a shift.
+4. **Step 4b: KeepTest, the test across a decrement in Y, not P. Kept.** commit 33f6d2c4f
+   - `php ... plp; beq/bne/bmi/bpl` becomes `tay ... tya`, the n,s operands between one less, where N/Z is set from
+     A on every path in, nothing between touches Y or the stack, and A, Y and C are dead after (a liveness walk that
+     follows loops, as RegsDead can't prove Y dead in one).
+   - Gain: large create to 5,824,835 (−0.7%), image −126; small create to 5,252,412 (−0.8%), image −262.
+   - Test: `test/oocc/c/keeptest.c` (both models). With `-O`, the n,s between left as they were: a crash (255) in
+     the small model, a hang (254) in the large. Its other guards aren't seen failing: none of the 150 PHP-PLP
+     stretches in the suites' and S1's `-O` code touches Y or is followed by a read of A, Y or C.
+5. **Found on the way: UnreadPush, a word pushed and pulled again unread. Kept.** commit 70c6d858b
+   - The profile after 1–4: crc32c's `(crc ^ *p++) & 0xFF` pushes all of `crc` (`phx; pha`), reads only the low word
+     (`eor 1,s`), and pulls the high word into X to drop it (`plx; plx`). A pushed word (PHA, PHX, PHY) pulled again
+     (PLA, PLX, PLY) with nothing between touching it, and no label, branch, call, return, TSC or TCS, goes, push
+     and pull, the n,s above it two less, where the pull's register and N/Z are dead after.
+   - Gain: large create to 5,692,303 (−3.0%), image −739; small create to 5,120,249 (−3.3%), image −1,011.
+   - Test: `test/oocc/c/unreadpush.c` (both models; large/run.sh now 42 tests). With `-O` it failed against the n,s
+     above left as they were (1), the word removed though an operand reads it (1), and the pull removed though its
+     register is read after (7 small, 6 large).
+
+Not this unit's, seen on the way: the long differential's 4 large seeds that don't assemble (below) are
+UPSTREAM-BUGS.md's wrapped constant index, the same with main's compiler.
+
+Checks on the whole branch:
+
+- The 6502's output: identical over 1,124 compiles (`-t sim6502`, plain, `-O`, `-Oirs`).
+- `OOCC_OPT816_OFF=ConstIndex,RegTrack,ShiftEight,KeepTest,UnreadPush`: `-O` native output is main's (800
+  compiles). `OOCC_OPT816_OFF=ConstIndex`: plain native output is main's.
+- The suites in both models, plain and `-O`; diff.sh in both models with `-O` (seeds 1001–3000), after each step.
+- The long differential, once, `-O`, on fresh seeds: small 710001–715000, 5,000 agreed; large 715001–720000, 4,996
+  agreed, and 4 (715834, 715982, 718145, 719666) didn't assemble, both plain and `-O`, with main's compiler too:
+  `lda a:_a0+4294967298` and the like, UPSTREAM-BUGS.md's wrapped constant index. No mismatch.
+
+What the profile still shows (PC sampled every 1,000 cycles, scratch tooling as C4's), large, all on, 691.5 M:
+
+- crc32c, 38.7%. Its loop still copies `p` from the stack into r0 every time round (step 3), and keeps `crc` on the
+  stack, copied through r1 to take its bytes.
+- bank 0, 16.2%: the harness's device code, not oocc's.
+- log.c's `desc_build` (4.6%) and `overlay_run` (2.4%); crc32 (7.8%); nd_off (4.2%), bt_read (3.3%), get16le
+  (2.8%).
+- A store through a pointer forces the next reload, as it must. Knowing which locals have their address taken
+  would let a store through a pointer keep the slots; not tried.
+
+### Figures
+
+S1 trial figures, from cycles at 10.227 MHz. "create" is a 4 KB create's median.
+
+| | create | mkfs | lookup | whole run | liboofs code | image | stack |
+|---|---|---|---|---|---|---|---|
+| vbcc -O0 | 5,431,967 | 2,987,480 | 184,967 | 680 M | 123,749 | | 581 |
+| small, before | 5,294,035 | 2,837,503 | 172,782 | 670.4 M | 118,971 | 144,222 | 430 |
+| small, after | 4,919,883 | 2,766,129 | 163,701 | 625.6 M | 114,991 | 139,666 | 430 |
+| large, before | 5,866,458 | 2,947,579 | 204,383 | 740.0 M | 158,857 | 177,981 | 531 |
+| large, after | 5,473,326 | 2,870,002 | 192,696 | 690.8 M | 149,247 | 168,595 | 531 |
+
+- Large, against vbcc -O0: create +0.8% (was +8.0%), lookup +4.2% (was +10.5%), whole run +1.6% (was +8.8%). The
+  whole run meets the target; the create and lookup are still above it.
+- Large: create −6.7%, whole run −6.6%. Small: create −7.1%, whole run −6.7%.
+- The large image's margin under the harness limit ($30000, 196,608 bytes) went from 18,627 bytes to 28,013.
