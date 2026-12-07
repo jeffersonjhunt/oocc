@@ -7,10 +7,11 @@
 ** 3-byte struct member of a 4-byte struct (carried by its address: its members were read from the value); read by a
 ** constant and by a variable index, through a pointer passed to a function (also a recursive one and a variadic
 ** one), two in one expression, in a "?:"'s arm, after "&&", in a loop, and in a function whose arguments are read
-** after it. A wrong one prints its line; all right: 42.
+** after it, also by an asm statement. A wrong one prints its line; all right: 42.
 ** Seen to fail against the compiler before the fix (main 884e97770), both models, plain and -O: it stopped at the
-** copy of the 3-byte member to t3 ("Internal compiler error: Unknown address type"); without that, 48 of the 49
-** checks failed, all but the char member beside it (.x), there as a control.
+** copy of the 3-byte member to t3 ("Internal compiler error: Unknown address type"); without that, 50 of the 52
+** checks failed: all but the char member beside it (.x), there as a control, and the asm statement's argument (no
+** temporaries moved it then).
 ** expect: 42 */
 
 #include <stdio.h>
@@ -91,6 +92,18 @@ static long args(int a, long b, int c)
     return x + a + b + c;
 }
 
+#ifdef __OOCC_NATIVE816__
+/* An asm statement's offset of an argument (%o), past the temporaries */
+static int viaasm;
+static int asmarg(int a, int b)
+{
+    int x = (one ? C4a : C4b).a[1];
+    asm("lda %o,s", b);
+    asm("sta %v", viaasm);
+    return x + a;
+}
+#endif
+
 int main(void)
 {
     int i, s;
@@ -141,6 +154,9 @@ int main(void)
     chk(sumv(2, (one ? C4a : C4b).a, fc4(10).a), 1 + 0xFE + 10 + 13, __LINE__);
     chk(rec(3, fc4(5).a), 8 + 10 + 20 + 30 + 4 + 3 + 2, __LINE__);
     chk(args(1000, 70000L, 2), 1000 + 70000L + 2 + 3, __LINE__);
+#ifdef __OOCC_NATIVE816__
+    chk(asmarg(10, 0x4321), 12, __LINE__); chk(viaasm, 0x4321, __LINE__);
+#endif
 
     /* Two in one expression; in an arm; after && */
     chk((one ? C4a : C4b).a[0] * 100 + fc4(7).a[1], 108, __LINE__);
