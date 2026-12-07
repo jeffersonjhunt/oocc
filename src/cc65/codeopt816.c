@@ -852,6 +852,65 @@ static unsigned OptUnusedWrites (CodeSeg* S)
 
 
 
+
+static unsigned ShiftRun (CodeSeg* S, unsigned I, const char* Insn)
+/* The number of "Insn a" (asl or lsr) from entry I on, none but the first with
+** a label
+*/
+{
+    unsigned N = 0;
+    while (I < CS_GetEntryCount (S)) {
+        CodeEntry* E = CS_GetEntry (S, I);
+        if ((N > 0 && CE_HasLabel (E)) || !Is (E, Insn) || E->AM != AM65_ACC) {
+            break;
+        }
+        ++N;
+        ++I;
+    }
+    return N;
+}
+
+
+
+static unsigned OptShiftEight (CodeSeg* S)
+/* The r0 pointer stage, step 4 (plans/r0-pointer.md): eight or more shifts of
+** A by one (codegen816.c's ShiftConst), the first eight made a byte swap and
+** a mask, the rest kept after them:
+**
+**      asl a (8 times)         xba; and #$FF00                 (16 cycles to 6)
+**      lsr a (8 times)         xba; and #$00FF                 (16 to 6)
+**
+** N/Z are the result's, as the last shift's were; C is the last shift's only
+** if a shift is left after, so with eight exactly C must be dead after. (A
+** signed int's shift right, "cmp #$8000; ror a" eight times, has the same
+** form with a sign extension after, but the S1 trial has none: not made.)
+*/
+{
+    unsigned Changes = 0;
+    unsigned I = 0;
+
+    while (I < CS_GetEntryCount (S)) {
+        CodeEntry* E = CS_GetEntry (S, I);
+        int Left = Is (E, "asl");
+        unsigned N = ShiftRun (S, I, Left? "asl" : "lsr");
+        CodeEntry* X;
+        if (N < 8 || (N == 8 && !RegsDead (S, I + 8, R_C))) {
+            ++I;
+            continue;
+        }
+        X = NewCodeEntry (OP65_XBA, AM65_IMP, 0, 0, E->LI);
+        CS_InsertEntry (S, X, I);
+        CS_MoveLabels (S, E, X);
+        CS_InsertEntry (S, NewCodeEntry (OP65_AND, AM65_IMM, Left? "$FF00" : "$00FF", 0, E->LI), I + 1);
+        CS_DelEntries (S, I + 2, 8);
+        I += 2;
+        ++Changes;
+    }
+    return Changes;
+}
+
+
+
 /*****************************************************************************/
 /*                What the registers hold (the r0 pointer stage)             */
 /*****************************************************************************/
@@ -1496,6 +1555,7 @@ void RunOpt816 (CodeSeg* S)
         if (StepOn816 ("CmpZero"))        Changes += OptCmpZero (S);
         if (StepOn816 ("FarPointer"))     Changes += OptFarPointer (S);
         if (StepOn816 ("RegTrack"))       Changes += OptRegTrack (S);
+        if (StepOn816 ("ShiftEight"))     Changes += OptShiftEight (S);
         if (StepOn816 ("UnusedWrites"))   Changes += OptUnusedWrites (S);
         if (++Pass > 50) {
             Internal ("The native optimizer doesn't settle");
