@@ -165,3 +165,30 @@ is no known bugs in the native compiler. The owner:
     `^(_yyv)` large), undefined C, the same address.
   - Left as it is: `(long) &ka[k] + n` with `&ka[k]` outside the object. The integer fold clears the mark, so
     the bank is the sum's. Undefined C on undefined C.
+
+## The owner's answers on the second review (2026-12-07)
+
+The second review of d5d4f9182 found four things. Its probes are in /tmp/claude-1000/s/128337959258/scratchpad/rv3/
+(p/nbmin.c, p/nb.c, p/s24.c, sgen.py, qone.sh, run1.sh). The owner:
+
+"as recommended"
+
+- **N1 (critical, a regression from main):** in the large model, a pointer made from an integer that leaves its
+  object's bank, then stepped by a constant, was folded as an offset into the object and given the object's bank.
+  `(char *) ((long) sbuf + 0x10000L) - 1` gave `^(_sbuf)` ($020B67) where main and the variable form give $030B67.
+  The +1, `[-1]` and +0x8000 forms were wrong too, and so was a static initialiser. The cause was F1's fix and
+  1286147f4. Fixed in this unit: an address whose offset came from an integer fold is marked, and a later pointer
+  step on it is left as upstream has it, the 24-bit sum. Checked in test/oocc/large/farptr.c, next to its check 15.
+- **N2 (from F2, undefined C):** in the large model, with `kb` first in RODATA, `static const unsigned char *s1 =
+  &kb[0xFFFFu];` emitted `.faraddr _kb-1` ($01FFFF) where the run-time form gives $02FFFF. Fixed in this unit:
+  the folded initialiser equals the run-time form. Checked in wrapidx.c (large).
+- **N3 (from F3):** `t = c ? arr[i--] : arr[i++]` with a struct over 4 bytes was refused, "Unsupported deferred
+  operand size: 6": DoDeferred sized the save from the struct, but the primary holds its address. Fixed in this
+  unit; checked in structq.c, both models.
+- **N4 (recorded only):** two upstream bugs, on the 6502 too, open natively. (a) A byte member of a 2- or 4-byte
+  struct rvalue (a `?:` or a function's result) is read as 16 bits, its high byte not cleared. (b) `(c ? s1 :
+  s2).y = 5` and `.y++` are accepted for a 6-byte struct, and store through the stack slot. A row in
+  UPSTREAM-BUGS.md; fixed as a unit of its own straight after this one merges, before the lean start.
+
+Only N1's, N2's and N3's fixes get a narrow review. Three of the four findings descend from the last round's fixes
+(N1 from F1 and 1286147f4, N2 from F2, N3 from F3), which is why the scope stops widening here.
