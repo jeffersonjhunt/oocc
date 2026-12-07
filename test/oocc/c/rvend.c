@@ -6,7 +6,8 @@
 ** control, without (TMP is 0). Checked: loops to an end pointer ("<" and "!="; int and long elements) over the first
 ** and the last declared local, "&local + 1" and a struct member's end on 0, an end address passed to a function, and
 ** the address of an argument.
-** J2: an asm statement's %o of an argument followed by "-1+1" or in "<(%o)", with and without a temporary.
+** J2: an asm statement's %o of an argument followed by "-1+1" or in "<(%o)", with and without a temporary. K1, K2
+** (the narrow review): "%o+2-2", "%o+1*2-2", "<(%o+1)" and "%o-%o", the same.
 ** J3: sizeof (x, a) of an array, a string literal and a function: a pointer's size (2 or 4 bytes for a data pointer,
 ** as the model is; 4 for a function pointer), as "?:"'s; and the comma's array and function used as pointers.
 ** A wrong one prints its line; all right: 42.
@@ -159,6 +160,31 @@ static int NAME(int a, int b)                                                   
 }
 TASM(tasm, mk(0x0B0C).b[0] * 0 + 1000)
 TASM(tasm0, 0)
+
+/* K1, K2 (the narrow review of J1-J3): b read from "%o+2-2" and "%o+1*2-2", b's address plus 1 from S and
+** "<(%o+1)", and the distance from b to a from "%o-%o", with and without a temporary
+*/
+static int asmk1, asmk2, asmk4;
+static unsigned asmk3;
+#define TASMK(NAME, TMP)                                                            \
+static int NAME(int a, int b)                                                       \
+{                                                                                   \
+    int n = (TMP);                                                                  \
+    asm("lda %o+2-2,s", b);                                                         \
+    asm("sta %v", asmk1);                                                           \
+    asm("lda %o+1*2-2,s", b);                                                       \
+    asm("sta %v", asmk2);                                                           \
+    asm("tsc");                                                                     \
+    asm("clc");                                                                     \
+    asm("adc #<(%o+1)", b);                                                         \
+    asm("sta %v", asmk3);                                                           \
+    asm("lda #%o-%o", b, a);                                                        \
+    asm("sta %v", asmk4);                                                           \
+    return n + (asmk1 == b) + (asmk2 == b) * 2 + (asmk3 == (unsigned) &b + 1) * 4 +   \
+           (asmk4 == (char*) &b - (char*) &a) * 8 + (a == 5) * 16;                  \
+}
+TASMK(tasmk, mk(0x0D0E).b[0] * 0 + 1000)
+TASMK(tasmk0, 0)
 #endif
 
 int main(void)
@@ -182,6 +208,8 @@ int main(void)
 #endif
     chk(tasm(5, 0x1234), 1035, __LINE__);
     chk(tasm0(5, 0x1234), 35, __LINE__);
+    chk(tasmk(5, 0x1234), 1031, __LINE__);
+    chk(tasmk0(5, 0x1234), 31, __LINE__);
 #endif
     return bad? 1 : 42;
 }
