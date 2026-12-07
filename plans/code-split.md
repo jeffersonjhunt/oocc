@@ -130,3 +130,15 @@ No speed figures, since the split changes no instruction. Recorded:
      costs one more program on the card.
 
 Say "as recommended", or answer by number. The answers are recorded below, verbatim, before any code.
+
+## The owner's answers (2026-12-07)
+
+"as recommended"
+
+1. (a): one file's code split across banks, in this unit. ld65 packing many files across banks is its own unit
+   afterwards, if the owner wants it.
+2. Split at 60 KB by default; `--code-bank-limit N` changes it, `0` turns splitting off.
+3. A name ending in a digit counts on from it, otherwise `2` is appended (`CODE` → `CODE2`; `CODE2` → `CODE3`;
+   `LIBCODE` → `LIBCODE2`).
+4. `CODE` to `CODE4` and `LIBCODE` to `LIBCODE2`, each `optional` and in its own bank, in every native config.
+5. One OODOS program with more code than a bank, built by `cl65 -t oodos` and run on the 2.2 card.
