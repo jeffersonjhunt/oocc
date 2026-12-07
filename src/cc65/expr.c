@@ -1869,6 +1869,14 @@ static void StructRef (ExprDesc* Expr)
         ** dereference the rvalue address of the struct/union here all the time.
         */
         ED_IndExpr (Expr);
+        /* oocc (N4): natively, its members are no lvalues, though loaded
+        ** as ones: (c ? s : t).m = 1, its arms not loaded as the result is
+        ** unused, is refused (upstream stores through what the primary
+        ** holds, UPSTREAM-BUGS.md)
+        */
+        if (Native816) {
+            Expr->Flags |= E_NOT_LVAL;
+        }
 
     } else if (!ED_IsLocQuasiConst (Expr) && !ED_IsLocPrimaryOrExpr (Expr)) {
         /* Load the base address into the primary (and use it as a reference
@@ -1927,7 +1935,21 @@ static void StructRef (ExprDesc* Expr)
         ** primary. For bit fields, mask the value.
         */
         BitOffs = Field.V.Offs * CHAR_BITS;
-        if (SymIsBitField (&Field)) {
+        if (Native816 && SymIsBitField (&Field)) {
+            /* oocc (N4, plans/struct-rvalue.md): natively, the field is
+            ** extracted as a load from memory extracts it (shifted down,
+            ** masked at its promoted type's width, its sign extended), and
+            ** the value is then that promoted type, so no load extracts it
+            ** a second time. Upstream shifts and masks here at the int's
+            ** width, unsigned, and keeps the bit-field's type, so that a
+            ** load shifts it again (UPSTREAM-BUGS.md).
+            */
+            const Type* PType = IntPromotion (FinalType);
+            g_extractbitfield (Flags, CG_TypeOf (PType) | CF_UNSIGNED, IsSignSigned (FinalType),
+                               BitOffs + FinalType->A.B.Offs, FinalType->A.B.Width);
+            Expr->Type = PType;
+            return;
+        } else if (SymIsBitField (&Field)) {
             BitOffs += Field.Type->A.B.Offs;
             g_asr (Flags, BitOffs);
             /* Mask the value. This is unnecessary if the shift executed above
@@ -1939,6 +1961,19 @@ static void StructRef (ExprDesc* Expr)
             }
         } else {
             g_asr (Flags, BitOffs);
+            /* oocc (N4): natively, the bytes above the member are cleared or
+            ** filled with its sign, as its type says, unless the shift left
+            ** zeros there already (an unsigned member at the top of a struct
+            ** of 2 or 4 bytes; a 1-byte struct's high byte may be its sign,
+            ** as a "?:" loads it as a signed char). Upstream leaves its
+            ** neighbours there: a char member of a 2-byte struct is read as
+            ** 16 bits (UPSTREAM-BUGS.md).
+            */
+            if (Native816 && IsClassInt (FinalType) &&
+                (IsSignSigned (FinalType) || StructSize == 1 ||
+                 Field.V.Offs + FieldSize < StructSize)) {
+                g_typecast (CG_TypeOf (FinalType), Flags & ~CF_CONST);
+            }
         }
 
         /* Use the new type */
@@ -2110,7 +2145,7 @@ static void PreInc (ExprDesc* Expr)
 
     /* Evaluate the expression and check that it is an lvalue */
     hie10 (Expr);
-    if (!ED_IsLVal (Expr)) {
+    if (!ED_IsModifiable (Expr)) {
         Error ("Invalid lvalue");
         return;
     }
@@ -2140,7 +2175,7 @@ static void PreDec (ExprDesc* Expr)
 
     /* Evaluate the expression and check that it is an lvalue */
     hie10 (Expr);
-    if (!ED_IsLVal (Expr)) {
+    if (!ED_IsModifiable (Expr)) {
         Error ("Invalid lvalue");
         return;
     }
@@ -2170,7 +2205,7 @@ static void PostInc (ExprDesc* Expr)
     NextToken ();
 
     /* The expression to increment must be an lvalue */
-    if (!ED_IsLVal (Expr)) {
+    if (!ED_IsModifiable (Expr)) {
         Error ("Invalid lvalue");
         return;
     }
@@ -2234,7 +2269,7 @@ static void PostDec (ExprDesc* Expr)
     NextToken ();
 
     /* The expression to decrement must be an lvalue */
-    if (!ED_IsLVal (Expr)) {
+    if (!ED_IsModifiable (Expr)) {
         Error ("Invalid lvalue");
         return;
     }
@@ -2453,7 +2488,8 @@ void hie10 (ExprDesc* Expr)
             ** applied to functions and arrays, even if they're not lvalues.
             */
             if (!IsTypeFunc (Expr->Type) && !IsTypeArray (Expr->Type)) {
-                if (ED_IsRVal (Expr)) {
+                if (!ED_IsModifiable (Expr)) {
+                    /* oocc (N4): natively, nor a struct rvalue's member */
                     Error ("Illegal address");
                     /* Continue anyway, just to avoid further warnings */
                 }
@@ -2463,8 +2499,16 @@ void hie10 (ExprDesc* Expr)
                     /* Continue anyway, just to avoid further warnings */
                     Expr->Type = GetUnderlyingType (Expr->Type);
                 }
-                /* The & operator yields an rvalue address */
-                ED_AddrExpr (Expr);
+                /* The & operator yields an rvalue address (oocc, N4: natively,
+                ** after the error above, a value in the primary is left as it
+                ** is, typed as an address: upstream marks it as the address of
+                ** the primary, which no load knows, and stops, "Internal
+                ** compiler error: Unknown address type", on &f() or &(c ? x :
+                ** y) as on &f().m)
+                */
+                if (!(Native816 && ED_IsRVal (Expr) && ED_IsLocPrimary (Expr) && !ED_IsAddrExpr (Expr))) {
+                    ED_AddrExpr (Expr);
+                }
             }
             Expr->Type = AddressOf (Expr->Type);
             break;
@@ -5104,6 +5148,14 @@ void hie0 (ExprDesc *Expr)
         Expr->Flags = Flags & ~E_MASK_VIRAL;
         NextToken ();
         hie1 (Expr);
+
+        /* oocc (N4): natively, a struct result is no lvalue, though loaded as
+        ** one (its loads as they were): (x, s).m = 1 is refused (upstream
+        ** stores to s, UPSTREAM-BUGS.md)
+        */
+        if (Native816 && IsClassStruct (Expr->Type)) {
+            Expr->Flags |= E_NOT_LVAL;
+        }
 
         /* Propagate viral flags */
         Expr->Flags |= Flags & E_MASK_VIRAL;
