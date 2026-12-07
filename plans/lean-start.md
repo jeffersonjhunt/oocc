@@ -110,3 +110,17 @@ For oodos (no answer needed now): the empty LIBCODE segment of a program that us
 warning. The config marks it `optional = yes`, so there is no warning.
 
 Say "as recommended", or answer by number. The answers are recorded below, verbatim, before any code.
+
+## The owner's answers (2026-12-07)
+
+"as recommended"
+
+1. (b): every OODOS program lean automatically. `_Exit` flushes and closes streams through a hook that only
+   opening or writing a stream sets; the argv parser is a module of its own.
+2. argv on demand: the compiler imports the argv start-up only when `main` takes parameters (`g_importmainargs`,
+   switched on for the native back end).
+3. The exit hook in all three native libraries: run816, OO-2 and OODOS.
+4. `_PDCLIB_stdinit` split in this unit: the ctype tables, the locale, the messages and the stream buffers in
+   modules of their own.
+
+The build starts once the struct-rvalue unit (N4) has merged, in the owner's order.
