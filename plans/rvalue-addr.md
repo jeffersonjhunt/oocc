@@ -133,7 +133,8 @@ Say "as recommended", or answer by number. The answers are recorded below, verba
   (and X), and the primary is then its address (`tsc`, `clc`, `adc #n`; in the large model X = 0, bank 0, spec 9.3).
   Found on the way, and fixed by the same step: a member that is itself a 3-byte struct, of a 4-byte one, carried by
   its address, was read from the value too, and copying it stopped the compiler; it now goes through the temporary.
-  Checked by `test/oocc/c/rvarray.c`; against main it stops the compiler at that copy, and without it 50 of its 52
+  Unevaluated (`sizeof`'s operand, a dead arm) no temporary is made, as no code is kept there.
+  Checked by `test/oocc/c/rvarray.c`; against main it stops the compiler at that copy, and without it 50 of its 53
   checks fail in each build.
 - **H3, done (c5777181f).** Natively, a bit-field's check is `bit offset + width <= size * 8`; it is extracted from
   the primary, so it reads only the struct's bytes. The 6502 still stops (the same check, its message's line number

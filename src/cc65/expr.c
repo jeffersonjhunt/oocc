@@ -1904,13 +1904,16 @@ static void StructRef (ExprDesc* Expr)
     if (Native816 &&
         (IsTypeArray (Field.Type) ||
          (IsClassStruct (Field.Type) && GetStructReplacementType (Field.Type) == Field.Type)) &&
-        ED_IsRVal (Expr) && ED_IsLocPrimary (Expr) && !IsTypePtr (Expr->Type)) {
+        ED_IsRVal (Expr) && ED_IsLocPrimary (Expr) && !IsTypePtr (Expr->Type) &&
+        !ED_IsUneval (Expr)) {
         /* oocc (H2): natively, an array member of a struct carried in A (and
         ** X), or a member that is a struct of 3 bytes (carried by its address,
         ** IsStructByAddr), is reached through the struct's copy in a temporary
         ** on the stack: the primary is its address, and the member is at its
         ** offset there, as in any struct reached by its address (upstream
-        ** takes the struct's value for the member's address, UPSTREAM-BUGS.md)
+        ** takes the struct's value for the member's address, UPSTREAM-BUGS.md).
+        ** Unevaluated (sizeof's operand, a dead arm) no code is kept, and no
+        ** temporary is made.
         */
         n816_tmpaddr (CG_TypeOf (GetStructReplacementType (Expr->Type)));
         ED_IndExpr (Expr);

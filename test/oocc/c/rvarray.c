@@ -9,9 +9,9 @@
 ** one), two in one expression, in a "?:"'s arm, after "&&", in a loop, and in a function whose arguments are read
 ** after it, also by an asm statement. A wrong one prints its line; all right: 42.
 ** Seen to fail against the compiler before the fix (main 884e97770), both models, plain and -O: it stopped at the
-** copy of the 3-byte member to t3 ("Internal compiler error: Unknown address type"); without that, 50 of the 52
-** checks failed: all but the char member beside it (.x), there as a control, and the asm statement's argument (no
-** temporaries moved it then).
+** copy of the 3-byte member to t3 ("Internal compiler error: Unknown address type"); without that, 50 of the 53
+** checks failed: all but the char member beside it (.x), there as a control, the asm statement's argument (no
+** temporaries moved it then) and the unevaluated ones.
 ** expect: 42 */
 
 #include <stdio.h>
@@ -174,6 +174,10 @@ int main(void)
     chk(t3.a + t3.b[0], 13, __LINE__);
     chk((t4 = C4a).a[2], 3, __LINE__);
     chk(rd((t4 = C4b).a, k3), 8, __LINE__);
+
+    /* Unevaluated: sizeof, a dead arm */
+    chk(sizeof((one ? C4a : C4b).a) + sizeof((one ? C4a : C4b).a[1]) + (0 ? (one ? C4a : C4b).a[1] : 7), 4 + 1 + 7,
+        __LINE__);
 
     /* In a loop */
     s = 0;
