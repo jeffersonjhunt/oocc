@@ -165,9 +165,16 @@ static void ClosingCurlyBraces (unsigned BracesExpected)
 static unsigned AddrType (const ExprDesc* Expr)
 /* oocc: natively, an address is stored in its type's size: 4 bytes in a
 ** function pointer or a long. Upstream stores every address in 2 bytes.
+** And an address whose offset lies outside its object (E_OBJ_BANK) is
+** CF_OBJBANK's, so that its bank is the object's as at run time (the upstream
+** fixes, the second review's N2).
 */
 {
-    return Native816? (CG_TypeOf (Expr->Type) & CF_TYPEMASK) : 0;
+    if (!Native816) {
+        return 0;
+    }
+    return (CG_TypeOf (Expr->Type) & CF_TYPEMASK) |
+           (((Expr->Flags & E_OBJ_BANK) != 0)? CF_OBJBANK : 0);
 }
 
 

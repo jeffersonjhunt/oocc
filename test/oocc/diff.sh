@@ -16,8 +16,10 @@
 # - The programs overflow signed arithmetic, which is undefined in C. Both builds are the same compiler, so they
 #   must still agree: a difference that comes from the optimizer relying on that is a finding, not noise.
 # - It covers what the generator writes (its header says what); no floating point, strings or recursion.
-# - Seeds outside the default range can hit a known front-end bug both back ends share, a wrapping constant unsigned
-#   index folded into an operand past 16 bits that ca65 rejects (UPSTREAM-BUGS.md; e.g. seeds 101918, 103367).
+# - Each build has 1,000,000,000 cycles; one still running then is a hang. A few programs are long: promote seed
+#   782277 runs about 473,000,000 (plans/upstream-three.md, the owner's answer on the long program).
+# A program that doesn't build, with -O or without, is a failure for any seed, with no "known bug" exception
+# (plans/upstream-three.md, the owner's answer 2).
 #
 # Part of the seeds are run again as the generator's "promote" programs (plans/r0-loop.md, review F1): static
 # arrays and no char types, so that -O's PromoteSlots and the steps after it (and RegTrack, step 1 of the r0 stage)
@@ -87,7 +89,7 @@ if [ "$1" = "--one" ]; then
     esac
     for b in plain O; do
         set +e
-        (cd "$d" && "$RUN816" -x 200000000 "$b.bin" </dev/null >"$b.out" 2>"$b.err")
+        (cd "$d" && "$RUN816" -x 1000000000 "$b.bin" </dev/null >"$b.out" 2>"$b.err")
         echo "$?" >"$d/$b.rc"
         set -e
     done

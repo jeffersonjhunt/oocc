@@ -6,7 +6,8 @@
 ** Seen to fail (plans/c4-large-data.md): a pointer's bank dropped on a store through a pointer, == on the low word
 ** only, a dereference through DBR, an integer made a pointer sign-extended, an index scaled before it is made a
 ** long, a local's address plus a constant without its carry into the bank (39), and a void initialiser's addresses
-** counted as 2 bytes (40). expect: 42 */
+** counted as 2 bytes (40). The second review's N1 (41): check 15's pointer stepped by a constant was given sbuf's
+** bank, against the compiler before its fix (+1, -1, [-1], +0x8000 and an initialiser). expect: 42 */
 
 #define FAR ((char *) 0x031000L)            /* bank 3: RAM in run816, neither the stack's bank nor the data's */
 #define FARNODE ((struct node *) 0x031100L) /* a struct there */
@@ -28,6 +29,9 @@ static char *finit = FAR + 1;
 static char *strs[] = { "lit", sbuf + 1 };
 static void vinit = { (char) 1, sbuf, FAR, 0x1234 };   /* cc65's void initialiser: addresses of 4 bytes */
 static int vafter = 77;
+#define NEXT(x) ((char *) ((long) (x) + 0x10000L))  /* check 15's pointer: bank 3, x's low word */
+static char *ninit = NEXT(sbuf) + 1;        /* the second review's N1: an initialiser stepped from it */
+static volatile int one = 1;
 
 static int bank(const void *p) { return (int) ((unsigned long) p >> 16); }
 static unsigned low(const void *p) { return (unsigned) (unsigned long) p; }
@@ -98,6 +102,11 @@ static int checks(void)
     p = (char *) ((long) sbuf + 0x10000L);  /* bank 3, sbuf's low word */
     if (bank (p) != 3 || low (p) != low (sbuf)) return 15;
     if (p == sbuf || !(p != sbuf) || same (p, sbuf)) return 16;
+    /* the second review's N1: the same pointer stepped by a constant, folded, against the step made at run time.
+       These stay in sbuf's next bank only because the link puts sbuf below $8000: a folded step that left the
+       bank would carry, where the run-time step wraps (spec 9.5, the third review's G1) */
+    if (NEXT(sbuf) + 1 != p + one || NEXT(sbuf) - 1 != p - one || &NEXT(sbuf)[-1] != &p[-one]) return 41;
+    if (NEXT(sbuf) + 0x8000 != p + 0x8000 * one || ninit != p + one || bank (ninit) != 3) return 41;
     q = (char *) ((long) lbuf + 0x20000L);  /* bank 2, lbuf's low word */
     if (q == lbuf || same (lbuf, q) || !same (lbuf, lbuf + 0)) return 17;
     {

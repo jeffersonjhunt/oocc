@@ -66,6 +66,13 @@ gives cc65's sequence).
   last conversion: only `_PDCLIB_print()` put the null character at `s[n-1]`, so only a cut inside a conversion
   got one. C (7.21.6.5) wants it in either case.
 
+- `strnlen_s()` was declared in `string.h` (Annex K) but defined nowhere, so a program that called it failed to
+  link: PDCLib has no `functions/string/strnlen_s.c`, at oocc's import (38b588d) or at its master on 2026-12-07.
+  oocc adds it, after C11 K.3.7.4.4: 0 for a null pointer, `maxsize` when there is no null character among the
+  first `maxsize` characters, else the length. It has no runtime-constraints, so it reaches nothing outside
+  itself, and it is in the freestanding library too (plans/upstream-three.md). Its driver and
+  `test/oocc/c/strnlens.c` check it.
+
 ## The large data model (oocc C4(c), spec/abi-65816.md section 9)
 
 PDCLib is compiled in both data models (`lib/native816.lib` and `lib/native816-large.lib`). Under

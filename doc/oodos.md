@@ -97,8 +97,8 @@ OODOS's own C that the kernel enters (`OOFS.BIN`) has no program start: no crt0,
 links `lib/native816-free-large.lib` (spec/abi-65816.md 9.7, "The freestanding library"), which holds:
 
 - `string.h`'s functions that need nothing else: `memchr`, `memcmp`, `memcpy`, `memmove`, `memset`, `strcat`,
-  `strchr`, `strcmp`, `strcoll`, `strcpy`, `strcspn`, `strlen`, `strncat`, `strncmp`, `strncpy`, `strpbrk`,
-  `strrchr`, `strspn`, `strstr`, `strxfrm`;
+  `strchr`, `strcmp`, `strcoll`, `strcpy`, `strcspn`, `strlen`, `strncat`, `strncmp`, `strncpy`, `strnlen_s`,
+  `strpbrk`, `strrchr`, `strspn`, `strstr`, `strxfrm`;
 - the runtime helpers the compiler calls (`rt816`: multiply, divide and modulo, and `__callr0` for calls through a
   pointer);
 - `memcpy`'s, `memmove`'s and `memset`'s block-move stub, built on the stack for each call;
@@ -108,7 +108,8 @@ Nothing else. **Left out until oodos asks**,
 because each reaches outside the library:
 
 - `strtok` and the Annex K `_s` functions (`memcpy_s`, `strcpy_s`, `strtok_s` and the rest) reach PDCLib's
-  constraint handler, and from it `abort()` and stdio. `strtok` also keeps static state.
+  constraint handler, and from it `abort()` and stdio. `strtok` also keeps static state. `strnlen_s` is the
+  exception: it has no runtime-constraints, so it is in the library.
 - `strerror` pulls in PDCLib's locale and stdio data (its `_PDCLIB_stdinit`).
 - cc65's extras (`strdup`, `stricmp`, `strnlen`, `bzero` and the rest, one module) need `malloc` and `toupper`.
 

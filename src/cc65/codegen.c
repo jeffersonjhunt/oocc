@@ -4805,7 +4805,16 @@ void g_defdata (unsigned flags, uintptr_t val, long offs)
         /* Create the correct label name */
         const char* Label = GetLabelName (flags, val, offs);
 
-        if (Native816 && (flags & CF_TYPEMASK) == CF_LONG) {
+        if (Native816 && (flags & CF_TYPEMASK) == CF_LONG &&
+            (flags & CF_OBJBANK) != 0 && offs != 0) {
+            /* oocc (the upstream fixes, the second review's N2): an offset
+            ** outside the object keeps the object's bank, as the address
+            ** loaded at run time does (codegen816.c's n816_getimmed)
+            */
+            AddDataLine ("\t.word\t.loword(%s)", Label);
+            AddDataLine ("\t.byte\t^(%s)", GetLabelName (flags, val, 0));
+            AddDataLine ("\t.byte\t$00");
+        } else if (Native816 && (flags & CF_TYPEMASK) == CF_LONG) {
             /* oocc: 24 bits and a zero byte (a function pointer, or an
             ** address in a long)
             */

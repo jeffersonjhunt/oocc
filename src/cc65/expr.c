@@ -3201,6 +3201,117 @@ static int IsDataBankAddr (const ExprDesc* Expr)
 
 
 
+static void WrapAddrOffs (ExprDesc* Expr)
+/* oocc, the upstream fixes (plans/upstream-three.md): natively, a constant
+** index or step folded into the offset of an object's address is taken
+** modulo 2^16, as a variable one is (an index into a static object is scaled
+** and added in 16 bits, and a local is in bank 0: spec/abi-65816.md 9.4, 9.5),
+** so that both reach the same element. Upstream folds it as it is, and an
+** offset past 16 bits doesn't assemble (UPSTREAM-BUGS.md); a local's offset
+** past $7FFF in its frame is refused. A static object's or a literal's
+** becomes the one from 0 to $FFFF, or that less $10000 where that is past the
+** object's end; a local's or a register variable's (an offset in the frame or
+** the register bank) the one from -$8000 to $7FFF. And a static object's
+** offset from $8000 to $FFFF that is past its end, which didn't wrap, is
+** taken less $10000 too (review F2): as it is, it is past 16 bits once the
+** object's address is added, and ld65 refuses it. Only offsets outside the
+** object, undefined in C, change; the address is the same in 16 bits. And a
+** static object's, a global's or a literal's address with an offset below 0
+** or past its end (from $8000 where its size isn't known) is marked
+** E_OBJ_BANK: its bank is the object's, as a variable index's is (review
+** F1), and it is taken in 16 bits (.loword) where it is an immediate.
+** In the large model, an address an integer's fold made (E_INT_OFFS, the
+** second review's N1) is left as upstream has it: the 24-bit sum. In the
+** small model it is wrapped as any other is: the pointer is 16 bits, so that
+** is the integer's conversion to it.
+*/
+{
+    unsigned long V;
+
+    if (!Native816 || !ED_IsAddrExpr (Expr)) {
+        return;
+    }
+    switch (ED_GetLoc (Expr)) {
+        case E_LOC_GLOBAL:
+        case E_LOC_STATIC:
+        case E_LOC_LITERAL:
+            if (DataModelLarge && (Expr->Flags & E_INT_OFFS) != 0) {
+                /* An address an integer's fold made (the second review, N1):
+                ** a pointer step on it is the 24-bit sum, ^(sym+offs), as
+                ** upstream folds it, and as the step reaches at run time
+                ** while the result stays in the address's bank
+                */
+                Expr->Flags &= ~E_OBJ_BANK;
+                return;
+            }
+            if (Expr->IVal >= -0x8000L && Expr->IVal <= 0xFFFFL) {
+                if (Expr->IVal >= 0x8000L && Expr->Sym != 0 && SizeOf (Expr->Sym->Type) != 0 &&
+                    (unsigned long) Expr->IVal > SizeOf (Expr->Sym->Type)) {
+                    Expr->IVal -= 0x10000L;
+                }
+            } else {
+                V = (unsigned long) Expr->IVal & 0xFFFFUL;
+                if (V >= 0x8000UL && (Expr->Sym == 0 || V > SizeOf (Expr->Sym->Type))) {
+                    Expr->IVal = (long) V - 0x10000L;
+                } else {
+                    Expr->IVal = (long) V;
+                }
+            }
+            if (Expr->IVal < 0 ||
+                ((Expr->Sym == 0 || SizeOf (Expr->Sym->Type) == 0)?
+                 Expr->IVal > 0x7FFFL : (unsigned long) Expr->IVal > SizeOf (Expr->Sym->Type))) {
+                Expr->Flags |= E_OBJ_BANK;
+            } else {
+                Expr->Flags &= ~E_OBJ_BANK;
+            }
+            return;
+        case E_LOC_STACK:
+        case E_LOC_REGISTER:
+            if (Expr->IVal >= -0x8000L && Expr->IVal <= 0x7FFFL) {
+                return;
+            }
+            break;
+        default:
+            return;
+    }
+    V = (unsigned long) Expr->IVal & 0xFFFFUL;
+    Expr->IVal = (V >= 0x8000UL)? (long) V - 0x10000L : (long) V;
+}
+
+
+
+static void IntOffs (ExprDesc* Expr)
+/* oocc (the upstream fixes): an integer's constant fold. Clears E_OBJ_BANK
+** (review F1), and marks an object's address E_INT_OFFS (the second review,
+** N1), for WrapAddrOffs
+*/
+{
+    Expr->Flags &= ~E_OBJ_BANK;
+    if (Native816 && ED_IsAddrExpr (Expr)) {
+        switch (ED_GetLoc (Expr)) {
+            case E_LOC_GLOBAL:
+            case E_LOC_STATIC:
+            case E_LOC_LITERAL:
+                Expr->Flags |= E_INT_OFFS;
+                break;
+            default:
+                break;
+        }
+    }
+}
+
+
+
+static unsigned ObjBank (const ExprDesc* Expr)
+/* oocc (the upstream fixes, review F1): CF_OBJBANK for an address whose
+** offset pointer arithmetic folded outside its object (E_OBJ_BANK)
+*/
+{
+    return (Native816 && (Expr->Flags & E_OBJ_BANK) != 0)? CF_OBJBANK : 0;
+}
+
+
+
 static void ScaleIndex (unsigned Flags, const Type* IdxType, long Scale)
 /* Scale the index of a pointer's arithmetic, in the primary, by Scale, as
 ** g_scale (Flags, Scale) does. oocc: in the large data model the pointer is a
@@ -3301,6 +3412,11 @@ static void parseadd (ExprDesc* Expr, int DoArrayRef)
                         Expr->Type = ArithmeticConvert (Expr->Type, Expr2.Type);
                     }
                     Expr->IVal = Expr->IVal * lscale + Expr2.IVal * rscale;
+                    if (flags == CF_PTR) {
+                        WrapAddrOffs (Expr);
+                    } else {
+                        IntOffs (Expr);
+                    }
                     AddDone = 1;
                 } else if (ED_IsAbs (Expr) &&
                     (ED_IsAbs (&Expr2) || rscale == 1)) {
@@ -3312,6 +3428,11 @@ static void parseadd (ExprDesc* Expr, int DoArrayRef)
                     Expr2.Flags |= Expr->Flags & ~E_MASK_KEEP_SUBEXPR;
                     /* Get the symbol and the name */
                     *Expr = Expr2;
+                    if (flags == CF_PTR) {
+                        WrapAddrOffs (Expr);
+                    } else {
+                        IntOffs (Expr);
+                    }
                     AddDone = 1;
                 }
             }
@@ -3349,7 +3470,7 @@ static void parseadd (ExprDesc* Expr, int DoArrayRef)
                         g_addaddr_local (flags, Expr->IVal);
                     } else {
                         /* Static address */
-                        g_addaddr_static (flags | CG_AddrModeFlags (Expr), Expr->Name, Expr->IVal);
+                        g_addaddr_static (flags | CG_AddrModeFlags (Expr) | ObjBank (Expr), Expr->Name, Expr->IVal);
                     }
                 } else {
                     /* Lhs is not numeric. Load it. */
@@ -3371,7 +3492,7 @@ static void parseadd (ExprDesc* Expr, int DoArrayRef)
                         g_addaddr_local (flags, Expr2.IVal);
                     } else {
                         /* Static address */
-                        g_addaddr_static (flags | CG_AddrModeFlags (&Expr2), Expr2.Name, Expr2.IVal);
+                        g_addaddr_static (flags | CG_AddrModeFlags (&Expr2) | ObjBank (&Expr2), Expr2.Name, Expr2.IVal);
                     }
                 }
 
@@ -3480,7 +3601,7 @@ static void parseadd (ExprDesc* Expr, int DoArrayRef)
                         /* Constant address */
                         g_addaddr_local (flags, Expr->IVal);
                     } else {
-                        g_addaddr_static (flags, Expr->Name, Expr->IVal);
+                        g_addaddr_static (flags | ObjBank (Expr), Expr->Name, Expr->IVal);
                     }
                 } else {
                     /* Since we do already have rhs in the primary, if lhs is
@@ -3900,6 +4021,11 @@ static void parsesub (ExprDesc* Expr)
             /* We can't make all subtraction expressions constant */
             if (ED_IsConstAbs (&Expr2)) {
                 Expr->IVal -= Expr2.IVal * rscale;
+                if (IsClassPtr (lhst)) {
+                    WrapAddrOffs (Expr);
+                } else {
+                    IntOffs (Expr);
+                }
                 /* No runtime code */
                 SubDone = 1;
             } else if (rscale == 1 && Expr->Sym == Expr2.Sym) {
@@ -4469,11 +4595,18 @@ static void MoveTrueCvt (const CodeMark* Start, const CodeMark* End, const CodeM
 ** labels on that jump, where the true branch's own code ends (its "!x",
 ** "a < b", "x && y" or a nested "?:" ends in a label), move to the
 ** conversion's first insn: the paths that reach them must be converted too.
-** On the 6502 the labels stay (upstream's bug, UPSTREAM-BUGS.md: there they
-** skip axlong).
+** And natively, the labels the conversion's first insn took when it was made,
+** where the false branch's own code ends (a nested "?:" there, oodos's ask
+** 6), stay at the end: they go back to the label pool, for the insn after the
+** "?:". The conversion is the true branch's alone. On the 6502 the labels stay
+** where they are (upstream's bugs, UPSTREAM-BUGS.md: there the first skips
+** axlong, and the second goes through it a second time).
 */
 {
     unsigned N = End->Pos - Start->Pos;
+    if (Native816 && N > 0) {
+        CS_PoolLabels (CS->Code, CS_GetEntry (CS->Code, Start->Pos));
+    }
     MoveCode (Start, End, Target);
     if (Native816 && N > 0) {
         CodeEntry* First = CS_GetEntry (CS->Code, Target->Pos);
@@ -4482,6 +4615,34 @@ static void MoveTrueCvt (const CodeMark* Start, const CodeMark* End, const CodeM
             CS_MoveLabels (CS->Code, Jump, First);
         }
     }
+}
+
+
+
+static int IsStructByAddr (const Type* T)
+/* oocc, the upstream fixes (review F3): true natively if T is a struct or
+** union that no basic type replaces (3 bytes, or more than 4), so that a
+** "?:" of it holds the chosen operand's address, not its value
+*/
+{
+    return Native816 && IsClassStruct (T) && GetStructReplacementType (T) == T;
+}
+
+
+
+static void DoDeferredArm (ExprDesc* Arm, int ByAddr)
+/* A "?:" operand's deferred inc/dec, the operand kept in the primary. oocc
+** (the second review, N3): natively, a struct loaded by its address
+** (IsStructByAddr) keeps its address, as many bytes as a data pointer, not
+** the struct's
+*/
+{
+    const Type* T = Arm->Type;
+    if (ByAddr) {
+        Arm->Type = DataModelLarge? type_ulong : type_uint;
+    }
+    DoDeferred (SQP_KEEP_EXPR, Arm);
+    Arm->Type = T;
 }
 
 
@@ -4498,6 +4659,7 @@ static void hieQuest (ExprDesc* Expr)
     int         Expr2IsNULL;    /* Expression 2 is a NULL pointer */
     int         Expr3IsNULL;    /* Expression 3 is a NULL pointer */
     Type*       ResultType;     /* Type of result */
+    int         ByAddr = 0;     /* oocc: a struct's address is the result */
 
     /* Call the lower level eval routine */
     ExprWithCheck (hieOr, Expr);
@@ -4562,11 +4724,20 @@ static void hieQuest (ExprDesc* Expr)
         if (!IsTypeVoid (Expr2.Type)    &&
             ED_YetToLoad (&Expr2)       &&
             (!ConstantCond || !ED_IsConst (&Expr2))) {
-            /* Load it into the primary */
+            /* Load it into the primary (oocc, review F3: natively, a struct
+            ** with no basic type to replace it by its address, as an
+            ** assignment's source and a member's access want it; upstream
+            ** loads its first bytes as if they were the address, or stops,
+            ** "Unknown address type", UPSTREAM-BUGS.md)
+            */
+            if (IsStructByAddr (Expr2.Type)) {
+                ByAddr = 1;
+                ED_AddrExpr (&Expr2);
+            }
             LoadExpr (CF_NONE, &Expr2);
 
             /* Append deferred inc/dec at sequence point */
-            DoDeferred (SQP_KEEP_EXPR, &Expr2);
+            DoDeferredArm (&Expr2, IsStructByAddr (Expr2.Type));
 
             ED_FinalizeRValLoad (&Expr2);
         } else {
@@ -4609,11 +4780,17 @@ static void hieQuest (ExprDesc* Expr)
         if (!IsTypeVoid (Expr3.Type)    &&
             ED_YetToLoad (&Expr3)       &&
             (!ConstantCond || !ED_IsConst (&Expr3))) {
-            /* Load it into the primary */
+            /* Load it into the primary (oocc: a struct by its address, as
+            ** the second expression above)
+            */
+            if (IsStructByAddr (Expr3.Type)) {
+                ByAddr = 1;
+                ED_AddrExpr (&Expr3);
+            }
             LoadExpr (CF_NONE, &Expr3);
 
             /* Append deferred inc/dec at sequence point */
-            DoDeferred (SQP_KEEP_EXPR, &Expr3);
+            DoDeferredArm (&Expr3, IsStructByAddr (Expr3.Type));
 
             ED_FinalizeRValLoad (&Expr3);
         } else {
@@ -4804,6 +4981,14 @@ static void hieQuest (ExprDesc* Expr)
 
         /* Setup the target expression */
         Expr->Type = ResultType;
+
+        /* oocc: a struct's address in the primary: the struct is referenced
+        ** there, an rvalue still (a "?:" is no lvalue)
+        */
+        if (ByAddr && IsStructByAddr (ResultType) && ED_IsLocPrimary (Expr)) {
+            ED_IndExpr (Expr);
+            ED_MarkExprAsRVal (Expr);
+        }
 
         /* Propagate viral flags */
         if ((Expr2.Flags & E_EVAL_UNEVAL) != E_EVAL_UNEVAL) {

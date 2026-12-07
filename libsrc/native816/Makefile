@@ -217,11 +217,12 @@ $(WRKD):
 	mkdir -p $@
 
 # The freestanding large model's: string.h's functions that need nothing outside the set (strtok, strerror, the _s
-# functions and cc65's extras reach the constraint handler, PDCLib's locale and stdio, or malloc: doc/oodos.md),
+# functions but strnlen_s, which has no runtime-constraints, and cc65's extras reach the constraint handler,
+# PDCLib's locale and stdio, or malloc: doc/oodos.md),
 # memcpy, memmove and memset with their stack stub (string/farmove.inc), the runtime helpers, and the mark.
 # test/oocc/free/link.sh checks that every import is met within it.
 FREE_STRING := memchr memcmp memcpy memmove memset strcat strchr strcmp strcoll strcpy strcspn strlen strncat \
-               strncmp strncpy strpbrk strrchr strspn strstr strxfrm
+               strncmp strncpy strnlen_s strpbrk strrchr strspn strstr strxfrm
 FREE_OBJS := $(addprefix $(WRKL)/,$(addsuffix .o,$(FREE_STRING))) $(RT_OBJ) $(WRKF)/model.o
 
 $(LIBF): $(FREE_OBJS) Makefile | $(TOP)/lib
