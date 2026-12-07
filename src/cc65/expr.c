@@ -1969,6 +1969,14 @@ static void StructRef (ExprDesc* Expr)
             ** load shifts it again (UPSTREAM-BUGS.md).
             */
             const Type* PType = IntPromotion (FinalType);
+            if (ED_IsUneval (Expr)) {
+                /* oocc (H5): unevaluated, sizeof's operand perhaps, the
+                ** bit-field keeps its type, so that sizeof refuses it as
+                ** it does a named struct's; no code is kept
+                */
+                Expr->Type = FinalType;
+                return;
+            }
             g_extractbitfield (Flags, CG_TypeOf (PType) | CF_UNSIGNED, IsSignSigned (FinalType),
                                BitOffs + FinalType->A.B.Offs, FinalType->A.B.Width);
             Expr->Type = PType;
@@ -2018,7 +2026,14 @@ static void StructRef (ExprDesc* Expr)
         ** contain functions).
         */
         if (IsTypeArray (Expr->Type)) {
+            /* oocc (H6): natively, an array member of a struct that is no
+            ** lvalue keeps that mark, so that & refuses it
+            */
+            int NotLVal = !ED_IsModifiable (Expr);
             ED_AddrExpr (Expr);
+            if (Native816 && NotLVal) {
+                Expr->Flags |= E_NOT_LVAL;
+            }
         }
 
     }
@@ -2511,7 +2526,13 @@ void hie10 (ExprDesc* Expr)
             /* The & operator may be applied to any lvalue, and it may be
             ** applied to functions and arrays, even if they're not lvalues.
             */
-            if (!IsTypeFunc (Expr->Type) && !IsTypeArray (Expr->Type)) {
+            if (Native816 && IsTypeArray (Expr->Type) && (Expr->Flags & E_NOT_LVAL) != 0) {
+                /* oocc (H6): natively, nor an array member of a struct that
+                ** is no lvalue, or a comma's result (upstream takes it,
+                ** UPSTREAM-BUGS.md)
+                */
+                Error ("Illegal address");
+            } else if (!IsTypeFunc (Expr->Type) && !IsTypeArray (Expr->Type)) {
                 if (!ED_IsModifiable (Expr)) {
                     /* oocc (N4): natively, nor a struct rvalue's member */
                     Error ("Illegal address");
@@ -5193,9 +5214,10 @@ void hie0 (ExprDesc *Expr)
 
         /* oocc (N4): natively, a struct result is no lvalue, though loaded as
         ** one (its loads as they were): (x, s).m = 1 is refused (upstream
-        ** stores to s, UPSTREAM-BUGS.md)
+        ** stores to s, UPSTREAM-BUGS.md). H6: nor is any other (C11 6.5.17):
+        ** (c, x) = 5, (c, x)++ and &(c, x) are refused too.
         */
-        if (Native816 && IsClassStruct (Expr->Type)) {
+        if (Native816) {
             Expr->Flags |= E_NOT_LVAL;
         }
 
