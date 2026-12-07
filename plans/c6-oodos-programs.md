@@ -318,3 +318,35 @@ The owner: **"as recommended"**, on the four decisions. As they now stand:
     (listed); ref 54, 0, 7.
   - Remote (x86-64, intel-nuc, 4 CPUs) passed in 1,099 s. The sample took 264 s: val 71 passed, 0 failed, 37
     listed, 210 not in the sample; ref 54, 0, 7.
+
+## The owner's answers on the C6(b) review (2026-12-06)
+
+The owner: **"as recommended"**. Each finding's disposition:
+
+- **F1, fixed:** `test/oodos/run.sh` checks its volume with `fsck.oofs -n` after FIRST's runs. The harness's `-v`
+  unmounts the volume and reads it back. A missing image, or any exit but 0, fails the run.
+  - Seen to fail, then put back: with the read-back volume's header damaged at byte 1040, the result was "FAIL: the
+    volume isn't clean: error: the primary header's CRC is wrong", and "OODOS programs: FAILED".
+- **F2, fixed:** `suites.sh` removes an OUTDIR's old `com1-*.txt` and `stack-*.txt` with its `val` and `ref`.
+  - Seen to work: a planted `com1-99.txt` (add1, exit 1) and `stack-99.txt` (its bottom reached) were gone, and the
+    run passed.
+- **F3, fixed:** the transcript parser (`split_runs`) closes an open program at each file's start and at another
+  `run:` line, so that program has no exit line. Each program and guard must have exactly one exit line, not just
+  the right total.
+  - Seen to work on the reviewer's input (`suites.sh --split`). com1-0 is "run: V/a.816, partial"; com1-1 is
+    "run: V/b.816, ok, exit, run: V/c.816, exit". The old parser gave "V/a.816 code 0 how 0" and "V/c.816". The new
+    one gives "V/b.816 code 0 how 0" and "V/c.816 code 0 how 0", with b's output "ok", a's "partial", and no exit
+    line for a.
+- **F4, fixed:** the comment says the full run is ci/check.sh on arm64, or ci/oodos-suites.sh.
+- **F5, fixed:** the full run reports the 7 model and heap programs apart. The result: "281 passed, 0 failed, 30 not
+  run (listed), 7 run as expected failures". In the sample they stay under not run.
+- **F6, fixed:** a size entry's `sed '$d'` runs only when its build failed, so it deletes only its own line.
+- **F7, part fixed, part documented:**
+  - `suites.sh` and `run.sh` remove their work folder, and run816.sh's (now a `mktemp -d` of theirs), on exit by a
+    trap.
+  - The stack-bottom check loops over a quoted glob with `grep -c` per file, so an OUTDIR with spaces is safe there.
+- **The rebooted batch, documented** (`suites.sh` at its fsck step, and here): a batch booted again after a hang is
+  fsck'd only as its last boot left it. In a passing run only the guards' batch restarts, and no guard writes a
+  file. A future expected-hang entry (an exit 254 listed) would leave a volume unchecked, so reconsider this then.
+- **The sample, documented** (here and in doc/oodos.md): the x86-64 sample omits the stale checks that run programs.
+  arm64's gate and `ci/oodos-suites.sh` run them.
