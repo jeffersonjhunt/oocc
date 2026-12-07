@@ -3220,6 +3220,10 @@ static void WrapAddrOffs (ExprDesc* Expr)
 ** or past its end (from $8000 where its size isn't known) is marked
 ** E_OBJ_BANK: its bank is the object's, as a variable index's is (review
 ** F1), and it is taken in 16 bits (.loword) where it is an immediate.
+** In the large model, an address an integer's fold made (E_INT_OFFS, the
+** second review's N1) is left as upstream has it: the 24-bit sum. In the
+** small model it is wrapped as any other is: the pointer is 16 bits, so that
+** is the integer's conversion to it.
 */
 {
     unsigned long V;
@@ -3231,6 +3235,15 @@ static void WrapAddrOffs (ExprDesc* Expr)
         case E_LOC_GLOBAL:
         case E_LOC_STATIC:
         case E_LOC_LITERAL:
+            if (DataModelLarge && (Expr->Flags & E_INT_OFFS) != 0) {
+                /* An address an integer's fold made (the second review, N1):
+                ** a pointer step on it is the 24-bit sum, ^(sym+offs), as
+                ** upstream folds it, and as the step reaches at run time
+                ** while the result stays in the address's bank
+                */
+                Expr->Flags &= ~E_OBJ_BANK;
+                return;
+            }
             if (Expr->IVal >= -0x8000L && Expr->IVal <= 0xFFFFL) {
                 if (Expr->IVal >= 0x8000L && Expr->Sym != 0 && SizeOf (Expr->Sym->Type) != 0 &&
                     (unsigned long) Expr->IVal > SizeOf (Expr->Sym->Type)) {
@@ -3263,6 +3276,28 @@ static void WrapAddrOffs (ExprDesc* Expr)
     }
     V = (unsigned long) Expr->IVal & 0xFFFFUL;
     Expr->IVal = (V >= 0x8000UL)? (long) V - 0x10000L : (long) V;
+}
+
+
+
+static void IntOffs (ExprDesc* Expr)
+/* oocc (the upstream fixes): an integer's constant fold. Clears E_OBJ_BANK
+** (review F1), and marks an object's address E_INT_OFFS (the second review,
+** N1), for WrapAddrOffs
+*/
+{
+    Expr->Flags &= ~E_OBJ_BANK;
+    if (Native816 && ED_IsAddrExpr (Expr)) {
+        switch (ED_GetLoc (Expr)) {
+            case E_LOC_GLOBAL:
+            case E_LOC_STATIC:
+            case E_LOC_LITERAL:
+                Expr->Flags |= E_INT_OFFS;
+                break;
+            default:
+                break;
+        }
+    }
 }
 
 
@@ -3380,7 +3415,7 @@ static void parseadd (ExprDesc* Expr, int DoArrayRef)
                     if (flags == CF_PTR) {
                         WrapAddrOffs (Expr);
                     } else {
-                        Expr->Flags &= ~E_OBJ_BANK;
+                        IntOffs (Expr);
                     }
                     AddDone = 1;
                 } else if (ED_IsAbs (Expr) &&
@@ -3396,7 +3431,7 @@ static void parseadd (ExprDesc* Expr, int DoArrayRef)
                     if (flags == CF_PTR) {
                         WrapAddrOffs (Expr);
                     } else {
-                        Expr->Flags &= ~E_OBJ_BANK;
+                        IntOffs (Expr);
                     }
                     AddDone = 1;
                 }
@@ -3989,7 +4024,7 @@ static void parsesub (ExprDesc* Expr)
                 if (IsClassPtr (lhst)) {
                     WrapAddrOffs (Expr);
                 } else {
-                    Expr->Flags &= ~E_OBJ_BANK;
+                    IntOffs (Expr);
                 }
                 /* No runtime code */
                 SubDone = 1;

@@ -201,6 +201,15 @@ enum {
     */
     E_OBJ_BANK              = 0x2000000,
 
+    /* oocc, the upstream fixes (the second review, N1): natively, the address
+    ** of a static object, a global or a literal whose offset an integer's
+    ** fold changed, as in (char *) ((long) buf + 0x10000L): in the large
+    ** model, a later constant pointer step on it is folded as upstream folds
+    ** it, the 24-bit sum (expr.c's WrapAddrOffs). Kept by none of the masks
+    ** below.
+    */
+    E_INT_OFFS              = 0x4000000,
+
     /* Flags to combine from subexpressions */
     E_MASK_VIRAL            = E_SIDE_EFFECTS,
 
