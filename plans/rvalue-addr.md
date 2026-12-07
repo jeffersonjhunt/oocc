@@ -108,8 +108,9 @@ Say "as recommended", or answer by number. The answers are recorded below, verba
 - **H1, done (3a42aac43).** Natively, `hieQuest` parses its operand (everything below `?:`: `*`, `->`, `[]`, `++`,
   `--`, a cast, a parenthesised `?:`) as a value, and gives back what was asked of it after. So a `?:` leaves its arms
   unloaded only where its value is thrown away: the whole of an expression statement or a `for` clause, as answer 1
-  says, and also an arm of such a `?:` and a top-level comma's operand, which are thrown away too (so `c ? f() : g(),
-  x;` is as it was; `(c ? a : b), x;`, in parentheses, now loads). Checked by `test/oocc/c/questaddr.c`: every store
+  says, and also an arm of such a `?:` and a top-level comma's operand, which are thrown away too. The cost is in
+  forms like `(void)(c ? a++ : b++);`, whose arms are now loaded (a cast is an operator); none is in the corpus
+  below. Checked by `test/oocc/c/questaddr.c`: every store
   in a statement or a `for` clause went elsewhere against main 884e97770 (both models, plain and -O), and the `for`
   loops that count on them hung until bounded.
 - **The search for "unused".** `E_NEED_NONE` decides a load in two places only: `ED_YetToLoad`, which `hieQuest`'s
