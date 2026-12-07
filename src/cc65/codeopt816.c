@@ -1167,6 +1167,116 @@ static unsigned OptKeepTest (CodeSeg* S)
 
 
 
+static int PushBytes (const CodeEntry* E)
+/* The bytes a push (above 0) or a pull (below 0) moves S by, else 0 */
+{
+    if (Is (E, "pha") || Is (E, "phx") || Is (E, "phy") || Is (E, "pea") || Is (E, "phd")) {
+        return 2;
+    }
+    if (Is (E, "php") || Is (E, "phb") || Is (E, "phk")) {
+        return 1;
+    }
+    if (Is (E, "pla") || Is (E, "plx") || Is (E, "ply") || Is (E, "pld")) {
+        return -2;
+    }
+    if (Is (E, "plp") || Is (E, "plb")) {
+        return -1;
+    }
+    return 0;
+}
+
+
+
+static unsigned OptUnreadPush (CodeSeg* S)
+/* A word pushed and pulled again unread (a long pushed for an operation that
+** reads only its low word, the high word pulled into X and dropped):
+**
+**              phx                     (the push goes)
+**              pha                     pha
+**              lda     18,s            lda     16,s
+**              eor     1,s             eor     1,s
+**              plx                     plx
+**              plx                     (the pull goes)
+**
+** Between the push (PHA, PHX or PHY) and the pull that takes its word back
+** (PLA, PLX or PLY): no label, branch, call or return, nothing Effect doesn't
+** know, nor TSC or TCS, and no n,s or (n,s),y operand touching the word; those
+** above it are made two less. The pull's register and N/Z must be dead after
+** it: they keep what they held before it.
+*/
+{
+    unsigned Changes = 0;
+    unsigned I = 0;
+
+    while (I < CS_GetEntryCount (S)) {
+        CodeEntry* P = CS_GetEntry (S, I);
+        unsigned   K;
+        int        Depth = 0;
+        int        Found = 0;
+
+        if (!Is (P, "pha") && !Is (P, "phx") && !Is (P, "phy")) {
+            ++I;
+            continue;
+        }
+        for (K = I + 1; K < CS_GetEntryCount (S); ++K) {
+            CodeEntry* E = CS_GetEntry (S, K);
+            RegEffect  R = Effect (E);
+            int        B = PushBytes (E);
+            long       N;
+            if (CE_HasLabel (E) || (E->Info & (OF_CBRA | OF_UBRA)) != 0 || R.Stop ||
+                Is (E, "jsl") || Is (E, "rtl") || Is (E, "tsc") || Is (E, "tcs")) {
+                break;
+            }
+            if (B < 0 && Depth == 0) {
+                Found = B == -2 && !Is (E, "pld");
+                break;
+            }
+            if (E->AM == AM65_SR || E->AM == AM65_SR_INDY) {
+                if (!RTNumber (E->Arg, &N) || (N <= Depth + 2 && N + 1 >= Depth + 1)) {
+                    break;
+                }
+            }
+            Depth += B;
+            if (Depth < 0) {
+                break;
+            }
+        }
+        if (!Found) {
+            ++I;
+            continue;
+        }
+        {
+            CodeEntry* Q = CS_GetEntry (S, K);
+            unsigned Reg = Is (Q, "pla")? R_A : (Is (Q, "plx")? R_X : R_Y);
+            unsigned J;
+            if (!RegsDead (S, K + 1, Reg | R_NZ)) {
+                ++I;
+                continue;
+            }
+            Depth = 0;
+            for (J = I + 1; J < K; ++J) {
+                CodeEntry* E = CS_GetEntry (S, J);
+                long N;
+                if ((E->AM == AM65_SR || E->AM == AM65_SR_INDY) && RTNumber (E->Arg, &N) && N > Depth + 2) {
+                    char Buf[32];
+                    snprintf (Buf, sizeof (Buf), "%d", (int) N - 2);
+                    CE_SetArg (E, Buf);
+                }
+                Depth += PushBytes (E);
+            }
+            CS_DelEntry (S, K);
+            if (CE_HasLabel (P)) {
+                CS_MoveLabels (S, P, CS_GetEntry (S, I + 1));
+            }
+            CS_DelEntry (S, I);
+            ++Changes;
+        }
+    }
+    return Changes;
+}
+
+
+
 /*****************************************************************************/
 /*                What the registers hold (the r0 pointer stage)             */
 /*****************************************************************************/
@@ -1813,6 +1923,7 @@ void RunOpt816 (CodeSeg* S)
         if (StepOn816 ("RegTrack"))       Changes += OptRegTrack (S);
         if (StepOn816 ("ShiftEight"))     Changes += OptShiftEight (S);
         if (StepOn816 ("KeepTest"))       Changes += OptKeepTest (S);
+        if (StepOn816 ("UnreadPush"))     Changes += OptUnreadPush (S);
         if (StepOn816 ("UnusedWrites"))   Changes += OptUnusedWrites (S);
         if (++Pass > 50) {
             Internal ("The native optimizer doesn't settle");
