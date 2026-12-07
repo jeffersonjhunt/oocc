@@ -124,9 +124,18 @@ ld65 -C oofs.cfg -o OOFS.BIN head.o fs.o cpm.o ... lib/native816-free-large.lib
 
 oocc ships no config for it. The config places `LIBCODE` (the library's code) beside the image's code, and
 `RODATA`, `DATA` and `BSS` together in one bank, the data bank, up to 65,535 bytes (spec 9.3). The entry does what
-a crt0 would: puts `RODATA` and `DATA` in place if a loader hasn't, zeroes `BSS`, sets D to a direct page of at
-least 64 bytes and DBR to the data bank, then calls the C. `test/oocc/free/entry.s` and `free.cfg` are a worked
-example.
+a crt0 would, then calls the C by `JSL`:
+
+- it puts `RODATA` and `DATA` in place if a loader hasn't, and zeroes `BSS`;
+- it sets D to a direct page of at least 64 bytes and DBR to the data bank;
+- the CPU is as spec section 1 has it at every call: native mode, A, X and Y 16 bits (M and X clear), decimal
+  clear;
+- the stack is in bank 0, and its memory may be executed: `memcpy`, `memmove` and `memset` build their block move's
+  stub on the stack and run it there;
+- the large model's mark, `__oocc_model_large`, comes from the library, so the entry needn't export it. A `head.s`
+  that exports it too is harmless but redundant: the linker then never takes the library's module for it.
+
+`test/oocc/free/entry.s` and `free.cfg` are a worked example.
 
 **The guarantee** (spec 9.7): every routine reaches its data only through its arguments, the stack and the direct
 page as D points to it; assumes neither DBR = 0 nor any particular D; reads no crt0 variable; and `memcpy`,
