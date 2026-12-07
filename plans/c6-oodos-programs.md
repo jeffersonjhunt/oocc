@@ -313,3 +313,8 @@ The owner: **"as recommended"**, on the four decisions. As they now stand:
 - **The whole on x86-64** (`ci/oodos-suites.sh jhunt@intel-nuc.tworivers`, 6a26d8beb, 4 CPUs): the same counts,
   every volume clean. The suites took 575 s (590 s with the export and build), and the runs 7,265 million cycles. The
   deepest stack was 444 bytes (`R/goto`), the median 123.
+- **The gates (0e8e3ef78):**
+  - Local (aarch64, 16 CPUs) passed in 265 s. The whole suites took 68 s: val 281 passed, 0 failed, 37 not run
+    (listed); ref 54, 0, 7.
+  - Remote (x86-64, intel-nuc, 4 CPUs) passed in 1,099 s. The sample took 264 s: val 71 passed, 0 failed, 37
+    listed, 210 not in the sample; ref 54, 0, 7.
