@@ -3,7 +3,7 @@
  * @brief oocc C6(a) and C6(b): programs built by cl65 -t oodos run under OODOS 2.x on the emulated OO-2
  *        (plans/c6-oodos-programs.md, part 6 and C6(b)), against ooe-6502's test API, as test/oo2's runners are.
  *
- *   oodosrun [-x CYCLES] [-d DIR] KIT CARD VOLUME STACK [KEYS...]
+ *   oodosrun [-x CYCLES] [-d DIR] [-v FILE] KIT CARD VOLUME STACK [KEYS...]
  *
  * CARD is OODOS's published card (ci/fetch-card.sh); VOLUME an OOFS image (test/oodos/run.sh and suites.sh make it
  * with mkfs.oofs and oofs, from the oofs pin), which is added to the card's FAT side as TESTS.IMG, in memory: the
@@ -33,11 +33,16 @@
  * calls on it included. stderr gets a line a run: "stack: N bytes of STACK: LINE", and "reached its bottom" if the
  * pattern was gone to the last byte (the stack may have overflowed).
  *
+ * With -v FILE, once the runner has ended, the harness types "CD SYSTEM:/" and "MOUNT T: /D" (the volume
+ * unmounted, what was waiting written), and TESTS.IMG is read back from the card in the slot and written to FILE:
+ * the volume as the last boot left it, for fsck.oofs.
+ *
  * Exit 0 if the runner ran every line, none hung and none reached its stack's bottom, and the shell's prompt came
  * back; 1 if not (stdout has what the runs said, a hang's exit line with them); 2 for a bad argument.
  */
 
 #include "ooe/test_api.h"
+#include "sd_media.h"
 
 #include <cstdint>
 #include <cstdio>
@@ -122,6 +127,38 @@ namespace
         return "";
     }
 
+    /// The file NAME.EXT (`name83`) in the root of the FAT16 volume `card`, by its chain in the first FAT, into `file`.
+    /// @return why not, or ""
+    std::string fat16_get(const std::vector<uint8_t> &card, const char name83[11], std::vector<uint8_t> &file)
+    {
+        const unsigned bps = get16(card, 11), spc = card[13], rsvd = get16(card, 14), nfat = card[16];
+        const unsigned roots = get16(card, 17), fatsz = get16(card, 22);
+        const unsigned long fat = static_cast<unsigned long>(rsvd) * bps;
+        const unsigned long root = fat + static_cast<unsigned long>(nfat) * fatsz * bps;
+        const unsigned long data = root + ((roots * 32UL + bps - 1) / bps) * bps;
+        const unsigned long csize = static_cast<unsigned long>(spc) * bps;
+        for (unsigned i = 0; i < roots; ++i)
+        {
+            const size_t e = root + i * 32UL;
+            if (card[e] == 0)
+                break;
+            if (std::memcmp(&card[e], name83, 11) != 0)
+                continue;
+            const unsigned long size = get16(card, e + 28) | static_cast<unsigned long>(get16(card, e + 30)) << 16;
+            file.clear();
+            for (unsigned c = get16(card, e + 26); file.size() < size; c = get16(card, fat + 2UL * c))
+            {
+                if (c < 2 || c >= 0xFFF0 || data + (c - 2UL + 1) * csize > card.size())
+                    return "its cluster chain is broken";
+                const size_t from = data + (c - 2UL) * csize;
+                file.insert(file.end(), card.begin() + from,
+                            card.begin() + from + std::min<unsigned long>(csize, size - file.size()));
+            }
+            return "";
+        }
+        return "it isn't on the card";
+    }
+
     std::string unescape(const char *k)
     {
         std::string s;
@@ -182,18 +219,20 @@ namespace
 int main(int argc, char **argv)
 {
     uint64_t limit = 0;
-    std::string dir;
+    std::string dir, volout;
     int a = 1;
     for (; a + 1 < argc && argv[a][0] == '-'; a += 2)
         if (std::strcmp(argv[a], "-x") == 0)
             limit = std::strtoull(argv[a + 1], nullptr, 0);
         else if (std::strcmp(argv[a], "-d") == 0)
             dir = argv[a + 1];
+        else if (std::strcmp(argv[a], "-v") == 0)
+            volout = argv[a + 1];
         else
             break;
     if (argc - a < 4 || argv[a][0] == '-')
     {
-        std::fprintf(stderr, "usage: oodosrun [-x CYCLES] [-d DIR] KIT CARD VOLUME STACK [KEYS...]\n");
+        std::fprintf(stderr, "usage: oodosrun [-x CYCLES] [-d DIR] [-v FILE] KIT CARD VOLUME STACK [KEYS...]\n");
         return 2;
     }
     const char *kit = argv[a];
@@ -215,6 +254,7 @@ int main(int argc, char **argv)
     }
 
     std::unique_ptr<Rig> rig;
+    std::shared_ptr<ooe::emu::MemoryMedia> media; // the card in the slot, held to read TESTS.IMG back (-v)
     Com1 com{nullptr, "", 0};
     std::string transcript; // COM1 from each boot's RUNNER line on, CR LF as LF, and the harness's hang lines
     size_t from = 0;        // where this boot's runner began
@@ -227,7 +267,8 @@ int main(int argc, char **argv)
     auto boot = [&](int skip) -> std::string {
         rig = std::make_unique<Rig>();
         com = Com1{rig.get(), "", 0};
-        if (!rig->load_kit(kit) || !rig->insert_sd(card))
+        media = std::make_shared<ooe::emu::MemoryMedia>(card, "card");
+        if (!rig->load_kit(kit) || !rig->insert_sd(media))
             return rig->error();
         if (!com.until("SYSTEM:/> ", 60))
             return "no shell prompt";
@@ -389,5 +430,27 @@ int main(int argc, char **argv)
     // COM1 from the runner on, without the prompt after it, CR LF as LF
     transcript += lf(com.out.substr(from, com.out.rfind("T:/> ") - from));
     std::fwrite(transcript.data(), 1, transcript.size(), stdout);
+    // The volume, unmounted (MOUNT's /D: what was waiting written, the volume marked clean), read back from the card
+    if (!volout.empty())
+    {
+        rig->type("CD SYSTEM:/\r");
+        if (!com.until("SYSTEM:/> ", 10))
+            return fail("no SYSTEM:/ prompt after the runner");
+        rig->type("MOUNT T: /D\r");
+        if (!com.until("MOUNT T: /D\r\n", 10) || !com.until("SYSTEM:/> ", 20))
+            return fail("T: not unmounted");
+        const size_t said = com.out.rfind("MOUNT T: /D\r\n") + 13;
+        if (com.out.compare(said, 10, "SYSTEM:/> ") != 0)
+            return fail("MOUNT T: /D said something: " + com.line_at(said));
+        std::vector<uint8_t> after;
+        const std::string why2 = fat16_get(media->bytes(), "TESTS   IMG", after);
+        std::ofstream f(volout, std::ios::binary);
+        if (!why2.empty() || !f.write(reinterpret_cast<const char *>(after.data()), after.size()))
+        {
+            std::fprintf(stderr, "oodosrun: TESTS.IMG not read back: %s\n",
+                         why2.empty() ? volout.c_str() : why2.c_str());
+            return 1;
+        }
+    }
     return status;
 }
