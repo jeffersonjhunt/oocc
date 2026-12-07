@@ -194,3 +194,78 @@ The same skips as the large model's native suites, each with its recorded reason
 OODOS is a finding, brought to the owner before any change. Figures, records not gates: each program's deepest
 stack use (the largest named), the suites' run time, and code sizes; vbcc's beside them only where oodos's pinned
 vbcc set-up makes it cheap. In the gate on both hosts. Done: both gates, a fresh adversarial review.
+
+## C6(b) progress
+
+- **`test/oodos/suites.sh`** (not yet in `ci/check.sh`: the findings below come first).
+  - Every program the large model's native suites run optimised is built by `cl65 -t oodos -O`, and run: 289 of
+    test/val (285 to pass, and the 4 of `LARGE_MODEL` for their stale check) and 54 of test/ref. `compare-rev32` is
+    built for its stale check. gcc builds test/ref's references with test/ref/Makefile's flags.
+  - They run in batches, a volume and a boot each, all at once (the CPU count, and one more for the guards). Each
+    batch has `RUNNER.816` by `PROC_RUN`, from the volume's root, which holds test/ref's `*.in`.
+  - Compared as the native suites compare them: exit 0 (code 0, how 0), and test/ref's output against gcc's by
+    isequal.
+- **The skips are the native suites' own:** `val.sh --skips` and `ref.sh --skips` print them with their reasons
+  (the lists moved into a function each; the suites' counts unchanged). The stale checks are made under OODOS too:
+  `compare-rev32` still overflows its code bank under `oodos.cfg` (the library's code is a segment of its own
+  there, but the program's own is still over 64 KB), and each of `LARGE_MODEL` must fail as val.sh records.
+- **The harness** (`harness.cpp`, `runner.c`):
+  - `-x CYCLES` is a run's limit. Past it, the transcript gets the run's exit line "a hang", and the harness boots a
+    new machine and starts `RUNNER -s N` after that run; it fails, rather than loop, if the runner runs it again.
+  - `-d DIR` takes each program's stack from its `.816` header.
+  - A program that never starts is seen by its exit line.
+  - The suites give a run 1,000,000,000 cycles, not run816's 400,000,000. COM1 costs about 7,400 cycles a byte,
+    which run816 doesn't charge: lib_common_strndup's 77 KB of output takes 592,000,000.
+  - A wall-clock `timeout` of an hour backs it all.
+- **Guards, each seen to fail against its mistake, then put back:**
+  - a listed program that passes (`add1` in `LARGE_MODEL`): "listed as failing ... but under OODOS: code 0 how 0";
+  - a listed program that fits (`add2` in `LARGE_BIG`): "fits under OODOS: take it off";
+  - a listed program not in test/val: "isn't in test/val";
+  - the runner ignoring `-s`: the harness stopped ("ran G/hang.816 again after it hung"), and the guards after the
+    hang had no exit lines, in the usual minute;
+  - the verdict checking only "how 0": "the guard three passed";
+  - the verdict comparing a run's output with itself: "an output with a line changed passed" (cf's run judged again
+    with its last line altered);
+  - the splitter not knowing the hang line: "the guard hang wasn't reported";
+  - the runner losing how a program ended (how 0 for a fault): "the guard fault wasn't reported as code 8 how 2";
+  - a program linked with a stack it overruns (`lib_common_strndup` with `--stack-size 256`, through `STACKS`):
+    "253 bytes of 256 ... (reached its bottom)".
+- **Results (70a6d645c, aarch64 and x86-64 alike):**
+  - test/val: 281 passed, 4 failed, 33 not run (listed), and one stale check failed (pptest3);
+  - test/ref: 54 passed, 0 failed, 7 not run.
+- **Findings for the owner** (no change made):
+  1. **Four test/val programs fail only under OODOS:** `lib_common_pmemalign`, `lib_common_realloc`,
+     `lib_common_strdup` and `lib_common_strndup`. Each expects a large allocation to fail once the heap holds
+     another: a second 32 KB block, `realloc` to 58,000 bytes, a 40,000-byte `strdup` or `strndup`. The native large
+     model's heap is one bank, so it fails there. OODOS's heap takes memory from OODOS as it's needed, and gives a
+     block over 4 KB memory of its own (doc/oodos.md), so here they succeed. A repro: `malloc(32768U)` twice, then
+     `malloc(40001UL)`. Natively: got, NULL, NULL (exit 0). Under OODOS: got, got, got (exit 1). The library works as
+     designed; the tests assume a bounded heap.
+     - **Proposed:** an OODOS-only list in `suites.sh`, with a stale check like `LARGE_MODEL`'s. Each is built and
+       run, and must fail as recorded (exit 1, with its message). The reason: "it expects an allocation to fail
+       that OODOS's heap can meet (doc/oodos.md)".
+  2. **pptest3 passes under OODOS** (exit 0), where the native large model records exit 254. It passes a pointer
+     for `%d`, which is undefined, and `%s` then reads a pointer out of line into some bank. Under run816 that bank
+     is unmapped and strlen runs to the cycle limit. On the OO-2 it is RAM, and a zero ends the string at once
+     ("x1= 23892, x2= "). The stale check fails on it.
+     - **Proposed:** pptest3 not run under OODOS, without a stale check, since its result depends on what that bank
+       holds. The reason: the native list's, "%s reads a pointer out of line".
+- **Figures (aarch64; records, not checks):**
+  - **Stack:** the deepest run used 281 bytes of 4,096 (`lib_common_strndup`); the median 110 to 111 bytes over
+    343 runs. The figure moves a byte or two between runs, since interrupts land at different points. No program
+    needs more than the 4 KB default; none is linked with `--stack-size`.
+  - **Time:** 5,876 million cycles in the runs (the longest `lib_common_strndup`, 592 million). On aarch64 (16
+    CPUs), 17 boots at once take 51 s, and the script about 62 s with its builds. **On x86-64 (intel-nuc, 4 CPUs),
+    5 boots take 591 s, and the script 612 s:** the same results, but over the 5 minutes the gate allows.
+  - **Proposed split:** the gate runs a sample, all of test/ref (the file and console programs) and every fourth
+    test/val program, with the guards and the stale checks (about a third of the cycles: about 3.5 minutes on x86,
+    under 30 s here). A script of its own, `ci/oodos-suites.sh`, runs the whole, by hand or nightly.
+  - The cycle and stack figures move with the batching (aarch64's 17 batches against x86's 5). The x86 run's
+    deepest was 334 bytes (`wf1`), its median 123, and its runs took 7,273 million cycles. A program's
+    neighbours in its batch, and where the interrupts land, change what it measures.
+  - **Code:** 343 programs. Each program's own code: the median 680 bytes, the largest 63,097 (`compare-rev31`).
+    The library's (LIBCODE): the median 23,202, the largest 27,899. The data in memory: the median 7,080 bytes.
+  - **vbcc:** none. oodos's vbcc set-up (`tools/toolchain/build.sh prog816`, the oodos-s1-vbcc image) links an
+    OODOS program with `oodos2/lib` alone: `os.h` and five functions of vbcc's library. It has no hosted C library,
+    so test/val and test/ref can't be built as vbcc `.816` programs. Compile-only code sizes would need that image
+    in the gate, and wouldn't be like for like.
