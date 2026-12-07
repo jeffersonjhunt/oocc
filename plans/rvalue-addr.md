@@ -102,3 +102,65 @@ Say "as recommended", or answer by number. The answers are recorded below, verba
 "as recommended"
 
 1. A `?:` loads its arms unless it is the whole of an expression statement or of a `for` clause.
+
+## Progress
+
+- **H1, done (3a42aac43).** Natively, `hieQuest` parses its operand (everything below `?:`: `*`, `->`, `[]`, `++`,
+  `--`, a cast, a parenthesised `?:`) as a value, and gives back what was asked of it after. So a `?:` leaves its arms
+  unloaded only where its value is thrown away: the whole of an expression statement or a `for` clause, as answer 1
+  says, and also an arm of such a `?:` and a top-level comma's operand, which are thrown away too (so `c ? f() : g(),
+  x;` is as it was; `(c ? a : b), x;`, in parentheses, now loads). Checked by `test/oocc/c/questaddr.c`: every store
+  in a statement or a `for` clause went elsewhere against main 884e97770 (both models, plain and -O), and the `for`
+  loops that count on them hung until bounded.
+- **The search for "unused".** `E_NEED_NONE` decides a load in two places only: `ED_YetToLoad`, which `hieQuest`'s
+  arms and `Expression0`'s whole expression use, and `DoDeferred`, which keeps the primary around a deferred `++` only
+  if the value is needed. `&&` and `||` pass only the evaluation flags to their operands and load and test each one
+  themselves; the comma passes "unused" to both operands, but neither is ever used, and its right operand reaches a
+  `?:` only through `hie1`, where the fix applies. So `hieQuest` was the only place a used value was dropped, and the
+  fix there covers `&&`, `||` and the comma too (`*(one && !zero ? &a : &b) = 2;`, `*(++c, one ? &a : &b) = 5;` and
+  `++c, *(zero ? &a : &b) = 5;` are in questaddr.c). `DoDeferred` now keeps the primary for an arm a `?:` under an
+  operator loads (`*(one ? pa++ : pb) = 3`, in questaddr.c).
+- **H2, done (afc637d92, a1bea6e90).** A temporary that must live through a call made while arguments are being
+  stored (`rd((one ? A : B).arr, 1)`), in one arm of a `?:` or after `&&`, can't be pushed where it's made: the
+  argument frame is below it, and the paths join with different stack depths. So the temporaries are a frame of
+  their own, made at the function's entry below the first argument's slot with its size a placeholder (the argument
+  frames' mechanism, `__vaN`, in every operand that reaches past it), and the size put in at the exit
+  (`n816_leave`), when every one is known: each has its own slot, and lives until the function returns. With none,
+  the frame's four instructions are taken out and the placeholders with them, and the function is as it was: the
+  whole test corpus and the native libraries (358 compiles) are byte-identical but for the new tests. An `asm`
+  statement's `%o` of an argument gets the placeholder too (asmstmt.c). The struct is stored into its slot from A
+  (and X), and the primary is then its address (`tsc`, `clc`, `adc #n`; in the large model X = 0, bank 0, spec 9.3).
+  Found on the way, and fixed by the same step: a member that is itself a 3-byte struct, of a 4-byte one, carried by
+  its address, was read from the value too, and copying it stopped the compiler; it now goes through the temporary.
+  Checked by `test/oocc/c/rvarray.c`; against main it stops the compiler at that copy, and without it 50 of its 52
+  checks fail in each build.
+- **H3, done (c5777181f).** Natively, a bit-field's check is `bit offset + width <= size * 8`; it is extracted from
+  the primary, so it reads only the struct's bytes. The 6502 still stops (the same check, its message's line number
+  moved). Checked by `test/oocc/c/bitlong.c`; each read of a field in byte 1 of a 4-byte struct, alone, stopped the
+  compiler on main.
+- **H4, done (614b7847b).** After "Assignment to rvalue" on a struct, natively, the right side is parsed and no copy
+  made. H1's fix already loads a parenthesised struct `?:` under `=`, which took away the crash in
+  `(c ? s1 : s2) = t;`; `c ? s1 : s2 = t;` still had it.
+- **H5, done (c8cd05628).** Unevaluated, a bit-field of a carried struct keeps its bit-field type and no code, so
+  `sizeof` refuses it again; anything else applied to it inside `sizeof` gives the type the named struct's member
+  gives (`sizeof((one ? B : C).a + 1)` is `sizeof(B.a + 1)`, checked by hand for `+`, `-`, `!`, a cast, `?:`, `<<`
+  and unary `+`, both models).
+- **H6, done (c8cd05628).** The array member of a struct that is no lvalue keeps its struct's mark (`E_NOT_LVAL`),
+  and `&` refuses it ("Illegal address"); a comma's result of any type is no lvalue. H4-H6 are checked by
+  `test/oocc/err/rvaddr.c` (30 lines, one error each; gcc refuses the same lines) and `rvaddrok.c`, in run.sh. Each
+  line alone, against main: H4's 3- and 6-byte struct lines stopped the compiler after their error; H5's and H6's
+  gave none.
+- **Output against main 884e97770** over test/val, ref, misc, oocc/c and oocc/large (468 files; the 6502 plain, -O
+  and -Oirs, native small and large, plain and -O; 3,276 compiles each): the 6502's is identical but for
+  bitlong.c's failure message (the check's line number); natively only the new tests change (questaddr.c,
+  rvarray.c, bitlong.c). The native libraries' 358 compiles are identical.
+- **Fuzzing.** A generator of H1 and H2 shapes (scratchpad `ra/rvgen.py`: `?:` addresses under `*`, `->`, `[]`, `=`,
+  op=, `++`, `--`, nested, in `for` clauses and arms, through struct rvalues' pointer members; array members of 1-,
+  2- and 4-byte structs and unions from a `?:`, a call and an assignment, read by constant and variable index,
+  through pointers passed to functions, in arms, in loops) against gcc in all four builds: seeds 900001-901200, 1,200
+  agreed; main fails all of 900001-900200. The struct `?:` fuzzer (sgen.py): 905001-905400, 400 agreed. The
+  review's (gen.py): 906001-906400, 338 agreed, and 62 used a 3-byte struct as a return type, which cc65 refuses.
+- **diff.sh:** small, seeds 820001-822000, 2,000 agreed, and 1,000 promote programs (978 promoted); large,
+  822001-824000, 2,000 agreed, and 1,000 promote (982 promoted).
+- **H5** was this project's own regression (N4's extraction, plans/struct-rvalue.md); it is recorded here only.
+  UPSTREAM-BUGS.md has a row each for H1, H2, H3, H4 and H6.
