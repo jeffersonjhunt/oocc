@@ -10,7 +10,9 @@
 #   - calls through a static table of pointers, from both sides (main and z_late_ext), to functions on both.
 # Checks: the file's code is in more than one segment (od65), main is in CODE and z_late_static past it (the .s),
 # and the program, linked by the model's config and run in run816, prints what the same source built by the host's
-# gcc prints. And a program that doesn't need the optional banks has an image that ends in the library's bank.
+# gcc prints. It must link by the OO-2's config of its model too (oo2.cfg, oo2-large.cfg; not run). And a program
+# that doesn't need the optional banks has an image that ends in the library's bank. And the compiler's count of each
+# function's code is at least its assembled size, over this program and test/oocc/c.
 #
 # Usage: test/oocc/split.sh RUN816 BINDIR      or: test/oocc/split.sh --gen
 # OOCC_OPT: options given to the native compile, "-O" for the optimizer's run; OOCC_MODEL: small or large
@@ -102,8 +104,8 @@ if [ "$1" = "--gen" ]; then
 fi
 
 case ${OOCC_MODEL:-small} in
-    small) MODEL= ; LIBNAME=native816 ;;
-    large) MODEL="--data-model large" ; LIBNAME=native816-large ;;
+    small) MODEL= ; LIBNAME=native816 ; OO2=oo2 ;;
+    large) MODEL="--data-model large" ; LIBNAME=native816-large ; OO2=oo2-large ;;
     *) echo "$0: OOCC_MODEL is small or large, not '$OOCC_MODEL'" >&2; exit 2 ;;
 esac
 [ $# -eq 2 ] || { echo "usage: $0 RUN816 BINDIR" >&2; exit 2; }
@@ -112,7 +114,7 @@ BIN=$2
 H=$(cd "$(dirname "$0")" && pwd)
 R=$(cd "$H/../.." && pwd)
 L=$R/lib
-[ -f "$L/$LIBNAME.lib" ] && [ -f "$L/$LIBNAME.cfg" ] ||
+[ -f "$L/$LIBNAME.lib" ] && [ -f "$L/$LIBNAME.cfg" ] && [ -f "$L/$OO2.lib" ] && [ -f "$L/$OO2.cfg" ] ||
     { echo "no lib/$LIBNAME.lib: build it with make -C libsrc native816" >&2; exit 2; }
 W=$(mktemp -d "${TMPDIR:-/tmp}/oocc-split.XXXXXX")
 trap 'rm -rf "$W"' EXIT
@@ -135,6 +137,9 @@ segs=${code% *}
 bytes=${code#* }
 [ "$bytes" -gt 65536 ] || bad "the program's code is $bytes bytes, not more than a bank"
 [ "$segs" -gt 1 ] || bad "the program's code is in $segs segment"
+# The OO-2's config links it too (OO2CFG, if set, in place of lib/'s: to show this check failing against another)
+"$BIN/ld65" -C "${OO2CFG:-$L/$OO2.cfg}" -o "$W/split-oo2.bin" "$W/split.o" "$L/$OO2.lib" >"$W/oo2.log" 2>&1 ||
+    bad "it doesn't link for the OO-2 ($OO2.cfg): $(grep -m1 -i 'overflow\|error' "$W/oo2.log")"
 # The segment each function is written in: main before the split, z_late_static after it
 seg_of() { awk -v p="_$1" '/^\.segment/ { s = $2 } $1 == ".proc" && $2 ~ "^" p ":?$" { gsub(/"/, "", s); print s; exit }' "$W/split.s"; }
 [ "$(seg_of main)" = CODE ] || bad "main is in $(seg_of main), not CODE"
@@ -153,6 +158,38 @@ if ! cmp -s "$W/host.txt" "$W/out.txt"; then
 fi
 [ -s "$W/host.txt" ] || bad "the host's build printed nothing"
 
+# The count is an upper bound (F3 of the review): for split.c and each of test/oocc/c, every function's count
+# (cc65 -v -v) must be at least its assembled size. Each function's code is given a segment of its own in the .s
+# (the .segment before its .proc and the first after it), so od65 gives the sizes.
+bound() { # FILE: "NAME COUNT SIZE" a line in $W/bound.pairs for each of its functions; 1 if it didn't build
+    b=$W/bound.$(basename "$1" .c)
+    # shellcheck disable=SC2086 # MODEL and OOCC_OPT are words
+    "$BIN/cc65" --native816 $MODEL $OOCC_OPT -v -v -I "$R/include/native816" -o "$b.s" "$1" 2>"$b.err" |
+        sed -n "s/^Code of '\(.*\)': at most \([0-9]*\) bytes$/\1 \2/p" | LC_ALL=C sort >"$b.count" || return 1
+    awk '{ l[NR] = $0 }
+        END {
+            for (i = 1; i <= NR; i++) {
+                if (l[i] ~ /^\.segment/ && l[i + 2] ~ /^\.proc\t_/) {
+                    n = l[i + 2]; sub(/^\.proc\t_/, "", n); sub(/:.*/, "", n); print ".segment\t\"F_" n "\""; open = 1
+                } else if (open && l[i] ~ /^\.segment/) {
+                    print ".segment\t\"F_" n "\""; open = 0
+                } else print l[i]
+            }
+        }' "$b.s" >"$b.f.s"
+    "$BIN/ca65" -o "$b.o" "$b.f.s" >>"$b.err" 2>&1 || return 1
+    "$BIN/od65" --dump-segsize "$b.o" | sed -n 's/^ *F_\([^:]*\): *\([0-9]*\)$/\1 \2/p' | LC_ALL=C sort >"$b.size"
+    [ "$(wc -l <"$b.count")" -eq "$(wc -l <"$b.size")" ] || return 1
+    LC_ALL=C join "$b.count" "$b.size" >>"$W/bound.pairs"
+}
+: >"$W/bound.pairs"
+for f in "$W/split.c" "$R"/test/oocc/c/*.c; do
+    bound "$f" || bad "the bound check: $(basename "$f") didn't build, or not every function was measured"
+done
+under=$(awk '$2 < $3' "$W/bound.pairs")
+[ -z "$under" ] || bad "counted below the assembled size (function, count, size): $(echo "$under" | head -3 | tr '\n' ';')"
+nb=$(wc -l <"$W/bound.pairs")
+[ "$nb" -gt 0 ] || bad "the bound check compared no function"
+
 # A program without the optional banks is linked as before: its image ends in the library's bank (bank 2 in the
 # small model, bank 3 in the large), not filled out past it (ld65's fillgap)
 printf 'int main (void) { return 0; }\n' >"$W/small.c"
@@ -164,5 +201,6 @@ case $LIBNAME in native816) end=131072 ;; *) end=196608 ;; esac
 [ "$(wc -c <"$W/small.bin")" -lt "$end" ] ||
     bad "a program without CODE2 has an image of $(wc -c <"$W/small.bin") bytes, past the library's bank"
 
-echo "code split: $bytes bytes of code in $segs segments; $(wc -l <"$W/out.txt") lines, the host's; $fail failed"
+echo "code split: $bytes bytes of code in $segs segments; $(wc -l <"$W/out.txt") lines, the host's; the count an upper" \
+    "bound for $nb functions; $fail failed"
 [ "$fail" -eq 0 ]
