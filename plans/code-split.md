@@ -263,3 +263,16 @@ lookup +10.5%, the whole run +8.8% (plans/c4e-large-speed.md). It will get its o
 - **F7, fixed:** cl65's long options in alphabetical order, --code-bank-limit before --code-label, with its function.
 - **The commit-message slip:** 0375782eb's message was given on stdin (`git commit -F -`), not from a file in the
   scratchpad as the process asks. Recorded here; nothing else to do.
+
+### The review's fixes, built (2026-12-07)
+
+- **F1.** oo2.cfg: CODE2–CODE4 in banks 4–6, LIBCODE2 in bank 7; oo2-large.cfg: banks 6–8 and 9, past DBANK (4) and
+  HEAP (5). S1's hand placements are BANK2CODE and BANK3CODE, in their old banks. (This replaces the Progress
+  section's OO-2 bullet above.) S1 passes in both models; its images are byte-identical to the old configs' (the
+  large one 177,981 bytes, within $30000), as is a small program's. split.sh links its program by the OO-2's config
+  of its model; against the old configs it fails in all four builds, CODE2 overflowing BANK2 by 9,707 (small),
+  10,031 (small -O), 16,336 (large) and 16,660 (large -O) bytes.
+- **F3.** split.sh checks the count against od65's size of each function (a segment each in the `.s`) over its
+  program and test/oocc/c: 333 functions a build, in about a second. Against a count cut by 1% (in place, put back
+  and rebuilt after) it failed: "main 1553 1566; main 120 121; main 1095 1106".
+- **F4.** "1 errors and 0 warnings generated." now follows the over-limit error; run.sh checks it.
