@@ -131,6 +131,11 @@ branch's compiler with every other new step off (`OOCC_OPT816_OFF`), the librari
 of them off the trial's figures are main's to the cycle. "create" is a 4 KB create's median, in cycles; "image" is
 the S1 image's bytes.
 
+Which main each "before" figure is from (review F4): the "before" rows here, and the Why section's "oocc large" column
+but its liboofs code, are main 6be653868's own S1 runs (liboofs code 158,857 bytes, large). The Why section's 158,766
+is C4(e)'s figure, from its own main, before the code split. The profile's 691.5 M (below) is a run of its own, the
+image built with labels kept and its PC sampled, not the S1 trial's 690.8 M.
+
 1. **Step 2: a constant subscript in Y. Kept.** commit 07ef7ae21, tests 131fda790
    - `p[k]` and `*(p + k)`, `p` a pointer to a non-array and `k` a constant from 0 to $7FFF, keep `k` as the
      element's offset (the expression's IVal), so the load or store is `ldy #k; lda [r0],y` (small: `ldy #k` on the
@@ -161,8 +166,12 @@ the S1 image's bytes.
      - the far store: guarded twice (its `sta [r0],y` forgets, and its `sta r0` renumbers r0). With stores through a
        pointer forgetting nothing and a pseudo-register keeping its number at a store, it fails at 1, and at 4 with
        check 1 taken out (large).
-     In the small model a pointer is held in Y, which a store through a pointer or a call changes anyway, so checks
-     1, 2 and 4 can't fail there.
+     Checks 1, 2 and 4 fail only in the large model: in the small model the pointer they reload is held in Y, which
+     the store through a pointer or the call between changes anyway, so the reload stays whatever the pass knows.
+   - Review F2 (70a4b8cb1): checks 7 and 8, a local whose address is taken, saved (`t = v`), changed through its
+     address (`*pv = 9`) and stored again from the copy (`v = t`), its address from `&v` (7) and from a call (8).
+     Against a store through a pointer (`sta (1,s),y`) forgetting nothing, the file fails at 7 in the small model
+     and 1 in the large; 7 and 8 each fail alone (the checks before taken out) in both models.
 3. **Step 4a: ShiftEight, `xba` for shifts by 8. Kept.** commit 2c23e39e6
    - The first eight of eight or more `asl a` (or `lsr a`) become `xba; and #$FF00` (`xba; and #$00FF`), the rest
      kept; with exactly eight, only where C is dead after.
@@ -170,11 +179,15 @@ the S1 image's bytes.
    - Gain: large create to 5,847,713 (−0.3%), image −130; small create to 5,270,708 (−0.4%), image −266.
    - Test: `test/oocc/c/shift8.c` (both models). With `-O` it failed against the shifts past eight dropped (1) and
      the masks swapped (1). Its C guard isn't seen failing: no template reads C after a shift.
+   - Review F5 (c74e21734): only where A is known 16 bits wide (AWidths, with UnreadPush). No `asl a` run in the
+     compiler's code is 8 bits wide, so the gate changes no output over the corpus and has no failing test.
 4. **Step 4b: KeepTest, the test across a decrement in Y, not P. Kept.** commit 33f6d2c4f
    - `php ... plp; beq/bne/bmi/bpl` becomes `tay ... tya`, the n,s operands between one less, where N/Z is set from
      A on every path in, nothing between touches Y or the stack, and A, Y and C are dead after (a liveness walk that
      follows loops, as RegsDead can't prove Y dead in one).
    - Gain: large create to 5,824,835 (−0.7%), image −126; small create to 5,252,412 (−0.8%), image −262.
+   - Review F5 (c74e21734): only where A is known 16 bits wide at the PHP (AWidths). No output changes over the
+     corpus: the compiler never keeps a test with A 8 bits wide.
    - Test: `test/oocc/c/keeptest.c` (both models). With `-O`, the n,s between left as they were: a crash (255) in
      the small model, a hang (254) in the large. Its other guards aren't seen failing: none of the 150 PHP-PLP
      stretches in the suites' and S1's `-O` code touches Y or is followed by a read of A, Y or C.
@@ -187,6 +200,18 @@ the S1 image's bytes.
    - Test: `test/oocc/c/unreadpush.c` (both models; large/run.sh now 42 tests). With `-O` it failed against the n,s
      above left as they were (1), the word removed though an operand reads it (1), and the pull removed though its
      register is read after (7 small, 6 large).
+   - **Review F1 (critical, wrong code), fixed in c74e21734.** As first made it counted every PHA as two bytes. A
+     char local given its value is pushed with A 8 bits wide (`sep #$20; pha; rep #$20`), one byte; the pass paired
+     that PHA with the epilogue's 16-bit PLY, deleted both, and left S a byte off (255 in both models). Now
+     AWidths gives each entry's width of A, or none where it isn't known (any SEP but #$20, REP but #$20/#$30,
+     XCE; a PHP, PLP, call or return while 8 bits; an 8-bit stretch entered or left by a branch, its own loop
+     allowed); UnreadPush takes only a 16-bit push and stops at a SEP, a REP or an 8-bit entry. unreadpush.c's
+     checks 8 and 9 are the review's shapes; with `-O` they crash (255) in both models against 7f251a77e's
+     compiler. The S1 figures don't move (create 5,692,303 large and 5,120,249 small, alone; all on as below), and
+     the `-O` output over the 800-compile corpus is the same but for unreadpush.c.
+   - The audit of the other counts of pushed bytes in the new steps: RegTrack counts an 8-bit PHA or PLA as one byte
+     (its own width tracking, in functions RTFollows passes); KeepTest refuses any push or pull between its PHP and
+     PLP; ShiftEight and step 2 count none.
 
 Not this unit's, seen on the way: the long differential's 4 large seeds that don't assemble (below) are
 UPSTREAM-BUGS.md's wrapped constant index, the same with main's compiler.
@@ -200,6 +225,9 @@ Checks on the whole branch:
 - The long differential, once, `-O`, on fresh seeds: small 710001–715000, 5,000 agreed; large 715001–720000, 4,996
   agreed, and 4 (715834, 715982, 718145, 719666) didn't assemble, both plain and `-O`, with main's compiler too:
   `lda a:_a0+4294967298` and the like, UPSTREAM-BUGS.md's wrapped constant index. No mismatch.
+- After the review's fixes, a second long differential, `-O`, on fresh seeds: small 720001–725000, 4,997 agreed and
+  3 (720304, 723739, 724959) didn't assemble; large 725001–730000, 4,998 agreed and 2 (725061, 728778) didn't
+  assemble. All 5 fail the same way with main 6be653868's compiler (the wrapped constant index). No mismatch.
 
 What the profile still shows (PC sampled every 1,000 cycles, scratch tooling as C4's), large, all on, 691.5 M:
 
