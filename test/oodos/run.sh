@@ -7,7 +7,8 @@
 # echo run's line and Ctrl-D. What COM1 says must be what the same two sources built by the host's gcc say, run the
 # same way in a host folder holding the same files (runner.c's host build: fork and exec, argv[0] "", the command
 # line split by crt0's rules, coded apart), stdin the echo run's line. The deepest stack each run used is printed,
-# and a run whose stack was used to its last byte fails.
+# and a run whose stack was used to its last byte fails. The volume, unmounted after the runs, must be clean to
+# fsck.oofs (from the oofs pin).
 #
 # Usage: test/oodos/run.sh BINDIR [OUTDIR]     OUTDIR keeps COM1's text, the host's and the stack lines
 set -e
@@ -21,8 +22,10 @@ OOFS=$(sh "$R/ci/fetch-pin.sh" oofs)
 CARD=$(sh "$R/ci/fetch-card.sh")
 PIN=$(head -1 "$R/util/run816/ooe-6502.pin")
 OOE=${OOCC_CACHE:-$HOME/.cache/oocc}/ooe-6502-$PIN
-[ -f "$OOE/.oocc-built" ] || sh "$R/ci/run816.sh" "$(mktemp -d)" >/dev/null
+B816=$(mktemp -d "${TMPDIR:-/tmp}/oocc-oodos-run816.XXXXXX")
 W=$(mktemp -d "${TMPDIR:-/tmp}/oocc-oodos.XXXXXX")
+trap 'rm -rf "$W" "$B816"' EXIT
+[ -f "$OOE/.oocc-built" ] || sh "$R/ci/run816.sh" "$B816" >/dev/null
 OUT=${2:-$W/out}
 mkdir -p "$OUT"
 HOSTCC=${HOSTCC:-gcc}
@@ -32,6 +35,8 @@ cmake -S "$H" -B "$W/harness" -DCMAKE_BUILD_TYPE=Release -Dooe-6502_DIR="$OOE/bu
     cmake --build "$W/harness" >>"$W/harness.log" 2>&1 || { cat "$W/harness.log"; echo "FAIL: the harness"; exit 1; }
 "$HOSTCC" -std=c99 -O1 -I "$OOFS/include" -I "$OOFS/lib" -I "$OOFS/host" -o "$W/mkfs.oofs" \
     "$OOFS/cmd/mkfs.c" "$OOFS"/lib/*.c "$OOFS"/host/*.c
+"$HOSTCC" -std=c99 -O1 -I "$OOFS/include" -I "$OOFS/lib" -I "$OOFS/host" -o "$W/fsck.oofs" \
+    "$OOFS/cmd/fsck.c" "$OOFS"/lib/*.c "$OOFS"/host/*.c
 "$HOSTCC" -std=c99 -O1 -I "$OOFS/include" -I "$OOFS/lib" -I "$OOFS/host" -I "$OOFS/cmd" -I "$OOFS/fuse" \
     -o "$W/oofs" "$OOFS/cmd/oofs.c" "$OOFS/cmd/vol.c" "$OOFS/cmd/osg.c" "$OOFS/cmd/bundle.c" "$OOFS/fuse/fmap.c" \
     "$OOFS"/lib/*.c "$OOFS"/host/*.c
@@ -73,13 +78,22 @@ cp "$W/IN.TXT" "$W/host/DIR/IN.TXT"
 
 # OODOS's: the echo run (the fifth) types its line and Ctrl-D; the keys run (the eighth) Backspace, ^Z and Ctrl-D
 fail=0
-"$W/harness/oodosrun" "$OOE/oo2/0.11" "$CARD" "$W/TESTS.IMG" "$STACK" "" "" "" "" 'abc def\r\d' "" "" \
+"$W/harness/oodosrun" -v "$W/AFTER.IMG" "$OOE/oo2/0.11" "$CARD" "$W/TESTS.IMG" "$STACK" "" "" "" "" 'abc def\r\d' "" "" \
     'ab\bc\r\bq\r\zde\zf\r\d' \
     >"$OUT/com1.txt" 2>"$OUT/stack.txt" || { echo "FAIL: the harness"; fail=1; }
 cat "$OUT/stack.txt"
 if ! cmp -s "$OUT/host.txt" "$OUT/com1.txt"; then
     echo "FAIL: COM1 isn't the host's:"
     diff "$OUT/host.txt" "$OUT/com1.txt" | head -20
+    fail=1
+fi
+# The volume after the files runs, unmounted and read back (harness.cpp's -v), must be clean to oofs's fsck
+if [ ! -s "$W/AFTER.IMG" ]; then
+    echo "FAIL: the volume wasn't read back, so fsck.oofs didn't check it"
+    fail=1
+elif ! "$W/fsck.oofs" -n "$W/AFTER.IMG" >"$OUT/fsck.txt" 2>&1; then
+    echo "FAIL: the volume isn't clean:"
+    cat "$OUT/fsck.txt"
     fail=1
 fi
 runs=$(grep -c '^exit: code' "$OUT/com1.txt" || true)

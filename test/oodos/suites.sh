@@ -28,6 +28,39 @@
 #
 # Usage: test/oodos/suites.sh BINDIR [OUTDIR]     OUTDIR keeps each run's output, the transcripts and the figures
 set -e
+
+# split_runs DIR TRANSCRIPT...: each run's output (between its run line and its exit line) in DIR/PATH (its "/" as "_"),
+# and "PATH EXIT" a line in DIR/exits for each exit line. A program still open when its transcript ends, or when
+# another's run line comes, has no exit line: nothing is credited to it from another file or another run.
+split_runs() {
+    d=$1
+    shift
+    : >"$d/exits"
+    awk -v o="$d" '
+        FNR == 1 && p != "" { close(f); p = "" }
+        /^run: / {
+            if (p != "") close(f)
+            p = substr($0, 6); g = p; gsub("/", "_", g); f = o "/" g; printf "" > f
+            next
+        }
+        p != "" && match($0, /exit: (code [0-9]+ how [0-9]+|error [0-9]+|[a-z ]+, after [0-9]+ cycles)$/) {
+            printf "%s", substr($0, 1, RSTART - 1) > f
+            close(f)
+            print p " " substr($0, RSTART + 6) >> (o "/exits")
+            p = ""
+            next
+        }
+        p != "" { print > f }
+    ' "$@"
+}
+# "suites.sh --split DIR TRANSCRIPT...": split_runs alone, to see what it credits to whom
+if [ "$1" = "--split" ]; then
+    shift
+    split_runs "$@"
+    cat "$1/exits"
+    exit 0
+fi
+
 [ $# -ge 1 ] || { echo "usage: $0 BINDIR [OUTDIR]" >&2; exit 2; }
 BIN=$(cd "$1" && pwd)
 H=$(cd "$(dirname "$0")" && pwd)
@@ -38,11 +71,14 @@ OOFS=$(sh "$R/ci/fetch-pin.sh" oofs)
 CARD=$(sh "$R/ci/fetch-card.sh")
 PIN=$(head -1 "$R/util/run816/ooe-6502.pin")
 OOE=${OOCC_CACHE:-$HOME/.cache/oocc}/ooe-6502-$PIN
-[ -f "$OOE/.oocc-built" ] || sh "$R/ci/run816.sh" "$(mktemp -d)" >/dev/null
+B816=$(mktemp -d "${TMPDIR:-/tmp}/oocc-suites-run816.XXXXXX")
 W=$(mktemp -d "${TMPDIR:-/tmp}/oocc-suites.XXXXXX")
+trap 'rm -rf "$W" "$B816"' EXIT
+[ -f "$OOE/.oocc-built" ] || sh "$R/ci/run816.sh" "$B816" >/dev/null
 OUT=${2:-$W/out}
 mkdir -p "$OUT"
-rm -rf "$OUT/val" "$OUT/ref"
+# (an OUTDIR used before: its transcripts, perhaps of more batches, would be read with this run's)
+rm -rf "$OUT/val" "$OUT/ref" "$OUT"/com1-*.txt "$OUT"/stack-*.txt
 mkdir -p "$OUT/val" "$OUT/ref"
 HOSTCC=${HOSTCC:-gcc}
 JOBS=${OOCC_OODOS_JOBS:-$(nproc 2>/dev/null || echo 4)}
@@ -50,8 +86,8 @@ JOBS=${OOCC_OODOS_JOBS:-$(nproc 2>/dev/null || echo 4)}
 # run816 doesn't charge: COM1 takes about 7,400 cycles a byte, and lib_common_strndup says 77 KB (570,000,000)
 LIMIT=1000000000
 # OOCC_OODOS_SAMPLE=N runs every Nth of test/val's programs to be judged, all of test/ref and the guards; the stale
-# checks that run programs are left to the full run (ci/check.sh on x86-64, the owner's answer 3 on C6(b)). 1, the
-# default: every one.
+# checks that run programs are left to the full run (ci/check.sh on arm64, or ci/oodos-suites.sh). ci/check.sh sets
+# 4 on x86-64 (the owner's answer 3 on C6(b)). 1, the default: every one.
 SAMPLE=${OOCC_OODOS_SAMPLE:-1}
 case $SAMPLE in '' | *[!0-9]* | 0) echo "$0: OOCC_OODOS_SAMPLE is a number from 1, not '$SAMPLE'" >&2; exit 2 ;; esac
 sampled=0
@@ -130,6 +166,7 @@ build() { # SUITE DIR NAME SOURCE: its .816, or a line in $W/notbuilt
 }
 : >"$W/notbuilt"
 vskipped=0
+vexpected=0
 for f in "$R"/test/val/*.c; do
     n=$(basename "$f" .c)
     k=$(kind "$n" "$W/val.skips")
@@ -139,16 +176,18 @@ for f in "$R"/test/val/*.c; do
             vskipped=$((vskipped + 1))
             if build val V "$n" "$f"; then
                 bad "$n: listed as larger than a bank in the large model, but it fits under OODOS: take it off"
-            elif ! grep -q "overflows memory area" "$W/val.$n.log"; then
-                bad "$n: listed as larger than a bank in the large model, but fails otherwise: $(tail -1 "$W/notbuilt")"
+            else
+                # (its failure, the last line of notbuilt, is the expected one, or reported here: not as a program's)
+                grep -q "overflows memory area" "$W/val.$n.log" || bad "$n: listed as larger than a bank in the large" \
+                    "model, but fails otherwise: $(tail -1 "$W/notbuilt")"
+                sed -i '$d' "$W/notbuilt"
             fi
-            sed -i '$d' "$W/notbuilt"
             continue ;;
         model | heap)
-            # (their stale checks are the full run's: a sample is the owner's "all of test/ref, every fourth test/val
-            # program, and the guards")
-            vskipped=$((vskipped + 1))
-            [ "$SAMPLE" -eq 1 ] || continue ;;
+            # Run as expected failures; their stale checks are the full run's: a sample is the owner's "all of
+            # test/ref, every fourth test/val program, and the guards", and they're among its not run
+            [ "$SAMPLE" -eq 1 ] || { vskipped=$((vskipped + 1)); continue; }
+            vexpected=$((vexpected + 1)) ;;
         *)
             # A sample (OOCC_OODOS_SAMPLE=N): every Nth of the programs judged, counted from the first
             nval=$((${nval:-0} + 1))
@@ -232,18 +271,7 @@ took=$(($(date +%s) - start))
 
 # Each run's output (between its run line and its exit line) and its exit line, by its path
 mkdir -p "$W/runs"
-: >"$W/runs/exits"
-cat "$OUT"/com1-*.txt | awk -v o="$W/runs" '
-    /^run: / && p == "" { p = substr($0, 6); g = p; gsub("/", "_", g); f = o "/" g; printf "" > f; next }
-    p != "" && match($0, /exit: (code [0-9]+ how [0-9]+|error [0-9]+|[a-z ]+, after [0-9]+ cycles)$/) {
-        printf "%s", substr($0, 1, RSTART - 1) > f
-        close(f)
-        print p " " substr($0, RSTART + 6) >> (o "/exits")
-        p = ""
-        next
-    }
-    p != "" { print > f }
-'
+split_runs "$W/runs" "$OUT"/com1-*.txt
 exitof() { awk -v p="$1" '$1 == p { $1 = ""; sub(/^ /, ""); print; exit }' "$W/runs/exits"; }
 # What the harness said that isn't a run's figure or a hang it went on after
 went='^oodosrun: (a hang|the runner ended|it never started), after [0-9]+ cycles: .*; booting again$'
@@ -311,9 +339,13 @@ ${e:-no exit line}"
         if [ "$s" = val ]; then vfail=$((vfail + 1)); else rfail=$((rfail + 1)); fi
     fi
 done <"$W/programs"
-nprog=$(wc -l <"$W/programs")
-nexit=$(grep -c -v '^G/' "$W/runs/exits" || true)
-[ "$nexit" -eq "$nprog" ] || bad "$nprog programs to run, but $nexit exit lines"
+# Each program, and each guard, has exactly one exit line
+{ awk '{ print ($1 == "val" ? "V" : "R") "/" $2 ".816" }' "$W/programs"; printf 'G/%s.816\n' three hang fault; } |
+    while read -r p; do
+        c=$(awk -v p="$p" '$1 == p { c++ } END { print c + 0 }' "$W/runs/exits")
+        [ "$c" -eq 1 ] || echo "FAIL: $p has $c exit lines, not 1"
+    done >"$W/exitcount"
+[ ! -s "$W/exitcount" ] || { head -20 "$W/exitcount"; fail=$((fail + $(wc -l <"$W/exitcount"))); }
 [ "$vpass" -gt 0 ] && [ "$rpass" -gt 0 ] || bad "no test/val or no test/ref program passed"
 # A changed line must be caught: cf's run again, by the same verdict, its output's last line altered
 if [ -s "$W/runs/R_cf.816" ] && [ -s "$W/gcc/cf.ref" ] && [ "$(exitof R/cf.816)" = "code 0 how 0" ]; then
@@ -326,7 +358,9 @@ else
     bad "cf's outputs are missing, so the must-fail check didn't run"
 fi
 # Each volume as its last boot left it, unmounted (harness.cpp's -v), must be clean to oofs's fsck (oodos's
-# hw/future/oocc-programs.md, Tests: "fsck.oofs on the card's image after the file programs")
+# hw/future/oocc-programs.md, Tests: "fsck.oofs on the card's image after the file programs"). A batch booted again
+# after a hang is checked only as its last boot left it: in a passing run only the guards' batch, which writes no
+# file. An expected hang among the programs (a listed exit 254) would leave a volume unchecked: reconsider it then.
 i=0
 while [ "$i" -le "$JOBS" ]; do
     if [ ! -s "$W/AFTER$i.IMG" ]; then
@@ -337,9 +371,9 @@ while [ "$i" -le "$JOBS" ]; do
     i=$((i + 1))
 done
 # A run whose stack reached its bottom
-for l in $(grep -l 'reached its bottom' "$OUT"/stack-*.txt); do
-    grep 'reached its bottom' "$l" | sed 's/^/FAIL: /'
-    fail=$((fail + $(grep -c 'reached its bottom' "$l")))
+for l in "$OUT"/stack-*.txt; do
+    c=$(grep -c 'reached its bottom' "$l" || true)
+    [ "$c" -eq 0 ] || { grep 'reached its bottom' "$l" | sed 's/^/FAIL: /'; fail=$((fail + c)); }
 done
 
 # The figures, the guards left out: each run's deepest stack, and each program's code and data
@@ -363,7 +397,11 @@ echo "time: $(awk '{ s += $1 } END { printf "%.0f", s / 1e6 }' "$OUT/cycles.txt"
     "longest $(tail -1 "$OUT/cycles.txt" | awk '{ print $1 ", " $2 }'); $((JOBS + 1)) boots at once, $took s"
 rm -rf "$W"
 of=
-[ "$SAMPLE" -eq 1 ] || of=", $sampled not run (a sample: every ${SAMPLE}th)"
+if [ "$SAMPLE" -eq 1 ]; then
+    of=", $vexpected run as expected failures"
+else
+    of=", $sampled not run (a sample: every ${SAMPLE}th)"
+fi
 echo "OODOS test/val programs: $vpass passed, $vfail failed, $vskipped not run (listed)$of"
 echo "OODOS test/ref programs: $rpass passed, $rfail failed, $rskipped not run (listed)"
 [ "$fail" -eq 0 ]
