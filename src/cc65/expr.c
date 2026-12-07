@@ -5231,10 +5231,14 @@ void hie0 (ExprDesc *Expr)
         /* oocc (N4): natively, a struct result is no lvalue, though loaded as
         ** one (its loads as they were): (x, s).m = 1 is refused (upstream
         ** stores to s, UPSTREAM-BUGS.md). H6: nor is any other (C11 6.5.17):
-        ** (c, x) = 5, (c, x)++ and &(c, x) are refused too.
+        ** (c, x) = 5, (c, x)++ and &(c, x) are refused too. J3: an array or a
+        ** function is converted to a pointer (C11 6.3.2.1): sizeof (c, a) is
+        ** a pointer's size, not the array's (upstream, UPSTREAM-BUGS.md). The
+        ** address is as it was, an rvalue, as hieQuest's arms are.
         */
         if (Native816) {
             Expr->Flags |= E_NOT_LVAL;
+            Expr->Type = PtrConversion (Expr->Type);
         }
 
         /* Propagate viral flags */

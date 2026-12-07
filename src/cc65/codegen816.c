@@ -2587,6 +2587,14 @@ void n816_argframe_put (unsigned Flags, unsigned At)
 
 
 
+static int IsSymChar (char C)
+/* True if C may be part of an assembler symbol's name */
+{
+    return IsAlNum (C) || C == '_' || C == '@';
+}
+
+
+
 static int ReplacePlaceholder (CodeEntry* E, const char* Name, unsigned Size)
 /* Put Size for Name in E's operand ("n+__va1+__va2" or "__va1"). Returns
 ** true if E's operand had it.
@@ -2619,7 +2627,28 @@ static int ReplacePlaceholder (CodeEntry* E, const char* Name, unsigned Size)
         P = End? End + 1 : P + Len;
     }
     if (!Found) {
-        return 0;
+        /* J2: an asm statement's operand, with Name as a term of an
+        ** expression ("$03+__va1-1", "<($03+__va1)"): Size put in its place
+        */
+        size_t Len = 0;
+        Found = 0;
+        P = A;
+        while (*P && Len + 24 < sizeof (Buf)) {
+            if (strncmp (P, Name, NameLen) == 0 &&
+                (P == A || !IsSymChar (P[-1])) && !IsSymChar (P[NameLen])) {
+                Len += sprintf (Buf + Len, "%u", Size);
+                P += NameLen;
+                Found = 1;
+            } else {
+                Buf[Len++] = *P++;
+            }
+        }
+        if (!Found || *P) {
+            return 0;
+        }
+        Buf[Len] = '\0';
+        CE_SetArg (E, Buf);
+        return 1;
     }
     if (E->AM == AM65_SR && Rest[0] == '\0' && N > 255) {
         n816_todo ("a local more than 255 bytes from the stack pointer");
