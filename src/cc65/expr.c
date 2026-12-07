@@ -4595,6 +4595,23 @@ static int IsStructByAddr (const Type* T)
 
 
 
+static void DoDeferredArm (ExprDesc* Arm, int ByAddr)
+/* A "?:" operand's deferred inc/dec, the operand kept in the primary. oocc
+** (the second review, N3): natively, a struct loaded by its address
+** (IsStructByAddr) keeps its address, as many bytes as a data pointer, not
+** the struct's
+*/
+{
+    const Type* T = Arm->Type;
+    if (ByAddr) {
+        Arm->Type = DataModelLarge? type_ulong : type_uint;
+    }
+    DoDeferred (SQP_KEEP_EXPR, Arm);
+    Arm->Type = T;
+}
+
+
+
 static void hieQuest (ExprDesc* Expr)
 /* Parse the ternary operator */
 {
@@ -4685,7 +4702,7 @@ static void hieQuest (ExprDesc* Expr)
             LoadExpr (CF_NONE, &Expr2);
 
             /* Append deferred inc/dec at sequence point */
-            DoDeferred (SQP_KEEP_EXPR, &Expr2);
+            DoDeferredArm (&Expr2, IsStructByAddr (Expr2.Type));
 
             ED_FinalizeRValLoad (&Expr2);
         } else {
@@ -4738,7 +4755,7 @@ static void hieQuest (ExprDesc* Expr)
             LoadExpr (CF_NONE, &Expr3);
 
             /* Append deferred inc/dec at sequence point */
-            DoDeferred (SQP_KEEP_EXPR, &Expr3);
+            DoDeferredArm (&Expr3, IsStructByAddr (Expr3.Type));
 
             ED_FinalizeRValLoad (&Expr3);
         } else {

@@ -9,6 +9,8 @@
 ** Seen to fail against the compiler before the fix, both models, plain and -O: each function with an assignment
 ** from a "?:" (as3-asa, nest, ptrs, local, and main's constant condition) stopped the compiler alone ("Unknown
 ** address type"); with those left out, each member read failed (checks 1, 2, 15 and 16).
+** The second review's N3 (checks 19-22): against the compiler before its fix, both models, pd6 and pd8 stopped the
+** compiler, "Unsupported deferred operand size: 6" (8 for pd8); pd3 (3 bytes, saved as 4) and pdy passed.
 ** expect: 42 */
 
 struct s3 { unsigned char a; int b; };
@@ -36,6 +38,15 @@ static void as8(int c) { t8 = c ? a8 : b8; }
 static void asa(int c) { ta = c ? aa : ba; }
 static void nest(int c, int d) { t6 = c ? a6 : d ? b6 : c6; }
 static void ptrs(int c, const struct s6 *p, const struct s6 *q) { t6 = c ? *p : *q; }
+/* the second review's N3: an operand with a post-increment or -decrement, which is done at the operand's sequence
+** point with the chosen struct's address held: each returns the index after it, which moved once */
+static struct s6 arr6[3] = { { 1L, 101 }, { 2L, 202 }, { 3L, 303 } };
+static struct s3 arr3[3] = { { 1, 11 }, { 2, 22 }, { 3, 33 } };
+static struct s8 arr8[3] = { { 1L, 10L }, { 2L, 20L }, { 3L, 30L } };
+static int pd6(int c) { int i = 1; t6 = c ? arr6[i--] : arr6[i++]; return i; }
+static int pd3(int c) { int i = 1; t3 = c ? arr3[i++] : arr3[i--]; return i; }
+static int pd8(int c, const struct s8 *p) { t8 = c ? *p++ : *p--; return (int) (p - arr8); }
+static int pdy(int c, int *i) { return (c ? arr6[(*i)++] : arr6[(*i)--]).y; }
 static int local(int c)
 {
     struct s8 l1, l2, r;
@@ -67,5 +78,10 @@ int main(void)
     if (take((y6(1) == 33 ? b5 : a5).c, (y6(0) == 33 ? b6 : a6).x) != 2203) return 16;
     if (local(1) != 700 || local(0) != 900) return 17;
     t6 = 0 ? a6 : b6; if (t6.y != 44) return 18;
+    if (pd6(1) != 0 || t6.y != 202 || t6.x != 2L || pd6(0) != 2 || t6.y != 202) return 19;
+    if (pd3(1) != 2 || t3.b != 22 || pd3(0) != 0 || t3.a != 2) return 20;
+    if (pd8(1, arr8 + 1) != 2 || t8.b != 20L || pd8(0, arr8 + 2) != 1 || t8.a != 3L) return 21;
+    { int i = 0, a = pdy(1, &i), b = pdy(1, &i), d = pdy(0, &i);
+      if (a != 101 || b != 202 || d != 303 || i != 1) return 22; }
     return 42;
 }
