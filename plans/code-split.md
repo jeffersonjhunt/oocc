@@ -236,3 +236,30 @@ lookup +10.5%, the whole run +8.8% (plans/c4e-large-speed.md). It will get its o
   1. a freestanding large-model start, for an image with no crt0 and no OODOS calls;
   2. `<oodos.h>` usable alongside oodos's frozen `os.h`.
   Then the r0 pointer stage, then oodos's asks 3 to 5.
+
+## The owner's answers on the review (2026-12-07)
+
+"as recommended"
+
+- **F1 (major), fixed: the OO-2 configs can't link a split.** On oo2.cfg and oo2-large.cfg CODE2 was bank 2, shared
+  with LIBCODE and the data's images, and CODE3 was the S1 trial's hand-packed bank 3, so the split's program
+  overflowed bank 2 (by 9,707 bytes; 10,031 with -O; 16,660 on oo2-large with -O). CODE2-CODE4 get a bank each, by
+  fillgap as in the other configs. The S1 trial's hand placements get names of their own: BANK2CODE (after the
+  library in bank 2) and BANK3CODE (bank 3). S1 must pass in both models, the large image within the harness's
+  $30000 bytes, and an unsplit image must stay byte-identical. A link-only check of split.sh's program against both
+  OO-2 configs, plain and -O, is added, and shown to fail against the old configs.
+- **F2, documented: one limit for every segment.** A function between the limit and 65,536 bytes is refused even
+  though CODE2-CODE4 have a bank each. cc65.sgml gives the way round: `--code-bank-limit 65536` with
+  `#pragma code-name ("CODE2")` for that function. No code change.
+- **F3, fixed: the bound check in the gate.** split.sh compares each function's `-v -v` count with its assembled
+  size (each function's code in a segment of its own in the `.s`, sizes by od65 --dump-segsize) over its program and
+  test/oocc/c; a function counted below its size fails the run, and so does a run that compares none. Shown to fail
+  against a count cut on purpose.
+- **F4, fixed:** natively, the over-limit error gets cc65's "N errors generated" summary.
+- **F5, documented:** the configs give CODE to CODE4, so four times the limit is the most code one file can have,
+  and a lower limit needs more segments (cc65.sgml, doc/oodos.md).
+- **F6, documented:** a comment at CS_SizeBound: entries the optimiser makes (OptFarPointer) have known sizes, so
+  they need no asm mark.
+- **F7, fixed:** cl65's long options in alphabetical order, --code-bank-limit before --code-label, with its function.
+- **The commit-message slip:** 0375782eb's message was given on stdin (`git commit -F -`), not from a file in the
+  scratchpad as the process asks. Recorded here; nothing else to do.
