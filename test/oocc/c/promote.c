@@ -13,6 +13,8 @@
 **   frame's words are the callee's arguments, read from the stack, so they must not move.
 ** - 7: a char counter, its byte stored with A 8 bits wide, and an int beside it.
 ** - 8: a long argument and a pointer argument counted and walked, as liboofs's CRC loop's.
+** - 9: "while (n--)" on a long, DecLong's form, from 65538: the low word's borrow inside the loop (twice), and
+**   the way out at 0, n then -1 (review F1: the differential's programs seldom reach it).
 ** Seen to fail with -O against passes broken in a scratch copy (plans/r0-loop.md, progress).
 ** expect: 42 */
 
@@ -150,6 +152,19 @@ static unsigned long walkref(unsigned long acc, const unsigned char *p, unsigned
     return a;
 }
 
+/* 9: a long counted down across its low word's borrow */
+static unsigned long cnt(unsigned long n, const unsigned char *p, unsigned long *left)
+{
+    unsigned long k = 0;
+    while (n--) {
+        k += *p;
+    }
+    *left = n;
+    return k;
+}
+
+static const unsigned char one = 1;
+
 int main(void)
 {
     long t;
@@ -169,5 +184,10 @@ int main(void)
     if (chars() != 250 + 251 + 252 + 253 + 254 + 255 + 0 + 1 + 2 + 3) return 7;
     if (walk(0x12345678UL, bytes, 9) != walkref(0x12345678UL, bytes, 9)) return 8;
     if (walk(0xFFFFFFFFUL, bytes, 0) != 0xFFFFFFFFUL) return 8;
+    {
+        unsigned long left;
+        if (cnt(65538UL, &one, &left) != 65538UL || left != 0xFFFFFFFFUL) return 9;
+        if (cnt(0, &one, &left) != 0 || left != 0xFFFFFFFFUL) return 9;
+    }
     return 42;
 }

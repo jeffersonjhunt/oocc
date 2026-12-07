@@ -19,13 +19,21 @@
 # - Seeds outside the default range can hit a known front-end bug both back ends share, a wrapping constant unsigned
 #   index folded into an operand past 16 bits that ca65 rejects (UPSTREAM-BUGS.md; e.g. seeds 101918, 103367).
 #
+# Part of the seeds are run again as the generator's "promote" programs (plans/r0-loop.md, review F1): static
+# arrays and no char types, so that -O's PromoteSlots and the steps after it (and RegTrack, step 1 of the r0 stage)
+# act on them, which they mostly can't on the default's. Each is checked the same way, and at least half of them
+# must have a function whose -O build keeps values in r4-r7 (a STY to one, as the restore makes), or the suite fails:
+# the mode no longer reaches the pass. (Not checked when OOCC_OPT816_OFF turns PromoteSlots off.)
+#
 # Then the suite is shown to fail: a program whose output depends on __OPT__ (as if the two builds differed) and one
 # whose stderr alone does must be reported as differing, and one with a branch out of reach as not assembling.
 #
 # Usage: test/oocc/diff.sh RUN816 BINDIR
 # OOCC_DIFF_SEED: the first seed (default 1001); OOCC_DIFF_COUNT: how many seeds from it, above 0 (default 2000);
-# OOCC_DIFF_JOBS: programs at a time (default the CPU count). Needs python3 (the standard library only).
-# The default's run time (2026-12-06): 11-17 s on the arm64 machine (16 cores), 89 s on the x86-64 host (4 cores).
+# OOCC_DIFF_PCOUNT: how many of those seeds, from the first, again as "promote" programs (default half of
+# OOCC_DIFF_COUNT, rounded up; 0 for none); OOCC_DIFF_JOBS: programs at a time (default the CPU count). Needs python3 (the standard library only).
+# The default's run time (2026-12-06): 11-17 s on the arm64 machine (16 cores), 89 s on the x86-64 host (4 cores);
+# with the promote programs (2026-12-07), about 20 s on the arm64 machine.
 # The two builds' options are fixed here (none, and -O): OOCC_OPT isn't used.
 set -e
 # OOCC_MODEL: the data model (C4(c), spec/abi-65816.md section 9): small, the default, or large, which compiles
@@ -37,7 +45,7 @@ case ${OOCC_MODEL:-small} in
 esac
 
 if [ "$1" = "--one" ]; then
-    # --one KEY: one program, a seed or a .c file, in W/KEY's name; its result, "ok" or why not, in W/res/NAME.
+    # --one KEY: one program, a seed, pSEED (the seed's "promote" program) or a .c file, in W/KEY's name; its result, "ok" or why not, in W/res/NAME.
     # Called by the suite itself, through xargs; W, BIN, RUN816, R and H come from the environment.
     : "${W:?--one is the suite's own entry: W, the work folder, isn't set}"
     k=$2
@@ -48,6 +56,8 @@ if [ "$1" = "--one" ]; then
     res() { echo "$*" | sed "s|$d/||g" >"$W/res/$n"; exit 0; }
     case "$k" in
         *.c) cp "$k" "$d/t.c" ;;
+        p*) python3 -I "$H/gen/gen.py" "${k#p}" promote >"$d/t.c" 2>"$d/gen.log" ||
+               res "the generator failed: $(tail -1 "$d/gen.log")" ;;
         *) python3 -I "$H/gen/gen.py" "$k" >"$d/t.c" 2>"$d/gen.log" ||
                res "the generator failed: $(tail -1 "$d/gen.log")" ;;
     esac
@@ -97,6 +107,10 @@ if [ "$1" = "--one" ]; then
     [ -z "$what" ] ||
         res "the builds differ ($what): without -O exit $(cat "$d/plain.rc") output $(tail -1 "$d/plain.out")," \
             "with -O exit $(cat "$d/O.rc") output $(tail -1 "$d/O.out")"
+    # a "promote" program's -O build: whether a function kept values in r4-r7
+    case "$k" in
+        p*) if grep -q 'sty[[:space:]]*r[4-7]' "$d/O.s"; then rm -rf "$d"; res "ok promoted"; fi ;;
+    esac
     rm -rf "$d"
     res ok
 fi
@@ -122,6 +136,9 @@ for v in "$FIRST" "$COUNT" "$JOBS"; do
     case "$v" in ''|*[!0-9]*) usage ;; esac
 done
 [ "$COUNT" -gt 0 ] || usage
+PCOUNT=${OOCC_DIFF_PCOUNT:-$(((COUNT + 1) / 2))}
+case "$PCOUNT" in ''|*[!0-9]*) usage ;; esac
+[ "$PCOUNT" -le "$COUNT" ] || PCOUNT=$COUNT
 W=$(mktemp -d "${TMPDIR:-/tmp}/oocc-diff.XXXXXX")
 mkdir "$W/res" "$W/mf"
 export W BIN RUN816 R H
@@ -164,6 +181,11 @@ while [ "$i" -lt "$COUNT" ]; do
     echo $((FIRST + i))
     i=$((i + 1))
 done >"$W/seeds"
+i=0
+while [ "$i" -lt "$PCOUNT" ]; do
+    echo "p$((FIRST + i))"
+    i=$((i + 1))
+done >>"$W/seeds"
 echo "$W/mf/optdiffers.c" >>"$W/seeds"
 echo "$W/mf/errdiffers.c" >>"$W/seeds"
 echo "$W/mf/noassemble.c" >>"$W/seeds"
@@ -179,6 +201,24 @@ while [ "$i" -lt "$COUNT" ]; do
     r=$(cat "$W/res/$s" 2>/dev/null || echo "no result")
     if [ "$r" = ok ]; then agreed=$((agreed + 1)); else no "seed $s: $r (kept: $W/$s)"; fi
 done
+pagreed=0
+promoted=0
+i=0
+while [ "$i" -lt "$PCOUNT" ]; do
+    s=p$((FIRST + i))
+    i=$((i + 1))
+    r=$(cat "$W/res/$s" 2>/dev/null || echo "no result")
+    case "$r" in
+        "ok promoted") pagreed=$((pagreed + 1)); promoted=$((promoted + 1)) ;;
+        ok) pagreed=$((pagreed + 1)) ;;
+        *) no "seed $s (promote): $r (kept: $W/$s; python3 -I $H/gen/gen.py ${s#p} promote)" ;;
+    esac
+done
+case "${OOCC_OPT816_OFF:-}" in
+    *PromoteSlots*) ;;
+    *) [ $((promoted * 2)) -ge "$PCOUNT" ] ||
+           no "only $promoted of $PCOUNT promote programs kept values in r4-r7 with -O: the mode doesn't reach the pass" ;;
+esac
 case "$(cat "$W/res/optdiffers" 2>/dev/null)" in
     "the builds differ (stdout, exit)"*) ;;
     *) no "a program whose output depends on -O wasn't reported as differing:" \
@@ -197,5 +237,6 @@ esac
 [ "$agreed" -gt 0 ] || no "no program agreed"
 
 if [ "$failed" -eq 0 ]; then rm -rf "$W"; else echo "kept: $W (a seed's program: python3 -I $H/gen/gen.py SEED)"; fi
-echo "native 65816 differential: $agreed agreed, $failed failed (seeds $FIRST-$((FIRST + COUNT - 1)))"
+echo "native 65816 differential: $agreed agreed, $failed failed (seeds $FIRST-$((FIRST + COUNT - 1)));" \
+    "promote: $pagreed agreed, $promoted of them promoted (seeds $FIRST-$((FIRST + PCOUNT - 1)))"
 [ "$failed" -eq 0 ]
