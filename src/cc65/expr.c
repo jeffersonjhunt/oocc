@@ -3201,6 +3201,55 @@ static int IsDataBankAddr (const ExprDesc* Expr)
 
 
 
+static void WrapAddrOffs (ExprDesc* Expr)
+/* oocc, the upstream fixes (plans/upstream-three.md): natively, a constant
+** index or step folded into the offset of an object's address is taken
+** modulo 2^16, as a variable one is (an index into a static object is scaled
+** and added in 16 bits, and a local is in bank 0: spec/abi-65816.md 9.4, 9.5),
+** so that both reach the same element. Upstream folds it as it is, and an
+** offset past 16 bits doesn't assemble (UPSTREAM-BUGS.md); a local's offset
+** past $7FFF in its frame is refused. Only those change. A static object's
+** or a literal's becomes the one from 0 to $FFFF, or that less $10000 where
+** that is past the object's end; a local's or a register variable's (an
+** offset in the frame or the register bank) the one from -$8000 to $7FFF.
+*/
+{
+    unsigned long V;
+    int Signed;
+
+    if (!Native816 || !ED_IsAddrExpr (Expr)) {
+        return;
+    }
+    switch (ED_GetLoc (Expr)) {
+        case E_LOC_GLOBAL:
+        case E_LOC_STATIC:
+        case E_LOC_LITERAL:
+            if (Expr->IVal >= -0x8000L && Expr->IVal <= 0xFFFFL) {
+                return;
+            }
+            Signed = 0;
+            break;
+        case E_LOC_STACK:
+        case E_LOC_REGISTER:
+            if (Expr->IVal >= -0x8000L && Expr->IVal <= 0x7FFFL) {
+                return;
+            }
+            Signed = 1;
+            break;
+        default:
+            return;
+    }
+    V = (unsigned long) Expr->IVal & 0xFFFFUL;
+    if (V >= 0x8000UL &&
+        (Signed || Expr->Sym == 0 || V > SizeOf (Expr->Sym->Type))) {
+        Expr->IVal = (long) V - 0x10000L;
+    } else {
+        Expr->IVal = (long) V;
+    }
+}
+
+
+
 static void ScaleIndex (unsigned Flags, const Type* IdxType, long Scale)
 /* Scale the index of a pointer's arithmetic, in the primary, by Scale, as
 ** g_scale (Flags, Scale) does. oocc: in the large data model the pointer is a
@@ -3301,6 +3350,9 @@ static void parseadd (ExprDesc* Expr, int DoArrayRef)
                         Expr->Type = ArithmeticConvert (Expr->Type, Expr2.Type);
                     }
                     Expr->IVal = Expr->IVal * lscale + Expr2.IVal * rscale;
+                    if (flags == CF_PTR) {
+                        WrapAddrOffs (Expr);
+                    }
                     AddDone = 1;
                 } else if (ED_IsAbs (Expr) &&
                     (ED_IsAbs (&Expr2) || rscale == 1)) {
@@ -3312,6 +3364,9 @@ static void parseadd (ExprDesc* Expr, int DoArrayRef)
                     Expr2.Flags |= Expr->Flags & ~E_MASK_KEEP_SUBEXPR;
                     /* Get the symbol and the name */
                     *Expr = Expr2;
+                    if (flags == CF_PTR) {
+                        WrapAddrOffs (Expr);
+                    }
                     AddDone = 1;
                 }
             }
@@ -3900,6 +3955,9 @@ static void parsesub (ExprDesc* Expr)
             /* We can't make all subtraction expressions constant */
             if (ED_IsConstAbs (&Expr2)) {
                 Expr->IVal -= Expr2.IVal * rscale;
+                if (IsClassPtr (lhst)) {
+                    WrapAddrOffs (Expr);
+                }
                 /* No runtime code */
                 SubDone = 1;
             } else if (rscale == 1 && Expr->Sym == Expr2.Sym) {
