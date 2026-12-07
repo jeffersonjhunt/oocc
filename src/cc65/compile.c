@@ -33,11 +33,16 @@
 
 
 
+#include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <time.h>
 
 /* common */
 #include "addrsize.h"
+#include "chartype.h"
+#include "coll.h"
+#include "print.h"
 #include "debugflag.h"
 #include "segnames.h"
 #include "version.h"
@@ -48,7 +53,9 @@
 #include "asmlabel.h"
 #include "asmstmt.h"
 #include "codegen.h"
+#include "codeent.h"
 #include "codeopt.h"
+#include "codeseg.h"
 #include "compile.h"
 #include "declare.h"
 #include "error.h"
@@ -598,6 +605,128 @@ void Compile (const char* FileName)
 
 
 
+/* oocc: the code split (plans/code-split.md). Natively, a file's code is
+** split between functions across segments, so that it may span banks: a
+** function lies in one bank, since the program counter wraps within its bank
+** (spec/abi-65816.md section 2), but calls are JSL and return by RTL, and
+** function pointers are 24 bits, so two functions need not share a bank.
+*/
+typedef struct CodeSplitSeg CodeSplitSeg;
+struct CodeSplitSeg {
+    char*           Name;       /* A segment's name */
+    char*           Cur;        /* For a name functions were given: the segment they go in now */
+    unsigned long   Used;       /* The bytes in it so far, at most */
+};
+
+
+
+static CodeSplitSeg* FindSplitSeg (Collection* Segs, const char* Name)
+/* The entry of Segs for Name, made if there isn't one */
+{
+    CodeSplitSeg* S;
+    unsigned I;
+    for (I = 0; I < CollCount (Segs); ++I) {
+        S = CollAtUnchecked (Segs, I);
+        if (strcmp (S->Name, Name) == 0) {
+            return S;
+        }
+    }
+    S = xmalloc (sizeof (CodeSplitSeg));
+    S->Name = xstrdup (Name);
+    S->Cur  = 0;
+    S->Used = 0;
+    CollAppend (Segs, S);
+    return S;
+}
+
+
+
+static char* NextCodeSegName (const char* Name)
+/* The name of the segment after Name's: a name ending in digits counts on from
+** them, CODE2 to CODE3; any other gets a 2, CODE to CODE2
+*/
+{
+    size_t Len = strlen (Name);
+    size_t P = Len;
+    while (P > 0 && IsDigit (Name[P-1])) {
+        --P;
+    }
+    char* Next = xmalloc (Len + 24);
+    if (P < Len) {
+        sprintf (Next, "%.*s%lu", (int) P, Name, strtoul (Name + P, 0, 10) + 1);
+    } else {
+        sprintf (Next, "%s2", Name);
+    }
+    return Next;
+}
+
+
+
+static void SplitCode (void)
+/* Give each function the code segment it goes in. In the order the functions
+** are written, each is counted by CS_SizeBound; when it would take the segment
+** it was given past CodeBankLimit, it and the functions after it in that
+** segment go in the next segment (NextCodeSegName), and so on. Each segment
+** has its own count, so a segment named by #pragma code-name or --code-name
+** is split as CODE is. A function larger than the limit is an error.
+*/
+{
+    Collection Segs = AUTO_COLLECTION_INITIALIZER;
+    SymEntry* Entry;
+    unsigned I;
+
+    for (Entry = GetGlobalSymTab ()->SymHead; Entry; Entry = Entry->NextSym) {
+        CodeSeg* Code;
+        CodeSplitSeg* Given;
+        CodeSplitSeg* Into;
+        unsigned long Size;
+
+        if (!SymIsOutputFunc (Entry)) {
+            continue;
+        }
+        Code = Entry->V.F.Seg->Code;
+        Size = CS_SizeBound (Code);
+        Print (stdout, 2, "Code of '%s': at most %lu bytes\n", Entry->Name, Size);
+        if (Size > CodeBankLimit) {
+            LIError (EC_PARSER,
+                     CS_GetEntry (Code, 0)->LI,
+                     "Function '%s' has up to %lu bytes of code, more than "
+                     "the code bank limit, %u (--code-bank-limit)",
+                     Entry->Name, Size, CodeBankLimit);
+            continue;
+        }
+
+        /* The segment it was given, and the one functions given it go in now */
+        Given = FindSplitSeg (&Segs, Code->SegName);
+        if (Given->Cur == 0) {
+            Given->Cur = xstrdup (Code->SegName);
+        }
+        Into = FindSplitSeg (&Segs, Given->Cur);
+        while (Into->Used + Size > CodeBankLimit) {
+            char* Next = NextCodeSegName (Into->Name);
+            xfree (Given->Cur);
+            Given->Cur = Next;
+            Into = FindSplitSeg (&Segs, Next);
+        }
+        Into->Used += Size;
+        if (strcmp (Code->SegName, Into->Name) != 0) {
+            xfree (Code->SegName);
+            Code->SegName = xstrdup (Into->Name);
+        }
+        Print (stdout, 2, "Code of '%s': in segment %s\n", Entry->Name, Into->Name);
+    }
+
+    for (I = 0; I < CollCount (&Segs); ++I) {
+        CodeSplitSeg* S = CollAtUnchecked (&Segs, I);
+        xfree (S->Name);
+        xfree (S->Cur);
+        xfree (S);
+    }
+    DoneCollection (&Segs);
+}
+
+
+
 void FinishCompile (void)
 /* Emit literals, debug info, do cleanup and optimizations */
 {
@@ -616,6 +745,11 @@ void FinishCompile (void)
             CS_MergeLabels (Entry->V.F.Seg->Code);
             RunOpt (Entry->V.F.Seg->Code);
         }
+    }
+
+    /* oocc: natively, split the code between functions (plans/code-split.md) */
+    if (Native816 && CodeBankLimit > 0) {
+        SplitCode ();
     }
 
     /* Output the literal pool */

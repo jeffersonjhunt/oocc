@@ -251,6 +251,9 @@ int CS_IsBasicBlock (CodeSeg* S, unsigned First, unsigned Last);
 ** Last, and that no insn may jump into this block from the outside.
 */
 
+unsigned long CS_SizeBound (CodeSeg* S);
+/* oocc: an upper bound of the bytes S assembles to as native 65816 code */
+
 void CS_OutputPrologue (const CodeSeg* S);
 /* If the given code segment is a code segment for a function, output the
 ** assembler prologue into the file. That is: Output a comment header, switch

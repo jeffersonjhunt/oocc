@@ -109,6 +109,7 @@ static void Usage (void)
             "  --all-cdecl\t\t\tMake functions default to __cdecl__\n"
             "  --bss-name seg\t\tSet the name of the BSS segment\n"
             "  --check-stack\t\t\tGenerate stack overflow checks\n"
+            "  --code-bank-limit n\t\tNatively, split a file's code at n bytes a segment (oocc)\n"
             "  --code-name seg\t\tSet the name of the CODE segment\n"
             "  --codesize x\t\t\tAccept larger code by factor x\n"
             "  --cpu type\t\t\tSet cpu type (6502, 65c02)\n"
@@ -553,6 +554,22 @@ static void OptCheckStack (const char* Opt attribute ((unused)),
 /* Handle the --check-stack option */
 {
     IS_Set (&CheckStack, 1);
+}
+
+
+
+static void OptCodeBankLimit (const char* Opt, const char* Arg)
+/* Handle the --code-bank-limit option (oocc): natively, the most bytes of code
+** a code segment gets before the functions after it go in the next segment
+** (plans/code-split.md); 0 turns the split off
+*/
+{
+    unsigned long N;
+    char C;
+    if (Arg[0] < '0' || Arg[0] > '9' || sscanf (Arg, "%lu%c", &N, &C) != 1 || N > 0x10000) {
+        AbEnd ("Invalid argument for %s: '%s' (0 to 65536)", Opt, Arg);
+    }
+    CodeBankLimit = (unsigned) N;
 }
 
 
@@ -1042,6 +1059,7 @@ int main (int argc, char* argv[])
         { "--all-cdecl",            0,      OptAllCDecl             },
         { "--bss-name",             1,      OptBssName              },
         { "--check-stack",          0,      OptCheckStack           },
+        { "--code-bank-limit",      1,      OptCodeBankLimit        },
         { "--code-name",            1,      OptCodeName             },
         { "--codesize",             1,      OptCodeSize             },
         { "--cpu",                  1,      OptCPU                  },
@@ -1080,6 +1098,7 @@ int main (int argc, char* argv[])
     };
 
     unsigned I;
+    int Finished;               /* oocc: FinishCompile ran */
 
     /* Initialize the input file name */
     const char* InputFile  = 0;
@@ -1305,12 +1324,20 @@ int main (int argc, char* argv[])
 
     /* Go! */
     Compile (InputFile);
+    Finished = 0;
 
     /* Create the output file if we didn't had any errors */
     if (PreprocessOnly == 0 && (GetTotalErrors () == 0 || Debug)) {
 
         /* Emit literals, do cleanup and optimizations */
         FinishCompile ();
+        Finished = 1;
+    }
+
+    /* oocc: natively, FinishCompile may refuse a function larger than the code
+    ** bank limit (the code split); then there is no output, as for any error
+    */
+    if (Finished && (GetTotalErrors () == 0 || Debug || !Native816)) {
 
         /* Open the file */
         OpenOutputFile ();
