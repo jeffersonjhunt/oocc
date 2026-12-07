@@ -252,6 +252,9 @@ runtime's helpers in bank 0.
 - `libsrc/native816` and the runtime use nothing in `$10`-`$1F` (only `asminc/oocc816.inc` names `r4`-`r7`); setjmp
   was the one place that had to change.
 
+- Gates, at 49026c7cf: `ci/check.sh` "oocc ci PASSED: 49026c7cf on aarch64", 259 s; `ci/remote.sh` on ren
+  "oocc ci PASSED: 49026c7cf on x86_64", 297 s.
+
 ### For oodos (a note through the owner, before the merge)
 
 Draft:
