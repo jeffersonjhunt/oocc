@@ -112,3 +112,14 @@ The order the owner set (2026-12-07) is this unit, then the r0 pointer stage, th
    **Recommended: (a).**
 
 Say "as recommended", or answer by number. The answers are recorded below, verbatim, before any code.
+
+## The owner's answers (2026-12-07)
+
+"as recommended"
+
+1. (a): a library of its own, `lib/native816-free-large.lib`.
+2. `string.h`'s functions (all of them), the runtime helpers and the `mem*` stub; nothing from `stdlib`, `stdio` or
+   `ctype` until oodos asks.
+3. run816 gains an option that raises an IRQ after a given number of cycles; `memcpy` interrupted by a handler that
+   calls `mem*` is tested.
+4. (a): `<oodos.h>`'s 68 shared macros spelled as `os.h` spells them, checked against the pinned oodos's `os.h`.
