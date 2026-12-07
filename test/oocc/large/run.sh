@@ -3,7 +3,7 @@
 # library-free test in test/oocc/c (those with no #include: the large model's library is C4(c)'s) and every test in
 # test/oocc/large/ is compiled with cc65 --native816 --data-model large, linked with test/oocc/large/crt0.s (static
 # data in bank 2, DBR set to it) and the runtime helpers (libsrc/native816/rt816.s) by large.cfg, and run; its exit
-# code must be the one its "expect: N" comment gives. run816 turns a crash into 255 and a hang into 254. All 40 must
+# code must be the one its "expect: N" comment gives. run816 turns a crash into 255 and a hang into 254. All 41 must
 # run (a test in test/oocc/large/ with #include is a failure, not skipped); volread.c's volatile reads must survive -O.
 # Then the checks are shown to fail: ret42.c held to 43 must be reported as a failure; and the model guard (9.1): a
 # large object must not link with the small model's library (lib/native816.lib, which must be built), nor with its
@@ -58,8 +58,8 @@ for t in "$R"/test/oocc/c/*.c "$H"/*.c; do
     fi
 done
 # Every test that runs today: 30 library-free ones from test/oocc/c and test/oocc/large's own. Raise it with each new one.
-if [ "$pass" -lt 40 ]; then
-    echo "FAIL: only $pass tests passed, not 40: fewer found than there are"
+if [ "$pass" -lt 41 ]; then
+    echo "FAIL: only $pass tests passed, not 41: fewer found than there are"
     fail=$((fail + 1))
 fi
 # Review F2: under -O, volatile reads through pointers whose values are unused stay (volread.c: five loads, by

@@ -43,6 +43,9 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* common */
+#include "xmalloc.h"
+
 /* cc65 */
 #include "codeent.h"
 #include "codeinfo.h"
@@ -911,6 +914,259 @@ static unsigned OptShiftEight (CodeSeg* S)
 
 
 
+static int RegsDeadAll (CodeSeg* S, unsigned I, unsigned Regs)
+/* RegsDead, but following every branch and jump, loops too: an insn reached
+** again with no register more than it was reached with before adds no path
+** that reads one (a loop that never writes Y, nor reads it, leaves Y dead).
+** Anything Effect doesn't know, an indirect jump or the end of the code ends
+** it unproven, as in RegsDead.
+*/
+{
+    unsigned  Count = CS_GetEntryCount (S);
+    unsigned* Seen = xmalloc (Count * sizeof (unsigned));
+    unsigned* Work = xmalloc (2 * (Count + 1) * sizeof (unsigned));
+    unsigned  Top = 0;
+    int       Dead = 1;
+
+    memset (Seen, 0, Count * sizeof (unsigned));
+    Work[Top++] = I;
+    Work[Top++] = Regs;
+    while (Top > 0 && Dead) {
+        unsigned R = Work[--Top];
+        unsigned K = Work[--Top];
+        while (R != 0) {
+            CodeEntry* E;
+            RegEffect  F;
+            if (K >= Count) {
+                Dead = 0;
+                break;
+            }
+            if ((Seen[K] & R) == R) {
+                break;
+            }
+            Seen[K] |= R;
+            E = CS_GetEntry (S, K);
+            if ((E->Info & (OF_CBRA | OF_UBRA)) != 0) {
+                if (E->JumpTo == 0) {
+                    Dead = 0;
+                    break;
+                }
+                if ((E->Info & OF_CBRA) != 0) {
+                    if ((BranchReads (E) & R) != 0) {
+                        Dead = 0;
+                        break;
+                    }
+                    if (Top + 2 > 2 * (Count + 1)) {
+                        Dead = 0;
+                        break;
+                    }
+                    Work[Top++] = CS_GetEntryIndex (S, E->JumpTo->Owner);
+                    Work[Top++] = R;
+                    ++K;
+                } else {
+                    K = CS_GetEntryIndex (S, E->JumpTo->Owner);
+                }
+                continue;
+            }
+            F = Effect (E);
+            if ((F.Reads & R) != 0) {
+                Dead = 0;
+                break;
+            }
+            R &= ~F.Writes;
+            if (R != 0 && F.Stop) {
+                Dead = 0;
+                break;
+            }
+            ++K;
+        }
+    }
+    xfree (Work);
+    xfree (Seen);
+    return Dead;
+}
+
+
+
+static int RTNumber (const char* S, long* N);
+
+
+
+static int SetsNZFromA (const CodeEntry* E)
+/* True if E leaves N/Z set from the whole of A, which it writes (not XBA,
+** whose N/Z are the low byte's)
+*/
+{
+    return (Effect (E).Writes & (R_A | R_NZ)) == (R_A | R_NZ) && !Is (E, "xba") && !Effect (E).Stop;
+}
+
+
+
+static int LabelsFromWithin (CodeSeg* S, const CodeEntry* E, unsigned First, unsigned Last)
+/* True if every label on E is reached only from entries First to Last */
+{
+    unsigned L, R;
+    for (L = 0; L < CE_GetLabelCount (E); ++L) {
+        CodeLabel* Lab = CE_GetLabel ((CodeEntry*) E, L);
+        for (R = 0; R < CL_GetRefCount (Lab); ++R) {
+            unsigned From = CS_GetEntryIndex (S, CL_GetRef (Lab, R));
+            if (From < First || From > Last) {
+                return 0;
+            }
+        }
+    }
+    return 1;
+}
+
+
+
+static int ReachedWithNZFromA (CodeSeg* S, unsigned I)
+/* True if, on every path into entry I, the entry before set N/Z from A: the
+** one before I if it falls through, and, for each label on I, the one before
+** each jump to it (unconditional, without a label itself)
+*/
+{
+    const CodeEntry* E = CS_GetEntry (S, I);
+    unsigned L, R;
+    if (I == 0) {
+        return 0;
+    }
+    if ((CS_GetEntry (S, I - 1)->Info & OF_UBRA) == 0 && !SetsNZFromA (CS_GetEntry (S, I - 1))) {
+        return 0;
+    }
+    for (L = 0; L < CE_GetLabelCount (E); ++L) {
+        CodeLabel* Lab = CE_GetLabel ((CodeEntry*) E, L);
+        for (R = 0; R < CL_GetRefCount (Lab); ++R) {
+            CodeEntry* J = CL_GetRef (Lab, R);
+            unsigned JI = CS_GetEntryIndex (S, J);
+            if ((J->Info & OF_UBRA) == 0 || CE_HasLabel (J) || JI == 0 ||
+                !SetsNZFromA (CS_GetEntry (S, JI - 1))) {
+                return 0;
+            }
+        }
+    }
+    return 1;
+}
+
+
+
+static unsigned OptKeepTest (CodeSeg* S)
+/* The r0 pointer stage, step 4 (plans/r0-pointer.md): a test kept across a
+** deferred increment or decrement (expr.c's DoDeferred: "while (n--)",
+** "if (*p++)"), its flags pushed and pulled:
+**
+**              lda     12,s            (N/Z set from A)
+**              ora     14,s
+**              php                     tay
+**              (the decrement)         (the same, its n,s one less)
+**              plp                     tya
+**              bne     L               (or beq, bmi, bpl)
+**
+** Y keeps A, and TYA sets N/Z from it again (4 cycles, not 7). Only if:
+** - on every path into the PHP, N/Z were set from A by the insn before it;
+** - the insns between are ones Effect knows, none touching Y or the stack
+**   pointer (no push, pull, call, TCS, REP), no n,s operand but a number
+**   above 1 (1,s is P's byte), and their labels are reached from among them;
+** - the PLP is followed by a branch on Z or N, and A, Y and C (the PLP gave
+**   them as before the PHP, but for A) are dead after it on both paths, loops
+**   followed (RegsDeadAll: a counting loop doesn't touch Y at all). V
+**   isn't followed: it is read only by the BVC straight after a comparison's
+**   own SBC, never across a template.
+*/
+{
+    unsigned Changes = 0;
+    unsigned I = 0;
+
+    while (I < CS_GetEntryCount (S)) {
+        CodeEntry* P = CS_GetEntry (S, I);
+        CodeEntry* B;
+        unsigned J, K;
+        int Ok = 1;
+
+        if (!Is (P, "php") || !ReachedWithNZFromA (S, I)) {
+            ++I;
+            continue;
+        }
+        /* The insns between, to the PLP */
+        for (J = I + 1; J < CS_GetEntryCount (S); ++J) {
+            CodeEntry* E = CS_GetEntry (S, J);
+            RegEffect R;
+            long N;
+            if (Is (E, "plp")) {
+                break;
+            }
+            if ((E->Info & OF_CBRA) != 0) {
+                /* a branch: its target checked once the PLP is found */
+                if (E->JumpTo == 0) {
+                    Ok = 0;
+                    break;
+                }
+                continue;
+            }
+            R = Effect (E);
+            if (R.Stop || Is (E, "jsl") || Is (E, "rtl") || Is (E, "rep") ||
+                Is (E, "pha") || Is (E, "phx") || Is (E, "phy") || Is (E, "pla") ||
+                Is (E, "plx") || Is (E, "ply") || Is (E, "php") || Is (E, "pea") ||
+                Is (E, "phb") || Is (E, "phd") || Is (E, "phk") || Is (E, "plb") ||
+                Is (E, "pld") || Is (E, "tcs") || Is (E, "tsc") ||
+                ((R.Reads | R.Writes) & R_Y) != 0 || E->AM == AM65_SR_INDY ||
+                (E->AM == AM65_SR && (!RTNumber (E->Arg, &N) || N < 2 || N > 256))) {
+                Ok = 0;
+                break;
+            }
+        }
+        if (!Ok || J + 1 >= CS_GetEntryCount (S)) {
+            ++I;
+            continue;
+        }
+        /* Branches between stay between, and labels between (and the PLP's)
+        ** are reached from between
+        */
+        for (K = I + 1; K < J && Ok; ++K) {
+            CodeEntry* E = CS_GetEntry (S, K);
+            Ok = LabelsFromWithin (S, E, I + 1, J - 1);
+            if (Ok && (E->Info & OF_CBRA) != 0) {
+                unsigned T = CS_GetEntryIndex (S, E->JumpTo->Owner);
+                Ok = T > I && T <= J;
+            }
+        }
+        B = CS_GetEntry (S, J + 1);
+        if (!Ok || !LabelsFromWithin (S, CS_GetEntry (S, J), I + 1, J - 1) ||
+            (B->Info & OF_CBRA) == 0 || B->JumpTo == 0 || CE_HasLabel (B) ||
+            BranchReads (B) != R_NZ || !RegsDeadAll (S, J + 1, R_A | R_Y | R_C)) {
+            ++I;
+            continue;
+        }
+
+        /* php to tay, plp to tya, the n,s between one less */
+        for (K = I + 1; K < J; ++K) {
+            CodeEntry* E = CS_GetEntry (S, K);
+            long N;
+            if (E->AM == AM65_SR && RTNumber (E->Arg, &N)) {
+                char Buf[32];
+                snprintf (Buf, sizeof (Buf), "%d", (int) N - 1);
+                CE_SetArg (E, Buf);
+            }
+        }
+        {
+            CodeEntry* T = NewCodeEntry (OP65_TAY, AM65_IMP, 0, 0, P->LI);
+            CodeEntry* L = CS_GetEntry (S, J);
+            CodeEntry* U = NewCodeEntry (OP65_TYA, AM65_IMP, 0, 0, L->LI);
+            CS_InsertEntry (S, T, I + 1);
+            CS_MoveLabels (S, P, T);
+            CS_DelEntry (S, I);
+            CS_InsertEntry (S, U, J + 1);
+            CS_MoveLabels (S, L, U);
+            CS_DelEntry (S, J);
+        }
+        ++Changes;
+        ++I;
+    }
+    return Changes;
+}
+
+
+
 /*****************************************************************************/
 /*                What the registers hold (the r0 pointer stage)             */
 /*****************************************************************************/
@@ -1556,6 +1812,7 @@ void RunOpt816 (CodeSeg* S)
         if (StepOn816 ("FarPointer"))     Changes += OptFarPointer (S);
         if (StepOn816 ("RegTrack"))       Changes += OptRegTrack (S);
         if (StepOn816 ("ShiftEight"))     Changes += OptShiftEight (S);
+        if (StepOn816 ("KeepTest"))       Changes += OptKeepTest (S);
         if (StepOn816 ("UnusedWrites"))   Changes += OptUnusedWrites (S);
         if (++Pass > 50) {
             Internal ("The native optimizer doesn't settle");
