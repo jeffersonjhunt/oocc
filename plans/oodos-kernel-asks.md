@@ -123,3 +123,38 @@ Say "as recommended", or answer by number. The answers are recorded below, verba
 3. run816 gains an option that raises an IRQ after a given number of cycles; `memcpy` interrupted by a handler that
    calls `mem*` is tested.
 4. (a): `<oodos.h>`'s 68 shared macros spelled as `os.h` spells them, checked against the pinned oodos's `os.h`.
+
+## The owner's answers on the builder's findings (2026-12-07)
+
+The builder stopped before building the library, on two findings, and the owner answered "as recommended".
+
+**Answer 2's premise was false.** "`string.h`'s functions (all of them)" assumed every one is freestanding. They
+are not. Measured on the large model's objects (`od65 --dump-imports`, libwrk/native816-large):
+
+- Twenty of C's 22 `string.h` functions import only the model mark, or another of the twenty: `memchr`, `memcmp`,
+  `memcpy`, `memmove`, `memset`, `strcat`, `strchr`, `strcmp`, `strcoll` (`strcmp`), `strcpy`, `strcspn`, `strlen`,
+  `strncat`, `strncmp`, `strncpy`, `strpbrk`, `strrchr`, `strspn`, `strstr`, `strxfrm` (`strlen`). (The builder's
+  first report said 22; it is these 20.) `rt816.o` imports nothing.
+- `strerror` imports `_PDCLIB_lc_messages`, from `_PDCLIB_stdinit.o`: PDCLib's locale tables and `stdin`,
+  `stdout` and `stderr` (2,739 bytes of RODATA, 1,931 of DATA, 768 of BSS).
+- `strtok` imports `_PDCLIB_strtok`, which reaches `_PDCLIB_constraint_handler`, then `abort_handler_s`, then
+  `fprintf`, `_PDCLIB_serr` and `abort` (`raise`, `exit`): stdio and the system layer. It also keeps static state
+  (`tmp` in DATA, `max` in BSS).
+- The Annex K `_s` functions (`memcpy_s`, `memmove_s`, `memset_s`, `strcpy_s`, `strncpy_s`, `strcat_s`,
+  `strncat_s`, `strerror_s`, `strerrorlen_s`, `strtok_s`) reach the constraint handler, or `strerror`, the same
+  way.
+- cc65's extras, one module (`cc65/string.o`: `strdup`, `strndup`, `stricmp`, `strcasecmp`, `strnicmp`,
+  `strncasecmp`, `strcasestr`, `strnlen`, `stpcpy`, `bzero`, `__bzero`), import `malloc` and `toupper`.
+
+1. **The library holds the twenty, `rt816`, the `mem*` stub and the mark module** (the builder's option (a)). It
+   leaves out `strtok`, `strerror`, the `_s` functions and cc65's extras until oodos asks; doc/oodos.md names them
+   and why. The link check holds the set. A program that calls one of them fails to link, rather than quietly
+   pulling in the system layer, and that is shown once.
+2. **The `os.h` check: the 62 the pin has.** The pinned oodos (`util/run816/oodos.pin`, 20d836ef3, 2026-12-05)
+   predates S12f: its `os.h` lacks `MEM_ALLOC`, `MEM_FREE`, `MEM_INFO`, `MAF_CROSS`, `MAF_BANK` and `MAF_INBANK`,
+   and its other 62 shared macros are spelled as fb60b5c's. The gate checks those 62 against the pin. The six are
+   spelled as fb60b5c's `os.h` spells them. The pin isn't moved here: moving it is a change of its own, later, after
+   which the test covers all 68.
+3. **`strnlen_s`** is declared in `string.h` (under `__STDC_WANT_LIB_EXT1__`) and defined nowhere. PDCLib itself
+   lacks it: its `functions/string` at 38b588d (oocc's import) and at its master today has no `strnlen_s.c`. It is
+   recorded in UPSTREAM-BUGS.md, and not fixed in this unit.
