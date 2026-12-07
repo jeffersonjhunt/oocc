@@ -16,6 +16,8 @@
 # - The programs overflow signed arithmetic, which is undefined in C. Both builds are the same compiler, so they
 #   must still agree: a difference that comes from the optimizer relying on that is a finding, not noise.
 # - It covers what the generator writes (its header says what); no floating point, strings or recursion.
+# - Each build has 1,000,000,000 cycles; one still running then is a hang. A few programs are long: promote seed
+#   782277 runs about 473,000,000 (plans/upstream-three.md, the owner's answer on the long program).
 # A program that doesn't build, with -O or without, is a failure for any seed, with no "known bug" exception
 # (plans/upstream-three.md, the owner's answer 2).
 #
@@ -87,7 +89,7 @@ if [ "$1" = "--one" ]; then
     esac
     for b in plain O; do
         set +e
-        (cd "$d" && "$RUN816" -x 200000000 "$b.bin" </dev/null >"$b.out" 2>"$b.err")
+        (cd "$d" && "$RUN816" -x 1000000000 "$b.bin" </dev/null >"$b.out" 2>"$b.err")
         echo "$?" >"$d/$b.rc"
         set -e
     done

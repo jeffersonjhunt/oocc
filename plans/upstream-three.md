@@ -92,3 +92,36 @@ after we ship 1.0 of the OOCC"). Then:
 
 1. A constant index is folded modulo 2^16 natively, as a variable index already is.
 2. Afterwards, a program that doesn't build is a failure in every differential run, with no "known bug" exception.
+
+## The owner's answer on the long program (2026-12-07)
+
+The long differential's first run (small model, seeds 780001-785000, 5000 default and 5000 promote programs) had
+one failure: promote seed 782277 was still running at diff.sh's limit of 200,000,000 cycles, with -O and without.
+It isn't hung. With no limit it runs 473,383,956 cycles plain and 466,942,646 with -O, and both builds agree (exit
+30, checksum 69339a1e). main's compiler is the same, in both models. The recommendation was to raise diff.sh's limit
+rather than bound the generator, which would change every seed's program. The owner:
+
+"as recommended"
+
+So:
+
+- diff.sh's cycle limit goes from 200,000,000 to 1,000,000,000. Seed 782277 then agrees in both models. The
+  default range's time doesn't change much: 18 s before, 19 s after, on the arm64 machine.
+- A program that is truly hung still fails at the new limit: run816 exits 254 at 1,000,000,000 cycles (about 11 s
+  for a `for (;;)` loop), and diff.sh counts any exit from 128 up as a failure.
+
+## Progress
+
+- Done: the three fixes (`MoveTrueCvt` with `CS_PoolLabels`; `WrapAddrOffs`; `strnlen_s.c`, in the freestanding
+  library too), their checks (`test/oocc/c/questnest.c`, `wrapidx.c`, `strnlens.c`, `free/free.c`), UPSTREAM-BUGS.md,
+  and diff.sh's header. The 6502's output is byte-identical to main's over test/val, ref, misc, oocc/c and
+  oocc/large, plain and -O. Natively, only the two new tests' output changes over those and `free/free.c`.
+- A judgement call in `WrapAddrOffs`, natively: `ca + 4 - 0xFFFEu`, with `ca` a static array, used to link as
+  `_ca-65530` (ld65 took it). It now gives `_ca+6`, the element a variable index reaches. This is undefined C, and
+  no existing test's output changes. The same form on a local, or with an `unsigned long`, didn't build before.
+- The past-the-end rule, also a judgement call: a static's or a literal's offset that wraps is taken from 0 to
+  $FFFF. Where that is past the object's end it is taken less $10000, so that it stays near the object and links:
+  with `char a[8]`, `(a + 4)[0xFFFFFFF0UL]` gives `_a-12`, not `_a+65524`. Such an offset is undefined C too. An
+  offset that didn't wrap is left as upstream has it (`a[0xFFFFu]` is still `_a+65535`). One within the object is always
+  the positive one, which keeps objects over 32 KB right. A local's or a register variable's offset that wraps is
+  taken from -$8000 to $7FFF.
