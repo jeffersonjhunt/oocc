@@ -96,3 +96,9 @@ vbcc builds aren't affected.
      in those rare forms, but it needs one change at each of six places, and one missed is the same bug.
 
 Say "as recommended", or answer by number. The answers are recorded below, verbatim, before any code.
+
+## The owner's answers (2026-12-07)
+
+"as recommended"
+
+1. A `?:` loads its arms unless it is the whole of an expression statement or of a `for` clause.
