@@ -1,0 +1,78 @@
+#!/bin/sh
+# oocc: an interrupt handler that keeps values in r4-r7 (-O's PromoteSlots, plans/r0-loop.md) interrupting code that
+# keeps its own there, under run816 --irq, in both data models (spec/abi-65816.md sections 5 and 8). irqdp.c is
+# linked with stub.s (section 8's stub, its address from the labels given to run816 --irq-handler) and the model's
+# library, and must exit 42: the interrupted code's results as with interrupts off, and at least 10 interrupts. The
+# period, 100,000 cycles, is well above the handler's time (two mix() calls of 32 bytes: about 21,000 cycles, -O or not), so the
+# program always goes on. Then the must-fail check: stub.s built with SHARED_D (the handler on the interrupted
+# code's direct page, its r0-r3 the interrupted code's) must not pass, in either model.
+#
+# Usage: test/oocc/irq/run.sh RUN816 BINDIR
+# OOCC_OPT: options given to irqdp.c's compile, "-O" for the optimizer's run
+set -e
+[ $# -eq 2 ] || { echo "usage: $0 RUN816 BINDIR" >&2; exit 2; }
+RUN816=$1
+BIN=$2
+H=$(cd "$(dirname "$0")" && pwd)
+R=$(cd "$H/../../.." && pwd)
+W=$(mktemp -d "${TMPDIR:-/tmp}/oocc-irq.XXXXXX")
+trap 'rm -rf "$W"' EXIT
+pass=0
+fail=0
+
+# build MODEL NAME [CA65 OPTIONS]: irqdp.c and stub.s as NAME.bin, and its labels
+build() {
+    case $1 in
+        small) model= ; asm= ; lib=native816 ;;
+        large) model="--data-model large" ; asm="-D __OOCC_LARGE__=1" ; lib=native816-large ;;
+    esac
+    n=$2
+    shift 2
+    [ -f "$R/lib/$lib.lib" ] || { echo "no lib/$lib.lib: build it with make -C libsrc native816" >&2; return 1; }
+    # shellcheck disable=SC2086 # options are words
+    "$BIN/cc65" --native816 $model $OOCC_OPT -o "$W/$n.s" "$H/irqdp.c" &&
+        "$BIN/ca65" -o "$W/$n.o" "$W/$n.s" &&
+        "$BIN/ca65" $asm "$@" -o "$W/$n-stub.o" "$H/stub.s" &&
+        "$BIN/ld65" -C "$R/lib/$lib.cfg" -Ln "$W/$n.lbl" -o "$W/$n.bin" "$W/$n.o" "$W/$n-stub.o" "$R/lib/$lib.lib"
+}
+
+# run NAME: run816's exit code for NAME.bin, interrupted every 100,000 cycles
+run() {
+    handler=$(sed -n 's/^al 0*\([0-9A-Fa-f]*\) \.irq_stub$/\1/p' "$W/$1.lbl")
+    [ -n "$handler" ] || { echo "$1: no irq_stub in the labels"; return 1; }
+    set +e
+    "$RUN816" -x 100000000 --irq 100000 --irq-every 100000 --irq-handler "$handler" "$W/$1.bin" >"$W/$1.out" 2>&1
+    rc=$?
+    set -e
+    return $rc
+}
+
+for m in small large; do
+    if build $m "irq-$m"; then
+        rc=0
+        run "irq-$m" || rc=$?
+        if [ $rc -eq 42 ]; then
+            pass=$((pass + 1))
+        else
+            echo "FAIL: irqdp.c, $m model: exit $rc, not 42 $(cat "$W/irq-$m.out")"
+            fail=$((fail + 1))
+        fi
+    else
+        echo "FAIL: irqdp.c, $m model, didn't build"
+        fail=$((fail + 1))
+    fi
+    # the must-fail: the handler on the interrupted code's direct page
+    if build $m "shared-$m" -D SHARED_D; then
+        rc=0
+        run "shared-$m" || rc=$?
+        if [ $rc -eq 42 ]; then
+            echo "FAIL: irqdp.c with a stub that shares D passed ($m model): the check can't fail"
+            fail=$((fail + 1))
+        fi
+    else
+        echo "FAIL: irqdp.c with SHARED_D, $m model, didn't build"
+        fail=$((fail + 1))
+    fi
+done
+echo "irq: $pass passed, $fail failed"
+[ $fail -eq 0 ]
