@@ -142,3 +142,82 @@ Say "as recommended", or answer by number. The answers are recorded below, verba
    `LIBCODE` → `LIBCODE2`).
 4. `CODE` to `CODE4` and `LIBCODE` to `LIBCODE2`, each `optional` and in its own bank, in every native config.
 5. One OODOS program with more code than a bank, built by `cl65 -t oodos` and run on the 2.2 card.
+
+## Progress
+
+Built on `feat/code-split` (2026-12-07).
+
+- **The compiler** (`src/cc65/compile.c` SplitCode, `codeseg.c` CS_SizeBound). After the optimiser, in the order the
+  functions are written, each is counted; one that would take its segment past `--code-bank-limit` (61,440 by
+  default, 0 is off, at most 65,536) goes in the next segment with those after it. Counts are kept per segment
+  name, so `#pragma code-name` and `--code-name` segments split as CODE does, and a split that runs into a name
+  given explicitly takes that segment's bytes into account. A function over the limit is an error on its first
+  line, naming it, and natively no `.s` is written. `-v -v` prints each function's count and segment. cl65 passes
+  the option. The 6502's path doesn't run any of it.
+- **The count.** `GetInsnSize` for each instruction, as the opcode and addressing mode give it: a 16-bit immediate
+  counts 3 (an 8-bit one after SEP, 2 bytes, is over-counted), long addressing 4, `jeq` and the other long branch
+  macros 5. An entry from an inline asm line counts at least 4, since the assembler chooses its operand's address
+  size. No undercount was found, so the counting wasn't changed (below).
+- **ld65: `fillgap`**, a change the plan didn't foresee. A flat image (run816, the OO-2) puts a bank's bytes at its
+  address only if every bank before it in the file is filled, and `fill = yes` always fills. With it, every native
+  image would have grown by several banks, and oo2-large's would have passed the S1 harness's $30000 bytes (S1
+  large's image is 177,981 bytes today), since the new banks lie past the data bank and the heap. `fillgap = yes`
+  fills an area only if a later area of the same file puts bytes in the file; it is resolved before placement by
+  setting MF_FILL. A program without the new segments links to the same image, byte for byte (checked for all four
+  run816 and OO-2 configs; test/oocc/split.sh checks the image ends in the library's bank).
+- **The configs.** native.cfg: CODE2–CODE4 in banks 3–5, LIBCODE2 in bank 6. native-large.cfg: CODE2–CODE4 in banks
+  5–7 and LIBCODE2 in bank 8, past DBANK (bank 2) and HEAP (bank 4); bank 4's place in the image is fill, loaded
+  before crt0 runs. oo2.cfg and oo2-large.cfg keep CODE2 (bank 2, after the library) and CODE3 (bank 3), which S1's
+  packing uses; CODE4 and LIBCODE2 are in banks 4 and 5 (small), or 6 and 7 past DBANK (4) and HEAP (5) (large).
+  So on the OO-2 configs a split's CODE2 shares bank 2 with the library and the data's image, and a big second
+  piece may not fit there: a limit of the existing meaning kept, not of the split. oodos.cfg: four more memory
+  areas, each a `.816` segment when used (seven at most, of 16).
+- **The skip lists.** val.sh's BIG and LARGE_BIG, and the stale check's `size` kind (and suites.sh's handling of
+  it), are gone; compare-rev12, -rev31 and -rev32 run and pass in both models, plain and -O, under run816, and
+  under OODOS (suites.sh, large -O). **pdclib.sh's LARGE_BIG could not come off:** the stream drivers' (fprintf,
+  printf, vfprintf, vprintf) `main()` is one function, with all of printf_testcases.h, larger than a bank: up to
+  about 69.8 KB unoptimised and 83.2 KB with -O in the large model, by the count. A function can't be split ("Not
+  this unit"). They joined STREAMS, whose entries are now each checked to be refused by the compiler's "more than
+  the code bank limit"; with -O in the small model main() is up to 57.9 KB, and they run, as before.
+- **Tests.** test/oocc/split.sh generates one file of about 140 KB of code (three segments in all four builds) with
+  the cross-split cases, checks the segments, and compares its output with gcc's; in ci/check.sh in both models,
+  plain and -O. test/oocc/err/bigfunc.c, in run.sh: the error on the marked line, no output, and it compiles with
+  `--code-bank-limit 0`. test/oodos/run.sh: SPLIT.816, the same program by `cl65 -t oodos -O`, has four code
+  segments (three of its own and LIBCODE) and prints the host's output.
+- **Against broken compilers** (each in the worktree, put back and rebuilt after): a count of three quarters of the
+  bound: ld65 refused split.sh's program in all four builds, "Segment 'CODE' overflows memory area 'BANK1'" by 12,170
+  to 12,685 bytes. No split at all: refused in all four, overflowing by 60,265 to 77,532 bytes.
+- **The bound against the assembler**, run once (not in the gate): every function of test/val and test/oocc/c,
+  native in both models, plain and -O, 7,572 functions. The compiler's count (`-v -v`) against the assembled size,
+  from labels put around each function's code in the `.s` and ca65's `.out` of their difference. No function's
+  count is below its size. The slack: median 1 byte (0.14%), 90th percentile 5.5%, worst 7,968 bytes (test/oocc/c
+  longconst.c's main, 58,346 counted against 50,378 assembled: its long branches are mostly short); 3.4% over all
+  the code.
+- **`-g`.** compare-rev31 split, built with -g and linked with `--dbgfile`, runs; a CODE2 function's scope and span
+  are in CODE2's segment in the debug file.
+- **Unchanged output.** test/val and test/oocc/c compiled by main's cc65 and this one: the 6502's (sim6502, plain and
+  -Osir) identical; native identical except the files that split: compare-rev12, -rev31 and -rev32 (small plain;
+  large plain and -O), compare-rev32 (small -O), compare-rev34 (large plain). Each differs only in its `.segment`
+  lines, CODE to CODE2.
+
+### Figures
+
+The formerly skipped programs, their code (od65's segment sizes) and segments, in the builds they were skipped in:
+
+| program | build | code | segments |
+|---|---|---|---|
+| compare-rev31 | small, plain | 65,936 (57,063 + 8,873) | 2 |
+| compare-rev32 | small, plain | 70,976 (56,713 + 14,263) | 2 |
+| compare-rev12 | large, plain | 65,948 (57,642 + 8,306) | 2 |
+| compare-rev32 | large, -O | 68,097 (58,936 + 9,161) | 2 |
+
+The others now split too: compare-rev12 small plain (54,935 + 7,915) and large -O (53,137 + 7,658), compare-rev31
+large plain (56,156 + 14,126) and -O (58,758 + 4,299), compare-rev32 small -O (55,175 + 8,578) and large plain
+(55,182 + 20,140), compare-rev34 large plain (54,574 + 6,406). The bound's slack: median 1 byte, worst 7,968.
+
+## Next (the owner, 2026-12-07)
+
+After the code split, the next unit is the r0 pointer stage. It keeps a pointer in r0 across accesses, so the large
+model stops rebuilding argument pointers into r0 for each access, and stops loading and storing the pointer as 4
+bytes on every `*p++`. Its aim is to close the large model's gap to vbcc -O0, which after C4(e) is: create +8.0%,
+lookup +10.5%, the whole run +8.8% (plans/c4e-large-speed.md). It will get its own plan, with questions.
