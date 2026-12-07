@@ -224,9 +224,9 @@ FREE_STRING := memchr memcmp memcpy memmove memset strcat strchr strcmp strcoll 
                strncmp strncpy strpbrk strrchr strspn strstr strxfrm
 FREE_OBJS := $(addprefix $(WRKL)/,$(addsuffix .o,$(FREE_STRING))) $(RT_OBJ) $(WRKF)/model.o
 
-$(LIBF): $(FREE_OBJS) | $(TOP)/lib
+$(LIBF): $(FREE_OBJS) Makefile | $(TOP)/lib
 	$(RM) $@
-	$(AR65) a $@ $^
+	$(AR65) a $@ $(filter %.o,$^)
 
 $(WRKF)/model.o: free/model.s Makefile | $(WRKF)
 	$(CA65) -o $@ $<
