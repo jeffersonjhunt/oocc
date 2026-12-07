@@ -6,7 +6,9 @@
 ** pointer (whose pushed address is pulled and used). Each check returns its own number; all pass: 42.
 ** Seen to fail with -O against compilers broken in a scratch copy (plans/r0-pointer.md, progress): the n,s above
 ** the word left as they were (1), the word removed though an operand reads it (1), and the pull removed though
-** its register is read after (7 in the small model, 6 in the large).
+** its register is read after (7 in the small model, 6 in the large). The pass as first made counted an 8-bit PHA
+** as a word, paired it with a 16-bit pull, and left the stack a byte off: the char locals' checks (8, 9) crashed
+** (255) in both models with -O against that compiler, its source as committed in 70c6d858b.
 ** expect: 42 */
 
 static const unsigned long tab[8] = { 0x00000000UL, 0xF26B8303UL, 0xE13B70F7UL, 0x1350F3F4UL,
@@ -29,6 +31,10 @@ static unsigned mixed(unsigned long a, unsigned long b, unsigned long c)
     return x - y + (unsigned) (a & c);
 }
 static void put(unsigned char *p, unsigned long a, unsigned long b, int i) { p[i] = (unsigned char) (a ^ b); }
+/* chars given their values: each pushed with A 8 bits wide (sep #$20; pha; rep #$20), a byte, not a word, so the
+** epilogue's 16-bit pull is no pair for it (the review's F1) */
+static short charloc(short x) { char a = 1; char b = 2; return x + 1; }
+static short charsplit(short x) { unsigned char lo = x; unsigned char hi = x >> 8; return x * 2 + 2; }
 
 int main(void)
 {
@@ -44,5 +50,7 @@ int main(void)
     put (buf, 0x11223344UL, 0x01020304UL, 2);
     if (buf[2] != 0x40) return 6;
     if (mixed (0x12340F00UL, 0x0000F00FUL, 0x00AB0F0FUL) != (unsigned) (0xFF0FU - 0xAB + 0x0F00U)) return 7;
+    if (charloc (41) != 42) return 8;
+    if (charsplit (20) != 42) return 9;
     return 42;
 }

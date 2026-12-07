@@ -856,6 +856,11 @@ static unsigned OptUnusedWrites (CodeSeg* S)
 
 
 
+static unsigned char* AWidths (CodeSeg* S);
+/* See below */
+
+
+
 static unsigned ShiftRun (CodeSeg* S, unsigned I, const char* Insn)
 /* The number of "Insn a" (asl or lsr) from entry I on, none but the first with
 ** a label
@@ -887,17 +892,23 @@ static unsigned OptShiftEight (CodeSeg* S)
 ** if a shift is left after, so with eight exactly C must be dead after. (A
 ** signed int's shift right, "cmp #$8000; ror a" eight times, has the same
 ** form with a sign extension after, but the S1 trial has none: not made.)
+** Only where A is known 16 bits wide (AWidths): eight shifts of an 8-bit A
+** leave it 0, which the swap doesn't.
 */
 {
     unsigned Changes = 0;
     unsigned I = 0;
+    unsigned char* M8 = AWidths (S);
 
+    if (M8 == 0) {
+        return 0;
+    }
     while (I < CS_GetEntryCount (S)) {
         CodeEntry* E = CS_GetEntry (S, I);
         int Left = Is (E, "asl");
         unsigned N = ShiftRun (S, I, Left? "asl" : "lsr");
         CodeEntry* X;
-        if (N < 8 || (N == 8 && !RegsDead (S, I + 8, R_C))) {
+        if (N < 8 || M8[I] || (N == 8 && !RegsDead (S, I + 8, R_C))) {
             ++I;
             continue;
         }
@@ -906,9 +917,12 @@ static unsigned OptShiftEight (CodeSeg* S)
         CS_MoveLabels (S, E, X);
         CS_InsertEntry (S, NewCodeEntry (OP65_AND, AM65_IMM, Left? "$FF00" : "$00FF", 0, E->LI), I + 1);
         CS_DelEntries (S, I + 2, 8);
+        /* the widths move with the entries: two in, eight out, all 16 bits */
+        memmove (M8 + I + 2, M8 + I + 8, CS_GetEntryCount (S) - (I + 2));
         I += 2;
         ++Changes;
     }
+    xfree (M8);
     return Changes;
 }
 
@@ -1072,18 +1086,24 @@ static unsigned OptKeepTest (CodeSeg* S)
 **   followed (RegsDeadAll: a counting loop doesn't touch Y at all). V
 **   isn't followed: it is read only by the BVC straight after a comparison's
 **   own SBC, never across a template.
+** - A is known 16 bits wide (AWidths) at the PHP: TAY and TYA then move all of
+**   it. (The insns between can't change it: SEP is one Effect doesn't know.)
 */
 {
     unsigned Changes = 0;
     unsigned I = 0;
+    unsigned char* M8 = AWidths (S);
 
+    if (M8 == 0) {
+        return 0;
+    }
     while (I < CS_GetEntryCount (S)) {
         CodeEntry* P = CS_GetEntry (S, I);
         CodeEntry* B;
         unsigned J, K;
         int Ok = 1;
 
-        if (!Is (P, "php") || !ReachedWithNZFromA (S, I)) {
+        if (!Is (P, "php") || M8[I] || !ReachedWithNZFromA (S, I)) {
             ++I;
             continue;
         }
@@ -1162,13 +1182,16 @@ static unsigned OptKeepTest (CodeSeg* S)
         ++Changes;
         ++I;
     }
+    xfree (M8);
     return Changes;
 }
 
 
 
 static int PushBytes (const CodeEntry* E)
-/* The bytes a push (above 0) or a pull (below 0) moves S by, else 0 */
+/* The bytes a push (above 0) or a pull (below 0) moves S by, else 0, with A,
+** X and Y 16 bits wide (OptUnreadPush's only caller sees to it)
+*/
 {
     if (Is (E, "pha") || Is (E, "phx") || Is (E, "phy") || Is (E, "pea") || Is (E, "phd")) {
         return 2;
@@ -1203,18 +1226,25 @@ static unsigned OptUnreadPush (CodeSeg* S)
 ** know, nor TSC or TCS, and no n,s or (n,s),y operand touching the word; those
 ** above it are made two less. The pull's register and N/Z must be dead after
 ** it: they keep what they held before it.
+** All of it with A 16 bits wide (AWidths): an 8-bit PHA or PLA (a char local
+** given its value, "sep #$20; pha; rep #$20") moves S by one byte, and no REP
+** or SEP between. X and Y are always 16 bits wide in the compiler's code.
 */
 {
     unsigned Changes = 0;
     unsigned I = 0;
+    unsigned char* M8 = AWidths (S);
 
+    if (M8 == 0) {
+        return 0;
+    }
     while (I < CS_GetEntryCount (S)) {
         CodeEntry* P = CS_GetEntry (S, I);
         unsigned   K;
         int        Depth = 0;
         int        Found = 0;
 
-        if (!Is (P, "pha") && !Is (P, "phx") && !Is (P, "phy")) {
+        if ((!Is (P, "pha") && !Is (P, "phx") && !Is (P, "phy")) || M8[I]) {
             ++I;
             continue;
         }
@@ -1224,7 +1254,8 @@ static unsigned OptUnreadPush (CodeSeg* S)
             int        B = PushBytes (E);
             long       N;
             if (CE_HasLabel (E) || (E->Info & (OF_CBRA | OF_UBRA)) != 0 || R.Stop ||
-                Is (E, "jsl") || Is (E, "rtl") || Is (E, "tsc") || Is (E, "tcs")) {
+                Is (E, "jsl") || Is (E, "rtl") || Is (E, "tsc") || Is (E, "tcs") ||
+                Is (E, "rep") || Is (E, "sep") || M8[K]) {
                 break;
             }
             if (B < 0 && Depth == 0) {
@@ -1264,14 +1295,18 @@ static unsigned OptUnreadPush (CodeSeg* S)
                 }
                 Depth += PushBytes (E);
             }
+            /* the widths move with the entries (all 16 bits from I to K) */
+            memmove (M8 + K, M8 + K + 1, CS_GetEntryCount (S) - K - 1);
             CS_DelEntry (S, K);
             if (CE_HasLabel (P)) {
                 CS_MoveLabels (S, P, CS_GetEntry (S, I + 1));
             }
+            memmove (M8 + I, M8 + I + 1, CS_GetEntryCount (S) - I - 1);
             CS_DelEntry (S, I);
             ++Changes;
         }
     }
+    xfree (M8);
     return Changes;
 }
 
@@ -1591,6 +1626,83 @@ static int RTFollows (CodeSeg* S)
         }
     }
     return 1;
+}
+
+
+
+static unsigned char* AWidths (CodeSeg* S)
+/* For each entry of S, 1 if A is 8 bits wide as it runs, else 0 (xmalloc'd),
+** or 0 (no array) if that isn't known. A is 16 bits wide at a function's
+** start; SEP #$20 makes it 8 bits, REP #$20 or #$30 16 again. An 8-bit
+** stretch, from a SEP to the next REP, may hold a loop (codegen's copy of an
+** initialiser, "sep #$20; L: lda ...,y; sta (r0),y; dey; bpl L; rep #$20"),
+** if every branch in it goes to a label in it, and every reference to a label
+** in it is from it; and no branch from a 16-bit entry goes to an 8-bit one.
+** Then reading the entries in order gives every path's width (each entry's
+** as it starts). Unknown: any
+** other SEP or REP, XCE, a PHP, PLP, call or return while A is 8 bits wide.
+*/
+{
+    unsigned Count = CS_GetEntryCount (S);
+    unsigned char* M8 = xmalloc (Count + 1);
+    unsigned* Stretch = xmalloc ((Count + 1) * sizeof (unsigned));
+    unsigned I;
+    unsigned Cur = 0;
+    unsigned Next = 0;
+    int Ok = 1;
+
+    for (I = 0; I < Count && Ok; ++I) {
+        CodeEntry* E = CS_GetEntry (S, I);
+        /* the width as the entry starts: a SEP's is 16 bits (a label on it
+        ** is reached from 16-bit code), a REP's its stretch's 8
+        */
+        M8[I] = (unsigned char) (Cur != 0);
+        Stretch[I] = Cur;
+        if (Is (E, "sep") || Is (E, "rep")) {
+            if (E->AM != AM65_IMM || !CE_IsConstImm (E)) {
+                Ok = 0;
+            } else if (Is (E, "sep")) {
+                if (E->Num != 0x20 || Cur != 0) {
+                    Ok = 0;
+                }
+                Cur = ++Next;
+            } else {
+                if (E->Num != 0x20 && E->Num != 0x30) {
+                    Ok = 0;
+                }
+                Cur = 0;
+            }
+        } else if (Is (E, "xce") ||
+                   (Cur != 0 && (Is (E, "php") || Is (E, "plp") || Is (E, "jsl") ||
+                                 Is (E, "rtl") || Is (E, "rts") || Is (E, "rti")))) {
+            Ok = 0;
+        }
+    }
+    for (I = 0; I < Count && Ok; ++I) {
+        CodeEntry* E = CS_GetEntry (S, I);
+        unsigned L, R;
+        if ((E->Info & (OF_CBRA | OF_UBRA)) != 0 || E->JumpTo != 0) {
+            if (E->JumpTo == 0) {
+                Ok = Stretch[I] == 0;
+            } else {
+                Ok = Stretch[CS_GetEntryIndex (S, E->JumpTo->Owner)] == Stretch[I];
+            }
+        }
+        if (Stretch[I] != 0) {
+            for (L = 0; L < CE_GetLabelCount (E) && Ok; ++L) {
+                CodeLabel* Lab = CE_GetLabel (E, L);
+                for (R = 0; R < CL_GetRefCount (Lab) && Ok; ++R) {
+                    Ok = Stretch[CS_GetEntryIndex (S, CL_GetRef (Lab, R))] == Stretch[I];
+                }
+            }
+        }
+    }
+    xfree (Stretch);
+    if (!Ok) {
+        xfree (M8);
+        return 0;
+    }
+    return M8;
 }
 
 
