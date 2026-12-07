@@ -10,6 +10,10 @@
 # and a run whose stack was used to its last byte fails. The volume, unmounted after the runs, must be clean to
 # fsck.oofs (from the oofs pin).
 #
+# SPLIT.816 is the code split's program (plans/code-split.md; test/oocc/split.sh --gen writes it): one file with
+# more code than a bank, which the compiler splits across code segments. Its .816 must have more than one code
+# segment, and it runs from the same list, compared with the host's in the same way.
+#
 # Usage: test/oodos/run.sh BINDIR [OUTDIR]     OUTDIR keeps COM1's text, the host's and the stack lines
 set -e
 [ $# -ge 1 ] || { echo "usage: $0 BINDIR [OUTDIR]" >&2; exit 2; }
@@ -44,9 +48,12 @@ cmake -S "$H" -B "$W/harness" -DCMAKE_BUILD_TYPE=Release -Dooe-6502_DIR="$OOE/bu
 # The programs, both ways
 "$BIN/cl65" -t oodos -O -o "$W/RUNNER.816" "$H/runner.c"
 "$BIN/cl65" -t oodos -O -o "$W/FIRST.816" "$H/first.c"
+sh "$R/test/oocc/split.sh" --gen >"$W/split.c"
+"$BIN/cl65" -t oodos -O -o "$W/SPLIT.816" "$W/split.c"
 "$HOSTCC" -std=c99 -D_POSIX_C_SOURCE=200809L -DRUNNER_HOST -O1 -o "$W/host-runner" "$H/runner.c"
 mkdir "$W/host"
 "$HOSTCC" -std=c99 -D_POSIX_C_SOURCE=200809L -O1 -o "$W/host/FIRST.816" "$H/first.c"
+"$HOSTCC" -std=c99 -O1 -o "$W/host/SPLIT.816" "$W/split.c"
 STACK=$(od -An -tu2 -j16 -N2 "$W/FIRST.816" | tr -d ' ')
 
 # The list: what the program is run with, the echo run's input
@@ -61,12 +68,13 @@ FIRST.816 exit 7
 FIRST.816 ret 42
 FIRST.816 keys
 FIRST.816 tmpfile
+SPLIT.816
 LIST
 echo in >"$W/IN.TXT"
 
 # The volume
 "$W/mkfs.oofs" -q -s 512K -b 1024 -n 2048 -L Tests -T 2026-12-04T12:00:00 "$W/TESTS.IMG"
-for f in RUNNER.816 FIRST.816 LIST.TXT; do "$W/oofs" "$W/TESTS.IMG" cp "$W/$f" ":/$f"; done
+for f in RUNNER.816 FIRST.816 SPLIT.816 LIST.TXT; do "$W/oofs" "$W/TESTS.IMG" cp "$W/$f" ":/$f"; done
 "$W/oofs" "$W/TESTS.IMG" mkdir :/DIR
 "$W/oofs" "$W/TESTS.IMG" cp "$W/IN.TXT" :/DIR/IN.TXT
 
@@ -78,6 +86,15 @@ cp "$W/IN.TXT" "$W/host/DIR/IN.TXT"
 
 # OODOS's: the echo run (the fifth) types its line and Ctrl-D; the keys run (the eighth) Backspace, ^Z and Ctrl-D
 fail=0
+# SPLIT.816's code segments (kind 1), from its header: the count at byte 11, then 16-byte entries from byte 32
+nseg=$(od -An -tu1 -j11 -N1 "$W/SPLIT.816" | tr -d ' ')
+ncode=0
+i=0
+while [ "$i" -lt "$nseg" ]; do
+    [ "$(od -An -tu1 -j$((32 + 16 * i)) -N1 "$W/SPLIT.816" | tr -d ' ')" -ne 1 ] || ncode=$((ncode + 1))
+    i=$((i + 1))
+done
+[ "$ncode" -gt 2 ] || { echo "FAIL: SPLIT.816 has $ncode code segments, not its own two or more and the library's"; fail=1; }
 "$W/harness/oodosrun" -v "$W/AFTER.IMG" "$OOE/oo2/0.11" "$CARD" "$W/TESTS.IMG" "$STACK" "" "" "" "" 'abc def\r\d' "" "" \
     'ab\bc\r\bq\r\zde\zf\r\d' \
     >"$OUT/com1.txt" 2>"$OUT/stack.txt" || { echo "FAIL: the harness"; fail=1; }
@@ -97,7 +114,7 @@ elif ! "$W/fsck.oofs" -n "$W/AFTER.IMG" >"$OUT/fsck.txt" 2>&1; then
     fail=1
 fi
 runs=$(grep -c '^exit: code' "$OUT/com1.txt" || true)
-[ "$runs" -eq 9 ] || { echo "FAIL: $runs runs ended, not 9"; fail=1; }
+[ "$runs" -eq 10 ] || { echo "FAIL: $runs runs ended, not 10"; fail=1; }
 rm -rf "$W"
-if [ "$fail" -eq 0 ]; then echo "OODOS programs: $runs runs, COM1 the host's"; else echo "OODOS programs: FAILED"; fi
+if [ "$fail" -eq 0 ]; then echo "OODOS programs: $runs runs, COM1 the host's; SPLIT.816 $ncode code segments"; else echo "OODOS programs: FAILED"; fi
 [ "$fail" -eq 0 ]

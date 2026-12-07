@@ -79,6 +79,7 @@ Long options:
   --all-cdecl                   Make functions default to __cdecl__
   --bss-name seg                Set the name of the BSS segment
   --check-stack                 Generate stack overflow checks
+  --code-bank-limit n           Natively, split a file's code at n bytes a segment (oocc)
   --code-name seg               Set the name of the CODE segment
   --codesize x                  Accept larger code by factor x
   --cpu type                    Set cpu type (6502, 65c02)
@@ -144,6 +145,39 @@ Here is a description of all the command line options:
   Tells the compiler to generate code that checks for stack overflows. See
   <tt/<ref id="pragma-check-stack" name="#pragma&nbsp;check-stack">/ for an
   explanation of this feature.
+
+
+  <label id="option-code-bank-limit">
+  <tag><tt>--code-bank-limit n</tt></tag>
+
+  oocc, an altered version of cc65: with <tt/--native816/, the most bytes of
+  code one code segment gets from a file, 61440 (60 KB) by default. The
+  65816's program counter wraps within its bank, so a function must lie in one
+  bank, but calls are <tt/JSL/ and function pointers are 24 bits, so a file's
+  functions need not share one. The compiler counts each function's code, after
+  the optimizer, as an upper bound of its assembled size; when the next
+  function would take the segment past n bytes, it and the functions after it
+  go in the next segment: <tt/CODE/, then <tt/CODE2/, <tt/CODE3/, and so on. A
+  segment name that ends in digits counts on from them (<tt/CODE2/ goes on in
+  <tt/CODE3/), whatever the digits were meant for; any other gets a 2
+  (<tt/LIBCODE/ goes on in <tt/LIBCODE2/). Each segment, as <tt/--code-name/
+  or <tt/#pragma code-name/ names it, has its own count. Every native link
+  config (run816's, the OO-2's and OODOS's) gives <tt/CODE2/, <tt/CODE3/,
+  <tt/CODE4/ and <tt/LIBCODE2/ a bank each, apart from <tt/CODE/'s and the
+  library's. So one file may have up to four times n bytes of code; with a
+  lower n, code past four times it would need segments those configs don't
+  give. 0 turns the split off;
+  n is at most 65536. With <tt/-v -v/, each function's count and segment are
+  printed. The 6502's code is never split.
+
+  A single function larger than n bytes is an error that names it. The one
+  limit applies to every segment, so a function between n and 65536 bytes is
+  refused even though <tt/CODE2/ has a bank of its own. To place one, compile
+  its file with <tt/--code-bank-limit 65536/ and put the function in a bank to
+  itself with <tt/#pragma code-name ("CODE2")/ before it (and
+  <tt/#pragma code-name ("CODE")/ after it). The file's other functions are
+  then split at a whole bank too, so <tt/CODE/'s share of the first bank,
+  beside the startup code, is up to you.
 
 
   <label id="option-code-name">

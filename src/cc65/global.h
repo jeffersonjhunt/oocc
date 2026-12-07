@@ -61,6 +61,7 @@ extern unsigned char    PreprocessOnly;         /* Just preprocess the input */
 extern unsigned char    DebugOptOutput;         /* Output debug stuff */
 extern unsigned char    Native816;              /* oocc: the native 65816 back end (spec/abi-65816.md) */
 extern unsigned char    DataModelLarge;         /* oocc: natively, the large data model (section 9) */
+extern unsigned         CodeBankLimit;          /* oocc: natively, a code segment's most bytes before the next; 0 is no split */
 extern unsigned         RegisterSpace;          /* Space available for register vars */
 
 /* Stackable options */

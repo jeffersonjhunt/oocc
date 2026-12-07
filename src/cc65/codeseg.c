@@ -1433,6 +1433,32 @@ int CS_IsBasicBlock (CodeSeg* S, unsigned First, unsigned Last)
 
 
 
+unsigned long CS_SizeBound (CodeSeg* S)
+/* oocc: an upper bound of the bytes S assembles to as native 65816 code, for
+** the code split (plans/code-split.md). Each instruction counts at the size
+** GetInsnSize gives its opcode and addressing mode: a 16-bit immediate at its
+** longest, a long branch macro (jeq and the rest) at its longest, five bytes.
+** One from an inline asm line counts at least as the longest instruction,
+** four bytes, since its operand's address size is the assembler's to choose.
+** Entries the optimiser makes (OptFarPointer's among them) have known sizes,
+** so they need no such mark.
+*/
+{
+    unsigned long Size = 0;
+    unsigned I;
+    for (I = 0; I < CS_GetEntryCount (S); ++I) {
+        const CodeEntry* E = CS_GetEntry (S, I);
+        unsigned N = GetInsnSize (E->OPC, E->AM);
+        if ((E->Flags & CEF_ASMLINE) != 0 && N < 4) {
+            N = 4;
+        }
+        Size += N;
+    }
+    return Size;
+}
+
+
+
 void CS_OutputPrologue (const CodeSeg* S)
 /* If the given code segment is a code segment for a function, output the
 ** assembler prologue into the file. That is: Output a comment header, switch

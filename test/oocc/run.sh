@@ -8,7 +8,8 @@
 # other, since its RTL returns somewhere else.
 # test/oocc/abi/calls.s, the convention's call sequences by hand, must exit 42 too.
 # test/oocc/err/fpcast.c must fail to compile, with its errors on the lines it marks; test/oocc/err/fpint.c must
-# compile, with its warnings on the lines it marks.
+# compile, with its warnings on the lines it marks; test/oocc/err/bigfunc.c must be refused, a function larger than
+# the code bank limit (the code split), on the line it marks.
 # Then the checks are shown to fail: ret42.c held to 43 must be reported as a failure, and ret42.c with a push
 # added after it loads its result (an unbalanced stack) must not pass.
 #
@@ -120,6 +121,22 @@ if got=$("$BIN/cc65" --native816 $MODEL $OOCC_OPT $INC -o "$W/fpint.s" "$H/err/f
     fi
 else
     echo "err/fpint.c: didn't compile: $got"
+    fail=$((fail + 1))
+fi
+# test/oocc/err/bigfunc.c (the code split, plans/code-split.md) must be refused, its function larger than the code
+# bank limit named on the line marked ERR, counted in cc65's summary, and nothing written; with --code-bank-limit 0
+# (no split) it compiles
+want=$(grep -n 'ERR \*/' "$H/err/bigfunc.c" | cut -d: -f1 | tr '\n' ' ')
+msgs=$("$BIN/cc65" --native816 $MODEL $OOCC_OPT -o "$W/bigfunc.s" "$H/err/bigfunc.c" 2>&1 || true)
+got=$(echo "$msgs" | sed -n "s/.*bigfunc\.c:\([0-9]*\): Error: Function 'big' has up to [0-9]* bytes of code, more than the code bank limit.*/\1/p" |
+    tr '\n' ' ')
+if [ -n "$want" ] && [ "$want" = "$got" ] && [ ! -e "$W/bigfunc.s" ] &&
+    echo "$msgs" | grep -q '^1 errors and [0-9]* warnings generated' &&
+    "$BIN/cc65" --native816 $MODEL $OOCC_OPT --code-bank-limit 0 -o "$W/bigfunc0.s" "$H/err/bigfunc.c"; then
+    pass=$((pass + 1))
+else
+    echo "err/bigfunc.c: errors on lines '$got', expected '$want'; or no summary; or it wrote output; or it didn't" \
+        "compile unsplit"
     fail=$((fail + 1))
 fi
 rm -rf "$W"

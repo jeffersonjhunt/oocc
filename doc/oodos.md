@@ -22,6 +22,22 @@ model doesn't link.
 Every OODOS call is available through `<oodos.h>`, for what C's library doesn't do: `oodos_call(fn, arg)` and
 `oodos_callp(fn, pointer)` return 0 or OODOS's error, leaving A and X in `oodos_a` and `oodos_x`.
 
+## How much code
+
+A function's code must fit in one bank, up to 64 KB, since the 65816's program counter wraps within its bank. A file's
+code may span banks: the compiler fills a code segment with the file's functions up to 60 KB, then goes on in the
+next (`CODE`, `CODE2`, `CODE3`, `CODE4`). Each is a `.816` segment of its own, which OODOS loads into a bank of its
+choosing. A function larger than 60 KB is a compile-time error naming it. `cl65 --code-bank-limit N` changes the
+60 KB (0 turns the split off). The library's code is in `LIBCODE`, a segment of its own (`LIBCODE2` is there for a
+library file larger than the limit).
+
+So a single-file program has up to four times the limit of its own code, about 240 KB at the default, in at most
+four segments, plus the library's; with a lower limit, code past four times it would need segments `oodos.cfg`
+doesn't give (it has `CODE` to `CODE4`). A
+program of several files is different. Each file's code starts in `CODE`, and ld65 doesn't split a segment, so the
+files' `CODE` together must fit in one bank, beside crt0's few hundred bytes. Past that, place files apart with
+`--code-name CODE2` (and so on), each such segment up to a bank. A `.816` has at most 16 segments.
+
 ## The stack
 
 ```

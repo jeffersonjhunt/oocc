@@ -107,6 +107,7 @@ static Collection       MemoryAreas = STATIC_COLLECTION_INITIALIZER;
 #define MA_FILL         0x0020
 #define MA_FILLVAL      0x0040
 #define MA_BANK         0x0080
+#define MA_FILLGAP      0x0100
 
 /* Segment list */
 static Collection       SegDescList = STATIC_COLLECTION_INITIALIZER;
@@ -417,6 +418,7 @@ static void ParseMemory (void)
         {   "DEFINE",   CFGTOK_DEFINE   },
         {   "FILE",     CFGTOK_FILE     },
         {   "FILL",     CFGTOK_FILL     },
+        {   "FILLGAP",  CFGTOK_FILLGAP  },
         {   "FILLVAL",  CFGTOK_FILLVAL  },
         {   "SIZE",     CFGTOK_SIZE     },
         {   "START",    CFGTOK_START    },
@@ -481,6 +483,18 @@ static void ParseMemory (void)
                     CfgBoolToken ();
                     if (CfgTok == CFGTOK_TRUE) {
                         M->Flags |= MF_FILL;
+                    }
+                    CfgNextTok ();
+                    break;
+
+                case CFGTOK_FILLGAP:
+                    /* oocc: fill to the end, as `fill', but only if a memory
+                    ** area after this one in its file has bytes in the file
+                    */
+                    FlagAttr (&M->Attr, MA_FILLGAP, "FILLGAP");
+                    CfgBoolToken ();
+                    if (CfgTok == CFGTOK_TRUE) {
+                        M->Flags |= MF_FILLGAP;
                     }
                     CfgNextTok ();
                     break;
@@ -1973,6 +1987,54 @@ static void CreateLoadDefines (SegDesc* S, unsigned long SegAddr)
 
 
 
+static int MemHasFileBytes (const MemoryArea* M)
+/* oocc: true if memory area M puts bytes in its file: it is filled, or it
+** loads a segment that isn't BSS and has bytes, or is placed at an address
+** (which the file reaches by fill)
+*/
+{
+    unsigned I;
+    if (M->Flags & MF_FILL) {
+        return 1;
+    }
+    for (I = 0; I < CollCount (&M->SegList); ++I) {
+        const SegDesc* S = CollConstAt (&M->SegList, I);
+        if (S->Load == M && (S->Flags & SF_BSS) == 0 &&
+            (S->Seg->Size > 0 || (S->Flags & (SF_START | SF_OFFSET)) != 0)) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+
+
+static void ResolveFillGaps (void)
+/* oocc: a memory area with `fillgap' is filled, as one with `fill' is, if a
+** memory area after it in its file puts bytes in the file: so that area's
+** bytes land at their offset, as the native 65816 configs' optional code
+** banks need, and a file that doesn't use them is no longer for them.
+*/
+{
+    unsigned I;
+    for (I = 0; I < CollCount (&FileList); ++I) {
+        File* F = CollAtUnchecked (&FileList, I);
+        int Later = 0;
+        unsigned J = CollCount (&F->MemoryAreas);
+        while (J-- > 0) {
+            MemoryArea* M = CollAtUnchecked (&F->MemoryAreas, J);
+            if ((M->Flags & MF_FILLGAP) != 0 && Later) {
+                M->Flags |= MF_FILL;
+            }
+            if (MemHasFileBytes (M)) {
+                Later = 1;
+            }
+        }
+    }
+}
+
+
+
 unsigned CfgProcess (void)
 /* Process the config file, after reading in object files and libraries. This
 ** includes postprocessing of the config file data; but also assigning segments,
@@ -1992,6 +2054,9 @@ unsigned CfgProcess (void)
 
     /* Postprocess segments */
     ProcessSegments ();
+
+    /* oocc: fill the memory areas with `fillgap' that need it */
+    ResolveFillGaps ();
 
     /* Walk through each of the memory sections. Add up the sizes; and, check
     ** for an overflow of the section. Assign the start addresses of the

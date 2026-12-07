@@ -31,22 +31,17 @@ W=$(mktemp -d "${TMPDIR:-/tmp}/oocc-pdclib.XXXXXX")
 # Not run, by driver name:
 # - PDCLib's marker that the function is tested by another driver (TESTCASE( NO_TESTDRIVER ) always fails):
 ELSEWHERE="abort_handler_s ignore_handler_s _PDCLIB_init_file_t strerrorlen_s _PDCLIB_load_lc_collate"
-# - each one's main(), all of printf_testcases.h in one function, is larger than a bank unoptimised, so it
-#   doesn't link; the string drivers (sprintf and its kin) run the same cases. With -O (C3(c)) they fit, and run
-#   (only for the word -O itself: -Oi, -Or and -Os leave them out, as before):
+# - each one's main(), all of printf_testcases.h in one function, is larger than a bank: unoptimised in both models,
+#   and with -O in the large model (C4(c)). A function lies in one bank (spec/abi-65816.md section 2), so the
+#   compiler's code split (plans/code-split.md) can't place it, and refuses it: "more than the code bank limit".
+#   The string drivers (sprintf and its kin) run the same cases. With -O in the small model (C3(c)) main() fits,
+#   and they run (only for the word -O itself: -Oi, -Or and -Os leave them out, as before). Each listed is still
+#   compiled, and must still be refused so: one that compiles fails the run, so a stale entry shows.
 STREAMS="fprintf printf vfprintf vprintf"
-case " $OOCC_OPT " in *" -O "*) STREAMS= ;; esac
+case " $OOCC_OPT " in *" -O "*) [ "$LIBNAME" = native816-large ] || STREAMS= ;; esac
 # - they need a 64-bit intmax_t:
 INTMAX64="strtoimax strtoumax"
-# - C4(c), the owner's answer "a" (plans/c4-large-data.md): in the large model with -O, the stream drivers' code is
-#   still larger than its code bank (bank 1, native816-large.cfg), by the measured overflow: fprintf by 16,825
-#   bytes, printf by 13,723, vfprintf by 17,377, vprintf by 16,985. Each is still built, and must still overflow:
-#   one that links fails the run, so a stale entry shows.
-LARGE_BIG=
-if [ "$LIBNAME" = native816-large ]; then
-    case " $OOCC_OPT " in *" -O "*) LARGE_BIG="fprintf printf vfprintf vprintf" ;; esac
-fi
-SKIP=" $(echo $ELSEWHERE $STREAMS $INTMAX64 $LARGE_BIG) "
+SKIP=" $(echo $ELSEWHERE $STREAMS $INTMAX64) "
 
 # The functions the library has in assembly (libsrc/native816/string/, C3(a)): their drivers are built with
 # -DREGTEST, which leaves out PDCLib's C copy of the function, so they test the library's.
@@ -81,14 +76,14 @@ seen=" "
 for src in $(make -s -C "$P" pdclib-srcs); do
     n=$(basename "$src" .c)
     seen="$seen$n "
-    case " $LARGE_BIG " in
+    case " $STREAMS " in
         *" $n "*)
             out=$(run "$P/$src") || true
             case "$out" in
-                *"didn't build"*) grep -q "overflows memory area" "$W/$n.log" ||
-                    { echo "FAIL: $n: listed as larger than a bank in the large model, but fails otherwise: $out";
+                *"didn't build"*) grep -q "Function 'main' has up to .* more than the code bank limit" "$W/$n.log" ||
+                    { echo "FAIL: $n: listed as its main() larger than a bank, but fails otherwise: $out";
                       fail=$((fail + 1)); } ;;
-                *) echo "FAIL: $n: listed as larger than a bank in the large model, but it fits: take it off"
+                *) echo "FAIL: $n: listed as its main() larger than a bank, but it builds: take it off"
                    fail=$((fail + 1)) ;;
             esac ;;
     esac

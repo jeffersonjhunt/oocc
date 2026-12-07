@@ -54,6 +54,7 @@
 #include "asmcode.h"
 #include "asmlabel.h"
 #include "casenode.h"
+#include "codeent.h"
 #include "codeseg.h"
 #include "dataseg.h"
 #include "error.h"
@@ -5374,6 +5375,19 @@ void g_asmcode (struct StrBuf* B)
            continue;
        }
        break;
+    }
+
+    if (Native816) {
+        /* oocc: the code split counts an inline asm line at the longest
+        ** instruction (plans/code-split.md), so the entries it makes are
+        ** marked
+        */
+        unsigned I = CS_GetEntryCount (CS->Code);
+        AddCodeLine ("%.*s", len, buf);
+        while (I < CS_GetEntryCount (CS->Code)) {
+            CS_GetEntry (CS->Code, I++)->Flags |= CEF_ASMLINE;
+        }
+        return;
     }
 
     AddCodeLine ("%.*s", len, buf);

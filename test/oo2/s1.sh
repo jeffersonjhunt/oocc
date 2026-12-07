@@ -7,8 +7,9 @@
 # the harness's checks all hold: the image returns to the monitor, COM1's trial lines are the host's (the same
 # sources built by the host's cc, host_ref.c), and the RAM device is the host's, byte for byte.
 #
-# The code is more than a bank, so each file's code goes in CODE (bank 1), CODE2 (bank 2, after the library and
-# the data's image) or CODE3 (bank 3), packed by size, largest first (oo2.cfg). The sizes, the cycles and the
+# The code is more than a bank, so each file's code goes in CODE (bank 1), BANK2CODE (bank 2, after the library and
+# the data's image) or BANK3CODE (bank 3), packed by size, largest first (oo2.cfg; the code split's CODE2 and on
+# are banks of their own, past these). The sizes, the cycles and the
 # stack are printed, and kept in OUTDIR if one is given.
 #
 # C4(d): OOCC_MODEL=large builds the trial in the large data model (spec/abi-65816.md section 9,
@@ -121,7 +122,7 @@ if grep -q '^none ' "$W/plan"; then
 fi
 while read -r b f; do
     n=$(basename "$f" .c)
-    case $b in 1) seg=CODE ;; 2) seg=CODE2 ;; 3) seg=CODE3 ;; esac
+    case $b in 1) seg=CODE ;; 2) seg=BANK2CODE ;; 3) seg=BANK3CODE ;; esac
     # shellcheck disable=SC2086
     "$BIN/cc65" $CFLAGS --code-name "$seg" -o "$W/$n.s" "$f" >"$W/$n.log" 2>&1 &&
         "$BIN/ca65" -o "$W/$n.o" "$W/$n.s" >>"$W/$n.log" 2>&1 || { cat "$W/$n.log"; exit 1; }
@@ -145,7 +146,7 @@ lib=0
 ro=0
 for f in "$OOFS"/lib/*.c; do
     n=$(basename "$f" .c)
-    lib=$((lib + $("$BIN/od65" --dump-segsize "$W/$n.o" | awk '$1 ~ /^CODE[23]?:$/ { s += $2 } END { print s + 0 }')))
+    lib=$((lib + $("$BIN/od65" --dump-segsize "$W/$n.o" | awk '$1 ~ /^(CODE|BANK[23]CODE):$/ { s += $2 } END { print s + 0 }')))
     ro=$((ro + $("$BIN/od65" --dump-segsize "$W/$n.o" | awk '$1 == "RODATA:" { print $2 }')))
 done
 echo "liboofs: $lib bytes of code, $ro of constants; the image $(wc -c <"$OUT/s1.bin") bytes"
