@@ -8,14 +8,21 @@
 ** - a pointer reloaded after a label reached by two paths with different values (a loop's head, the pointer
 **   changed in the body);
 ** - r0 overwritten by a far store (through another pointer) between two accesses;
-** - two pointers in stack slots, the second's slot at the first's offset after a push between the two loads.
+** - two pointers in stack slots, the second's slot at the first's offset after a push between the two loads;
+** - a local whose address is taken, saved, changed through its address, and given the saved value again (the
+**   review's F2): the last store isn't redundant, though the pass saw the same value in the slot before; the
+**   address from &v, and from a call.
 ** Each check returns its own number; all pass: 42.
 ** Seen to fail with -O against passes broken in a scratch copy (plans/r0-pointer.md, progress): stores through a
 ** pointer forgetting nothing (1, large model); calls forgetting nothing (2, large); labels forgetting nothing (3,
 ** both models); pushes and pulls not moving the slots' keys (6, both). The far store is guarded twice, as its
 ** STA [r0],Y forgets everything and its STA r0 renumbers r0: with stores through a pointer forgetting nothing and
 ** a pseudo-register's number kept at a store once it has one, it fails at 1, and at 4 with check 1 taken out
-** (large). In the small model a pointer is held in Y, which a store through a pointer or a call changes anyway.
+** (large). Checks 1, 2 and 4 fail only in the large model: in the small model the pointer in question is held in Y,
+** which the store through a pointer or the call between changes anyway, so the reload stays whatever the broken
+** pass knows. Against a store through a pointer (STA (1,s),y) forgetting nothing, the file fails at 7 in the small
+** model and 1 in the large; checks 7 and 8 each fail alone (the checks before taken out) in both models, as the
+** stack slot is what's stale.
 ** expect: 42 */
 
 static unsigned char a1[8] = { 10, 11, 12, 13, 14, 15, 16, 17 };
@@ -67,6 +74,27 @@ static int bypush(unsigned char *x, unsigned char *y, int k)
     return x[1] + (k + y[1]);
 }
 
+/* 7, 8: a local's own slot changed through its address, then stored again from a copy */
+static short *same(short *p) { return p; }
+static short restore(short k)
+{
+    short v = k, t;
+    short *pv = &v;
+    t = v;
+    *pv = 9;
+    v = t;
+    return *pv;
+}
+static short restorecall(short k)
+{
+    short v = k, t;
+    short *pv = same (&v);
+    t = v;
+    *pv = 9;
+    v = t;
+    return *pv;
+}
+
 int main(void)
 {
     if (byaddr (a1) != 11 + 13) return 1;
@@ -75,5 +103,7 @@ int main(void)
     if (byfarstore (a1, a2) != 12 + 12 || a2[3] != 99) return 4;
     if (byfarstore (a1 + 1, a1) != 13 + 99) return 5;
     if (bypush (a1, a2, 5) != 11 + 5 + 21) return 6;
+    if (restore (42) != 42) return 7;
+    if (restorecall (42) != 42) return 8;
     return 42;
 }
