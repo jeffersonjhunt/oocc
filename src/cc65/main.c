@@ -1329,9 +1329,16 @@ int main (int argc, char* argv[])
     /* Create the output file if we didn't had any errors */
     if (PreprocessOnly == 0 && (GetTotalErrors () == 0 || Debug)) {
 
-        /* Emit literals, do cleanup and optimizations */
+        /* Emit literals, do cleanup and optimizations. oocc: natively, the
+        ** code split may refuse a function here, after Compile's report, so
+        ** errors found here are reported again
+        */
+        unsigned Errors = GetTotalErrors ();
         FinishCompile ();
         Finished = 1;
+        if (Native816 && GetTotalErrors () > Errors) {
+            ErrorReport ();
+        }
     }
 
     /* oocc: natively, FinishCompile may refuse a function larger than the code

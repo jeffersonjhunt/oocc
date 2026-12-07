@@ -1000,20 +1000,20 @@ static void OptCheckStack (const char* Opt attribute ((unused)),
 
 
 
-static void OptCodeLabel (const char* Opt attribute ((unused)), const char* Arg)
-/* Handle the --code-label option */
-{
-    CmdAddArg2 (&CO65, "--code-label", Arg);
-}
-
-
-
 static void OptCodeBankLimit (const char* Opt attribute ((unused)), const char* Arg)
 /* Handle the --code-bank-limit option (oocc): the compiler's, natively (the
 ** code split, plans/code-split.md)
 */
 {
     CmdAddArg2 (&CC65, "--code-bank-limit", Arg);
+}
+
+
+
+static void OptCodeLabel (const char* Opt attribute ((unused)), const char* Arg)
+/* Handle the --code-label option */
+{
+    CmdAddArg2 (&CO65, "--code-label", Arg);
 }
 
 
@@ -1501,8 +1501,8 @@ int main (int argc, char* argv [])
         { "--cc-args",             1, OptCCArgs             },
         { "--cfg-path",            1, OptCfgPath            },
         { "--check-stack",         0, OptCheckStack         },
-        { "--code-label",          1, OptCodeLabel          },
         { "--code-bank-limit",     1, OptCodeBankLimit      },
+        { "--code-label",          1, OptCodeLabel          },
         { "--code-name",           1, OptCodeName           },
         { "--codesize",            1, OptCodeSize           },
         { "--color",               1, OptColor              },

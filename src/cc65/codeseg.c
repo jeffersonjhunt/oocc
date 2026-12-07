@@ -1440,6 +1440,8 @@ unsigned long CS_SizeBound (CodeSeg* S)
 ** longest, a long branch macro (jeq and the rest) at its longest, five bytes.
 ** One from an inline asm line counts at least as the longest instruction,
 ** four bytes, since its operand's address size is the assembler's to choose.
+** Entries the optimiser makes (OptFarPointer's among them) have known sizes,
+** so they need no such mark.
 */
 {
     unsigned long Size = 0;
