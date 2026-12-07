@@ -2595,9 +2595,46 @@ static int IsSymChar (char C)
 
 
 
+static int IsSimpleTerm (const char* P, size_t Len)
+/* True if the Len characters at P are one term ReplacePlaceholder may fold:
+** decimal digits, a symbol's name, or a "$" and hex digits
+*/
+{
+    size_t I;
+    if (Len == 0) {
+        return 0;
+    }
+    if (*P == '$') {
+        if (Len == 1) {
+            return 0;
+        }
+        for (I = 1; I < Len; ++I) {
+            if (!IsXDigit (P[I])) {
+                return 0;
+            }
+        }
+        return 1;
+    }
+    for (I = 0; I < Len; ++I) {
+        if (!IsSymChar (P[I])) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+
+
 static int ReplacePlaceholder (CodeEntry* E, const char* Name, unsigned Size)
-/* Put Size for Name in E's operand ("n+__va1+__va2" or "__va1"). Returns
-** true if E's operand had it.
+/* Put Size for Name in E's operand. A sum of simple terms ("n+__va1+__va2",
+** "__va1", an asm statement's "$05+__va1") is folded: its decimal terms and
+** Size summed, first, and the others kept after it, as the code generator
+** and the optimizer read a stack operand. Any other operand (an asm
+** statement's "$08+__va1+2-2", "<($03+__va1+1)", "$08+__va1-$06+__va1": K1,
+** K2) has every Name, bounded by characters no symbol has, replaced by Size
+** where it stands, and an argument's "$08+__va1" by the one number it is
+** ("$0A"), so that "-%o" subtracts all of it. Returns true if E's operand
+** had it.
 */
 {
     const char* A = E->Arg;
@@ -2605,16 +2642,62 @@ static int ReplacePlaceholder (CodeEntry* E, const char* Name, unsigned Size)
     char Rest[128];
     unsigned long N = 0;
     size_t NameLen = strlen (Name);
+    size_t Len;
     int Found = 0;
+    int Simple = 1;
     const char* P;
     Rest[0] = '\0';
     if (A == 0 || strstr (A, Name) == 0) {
         return 0;
     }
-    P = A;
-    while (*P) {
+    for (P = A; Simple && *P; ) {
         const char* End = strchr (P, '+');
-        size_t Len = End? (size_t) (End - P) : strlen (P);
+        Len = End? (size_t) (End - P) : strlen (P);
+        Simple = IsSimpleTerm (P, Len);
+        P = End? End + 1 : P + Len;
+        if (End && *P == '\0') {
+            Simple = 0;
+        }
+    }
+    if (!Simple) {
+        Len = 0;
+        P = A;
+        while (*P && Len + 24 < sizeof (Buf)) {
+            const char* H = P + 1;
+            while (*P == '$' && IsXDigit (*H)) {
+                ++H;
+            }
+            if (H > P + 1 && *H == '+' && strncmp (H + 1, Name, NameLen) == 0 &&
+                (P == A || !IsSymChar (P[-1])) && !IsSymChar (H[1 + NameLen])) {
+                /* asmstmt.c's "$08+__vaN", the offset of an argument: one
+                ** number, as "-%o" and "%o*2" mean it
+                */
+                unsigned long V = strtoul (P + 1, 0, 16) + Size;
+                Len += sprintf (Buf + Len, (V > 0xFF)? "$%04lX" : "$%02lX", V);
+                P = H + 1 + NameLen;
+                Found = 1;
+            } else if (strncmp (P, Name, NameLen) == 0 &&
+                (P == A || !IsSymChar (P[-1])) && !IsSymChar (P[NameLen])) {
+                Len += sprintf (Buf + Len, "%u", Size);
+                P += NameLen;
+                Found = 1;
+            } else {
+                Buf[Len++] = *P++;
+            }
+        }
+        if (*P) {
+            Internal ("An operand too long for its frame's size: %s", A);
+        }
+        if (!Found) {
+            return 0;
+        }
+        Buf[Len] = '\0';
+        CE_SetArg (E, Buf);
+        return 1;
+    }
+    for (P = A; *P; ) {
+        const char* End = strchr (P, '+');
+        Len = End? (size_t) (End - P) : strlen (P);
         if (Len == NameLen && strncmp (P, Name, Len) == 0) {
             N += Size;
             Found = 1;
@@ -2627,28 +2710,7 @@ static int ReplacePlaceholder (CodeEntry* E, const char* Name, unsigned Size)
         P = End? End + 1 : P + Len;
     }
     if (!Found) {
-        /* J2: an asm statement's operand, with Name as a term of an
-        ** expression ("$03+__va1-1", "<($03+__va1)"): Size put in its place
-        */
-        size_t Len = 0;
-        Found = 0;
-        P = A;
-        while (*P && Len + 24 < sizeof (Buf)) {
-            if (strncmp (P, Name, NameLen) == 0 &&
-                (P == A || !IsSymChar (P[-1])) && !IsSymChar (P[NameLen])) {
-                Len += sprintf (Buf + Len, "%u", Size);
-                P += NameLen;
-                Found = 1;
-            } else {
-                Buf[Len++] = *P++;
-            }
-        }
-        if (!Found || *P) {
-            return 0;
-        }
-        Buf[Len] = '\0';
-        CE_SetArg (E, Buf);
-        return 1;
+        return 0;
     }
     if (E->AM == AM65_SR && Rest[0] == '\0' && N > 255) {
         n816_todo ("a local more than 255 bytes from the stack pointer");
@@ -2725,15 +2787,25 @@ static unsigned TmpRegionClose (void)
         if (TmpSize > 0) {
             ReplacePlaceholder (E, Name, TmpSize);
         } else if (E->Arg != 0 && strstr (E->Arg, Name) != 0) {
-            /* "+__vaN" taken out: the operand as it would have been (an
-            ** asm statement's "$05+__vaN" stays "$05")
+            /* Every "+__vaN" taken out: the operand as it would have been
+            ** (an asm statement's "$05+__vaN" stays "$05"; K2: each of two,
+            ** "$08+__vaN-$06+__vaN")
             */
             char Buf[128];
-            const char* P = strstr (E->Arg, Name);
-            size_t Pre = (size_t) (P - E->Arg);
-            CHECK (Pre > 0 && E->Arg[Pre - 1] == '+' && Pre + strlen (P) < sizeof (Buf));
-            memcpy (Buf, E->Arg, Pre - 1);
-            strcpy (Buf + Pre - 1, P + strlen (Name));
+            const char* A = E->Arg;
+            const char* P;
+            size_t NameLen = strlen (Name);
+            size_t Len = 0;
+            CHECK (strlen (A) < sizeof (Buf));
+            for (P = A; *P; ) {
+                if (*P == '+' && strncmp (P + 1, Name, NameLen) == 0 &&
+                    !IsSymChar (P[1 + NameLen])) {
+                    P += 1 + NameLen;
+                } else {
+                    Buf[Len++] = *P++;
+                }
+            }
+            Buf[Len] = '\0';
             CE_SetArg (E, Buf);
         }
     }
