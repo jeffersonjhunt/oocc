@@ -8,8 +8,10 @@
 
 
 
-/* S at the call to setjmp, its return address (3 bytes in 4), and D */
-typedef unsigned jmp_buf [4];
+/* S at the call to setjmp, its return address (3 bytes in 4), D, and r4-r7
+** (callee-saved, spec/abi-65816.md section 5: 16 bytes)
+*/
+typedef unsigned jmp_buf [12];
 
 
 
