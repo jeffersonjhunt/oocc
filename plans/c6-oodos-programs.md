@@ -350,3 +350,8 @@ The owner: **"as recommended"**. Each finding's disposition:
   file. A future expected-hang entry (an exit 254 listed) would leave a volume unchecked, so reconsider this then.
 - **The sample, documented** (here and in doc/oodos.md): the x86-64 sample omits the stale checks that run programs.
   arm64's gate and `ci/oodos-suites.sh` run them.
+- **The gates after the review (5bcf65dbc):**
+  - Local (aarch64) passed in 260 s. The suites step took 67 s: val 281 passed, 0 failed, 30 not run (listed),
+    7 run as expected failures; ref 54, 0, 7.
+  - Remote (x86-64, intel-nuc) passed in 1,102 s. The sample took 265 s: val 71 passed, 0 failed, 37 not run
+    (listed), 210 not in the sample; ref 54, 0, 7.
