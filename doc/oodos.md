@@ -33,9 +33,10 @@ The stack can be 256 to 16,384 bytes, and is 4,096 if not given. Anything outsid
 **A stack is shared memory.** OODOS gives every running program its stack, its direct page and its command line from
 bank 0's one pool. A program that runs another holds its own stack while the other runs, and so on down the chain.
 Don't ask for 16 KB just to be safe. Measure what the program uses, and ask for that with some room above it.
-oocc's OODOS harness (`test/oodos/run.sh`) reports each run's deepest stack use. A C program that doesn't recurse
-deeply or keep big arrays in its locals uses a few hundred bytes. The first test program's deepest run used 292 bytes,
-OODOS's own calls included.
+oocc's OODOS harness (`test/oodos/run.sh`, `suites.sh`) reports each run's deepest stack use. A C program that doesn't
+recurse deeply or keep big arrays in its locals uses a few hundred bytes. The first test program's deepest run used
+292 bytes, OODOS's own calls included. Over cc65's test/val and test/ref (343 programs), the median was about 110
+bytes and the deepest 281 to 444, depending on the batching and where interrupts land.
 
 ## The command line
 
@@ -79,3 +80,21 @@ byte wherever OODOS loads it (spec 9.3).
 page, a bank and to the last page of its bank. A field that uses an address other than as a high byte, a bank byte or
 a 24-bit address can look constant at all of those, and be written unrelocated: `^sym >> 1` is one. Compiler output
 never does this, and mk816.py has the same limit.
+
+## The test suites under OODOS
+
+`test/oodos/suites.sh` runs cc65's `test/val` and `test/ref` as OODOS programs, built by `cl65 -t oodos -O`, on the
+pinned OODOS card in the emulated OO-2. RUNNER.816 runs them by `PROC_RUN`. They are compared as the native suites
+compare them: exit 0, and `test/ref`'s output against gcc's.
+
+- **Skips.** The large model's own skips (`val.sh --skips`, `ref.sh --skips`), with OODOS's two lists:
+  - Four heap tests are run and must fail as recorded, since OODOS's heap meets the allocation they expect to fail.
+  - pptest3, whose result depends on a stray bank, isn't run.
+- **Batches.** The programs go in batches, a volume and a boot each, run at once. A run has 1,000,000,000 cycles.
+  A hang is reported, and the harness boots again and goes on.
+- **fsck.** Each volume is unmounted after its runs and must be clean to `fsck.oofs`.
+- **In the gate.** The whole runs on arm64, about a minute on 16 CPUs. On x86-64 the gate runs a sample: every
+  fourth of `test/val`'s programs, all of `test/ref`, and the guards. That is about 4 minutes on intel-nuc's 4
+  CPUs, against about 10 for the whole. `ci/oodos-suites.sh HOST` runs the whole there when wanted.
+- **What the sample leaves out.** The sample omits the stale checks that run programs: the large model's four and
+  OODOS's four heap tests, run as expected failures. arm64's gate and `ci/oodos-suites.sh` run them.

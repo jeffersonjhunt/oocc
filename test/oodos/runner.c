@@ -3,7 +3,7 @@
 ** another, by PROC_RUN, and says how each ended (plans/c6-oodos-programs.md,
 ** part 6; C6(b) runs its suites by it too).
 **
-**     RUNNER [-k] LIST
+**     RUNNER [-k] [-s N] LIST
 **
 ** LIST is a text file, a program a line: its path, a space, and its command
 ** line (the rest of the line, as OODOS gives it). Blank lines and lines that
@@ -17,7 +17,9 @@
 ** and at the end "runner: N run". With -k it waits for a key after each
 ** "run:" line, before the program starts (test/oodos/harness.cpp sets its
 ** stack watch then). The runner's exit code is the number of programs that
-** didn't start or ended other than by exit, or 0.
+** didn't start or ended other than by exit, or 0. With -s N it runs from the
+** list's N+1th program on, saying nothing of the first N (the harness starts
+** it again so after a run that hung).
 **
 ** Built for the host (-D RUNNER_HOST, by gcc), it does the same by fork and
 ** exec: the path names a host program, argv[0] is "", and the command line is
@@ -125,6 +127,7 @@ int main (int argc, char** argv)
     FILE*    List;
     int      Key = 0;
     int      A = 1;
+    unsigned Skip = 0;
     unsigned Runs = 0;
     unsigned Bad = 0;
 
@@ -132,8 +135,12 @@ int main (int argc, char** argv)
         Key = 1;
         ++A;
     }
+    if (A + 1 < argc && strcmp (argv[A], "-s") == 0) {
+        Skip = (unsigned) atoi (argv[A + 1]);
+        A += 2;
+    }
     if (A + 1 != argc) {
-        printf ("usage: RUNNER [-k] LIST\n");
+        printf ("usage: RUNNER [-k] [-s N] LIST\n");
         return 255;
     }
     if ((List = fopen (argv[A], "r")) == 0) {
@@ -149,6 +156,10 @@ int main (int argc, char** argv)
             Line[--N] = 0;
         }
         if (N == 0 || Line[0] == '#') {
+            continue;
+        }
+        if (Skip > 0) {
+            --Skip;
             continue;
         }
         printf ("run: %s\n", Line);

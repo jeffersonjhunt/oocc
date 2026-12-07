@@ -97,6 +97,76 @@ if [ "$1" = "--stale" ]; then
     exit 0
 fi
 
+# The lists of programs not run, for the model (LIBNAME) and OOCC_OPT
+lists() {
+    # Not run natively, by program:
+    # - answer 3 (i): inline 6502 assembly, or cc65's 6502 routines (the decompressors, callax):
+    ASM6502="booltrans bug2748 bug2811 bug897 optimizer-bug-pr2262 optshift pr2951 shift-test
+    lz4 lzsa1 lzsa2 zx02 zx02_fast jmp-callax"
+    # - answer 3 (ii): computed goto; calls wrapped by #pragma wrapped-call:
+    GOTO_WRAP="bug1209-ind-goto-rev bug1211-ice-move-refs-1 computedgoto trampoline trampoline-params
+    trampoline-varargs"
+    # - answer 3 (iii): conversions between function and data pointers:
+    FNPTR="nullptr"
+    # - answer 7: the test is wrong (UPSTREAM-BUGS.md): lib_common_strrchr expects cc65's strrchr(s, 0) to give
+    #   NULL, against C; lib_common_strlen and lib_common_strnlen read a byte they never wrote, $FF in sim65:
+    WRONG="lib_common_strrchr lib_common_strlen lib_common_strnlen"
+    # - answer 8: data in the 6502's zero page (#pragma bss-name or data-name "ZEROPAGE"):
+    ZP="bss-name bug2207 bug2608"
+    # - answer 9: more code from one file than a bank holds unoptimised (compare-rev12 fits from C3(b)); with -O
+    #   (C3(c)) they fit, and run (only for the word -O itself: -Oi, -Or and -Os leave them out, as before):
+    BIG="compare-rev31 compare-rev32"
+    case " $OOCC_OPT " in *" -O "*) BIG= ;; esac
+    # - answer 10: cc65's classification of DEL and of 128 to 255, its targets' character sets', not C's:
+    CTYPE="lib_common_ctype"
+    # - C4(c), the owner's answer "a" (plans/c4-large-data.md), the large model only. Each is still compiled, and run
+    #   unless it doesn't link, so a stale entry fails the run: one of LARGE_BIG that links, or one of LARGE_MODEL
+    #   that passes.
+    #   - one file's code larger than the large model's code bank (bank 1, native816-large.cfg), by the measured
+    #     overflow: unoptimised, compare-rev12 by 565 bytes (compare-rev31 and compare-rev32, BIG above, overflow
+    #     by 4,899 and 9,939); with -O, compare-rev32 by 2,714. compare-rev34 and compare-rev51 fit from C4(e)
+    #     (static arrays indexed through DBR):
+    #   - what the test assumes of the small model: bzero sets a pointer from __AX__, 16 bits, so its bank is 0
+    #     (spec/abi-65816.md 9.5); pptest3 passes a pointer for %d, which is undefined, and %s then reads a pointer
+    #     out of line, into an unmapped bank; void-size1 expects 2-byte pointers; lib_common_malloc expects
+    #     malloc(61000) to fail, but the large model's heap is a bank of its own. Each must fail as model_fails
+    #     (above) records, or the run fails:
+    LARGE_BIG=
+    LARGE_MODEL=
+    if [ "$LIBNAME" = native816-large ]; then
+        LARGE_BIG="compare-rev12"
+        case " $OOCC_OPT " in *" -O "*) LARGE_BIG="compare-rev32" ;; esac
+        LARGE_MODEL="bzero pptest3 void-size1 lib_common_malloc"
+    fi
+}
+
+# The lists with their reasons, for test/oodos/suites.sh (C6(b)), which runs test/val under OODOS with these skips:
+# "val.sh --skips" prints a line a program for OOCC_MODEL and OOCC_OPT: its name, its kind, and why. The kind is
+# "skip" (not built), or the stale check's "size" (it must still overflow) or "model" (it must still fail as
+# model_fails says)
+if [ "$1" = "--skips" ]; then
+    lists
+    for n in $ASM6502; do echo "$n skip answer 3 (i): inline 6502 assembly, or cc65's 6502 routines"; done
+    for n in $GOTO_WRAP; do echo "$n skip answer 3 (ii): computed goto, or a call wrapped by #pragma wrapped-call"; done
+    for n in $FNPTR; do echo "$n skip answer 3 (iii): a conversion between function and data pointers"; done
+    for n in $WRONG; do echo "$n skip answer 7: the test is wrong (UPSTREAM-BUGS.md)"; done
+    for n in $ZP; do echo "$n skip answer 8: data in the 6502's zero page"; done
+    for n in $BIG; do echo "$n skip answer 9: more code from one file than a bank holds unoptimised"; done
+    for n in $CTYPE; do echo "$n skip answer 10: cc65's classification of DEL and 128 to 255"; done
+    for n in $LARGE_BIG; do echo "$n size C4(c): its code is larger than a code bank in the large model"; done
+    for n in $LARGE_MODEL; do
+        w=$(model_fails "$n")
+        t=${w#* }
+        echo "$n model C4(c): it assumes the small model, and exits ${w%% *}${t:+, saying \"$t\"}"
+    done
+    exit 0
+fi
+# "val.sh --model-fails NAME": model_fails's line for NAME, for the same
+if [ "$1" = "--model-fails" ]; then
+    model_fails "$2"
+    exit 0
+fi
+
 [ $# -eq 2 ] || { echo "usage: $0 RUN816 BINDIR" >&2; exit 2; }
 RUN816=$1
 BIN=$2
@@ -107,45 +177,7 @@ VAL=$R/test/val
     { echo "no lib/$LIBNAME.lib: build it with make -C libsrc native816" >&2; exit 2; }
 W=$(mktemp -d "${TMPDIR:-/tmp}/oocc-val.XXXXXX")
 
-# Not run natively, by program:
-# - answer 3 (i): inline 6502 assembly, or cc65's 6502 routines (the decompressors, callax):
-ASM6502="booltrans bug2748 bug2811 bug897 optimizer-bug-pr2262 optshift pr2951 shift-test
-lz4 lzsa1 lzsa2 zx02 zx02_fast jmp-callax"
-# - answer 3 (ii): computed goto; calls wrapped by #pragma wrapped-call:
-GOTO_WRAP="bug1209-ind-goto-rev bug1211-ice-move-refs-1 computedgoto trampoline trampoline-params
-trampoline-varargs"
-# - answer 3 (iii): conversions between function and data pointers:
-FNPTR="nullptr"
-# - answer 7: the test is wrong (UPSTREAM-BUGS.md): lib_common_strrchr expects cc65's strrchr(s, 0) to give
-#   NULL, against C; lib_common_strlen and lib_common_strnlen read a byte they never wrote, $FF in sim65:
-WRONG="lib_common_strrchr lib_common_strlen lib_common_strnlen"
-# - answer 8: data in the 6502's zero page (#pragma bss-name or data-name "ZEROPAGE"):
-ZP="bss-name bug2207 bug2608"
-# - answer 9: more code from one file than a bank holds unoptimised (compare-rev12 fits from C3(b)); with -O
-#   (C3(c)) they fit, and run (only for the word -O itself: -Oi, -Or and -Os leave them out, as before):
-BIG="compare-rev31 compare-rev32"
-case " $OOCC_OPT " in *" -O "*) BIG= ;; esac
-# - answer 10: cc65's classification of DEL and of 128 to 255, its targets' character sets', not C's:
-CTYPE="lib_common_ctype"
-# - C4(c), the owner's answer "a" (plans/c4-large-data.md), the large model only. Each is still compiled, and run
-#   unless it doesn't link, so a stale entry fails the run: one of LARGE_BIG that links, or one of LARGE_MODEL
-#   that passes.
-#   - one file's code larger than the large model's code bank (bank 1, native816-large.cfg), by the measured
-#     overflow: unoptimised, compare-rev12 by 565 bytes (compare-rev31 and compare-rev32, BIG above, overflow
-#     by 4,899 and 9,939); with -O, compare-rev32 by 2,714. compare-rev34 and compare-rev51 fit from C4(e)
-#     (static arrays indexed through DBR):
-#   - what the test assumes of the small model: bzero sets a pointer from __AX__, 16 bits, so its bank is 0
-#     (spec/abi-65816.md 9.5); pptest3 passes a pointer for %d, which is undefined, and %s then reads a pointer
-#     out of line, into an unmapped bank; void-size1 expects 2-byte pointers; lib_common_malloc expects
-#     malloc(61000) to fail, but the large model's heap is a bank of its own. Each must fail as model_fails
-#     (above) records, or the run fails:
-LARGE_BIG=
-LARGE_MODEL=
-if [ "$LIBNAME" = native816-large ]; then
-    LARGE_BIG="compare-rev12"
-    case " $OOCC_OPT " in *" -O "*) LARGE_BIG="compare-rev32" ;; esac
-    LARGE_MODEL="bzero pptest3 void-size1 lib_common_malloc"
-fi
+lists
 SKIP=" $(echo $ASM6502 $GOTO_WRAP $FNPTR $WRONG $ZP $BIG $CTYPE $LARGE_BIG $LARGE_MODEL) "
 
 fail=0

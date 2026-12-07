@@ -184,3 +184,174 @@ All four answered: C6(a) can start once C4(e) is merged.
     The host reads the same rounds from a file through stdio, its end mid-line in the second.
   - Seen to fail with ^Z ignored, and with ^Z honoured only at a line's start: the keys run never ended.
   - Documented in `doc/oodos.md`.
+
+## C6(b): the suites under OODOS (the owner's go, 2026-12-06: "go C6(b)")
+
+On branch `feat/c6b-suites`, off main e03ee966e (C6(a) merged). Part 5 of oodos's plan: cc65's `test/val` and
+`test/ref` built by `cl65 -t oodos` as `.816` programs, run by C6(a)'s `RUNNER.816` by `PROC_RUN` on the pinned 2.2
+card, each one's exit code and output compared as the native suites compare them today (`test/ref`'s with gcc's).
+The same skips as the large model's native suites, each with its recorded reason; anything that fails only under
+OODOS is a finding, brought to the owner before any change. Figures, records not gates: each program's deepest
+stack use (the largest named), the suites' run time, and code sizes; vbcc's beside them only where oodos's pinned
+vbcc set-up makes it cheap. In the gate on both hosts. Done: both gates, a fresh adversarial review.
+
+## C6(b) progress
+
+- **`test/oodos/suites.sh`**, in `ci/check.sh` (the owner's answers below).
+  - Every program the large model's native suites run optimised is built by `cl65 -t oodos -O`, and run: 289 of
+    test/val (285 to pass, and the 4 of `LARGE_MODEL` for their stale check) and 54 of test/ref. `compare-rev32` is
+    built for its stale check. gcc builds test/ref's references with test/ref/Makefile's flags.
+  - They run in batches, a volume and a boot each, all at once (the CPU count, and one more for the guards). Each
+    batch has `RUNNER.816` by `PROC_RUN`, from the volume's root, which holds test/ref's `*.in`.
+  - Compared as the native suites compare them: exit 0 (code 0, how 0), and test/ref's output against gcc's by
+    isequal.
+- **The skips are the native suites' own:** `val.sh --skips` and `ref.sh --skips` print them with their reasons
+  (the lists moved into a function each; the suites' counts unchanged). The stale checks are made under OODOS too:
+  `compare-rev32` still overflows its code bank under `oodos.cfg` (the library's code is a segment of its own
+  there, but the program's own is still over 64 KB), and each of `LARGE_MODEL` must fail as val.sh records.
+- **The harness** (`harness.cpp`, `runner.c`):
+  - `-x CYCLES` is a run's limit. Past it, the transcript gets the run's exit line "a hang", and the harness boots a
+    new machine and starts `RUNNER -s N` after that run; it fails, rather than loop, if the runner runs it again.
+  - `-d DIR` takes each program's stack from its `.816` header.
+  - A program that never starts is seen by its exit line.
+  - The suites give a run 1,000,000,000 cycles, not run816's 400,000,000. COM1 costs about 7,400 cycles a byte,
+    which run816 doesn't charge: lib_common_strndup's 77 KB of output takes 592,000,000.
+  - A wall-clock `timeout` of an hour backs it all.
+- **Guards, each seen to fail against its mistake, then put back:**
+  - a listed program that passes (`add1` in `LARGE_MODEL`): "listed as failing ... but under OODOS: code 0 how 0";
+  - a listed program that fits (`add2` in `LARGE_BIG`): "fits under OODOS: take it off";
+  - a listed program not in test/val: "isn't in test/val";
+  - the runner ignoring `-s`: the harness stopped ("ran G/hang.816 again after it hung"), and the guards after the
+    hang had no exit lines, in the usual minute;
+  - the verdict checking only "how 0": "the guard three passed";
+  - the verdict comparing a run's output with itself: "an output with a line changed passed" (cf's run judged again
+    with its last line altered);
+  - the splitter not knowing the hang line: "the guard hang wasn't reported";
+  - the runner losing how a program ended (how 0 for a fault): "the guard fault wasn't reported as code 8 how 2";
+  - a program linked with a stack it overruns (`lib_common_strndup` with `--stack-size 256`, through `STACKS`):
+    "253 bytes of 256 ... (reached its bottom)".
+- **Results before the owner's answers (70a6d645c, aarch64 and x86-64 alike):**
+  - test/val: 281 passed, 4 failed, 33 not run (listed), and one stale check failed (pptest3);
+  - test/ref: 54 passed, 0 failed, 7 not run.
+- **Findings for the owner** (no change made; answered below):
+  1. **Four test/val programs fail only under OODOS:** `lib_common_pmemalign`, `lib_common_realloc`,
+     `lib_common_strdup` and `lib_common_strndup`. Each expects a large allocation to fail once the heap holds
+     another: a second 32 KB block, `realloc` to 58,000 bytes, a 40,000-byte `strdup` or `strndup`. The native large
+     model's heap is one bank, so it fails there. OODOS's heap takes memory from OODOS as it's needed, and gives a
+     block over 4 KB memory of its own (doc/oodos.md), so here they succeed. A repro: `malloc(32768U)` twice, then
+     `malloc(40001UL)`. Natively: got, NULL, NULL (exit 0). Under OODOS: got, got, got (exit 1). The library works as
+     designed; the tests assume a bounded heap.
+     - **Proposed:** an OODOS-only list in `suites.sh`, with a stale check like `LARGE_MODEL`'s. Each is built and
+       run, and must fail as recorded (exit 1, with its message). The reason: "it expects an allocation to fail
+       that OODOS's heap can meet (doc/oodos.md)".
+  2. **pptest3 passes under OODOS** (exit 0), where the native large model records exit 254. It passes a pointer
+     for `%d`, which is undefined, and `%s` then reads a pointer out of line into some bank. Under run816 that bank
+     is unmapped and strlen runs to the cycle limit. On the OO-2 it is RAM, and a zero ends the string at once
+     ("x1= 23892, x2= "). The stale check fails on it.
+     - **Proposed:** pptest3 not run under OODOS, without a stale check, since its result depends on what that bank
+       holds. The reason: the native list's, "%s reads a pointer out of line".
+- **Figures (aarch64; records, not checks):**
+  - **Stack:** the deepest run used 281 bytes of 4,096 (`lib_common_strndup`); the median 110 to 111 bytes over
+    343 runs. The figure moves a byte or two between runs, since interrupts land at different points. No program
+    needs more than the 4 KB default; none is linked with `--stack-size`.
+  - **Time:** 5,876 million cycles in the runs (the longest `lib_common_strndup`, 592 million). On aarch64 (16
+    CPUs), 17 boots at once take 51 s, and the script about 62 s with its builds. **On x86-64 (intel-nuc, 4 CPUs),
+    5 boots take 591 s, and the script 612 s:** the same results, but over the 5 minutes the gate allows.
+  - **Proposed split:** the gate runs a sample, all of test/ref (the file and console programs) and every fourth
+    test/val program, with the guards and the stale checks (about a third of the cycles: about 3.5 minutes on x86,
+    under 30 s here). A script of its own, `ci/oodos-suites.sh`, runs the whole, by hand or nightly.
+  - The cycle and stack figures move with the batching (aarch64's 17 batches against x86's 5). The x86 run's
+    deepest was 334 bytes (`wf1`), its median 123, and its runs took 7,273 million cycles. A program's
+    neighbours in its batch, and where the interrupts land, change what it measures.
+  - **Code:** 343 programs. Each program's own code: the median 680 bytes, the largest 63,097 (`compare-rev31`).
+    The library's (LIBCODE): the median 23,202, the largest 27,899. The data in memory: the median 7,080 bytes.
+  - **vbcc:** none. oodos's vbcc set-up (`tools/toolchain/build.sh prog816`, the oodos-s1-vbcc image) links an
+    OODOS program with `oodos2/lib` alone: `os.h` and five functions of vbcc's library. It has no hosted C library,
+    so test/val and test/ref can't be built as vbcc `.816` programs. Compile-only code sizes would need that image
+    in the gate, and wouldn't be like for like.
+
+## The owner's answers on C6(b) (2026-12-06)
+
+The owner: **"as recommended"**, on the four decisions. As they now stand:
+
+1. **The four heap tests** (`lib_common_pmemalign`, `lib_common_realloc`, `lib_common_strdup`, `lib_common_strndup`):
+   an OODOS-only list, `OODOS_HEAP` in `suites.sh`. They are run and checked against each test's recorded failure
+   (`oodos_fails`: exit 1 and the test's message), with a stale check that flags an entry that starts passing, like
+   the large model's list. Why: OODOS's heap takes more memory from OODOS when it needs it, so the large allocation
+   the test expects to fail succeeds.
+2. **pptest3:** not run under OODOS (`OODOS_SKIP`), and no stale check for it. It passes a pointer for `%d`, which is
+   undefined in C, and its result depends on the contents of a stray bank.
+3. **Gates:**
+   - arm64 (`ci/check.sh`): the full suites under OODOS.
+   - x86-64 (`ci/remote.sh`): a sample. That is all of test/ref, every fourth test/val program, and the guards.
+   - `ci/oodos-suites.sh HOST` runs the full suites on x86-64 when wanted.
+4. **fsck.oofs on the test volume** after the file programs; a volume that fails the check fails the run.
+
+### Done (C6(b), after the answers)
+
+- **1 and 2:** `suites.sh`'s `OODOS_SKIP` and `OODOS_HEAP`, which override the native lists' kinds for those
+  programs; each name must be in test/val.
+- **3:** `OOCC_OODOS_SAMPLE=N` takes every Nth of test/val's judged programs, with all of test/ref and the guards.
+  The stale checks that run programs (`LARGE_MODEL`'s, `OODOS_HEAP`'s) are left to the full run: they aren't in the
+  owner's sample, and `lib_common_strndup` alone takes 592 million cycles. compare-rev32's, a link, is made in both.
+  `ci/check.sh` sets 4 when `uname -m` is x86_64 (or amd64), and 1 otherwise.
+- **4:** `harness.cpp -v FILE`. Once the runner has ended, the harness types `CD SYSTEM:/` and `MOUNT T: /D` (what
+  was waiting written, the volume marked clean, nothing said). It then reads TESTS.IMG back from the card it holds
+  in the slot (a `MemoryMedia`). `suites.sh` runs `fsck.oofs -n` (the oofs pin's, built here) on each batch's
+  volume; any exit but 0 fails the run with what fsck said. A batch that booted again after a hang (the guards')
+  is checked as its last boot left it.
+  - **Seen to fail, twice, then put back:**
+    - The harness reading the volume back without the unmount: every batch's "isn't clean: error: the volume
+      wasn't cleanly unmounted (CLEAN is clear)", some with "the intent log holds 2 transactions".
+    - A damaged volume: in the run's scratch copy, `AFTER2.IMG`'s header at byte 1040 (its free-block count)
+      overwritten before the check. The result was "batch 2's volume isn't clean: error: the primary header's CRC is
+      wrong".
+- **Results (aarch64, full):** test/val 281 passed, 0 failed, 37 not run (listed); test/ref 54 passed, 0 failed,
+  7 not run (listed); every volume clean. 59 s; 5,861 million cycles in the runs.
+- **The sample (aarch64, 4 jobs as on intel-nuc):** test/val 71 passed, 37 listed, 210 not in the sample; test/ref
+  54; 53 s; 2,514 million cycles, 43% of the whole.
+- **The whole on x86-64** (`ci/oodos-suites.sh jhunt@intel-nuc.tworivers`, 6a26d8beb, 4 CPUs): the same counts,
+  every volume clean. The suites took 575 s (590 s with the export and build), and the runs 7,265 million cycles. The
+  deepest stack was 444 bytes (`R/goto`), the median 123.
+- **The gates (0e8e3ef78):**
+  - Local (aarch64, 16 CPUs) passed in 265 s. The whole suites took 68 s: val 281 passed, 0 failed, 37 not run
+    (listed); ref 54, 0, 7.
+  - Remote (x86-64, intel-nuc, 4 CPUs) passed in 1,099 s. The sample took 264 s: val 71 passed, 0 failed, 37
+    listed, 210 not in the sample; ref 54, 0, 7.
+
+## The owner's answers on the C6(b) review (2026-12-06)
+
+The owner: **"as recommended"**. Each finding's disposition:
+
+- **F1, fixed:** `test/oodos/run.sh` checks its volume with `fsck.oofs -n` after FIRST's runs. The harness's `-v`
+  unmounts the volume and reads it back. A missing image, or any exit but 0, fails the run.
+  - Seen to fail, then put back: with the read-back volume's header damaged at byte 1040, the result was "FAIL: the
+    volume isn't clean: error: the primary header's CRC is wrong", and "OODOS programs: FAILED".
+- **F2, fixed:** `suites.sh` removes an OUTDIR's old `com1-*.txt` and `stack-*.txt` with its `val` and `ref`.
+  - Seen to work: a planted `com1-99.txt` (add1, exit 1) and `stack-99.txt` (its bottom reached) were gone, and the
+    run passed.
+- **F3, fixed:** the transcript parser (`split_runs`) closes an open program at each file's start and at another
+  `run:` line, so that program has no exit line. Each program and guard must have exactly one exit line, not just
+  the right total.
+  - Seen to work on the reviewer's input (`suites.sh --split`). com1-0 is "run: V/a.816, partial"; com1-1 is
+    "run: V/b.816, ok, exit, run: V/c.816, exit". The old parser gave "V/a.816 code 0 how 0" and "V/c.816". The new
+    one gives "V/b.816 code 0 how 0" and "V/c.816 code 0 how 0", with b's output "ok", a's "partial", and no exit
+    line for a.
+- **F4, fixed:** the comment says the full run is ci/check.sh on arm64, or ci/oodos-suites.sh.
+- **F5, fixed:** the full run reports the 7 model and heap programs apart. The result: "281 passed, 0 failed, 30 not
+  run (listed), 7 run as expected failures". In the sample they stay under not run.
+- **F6, fixed:** a size entry's `sed '$d'` runs only when its build failed, so it deletes only its own line.
+- **F7, part fixed, part documented:**
+  - `suites.sh` and `run.sh` remove their work folder, and run816.sh's (now a `mktemp -d` of theirs), on exit by a
+    trap.
+  - The stack-bottom check loops over a quoted glob with `grep -c` per file, so an OUTDIR with spaces is safe there.
+- **The rebooted batch, documented** (`suites.sh` at its fsck step, and here): a batch booted again after a hang is
+  fsck'd only as its last boot left it. In a passing run only the guards' batch restarts, and no guard writes a
+  file. A future expected-hang entry (an exit 254 listed) would leave a volume unchecked, so reconsider this then.
+- **The sample, documented** (here and in doc/oodos.md): the x86-64 sample omits the stale checks that run programs.
+  arm64's gate and `ci/oodos-suites.sh` run them.
+- **The gates after the review (5bcf65dbc):**
+  - Local (aarch64) passed in 260 s. The suites step took 67 s: val 281 passed, 0 failed, 30 not run (listed),
+    7 run as expected failures; ref 54, 0, 7.
+  - Remote (x86-64, intel-nuc) passed in 1,102 s. The sample took 265 s: val 71 passed, 0 failed, 37 not run
+    (listed), 210 not in the sample; ref 54, 0, 7.
