@@ -5,8 +5,8 @@
 # system layer, PDCLib's stdio or locale, malloc) fails here, by name, instead of being pulled in from elsewhere.
 # And no module has static data (spec/abi-65816.md 9.7): a member with bytes in any segment but LIBCODE, its code,
 # fails, by od65's segment sizes.
-# And a program that calls a function the library leaves out (strtok, strerror, the _s functions, cc65's extras:
-# doc/oodos.md) fails to link against it alone.
+# And a program that calls a function the library leaves out (strtok, strerror, the _s functions but strnlen_s,
+# cc65's extras: doc/oodos.md) fails to link against it alone.
 #
 # Usage: test/oocc/free/link.sh BINDIR [LIBRARY]     LIBRARY: default lib/native816-free-large.lib
 set -e

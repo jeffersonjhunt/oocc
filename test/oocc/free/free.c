@@ -20,6 +20,8 @@
 
 #include <string.h>
 
+/* PDCLib's (Annex K), which cc65's string.h, the one included here, doesn't declare */
+size_t strnlen_s (const char* s, size_t maxsize);
 void out (char c);
 void irq_on (void);
 void irq_off (void);
@@ -183,6 +185,12 @@ unsigned test_main (void)
     *AT (0x05FFFE) = 0;
     CHECK (strlen (AT (0x05FFFE) - 200) == 200);
     CHECK (strlen (Hello) == 12);
+
+    /* strnlen_s: a null pointer, a string in another bank ending at its second-last byte, cut at maxsize */
+    CHECK (strnlen_s (0, 5) == 0);
+    CHECK (strnlen_s (AT (0x05FFFE) - 200, 500) == 200 && strnlen_s (AT (0x05FFFE) - 200, 200) == 200);
+    CHECK (strnlen_s (AT (0x05FFFE) - 200, 150) == 150 && strnlen_s (AT (0x070700), 3) == 0);
+    CHECK (strnlen_s (Hello, 0) == 0 && strnlen_s (Hello, 12) == 12 && strnlen_s (Hello, 13) == 12);
 
     /* strcpy and strncpy: between banks; strncpy pads with 0, and leaves no 0 when the source is longer */
     CHECK (strcpy (AT (0x041000), Hello) == AT (0x041000) && memcmp (AT (0x041000), Hello, 13) == 0);
