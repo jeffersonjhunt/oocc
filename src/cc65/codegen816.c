@@ -56,6 +56,7 @@
 #include "codegen.h"
 #include "codegen816.h"
 #include "codeent.h"
+#include "codeopt816.h"
 #include "codeseg.h"
 #include "error.h"
 #include "function.h"
@@ -254,6 +255,16 @@ void n816_preamble (void)
     AddTextLine ("r1\t= $04");
     AddTextLine ("r2\t= $08");
     AddTextLine ("r3\t= $0C");
+    /* The callee-saved ones, for -O's PromoteSlots (plans/r0-loop.md): only
+    ** where it may run, so that other output is as it was
+    */
+    if (IS_Get (&Optimize) && StepOn816 ("PromoteSlots")) {
+        AddTextLine ("r4\t= $10");
+        AddTextLine ("r5\t= $14");
+        AddTextLine ("r6\t= $18");
+        AddTextLine ("r7\t= $1C");
+        N816HighRegs = 1;
+    }
     /* The model guard (section 9.1): only the model's crt0 exports this, so a
     ** mix of models fails to link. Forced: ca65 drops an import nothing uses.
     */

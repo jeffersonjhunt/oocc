@@ -34,6 +34,11 @@ int StepOn816 (const char* Name);
 ** comparison
 */
 
+extern int N816HighRegs;
+/* True once the file's preamble has named r4-r7 (codegen816.c), so that
+** PromoteSlots may use them
+*/
+
 void FitBranches816 (CodeSeg* S);
 /* Without -O: each branch out of a short branch's reach made long (BRA to
 ** JMP, a conditional branch to its long form), until none grows; nothing
