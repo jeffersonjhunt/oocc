@@ -158,3 +158,24 @@ are not. Measured on the large model's objects (`od65 --dump-imports`, libwrk/na
 3. **`strnlen_s`** is declared in `string.h` (under `__STDC_WANT_LIB_EXT1__`) and defined nowhere. PDCLib itself
    lacks it: its `functions/string` at 38b588d (oocc's import) and at its master today has no `strnlen_s.c`. It is
    recorded in UPSTREAM-BUGS.md, and not fixed in this unit.
+
+## The owner's answers on the review (2026-12-07)
+
+"as recommended"
+
+- **F2 (major): the free test missed scratch reached through DBR.** A memcpy whose r0 was `a:r0` throughout passed
+  81 of 81, plain and -O: its stray accesses land at $03:00xx, which nothing guarded. Fixed: entry.s fills the data
+  bank's bytes below RODATA's start with a guard and checks them beside page 0's, and presets the direct page's 64
+  bytes, requiring that the calls wrote it. Shown catching the reviewer's memcpy, plain and -O, and the same mistake
+  in a scratch copy of one str* routine or rt816.
+- **F1: link.sh checked imports, not segments,** though 9.7 credits it with "no static data". Fixed: a member with
+  bytes in a segment other than LIBCODE fails, and the members examined are counted. Shown failing once on a member
+  with a static variable.
+- **F3: the free library didn't depend on the Makefile.** Fixed: `$(LIBF)` depends on it, and ar65 takes only the
+  objects.
+- **F6: run.sh asserted only exit 0.** Fixed: the output must also report its checks passed (a count above 0) and
+  interrupts above 0, so a failure code that wraps past 255 can't read as a pass.
+- **F4: doc/oodos.md's entry duties** gain the CPU state at the call (spec section 1), the stack in bank 0 and
+  executable (the stub runs there), and the mark from the library (a head.s exporting it too is redundant).
+- **F5: run.sh's comment** gives the interrupt period's margin.
+- **F7: no change.** The six memory macros are documented as pending until the pin moves.
