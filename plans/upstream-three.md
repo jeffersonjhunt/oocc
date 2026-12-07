@@ -206,10 +206,24 @@ Only N1's, N2's and N3's fixes get a narrow review. Three of the four findings d
     in the large model as `.word .loword(sym+offs)` / `.byte ^(sym)` / `.byte $00`, as `n816_getimmed` loads it.
     wrapidx.c 27 (large). It changes the text of the yacc tests' initialisers too, large model: `_yycrank-2` and
     `_yycrank+510` (below and past the array, undefined C) now take `yycrank`'s bank, the same address unless the
-    array starts its bank.
+    array starts its bank or ends within 92 bytes of its bank's end (G2).
   - Verified: natively, against d5d4f9182 over test/val, ref, misc, oocc/c, oocc/large and free.c (1860 compiles,
     both models, plain and -O), only structq.c, wrapidx.c (large), farptr.c and the yacc tests' initialisers
     (above) change; the 6502's output is identical (928 compiles). The review's struct fuzzer on fresh seeds:
     930002-931500 and, with `arr[n++ & 1]` and `arr[n-- & 1]` operands added, 931501-933000, all agree in both
     models, plain and -O. The long differential: small 803001-805000, large 805001-807000, 2000 + 1000 promote
     each, all agree.
+
+## The owner's answers on the third review (2026-12-07)
+
+The narrow review of N1-N3 (21b68c37d) found no wrong code in defined C, and two things. The owner:
+
+"as recommended"
+
+- **G1 (low, contrived, revision-of N1): documented, not fixed.** In the large model, after an integer fold on an
+  address (even `+ 0`), a constant step that leaves the bank is folded to the 24-bit sum and carries, where the
+  run-time step wraps. Absolute constants already did (`(char *) 0x03FFF0L + 0x20`, on main too). No object crosses
+  a bank, so it is undefined C. Spec 9.5 now says a constant step folded onto a constant address carries, and
+  farptr.c 41 notes that it relies on `sbuf` below $8000. A fix would be a fourth round of fixes to fixes.
+- **G2 (text): the yacc note above** now also names an array ending within 92 bytes of its bank's end.
+- Then the merge. Text only since the gates at 21b68c37d (the spec, a test comment, this plan).

@@ -102,7 +102,9 @@ static int checks(void)
     p = (char *) ((long) sbuf + 0x10000L);  /* bank 3, sbuf's low word */
     if (bank (p) != 3 || low (p) != low (sbuf)) return 15;
     if (p == sbuf || !(p != sbuf) || same (p, sbuf)) return 16;
-    /* the second review's N1: the same pointer stepped by a constant, folded, against the step made at run time */
+    /* the second review's N1: the same pointer stepped by a constant, folded, against the step made at run time.
+       These stay in sbuf's next bank only because the link puts sbuf below $8000: a folded step that left the
+       bank would carry, where the run-time step wraps (spec 9.5, the third review's G1) */
     if (NEXT(sbuf) + 1 != p + one || NEXT(sbuf) - 1 != p - one || &NEXT(sbuf)[-1] != &p[-one]) return 41;
     if (NEXT(sbuf) + 0x8000 != p + 0x8000 * one || ninit != p + one || bank (ninit) != 3) return 41;
     q = (char *) ((long) lbuf + 0x20000L);  /* bank 2, lbuf's low word */
