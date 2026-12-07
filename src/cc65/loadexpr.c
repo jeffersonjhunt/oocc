@@ -104,7 +104,7 @@ static void LoadAddress (unsigned Flags, ExprDesc* Expr)
             break;
 
         case E_LOC_STACK:
-            g_leasp (Expr->IVal);
+            g_leasp (CG_StackFlags (Expr), Expr->IVal);
             break;
 
         case E_LOC_EXPR:

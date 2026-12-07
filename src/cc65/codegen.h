@@ -105,6 +105,15 @@
 ** immediate word (n816_getimmed, n816_addaddr_static) it is .loword's
 */
 #define CF_OBJBANK      0x40000
+/* oocc (J1, plans/rvalue-addr.md): natively, the address of a stack object
+** (n816_leasp, n816_addaddr_local) is an argument's or a local's, as its
+** symbol says. The function's frame of temporaries is between the two, and
+** cc65's offset alone can't tell them apart: the end of the first local
+** declared is offset 0, as the first argument is. With neither, offset 0 and
+** up is taken for an argument's.
+*/
+#define CF_STACKARG     0x80000
+#define CF_STACKLOCAL   0x100000
 
 /* Type of address */
 #define CF_ADDRMASK     0xF000  /* Bit mask of address type */
@@ -313,7 +322,7 @@ void g_getind (unsigned Flags, unsigned Offs);
 ** into the primary register
 */
 
-void g_leasp (int Offs);
+void g_leasp (unsigned Flags, int Offs);
 /* Fetch the address of the specified symbol into the primary register */
 
 void g_leavariadic (int Offs);

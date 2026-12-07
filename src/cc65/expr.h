@@ -46,6 +46,9 @@ typedef struct GenDesc {
 unsigned CG_AddrModeFlags (const ExprDesc* Expr);
 /* Return the addressing mode flags for the given expression */
 
+unsigned CG_StackFlags (const ExprDesc* Expr);
+/* oocc (J1): CF_STACKARG or CF_STACKLOCAL for a stack object's address */
+
 unsigned CG_TypeOf (const Type* T);
 /* Get the code generator base type of the object */
 

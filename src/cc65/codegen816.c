@@ -150,8 +150,11 @@ static unsigned TmpRegionClose (void);
 
 
 
-static const char* StackOperand (unsigned D, int Offs)
-/* D, and the placeholder of each open frame below cc65's offset Offs */
+static const char* StackOperandPast (unsigned D, int Offs, int Past0)
+/* D, and the placeholder of each open frame below cc65's offset Offs; of the
+** function's frame of temporaries (ArgFrames[0]) if Past0 is 1, not if 0, and
+** if -1 as Offs says (J1: AddrOffs)
+*/
 {
     static char Bufs[4][128];
     static unsigned Next;
@@ -159,11 +162,20 @@ static const char* StackOperand (unsigned D, int Offs)
     unsigned I;
     int Len = sprintf (B, "%u", D);
     for (I = 0; I < ArgFrameCount; ++I) {
-        if (Offs >= ArgFrames[I].Base && Len < 110) {
+        int Past = (I == 0 && Past0 >= 0)? Past0 : Offs >= ArgFrames[I].Base;
+        if (Past && Len < 110) {
             Len += sprintf (B + Len, "+__va%u", ArgFrames[I].Id);
         }
     }
     return B;
+}
+
+
+
+static const char* StackOperand (unsigned D, int Offs)
+/* D, and the placeholder of each open frame below cc65's offset Offs */
+{
+    return StackOperandPast (D, Offs, -1);
 }
 
 
@@ -1529,12 +1541,16 @@ void n816_putind (unsigned Flags, unsigned Offs)
 
 
 
-static const char* AddrOffs (int Offs)
+static const char* AddrOffs (unsigned Flags, int Offs)
 /* The distance from S of a local at cc65's offset Offs: its address is S plus
-** this, any size (no 255 limit: it is added, not an operand).
+** this, any size (no 255 limit: it is added, not an operand). Past the
+** function's frame of temporaries if it is an argument's, as CF_STACKARG or
+** CF_STACKLOCAL says (J1: a local's address with a constant folded in may be
+** any offset, its end 0, the first argument's); with neither, as Offs says.
 */
 {
-    return StackOperand ((unsigned) (Offs - StackPtr + 1) & 0xFFFF, Offs);
+    int Past0 = (Flags & CF_STACKARG) != 0? 1 : (Flags & CF_STACKLOCAL) != 0? 0 : -1;
+    return StackOperandPast ((unsigned) (Offs - StackPtr + 1) & 0xFFFF, Offs, Past0);
 }
 
 
@@ -1563,7 +1579,7 @@ static int InFrame (int Offs)
 
 
 
-void n816_leasp (int Offs)
+void n816_leasp (unsigned Flags, int Offs)
 /* The primary = the address of a local (the stack is in bank 0; in the large
 ** data model the bank, 0, is in X, or what a constant folded into Offs makes
 ** of it)
@@ -1572,7 +1588,7 @@ void n816_leasp (int Offs)
     unsigned Hi = AddrOffsHigh (Offs);
     AddCodeLine ("tsc");
     AddCodeLine ("clc");
-    AddCodeLine ("adc #%s", AddrOffs (Offs));
+    AddCodeLine ("adc #%s", AddrOffs (Flags, Offs));
     if (DataModelLarge) {
         if (InFrame (Offs)) {
             /* S and a local's or an argument's offset: within bank 0, no
@@ -1601,7 +1617,7 @@ void n816_addaddr_local (unsigned Flags, int Offs)
         AddCodeLine ("sta r0");
         AddCodeLine ("tsc");
         AddCodeLine ("clc");
-        AddCodeLine ("adc #%s", AddrOffs (Offs));
+        AddCodeLine ("adc #%s", AddrOffs (Flags, Offs));
         AddCodeLine ("clc");
         AddCodeLine ("adc r0");
         AddCodeLine ("ldx #$0000");
@@ -1612,7 +1628,7 @@ void n816_addaddr_local (unsigned Flags, int Offs)
         AddCodeLine ("stx r0+2");
         AddCodeLine ("tsc");
         AddCodeLine ("clc");
-        AddCodeLine ("adc #%s", AddrOffs (Offs));
+        AddCodeLine ("adc #%s", AddrOffs (Flags, Offs));
         AddCodeLine ("tay");
         AddCodeLine ("lda #$%04X", AddrOffsHigh (Offs));
         AddCodeLine ("adc r0+2");
@@ -1630,7 +1646,7 @@ void n816_addaddr_local (unsigned Flags, int Offs)
     AddCodeLine ("sta r0");
     AddCodeLine ("tsc");
     AddCodeLine ("clc");
-    AddCodeLine ("adc #%s", AddrOffs (Offs));
+    AddCodeLine ("adc #%s", AddrOffs (Flags, Offs));
     AddCodeLine ("clc");
     AddCodeLine ("adc r0");
 }

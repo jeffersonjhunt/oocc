@@ -144,6 +144,19 @@ unsigned CG_AddrModeFlags (const ExprDesc* Expr)
 
 
 
+unsigned CG_StackFlags (const ExprDesc* Expr)
+/* oocc (J1): CF_STACKARG or CF_STACKLOCAL for the address of a stack object,
+** as its symbol is an argument or a local; neither without a symbol
+*/
+{
+    if (Expr->Sym == 0) {
+        return 0;
+    }
+    return (Expr->Sym->Flags & SC_PARAM) == SC_PARAM? CF_STACKARG : CF_STACKLOCAL;
+}
+
+
+
 static unsigned CG_TypeOfBySize (unsigned Size)
 /* Get the code generator replacement type of the object by its size */
 {
@@ -3559,7 +3572,7 @@ static void parseadd (ExprDesc* Expr, int DoArrayRef)
                         g_inc (flags | CF_CONST, Expr->IVal);
                     } else if (ED_IsLocStack (Expr)) {
                         /* Local stack address */
-                        g_addaddr_local (flags, Expr->IVal);
+                        g_addaddr_local (flags | CG_StackFlags (Expr), Expr->IVal);
                     } else {
                         /* Static address */
                         g_addaddr_static (flags | CG_AddrModeFlags (Expr) | ObjBank (Expr), Expr->Name, Expr->IVal);
@@ -3581,7 +3594,7 @@ static void parseadd (ExprDesc* Expr, int DoArrayRef)
                         g_inc (flags | CF_CONST, Expr2.IVal);
                     } else if (ED_IsLocStack (&Expr2)) {
                         /* Local stack address */
-                        g_addaddr_local (flags, Expr2.IVal);
+                        g_addaddr_local (flags | CG_StackFlags (&Expr2), Expr2.IVal);
                     } else {
                         /* Static address */
                         g_addaddr_static (flags | CG_AddrModeFlags (&Expr2) | ObjBank (&Expr2), Expr2.Name, Expr2.IVal);
@@ -3691,7 +3704,7 @@ static void parseadd (ExprDesc* Expr, int DoArrayRef)
                 } else if (lscale == 1) {
                     if (ED_IsLocStack (Expr)) {
                         /* Constant address */
-                        g_addaddr_local (flags, Expr->IVal);
+                        g_addaddr_local (flags | CG_StackFlags (Expr), Expr->IVal);
                     } else {
                         g_addaddr_static (flags | ObjBank (Expr), Expr->Name, Expr->IVal);
                     }
