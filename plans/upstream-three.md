@@ -150,3 +150,18 @@ is no known bugs in the native compiler. The owner:
   first. Checked in test/oocc/c, both models, plain and -O: struct sizes 3, 5, 6 and 8 and one with an array member,
   the result as an assignment's source, an argument, a return value, and `(c ? s1 : s2).y`. A row in
   UPSTREAM-BUGS.md: the 6502 still crashes.
+- The review's fixes (2026-12-07):
+  - F3: `hieQuest` loads a struct operand that no basic type replaces (3 bytes, or more than 4) by its address,
+    and the `?:` is the struct referenced in the primary, an rvalue (`IsStructByAddr`, expr.c only). Such a
+    struct isn't passed or returned by value at all (cc65 refuses it, and natively more than 4 bytes), so
+    `structq.c` checks arguments and returns through members.
+  - F1 needed more than a change in codegen: `(char *) ((long) sbuf + 0x10000L)` folds to the same `sbuf+65536`
+    as pointer arithmetic would, and farptr.c 15 wants its 24-bit sum. So the fold marks an address whose offset
+    pointer arithmetic put outside its object (`E_OBJ_BANK`, cleared by an integer fold), and only that takes its
+    bank from `^sym`.
+  - F2: such an address, as an immediate word, is `.loword`'s, which also links an offset below 0 that ld65
+    refused (`&kb[0x8000u]` gives `_kb-32768`).
+  - Native output changes over the corpus: the new tests, and `ref/yacc.c`'s `&yyv[-1]` (`.loword(_yyv-2)` small,
+    `^(_yyv)` large), undefined C, the same address.
+  - Left as it is: `(long) &ka[k] + n` with `&ka[k]` outside the object. The integer fold clears the mark, so
+    the bank is the sum's. Undefined C on undefined C.
