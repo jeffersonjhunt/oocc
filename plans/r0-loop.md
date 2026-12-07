@@ -106,3 +106,18 @@ Progress, as before.
    not a gate: the unit ends with the figures either way.
 
 Say "as recommended", or answer by number. The answers are recorded below, verbatim, before any code.
+
+## The owner's answers (2026-12-07)
+
+The owner first asked whether these are bank 0 registers or the chip's own; told that `r0`-`r7` are the context's
+direct page (ordinary RAM in bank 0, at D), not CPU registers, the 64 bytes spec 5 already gives each context, and that
+the gain is dereferencing a 24-bit pointer where it sits, without the copy into `r0`. Then:
+
+"as recommended"
+
+1. (a): automatic promotion in the optimiser at `-O`; `register` possibly honoured later as a hint.
+2. 2- and 4-byte scalars used in a loop, in functions with no addressed local and no varargs, ranked by loop-weighted
+   uses, at most four (`r4`-`r7`), one value per register, only where the saving beats the save and restore; anything
+   unmodelled refuses the function.
+3. Yes: a note to oodos through the owner before the merge (`$10`-`$1F` of its direct page kept by its assembly).
+4. Target: the large create and lookup at or below vbcc `-O0`'s; a target, not a gate.
