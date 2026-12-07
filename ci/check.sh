@@ -73,9 +73,14 @@ step sh test/oocc/diff.sh "$RUN816" bin
 echo "=== the OO-2 under its ROM monitor (C2) ($(date +%T))"
 step sh test/oo2/lib.sh bin
 step sh test/oo2/s1.sh bin
-echo "=== OODOS 2.x's programs, cl65 -t oodos (C6(a)) ($(date +%T))"
+echo "=== OODOS 2.x's programs, cl65 -t oodos (C6(a), C6(b)) ($(date +%T))"
 step sh test/oodos/ld65.sh bin
 step sh test/oodos/run.sh bin
+# test/val and test/ref as OODOS programs (C6(b)): all of them on arm64; on x86-64 a sample, every fourth of
+# test/val's with all of test/ref and the guards (the owner's answer 3 on C6(b): the whole is about 10 minutes on
+# intel-nuc's 4 CPUs). ci/oodos-suites.sh runs the whole on another machine when wanted.
+case $(uname -m) in x86_64 | amd64) OODOS_SAMPLE=4 ;; *) OODOS_SAMPLE=1 ;; esac
+step env OOCC_OODOS_SAMPLE=$OODOS_SAMPLE sh test/oodos/suites.sh bin
 echo "=== the native suites again, optimised: OOCC_OPT=-O (C3(c)) ($(date +%T))"
 step env OOCC_OPT=-O sh test/oocc/run.sh "$RUN816" bin
 step env OOCC_OPT=-O sh test/oocc/val.sh "$RUN816" bin
