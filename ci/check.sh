@@ -72,6 +72,8 @@ step sh test/oocc/large/run.sh "$RUN816" bin
 # (plans/oodos-kernel-asks.md)
 step sh test/oocc/free/link.sh bin
 step sh test/oocc/free/run.sh "$RUN816" bin
+# an interrupt handler with its own direct page, interrupting code that keeps values in r4-r7 (plans/r0-loop.md)
+step sh test/oocc/irq/run.sh "$RUN816" bin
 # a file with more code than a bank, split across banks (plans/code-split.md)
 step sh test/oocc/split.sh "$RUN816" bin
 # -O against no -O over generated programs: it builds both ways itself, so it isn't run again below
@@ -97,6 +99,7 @@ step env OOCC_OPT=-O sh test/oocc/ref.sh "$RUN816" bin
 step env OOCC_OPT=-O sh test/oocc/misc.sh "$RUN816" bin
 step env OOCC_OPT=-O sh test/oocc/large/run.sh "$RUN816" bin
 step env OOCC_OPT=-O sh test/oocc/free/run.sh "$RUN816" bin
+step env OOCC_OPT=-O sh test/oocc/irq/run.sh "$RUN816" bin
 step env OOCC_OPT=-O sh test/oocc/split.sh "$RUN816" bin
 step env OOCC_OPT=-O sh test/oo2/lib.sh bin
 echo "=== the large data model: OOCC_MODEL=large (C4(c)) ($(date +%T))"

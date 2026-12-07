@@ -3,7 +3,7 @@
 # plans/handoff/differential-test.md).
 # Written by a C3 reviewer (C3(c)'s review, plans/c3-optimiser.md) and kept here as it was; only these lines are new.
 #
-#   python3 -I test/oocc/gen/gen.py SEED > t.c
+#   python3 -I test/oocc/gen/gen.py SEED [promote] > t.c
 #
 # prints a C program; the same seed gives the same program on any host (random.Random(SEED), the standard library
 # only). It covers ints, longs, unsigned and the three chars; global, static and const arrays; indexing from a
@@ -12,13 +12,22 @@
 # program folds its values into a checksum with mix(), prints it (printf("%lx\n", ck)) and returns its low 7 bits.
 # Not covered: floating point, pointers other than into these arrays and the struct, recursion, the stack beyond
 # small frames, varargs other than printf, strings.
+#
+# "promote" (plans/r0-loop.md, review F1): a program -O's PromoteSlots can act on, which the default's mostly isn't
+# (a local array's address is made by TSC, and the char types' 8-bit A refuses RegTrack's model): each function's
+# array is static, and there are no char types (the struct's char members are ints); and some loops count a long
+# down, "while (c0--)", from a few past 65536 (the low word's borrow inside the loop) or from 0-3 (the way out with
+# 0), as DecLong rewrites. Otherwise the same. The default's programs are as they were for every seed.
 """Random small C programs for -O vs no -O differential testing on the native 65816 back end."""
 import random, sys
 
 seed = int(sys.argv[1])
+PROMOTE = len(sys.argv) > 2 and sys.argv[2] == "promote"
 R = random.Random(seed)
 
 TYPES = ["int", "unsigned", "long", "unsigned long", "char", "unsigned char", "signed char"]
+if PROMOTE:
+    TYPES = TYPES[:4]
 
 out = []
 def emit(s): out.append(s)
@@ -26,7 +35,10 @@ def emit(s): out.append(s)
 emit("#include <stdio.h>")
 emit("static unsigned long ck;")
 emit("static void mix(long v) { ck = ck * 31 + (unsigned long) v; }")
-emit("struct S { int a; long b; char c; unsigned char d[3]; } gs = { 7, 70000L, 'q', {1,2,3} }, gs2;")
+if PROMOTE:
+    emit("struct S { int a; long b; int c; unsigned d[3]; } gs = { 7, 70000L, 113, {1,2,3} }, gs2;")
+else:
+    emit("struct S { int a; long b; char c; unsigned char d[3]; } gs = { 7, 70000L, 'q', {1,2,3} }, gs2;")
 emit("struct S *gp = &gs;")
 NG = 4
 gvars = []
@@ -118,7 +130,10 @@ def gen_func(idx):
     for (n, t) in locs:
         lines.append(f"    {t} {n} = {lit(t)};")
     lines.append("    int i, j0, j1, j2;")
-    lines.append("    int arr[6];")
+    if PROMOTE:
+        lines.append("    unsigned long c0 = 0;")
+        lines.append("    long c1 = 0;")
+    lines.append("    static int arr[6];" if PROMOTE else "    int arr[6];")
     lines.append("    for (i = 0; i < 6; ++i) arr[i] = i * 3 - 7;")
     lines.append("    j0 = j1 = j2 = 0;")
     vars2 = vars_ + [("arr[(i) & 3]", "int"), ("i", "int"), ("j0", "int")]
@@ -128,6 +143,21 @@ def gen_func(idx):
             k = R.random()
             ind = "    " * (depth + 1)
             tgt = R.choice(vars_ + [(g, t) for g, t in gvars])[0]
+            if PROMOTE and depth < 2 and R.random() < 0.15:
+                # a long counted down: across the low word's borrow, then out at 0
+                c = f"c{depth}"                        # c1 inside c0's loop, never c0 again
+                if R.random() < 0.5:
+                    res.append(f"{ind}{c} = 65536L + (({expr(vars2, 2)}) & 3);")
+                    res.append(f"{ind}while ({c}--) {{")
+                    res += stmts(depth + 1, R.randint(1, 2))
+                    res.append(f"{ind}    if ({c} < 65534L) break;")
+                else:
+                    res.append(f"{ind}{c} = ({expr(vars2, 2)}) & 3;")
+                    res.append(f"{ind}while ({c}--) {{")
+                    res += stmts(depth + 1, R.randint(1, 2))
+                res.append(f"{ind}}}")
+                res.append(f"{ind}mix({c});")
+                continue
             if k < 0.35:
                 op = R.choice(["=", "+=", "-=", "^=", "|=", "&="])
                 res.append(f"{ind}{tgt} {op} {expr(vars2)};")
