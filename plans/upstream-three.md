@@ -125,3 +125,28 @@ So:
   offset that didn't wrap is left as upstream has it (`a[0xFFFFu]` is still `_a+65535`). One within the object is always
   the positive one, which keeps objects over 32 KB right. A local's or a register variable's offset that wraps is
   taken from -$8000 to $7FFF.
+
+## The owner's answers on the review (2026-12-07)
+
+The adversarial review of dcf35f729 found three things; its probes and fuzzer are in
+/tmp/claude-1000/s/128337959258/scratchpad/rv/ (t/w1.c-w4.c, t/q1.c, qgen.py, qone.sh). The owner's goal for 1.0
+is no known bugs in the native compiler. The owner:
+
+"as recommended"
+
+- **F1 (large model): the bank of a wrapped constant index's address.** `&(ka + 4)[0xFFFFFFF0UL]` folds to a
+  negative offset, and its bank was taken from `^(_ka-12)`: $01FFF4 where the variable index gives $02FFF4, when
+  `ka` is at the start of the data bank. Fixed natively: the bank of a static's address with a constant offset is
+  taken from the symbol alone, `^(sym)`. Objects never cross a bank (spec 9.3), so defined C is unchanged. Checked
+  by wrapidx.c in the large model: a negative wrapped address on an object at the start of the data bank, and an
+  incomplete `extern` array. UPSTREAM-BUGS.md's claim is narrowed if it needs to be.
+- **F2 (small model): a past-the-end offset that didn't wrap.** `&ca[0xFFFFu]` and `&(ca + 1)[0xFFFEu]`, with
+  `static char ca[8]`, gave `lda #_ca+65535`, which ld65 refuses ("Range error"). Fixed natively: the past-the-end
+  rule applies to an offset in range too. From $8000 and past the object's end, it is taken less $10000. Only
+  past-the-end offsets, undefined C, change. Checked by wrapidx.c in both models against the variable form.
+- **F3: a struct-valued `?:` over 4 bytes crashes the compiler.** `struct s { long x; int y; } s1, s2, t;
+  void f(int c) { t = c ? s1 : s2; }` gives "Internal compiler error: Unknown address type: 0420", natively and on
+  the 6502 (main the same). Fixed natively, if the fix is a contained change in expr.c; else reported to the owner
+  first. Checked in test/oocc/c, both models, plain and -O: struct sizes 3, 5, 6 and 8 and one with an array member,
+  the result as an assignment's source, an argument, a return value, and `(c ? s1 : s2).y`. A row in
+  UPSTREAM-BUGS.md: the 6502 still crashes.
