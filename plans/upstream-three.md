@@ -1,0 +1,80 @@
+# Upstream fixes: oodos's ask 6, the wrapped constant index, `strnlen_s` — plan
+
+The owner's go: on 2026-12-07 the owner said "yes, add it after step 3", then "as recommended" to folding oodos's
+ask 6 into this unit. This unit follows step 3 (merged 73614d9d1) and comes before the lean start. Tier
+`undeployed`, class `behaviour`. One branch (`fix/upstream-three`), both gates (x86-64 on ren), one adversarial
+review. oodos moves its pin (its DS2c) once this unit merges.
+
+Three upstream bugs are open in oocc's native build. Each is fixed natively. The 6502's output stays as upstream
+has it, under the owner's ruling of 2026-12-04, and UPSTREAM-BUGS.md says which side is right.
+
+## 1. oodos's ask 6: a nested `?:` loses the inner result's high word
+
+```c
+long fl(int c, int o) { return c ? 0 : o ? lp : lq; }   /* fl(0, 1) gives lp with a wrong high word */
+char *fp(int c, int o) { return c ? 0 : o ? pp : pq; }  /* the same for a large-model pointer */
+```
+
+- Reproduced at main 6be653868 and 73614d9d1 in both models, plain and `-O`. The repro is in
+  /tmp/claude-1000/s/128337959258/scratchpad/ask6/t.c, and it exits 1.
+- The inner `?:`'s true branch jumps to a label that the outer `?:` put on its own true branch's conversion of `0` to
+  the result type. So the inner value, which is already wide, is converted a second time from its low word. That is
+  `ldx #0 / cmp #$8000 …` natively, and `jsr axlong` on the 6502.
+- The 6502 back end does the same, so the bug is upstream's. It sits in `hieQuest` (expr.c), the same code as the
+  C3(d) entry in UPSTREAM-BUGS.md. oocc's native fix for that entry (`MoveTrueCvt`) doesn't cover this shape.
+- **The fix, natively:** a label that ends a nested `?:` must never land on the outer conversion. The conversion of a
+  branch applies to that branch alone.
+- **Checks:** long, pointer (large model) and `unsigned long` results; nesting in the true arm, the false arm, both,
+  and three deep; a constant and a variable in each arm. All run in both models, plain and `-O`. Each check is seen
+  to fail against today's compiler.
+
+## 2. A wrapped constant index folded past the operand's range
+
+- **`unsigned` form** (UPSTREAM-BUGS.md, 2026-12-05): `(a0 + 4)[(0u & 3) - 2]` compiles to `lda a:_a0+65538`.
+- **`unsigned long` form** (added by step 3): `(a + 4)[1UL - 2]` compiles to `lda a:_a+8589934598`.
+- ca65 refuses both. The differential suite hits them on a few seeds in every long run. Those seeds have had to be
+  checked by hand, because the failure occurs both with and without `-O`.
+- **The fix, natively (question 1):** fold a constant index into the operand modulo 2^16, as the run-time index path
+  already does (spec 9.4 and 9.5: an index into a static object is scaled in 16 bits). The operand then stays within
+  ca65's range, and a constant index gives the same element a variable one would.
+- **Checks:**
+  - the UPSTREAM-BUGS repros and seeds 741379, 771389, 775437, 771482 and 773846 build and agree with gcc, where gcc
+    is defined;
+  - a constant index compared against the same index held in a variable, for char, int, long and struct elements,
+    in both models.
+
+## 3. `strnlen_s` is declared but not defined
+
+- PDCLib's `string.h` declares `strnlen_s` (Annex K), but PDCLib has no definition, neither at oocc's import
+  38b588d nor at its master.
+- **The fix:** add `functions/string/strnlen_s.c` to oocc's PDCLib, following C11 K.3.7.4.4:
+  - `strnlen_s(NULL, n)` gives 0;
+  - with no null among the first `maxsize` characters it gives `maxsize`;
+  - otherwise it gives the length.
+
+  The fix is recorded in `libsrc/native816/pdclib/README-oocc.md` under "Bugs fixed".
+- It joins the freestanding library only if it imports nothing outside it, and the link check decides that.
+- **Checks:** the three cases above, in both models.
+
+## The differential suite
+
+When this unit is done, diff.sh stops calling these failures known (its header's note about seeds outside the
+default range), and a build failure in either mode is a failure (question 2).
+
+## Not this unit
+
+- Step 3's follow-ups: F3 (a dead `pha; pla` in signed loop compares) and F4 (DeadScratch's `n816_*` reads).
+- Reporting these bugs to upstream cc65 or PDCLib.
+
+## Questions for the owner
+
+1. **The index fold's meaning.** The programs are undefined in C: an index of 65,534 or 4,294,967,295 is past the
+   array.
+   - **Recommended:** fold modulo 2^16 natively. That matches what a variable index does in both models, so a
+     constant and a variable give the same element.
+   - The alternative is a compile-time error. The differential generator writes these indexes on purpose, as −1 and
+     −2, so an error would take its programs out of the suite.
+2. **The differential suite afterwards.** **Recommended:** once these are fixed, a program that doesn't build is a
+   failure in every run, with no "known bug" exception. Any new front-end fault then shows up in the gate.
+
+Say "as recommended", or answer by number. The answers are recorded below, verbatim, before any code.
