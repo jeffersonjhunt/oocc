@@ -1,11 +1,11 @@
 #!/bin/sh
-# oocc: an interrupt handler that keeps values in r4-r7 (-O's PromoteSlots, plans/r0-loop.md) interrupting code that
-# keeps its own there, under run816 --irq, in both data models (spec/abi-65816.md sections 5 and 8). irqdp.c is
-# linked with stub.s (section 8's stub, its address from the labels given to run816 --irq-handler) and the model's
-# library, and must exit 42: the interrupted code's results as with interrupts off, and at least 10 interrupts. The
-# period, 100,000 cycles, is well above the handler's time (two mix() calls of 32 bytes: about 21,000 cycles, -O or not), so the
-# program always goes on. Then the must-fail check: stub.s built with SHARED_D (the handler on the interrupted
-# code's direct page, its r0-r3 the interrupted code's) must not pass, in either model.
+# oocc: an interrupt handler whose callee keeps values in r4-r7 (-O's PromoteSlots, plans/r0-loop.md), interrupting
+# code that keeps its own there, under run816 --irq, in both data models (spec/abi-65816.md sections 5 and 8).
+# irqdp.c is linked with stub.s (section 8's stub, its address from the labels given to run816 --irq-handler) and the
+# model's library, and must exit 42: the uninterrupted result the host's, the interrupted one the same, and at least
+# 10 interrupts. The period, 100,000 cycles, is well above the handler's time (two mix() calls of 32 bytes: about
+# 21,000 cycles, -O or not), so the program always goes on. Then the must-fail check: stub.s built with SHARED_D (the
+# handler on the interrupted code's direct page, its r0-r3 the interrupted code's) must not pass, in either model.
 #
 # Usage: test/oocc/irq/run.sh RUN816 BINDIR
 # OOCC_OPT: options given to irqdp.c's compile, "-O" for the optimizer's run
