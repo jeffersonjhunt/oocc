@@ -68,6 +68,8 @@ step sh test/oocc/pdclib.sh "$RUN816" bin
 step sh test/oocc/ref.sh "$RUN816" bin
 step sh test/oocc/misc.sh "$RUN816" bin
 step sh test/oocc/large/run.sh "$RUN816" bin
+# a file with more code than a bank, split across banks (plans/code-split.md)
+step sh test/oocc/split.sh "$RUN816" bin
 # -O against no -O over generated programs: it builds both ways itself, so it isn't run again below
 step sh test/oocc/diff.sh "$RUN816" bin
 echo "=== the OO-2 under its ROM monitor (C2) ($(date +%T))"
@@ -88,6 +90,7 @@ step env OOCC_OPT=-O sh test/oocc/pdclib.sh "$RUN816" bin
 step env OOCC_OPT=-O sh test/oocc/ref.sh "$RUN816" bin
 step env OOCC_OPT=-O sh test/oocc/misc.sh "$RUN816" bin
 step env OOCC_OPT=-O sh test/oocc/large/run.sh "$RUN816" bin
+step env OOCC_OPT=-O sh test/oocc/split.sh "$RUN816" bin
 step env OOCC_OPT=-O sh test/oo2/lib.sh bin
 echo "=== the large data model: OOCC_MODEL=large (C4(c)) ($(date +%T))"
 for o in "" -O; do
@@ -96,6 +99,7 @@ for o in "" -O; do
     step env OOCC_MODEL=large OOCC_OPT="$o" sh test/oocc/pdclib.sh "$RUN816" bin
     step env OOCC_MODEL=large OOCC_OPT="$o" sh test/oocc/ref.sh "$RUN816" bin
     step env OOCC_MODEL=large OOCC_OPT="$o" sh test/oocc/misc.sh "$RUN816" bin
+    step env OOCC_MODEL=large OOCC_OPT="$o" sh test/oocc/split.sh "$RUN816" bin
     step env OOCC_MODEL=large OOCC_OPT="$o" sh test/oo2/lib.sh bin
 done
 # oodos's S1 trial built large (C4(d)): it always compiles with -O, so once
