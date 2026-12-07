@@ -8,8 +8,8 @@
 #   test/ref/Makefile's flags says (test/isequal.c compares them, as ref.sh does). Each runs with stdin the
 #   console (no program reads it) and its folder the volume's root, which holds test/ref's *.in.
 # - The programs not run are the native suites' own (val.sh --skips, ref.sh --skips), each with its reason. The
-#   large model's stale checks are made here too: compare-rev32 must still overflow its code bank, and each program
-#   that assumes the small model must still fail as val.sh records (run816's cycle limit, exit 254, is a hang here).
+#   large model's stale checks are made here too: each program that assumes the small model must still fail as
+#   val.sh records (run816's cycle limit, exit 254, is a hang here).
 #   OODOS's own lists (OODOS_SKIP, OODOS_HEAP, below; the owner's answers on C6(b)) come after them.
 # - Each batch's volume, unmounted after its runs, must be clean to oofs's fsck.oofs.
 # - OOCC_OODOS_SAMPLE=N runs every Nth of test/val's judged programs (ci/check.sh: 4 on x86-64).
@@ -172,17 +172,6 @@ for f in "$R"/test/val/*.c; do
     k=$(kind "$n" "$W/val.skips")
     case "$k" in
         skip) vskipped=$((vskipped + 1)); continue ;;
-        size)
-            vskipped=$((vskipped + 1))
-            if build val V "$n" "$f"; then
-                bad "$n: listed as larger than a bank in the large model, but it fits under OODOS: take it off"
-            else
-                # (its failure, the last line of notbuilt, is the expected one, or reported here: not as a program's)
-                grep -q "overflows memory area" "$W/val.$n.log" || bad "$n: listed as larger than a bank in the large" \
-                    "model, but fails otherwise: $(tail -1 "$W/notbuilt")"
-                sed -i '$d' "$W/notbuilt"
-            fi
-            continue ;;
         model | heap)
             # Run as expected failures; their stale checks are the full run's: a sample is the owner's "all of
             # test/ref, every fourth test/val program, and the guards", and they're among its not run
