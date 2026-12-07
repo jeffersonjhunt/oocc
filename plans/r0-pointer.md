@@ -111,3 +111,15 @@ the harness's $30000 limit. Recorded in Progress.
    - Keeping the small model out would mean two code paths for the same waste.
 
 Say "as recommended", or answer by number. The answers are recorded below, verbatim, before any code.
+
+## The owner's answers (2026-12-07)
+
+"as recommended"
+
+1. (b): steps 1, 2 and 4, then the figures to the owner; step 3 (a loop's pointer kept in `r0`) planned only then,
+   if the gap is still open.
+2. Target: the large create and lookup at or below vbcc `-O0`'s (5,431,967 and 184,967 cycles), the whole run within
+   2% of vbcc's. A target, not a gate.
+3. The waste not about `r0` (`xba` for shifts by 8, `php`/`plp` round a decrement's test) included, each measured and
+   kept only if it gains.
+4. Both models; the small model's `-O` output changes on purpose, its figures recorded too.
