@@ -466,7 +466,7 @@ removes 10,169 lines and adds 244 (84 files): src 5,587 removed, test 3,348, doc
   tokens, .P*/.IFP* directives and predefined symbols (easw16.c/h deleted), and the compiler's `__CPU_ISET_`
   macros for them. The CPU_ISET bit values stay as they were, so `.cpu`, the kept symbols and `__CPU__` are
   unchanged; the cpu_t enum is dense. CPU_ISET_65SC02 stays: it is the original CMOS set the 65C02, W65C02 and 65816
-  include, and the library and cpudetect test it. The five targets whose CPU went (supervision, lynx, pce, c65,
+  include, and ca65's jmp (abs) check, cc65's coptjmp.c and opcodes.c and test/asm's cpudetect use it. The five targets whose CPU went (supervision, lynx, pce, c65,
   mega65) went with it.
 - **The targets** (14cae3584): src/common/target.c's table is none, module (until the next commit) and oodos, and
   the Atari, OSI, PET and Agat character tables went; ca65's per-target symbols with it. cl65 --list-targets lists
@@ -508,6 +508,27 @@ removes 10,169 lines and adds 244 (84 files): src 5,587 removed, test 3,348, doc
 - **Stayed, for the owner** (the questions below): ca65's .macpack docs for apple2, atari, cbm and module (their
   files went in unit 2); ld65's Relocatable machinery and SF_ZP, now never true; cl65's --print-target-path;
   cl65's .grc/.o65 refusals; EATab's comments.
+
+- **The review's fixes and the owner's answers** (eedfe574e to e8dcf4374):
+  - Question 2 (eedfe574e): ld65's Relocatable, RelocatableBinFmt and SF_ZP went; `type = zp` is accepted (a BSS
+    segment), and __<area>_FILEOFFS__ is defined for every memory area, as it was for every non-relocatable one.
+  - Question 5 (416d0d47d): `.setcpu "x"` gives "Invalid CPU: 'x'", --cpu's words, not "CPU not supported".
+  - Question 6 (84bccf40f): EATab's comments lost seo, set, slw, tst and rrf.
+  - Question 3 (bfade6e80): cl65 --print-target-path and src/Makefile's CL65_TGT went. That commit also holds
+    cl65's half of U4R-1 (the same file).
+  - U4R-1 (bfade6e80, 53030adc7): a `none` link (cl65's and ld65's default) fails with "Target 'none' has no
+    linker config: link with -C <config> (or -t oodos)", and ld65 without -t or -C says the same after "Memory
+    configuration missing"; the docs and README say it.
+  - U4R-2, questions 1 and 3 (e8dcf4374): ld65's -S, ca65's TASS example, cl65's co65 mentions, the
+    CPU_ISET_65SC02 line; the .MACPACK apple2, atari, cbm and module sections; --print-target-path's section and
+    cl65's usage text. Question 4: cl65's refusals stay. Question 7: CPU_ISET_65SC02 stays.
+  - The guard at 53030adc7 (the docs commit changes no code): the libraries' 760 files, 0 differ; an OODOS program
+    linked by main's and the branch's ld65 to o816 (oodos.cfg) and to bin (native816-large.cfg): files and maps
+    the same; the instruction sources' 109,970 outputs, 0 differ; main's test/asm with the guard build: the same
+    202 files differ, the only change since the last round `.setcpu`'s new message in main's removed-CPU listing
+    tests; oodos's OOFS.BIN, ECHO.816 and CTEST.816 the same as main's.
+  - The check: "oocc ci (changed: asm diff full native oo2 oodos oodos-suites) PASSED: e8dcf4374 on aarch64";
+    native tests 73 passed, the differential 2,000 and 500 agreed, 0 failed.
 
 ### Unit 4: questions for the owner
 
