@@ -77,34 +77,15 @@ CFLAGS  := -O --code-name LIBCODE -I $(TOP)/include -I sys
 # PDCLib is C99; cc65's own sources (time/) want cc65's mode, which declares _tz
 PDCLIB_FLAGS := --standard c99
 
-# PDCLib's functions are all built but for these, each with its reason:
+# PDCLib's functions are all built but for these four, which the library has in assembly (string/, C3(a)); their
+# files stay for their test drivers (test/oocc/pdclib.sh). What PDCLib had that oocc doesn't build (floating point,
+# long long, the 8-byte structs by value, dlmalloc, its time functions and tzcode, rand()) went in the clean fork's
+# unit 6 (plans/clean-fork.md): see pdclib/README-oocc.md
 PDCLIB_OUT :=
-PDCLIB_OUT += $(wildcard pdclib/functions/math/*.c)                      # floating point: stage CF (BRIEF.md)
-PDCLIB_OUT += $(wildcard pdclib/functions/_dlmalloc/*.c)                 # 32-bit and 64-bit only: stdlib/heap.c instead
-PDCLIB_OUT += $(wildcard pdclib/functions/time/*.c)                      # cc65's time functions instead (time/)
-PDCLIB_OUT += $(wildcard pdclib/functions/_tzcode/*.c)                   # the same
-PDCLIB_OUT += pdclib/functions/_PDCLIB/_PDCLIB_is_leap.c                 # the same
-PDCLIB_OUT += $(wildcard pdclib/functions/_PDCLIB/_PDCLIB_bigint*.c)     # floating point (printf's %f and its kin)
-PDCLIB_OUT += $(wildcard pdclib/functions/_PDCLIB/_PDCLIB_fp_*.c)        # the same
-PDCLIB_OUT += $(wildcard pdclib/functions/_PDCLIB/_PDCLIB_print_fp*.c)   # the same
-PDCLIB_OUT += $(wildcard pdclib/functions/_PDCLIB/_PDCLIB_naive_*.c)     # the same (strtod's)
-PDCLIB_OUT += pdclib/functions/stdlib/strtod.c                           # floating point
-PDCLIB_OUT += pdclib/functions/stdlib/strtof.c                           # the same
-PDCLIB_OUT += pdclib/functions/stdlib/strtold.c                          # the same
-PDCLIB_OUT += pdclib/functions/stdlib/atoll.c                            # long long (cc65 has none)
-PDCLIB_OUT += pdclib/functions/stdlib/llabs.c                            # the same
-PDCLIB_OUT += pdclib/functions/stdlib/lldiv.c                            # the same
-PDCLIB_OUT += pdclib/functions/stdlib/strtoll.c                          # the same
-PDCLIB_OUT += pdclib/functions/stdlib/strtoull.c                         # the same
-PDCLIB_OUT += pdclib/functions/stdlib/ldiv.c                             # an 8-byte struct by value (cc65 has 4 at most)
-PDCLIB_OUT += pdclib/functions/inttypes/imaxdiv.c                        # the same
-PDCLIB_OUT += pdclib/functions/stdlib/rand.c                             # cc65's sequence instead (cc65/rand.c)
-PDCLIB_OUT += pdclib/functions/stdlib/srand.c                            # the same
-PDCLIB_OUT += pdclib/functions/_PDCLIB/_PDCLIB_seed.c                    # the same
-PDCLIB_OUT += pdclib/functions/string/memcpy.c                           # in assembly (string/, C3(a))
-PDCLIB_OUT += pdclib/functions/string/memmove.c                          # the same
-PDCLIB_OUT += pdclib/functions/string/memset.c                           # the same
-PDCLIB_OUT += pdclib/functions/string/memcmp.c                           # the same
+PDCLIB_OUT += pdclib/functions/string/memcpy.c
+PDCLIB_OUT += pdclib/functions/string/memmove.c
+PDCLIB_OUT += pdclib/functions/string/memset.c
+PDCLIB_OUT += pdclib/functions/string/memcmp.c
 
 C_SRCS :=                                                                                                     \
     $(filter-out $(PDCLIB_OUT),$(wildcard pdclib/functions/*/*.c))                                            \

@@ -22,13 +22,16 @@ sets three switches of oocc's own, which leave PDCLib's parts out rather than de
 cc65 defines `__OOCC__` (oocc's version); `_PDCLIB_internal.h` skips its `__STDC__` checks
 under it, since cc65 is not a conforming compiler (no `long long`, no floating point).
 
-## Not built
+## Not built, and removed
 
-`libsrc/Makefile` lists what is left out and why: the floating-point files, the `long long` ones, the
-8-byte-struct ones, `_dlmalloc` (written for 32-bit and 64-bit machines: `libsrc/stdlib/heap.c`
-instead), PDCLib's time functions and `time.h` (cc65's are used, in `libsrc/time`, so that
-`time_t` stays cc65's `unsigned long`), and `rand()`, `srand()` and their seed (`libsrc/cc65/rand.c`
-gives cc65's sequence).
+What PDCLib has that oocc doesn't build was removed in the clean fork's unit 6 (plans/clean-fork.md), 68 files:
+the floating-point ones (`functions/math`, `strtod` and its kin, the `bigint`, `fp` and `print_fp` helpers), the
+`long long` ones (`atoll`, `llabs`, `lldiv`, `strtoll`, `strtoull`), the 8-byte-struct ones (`ldiv`, `imaxdiv`),
+`_dlmalloc` (written for 32-bit and 64-bit machines: `libsrc/stdlib/heap.c` instead), PDCLib's time functions and
+`_tzcode` (cc65's are used, in `libsrc/time`, so that `time_t` stays cc65's `unsigned long`), and `rand()`,
+`srand()` and their seed (`libsrc/cc65/rand.c` gives cc65's sequence). Stage CF brings back what it needs. The
+headers are unchanged by the removal. `memcpy.c`, `memmove.c`, `memset.c` and `memcmp.c` aren't
+built either (the library has them in assembly, `libsrc/string`) but stay for their test drivers.
 
 ## Bugs fixed that show only where `int` is 16 bits or `char` is unsigned
 
