@@ -4,8 +4,8 @@
    Permission is granted to use, modify, and / or redistribute at will.
 */
 
-#ifndef _PDCLIB_STDBOOL_H
-#define _PDCLIB_STDBOOL_H _PDCLIB_STDBOOL_H
+#ifndef _OOCLIB_STDBOOL_H
+#define _OOCLIB_STDBOOL_H _OOCLIB_STDBOOL_H
 
 #ifndef __cplusplus
 /* oocc: cc65 has no _Bool type; its stdbool.h gives this one */
@@ -19,8 +19,8 @@ typedef unsigned char _Bool;
 /* Extension hook for downstream projects that want to have non-standard
    extensions to standard headers.
 */
-#ifdef _PDCLIB_EXTEND_STDBOOL_H
-#include _PDCLIB_EXTEND_STDBOOL_H
+#ifdef _OOCLIB_EXTEND_STDBOOL_H
+#include _OOCLIB_EXTEND_STDBOOL_H
 #endif
 
 #endif

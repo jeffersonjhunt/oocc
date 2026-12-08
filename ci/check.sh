@@ -109,7 +109,7 @@ step sh ci/check-banner.sh bin
 # ca65 and ld65 for the 6502, 65C02, W65C02 and 65816: cc65's tests that need no sim65
 when asm asm make -C test/asm QUIET=1
 # run816, for the steps that run programs on it (and for a change to run816 itself)
-if any run816 native diff run val pdclib ref misc large free irq split; then
+if any run816 native diff run val ooclib ref misc large free irq split; then
     echo "=== the 65816 runner ($(date +%T))"
     RUN816=$(sh ci/run816.sh "$DIR/build-run816")
     step sh ci/check-run816.sh "$RUN816" bin
@@ -127,7 +127,7 @@ if native_lib; then
 fi
 when native run sh test/oocc/run.sh "$RUN816" bin
 when native val sh test/oocc/val.sh "$RUN816" bin
-when native pdclib sh test/oocc/pdclib.sh "$RUN816" bin
+when native ooclib sh test/oocc/ooclib.sh "$RUN816" bin
 when native ref sh test/oocc/ref.sh "$RUN816" bin
 when native misc sh test/oocc/misc.sh "$RUN816" bin
 when native large sh test/oocc/large/run.sh "$RUN816" bin
@@ -155,10 +155,10 @@ when oodos oodos-osh sh test/oodos/osh.sh bin
 case $(uname -m) in x86_64 | amd64) OODOS_SAMPLE=4 ;; *) OODOS_SAMPLE=1 ;; esac
 when oodos-suites oodos-suites env OOCC_OODOS_SAMPLE=$OODOS_SAMPLE sh test/oodos/suites.sh bin
 section "the native suites again, optimised: OOCC_OPT=-O (C3(c))" \
-    native run val pdclib ref misc large free irq split oo2 oo2-lib
+    native run val ooclib ref misc large free irq split oo2 oo2-lib
 when native run env OOCC_OPT=-O sh test/oocc/run.sh "$RUN816" bin
 when native val env OOCC_OPT=-O sh test/oocc/val.sh "$RUN816" bin
-when native pdclib env OOCC_OPT=-O sh test/oocc/pdclib.sh "$RUN816" bin
+when native ooclib env OOCC_OPT=-O sh test/oocc/ooclib.sh "$RUN816" bin
 when native ref env OOCC_OPT=-O sh test/oocc/ref.sh "$RUN816" bin
 when native misc env OOCC_OPT=-O sh test/oocc/misc.sh "$RUN816" bin
 when native large env OOCC_OPT=-O sh test/oocc/large/run.sh "$RUN816" bin
@@ -166,11 +166,11 @@ when native free env OOCC_OPT=-O sh test/oocc/free/run.sh "$RUN816" bin
 when native irq env OOCC_OPT=-O sh test/oocc/irq/run.sh "$RUN816" bin
 when native split env OOCC_OPT=-O sh test/oocc/split.sh "$RUN816" bin
 when oo2 oo2-lib env OOCC_OPT=-O sh test/oo2/lib.sh bin
-section "the large data model: OOCC_MODEL=large (C4(c))" native run val pdclib ref misc split oo2 oo2-lib oo2-s1 diff
+section "the large data model: OOCC_MODEL=large (C4(c))" native run val ooclib ref misc split oo2 oo2-lib oo2-s1 diff
 for o in "" -O; do
     when native run env OOCC_MODEL=large OOCC_OPT="$o" sh test/oocc/run.sh "$RUN816" bin
     when native val env OOCC_MODEL=large OOCC_OPT="$o" sh test/oocc/val.sh "$RUN816" bin
-    when native pdclib env OOCC_MODEL=large OOCC_OPT="$o" sh test/oocc/pdclib.sh "$RUN816" bin
+    when native ooclib env OOCC_MODEL=large OOCC_OPT="$o" sh test/oocc/ooclib.sh "$RUN816" bin
     when native ref env OOCC_MODEL=large OOCC_OPT="$o" sh test/oocc/ref.sh "$RUN816" bin
     when native misc env OOCC_MODEL=large OOCC_OPT="$o" sh test/oocc/misc.sh "$RUN816" bin
     when native split env OOCC_MODEL=large OOCC_OPT="$o" sh test/oocc/split.sh "$RUN816" bin

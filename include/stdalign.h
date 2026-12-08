@@ -4,8 +4,8 @@
    Permission is granted to use, modify, and / or redistribute at will.
 */
 
-#ifndef _PDCLIB_STDALIGN_H
-#define _PDCLIB_STDALIGN_H _PDCLIB_STDALIGN_H
+#ifndef _OOCLIB_STDALIGN_H
+#define _OOCLIB_STDALIGN_H _OOCLIB_STDALIGN_H
 
 #ifndef __cplusplus
 #define __alignas_is_defined 1
@@ -22,8 +22,8 @@
 /* Extension hook for downstream projects that want to have non-standard
    extensions to standard headers.
 */
-#ifdef _PDCLIB_EXTEND_STDALIGN_H
-#include _PDCLIB_EXTEND_STDALIGN_H
+#ifdef _OOCLIB_EXTEND_STDALIGN_H
+#include _OOCLIB_EXTEND_STDALIGN_H
 #endif
 
 #endif

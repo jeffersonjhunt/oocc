@@ -1,4 +1,4 @@
-/* _PDCLIB_load_lc_monetary( const char *, const char * )
+/* _OOCLIB_load_lc_monetary( const char *, const char * )
 
    This file is part of the Public Domain C Library (PDCLib).
    Permission is granted to use, modify, and / or redistribute at will.
@@ -12,11 +12,11 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "pdclib/_PDCLIB_internal.h"
+#include "ooclib/_OOCLIB_internal.h"
 
-struct _PDCLIB_lc_lconv_monetary_t * _PDCLIB_load_lc_monetary( const char * path, const char * locale )
+struct _OOCLIB_lc_lconv_monetary_t * _OOCLIB_load_lc_monetary( const char * path, const char * locale )
 {
-    struct _PDCLIB_lc_lconv_monetary_t * rc = NULL;
+    struct _OOCLIB_lc_lconv_monetary_t * rc = NULL;
     const char * extension = "_monetary.dat";
     char * file = (char *)malloc( strlen( path ) + strlen( locale ) + strlen( extension ) + 1 );
 
@@ -30,10 +30,10 @@ struct _PDCLIB_lc_lconv_monetary_t * _PDCLIB_load_lc_monetary( const char * path
 
         if ( ( fh = fopen( file, "rb" ) ) != NULL )
         {
-            if ( ( rc = (struct _PDCLIB_lc_lconv_monetary_t *)malloc( sizeof( struct _PDCLIB_lc_lconv_monetary_t ) ) ) != NULL )
+            if ( ( rc = (struct _OOCLIB_lc_lconv_monetary_t *)malloc( sizeof( struct _OOCLIB_lc_lconv_monetary_t ) ) ) != NULL )
             {
                 char buffer[ 14 ];
-                char * data = _PDCLIB_load_lines( fh, 7 );
+                char * data = _OOCLIB_load_lines( fh, 7 );
 
                 if ( data != NULL )
                 {
@@ -95,13 +95,13 @@ struct _PDCLIB_lc_lconv_monetary_t * _PDCLIB_load_lc_monetary( const char * path
 
 #ifdef TEST
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 int main( void )
 {
 #ifndef REGTEST
     FILE * fh = fopen( "test_monetary.dat", "wb" );
-    struct _PDCLIB_lc_lconv_monetary_t * lc;
+    struct _OOCLIB_lc_lconv_monetary_t * lc;
     TESTCASE( fh != NULL );
     fprintf( fh, "%s\n", "," );    /* mon_decimal_point */
     fprintf( fh, "%s\n", "." );    /* mon_thousands_sep */
@@ -126,7 +126,7 @@ int main( void )
     fputc( 1, fh ); /* int_n_sign_posn */
     fprintf( fh, "\n" );
     fclose( fh );
-    TESTCASE( ( lc = _PDCLIB_load_lc_monetary( "./", "test" ) ) );
+    TESTCASE( ( lc = _OOCLIB_load_lc_monetary( "./", "test" ) ) );
     remove( "test_monetary.dat" );
     TESTCASE( strcmp( lc->mon_decimal_point, "," ) == 0 );
     TESTCASE( strcmp( lc->mon_thousands_sep, "." ) == 0 );

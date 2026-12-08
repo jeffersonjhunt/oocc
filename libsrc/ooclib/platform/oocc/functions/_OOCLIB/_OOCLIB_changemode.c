@@ -1,4 +1,4 @@
-/* _PDCLIB_changemode( FILE * stream, int mode )
+/* _OOCLIB_changemode( FILE * stream, int mode )
 
    This file is part of the Public Domain C Library (PDCLib).
    Permission is granted to use, modify, and / or redistribute at will.
@@ -26,18 +26,18 @@
    supported and successful.
 */
 
-/* This is a dummy implementation of _PDCLIB_open() not supporting any
+/* This is a dummy implementation of _OOCLIB_open() not supporting any
    mode changes.
 */
 
 #ifndef REGTEST
 
-#include "pdclib/_PDCLIB_glue.h"
+#include "ooclib/_OOCLIB_glue.h"
 
 #include <limits.h>
 #include <stddef.h>
 
-int _PDCLIB_changemode( struct _PDCLIB_file_t * stream, unsigned int mode )
+int _OOCLIB_changemode( struct _OOCLIB_file_t * stream, unsigned int mode )
 {
     if ( mode == 0 )
     {
@@ -62,7 +62,7 @@ int _PDCLIB_changemode( struct _PDCLIB_file_t * stream, unsigned int mode )
 
 #ifdef TEST
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 int main( void )
 {

@@ -8,7 +8,7 @@
 
 #ifndef REGTEST
 
-#include "pdclib/_PDCLIB_glue.h"
+#include "ooclib/_OOCLIB_glue.h"
 
 #ifndef __STDC_NO_THREADS__
 #include <threads.h>
@@ -16,11 +16,11 @@
 
 int puts( const char * s )
 {
-    _PDCLIB_LOCK( stdout->mtx );
+    _OOCLIB_LOCK( stdout->mtx );
 
-    if ( _PDCLIB_prepwrite( stdout ) == EOF )
+    if ( _OOCLIB_prepwrite( stdout ) == EOF )
     {
-        _PDCLIB_UNLOCK( stdout->mtx );
+        _OOCLIB_UNLOCK( stdout->mtx );
         return EOF;
     }
 
@@ -30,9 +30,9 @@ int puts( const char * s )
 
         if ( stdout->bufidx == stdout->bufsize )
         {
-            if ( _PDCLIB_flushbuffer( stdout ) == EOF )
+            if ( _OOCLIB_flushbuffer( stdout ) == EOF )
             {
-                _PDCLIB_UNLOCK( stdout->mtx );
+                _OOCLIB_UNLOCK( stdout->mtx );
                 return EOF;
             }
         }
@@ -43,13 +43,13 @@ int puts( const char * s )
     if ( ( stdout->bufidx == stdout->bufsize ) ||
          ( stdout->status & ( _IOLBF | _IONBF ) ) )
     {
-        int rc = _PDCLIB_flushbuffer( stdout );
-        _PDCLIB_UNLOCK( stdout->mtx );
+        int rc = _OOCLIB_flushbuffer( stdout );
+        _OOCLIB_UNLOCK( stdout->mtx );
         return rc;
     }
     else
     {
-        _PDCLIB_UNLOCK( stdout->mtx );
+        _OOCLIB_UNLOCK( stdout->mtx );
         return 0;
     }
 }
@@ -58,7 +58,7 @@ int puts( const char * s )
 
 #ifdef TEST
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 int main( void )
 {

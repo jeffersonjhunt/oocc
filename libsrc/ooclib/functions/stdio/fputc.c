@@ -8,19 +8,19 @@
 
 #ifndef REGTEST
 
-#include "pdclib/_PDCLIB_glue.h"
+#include "ooclib/_OOCLIB_glue.h"
 
 #ifndef __STDC_NO_THREADS__
 #include <threads.h>
 #endif
 
-int fputc( int c, struct _PDCLIB_file_t * stream )
+int fputc( int c, struct _OOCLIB_file_t * stream )
 {
-    _PDCLIB_LOCK( stream->mtx );
+    _OOCLIB_LOCK( stream->mtx );
 
-    if ( _PDCLIB_prepwrite( stream ) == EOF )
+    if ( _OOCLIB_prepwrite( stream ) == EOF )
     {
-        _PDCLIB_UNLOCK( stream->mtx );
+        _OOCLIB_UNLOCK( stream->mtx );
         return EOF;
     }
 
@@ -32,10 +32,10 @@ int fputc( int c, struct _PDCLIB_file_t * stream )
        )
     {
         /* buffer filled, unbuffered stream, or end-of-line. */
-        c = ( _PDCLIB_flushbuffer( stream ) == 0 ) ? c : EOF;
+        c = ( _OOCLIB_flushbuffer( stream ) == 0 ) ? c : EOF;
     }
 
-    _PDCLIB_UNLOCK( stream->mtx );
+    _OOCLIB_UNLOCK( stream->mtx );
 
     return c;
 }
@@ -44,7 +44,7 @@ int fputc( int c, struct _PDCLIB_file_t * stream )
 
 #ifdef TEST
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 int main( void )
 {

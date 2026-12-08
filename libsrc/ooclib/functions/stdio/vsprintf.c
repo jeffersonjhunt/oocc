@@ -12,7 +12,7 @@
 
 #ifndef REGTEST
 
-int vsprintf( char * _PDCLIB_restrict s, const char * _PDCLIB_restrict format, va_list arg )
+int vsprintf( char * _OOCLIB_restrict s, const char * _OOCLIB_restrict format, va_list arg )
 {
     /* oocc: a null buffer is an error, as cc65 has it (test/corpus/val/snprintf-test.c) */
     if ( s == NULL )
@@ -30,10 +30,10 @@ int vsprintf( char * _PDCLIB_restrict s, const char * _PDCLIB_restrict format, v
 #include <stddef.h>
 #include <float.h>
 
-#define _PDCLIB_FILEID "stdio/vsprintf.c"
-#define _PDCLIB_STRINGIO
+#define _OOCLIB_FILEID "stdio/vsprintf.c"
+#define _OOCLIB_STRINGIO
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 static int testprintf( char * s, const char * format, ... )
 {

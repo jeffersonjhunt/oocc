@@ -1,20 +1,20 @@
-/* PDCLib printf logic <_PDCLIB_print.h>
+/* PDCLib printf logic <_OOCLIB_print.h>
 
    This file is part of the Public Domain C Library (PDCLib).
    Permission is granted to use, modify, and / or redistribute at will.
 */
 
-#ifndef _PDCLIB_PRINT_H
-#define _PDCLIB_PRINT_H _PDCLIB_PRINT_H
+#ifndef _OOCLIB_PRINT_H
+#define _OOCLIB_PRINT_H _OOCLIB_PRINT_H
 
-#include "pdclib/_PDCLIB_internal.h"
+#include "ooclib/_OOCLIB_internal.h"
 
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
 
 /* This macro delivers a given character to either a memory buffer or a stream,
-   depending on the contents of 'status' (struct _PDCLIB_status_t).
+   depending on the contents of 'status' (struct _OOCLIB_status_t).
    x - the character to be delivered
    i - pointer to number of characters already delivered in this call
    n - pointer to maximum number of characters to be delivered in this call
@@ -65,34 +65,34 @@
 #define E_hexa     (INT32_C(1)<<21)
 
 /* -------------------------------------------------------------------------- */
-/* _PDCLIB_bigint_t support (required for floating point conversions)         */
+/* _OOCLIB_bigint_t support (required for floating point conversions)         */
 /* -------------------------------------------------------------------------- */
 
 /* Must be divisible by 32.                                                   */
 /* 1120 is enough for 64bit floats. A 128 float takes 16544 bits.             */
-#define _PDCLIB_BIGINT_BITS 1120
+#define _OOCLIB_BIGINT_BITS 1120
 
-#if _PDCLIB_BIGINT_DIGIT_BITS == 32
-#define _PDCLIB_BIGINT_DIGIT_MAX _PDCLIB_UINT_LEAST32_C( 0xFFFFFFFF )
-typedef _PDCLIB_uint_least32_t _PDCLIB_bigint_digit_t;
-typedef _PDCLIB_int_least32_t _PDCLIB_bigint_sdigit_t;
-#ifndef _PDCLIB_NO_LLONG /* oocc */
-typedef _PDCLIB_uint_least64_t _PDCLIB_bigint_arith_t;
+#if _OOCLIB_BIGINT_DIGIT_BITS == 32
+#define _OOCLIB_BIGINT_DIGIT_MAX _OOCLIB_UINT_LEAST32_C( 0xFFFFFFFF )
+typedef _OOCLIB_uint_least32_t _OOCLIB_bigint_digit_t;
+typedef _OOCLIB_int_least32_t _OOCLIB_bigint_sdigit_t;
+#ifndef _OOCLIB_NO_LLONG /* oocc */
+typedef _OOCLIB_uint_least64_t _OOCLIB_bigint_arith_t;
 #endif
-#elif _PDCLIB_BIGINT_DIGIT_BITS == 16
-#define _PDCLIB_BIGINT_DIGIT_MAX _PDCLIB_UINT_LEAST16_C( 0xFFFF )
-typedef _PDCLIB_uint_least16_t _PDCLIB_bigint_digit_t;
-typedef _PDCLIB_int_least16_t _PDCLIB_bigint_sdigit_t;
-typedef _PDCLIB_uint_least32_t _PDCLIB_bigint_arith_t;
+#elif _OOCLIB_BIGINT_DIGIT_BITS == 16
+#define _OOCLIB_BIGINT_DIGIT_MAX _OOCLIB_UINT_LEAST16_C( 0xFFFF )
+typedef _OOCLIB_uint_least16_t _OOCLIB_bigint_digit_t;
+typedef _OOCLIB_int_least16_t _OOCLIB_bigint_sdigit_t;
+typedef _OOCLIB_uint_least32_t _OOCLIB_bigint_arith_t;
 #else
-#error _PDCLIB_BIGINT_DIGIT_BITS.needs to be 16 or 32.
+#error _OOCLIB_BIGINT_DIGIT_BITS.needs to be 16 or 32.
 #endif
 
-/* How many "digits" a _PDCLIB_bigint_t holds.                                */
-#define _PDCLIB_BIGINT_DIGITS _PDCLIB_BIGINT_BITS / _PDCLIB_BIGINT_DIGIT_BITS
+/* How many "digits" a _OOCLIB_bigint_t holds.                                */
+#define _OOCLIB_BIGINT_DIGITS _OOCLIB_BIGINT_BITS / _OOCLIB_BIGINT_DIGIT_BITS
 
-/* Maximum number of characters needed for _PDCLIB_bigint_tostring()          */
-#define _PDCLIB_BIGINT_CHARS ( _PDCLIB_BIGINT_BITS / 4 + _PDCLIB_BIGINT_DIGITS + 2 )
+/* Maximum number of characters needed for _OOCLIB_bigint_tostring()          */
+#define _OOCLIB_BIGINT_CHARS ( _OOCLIB_BIGINT_BITS / 4 + _OOCLIB_BIGINT_DIGITS + 2 )
 
 /* Type */
 /* ---- */
@@ -100,56 +100,56 @@ typedef _PDCLIB_uint_least32_t _PDCLIB_bigint_arith_t;
 typedef struct
 {
     /* Number of digits used; zero value == zero size */
-    _PDCLIB_size_t size;
+    _OOCLIB_size_t size;
     /* Least significant digit first */
-    _PDCLIB_bigint_digit_t data[ _PDCLIB_BIGINT_DIGITS ];
-} _PDCLIB_bigint_t;
+    _OOCLIB_bigint_digit_t data[ _OOCLIB_BIGINT_DIGITS ];
+} _OOCLIB_bigint_t;
 
 typedef struct
 {
-    _PDCLIB_bigint_t mantissa;
-    _PDCLIB_int_least16_t exponent;
-    _PDCLIB_int_least16_t scale;
+    _OOCLIB_bigint_t mantissa;
+    _OOCLIB_int_least16_t exponent;
+    _OOCLIB_int_least16_t scale;
     enum
     {
-        _PDCLIB_FP_NORMAL,
-        _PDCLIB_FP_SUBNORMAL,
-        _PDCLIB_FP_INF,
-        _PDCLIB_FP_NAN
+        _OOCLIB_FP_NORMAL,
+        _OOCLIB_FP_SUBNORMAL,
+        _OOCLIB_FP_INF,
+        _OOCLIB_FP_NAN
     } state;
     char sign;
-} _PDCLIB_fp_t;
+} _OOCLIB_fp_t;
 
 /* oocc: no floating point yet (stage CF) */
-#ifndef _PDCLIB_NO_FLOAT
-void _PDCLIB_fp_from_dbl( _PDCLIB_fp_t * fp, double value );
-void _PDCLIB_fp_from_ldbl( _PDCLIB_fp_t * fp, long double value );
+#ifndef _OOCLIB_NO_FLOAT
+void _OOCLIB_fp_from_dbl( _OOCLIB_fp_t * fp, double value );
+void _OOCLIB_fp_from_ldbl( _OOCLIB_fp_t * fp, long double value );
 #endif
 
-void _PDCLIB_bigint_from_digit( _PDCLIB_bigint_t * bigint, _PDCLIB_bigint_digit_t digit );
-void _PDCLIB_bigint_from_pow2( _PDCLIB_bigint_t * bigint, unsigned pow );
-void _PDCLIB_bigint_from_pow10( _PDCLIB_bigint_t * bigint, unsigned pow );
-void _PDCLIB_bigint_from_bigint( _PDCLIB_bigint_t * bigint, _PDCLIB_bigint_t const * other );
-void _PDCLIB_bigint_add( _PDCLIB_bigint_t * bigint, _PDCLIB_bigint_t const * other );
-void _PDCLIB_bigint_mul( _PDCLIB_bigint_t * bigint, _PDCLIB_bigint_t const * other );
-void _PDCLIB_bigint_mul_pow10( _PDCLIB_bigint_t * bigint, int pow10 );
-int _PDCLIB_bigint_cmp( _PDCLIB_bigint_t const * lhs, _PDCLIB_bigint_t const * rhs );
-void _PDCLIB_bigint_shl( _PDCLIB_bigint_t * bigint, _PDCLIB_size_t bits );
-void _PDCLIB_bigint_mul10( _PDCLIB_bigint_t * bigint );
-int _PDCLIB_bigint_digit_log2( _PDCLIB_bigint_digit_t digit );
-int _PDCLIB_bigint_log2( _PDCLIB_bigint_t const * bigint );
-unsigned _PDCLIB_bigint_div( _PDCLIB_bigint_t * dividend, _PDCLIB_bigint_t const * divisor );
+void _OOCLIB_bigint_from_digit( _OOCLIB_bigint_t * bigint, _OOCLIB_bigint_digit_t digit );
+void _OOCLIB_bigint_from_pow2( _OOCLIB_bigint_t * bigint, unsigned pow );
+void _OOCLIB_bigint_from_pow10( _OOCLIB_bigint_t * bigint, unsigned pow );
+void _OOCLIB_bigint_from_bigint( _OOCLIB_bigint_t * bigint, _OOCLIB_bigint_t const * other );
+void _OOCLIB_bigint_add( _OOCLIB_bigint_t * bigint, _OOCLIB_bigint_t const * other );
+void _OOCLIB_bigint_mul( _OOCLIB_bigint_t * bigint, _OOCLIB_bigint_t const * other );
+void _OOCLIB_bigint_mul_pow10( _OOCLIB_bigint_t * bigint, int pow10 );
+int _OOCLIB_bigint_cmp( _OOCLIB_bigint_t const * lhs, _OOCLIB_bigint_t const * rhs );
+void _OOCLIB_bigint_shl( _OOCLIB_bigint_t * bigint, _OOCLIB_size_t bits );
+void _OOCLIB_bigint_mul10( _OOCLIB_bigint_t * bigint );
+int _OOCLIB_bigint_digit_log2( _OOCLIB_bigint_digit_t digit );
+int _OOCLIB_bigint_log2( _OOCLIB_bigint_t const * bigint );
+unsigned _OOCLIB_bigint_div( _OOCLIB_bigint_t * dividend, _OOCLIB_bigint_t const * divisor );
 
-#ifndef _PDCLIB_NO_BIG_STRUCT_VALUE
-void _PDCLIB_print_integer( struct _PDCLIB_imaxdiv_t div, struct _PDCLIB_status_t * status );
+#ifndef _OOCLIB_NO_BIG_STRUCT_VALUE
+void _OOCLIB_print_integer( struct _OOCLIB_imaxdiv_t div, struct _OOCLIB_status_t * status );
 #else
 /* oocc: no 8-byte struct by value */
-void _PDCLIB_print_integer( _PDCLIB_intmax_t quot, _PDCLIB_intmax_t rem, struct _PDCLIB_status_t * status );
+void _OOCLIB_print_integer( _OOCLIB_intmax_t quot, _OOCLIB_intmax_t rem, struct _OOCLIB_status_t * status );
 #endif
-void _PDCLIB_print_string( const char * s, struct _PDCLIB_status_t * status );
-void _PDCLIB_print_fp( _PDCLIB_fp_t * fp, struct _PDCLIB_status_t * status );
-int _PDCLIB_print_fp_deci( _PDCLIB_fp_t * fp, struct _PDCLIB_status_t * status, char * buffer );
-void _PDCLIB_print_fp_hexa( _PDCLIB_fp_t * fp, struct _PDCLIB_status_t * status, char * buffer );
-void _PDCLIB_print_fp_dragon4( _PDCLIB_bigint_t * fp, struct _PDCLIB_status_t * status );
+void _OOCLIB_print_string( const char * s, struct _OOCLIB_status_t * status );
+void _OOCLIB_print_fp( _OOCLIB_fp_t * fp, struct _OOCLIB_status_t * status );
+int _OOCLIB_print_fp_deci( _OOCLIB_fp_t * fp, struct _OOCLIB_status_t * status, char * buffer );
+void _OOCLIB_print_fp_hexa( _OOCLIB_fp_t * fp, struct _OOCLIB_status_t * status, char * buffer );
+void _OOCLIB_print_fp_dragon4( _OOCLIB_bigint_t * fp, struct _OOCLIB_status_t * status );
 
 #endif

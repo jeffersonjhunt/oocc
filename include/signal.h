@@ -4,10 +4,10 @@
    Permission is granted to use, modify, and / or redistribute at will.
 */
 
-#ifndef _PDCLIB_SIGNAL_H
-#define _PDCLIB_SIGNAL_H _PDCLIB_SIGNAL_H
+#ifndef _OOCLIB_SIGNAL_H
+#define _OOCLIB_SIGNAL_H _OOCLIB_SIGNAL_H
 
-#include "pdclib/_PDCLIB_internal.h"
+#include "ooclib/_OOCLIB_internal.h"
 
 /* Signals ------------------------------------------------------------------ */
 
@@ -52,7 +52,7 @@
 #define SIG_ERR (void (*)( int ))-1
 #define SIG_IGN (void (*)( int ))1
 
-typedef _PDCLIB_sig_atomic_t sig_atomic_t;
+typedef _OOCLIB_sig_atomic_t sig_atomic_t;
 
 /* Installs a signal handler "func" for the given signal.
    A signal handler is a function that takes an integer as argument (the signal
@@ -70,7 +70,7 @@ typedef _PDCLIB_sig_atomic_t sig_atomic_t;
    SIG_DFL for all handlers.) If the request cannot be honored, SIG_ERR is
    returned and errno is set to an unspecified positive value.
 */
-_PDCLIB_PUBLIC void ( *signal( int sig, void ( *func )( int ) ) )( int );
+_OOCLIB_PUBLIC void ( *signal( int sig, void ( *func )( int ) ) )( int );
 
 /* Raises the given signal (executing the registered signal handler with the
    given signal number as parameter).
@@ -79,13 +79,13 @@ _PDCLIB_PUBLIC void ( *signal( int sig, void ( *func )( int ) ) )( int );
    handler (i.e., a second signal before the signal handler re-registers itself
    or SIG_IGN will end the program).
    Returns zero if successful, nonzero otherwise. */
-_PDCLIB_PUBLIC int raise( int sig );
+_OOCLIB_PUBLIC int raise( int sig );
 
 /* Extension hook for downstream projects that want to have non-standard
    extensions to standard headers.
 */
-#ifdef _PDCLIB_EXTEND_SIGNAL_H
-#include _PDCLIB_EXTEND_SIGNAL_H
+#ifdef _OOCLIB_EXTEND_SIGNAL_H
+#include _OOCLIB_EXTEND_SIGNAL_H
 #endif
 
 #endif

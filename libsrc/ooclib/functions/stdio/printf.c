@@ -9,7 +9,7 @@
 
 #ifndef REGTEST
 
-int printf( const char * _PDCLIB_restrict format, ... )
+int printf( const char * _OOCLIB_restrict format, ... )
 {
     int rc;
     va_list ap;
@@ -27,10 +27,10 @@ int printf( const char * _PDCLIB_restrict format, ... )
 #include <stdint.h>
 #include <float.h>
 
-#define _PDCLIB_FILEID "stdio/printf.c"
-#define _PDCLIB_FILEIO
+#define _OOCLIB_FILEID "stdio/printf.c"
+#define _OOCLIB_FILEIO
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 #define testprintf( stream, ... ) printf( __VA_ARGS__ )
 

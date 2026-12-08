@@ -1,4 +1,4 @@
-/* _PDCLIB_print_string
+/* _OOCLIB_print_string
 
    This file is part of the Public Domain C Library (PDCLib).
    Permission is granted to use, modify, and / or redistribute at will.
@@ -10,12 +10,12 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "pdclib/_PDCLIB_print.h"
+#include "ooclib/_OOCLIB_print.h"
 
 /* Print a "string" (%c, %s) under control of a given status struct. See
    INT2BASE().
 */
-void _PDCLIB_print_string( const char * s, struct _PDCLIB_status_t * status )
+void _OOCLIB_print_string( const char * s, struct _OOCLIB_status_t * status )
 {
     if ( status->flags & E_char )
     {
@@ -42,7 +42,7 @@ void _PDCLIB_print_string( const char * s, struct _PDCLIB_status_t * status )
         }
     }
 
-    if ( !( status->flags & E_minus ) && ( status->width > ( _PDCLIB_size_t )status->prec ) )
+    if ( !( status->flags & E_minus ) && ( status->width > ( _OOCLIB_size_t )status->prec ) )
     {
         while ( status->current < ( status->width - status->prec ) )
         {
@@ -74,11 +74,11 @@ void _PDCLIB_print_string( const char * s, struct _PDCLIB_status_t * status )
 
 #include <stddef.h>
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 int main( void )
 {
-    /* Tested by _PDCLIB_print testdriver */
+    /* Tested by _OOCLIB_print testdriver */
     return TEST_RESULTS;
 }
 

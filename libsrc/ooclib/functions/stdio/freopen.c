@@ -12,18 +12,18 @@
 
 #ifndef REGTEST
 
-#include "pdclib/_PDCLIB_glue.h"
+#include "ooclib/_OOCLIB_glue.h"
 
 #ifndef __STDC_NO_THREADS__
 #include <threads.h>
-extern mtx_t _PDCLIB_filelist_mtx;
+extern mtx_t _OOCLIB_filelist_mtx;
 #endif
 
-extern struct _PDCLIB_file_t * _PDCLIB_filelist;
+extern struct _OOCLIB_file_t * _OOCLIB_filelist;
 
-struct _PDCLIB_file_t * freopen( const char * _PDCLIB_restrict filename, const char * _PDCLIB_restrict mode, struct _PDCLIB_file_t * _PDCLIB_restrict stream )
+struct _OOCLIB_file_t * freopen( const char * _OOCLIB_restrict filename, const char * _OOCLIB_restrict mode, struct _OOCLIB_file_t * _OOCLIB_restrict stream )
 {
-    unsigned int filemode = _PDCLIB_filemode( mode );
+    unsigned int filemode = _OOCLIB_filemode( mode );
 
     if ( stream == NULL )
     {
@@ -31,28 +31,28 @@ struct _PDCLIB_file_t * freopen( const char * _PDCLIB_restrict filename, const c
         return NULL;
     }
 
-    _PDCLIB_LOCK( _PDCLIB_filelist_mtx );
+    _OOCLIB_LOCK( _OOCLIB_filelist_mtx );
 
-    if ( _PDCLIB_isstream( stream, NULL ) )
+    if ( _OOCLIB_isstream( stream, NULL ) )
     {
         /* May lock only after established that stream is valid */
-        _PDCLIB_LOCK( stream->mtx );
+        _OOCLIB_LOCK( stream->mtx );
 
         /* Flush buffer */
-        if ( stream->status & _PDCLIB_FWRITE )
+        if ( stream->status & _OOCLIB_FWRITE )
         {
-            _PDCLIB_flushbuffer( stream );
+            _OOCLIB_flushbuffer( stream );
         }
 
         if ( filename == NULL )
         {
             /* Attempt to change mode without closing stream */
-            switch ( _PDCLIB_changemode( stream, filemode ) )
+            switch ( _OOCLIB_changemode( stream, filemode ) )
             {
                 case INT_MIN:
                     /* fail completely */
-                    _PDCLIB_UNLOCK( stream->mtx );
-                    _PDCLIB_UNLOCK( _PDCLIB_filelist_mtx );
+                    _OOCLIB_UNLOCK( stream->mtx );
+                    _OOCLIB_UNLOCK( _OOCLIB_filelist_mtx );
                     return NULL;
 
                 case 0:
@@ -64,30 +64,30 @@ struct _PDCLIB_file_t * freopen( const char * _PDCLIB_restrict filename, const c
 
                 default:
                     /* success */
-                    _PDCLIB_UNLOCK( stream->mtx );
-                    _PDCLIB_UNLOCK( _PDCLIB_filelist_mtx );
+                    _OOCLIB_UNLOCK( stream->mtx );
+                    _OOCLIB_UNLOCK( _OOCLIB_filelist_mtx );
                     return stream;
             }
         }
 
         /* Close handle */
-        _PDCLIB_close( stream->handle );
+        _OOCLIB_close( stream->handle );
 
         /* Remove stream from list */
-        _PDCLIB_getstream( stream );
+        _OOCLIB_getstream( stream );
 
         /* Delete tmpfile() */
-        if ( stream->status & _PDCLIB_DELONCLOSE )
+        if ( stream->status & _OOCLIB_DELONCLOSE )
         {
             /* Have to switch here; stream->filename may have moved to
                filename after failed in-place mode change above.
             */
-            _PDCLIB_remove( ( stream->filename == NULL ) ? filename : stream->filename );
-            stream->status &= ~_PDCLIB_DELONCLOSE;
+            _OOCLIB_remove( ( stream->filename == NULL ) ? filename : stream->filename );
+            stream->status &= ~_OOCLIB_DELONCLOSE;
         }
 
         /* Free buffer */
-        if ( stream->status & _PDCLIB_FREEBUFFER )
+        if ( stream->status & _OOCLIB_FREEBUFFER )
         {
             free( stream->buffer );
         }
@@ -104,7 +104,7 @@ struct _PDCLIB_file_t * freopen( const char * _PDCLIB_restrict filename, const c
         {
             /* We have a filename, either from input or (if filename
                was NULL) from stream. We will attempt the re-open with
-               that, and will retrieve _PDCLIB_realpath() from that.
+               that, and will retrieve _OOCLIB_realpath() from that.
                So stream->filename is no longer needed.
             */
             free( stream->filename );
@@ -112,17 +112,17 @@ struct _PDCLIB_file_t * freopen( const char * _PDCLIB_restrict filename, const c
     }
     else
     {
-        /* Not a valid stream. As _PDCLIB_init_file_t() cannot tell the
+        /* Not a valid stream. As _OOCLIB_init_file_t() cannot tell the
            difference, only knows that it has been called by freopen()
            (by the non-NULL parameter), we need to initialize the mutex
-           here (so that either way, _PDCLIB_init_file_t() gets a pre-
+           here (so that either way, _OOCLIB_init_file_t() gets a pre-
            initialized mutex).
         */
 #ifndef __STDC_NO_THREADS__
         if ( mtx_init( &stream->mtx, mtx_plain | mtx_recursive ) != thrd_success )
         {
             /* Could not initialize stream mutex */
-            _PDCLIB_UNLOCK( _PDCLIB_filelist_mtx );
+            _OOCLIB_UNLOCK( _OOCLIB_filelist_mtx );
             return NULL;
         }
 
@@ -131,7 +131,7 @@ struct _PDCLIB_file_t * freopen( const char * _PDCLIB_restrict filename, const c
         /* Locking the mutex, so we come out of the if-else with a locked
            mutex either way.
         */
-        _PDCLIB_LOCK( stream->mtx );
+        _OOCLIB_LOCK( stream->mtx );
     }
 
     /* Stream is closed, or never was open (even though its mutex exists
@@ -142,40 +142,40 @@ struct _PDCLIB_file_t * freopen( const char * _PDCLIB_restrict filename, const c
     if ( filemode == 0 )
     {
         /* Mode invalid */
-        _PDCLIB_UNLOCK( stream->mtx );
+        _OOCLIB_UNLOCK( stream->mtx );
 #ifndef __STDC_NO_THREADS__
         mtx_destroy( &stream->mtx );
 #endif
         free( stream->filename );
         free( stream );
-        _PDCLIB_UNLOCK( _PDCLIB_filelist_mtx );
+        _OOCLIB_UNLOCK( _OOCLIB_filelist_mtx );
         return NULL;
     }
 
     if ( filename == NULL || filename[0] == '\0' )
     {
         /* No filename available (standard stream?) */
-        _PDCLIB_UNLOCK( stream->mtx );
+        _OOCLIB_UNLOCK( stream->mtx );
 #ifndef __STDC_NO_THREADS__
         mtx_destroy( &stream->mtx );
 #endif
         free( stream->filename );
         free( stream );
-        _PDCLIB_UNLOCK( _PDCLIB_filelist_mtx );
+        _OOCLIB_UNLOCK( _OOCLIB_filelist_mtx );
         return NULL;
     }
 
     /* (Re-)initializing the structure. */
-    if ( _PDCLIB_init_file_t( stream ) == NULL )
+    if ( _OOCLIB_init_file_t( stream ) == NULL )
     {
         /* Re-init failed. */
-        _PDCLIB_UNLOCK( stream->mtx );
+        _OOCLIB_UNLOCK( stream->mtx );
 #ifndef __STDC_NO_THREADS__
         mtx_destroy( &stream->mtx );
 #endif
         free( stream->filename );
         free( stream );
-        _PDCLIB_UNLOCK( _PDCLIB_filelist_mtx );
+        _OOCLIB_UNLOCK( _OOCLIB_filelist_mtx );
         return NULL;
     }
 
@@ -183,32 +183,32 @@ struct _PDCLIB_file_t * freopen( const char * _PDCLIB_restrict filename, const c
     stream->status |= filemode | _IOLBF;
 
     /* Attempt open */
-    if ( ( stream->handle = _PDCLIB_open( filename, stream->status ) ) == _PDCLIB_NOHANDLE )
+    if ( ( stream->handle = _OOCLIB_open( filename, stream->status ) ) == _OOCLIB_NOHANDLE )
     {
         /* OS open() failed */
-        _PDCLIB_UNLOCK( stream->mtx );
+        _OOCLIB_UNLOCK( stream->mtx );
 #ifndef __STDC_NO_THREADS__
         mtx_destroy( &stream->mtx );
 #endif
         free( stream->filename );
         free( stream->buffer );
         free( stream );
-        _PDCLIB_UNLOCK( _PDCLIB_filelist_mtx );
+        _OOCLIB_UNLOCK( _OOCLIB_filelist_mtx );
         return NULL;
     }
 
     /* Getting absolute filename */
-    stream->filename = _PDCLIB_realpath( filename );
+    stream->filename = _OOCLIB_realpath( filename );
 
     /* Adding to list of open files */
-    stream->next = _PDCLIB_filelist;
-    _PDCLIB_filelist = stream;
+    stream->next = _OOCLIB_filelist;
+    _OOCLIB_filelist = stream;
 
     /* oocc: an open stream is closed at exit (_Exit.c) */
-    _PDCLIB_closeall_hook = _PDCLIB_closeall;
+    _OOCLIB_closeall_hook = _OOCLIB_closeall;
 
-    _PDCLIB_UNLOCK( stream->mtx );
-    _PDCLIB_UNLOCK( _PDCLIB_filelist_mtx );
+    _OOCLIB_UNLOCK( stream->mtx );
+    _OOCLIB_UNLOCK( _OOCLIB_filelist_mtx );
 
     return stream;
 }
@@ -217,7 +217,7 @@ struct _PDCLIB_file_t * freopen( const char * _PDCLIB_restrict filename, const c
 
 #ifdef TEST
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 int main( void )
 {

@@ -11,10 +11,10 @@
 
 #ifndef REGTEST
 
-int vsnprintf( char * _PDCLIB_restrict s, size_t n, const char * _PDCLIB_restrict format, _PDCLIB_va_list arg )
+int vsnprintf( char * _OOCLIB_restrict s, size_t n, const char * _OOCLIB_restrict format, _OOCLIB_va_list arg )
 {
     /* TODO: This function should interpret format as multibyte characters.  */
-    struct _PDCLIB_status_t status;
+    struct _OOCLIB_status_t status;
     /* oocc: a size past INT_MAX is an error, as POSIX and cc65 have it (test/corpus/val/snprintf-test.c) */
     if ( n > INT_MAX )
     {
@@ -36,7 +36,7 @@ int vsnprintf( char * _PDCLIB_restrict s, size_t n, const char * _PDCLIB_restric
     {
         const char * rc;
 
-        if ( ( *format != '%' ) || ( ( rc = _PDCLIB_print( format, &status ) ) == format ) )
+        if ( ( *format != '%' ) || ( ( rc = _OOCLIB_print( format, &status ) ) == format ) )
         {
             /* No conversion specifier, print verbatim */
             if ( status.i < n )
@@ -61,7 +61,7 @@ int vsnprintf( char * _PDCLIB_restrict s, size_t n, const char * _PDCLIB_restric
     else if ( n > 0 )
     {
         /* oocc: the output cut short ends with a null character at s[n-1] (C11 7.21.6.5), also where the cut
-           falls in text after the last conversion; _PDCLIB_print() puts one there only where it falls in a
+           falls in text after the last conversion; _OOCLIB_print() puts one there only where it falls in a
            conversion */
         s[ n - 1 ] = '\0';
     }
@@ -78,10 +78,10 @@ int vsnprintf( char * _PDCLIB_restrict s, size_t n, const char * _PDCLIB_restric
 #include <stdint.h>
 #include <float.h>
 
-#define _PDCLIB_FILEID "stdio/vsnprintf.c"
-#define _PDCLIB_STRINGIO
+#define _OOCLIB_FILEID "stdio/vsnprintf.c"
+#define _OOCLIB_STRINGIO
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 static int testprintf( char * s, const char * format, ... )
 {

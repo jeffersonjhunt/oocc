@@ -8,12 +8,12 @@
 extern "C" {
 #endif
 
-#include "pdclib/_PDCLIB_internal.h"
+#include "ooclib/_OOCLIB_internal.h"
 
-#ifndef _PDCLIB_ASSERT_H
-#define _PDCLIB_ASSERT_H _PDCLIB_ASSERT_H
-_PDCLIB_PUBLIC void _PDCLIB_assert99( const char * const, const char * const, const char * const );
-_PDCLIB_PUBLIC void _PDCLIB_assert89( const char * const );
+#ifndef _OOCLIB_ASSERT_H
+#define _OOCLIB_ASSERT_H _OOCLIB_ASSERT_H
+_OOCLIB_PUBLIC void _OOCLIB_assert99( const char * const, const char * const, const char * const );
+_OOCLIB_PUBLIC void _OOCLIB_assert89( const char * const );
 #endif
 
 /* If NDEBUG is set, assert() is a null operation. */
@@ -24,16 +24,16 @@ _PDCLIB_PUBLIC void _PDCLIB_assert89( const char * const );
 #else
 #if __STDC_VERSION__ >= 199901L
 #define assert( expression ) ( ( expression ) ? (void) 0 \
-        : _PDCLIB_assert99( "Assertion failed: " #expression \
+        : _OOCLIB_assert99( "Assertion failed: " #expression \
                             ", function ", __func__, \
                             ", file " __FILE__ \
-                            ", line " _PDCLIB_value2string( __LINE__ ) \
+                            ", line " _OOCLIB_value2string( __LINE__ ) \
                             ".\n" ) )
 #else
 #define assert( expression ) ( ( expression ) ? (void) 0 \
-        : _PDCLIB_assert89( "Assertion failed: " #expression \
+        : _OOCLIB_assert89( "Assertion failed: " #expression \
                             ", file " __FILE__ \
-                            ", line " _PDCLIB_value2string( __LINE__ ) \
+                            ", line " _OOCLIB_value2string( __LINE__ ) \
                             ".\n" ) )
 #endif
 #endif
@@ -46,8 +46,8 @@ _PDCLIB_PUBLIC void _PDCLIB_assert89( const char * const );
 /* Extension hook for downstream projects that want to have non-standard
    extensions to standard headers.
 */
-#ifdef _PDCLIB_EXTEND_ASSERT_H
-#include _PDCLIB_EXTEND_ASSERT_H
+#ifdef _OOCLIB_EXTEND_ASSERT_H
+#include _OOCLIB_EXTEND_ASSERT_H
 #endif
 
 #ifdef __cplusplus

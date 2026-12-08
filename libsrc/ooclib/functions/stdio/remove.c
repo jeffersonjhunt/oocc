@@ -13,9 +13,9 @@
 
 #include <string.h>
 
-#include "pdclib/_PDCLIB_platform_errno.h"
+#include "ooclib/_OOCLIB_platform_errno.h"
 
-extern struct _PDCLIB_file_t * _PDCLIB_filelist;
+extern struct _OOCLIB_file_t * _OOCLIB_filelist;
 
 #ifdef __cplusplus
 extern "C" {
@@ -30,7 +30,7 @@ extern int unlink( const char * pathname );
 int remove( const char * pathname )
 {
     int rc;
-    struct _PDCLIB_file_t * current = _PDCLIB_filelist;
+    struct _OOCLIB_file_t * current = _OOCLIB_filelist;
 
     while ( current != NULL )
     {
@@ -44,8 +44,8 @@ int remove( const char * pathname )
 
     if ( ( rc = unlink( pathname ) ) == -1 )
     {
-        /* The 1:1 mapping in _PDCLIB_config.h ensures this works. */
-        *_PDCLIB_errno_func() = errno;
+        /* The 1:1 mapping in _OOCLIB_config.h ensures this works. */
+        *_OOCLIB_errno_func() = errno;
     }
 
     return rc;
@@ -55,7 +55,7 @@ int remove( const char * pathname )
 
 #ifdef TEST
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 int main( void )
 {

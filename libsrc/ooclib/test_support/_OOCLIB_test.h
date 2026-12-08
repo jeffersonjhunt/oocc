@@ -1,4 +1,4 @@
-/* PDCLib testing suite <_PDCLIB_test.h>
+/* PDCLib testing suite <_OOCLIB_test.h>
 
    This file is part of the Public Domain C Library (PDCLib).
    Permission is granted to use, modify, and / or redistribute at will.
@@ -50,8 +50,8 @@ static int TEST_RESULTS = 0;
 
 /* Include printf() / scanf() test macros if required */
 
-#if defined( _PDCLIB_FILEIO ) || defined( _PDCLIB_STRINGIO )
-#include "_PDCLIB_iotest.h"
+#if defined( _OOCLIB_FILEIO ) || defined( _OOCLIB_STRINGIO )
+#include "_OOCLIB_iotest.h"
 #endif
 
 /* Helper macro to fill a struct tm */

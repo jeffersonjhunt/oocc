@@ -34,7 +34,7 @@ Peter ("Candy") Bindels (netizen of osdev.org), who located a copy of Cody
 serious cash in the process, thanks.
 
 Michael Moody, who contributed the generic implementation for <stdarg.h> to
-the Public Domain which can now be found in <_PDCLIB_config.h>, thanks.
+the Public Domain which can now be found in <_OOCLIB_config.h>, thanks.
 
 Rod Pemberton, for pointing out several flaws in early versions of PDCLib and
 giving other valuable hints, thanks.
@@ -75,7 +75,7 @@ does not adhere to them, that's a bug worth reporting. I mean it. I am a bit
 obsessive when it comes to coding style. ;-)
 
 - All the stuff that is not part of the standard specification is "hidden" in
-  the _PDCLIB_* namespace - functions, variables, macros, files, directories.
+  the _OOCLIB_* namespace - functions, variables, macros, files, directories.
   This is to make it easier to distinguish between what the standard dictates
   and what I added to make PDCLib work.
 

@@ -13,13 +13,13 @@
 /* TODO: Doing this via a static array is not the way to do it. */
 char * strerror( int errnum )
 {
-    if ( errnum >= _PDCLIB_ERRNO_MAX || errnum < 0 )
+    if ( errnum >= _OOCLIB_ERRNO_MAX || errnum < 0 )
     {
-        return _PDCLIB_EUNKNOWN_TEXT;
+        return _OOCLIB_EUNKNOWN_TEXT;
     }
     else
     {
-        return _PDCLIB_lc_messages->errno_texts[errnum];
+        return _OOCLIB_lc_messages->errno_texts[errnum];
     }
 }
 
@@ -27,7 +27,7 @@ char * strerror( int errnum )
 
 #ifdef TEST
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 #include <stdio.h>
 #include <errno.h>

@@ -12,14 +12,14 @@
 
 int isdigit( int c )
 {
-    return ( c >= _PDCLIB_lc_ctype->digits_low && c <= _PDCLIB_lc_ctype->digits_high );
+    return ( c >= _OOCLIB_lc_ctype->digits_low && c <= _OOCLIB_lc_ctype->digits_high );
 }
 
 #endif
 
 #ifdef TEST
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 int main( void )
 {

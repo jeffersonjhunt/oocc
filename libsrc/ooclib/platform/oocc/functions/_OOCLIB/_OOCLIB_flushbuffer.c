@@ -1,4 +1,4 @@
-/* _PDCLIB_flushbuffer( struct _PDCLIB_file_t * )
+/* _OOCLIB_flushbuffer( struct _OOCLIB_file_t * )
 
    This file is part of the Public Domain C Library (PDCLib).
    Permission is granted to use, modify, and / or redistribute at will.
@@ -12,15 +12,15 @@
 
 #ifndef REGTEST
 
-#include "pdclib/_PDCLIB_glue.h"
+#include "ooclib/_OOCLIB_glue.h"
 #include "oocc_sys.h"
 
-int _PDCLIB_flushbuffer( struct _PDCLIB_file_t * stream )
+int _OOCLIB_flushbuffer( struct _OOCLIB_file_t * stream )
 {
     /* No text stream conversion: '\n' is written as it is */
     int rc = _oocc_write( stream->handle, stream->buffer, stream->bufidx );
 
-    if ( rc < 0 || ( _PDCLIB_size_t )rc != stream->bufidx )
+    if ( rc < 0 || ( _OOCLIB_size_t )rc != stream->bufidx )
     {
         /* Keep what wasn't written; errno is set by the system layer */
         if ( rc > 0 )
@@ -30,7 +30,7 @@ int _PDCLIB_flushbuffer( struct _PDCLIB_file_t * stream )
             memmove( stream->buffer, stream->buffer + rc, stream->bufidx );
         }
 
-        stream->status |= _PDCLIB_ERRORFLAG;
+        stream->status |= _OOCLIB_ERRORFLAG;
         return EOF;
     }
 
@@ -43,7 +43,7 @@ int _PDCLIB_flushbuffer( struct _PDCLIB_file_t * stream )
 
 #ifdef TEST
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 int main( void )
 {

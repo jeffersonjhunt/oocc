@@ -1,4 +1,4 @@
-/* _PDCLIB_print_integer
+/* _OOCLIB_print_integer
 
    This file is part of the Public Domain C Library (PDCLib).
    Permission is granted to use, modify, and / or redistribute at will.
@@ -9,9 +9,9 @@
 #include <inttypes.h>
 #include <stdio.h>
 
-#include "pdclib/_PDCLIB_print.h"
+#include "ooclib/_OOCLIB_print.h"
 
-static void intformat( intmax_t value, struct _PDCLIB_status_t * status )
+static void intformat( intmax_t value, struct _OOCLIB_status_t * status )
 {
     /* At worst, we need two prefix characters (hex prefix). */
     char preface[3] = "\0";
@@ -58,7 +58,7 @@ static void intformat( intmax_t value, struct _PDCLIB_status_t * status )
         /* At this point, status->current has the number of digits queued up.
            Determine if we have a precision requirement to pad those.
         */
-        size_t prec_pads = ( ( _PDCLIB_size_t )status->prec > status->current ) ? ( ( _PDCLIB_size_t )status->prec - status->current ) : 0;
+        size_t prec_pads = ( ( _OOCLIB_size_t )status->prec > status->current ) ? ( ( _OOCLIB_size_t )status->prec - status->current ) : 0;
 
         if ( !( status->flags & ( E_minus | E_zero ) ) )
         {
@@ -71,7 +71,7 @@ static void intformat( intmax_t value, struct _PDCLIB_status_t * status )
                I've ever perpetrated. Greetings to Samface, DevL, and all
                sceners at Breakpoint 2006.
             */
-            size_t characters = preidx + ( ( status->current > ( _PDCLIB_size_t )status->prec ) ? status->current : ( _PDCLIB_size_t )status->prec );
+            size_t characters = preidx + ( ( status->current > ( _OOCLIB_size_t )status->prec ) ? status->current : ( _OOCLIB_size_t )status->prec );
 
             if ( status->width > characters )
             {
@@ -123,8 +123,8 @@ static void intformat( intmax_t value, struct _PDCLIB_status_t * status )
    output once the number of characters to be printed is known, which happens
    at the lowermost recursion level.
 */
-#ifndef _PDCLIB_NO_BIG_STRUCT_VALUE
-void _PDCLIB_print_integer( imaxdiv_t div, struct _PDCLIB_status_t * status )
+#ifndef _OOCLIB_NO_BIG_STRUCT_VALUE
+void _OOCLIB_print_integer( imaxdiv_t div, struct _OOCLIB_status_t * status )
 {
     if ( status->current == 0 && div.quot == 0 && div.rem == 0 && status->prec == 0 )
     {
@@ -136,7 +136,7 @@ void _PDCLIB_print_integer( imaxdiv_t div, struct _PDCLIB_status_t * status )
 
         if ( div.quot != 0 )
         {
-            _PDCLIB_print_integer( imaxdiv( div.quot, status->base ), status );
+            _OOCLIB_print_integer( imaxdiv( div.quot, status->base ), status );
         }
         else
         {
@@ -150,17 +150,17 @@ void _PDCLIB_print_integer( imaxdiv_t div, struct _PDCLIB_status_t * status )
 
         if ( status->flags & E_lower )
         {
-            PUT( _PDCLIB_digits[ div.rem ] );
+            PUT( _OOCLIB_digits[ div.rem ] );
         }
         else
         {
-            PUT( _PDCLIB_Xdigits[ div.rem ] );
+            PUT( _OOCLIB_Xdigits[ div.rem ] );
         }
     }
 }
 #else
 /* oocc: the same, with the quotient and the remainder passed separately */
-void _PDCLIB_print_integer( intmax_t quot, intmax_t rem, struct _PDCLIB_status_t * status )
+void _OOCLIB_print_integer( intmax_t quot, intmax_t rem, struct _OOCLIB_status_t * status )
 {
     if ( status->current == 0 && quot == 0 && rem == 0 && status->prec == 0 )
     {
@@ -172,7 +172,7 @@ void _PDCLIB_print_integer( intmax_t quot, intmax_t rem, struct _PDCLIB_status_t
 
         if ( quot != 0 )
         {
-            _PDCLIB_print_integer( quot / status->base, quot % status->base, status );
+            _OOCLIB_print_integer( quot / status->base, quot % status->base, status );
         }
         else
         {
@@ -186,11 +186,11 @@ void _PDCLIB_print_integer( intmax_t quot, intmax_t rem, struct _PDCLIB_status_t
 
         if ( status->flags & E_lower )
         {
-            PUT( _PDCLIB_digits[ rem ] );
+            PUT( _OOCLIB_digits[ rem ] );
         }
         else
         {
-            PUT( _PDCLIB_Xdigits[ rem ] );
+            PUT( _OOCLIB_Xdigits[ rem ] );
         }
     }
 }
@@ -202,7 +202,7 @@ void _PDCLIB_print_integer( intmax_t quot, intmax_t rem, struct _PDCLIB_status_t
 
 #include <stddef.h>
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 int main( void )
 {

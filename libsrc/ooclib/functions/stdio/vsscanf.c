@@ -10,10 +10,10 @@
 
 #ifndef REGTEST
 
-int vsscanf( const char * _PDCLIB_restrict s, const char * _PDCLIB_restrict format, va_list arg )
+int vsscanf( const char * _OOCLIB_restrict s, const char * _OOCLIB_restrict format, va_list arg )
 {
     /* TODO: This function should interpret format as multibyte characters.  */
-    struct _PDCLIB_status_t status;
+    struct _OOCLIB_status_t status;
     status.base = 0;
     status.flags = 0;
     status.n = 0;
@@ -29,7 +29,7 @@ int vsscanf( const char * _PDCLIB_restrict s, const char * _PDCLIB_restrict form
     {
         const char * rc;
 
-        if ( ( *format != '%' ) || ( ( rc = _PDCLIB_scan( format, &status ) ) == format ) )
+        if ( ( *format != '%' ) || ( ( rc = _OOCLIB_scan( format, &status ) ) == format ) )
         {
             /* No conversion specifier, match verbatim */
             if ( isspace( (unsigned char)*format ) )
@@ -90,10 +90,10 @@ int vsscanf( const char * _PDCLIB_restrict s, const char * _PDCLIB_restrict form
 #endif
 
 #ifdef TEST
-#define _PDCLIB_FILEID "stdio/vsscanf.c"
-#define _PDCLIB_STRINGIO
+#define _OOCLIB_FILEID "stdio/vsscanf.c"
+#define _OOCLIB_STRINGIO
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 static int testscanf( const char * stream, const char * format, ... )
 {

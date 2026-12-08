@@ -1,4 +1,4 @@
-/* _PDCLIB_isstream( FILE *, FILE ** )
+/* _OOCLIB_isstream( FILE *, FILE ** )
 
    This file is part of the Public Domain C Library (PDCLib).
    Permission is granted to use, modify, and / or redistribute at will.
@@ -8,13 +8,13 @@
 
 #ifndef REGTEST
 
-#include "pdclib/_PDCLIB_internal.h"
+#include "ooclib/_OOCLIB_internal.h"
 
-extern struct _PDCLIB_file_t * _PDCLIB_filelist;
+extern struct _OOCLIB_file_t * _OOCLIB_filelist;
 
-int _PDCLIB_isstream( struct _PDCLIB_file_t * stream, struct _PDCLIB_file_t ** previous )
+int _OOCLIB_isstream( struct _OOCLIB_file_t * stream, struct _OOCLIB_file_t ** previous )
 {
-    struct _PDCLIB_file_t * current = _PDCLIB_filelist;
+    struct _OOCLIB_file_t * current = _OOCLIB_filelist;
 
     if ( previous != NULL )
     {
@@ -38,7 +38,7 @@ int _PDCLIB_isstream( struct _PDCLIB_file_t * stream, struct _PDCLIB_file_t ** p
 
 #ifdef TEST
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 int main( void )
 {

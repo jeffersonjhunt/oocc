@@ -9,7 +9,7 @@
 
 #ifndef REGTEST
 
-int vscanf( const char * _PDCLIB_restrict format, _PDCLIB_va_list arg )
+int vscanf( const char * _OOCLIB_restrict format, _OOCLIB_va_list arg )
 {
     return vfscanf( stdin, format, arg );
 }
@@ -17,10 +17,10 @@ int vscanf( const char * _PDCLIB_restrict format, _PDCLIB_va_list arg )
 #endif
 
 #ifdef TEST
-#define _PDCLIB_FILEID "stdio/vscanf.c"
-#define _PDCLIB_FILEIO
+#define _OOCLIB_FILEID "stdio/vscanf.c"
+#define _OOCLIB_FILEIO
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 static int testscanf( FILE * stream, const char * format, ... )
 {

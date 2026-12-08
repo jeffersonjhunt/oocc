@@ -1,4 +1,4 @@
-/* _PDCLIB_load_lc_numeric( const char *, const char * )
+/* _OOCLIB_load_lc_numeric( const char *, const char * )
 
    This file is part of the Public Domain C Library (PDCLib).
    Permission is granted to use, modify, and / or redistribute at will.
@@ -11,11 +11,11 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "pdclib/_PDCLIB_internal.h"
+#include "ooclib/_OOCLIB_internal.h"
 
-struct _PDCLIB_lc_lconv_numeric_t * _PDCLIB_load_lc_numeric( const char * path, const char * locale )
+struct _OOCLIB_lc_lconv_numeric_t * _OOCLIB_load_lc_numeric( const char * path, const char * locale )
 {
-    struct _PDCLIB_lc_lconv_numeric_t * rc = NULL;
+    struct _OOCLIB_lc_lconv_numeric_t * rc = NULL;
     const char * extension = "_numeric.dat";
     char * file = (char *)malloc( strlen( path ) + strlen( locale ) + strlen( extension ) + 1 );
 
@@ -29,9 +29,9 @@ struct _PDCLIB_lc_lconv_numeric_t * _PDCLIB_load_lc_numeric( const char * path, 
 
         if ( ( fh = fopen( file, "rb" ) ) != NULL )
         {
-            if ( ( rc = (struct _PDCLIB_lc_lconv_numeric_t *)malloc( sizeof( struct _PDCLIB_lc_lconv_numeric_t ) ) ) != NULL )
+            if ( ( rc = (struct _OOCLIB_lc_lconv_numeric_t *)malloc( sizeof( struct _OOCLIB_lc_lconv_numeric_t ) ) ) != NULL )
             {
-                char * data = _PDCLIB_load_lines( fh, 3 );
+                char * data = _OOCLIB_load_lines( fh, 3 );
 
                 if ( data != NULL )
                 {
@@ -61,17 +61,17 @@ struct _PDCLIB_lc_lconv_numeric_t * _PDCLIB_load_lc_numeric( const char * path, 
 
 #ifdef TEST
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 int main( void )
 {
 #ifndef REGTEST
     FILE * fh = fopen( "test_numeric.dat", "wb" );
-    struct _PDCLIB_lc_lconv_numeric_t * lc;
+    struct _OOCLIB_lc_lconv_numeric_t * lc;
     TESTCASE( fh != NULL );
     TESTCASE( fputs( ",\n.\n\n", fh ) != EOF );
     fclose( fh );
-    TESTCASE( ( lc = _PDCLIB_load_lc_numeric( "./", "test" ) ) );
+    TESTCASE( ( lc = _OOCLIB_load_lc_numeric( "./", "test" ) ) );
     remove( "test_numeric.dat" );
     TESTCASE( strcmp( lc->decimal_point, "," ) == 0 );
     TESTCASE( strcmp( lc->thousands_sep, "." ) == 0 );

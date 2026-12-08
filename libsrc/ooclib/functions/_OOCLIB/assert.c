@@ -1,4 +1,4 @@
-/* _PDCLIB_assert( const char * )
+/* _OOCLIB_assert( const char * )
 
    This file is part of the Public Domain C Library (PDCLib).
    Permission is granted to use, modify, and / or redistribute at will.
@@ -10,7 +10,7 @@
 
 #ifndef REGTEST
 
-void _PDCLIB_assert99( const char * const message1, const char * const function, const char * const message2 )
+void _OOCLIB_assert99( const char * const message1, const char * const function, const char * const message2 )
 {
     fputs( message1, stderr );
     fputs( function, stderr );
@@ -18,7 +18,7 @@ void _PDCLIB_assert99( const char * const message1, const char * const function,
     abort();
 }
 
-void _PDCLIB_assert89( const char * const message )
+void _OOCLIB_assert89( const char * const message )
 {
     fputs( message, stderr );
     abort();
@@ -28,7 +28,7 @@ void _PDCLIB_assert89( const char * const message )
 
 #ifdef TEST
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 #include <signal.h>
 

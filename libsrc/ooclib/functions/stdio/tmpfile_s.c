@@ -11,20 +11,20 @@
 
 #ifndef REGTEST
 
-errno_t tmpfile_s( FILE * _PDCLIB_restrict * _PDCLIB_restrict streamptr )
+errno_t tmpfile_s( FILE * _OOCLIB_restrict * _OOCLIB_restrict streamptr )
 {
     if ( streamptr == NULL )
     {
-        _PDCLIB_constraint_handler( _PDCLIB_CONSTRAINT_VIOLATION( _PDCLIB_EINVAL ) );
-        return _PDCLIB_EINVAL;
+        _OOCLIB_constraint_handler( _OOCLIB_CONSTRAINT_VIOLATION( _OOCLIB_EINVAL ) );
+        return _OOCLIB_EINVAL;
     }
 
     *streamptr = tmpfile();
 
     if ( *streamptr == NULL )
     {
-        assert( *_PDCLIB_errno_func() != 0 );
-        return *_PDCLIB_errno_func();
+        assert( *_OOCLIB_errno_func() != 0 );
+        return *_OOCLIB_errno_func();
     }
 
     return 0;
@@ -34,7 +34,7 @@ errno_t tmpfile_s( FILE * _PDCLIB_restrict * _PDCLIB_restrict streamptr )
 
 #ifdef TEST
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 #include <string.h>
 
@@ -42,7 +42,7 @@ errno_t tmpfile_s( FILE * _PDCLIB_restrict * _PDCLIB_restrict streamptr )
 
 static int HANDLER_CALLS = 0;
 
-static void test_handler( const char * _PDCLIB_restrict msg, void * _PDCLIB_restrict ptr, errno_t error )
+static void test_handler( const char * _OOCLIB_restrict msg, void * _OOCLIB_restrict ptr, errno_t error )
 {
     ++HANDLER_CALLS;
 }

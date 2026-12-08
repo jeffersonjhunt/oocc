@@ -15,7 +15,7 @@ long int strtol( const char * s, char ** endptr, int base )
 {
     long int rc;
     char sign = '+';
-    const char * p = _PDCLIB_strtox_prelim( s, &sign, &base );
+    const char * p = _OOCLIB_strtox_prelim( s, &sign, &base );
 
     if ( base < 2 || base > 36 )
     {
@@ -24,11 +24,11 @@ long int strtol( const char * s, char ** endptr, int base )
 
     if ( sign == '+' )
     {
-        rc = ( long int )_PDCLIB_strtox_main( &p, ( unsigned )base, ( uintmax_t )LONG_MAX, ( uintmax_t )LONG_MAX, &sign );
+        rc = ( long int )_OOCLIB_strtox_main( &p, ( unsigned )base, ( uintmax_t )LONG_MAX, ( uintmax_t )LONG_MAX, &sign );
     }
     else
     {
-        rc = ( long int )_PDCLIB_strtox_main( &p, ( unsigned )base, ( uintmax_t )( unsigned long )LONG_MIN, ( ( uintmax_t )LONG_MAX + 1 ), &sign );
+        rc = ( long int )_OOCLIB_strtox_main( &p, ( unsigned )base, ( uintmax_t )( unsigned long )LONG_MIN, ( ( uintmax_t )LONG_MAX + 1 ), &sign );
     }
 
     if ( endptr != NULL )
@@ -43,7 +43,7 @@ long int strtol( const char * s, char ** endptr, int base )
 
 #ifdef TEST
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 #include <errno.h>
 

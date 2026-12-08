@@ -12,14 +12,14 @@
 
 int ispunct( int c )
 {
-    return ( _PDCLIB_lc_ctype->entry[c].flags & _PDCLIB_CTYPE_PUNCT );
+    return ( _OOCLIB_lc_ctype->entry[c].flags & _OOCLIB_CTYPE_PUNCT );
 }
 
 #endif
 
 #ifdef TEST
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 int main( void )
 {

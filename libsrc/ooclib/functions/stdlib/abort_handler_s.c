@@ -11,7 +11,7 @@
 
 #include <stdio.h>
 
-void abort_handler_s( const char * _PDCLIB_restrict msg, void * _PDCLIB_restrict ptr, errno_t errno )
+void abort_handler_s( const char * _OOCLIB_restrict msg, void * _OOCLIB_restrict ptr, errno_t errno )
 {
     fprintf( stderr, "abort handler called:\n%s\n", msg );
     abort();
@@ -21,7 +21,7 @@ void abort_handler_s( const char * _PDCLIB_restrict msg, void * _PDCLIB_restrict
 
 #ifdef TEST
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 int main( void )
 {

@@ -16,10 +16,10 @@
    All code is still Public Domain.
 */
 
-/* Wrapper for _PDCLIB_memswp protects against multiple argument evaluation. */
-static _PDCLIB_inline void memswp( char * i, char * j, size_t size )
+/* Wrapper for _OOCLIB_memswp protects against multiple argument evaluation. */
+static _OOCLIB_inline void memswp( char * i, char * j, size_t size )
 {
-    _PDCLIB_memswp( i, j, size );
+    _OOCLIB_memswp( i, j, size );
 }
 
 /* For small sets, insertion sort is faster than quicksort.
@@ -34,7 +34,7 @@ static _PDCLIB_inline void memswp( char * i, char * j, size_t size )
 #define POP( base, limit ) stackptr -= 2; base = stackptr[0]; limit = stackptr[1]
 /* TODO: Stack usage is log2( nmemb ) (minus what T shaves off the worst case).
          Worst-case nmemb is platform dependent and should probably be
-         configured through _PDCLIB_config.h.
+         configured through _OOCLIB_config.h.
 */
 #ifdef __OOCC_LARGE__
 /* oocc C4(c): 64 4-byte pointers put the frame past what the native back end
@@ -52,7 +52,7 @@ void qsort( void * base, size_t nmemb, size_t size, int ( *compar )( const void 
 {
     char * i;
     char * j;
-    _PDCLIB_size_t thresh = T * size;
+    _OOCLIB_size_t thresh = T * size;
     char * base_          = ( char * )base;
     char * limit          = base_ + nmemb * size;
     PREPARE_STACK;
@@ -163,7 +163,7 @@ void qsort( void * base, size_t nmemb, size_t size, int ( *compar )( const void 
 
 #ifdef TEST
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 #include <string.h>
 #include <limits.h>

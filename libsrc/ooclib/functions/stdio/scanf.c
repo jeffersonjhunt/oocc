@@ -9,7 +9,7 @@
 
 #ifndef REGTEST
 
-int scanf( const char * _PDCLIB_restrict format, ... )
+int scanf( const char * _OOCLIB_restrict format, ... )
 {
     int rc;
     va_list ap;
@@ -22,10 +22,10 @@ int scanf( const char * _PDCLIB_restrict format, ... )
 #endif
 
 #ifdef TEST
-#define _PDCLIB_FILEID "stdio/scanf.c"
-#define _PDCLIB_FILEIO
+#define _OOCLIB_FILEID "stdio/scanf.c"
+#define _OOCLIB_FILEIO
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 #define testscanf( stream, format, ... ) scanf( format, __VA_ARGS__ )
 

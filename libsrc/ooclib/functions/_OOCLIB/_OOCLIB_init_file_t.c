@@ -1,4 +1,4 @@
-/* _PDCLIB_init_file_t( _PDCLIB_file_t * )
+/* _OOCLIB_init_file_t( _OOCLIB_file_t * )
 
    This file is part of the Public Domain C Library (PDCLib).
    Permission is granted to use, modify, and / or redistribute at will.
@@ -14,13 +14,13 @@
 #include <threads.h>
 #endif
 
-struct _PDCLIB_file_t * _PDCLIB_init_file_t( struct _PDCLIB_file_t * stream )
+struct _OOCLIB_file_t * _OOCLIB_init_file_t( struct _OOCLIB_file_t * stream )
 {
-    struct _PDCLIB_file_t * rc = stream;
+    struct _OOCLIB_file_t * rc = stream;
 
     if ( rc == NULL )
     {
-        if ( ( rc = (struct _PDCLIB_file_t *)malloc( sizeof( struct _PDCLIB_file_t ) ) ) == NULL )
+        if ( ( rc = (struct _OOCLIB_file_t *)malloc( sizeof( struct _OOCLIB_file_t ) ) ) == NULL )
         {
             /* No memory */
             return NULL;
@@ -40,7 +40,7 @@ struct _PDCLIB_file_t * _PDCLIB_init_file_t( struct _PDCLIB_file_t * stream )
     rc->pos.offset = 0;
     rc->pos.status = 0;
     rc->ungetidx = 0;
-    rc->status = _PDCLIB_FREEBUFFER;
+    rc->status = _OOCLIB_FREEBUFFER;
 
 #ifndef __STDC_NO_THREADS__
 
@@ -69,7 +69,7 @@ struct _PDCLIB_file_t * _PDCLIB_init_file_t( struct _PDCLIB_file_t * stream )
 
 #ifdef TEST
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 int main( void )
 {

@@ -9,28 +9,28 @@
 
 #ifndef REGTEST
 
-#include "pdclib/_PDCLIB_glue.h"
+#include "ooclib/_OOCLIB_glue.h"
 
 /* oocc: the streams are closed through a hook, set by whatever opens or
    writes one, so that a program that never does links no stdio
-   (_PDCLIB_internal.h; plans/lean-start.md)
+   (_OOCLIB_internal.h; plans/lean-start.md)
 */
-void ( * _PDCLIB_closeall_hook )( void );
+void ( * _OOCLIB_closeall_hook )( void );
 
 void _Exit( int status )
 {
-    if ( _PDCLIB_closeall_hook != NULL ) /* oocc */
+    if ( _OOCLIB_closeall_hook != NULL ) /* oocc */
     {
-        _PDCLIB_closeall_hook();
+        _OOCLIB_closeall_hook();
     }
-    _PDCLIB_Exit( status );
+    _OOCLIB_Exit( status );
 }
 
 #endif
 
 #ifdef TEST
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 int main( void )
 {

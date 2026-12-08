@@ -10,16 +10,16 @@
 
 #ifndef REGTEST
 
-#include "pdclib/_PDCLIB_glue.h"
+#include "ooclib/_OOCLIB_glue.h"
 
 #ifndef __STDC_NO_THREADS__
 #include <threads.h>
 #endif
 
-int vfprintf( struct _PDCLIB_file_t * _PDCLIB_restrict stream, const char * _PDCLIB_restrict format, va_list arg )
+int vfprintf( struct _OOCLIB_file_t * _OOCLIB_restrict stream, const char * _OOCLIB_restrict format, va_list arg )
 {
     /* TODO: This function should interpret format as multibyte characters.  */
-    struct _PDCLIB_status_t status;
+    struct _OOCLIB_status_t status;
     status.base = 0;
     status.flags = 0;
     status.n = SIZE_MAX;
@@ -30,11 +30,11 @@ int vfprintf( struct _PDCLIB_file_t * _PDCLIB_restrict stream, const char * _PDC
     status.prec = EOF;
     status.stream = stream;
 
-    _PDCLIB_LOCK( stream->mtx );
+    _OOCLIB_LOCK( stream->mtx );
 
-    if ( _PDCLIB_prepwrite( stream ) == EOF )
+    if ( _OOCLIB_prepwrite( stream ) == EOF )
     {
-        _PDCLIB_UNLOCK( stream->mtx );
+        _OOCLIB_UNLOCK( stream->mtx );
         return EOF;
     }
 
@@ -44,7 +44,7 @@ int vfprintf( struct _PDCLIB_file_t * _PDCLIB_restrict stream, const char * _PDC
     {
         const char * rc;
 
-        if ( ( *format != '%' ) || ( ( rc = _PDCLIB_print( format, &status ) ) == format ) )
+        if ( ( *format != '%' ) || ( ( rc = _OOCLIB_print( format, &status ) ) == format ) )
         {
             /* No conversion specifier, print verbatim */
             stream->buffer[ stream->bufidx++ ] = *format;
@@ -54,9 +54,9 @@ int vfprintf( struct _PDCLIB_file_t * _PDCLIB_restrict stream, const char * _PDC
                  || ( stream->status & _IONBF )
                )
             {
-                if ( _PDCLIB_flushbuffer( stream ) != 0 )
+                if ( _OOCLIB_flushbuffer( stream ) != 0 )
                 {
-                    _PDCLIB_UNLOCK( stream->mtx );
+                    _OOCLIB_UNLOCK( stream->mtx );
                     return EOF;
                 }
             }
@@ -72,7 +72,7 @@ int vfprintf( struct _PDCLIB_file_t * _PDCLIB_restrict stream, const char * _PDC
     }
 
     va_end( status.arg );
-    _PDCLIB_UNLOCK( stream->mtx );
+    _OOCLIB_UNLOCK( stream->mtx );
     return status.i;
 }
 
@@ -83,10 +83,10 @@ int vfprintf( struct _PDCLIB_file_t * _PDCLIB_restrict stream, const char * _PDC
 #include <stddef.h>
 #include <float.h>
 
-#define _PDCLIB_FILEID "stdio/vfprintf.c"
-#define _PDCLIB_FILEIO
+#define _OOCLIB_FILEID "stdio/vfprintf.c"
+#define _OOCLIB_FILEIO
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 static int testprintf( FILE * stream, const char * format, ... )
 {

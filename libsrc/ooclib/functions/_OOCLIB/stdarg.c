@@ -10,7 +10,7 @@
 
 #ifdef TEST
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 typedef int ( *intfunc_t )( void );
 
@@ -52,7 +52,7 @@ static int test( int s, ... )
                 break;
             }
 
-#ifndef _PDCLIB_NO_LLONG /* oocc */
+#ifndef _OOCLIB_NO_LLONG /* oocc */
             case TAG_LLONG:
             {
                 TESTCASE( va_arg( ap, long long ) == LLONG_MAX );
@@ -61,7 +61,7 @@ static int test( int s, ... )
             }
 #endif
 
-#ifndef _PDCLIB_NO_FLOAT /* oocc */
+#ifndef _OOCLIB_NO_FLOAT /* oocc */
             case TAG_DBL:
             {
                 TESTCASE( va_arg( ap, double ) == DBL_MAX );
@@ -84,7 +84,7 @@ static int test( int s, ... )
                 break;
             }
 
-#ifndef _PDCLIB_NO_FLOAT /* oocc */
+#ifndef _OOCLIB_NO_FLOAT /* oocc */
             case TAG_LDBLPTR:
             {
                 TESTCASE( *( va_arg( ap, long double * ) ) == LDBL_MAX );
@@ -114,17 +114,17 @@ static int test( int s, ... )
 int main( void )
 {
     int x = INT_MAX;
-#ifndef _PDCLIB_NO_FLOAT /* oocc */
+#ifndef _OOCLIB_NO_FLOAT /* oocc */
     long double d = LDBL_MAX;
 #endif
     test( TAG_END );
     test( TAG_INT, INT_MAX, TAG_END );
-#ifndef _PDCLIB_NO_LLONG /* oocc */
+#ifndef _OOCLIB_NO_LLONG /* oocc */
     test( TAG_LONG, LONG_MAX, TAG_LLONG, LLONG_MAX, TAG_END );
 #else
     test( TAG_LONG, LONG_MAX, TAG_END );
 #endif
-#ifndef _PDCLIB_NO_FLOAT /* oocc */
+#ifndef _OOCLIB_NO_FLOAT /* oocc */
     test( TAG_DBL, DBL_MAX, TAG_LDBL, LDBL_MAX, TAG_END );
     test( TAG_INTPTR, &x, TAG_LDBLPTR, &d, TAG_FUNCPTR, dummy, TAG_END );
 #else

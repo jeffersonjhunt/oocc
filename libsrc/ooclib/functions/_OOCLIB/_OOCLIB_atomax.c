@@ -1,4 +1,4 @@
-/* _PDCLIB_atomax( const char * )
+/* _OOCLIB_atomax( const char * )
 
    This file is part of the Public Domain C Library (PDCLib).
    Permission is granted to use, modify, and / or redistribute at will.
@@ -9,9 +9,9 @@
 
 #ifndef REGTEST
 
-_PDCLIB_intmax_t _PDCLIB_atomax( const char * s )
+_OOCLIB_intmax_t _OOCLIB_atomax( const char * s )
 {
-    _PDCLIB_intmax_t rc = 0;
+    _OOCLIB_intmax_t rc = 0;
     char sign = '+';
     const char * x;
 
@@ -31,9 +31,9 @@ _PDCLIB_intmax_t _PDCLIB_atomax( const char * s )
     }
 
     /* TODO: Earlier version was missing tolower() but was not caught by tests */
-    while ( ( x = (const char *)memchr( _PDCLIB_digits, tolower( (unsigned char)*( s++ ) ), 10 ) ) != NULL )
+    while ( ( x = (const char *)memchr( _OOCLIB_digits, tolower( (unsigned char)*( s++ ) ), 10 ) ) != NULL )
     {
-        rc = rc * 10 + ( x - _PDCLIB_digits );
+        rc = rc * 10 + ( x - _OOCLIB_digits );
     }
 
     return ( sign == '+' ) ? rc : -rc;
@@ -43,15 +43,15 @@ _PDCLIB_intmax_t _PDCLIB_atomax( const char * s )
 
 #ifdef TEST
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 int main( void )
 {
 #ifndef REGTEST
     /* basic functionality */
-    TESTCASE( _PDCLIB_atomax( "123" ) == 123 );
+    TESTCASE( _OOCLIB_atomax( "123" ) == 123 );
     /* testing skipping of leading whitespace and trailing garbage */
-    TESTCASE( _PDCLIB_atomax( " \n\v\t\f123xyz" ) == 123 );
+    TESTCASE( _OOCLIB_atomax( " \n\v\t\f123xyz" ) == 123 );
 #endif
     return TEST_RESULTS;
 }

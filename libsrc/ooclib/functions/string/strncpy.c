@@ -8,7 +8,7 @@
 
 #ifndef REGTEST
 
-char * strncpy( char * _PDCLIB_restrict s1, const char * _PDCLIB_restrict s2, size_t n )
+char * strncpy( char * _OOCLIB_restrict s1, const char * _OOCLIB_restrict s2, size_t n )
 {
     char * rc = s1;
 
@@ -34,7 +34,7 @@ char * strncpy( char * _PDCLIB_restrict s1, const char * _PDCLIB_restrict s2, si
 
 #ifdef TEST
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 int main( void )
 {

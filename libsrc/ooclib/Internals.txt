@@ -5,10 +5,10 @@ Namespacing
 -----------
 
 As a namespace convention, everything (files, typedefs, functions,
-macros) not defined in ISO/IEC 9899 is prefixed with _PDCLIB.
+macros) not defined in ISO/IEC 9899 is prefixed with _OOCLIB.
 The standard defines any identifiers starting with '_' and a capital
 letter as reserved for the implementation, and since the chances of
-your compiler using an identifier in the _PDCLIB range are slim,
+your compiler using an identifier in the _OOCLIB range are slim,
 any strictly conforming application should work with this library.
 
 Structure and Porting
@@ -20,7 +20,7 @@ PDCLib consists of several parts:
 2) implementation files for standard functions;
 3) internal header files keeping complex stuff out of the standard
    headers;
-4) the central, platform-specific file _PDCLIB_config.h;
+4) the central, platform-specific file _OOCLIB_config.h;
 5) platform-specific implementation files;
 6) platform-specific, optimized "overlay" implementations (optional).
 
@@ -36,10 +36,10 @@ does this avoid linking in huge amounts of unused code when you use
 but a single function, it also allows the optimization overlay to work
 (see below).
 
-(The directory ./functions/_PDCLIB/ contains internal and helper
+(The directory ./functions/_OOCLIB/ contains internal and helper
 functions that are not part of the standard.)
 
-Then there are internal header files (in ./include/pdclib/), which
+Then there are internal header files (in ./include/ooclib/), which
 contain all the "black magic" and "code fu" that was kept out of the
 standard headers. You should not have to touch them if you want to
 adapt PDCLib to a new platform. Note that, if you *do* have to touch
@@ -110,7 +110,7 @@ and how PDCLib goes about implementing them.
 
 The numeric conversion functions -- strtol(), strtoul(), strtoll(), strtoull()
 from <stdlib.h> and strtoimax(), strtoumax() from <inttypes.h> -- all use the
-same two internal functions, _PDCLIB_strtox_prelim() and _PDCLIB_strtox_main().
+same two internal functions, _OOCLIB_strtox_prelim() and _OOCLIB_strtox_main().
 The former does skip leading whitespace, determines the sign (if any), and the
 base prefix (0 for octal, 0x for hexadecimal, none for decimal). The latter is
 working on type uintmax_t, and gets the limiting values (to determine when to
@@ -120,13 +120,13 @@ set ERANGE) from the caller.
 ----------------------------------------
 
 The non-checking conversion functions atoi(), atol() and atoll() use the simpler
-backend function _PDCLIB_atomax().
+backend function _OOCLIB_atomax().
 
 - Formatted input / output functions -- *printf(), *scanf()
 -----------------------------------------------------------
 
 The rather complex formatting logic used by the functions of the *printf() and
-*scanf() family is provided by _PDCLIB_print() and _PDCLIB_scan(), with the
+*scanf() family is provided by _OOCLIB_print() and _OOCLIB_scan(), with the
 individual implementations in functions/stdio/ being rather simple wrappers
 around those two backend functions.
 
@@ -140,8 +140,8 @@ adjustments.
 ----------
 
 The actual handling of stream buffers and I/O is handled by four functions:
-_PDCLIB_prepread() and _PDCLIB_prepwrite() handle the I/O direction of a stream,
-while _PDCLIB_fillbuffer() and _PDCLIB_flushbuffer() are responsible for moving
+_OOCLIB_prepread() and _OOCLIB_prepwrite() handle the I/O direction of a stream,
+while _OOCLIB_fillbuffer() and _OOCLIB_flushbuffer() are responsible for moving
 data between stream buffers and their associated files.
 
 - Localization
@@ -153,7 +153,7 @@ will be required in the future is already in place though.
 
 <locale.h> holds the definition of struct lconv (the return value of the
 localeconv() function, holding all the numerical and monetary formatting
-options). There are also references to _PDCLIB_lc_* structures holding
+options). There are also references to _OOCLIB_lc_* structures holding
 the other types of locale-dependent information. The definition of the
-structures is in _PDCLIB_internal.h, with initialization (for the "C" locale)
-in _PDCLIB_stdinit.c.
+structures is in _OOCLIB_internal.h, with initialization (for the "C" locale)
+in _OOCLIB_stdinit.c.

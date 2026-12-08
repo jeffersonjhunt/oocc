@@ -8,19 +8,19 @@
 
 #ifndef REGTEST
 
-#include "pdclib/_PDCLIB_glue.h"
+#include "ooclib/_OOCLIB_glue.h"
 
 #ifndef __STDC_NO_THREADS__
 #include <threads.h>
 #endif
 
-int fputs( const char * _PDCLIB_restrict s, struct _PDCLIB_file_t * _PDCLIB_restrict stream )
+int fputs( const char * _OOCLIB_restrict s, struct _OOCLIB_file_t * _OOCLIB_restrict stream )
 {
-    _PDCLIB_LOCK( stream->mtx );
+    _OOCLIB_LOCK( stream->mtx );
 
-    if ( _PDCLIB_prepwrite( stream ) == EOF )
+    if ( _OOCLIB_prepwrite( stream ) == EOF )
     {
-        _PDCLIB_UNLOCK( stream->mtx );
+        _OOCLIB_UNLOCK( stream->mtx );
         return EOF;
     }
 
@@ -36,9 +36,9 @@ int fputs( const char * _PDCLIB_restrict s, struct _PDCLIB_file_t * _PDCLIB_rest
              ( ( stream->status & _IOLBF ) && *s == '\n' )
            )
         {
-            if ( _PDCLIB_flushbuffer( stream ) == EOF )
+            if ( _OOCLIB_flushbuffer( stream ) == EOF )
             {
-                _PDCLIB_UNLOCK( stream->mtx );
+                _OOCLIB_UNLOCK( stream->mtx );
                 return EOF;
             }
         }
@@ -48,14 +48,14 @@ int fputs( const char * _PDCLIB_restrict s, struct _PDCLIB_file_t * _PDCLIB_rest
 
     if ( stream->status & _IONBF )
     {
-        if ( _PDCLIB_flushbuffer( stream ) == EOF )
+        if ( _OOCLIB_flushbuffer( stream ) == EOF )
         {
-            _PDCLIB_UNLOCK( stream->mtx );
+            _OOCLIB_UNLOCK( stream->mtx );
             return EOF;
         }
     }
 
-    _PDCLIB_UNLOCK( stream->mtx );
+    _OOCLIB_UNLOCK( stream->mtx );
 
     return 0;
 }
@@ -64,7 +64,7 @@ int fputs( const char * _PDCLIB_restrict s, struct _PDCLIB_file_t * _PDCLIB_rest
 
 #ifdef TEST
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 int main( void )
 {

@@ -1,4 +1,4 @@
-/* _PDCLIB_closeall( void )
+/* _OOCLIB_closeall( void )
 
    This file is part of the Public Domain C Library (PDCLib).
    Permission is granted to use, modify, and / or redistribute at will.
@@ -8,12 +8,12 @@
 
 #ifndef REGTEST
 
-extern struct _PDCLIB_file_t * _PDCLIB_filelist;
+extern struct _OOCLIB_file_t * _OOCLIB_filelist;
 
-void _PDCLIB_closeall( void )
+void _OOCLIB_closeall( void )
 {
-    struct _PDCLIB_file_t * stream = _PDCLIB_filelist;
-    struct _PDCLIB_file_t * next;
+    struct _OOCLIB_file_t * stream = _OOCLIB_filelist;
+    struct _OOCLIB_file_t * next;
 
     while ( stream != NULL )
     {
@@ -27,7 +27,7 @@ void _PDCLIB_closeall( void )
 
 #ifdef TEST
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 int main( void )
 {

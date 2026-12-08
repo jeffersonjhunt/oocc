@@ -13,8 +13,8 @@
 int isxdigit( int c )
 {
     return ( isdigit( c ) ||
-             ( c >= _PDCLIB_lc_ctype->Xdigits_low && c <= _PDCLIB_lc_ctype->Xdigits_high ) ||
-             ( c >= _PDCLIB_lc_ctype->xdigits_low && c <= _PDCLIB_lc_ctype->xdigits_high )
+             ( c >= _OOCLIB_lc_ctype->Xdigits_low && c <= _OOCLIB_lc_ctype->Xdigits_high ) ||
+             ( c >= _OOCLIB_lc_ctype->xdigits_low && c <= _OOCLIB_lc_ctype->xdigits_high )
            );
 }
 
@@ -22,7 +22,7 @@ int isxdigit( int c )
 
 #ifdef TEST
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 int main( void )
 {

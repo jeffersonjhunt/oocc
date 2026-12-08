@@ -129,7 +129,7 @@ because each reaches outside the library:
 - `strtok` and the Annex K `_s` functions (`memcpy_s`, `strcpy_s`, `strtok_s` and the rest) reach PDCLib's
   constraint handler, and from it `abort()` and stdio. `strtok` also keeps static state. `strnlen_s` is the
   exception: it has no runtime-constraints, so it is in the library.
-- `strerror` pulls in PDCLib's locale and stdio data (its `_PDCLIB_stdinit`).
+- `strerror` pulls in PDCLib's locale and stdio data (its `_OOCLIB_stdinit`).
 - cc65's extras (`strdup`, `stricmp`, `strnlen`, `bzero` and the rest, one module) need `malloc` and `toupper`.
 
 A program that calls one of them fails to link against this library alone ("Unresolved external"), rather than

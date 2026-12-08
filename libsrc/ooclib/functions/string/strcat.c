@@ -8,7 +8,7 @@
 
 #ifndef REGTEST
 
-char * strcat( char * _PDCLIB_restrict s1, const char * _PDCLIB_restrict s2 )
+char * strcat( char * _OOCLIB_restrict s1, const char * _OOCLIB_restrict s2 )
 {
     char * rc = s1;
 
@@ -32,7 +32,7 @@ char * strcat( char * _PDCLIB_restrict s1, const char * _PDCLIB_restrict s2 )
 
 #ifdef TEST
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 int main( void )
 {

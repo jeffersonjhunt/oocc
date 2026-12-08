@@ -11,7 +11,7 @@
 
 #ifndef REGTEST
 
-errno_t strncat_s( char * _PDCLIB_restrict s1, rsize_t s1max, const char * _PDCLIB_restrict s2, rsize_t n )
+errno_t strncat_s( char * _OOCLIB_restrict s1, rsize_t s1max, const char * _OOCLIB_restrict s2, rsize_t n )
 {
     char * dest = s1;
     const char * src = s2;
@@ -50,21 +50,21 @@ runtime_constraint_violation:
         s1[0] = '\0';
     }
 
-    _PDCLIB_constraint_handler( _PDCLIB_CONSTRAINT_VIOLATION( _PDCLIB_EINVAL ) );
-    return _PDCLIB_EINVAL;
+    _OOCLIB_constraint_handler( _OOCLIB_CONSTRAINT_VIOLATION( _OOCLIB_EINVAL ) );
+    return _OOCLIB_EINVAL;
 }
 
 #endif
 
 #ifdef TEST
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 #if ! defined( REGTEST ) || defined( __STDC_LIB_EXT1__ )
 
 static int HANDLER_CALLS = 0;
 
-static void test_handler( const char * _PDCLIB_restrict msg, void * _PDCLIB_restrict ptr, errno_t error )
+static void test_handler( const char * _OOCLIB_restrict msg, void * _OOCLIB_restrict ptr, errno_t error )
 {
     ++HANDLER_CALLS;
 }

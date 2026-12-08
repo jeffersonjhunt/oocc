@@ -1,4 +1,4 @@
-/* _PDCLIB_Exit( int status )
+/* _OOCLIB_Exit( int status )
 
    This file is part of the Public Domain C Library (PDCLib).
    Permission is granted to use, modify, and / or redistribute at will.
@@ -11,10 +11,10 @@
 
 #ifndef REGTEST
 
-#include "pdclib/_PDCLIB_glue.h"
+#include "ooclib/_OOCLIB_glue.h"
 #include "oocc_sys.h"
 
-void _PDCLIB_Exit( int status )
+void _OOCLIB_Exit( int status )
 {
     _oocc_exit( status );
 }
@@ -23,13 +23,13 @@ void _PDCLIB_Exit( int status )
 
 #ifdef TEST
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 int main( void )
 {
 #ifndef REGTEST
     int UNEXPECTED_RETURN = 0;
-    _PDCLIB_Exit( 0 );
+    _OOCLIB_Exit( 0 );
     TESTCASE( UNEXPECTED_RETURN );
 #endif
     return TEST_RESULTS;

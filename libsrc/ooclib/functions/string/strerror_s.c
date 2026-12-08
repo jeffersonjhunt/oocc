@@ -20,8 +20,8 @@ errno_t strerror_s( char * s, rsize_t maxsize, errno_t errnum )
 
     if ( s == NULL || maxsize > RSIZE_MAX || maxsize == 0 )
     {
-        _PDCLIB_constraint_handler( _PDCLIB_CONSTRAINT_VIOLATION( _PDCLIB_EINVAL ) );
-        return _PDCLIB_EINVAL;
+        _OOCLIB_constraint_handler( _OOCLIB_CONSTRAINT_VIOLATION( _OOCLIB_EINVAL ) );
+        return _OOCLIB_EINVAL;
     }
 
     if ( len < maxsize )
@@ -49,7 +49,7 @@ errno_t strerror_s( char * s, rsize_t maxsize, errno_t errnum )
 
 #ifdef TEST
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 #include <stdio.h>
 #include <errno.h>
@@ -58,9 +58,9 @@ int main( void )
 {
 #if ! defined( REGTEST ) || defined( __STDC_LIB_EXT1__ )
     char s[14];
-    TESTCASE( strerror_s( s, 14, _PDCLIB_ERRNO_MAX ) == 0 );
+    TESTCASE( strerror_s( s, 14, _OOCLIB_ERRNO_MAX ) == 0 );
     TESTCASE( strcmp( s, "unknown error" ) == 0 );
-    TESTCASE( strerror_s( s, 13, _PDCLIB_ERRNO_MAX ) == 0 );
+    TESTCASE( strerror_s( s, 13, _OOCLIB_ERRNO_MAX ) == 0 );
     TESTCASE( strcmp( s, "unknown e..." ) == 0 );
 #endif
     return TEST_RESULTS;

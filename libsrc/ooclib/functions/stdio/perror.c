@@ -17,23 +17,23 @@
 /* TODO: Doing this via a static array is not the way to do it. */
 void perror( const char * s )
 {
-    _PDCLIB_LOCK( stderr->mtx );
+    _OOCLIB_LOCK( stderr->mtx );
 
     if ( ( s != NULL ) && ( s[0] != '\n' ) )
     {
         fprintf( stderr, "%s: ", s );
     }
 
-    if ( errno >= _PDCLIB_ERRNO_MAX || errno < 0 )
+    if ( errno >= _OOCLIB_ERRNO_MAX || errno < 0 )
     {
-        fprintf( stderr, "%s\n", _PDCLIB_EUNKNOWN_TEXT );
+        fprintf( stderr, "%s\n", _OOCLIB_EUNKNOWN_TEXT );
     }
     else
     {
-        fprintf( stderr, "%s\n", _PDCLIB_lc_messages->errno_texts[errno] );
+        fprintf( stderr, "%s\n", _OOCLIB_lc_messages->errno_texts[errno] );
     }
 
-    _PDCLIB_UNLOCK( stderr->mtx );
+    _OOCLIB_UNLOCK( stderr->mtx );
     return;
 }
 
@@ -41,7 +41,7 @@ void perror( const char * s )
 
 #ifdef TEST
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -51,7 +51,7 @@ int main( void )
 {
     FILE * fh;
     char buffer[100];
-#ifndef _PDCLIB_NO_LLONG
+#ifndef _OOCLIB_NO_LLONG
     unsigned long long max = ULLONG_MAX;
     sprintf( buffer, "%llu", max );
 #else

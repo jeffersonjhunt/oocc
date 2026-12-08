@@ -24,7 +24,7 @@ size_t strlen( const char * s )
 
 #ifdef TEST
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 int main( void )
 {

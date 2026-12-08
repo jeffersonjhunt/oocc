@@ -1,4 +1,4 @@
-/* _PDCLIB_realpath( const char * path )
+/* _OOCLIB_realpath( const char * path )
 
    This file is part of the Public Domain C Library (PDCLib).
    Permission is granted to use, modify, and / or redistribute at will.
@@ -13,9 +13,9 @@
 
 #ifndef REGTEST
 
-#include "pdclib/_PDCLIB_glue.h"
+#include "ooclib/_OOCLIB_glue.h"
 
-char * _PDCLIB_realpath( const char * path )
+char * _OOCLIB_realpath( const char * path )
 {
     char * copy = malloc( strlen( path ) + 1 );
 
@@ -31,7 +31,7 @@ char * _PDCLIB_realpath( const char * path )
 
 #ifdef TEST
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 int main( void )
 {

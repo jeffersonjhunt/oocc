@@ -12,7 +12,7 @@
 
 #ifndef REGTEST
 
-int sprintf( char * _PDCLIB_restrict s, const char * _PDCLIB_restrict format, ... )
+int sprintf( char * _OOCLIB_restrict s, const char * _OOCLIB_restrict format, ... )
 {
     int rc;
     va_list ap;
@@ -35,10 +35,10 @@ int sprintf( char * _PDCLIB_restrict s, const char * _PDCLIB_restrict format, ..
 #include <stddef.h>
 #include <float.h>
 
-#define _PDCLIB_FILEID "stdio/sprintf.c"
-#define _PDCLIB_STRINGIO
+#define _OOCLIB_FILEID "stdio/sprintf.c"
+#define _OOCLIB_STRINGIO
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 #define testprintf( s, ... ) sprintf( s, __VA_ARGS__ )
 

@@ -1,4 +1,4 @@
-/* _PDCLIB_prepwrite( struct _PDCLIB_file_t * )
+/* _OOCLIB_prepwrite( struct _OOCLIB_file_t * )
 
    This file is part of the Public Domain C Library (PDCLib).
    Permission is granted to use, modify, and / or redistribute at will.
@@ -8,21 +8,21 @@
 
 #ifndef REGTEST
 
-int _PDCLIB_prepwrite( struct _PDCLIB_file_t * stream )
+int _OOCLIB_prepwrite( struct _OOCLIB_file_t * stream )
 {
     if ( ( stream->bufidx < stream->bufend ) || ( stream->ungetidx > 0 ) ||
-         ( stream->status & ( _PDCLIB_FREAD | _PDCLIB_ERRORFLAG | _PDCLIB_WIDESTREAM | _PDCLIB_EOFFLAG ) ) ||
-         !( stream->status & ( _PDCLIB_FWRITE | _PDCLIB_FAPPEND | _PDCLIB_FRW ) ) )
+         ( stream->status & ( _OOCLIB_FREAD | _OOCLIB_ERRORFLAG | _OOCLIB_WIDESTREAM | _OOCLIB_EOFFLAG ) ) ||
+         !( stream->status & ( _OOCLIB_FWRITE | _OOCLIB_FAPPEND | _OOCLIB_FRW ) ) )
     {
         /* Function called on illegal (e.g. input) stream. */
-        *_PDCLIB_errno_func() = _PDCLIB_EBADF;
-        stream->status |= _PDCLIB_ERRORFLAG;
+        *_OOCLIB_errno_func() = _OOCLIB_EBADF;
+        stream->status |= _OOCLIB_ERRORFLAG;
         return EOF;
     }
 
-    stream->status |= _PDCLIB_FWRITE | _PDCLIB_BYTESTREAM;
+    stream->status |= _OOCLIB_FWRITE | _OOCLIB_BYTESTREAM;
     /* oocc: what's written is flushed at exit (_Exit.c) */
-    _PDCLIB_closeall_hook = _PDCLIB_closeall;
+    _OOCLIB_closeall_hook = _OOCLIB_closeall;
     return 0;
 }
 
@@ -30,7 +30,7 @@ int _PDCLIB_prepwrite( struct _PDCLIB_file_t * stream )
 
 #ifdef TEST
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 int main( void )
 {

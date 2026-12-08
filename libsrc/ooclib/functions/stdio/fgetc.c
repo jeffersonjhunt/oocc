@@ -8,27 +8,27 @@
 
 #ifndef REGTEST
 
-#include "pdclib/_PDCLIB_glue.h"
+#include "ooclib/_OOCLIB_glue.h"
 
 #ifndef __STDC_NO_THREADS__
 #include <threads.h>
 #endif
 
-int fgetc( struct _PDCLIB_file_t * stream )
+int fgetc( struct _OOCLIB_file_t * stream )
 {
     int rc = EOF;
 
-    _PDCLIB_LOCK( stream->mtx );
+    _OOCLIB_LOCK( stream->mtx );
 
-    if ( _PDCLIB_prepread( stream ) != EOF )
+    if ( _OOCLIB_prepread( stream ) != EOF )
     {
-        if ( _PDCLIB_CHECKBUFFER( stream ) != EOF )
+        if ( _OOCLIB_CHECKBUFFER( stream ) != EOF )
         {
-            rc = _PDCLIB_GETC( stream );
+            rc = _OOCLIB_GETC( stream );
         }
     }
 
-    _PDCLIB_UNLOCK( stream->mtx );
+    _OOCLIB_UNLOCK( stream->mtx );
 
     return rc;
 }
@@ -37,7 +37,7 @@ int fgetc( struct _PDCLIB_file_t * stream )
 
 #ifdef TEST
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 int main( void )
 {

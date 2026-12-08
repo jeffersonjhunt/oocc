@@ -17,7 +17,7 @@ long int labs( long int j )
 
 #ifdef TEST
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 #include <limits.h>
 

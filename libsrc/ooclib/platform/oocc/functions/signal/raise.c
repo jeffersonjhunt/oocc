@@ -11,12 +11,12 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-extern void ( *_PDCLIB_sigabrt )( int );
-extern void ( *_PDCLIB_sigfpe )( int );
-extern void ( *_PDCLIB_sigill )( int );
-extern void ( *_PDCLIB_sigint )( int );
-extern void ( *_PDCLIB_sigsegv )( int );
-extern void ( *_PDCLIB_sigterm )( int );
+extern void ( *_OOCLIB_sigabrt )( int );
+extern void ( *_OOCLIB_sigfpe )( int );
+extern void ( *_OOCLIB_sigill )( int );
+extern void ( *_OOCLIB_sigint )( int );
+extern void ( *_OOCLIB_sigsegv )( int );
+extern void ( *_OOCLIB_sigterm )( int );
 
 int raise( int sig )
 {
@@ -26,32 +26,32 @@ int raise( int sig )
     switch ( sig )
     {
         case SIGABRT:
-            sighandler = _PDCLIB_sigabrt;
+            sighandler = _OOCLIB_sigabrt;
             message = "Abnormal termination (SIGABRT)";
             break;
 
         case SIGFPE:
-            sighandler = _PDCLIB_sigfpe;
+            sighandler = _OOCLIB_sigfpe;
             message = "Arithmetic exception (SIGFPE)";
             break;
 
         case SIGILL:
-            sighandler = _PDCLIB_sigill;
+            sighandler = _OOCLIB_sigill;
             message = "Illegal instruction (SIGILL)";
             break;
 
         case SIGINT:
-            sighandler = _PDCLIB_sigint;
+            sighandler = _OOCLIB_sigint;
             message = "Interactive attention signal (SIGINT)";
             break;
 
         case SIGSEGV:
-            sighandler = _PDCLIB_sigsegv;
+            sighandler = _OOCLIB_sigsegv;
             message = "Invalid memory access (SIGSEGV)";
             break;
 
         case SIGTERM:
-            sighandler = _PDCLIB_sigterm;
+            sighandler = _OOCLIB_sigterm;
             message = "Termination request (SIGTERM)";
             break;
 
@@ -87,7 +87,7 @@ int raise( int sig )
 
 #ifdef TEST
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 #include <stdlib.h>
 

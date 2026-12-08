@@ -1,4 +1,4 @@
-/* _PDCLIB_seek( struct _PDCLIB_file_t *, long, int )
+/* _OOCLIB_seek( struct _OOCLIB_file_t *, long, int )
 
    This file is part of the Public Domain C Library (PDCLib).
    Permission is granted to use, modify, and / or redistribute at will.
@@ -11,10 +11,10 @@
 
 #ifndef REGTEST
 
-#include "pdclib/_PDCLIB_glue.h"
+#include "ooclib/_OOCLIB_glue.h"
 #include "oocc_sys.h"
 
-_PDCLIB_int_least32_t _PDCLIB_seek( struct _PDCLIB_file_t * stream, _PDCLIB_int_least32_t offset, int whence )
+_OOCLIB_int_least32_t _OOCLIB_seek( struct _OOCLIB_file_t * stream, _OOCLIB_int_least32_t offset, int whence )
 {
     long rc;
 
@@ -27,7 +27,7 @@ _PDCLIB_int_least32_t _PDCLIB_seek( struct _PDCLIB_file_t * stream, _PDCLIB_int_
             break;
 
         default:
-            *_PDCLIB_errno_func() = _PDCLIB_EINVAL;
+            *_OOCLIB_errno_func() = _OOCLIB_EINVAL;
             return EOF;
     }
 
@@ -50,7 +50,7 @@ _PDCLIB_int_least32_t _PDCLIB_seek( struct _PDCLIB_file_t * stream, _PDCLIB_int_
 
 #ifdef TEST
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 int main( void )
 {

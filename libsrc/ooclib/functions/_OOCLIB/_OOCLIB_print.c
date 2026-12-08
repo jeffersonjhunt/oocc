@@ -1,4 +1,4 @@
-/* _PDCLIB_print( const char *, struct _PDCLIB_status_t * )
+/* _OOCLIB_print( const char *, struct _OOCLIB_status_t * )
 
    This file is part of the Public Domain C Library (PDCLib).
    Permission is granted to use, modify, and / or redistribute at will.
@@ -12,9 +12,9 @@
 
 #ifndef REGTEST
 
-#include "pdclib/_PDCLIB_print.h"
+#include "ooclib/_OOCLIB_print.h"
 
-const char * _PDCLIB_print( const char * spec, struct _PDCLIB_status_t * status )
+const char * _OOCLIB_print( const char * spec, struct _OOCLIB_status_t * status )
 {
     const char * orig_spec = spec;
 
@@ -158,7 +158,7 @@ const char * _PDCLIB_print( const char * spec, struct _PDCLIB_status_t * status 
         case 'l':
             if ( *spec == 'l' )
             {
-#ifdef _PDCLIB_NO_LLONG
+#ifdef _OOCLIB_NO_LLONG
                 /* oocc: no long long: a bad conversion, printed as it stands */
                 return orig_spec;
 #else
@@ -276,13 +276,13 @@ const char * _PDCLIB_print( const char * spec, struct _PDCLIB_status_t * status 
                 char c[1];
                 c[0] = ( char )va_arg( status->arg, int );
                 status->flags |= E_char;
-                _PDCLIB_print_string( c, status );
+                _OOCLIB_print_string( c, status );
                 return ++spec;
             }
 
         case 's':
             /* TODO: wide chars. */
-            _PDCLIB_print_string( va_arg( status->arg, char * ), status );
+            _OOCLIB_print_string( va_arg( status->arg, char * ), status );
             return ++spec;
 
         case 'p':
@@ -309,23 +309,23 @@ const char * _PDCLIB_print( const char * spec, struct _PDCLIB_status_t * status 
         if ( status->flags & E_double )
         {
             /* Floating Point conversions */
-#ifdef _PDCLIB_NO_FLOAT
+#ifdef _OOCLIB_NO_FLOAT
             /* oocc: no floating point yet (stage CF): a bad conversion */
             return orig_spec;
 #else
             if ( status->flags & E_ldouble )
             {
                 long double value = va_arg( status->arg, long double );
-                _PDCLIB_fp_t fp;
-                _PDCLIB_fp_from_ldbl( &fp, value );
-                _PDCLIB_print_fp( &fp, status );
+                _OOCLIB_fp_t fp;
+                _OOCLIB_fp_from_ldbl( &fp, value );
+                _OOCLIB_print_fp( &fp, status );
             }
             else
             {
                 double value = va_arg( status->arg, double );
-                _PDCLIB_fp_t fp;
-                _PDCLIB_fp_from_dbl( &fp, value );
-                _PDCLIB_print_fp( &fp, status );
+                _OOCLIB_fp_t fp;
+                _OOCLIB_fp_from_dbl( &fp, value );
+                _OOCLIB_print_fp( &fp, status );
             }
 #endif
         }
@@ -341,7 +341,7 @@ const char * _PDCLIB_print( const char * spec, struct _PDCLIB_status_t * status 
             {
                 /* Integer conversions (unsigned) */
                 uintmax_t value;
-#ifndef _PDCLIB_NO_BIG_STRUCT_VALUE
+#ifndef _OOCLIB_NO_BIG_STRUCT_VALUE
                 imaxdiv_t div;
 #endif
 
@@ -363,7 +363,7 @@ const char * _PDCLIB_print( const char * spec, struct _PDCLIB_status_t * status 
                         value = ( uintmax_t )va_arg( status->arg, unsigned long );
                         break;
 
-#ifndef _PDCLIB_NO_LLONG /* oocc */
+#ifndef _OOCLIB_NO_LLONG /* oocc */
                     case E_llong:
                         value = ( uintmax_t )va_arg( status->arg, unsigned long long );
                         break;
@@ -386,12 +386,12 @@ const char * _PDCLIB_print( const char * spec, struct _PDCLIB_status_t * status 
                         return NULL;
                 }
 
-#ifndef _PDCLIB_NO_BIG_STRUCT_VALUE
+#ifndef _OOCLIB_NO_BIG_STRUCT_VALUE
                 div.quot = value / status->base;
                 div.rem = value % status->base;
-                _PDCLIB_print_integer( div, status );
+                _OOCLIB_print_integer( div, status );
 #else
-                _PDCLIB_print_integer( value / status->base, value % status->base, status ); /* oocc */
+                _OOCLIB_print_integer( value / status->base, value % status->base, status ); /* oocc */
 #endif
             }
             else
@@ -418,7 +418,7 @@ const char * _PDCLIB_print( const char * spec, struct _PDCLIB_status_t * status 
                         value = ( intmax_t )va_arg( status->arg, long );
                         break;
 
-#ifndef _PDCLIB_NO_LLONG /* oocc */
+#ifndef _OOCLIB_NO_LLONG /* oocc */
                     case E_llong:
                         value = ( intmax_t )va_arg( status->arg, long long );
                         break;
@@ -437,10 +437,10 @@ const char * _PDCLIB_print( const char * spec, struct _PDCLIB_status_t * status 
                         return NULL;
                 }
 
-#ifndef _PDCLIB_NO_BIG_STRUCT_VALUE
-                _PDCLIB_print_integer( imaxdiv( value, status->base ), status );
+#ifndef _OOCLIB_NO_BIG_STRUCT_VALUE
+                _OOCLIB_print_integer( imaxdiv( value, status->base ), status );
 #else
-                _PDCLIB_print_integer( value / status->base, value % status->base, status ); /* oocc */
+                _OOCLIB_print_integer( value / status->base, value % status->base, status ); /* oocc */
 #endif
             }
         }
@@ -467,17 +467,17 @@ const char * _PDCLIB_print( const char * spec, struct _PDCLIB_status_t * status 
 #endif
 
 #ifdef TEST
-#define _PDCLIB_FILEID "_PDCLIB/print.c"
-#define _PDCLIB_STRINGIO
+#define _OOCLIB_FILEID "_OOCLIB/print.c"
+#define _OOCLIB_STRINGIO
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 #ifndef REGTEST
 
 static int testprintf( char * buffer, const char * format, ... )
 {
     /* Members: base, flags, n, i, current, s, width, prec, stream, arg      */
-    struct _PDCLIB_status_t status;
+    struct _OOCLIB_status_t status;
     status.base = 0;
     status.flags = 0;
     status.n = 100;
@@ -490,9 +490,9 @@ static int testprintf( char * buffer, const char * format, ... )
     va_start( status.arg, format );
     memset( buffer, '\0', 100 );
 
-    if ( *( _PDCLIB_print( format, &status ) ) != '\0' )
+    if ( *( _OOCLIB_print( format, &status ) ) != '\0' )
     {
-        printf( "_PDCLIB_print() did not return end-of-specifier on '%s'.\n", format );
+        printf( "_OOCLIB_print() did not return end-of-specifier on '%s'.\n", format );
         ++TEST_RESULTS;
     }
 

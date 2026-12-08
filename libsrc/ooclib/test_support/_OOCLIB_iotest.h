@@ -1,4 +1,4 @@
-/* PDCLib testing suite <_PDCLIB_test.h>
+/* PDCLib testing suite <_OOCLIB_test.h>
 
    This file is part of the Public Domain C Library (PDCLib).
    Permission is granted to use, modify, and / or redistribute at will.
@@ -12,7 +12,7 @@
 /* -------------------------------------------------------------------------- */
 
 /* ...printf() tests */
-#if defined( _PDCLIB_FILEIO )
+#if defined( _OOCLIB_FILEIO )
    #define GET_RESULT \
       rewind( target ); \
       if ( (int)fread( result_buffer, 1, actual_rc, target ) != actual_rc ) \
@@ -21,13 +21,13 @@
       }
    #define RESULT_MISMATCH( act, exp ) strcmp( result_buffer, exp ) != 0
    #define RESULT_STRING( tgt ) result_buffer
-#elif defined( _PDCLIB_STRINGIO )
+#elif defined( _OOCLIB_STRINGIO )
    #define RESULT_MISMATCH( act, exp ) strcmp( act, exp ) != 0
    #define GET_RESULT
    #define RESULT_STRING( tgt ) tgt
 #endif
 
-#ifdef _PDCLIB_FILEIO
+#ifdef _OOCLIB_FILEIO
 #define PREP_RESULT_BUFFER char result_buffer[100] = { 0 }; rewind( target );
 #else
 #define PREP_RESULT_BUFFER
@@ -44,7 +44,7 @@
         { \
             ++TEST_RESULTS; \
             fprintf( stderr, \
-                "FAILED: " __FILE__ " (" _PDCLIB_FILEID "), line %d\n" \
+                "FAILED: " __FILE__ " (" _OOCLIB_FILEID "), line %d\n" \
                 "        format string \"%s\"\n" \
                 "        expected %2d, \"%s\"\n" \
                 "        actual   %2d, \"%s\"\n", \
@@ -54,12 +54,12 @@
     } while ( 0 )
 
 /* ...scanf() tests */
-#if defined( _PDCLIB_FILEIO )
+#if defined( _OOCLIB_FILEIO )
     #define PREPARE_SOURCE( input_string ) \
         source = freopen( testfile, "wb+", source ); \
         fwrite( input_string, 1, strlen( input_string ), source ); \
         rewind( source );
-#elif defined( _PDCLIB_STRINGIO )
+#elif defined( _OOCLIB_STRINGIO )
     #define PREPARE_SOURCE( input_string ) \
         memcpy( source, input_string, sizeof( input_string ) );
 #endif
@@ -71,7 +71,7 @@
         if ( actual_rc != expected_rc ) \
         { \
             ++TEST_RESULTS; \
-            fprintf( stderr, "FAILED: " __FILE__ " (" _PDCLIB_FILEID "), line %d\n        expected %2d,        actual   %2d\n", __LINE__, expected_rc, actual_rc ); \
+            fprintf( stderr, "FAILED: " __FILE__ " (" _OOCLIB_FILEID "), line %d\n        expected %2d,        actual   %2d\n", __LINE__, expected_rc, actual_rc ); \
         } \
     } while ( 0 )
 
@@ -190,7 +190,7 @@
 
 
 /* oocc: no long long */
-#ifndef _PDCLIB_NO_LLONG
+#ifndef _OOCLIB_NO_LLONG
 #if ULLONG_MAX >> 63 == 1
 
 #define ULLONG_DIG 20

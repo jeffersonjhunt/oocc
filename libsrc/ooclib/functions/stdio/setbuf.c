@@ -8,7 +8,7 @@
 
 #ifndef REGTEST
 
-void setbuf( struct _PDCLIB_file_t * _PDCLIB_restrict stream, char * _PDCLIB_restrict buf )
+void setbuf( struct _OOCLIB_file_t * _OOCLIB_restrict stream, char * _OOCLIB_restrict buf )
 {
     if ( buf == NULL )
     {
@@ -24,7 +24,7 @@ void setbuf( struct _PDCLIB_file_t * _PDCLIB_restrict stream, char * _PDCLIB_res
 
 #ifdef TEST
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 #include <stdlib.h>
 

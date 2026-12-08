@@ -19,7 +19,7 @@ depends on run816.
 | 10 | 2 | `n`: a length in bytes | program |
 | 12 | 4 | `off`: `seek`'s offset, signed | program |
 | 16 | 4 | `result`: as each op says; -1 (`$FFFFFFFF`) on failure | run816 |
-| 20 | 2 | `err`: on failure, the error, as oocc's `errno` values (POSIX's numbers as Linux has them, `include/pdclib/_PDCLIB_config.h`); 0 on success | run816 |
+| 20 | 2 | `err`: on failure, the error, as oocc's `errno` values (POSIX's numbers as Linux has them, `include/ooclib/_OOCLIB_config.h`); 0 on success | run816 |
 | 22 | 10 | reserved | |
 
 **The exchange.** The program writes `op` to `off` (offsets 1-15), then sets `go` to 1, then reads `go` until it
@@ -37,7 +37,7 @@ the image in banks 1 and 2.
 |---|---|---|---|
 | 1 | write | `fd`, `buf`, `n` | the bytes written |
 | 2 | read | `fd`, `buf`, `n` | the bytes read; 0 at the end of the file |
-| 3 | open | `buf`: the name, NUL-ended; `fd`: the mode, PDCLib's flags (`_PDCLIB_FREAD` 8, `_PDCLIB_FWRITE` 16, `_PDCLIB_FAPPEND` 32, `_PDCLIB_FRW` 64) | a handle, 3 to 15 |
+| 3 | open | `buf`: the name, NUL-ended; `fd`: the mode, PDCLib's flags (`_OOCLIB_FREAD` 8, `_OOCLIB_FWRITE` 16, `_OOCLIB_FAPPEND` 32, `_OOCLIB_FRW` 64) | a handle, 3 to 15 |
 | 4 | close | `fd` | 0 |
 | 5 | seek | `fd` (low byte), `whence` (high byte: 0 set, 1 current, 2 end), `off` | the new position |
 | 6 | remove | `buf`: the name | 0 |
@@ -55,9 +55,9 @@ Any other `op` fails with `EINVAL`.
   in one folder at once could choose the same name. The test scripts run each program in a folder of its own.
 - **Names** are host paths, relative to run816's working directory, as sim65's are; at most 1,023 bytes
   (`ENAMETOOLONG`). Files are opened in binary: no byte is changed.
-- **Modes**, by the first of these flags set: `_PDCLIB_FREAD`, read only, the file must exist; `_PDCLIB_FAPPEND`,
-  write only at the end, created if it isn't there (PDCLib's `"a"` sets `_PDCLIB_FWRITE` too); `_PDCLIB_FWRITE`,
-  write only, created or truncated. With `_PDCLIB_FRW`, read and write.
+- **Modes**, by the first of these flags set: `_OOCLIB_FREAD`, read only, the file must exist; `_OOCLIB_FAPPEND`,
+  write only at the end, created if it isn't there (PDCLib's `"a"` sets `_OOCLIB_FWRITE` too); `_OOCLIB_FWRITE`,
+  write only, created or truncated. With `_OOCLIB_FRW`, read and write.
 - **Seek** fails with `ESPIPE` on 0-2, and with `EOVERFLOW` past 2^31 - 1.
 - **args** writes argv at `buf`: `argc` 16-bit pointers (bank 0, as all C data is), a null pointer, then the
   strings, NUL-ended. `argv[0]` is the image's name as run816 was given it; the rest are the words after it.

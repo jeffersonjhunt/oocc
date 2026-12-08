@@ -11,7 +11,7 @@
 
 #include <stdio.h>
 
-void ignore_handler_s( const char * _PDCLIB_restrict msg, void * _PDCLIB_restrict ptr, errno_t errno )
+void ignore_handler_s( const char * _OOCLIB_restrict msg, void * _OOCLIB_restrict ptr, errno_t errno )
 {
     return;
 }
@@ -20,7 +20,7 @@ void ignore_handler_s( const char * _PDCLIB_restrict msg, void * _PDCLIB_restric
 
 #ifdef TEST
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 int main( void )
 {

@@ -9,20 +9,20 @@
 
 #ifndef REGTEST
 
-#include "pdclib/_PDCLIB_glue.h"
+#include "ooclib/_OOCLIB_glue.h"
 
 #ifndef __STDC_NO_THREADS__
 #include <threads.h>
 #endif
 
-size_t fread( void * _PDCLIB_restrict ptr, size_t size, size_t nmemb, struct _PDCLIB_file_t * _PDCLIB_restrict stream )
+size_t fread( void * _OOCLIB_restrict ptr, size_t size, size_t nmemb, struct _OOCLIB_file_t * _OOCLIB_restrict stream )
 {
     char * dest = ( char * )ptr;
     size_t nmemb_i = 0;
 
-    _PDCLIB_LOCK( stream->mtx );
+    _OOCLIB_LOCK( stream->mtx );
 
-    if ( _PDCLIB_prepread( stream ) != EOF )
+    if ( _OOCLIB_prepread( stream ) != EOF )
     {
         for ( nmemb_i = 0; nmemb_i < nmemb; ++nmemb_i )
         {
@@ -33,19 +33,19 @@ size_t fread( void * _PDCLIB_restrict ptr, size_t size, size_t nmemb, struct _PD
             */
             for ( size_i = 0; size_i < size; ++size_i )
             {
-                if ( _PDCLIB_CHECKBUFFER( stream ) == EOF )
+                if ( _OOCLIB_CHECKBUFFER( stream ) == EOF )
                 {
                     /* Could not read requested data */
-                    _PDCLIB_UNLOCK( stream->mtx );
+                    _OOCLIB_UNLOCK( stream->mtx );
                     return nmemb_i;
                 }
 
-                dest[ nmemb_i * size + size_i ] = _PDCLIB_GETC( stream );
+                dest[ nmemb_i * size + size_i ] = _OOCLIB_GETC( stream );
             }
         }
     }
 
-    _PDCLIB_UNLOCK( stream->mtx );
+    _OOCLIB_UNLOCK( stream->mtx );
 
     return nmemb_i;
 }
@@ -54,7 +54,7 @@ size_t fread( void * _PDCLIB_restrict ptr, size_t size, size_t nmemb, struct _PD
 
 #ifdef TEST
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 int main( void )
 {

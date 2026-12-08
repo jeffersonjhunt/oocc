@@ -8,44 +8,44 @@
 
 #ifndef REGTEST
 
-#include "pdclib/_PDCLIB_glue.h"
+#include "ooclib/_OOCLIB_glue.h"
 
 #ifndef __STDC_NO_THREADS__
 #include <threads.h>
 #endif
 
-int fsetpos( struct _PDCLIB_file_t * stream, const struct _PDCLIB_fpos_t * pos )
+int fsetpos( struct _OOCLIB_file_t * stream, const struct _OOCLIB_fpos_t * pos )
 {
-    _PDCLIB_LOCK( stream->mtx );
+    _OOCLIB_LOCK( stream->mtx );
 
-    if ( stream->status & _PDCLIB_FWRITE )
+    if ( stream->status & _OOCLIB_FWRITE )
     {
-        if ( _PDCLIB_flushbuffer( stream ) == EOF )
+        if ( _OOCLIB_flushbuffer( stream ) == EOF )
         {
-            _PDCLIB_UNLOCK( stream->mtx );
+            _OOCLIB_UNLOCK( stream->mtx );
             return EOF;
         }
     }
 
     /* oocc: as fseek() does: C 7.21.9.3 clears end-of-file, and on an update
        stream the next call may read or write */
-    stream->status &= ~ _PDCLIB_EOFFLAG;
+    stream->status &= ~ _OOCLIB_EOFFLAG;
 
-    if ( stream->status & _PDCLIB_FRW )
+    if ( stream->status & _OOCLIB_FRW )
     {
-        stream->status &= ~( _PDCLIB_FREAD | _PDCLIB_FWRITE );
+        stream->status &= ~( _OOCLIB_FREAD | _OOCLIB_FWRITE );
     }
 
-    if ( _PDCLIB_seek( stream, pos->offset, SEEK_SET ) == EOF )
+    if ( _OOCLIB_seek( stream, pos->offset, SEEK_SET ) == EOF )
     {
-        _PDCLIB_UNLOCK( stream->mtx );
+        _OOCLIB_UNLOCK( stream->mtx );
         return EOF;
     }
 
     stream->pos.status = pos->status;
     /* TODO: Add mbstate. */
 
-    _PDCLIB_UNLOCK( stream->mtx );
+    _OOCLIB_UNLOCK( stream->mtx );
 
     return 0;
 }
@@ -54,7 +54,7 @@ int fsetpos( struct _PDCLIB_file_t * stream, const struct _PDCLIB_fpos_t * pos )
 
 #ifdef TEST
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 int main( void )
 {

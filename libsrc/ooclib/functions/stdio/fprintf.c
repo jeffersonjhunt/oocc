@@ -9,7 +9,7 @@
 
 #ifndef REGTEST
 
-int fprintf( struct _PDCLIB_file_t * _PDCLIB_restrict stream, const char * _PDCLIB_restrict format, ... )
+int fprintf( struct _OOCLIB_file_t * _OOCLIB_restrict stream, const char * _OOCLIB_restrict format, ... )
 {
     int rc;
     va_list ap;
@@ -27,10 +27,10 @@ int fprintf( struct _PDCLIB_file_t * _PDCLIB_restrict stream, const char * _PDCL
 #include <stdint.h>
 #include <float.h>
 
-#define _PDCLIB_FILEID "stdio/fprintf.c"
-#define _PDCLIB_FILEIO
+#define _OOCLIB_FILEID "stdio/fprintf.c"
+#define _OOCLIB_FILEIO
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 #define testprintf( stream, ... ) fprintf( stream, __VA_ARGS__ )
 

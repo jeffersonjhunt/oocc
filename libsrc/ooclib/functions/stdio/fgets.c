@@ -8,13 +8,13 @@
 
 #ifndef REGTEST
 
-#include "pdclib/_PDCLIB_glue.h"
+#include "ooclib/_OOCLIB_glue.h"
 
 #ifndef __STDC_NO_THREADS__
 #include <threads.h>
 #endif
 
-char * fgets( char * _PDCLIB_restrict s, int size, struct _PDCLIB_file_t * _PDCLIB_restrict stream )
+char * fgets( char * _OOCLIB_restrict s, int size, struct _OOCLIB_file_t * _OOCLIB_restrict stream )
 {
     char * dest = s;
 
@@ -29,13 +29,13 @@ char * fgets( char * _PDCLIB_restrict s, int size, struct _PDCLIB_file_t * _PDCL
         return s;
     }
 
-    _PDCLIB_LOCK( stream->mtx );
+    _OOCLIB_LOCK( stream->mtx );
 
-    if ( _PDCLIB_prepread( stream ) != EOF )
+    if ( _OOCLIB_prepread( stream ) != EOF )
     {
         do
         {
-            if ( _PDCLIB_CHECKBUFFER( stream ) == EOF )
+            if ( _OOCLIB_CHECKBUFFER( stream ) == EOF )
             {
                 /* In case of error / EOF before a character is read, this
                    will lead to a \0 be written anyway. Since the results
@@ -44,10 +44,10 @@ char * fgets( char * _PDCLIB_restrict s, int size, struct _PDCLIB_file_t * _PDCL
                 break;
             }
         }
-        while ( ( ( *dest++ = _PDCLIB_GETC( stream ) ) != '\n' ) && ( --size > 0 ) );
+        while ( ( ( *dest++ = _OOCLIB_GETC( stream ) ) != '\n' ) && ( --size > 0 ) );
     }
 
-    _PDCLIB_UNLOCK( stream->mtx );
+    _OOCLIB_UNLOCK( stream->mtx );
 
     *dest = '\0';
     return ( dest == s ) ? NULL : s;
@@ -57,7 +57,7 @@ char * fgets( char * _PDCLIB_restrict s, int size, struct _PDCLIB_file_t * _PDCL
 
 #ifdef TEST
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 #include <string.h>
 

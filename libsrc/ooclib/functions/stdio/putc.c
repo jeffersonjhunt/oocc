@@ -8,7 +8,7 @@
 
 #ifndef REGTEST
 
-int putc( int c, struct _PDCLIB_file_t * stream )
+int putc( int c, struct _OOCLIB_file_t * stream )
 {
     return fputc( c, stream );
 }
@@ -17,7 +17,7 @@ int putc( int c, struct _PDCLIB_file_t * stream )
 
 #ifdef TEST
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 int main( void )
 {

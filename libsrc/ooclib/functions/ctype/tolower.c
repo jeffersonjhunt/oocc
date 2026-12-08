@@ -18,14 +18,14 @@ int tolower( int c )
         return c;
     }
 
-    return _PDCLIB_lc_ctype->entry[c].lower;
+    return _OOCLIB_lc_ctype->entry[c].lower;
 }
 
 #endif
 
 #ifdef TEST
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 int main( void )
 {

@@ -17,7 +17,7 @@ int abs( int j )
 
 #ifdef TEST
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 #include <limits.h>
 

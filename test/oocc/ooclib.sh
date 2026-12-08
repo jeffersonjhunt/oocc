@@ -7,7 +7,7 @@
 # not run, each for its reason, and the list must be exact: a listed driver that isn't built fails the run. An
 # empty run fails, and strlen's driver must fail against a strlen() that counts one too many.
 #
-# Usage: test/oocc/pdclib.sh RUN816 BINDIR
+# Usage: test/oocc/ooclib.sh RUN816 BINDIR
 # OOCC_OPT: options given to every native compile here, "-O" for the optimizer's run (C3(c), plans/c3-optimiser.md
 # answer 2); empty, the compiler's own code.
 set -e
@@ -27,11 +27,11 @@ L=$R/lib
 P=$R/libsrc/
 [ -f "$L/$LIBNAME.lib" ] && [ -f "$L/$CFGNAME.cfg" ] ||
     { echo "no lib/$LIBNAME.lib: build it with make lib" >&2; exit 2; }
-W=$(mktemp -d "${TMPDIR:-/tmp}/oocc-pdclib.XXXXXX")
+W=$(mktemp -d "${TMPDIR:-/tmp}/oocc-ooclib.XXXXXX")
 
 # Not run, by driver name:
 # - PDCLib's marker that the function is tested by another driver (TESTCASE( NO_TESTDRIVER ) always fails):
-ELSEWHERE="abort_handler_s ignore_handler_s _PDCLIB_init_file_t strerrorlen_s _PDCLIB_load_lc_collate"
+ELSEWHERE="abort_handler_s ignore_handler_s _OOCLIB_init_file_t strerrorlen_s _OOCLIB_load_lc_collate"
 # - each one's main(), all of printf_testcases.h in one function, is larger than a bank: unoptimised in both models,
 #   and with -O in the large model (C4(c)). A function lies in one bank (spec/abi-65816.md section 2), so the
 #   compiler's code split (plans/code-split.md) can't place it, and refuses it: "more than the code bank limit".
@@ -54,7 +54,7 @@ run() {
     reg=
     case " $ASM " in *" $n "*) reg=-DREGTEST ;; esac
     "$BIN/cc65" $MODEL $OOCC_OPT --standard c99 -DTEST $reg -I "$R/include" \
-        -I "$P/sys" -I "$P/pdclib/test_support" -o "$W/$n.s" "$1" >"$W/$n.log" 2>&1 &&
+        -I "$P/sys" -I "$P/ooclib/test_support" -o "$W/$n.s" "$1" >"$W/$n.log" 2>&1 &&
     "$BIN/ca65" -o "$W/$n.o" "$W/$n.s" >>"$W/$n.log" 2>&1 &&
     "$BIN/ld65" -C "$L/$CFGNAME.cfg" -o "$W/$n.bin" "$W/$n.o" "$L/$LIBNAME.lib" >>"$W/$n.log" 2>&1 ||
         { echo "$n: didn't build: $(grep -i -m1 'error' "$W/$n.log")"; return 1; }
@@ -74,7 +74,7 @@ pass=0
 fail=0
 skipped=0
 seen=" "
-for src in $(make -s -C "$P" pdclib-srcs); do
+for src in $(make -s -C "$P" ooclib-srcs); do
     n=$(basename "$src" .c)
     seen="$seen$n "
     case " $STREAMS " in
@@ -95,7 +95,7 @@ for src in $(make -s -C "$P" pdclib-srcs); do
 done
 # and the drivers of those in assembly, whose C the library no longer builds
 for n in $ASM; do
-    if run "$P/pdclib/functions/string/$n.c"; then pass=$((pass + 1)); else fail=$((fail + 1)); fi
+    if run "$P/ooclib/functions/string/$n.c"; then pass=$((pass + 1)); else fail=$((fail + 1)); fi
 done
 for n in $SKIP; do
     case "$seen" in
@@ -108,8 +108,8 @@ if [ "$pass" -eq 0 ]; then
     fail=$((fail + 1))
 fi
 # strlen's driver against a strlen that counts one too many must fail
-sed 's/^    return rc;$/    return rc + 1;/' "$P/pdclib/functions/string/strlen.c" > "$W/strlen_bad.c"
-if cmp -s "$P/pdclib/functions/string/strlen.c" "$W/strlen_bad.c"; then
+sed 's/^    return rc;$/    return rc + 1;/' "$P/ooclib/functions/string/strlen.c" > "$W/strlen_bad.c"
+if cmp -s "$P/ooclib/functions/string/strlen.c" "$W/strlen_bad.c"; then
     echo "FAIL: strlen.c no longer has the line the must-fail check breaks"
     fail=$((fail + 1))
 elif run "$W/strlen_bad.c" strlen_bad >/dev/null; then

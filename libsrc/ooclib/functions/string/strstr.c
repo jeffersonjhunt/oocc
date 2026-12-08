@@ -39,7 +39,7 @@ char * strstr( const char * s1, const char * s2 )
 
 #ifdef TEST
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 int main( void )
 {

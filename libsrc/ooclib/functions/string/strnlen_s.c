@@ -37,7 +37,7 @@ size_t strnlen_s( const char * s, size_t maxsize )
 
 #ifdef TEST
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 int main( void )
 {

@@ -10,12 +10,12 @@
 
 #include <stdlib.h>
 
-void ( *_PDCLIB_sigabrt )( int ) = SIG_DFL;
-void ( *_PDCLIB_sigfpe )( int )  = SIG_DFL;
-void ( *_PDCLIB_sigill )( int )  = SIG_DFL;
-void ( *_PDCLIB_sigint )( int )  = SIG_DFL;
-void ( *_PDCLIB_sigsegv )( int ) = SIG_DFL;
-void ( *_PDCLIB_sigterm )( int ) = SIG_DFL;
+void ( *_OOCLIB_sigabrt )( int ) = SIG_DFL;
+void ( *_OOCLIB_sigfpe )( int )  = SIG_DFL;
+void ( *_OOCLIB_sigill )( int )  = SIG_DFL;
+void ( *_OOCLIB_sigint )( int )  = SIG_DFL;
+void ( *_OOCLIB_sigsegv )( int ) = SIG_DFL;
+void ( *_OOCLIB_sigterm )( int ) = SIG_DFL;
 
 void ( *signal( int sig, void ( *func )( int ) ) )( int )
 {
@@ -29,40 +29,40 @@ void ( *signal( int sig, void ( *func )( int ) ) )( int )
     switch ( sig )
     {
         case SIGABRT:
-            oldhandler = _PDCLIB_sigabrt;
-            _PDCLIB_sigabrt = func;
+            oldhandler = _OOCLIB_sigabrt;
+            _OOCLIB_sigabrt = func;
             break;
 
         case SIGFPE:
-            oldhandler = _PDCLIB_sigfpe;
-            _PDCLIB_sigfpe = func;
+            oldhandler = _OOCLIB_sigfpe;
+            _OOCLIB_sigfpe = func;
             break;
 
         case SIGILL:
-            oldhandler = _PDCLIB_sigill;
-            _PDCLIB_sigill = func;
+            oldhandler = _OOCLIB_sigill;
+            _OOCLIB_sigill = func;
             break;
 
         case SIGINT:
-            oldhandler = _PDCLIB_sigint;
-            _PDCLIB_sigint = func;
+            oldhandler = _OOCLIB_sigint;
+            _OOCLIB_sigint = func;
             break;
 
         case SIGSEGV:
-            oldhandler = _PDCLIB_sigsegv;
-            _PDCLIB_sigsegv = func;
+            oldhandler = _OOCLIB_sigsegv;
+            _OOCLIB_sigsegv = func;
             break;
 
         case SIGTERM:
-            oldhandler = _PDCLIB_sigterm;
-            _PDCLIB_sigterm = func;
+            oldhandler = _OOCLIB_sigterm;
+            _OOCLIB_sigterm = func;
             break;
 
         default:
             /* The standard calls for an unspecified "positive value".
                Copying Linux' behaviour of setting EINVAL.
             */
-            *_PDCLIB_errno_func() = _PDCLIB_EINVAL;
+            *_OOCLIB_errno_func() = _OOCLIB_EINVAL;
             return SIG_ERR;
     }
 
@@ -73,7 +73,7 @@ void ( *signal( int sig, void ( *func )( int ) ) )( int )
 
 #ifdef TEST
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 int main( void )
 {

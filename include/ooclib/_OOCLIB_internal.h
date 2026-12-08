@@ -1,11 +1,11 @@
-/* PDCLib internal logic <_PDCLIB_internal.h>
+/* PDCLib internal logic <_OOCLIB_internal.h>
 
    This file is part of the Public Domain C Library (PDCLib).
    Permission is granted to use, modify, and / or redistribute at will.
 */
 
-#ifndef _PDCLIB_INTERNAL_H
-#define _PDCLIB_INTERNAL_H _PDCLIB_INTERNAL_H
+#ifndef _OOCLIB_INTERNAL_H
+#define _OOCLIB_INTERNAL_H _OOCLIB_INTERNAL_H
 
 #ifdef __cplusplus
 extern "C" {
@@ -16,7 +16,7 @@ extern "C" {
 /* would be considered a bug / missing feature: notify the author(s).         */
 /* -------------------------------------------------------------------------- */
 
-#include "pdclib/_PDCLIB_config.h"
+#include "ooclib/_OOCLIB_config.h"
 
 /* -------------------------------------------------------------------------- */
 /* Standard Version                                                           */
@@ -42,82 +42,82 @@ extern "C" {
 /* null pointer constant -- ((void *)0) in C, 0 in C++98, nullptr since C++11 */
 #ifdef __cplusplus
 #if __cplusplus >= 201103L
-#define _PDCLIB_NULL nullptr
+#define _OOCLIB_NULL nullptr
 #else
-#define _PDCLIB_NULL 0
+#define _OOCLIB_NULL 0
 #endif
 #else
-#define _PDCLIB_NULL ((void *)0)
+#define _OOCLIB_NULL ((void *)0)
 #endif
 
 /* restrict / inline enabled for C99 onward only */
 #if defined( __cplusplus ) || ! defined( __STDC_VERSION ) ||  __STDC_VERSION__ < 199901L
-#define _PDCLIB_restrict
-#define _PDCLIB_inline
+#define _OOCLIB_restrict
+#define _OOCLIB_inline
 #else
-#define _PDCLIB_restrict restrict
-#define _PDCLIB_inline inline
+#define _OOCLIB_restrict restrict
+#define _OOCLIB_inline inline
 #endif
 
 /* noreturn enabled for C11 onward only */
 #if defined( __cplusplus ) && __cplusplus >= 201103L
-#define _PDCLIB_Noreturn [[noreturn]]
+#define _OOCLIB_Noreturn [[noreturn]]
 #else
 #if defined( __STDC_VERSION__ ) >= 201112L
-#define _PDCLIB_Noreturn _Noreturn
+#define _OOCLIB_Noreturn _Noreturn
 #else
-#define _PDCLIB_Noreturn
+#define _OOCLIB_Noreturn
 #endif
 #endif
 
 /* -------------------------------------------------------------------------- */
 /* Helper macros:                                                             */
 /*                                                                            */
-/* (defined in _PDCLIB_config.h)                                              */
-/* _PDCLIB_cc( x, y ) concatenates two preprocessor tokens without extending. */
-/* _PDCLIB_concat( x, y ) concatenates two preprocessor tokens with extending */
+/* (defined in _OOCLIB_config.h)                                              */
+/* _OOCLIB_cc( x, y ) concatenates two preprocessor tokens without extending. */
+/* _OOCLIB_concat( x, y ) concatenates two preprocessor tokens with extending */
 /*                                                                            */
 /* (defined below)                                                            */
-/* _PDCLIB_static_assert( e, m ) does a compile-time assertion of expression  */
+/* _OOCLIB_static_assert( e, m ) does a compile-time assertion of expression  */
 /*                               e, with m as the failure message.            */
-/* _PDCLIB_symbol2string( x ) turn symbol into string literal (by adding ""). */
-/* _PDCLIB_value2string( x ) expands a preprocessor token and turns it into a */
+/* _OOCLIB_symbol2string( x ) turn symbol into string literal (by adding ""). */
+/* _OOCLIB_value2string( x ) expands a preprocessor token and turns it into a */
 /*                           string literal (by adding "").                   */
-/* _PDCLIB_TYPE_SIGNED( type ) resolves to true if type is signed.            */
-/* _PDCLIB_LOCK( mtx ) lock a mutex if library has threads support.           */
-/* _PDCLIB_UNLOCK( mtx ) unlock a mutex if library has threads support.       */
-/* _PDCLIB_CONSTRAINT_VIOLATION( e ) expand errno number e to parameter list  */
+/* _OOCLIB_TYPE_SIGNED( type ) resolves to true if type is signed.            */
+/* _OOCLIB_LOCK( mtx ) lock a mutex if library has threads support.           */
+/* _OOCLIB_UNLOCK( mtx ) unlock a mutex if library has threads support.       */
+/* _OOCLIB_CONSTRAINT_VIOLATION( e ) expand errno number e to parameter list  */
 /*                                   fit for Annex K constraint violation     */
 /*                                   handler.                                 */
-/* _PDCLIB_Generic( f, fp ) expand to _PDCLIB_f, _PDCLIB_ff, _PDCLIB_fl       */
+/* _OOCLIB_Generic( f, fp ) expand to _OOCLIB_f, _OOCLIB_ff, _OOCLIB_fl       */
 /*                          depending on fp being sizeof double, float, or    */
 /*                          long double.                                      */
 /* -------------------------------------------------------------------------- */
 
-#define _PDCLIB_static_assert( e, m ) enum { _PDCLIB_concat( _PDCLIB_assert_, __LINE__ ) = 1 / ( !!(e) ) }
+#define _OOCLIB_static_assert( e, m ) enum { _OOCLIB_concat( _OOCLIB_assert_, __LINE__ ) = 1 / ( !!(e) ) }
 
-#define _PDCLIB_TYPE_SIGNED( type ) (((type) -1) < 0)
+#define _OOCLIB_TYPE_SIGNED( type ) (((type) -1) < 0)
 
-#define _PDCLIB_symbol2string( x ) #x
-#define _PDCLIB_value2string( x ) _PDCLIB_symbol2string( x )
+#define _OOCLIB_symbol2string( x ) #x
+#define _OOCLIB_value2string( x ) _OOCLIB_symbol2string( x )
 
 #ifndef __STDC_NO_THREADS__
-#define _PDCLIB_LOCK( mtx ) mtx_lock( &mtx )
-#define _PDCLIB_UNLOCK( mtx ) mtx_unlock( &mtx )
+#define _OOCLIB_LOCK( mtx ) mtx_lock( &mtx )
+#define _OOCLIB_UNLOCK( mtx ) mtx_unlock( &mtx )
 #else
-#define _PDCLIB_LOCK( mtx )
-#define _PDCLIB_UNLOCK( mtx )
+#define _OOCLIB_LOCK( mtx )
+#define _OOCLIB_UNLOCK( mtx )
 #endif
 
-#define _PDCLIB_CONSTRAINT_VIOLATION( e ) _PDCLIB_lc_messages->errno_texts[e], NULL, e
+#define _OOCLIB_CONSTRAINT_VIOLATION( e ) _OOCLIB_lc_messages->errno_texts[e], NULL, e
 
-#define _PDCLIB_GETC( fh ) ( ( fh->ungetidx == 0 ) ? ( unsigned char )fh->buffer[ fh->bufidx++ ] : ( unsigned char )fh->ungetbuf[ --fh->ungetidx ] )
+#define _OOCLIB_GETC( fh ) ( ( fh->ungetidx == 0 ) ? ( unsigned char )fh->buffer[ fh->bufidx++ ] : ( unsigned char )fh->ungetbuf[ --fh->ungetidx ] )
 
-#define _PDCLIB_CHECKBUFFER( fh ) ( ( ( fh->bufidx == fh->bufend ) && ( fh->ungetidx == 0 ) ) ? _PDCLIB_fillbuffer( fh ) : 0 )
+#define _OOCLIB_CHECKBUFFER( fh ) ( ( ( fh->bufidx == fh->bufend ) && ( fh->ungetidx == 0 ) ) ? _OOCLIB_fillbuffer( fh ) : 0 )
 
-#define _PDCLIB_GENERIC( func, x ) ( ( sizeof( x ) == sizeof( double ) ) ? _PDCLIB_ ## func ## d( x ) : \
-                                     ( sizeof( x ) == sizeof( float ) ) ? _PDCLIB_ ## func ## f( x ) : \
-                                     ( _PDCLIB_ ## func ## l( x ) ) )
+#define _OOCLIB_GENERIC( func, x ) ( ( sizeof( x ) == sizeof( double ) ) ? _OOCLIB_ ## func ## d( x ) : \
+                                     ( sizeof( x ) == sizeof( float ) ) ? _OOCLIB_ ## func ## f( x ) : \
+                                     ( _OOCLIB_ ## func ## l( x ) ) )
 
 /* -------------------------------------------------------------------------- */
 /* Preparing the length modifiers used in <inttypes.h>.                       */
@@ -129,60 +129,60 @@ extern "C" {
    and providing the appropriate printf()/scanf() length modifier.
 */
 
-#if _PDCLIB_INT_FAST8_MAX == _PDCLIB_SCHAR_MAX
-#define _PDCLIB_INT_FAST8_PREFIX hh
-#elif _PDCLIB_INT_FAST8_MAX == _PDCLIB_SHRT_MAX
-#define _PDCLIB_INT_FAST8_PREFIX h
-#elif _PDCLIB_INT_FAST8_MAX == _PDCLIB_INT_MAX
-#define _PDCLIB_INT_FAST8_PREFIX
-#elif _PDCLIB_INT_FAST8_MAX == _PDCLIB_LONG_MAX
-#define _PDCLIB_INT_FAST8_PREFIX l
-#elif _PDCLIB_INT_FAST8_MAX == _PDCLIB_LLONG_MAX
-#define _PDCLIB_INT_FAST8_PREFIX ll
+#if _OOCLIB_INT_FAST8_MAX == _OOCLIB_SCHAR_MAX
+#define _OOCLIB_INT_FAST8_PREFIX hh
+#elif _OOCLIB_INT_FAST8_MAX == _OOCLIB_SHRT_MAX
+#define _OOCLIB_INT_FAST8_PREFIX h
+#elif _OOCLIB_INT_FAST8_MAX == _OOCLIB_INT_MAX
+#define _OOCLIB_INT_FAST8_PREFIX
+#elif _OOCLIB_INT_FAST8_MAX == _OOCLIB_LONG_MAX
+#define _OOCLIB_INT_FAST8_PREFIX l
+#elif _OOCLIB_INT_FAST8_MAX == _OOCLIB_LLONG_MAX
+#define _OOCLIB_INT_FAST8_PREFIX ll
 #else
 #error No matching native type for int_fast8_t. Please check your setup.
 #endif
 
-#if _PDCLIB_INT_FAST16_MAX == _PDCLIB_SCHAR_MAX
-#define _PDCLIB_INT_FAST16_PREFIX hh
-#elif _PDCLIB_INT_FAST16_MAX == _PDCLIB_SHRT_MAX
-#define _PDCLIB_INT_FAST16_PREFIX h
-#elif _PDCLIB_INT_FAST16_MAX == _PDCLIB_INT_MAX
-#define _PDCLIB_INT_FAST16_PREFIX
-#elif _PDCLIB_INT_FAST16_MAX == _PDCLIB_LONG_MAX
-#define _PDCLIB_INT_FAST16_PREFIX l
-#elif _PDCLIB_INT_FAST16_MAX == _PDCLIB_LLONG_MAX
-#define _PDCLIB_INT_FAST16_PREFIX ll
+#if _OOCLIB_INT_FAST16_MAX == _OOCLIB_SCHAR_MAX
+#define _OOCLIB_INT_FAST16_PREFIX hh
+#elif _OOCLIB_INT_FAST16_MAX == _OOCLIB_SHRT_MAX
+#define _OOCLIB_INT_FAST16_PREFIX h
+#elif _OOCLIB_INT_FAST16_MAX == _OOCLIB_INT_MAX
+#define _OOCLIB_INT_FAST16_PREFIX
+#elif _OOCLIB_INT_FAST16_MAX == _OOCLIB_LONG_MAX
+#define _OOCLIB_INT_FAST16_PREFIX l
+#elif _OOCLIB_INT_FAST16_MAX == _OOCLIB_LLONG_MAX
+#define _OOCLIB_INT_FAST16_PREFIX ll
 #else
 #error No matching native type for int_fast16_t. Please check your setup.
 #endif
 
-#if _PDCLIB_INT_FAST32_MAX == _PDCLIB_SCHAR_MAX
-#define _PDCLIB_INT_FAST32_PREFIX hh
-#elif _PDCLIB_INT_FAST32_MAX == _PDCLIB_SHRT_MAX
-#define _PDCLIB_INT_FAST32_PREFIX h
-#elif _PDCLIB_INT_FAST32_MAX == _PDCLIB_INT_MAX
-#define _PDCLIB_INT_FAST32_PREFIX
-#elif _PDCLIB_INT_FAST32_MAX == _PDCLIB_LONG_MAX
-#define _PDCLIB_INT_FAST32_PREFIX l
-#elif _PDCLIB_INT_FAST32_MAX == _PDCLIB_LLONG_MAX
-#define _PDCLIB_INT_FAST32_PREFIX ll
+#if _OOCLIB_INT_FAST32_MAX == _OOCLIB_SCHAR_MAX
+#define _OOCLIB_INT_FAST32_PREFIX hh
+#elif _OOCLIB_INT_FAST32_MAX == _OOCLIB_SHRT_MAX
+#define _OOCLIB_INT_FAST32_PREFIX h
+#elif _OOCLIB_INT_FAST32_MAX == _OOCLIB_INT_MAX
+#define _OOCLIB_INT_FAST32_PREFIX
+#elif _OOCLIB_INT_FAST32_MAX == _OOCLIB_LONG_MAX
+#define _OOCLIB_INT_FAST32_PREFIX l
+#elif _OOCLIB_INT_FAST32_MAX == _OOCLIB_LLONG_MAX
+#define _OOCLIB_INT_FAST32_PREFIX ll
 #else
 #error No matching native type for int_fast32_t. Please check your setup.
 #endif
 
 /* oocc: no long long */
-#ifndef _PDCLIB_NO_LLONG
-#if _PDCLIB_INT_FAST64_MAX == _PDCLIB_SCHAR_MAX
-#define _PDCLIB_INT_FAST64_PREFIX hh
-#elif _PDCLIB_INT_FAST64_MAX == _PDCLIB_SHRT_MAX
-#define _PDCLIB_INT_FAST64_PREFIX h
-#elif _PDCLIB_INT_FAST64_MAX == _PDCLIB_INT_MAX
-#define _PDCLIB_INT_FAST64_PREFIX
-#elif _PDCLIB_INT_FAST64_MAX == _PDCLIB_LONG_MAX
-#define _PDCLIB_INT_FAST64_PREFIX l
-#elif _PDCLIB_INT_FAST64_MAX == _PDCLIB_LLONG_MAX
-#define _PDCLIB_INT_FAST64_PREFIX ll
+#ifndef _OOCLIB_NO_LLONG
+#if _OOCLIB_INT_FAST64_MAX == _OOCLIB_SCHAR_MAX
+#define _OOCLIB_INT_FAST64_PREFIX hh
+#elif _OOCLIB_INT_FAST64_MAX == _OOCLIB_SHRT_MAX
+#define _OOCLIB_INT_FAST64_PREFIX h
+#elif _OOCLIB_INT_FAST64_MAX == _OOCLIB_INT_MAX
+#define _OOCLIB_INT_FAST64_PREFIX
+#elif _OOCLIB_INT_FAST64_MAX == _OOCLIB_LONG_MAX
+#define _OOCLIB_INT_FAST64_PREFIX l
+#elif _OOCLIB_INT_FAST64_MAX == _OOCLIB_LLONG_MAX
+#define _OOCLIB_INT_FAST64_PREFIX ll
 #else
 #error No matching native type for int_fast64_t. Please check your setup.
 #endif
@@ -193,109 +193,109 @@ extern "C" {
    into the trap of false assumptions).
 */
 
-#if _PDCLIB_INT_LEAST8_MAX == _PDCLIB_SCHAR_MAX
-#define _PDCLIB_INT_LEAST8_PREFIX hh
-#elif _PDCLIB_INT_LEAST8_MAX == _PDCLIB_SHRT_MAX
-#define _PDCLIB_INT_LEAST8_PREFIX h
-#elif _PDCLIB_INT_LEAST8_MAX == _PDCLIB_INT_MAX
-#define _PDCLIB_INT_LEAST8_PREFIX
-#elif _PDCLIB_INT_LEAST8_MAX == _PDCLIB_LONG_MAX
-#define _PDCLIB_INT_LEAST8_PREFIX l
-#elif _PDCLIB_INT_LEAST8_MAX == _PDCLIB_LLONG_MAX
-#define _PDCLIB_INT_LEAST8_PREFIX ll
+#if _OOCLIB_INT_LEAST8_MAX == _OOCLIB_SCHAR_MAX
+#define _OOCLIB_INT_LEAST8_PREFIX hh
+#elif _OOCLIB_INT_LEAST8_MAX == _OOCLIB_SHRT_MAX
+#define _OOCLIB_INT_LEAST8_PREFIX h
+#elif _OOCLIB_INT_LEAST8_MAX == _OOCLIB_INT_MAX
+#define _OOCLIB_INT_LEAST8_PREFIX
+#elif _OOCLIB_INT_LEAST8_MAX == _OOCLIB_LONG_MAX
+#define _OOCLIB_INT_LEAST8_PREFIX l
+#elif _OOCLIB_INT_LEAST8_MAX == _OOCLIB_LLONG_MAX
+#define _OOCLIB_INT_LEAST8_PREFIX ll
 #else
 #error No matching native type for int_least8_t. Please check your setup.
 #endif
 
-#if _PDCLIB_INT_LEAST16_MAX == _PDCLIB_SCHAR_MAX
-#define _PDCLIB_INT_LEAST16_PREFIX hh
-#elif _PDCLIB_INT_LEAST16_MAX == _PDCLIB_SHRT_MAX
-#define _PDCLIB_INT_LEAST16_PREFIX h
-#elif _PDCLIB_INT_LEAST16_MAX == _PDCLIB_INT_MAX
-#define _PDCLIB_INT_LEAST16_PREFIX
-#elif _PDCLIB_INT_LEAST16_MAX == _PDCLIB_LONG_MAX
-#define _PDCLIB_INT_LEAST16_PREFIX l
-#elif _PDCLIB_INT_LEAST16_MAX == _PDCLIB_LLONG_MAX
-#define _PDCLIB_INT_LEAST16_PREFIX ll
+#if _OOCLIB_INT_LEAST16_MAX == _OOCLIB_SCHAR_MAX
+#define _OOCLIB_INT_LEAST16_PREFIX hh
+#elif _OOCLIB_INT_LEAST16_MAX == _OOCLIB_SHRT_MAX
+#define _OOCLIB_INT_LEAST16_PREFIX h
+#elif _OOCLIB_INT_LEAST16_MAX == _OOCLIB_INT_MAX
+#define _OOCLIB_INT_LEAST16_PREFIX
+#elif _OOCLIB_INT_LEAST16_MAX == _OOCLIB_LONG_MAX
+#define _OOCLIB_INT_LEAST16_PREFIX l
+#elif _OOCLIB_INT_LEAST16_MAX == _OOCLIB_LLONG_MAX
+#define _OOCLIB_INT_LEAST16_PREFIX ll
 #else
 #error No matching native type for int_least16_t. Please check your setup.
 #endif
 
-#if _PDCLIB_INT_LEAST32_MAX == _PDCLIB_SCHAR_MAX
-#define _PDCLIB_INT_LEAST32_PREFIX hh
-#elif _PDCLIB_INT_LEAST32_MAX == _PDCLIB_SHRT_MAX
-#define _PDCLIB_INT_LEAST32_PREFIX h
-#elif _PDCLIB_INT_LEAST32_MAX == _PDCLIB_INT_MAX
-#define _PDCLIB_INT_LEAST32_PREFIX
-#elif _PDCLIB_INT_LEAST32_MAX == _PDCLIB_LONG_MAX
-#define _PDCLIB_INT_LEAST32_PREFIX l
-#elif _PDCLIB_INT_LEAST32_MAX == _PDCLIB_LLONG_MAX
-#define _PDCLIB_INT_LEAST32_PREFIX ll
+#if _OOCLIB_INT_LEAST32_MAX == _OOCLIB_SCHAR_MAX
+#define _OOCLIB_INT_LEAST32_PREFIX hh
+#elif _OOCLIB_INT_LEAST32_MAX == _OOCLIB_SHRT_MAX
+#define _OOCLIB_INT_LEAST32_PREFIX h
+#elif _OOCLIB_INT_LEAST32_MAX == _OOCLIB_INT_MAX
+#define _OOCLIB_INT_LEAST32_PREFIX
+#elif _OOCLIB_INT_LEAST32_MAX == _OOCLIB_LONG_MAX
+#define _OOCLIB_INT_LEAST32_PREFIX l
+#elif _OOCLIB_INT_LEAST32_MAX == _OOCLIB_LLONG_MAX
+#define _OOCLIB_INT_LEAST32_PREFIX ll
 #else
 #error No matching native type for int_least32_t. Please check your setup.
 #endif
 
 /* oocc: no long long */
-#ifndef _PDCLIB_NO_LLONG
-#if _PDCLIB_INT_LEAST64_MAX == _PDCLIB_SCHAR_MAX
-#define _PDCLIB_INT_LEAST64_PREFIX hh
-#elif _PDCLIB_INT_LEAST64_MAX == _PDCLIB_SHRT_MAX
-#define _PDCLIB_INT_LEAST64_PREFIX h
-#elif _PDCLIB_INT_LEAST64_MAX == _PDCLIB_INT_MAX
-#define _PDCLIB_INT_LEAST64_PREFIX
-#elif _PDCLIB_INT_LEAST64_MAX == _PDCLIB_LONG_MAX
-#define _PDCLIB_INT_LEAST64_PREFIX l
-#elif _PDCLIB_INT_LEAST64_MAX == _PDCLIB_LLONG_MAX
-#define _PDCLIB_INT_LEAST64_PREFIX ll
+#ifndef _OOCLIB_NO_LLONG
+#if _OOCLIB_INT_LEAST64_MAX == _OOCLIB_SCHAR_MAX
+#define _OOCLIB_INT_LEAST64_PREFIX hh
+#elif _OOCLIB_INT_LEAST64_MAX == _OOCLIB_SHRT_MAX
+#define _OOCLIB_INT_LEAST64_PREFIX h
+#elif _OOCLIB_INT_LEAST64_MAX == _OOCLIB_INT_MAX
+#define _OOCLIB_INT_LEAST64_PREFIX
+#elif _OOCLIB_INT_LEAST64_MAX == _OOCLIB_LONG_MAX
+#define _OOCLIB_INT_LEAST64_PREFIX l
+#elif _OOCLIB_INT_LEAST64_MAX == _OOCLIB_LLONG_MAX
+#define _OOCLIB_INT_LEAST64_PREFIX ll
 #else
 #error No matching native type for int_least64_t. Please check your setup.
 #endif
 #endif
 
-#if _PDCLIB_INTMAX_MAX == _PDCLIB_SCHAR_MAX
-#define _PDCLIB_INTMAX_PREFIX hh
-#elif _PDCLIB_INTMAX_MAX == _PDCLIB_SHRT_MAX
-#define _PDCLIB_INTMAX_PREFIX h
-#elif _PDCLIB_INTMAX_MAX == _PDCLIB_INT_MAX
-#define _PDCLIB_INTMAX_PREFIX
-#elif _PDCLIB_INTMAX_MAX == _PDCLIB_LONG_MAX
-#define _PDCLIB_INTMAX_PREFIX l
-#elif _PDCLIB_INTMAX_MAX == _PDCLIB_LLONG_MAX
-#define _PDCLIB_INTMAX_PREFIX ll
+#if _OOCLIB_INTMAX_MAX == _OOCLIB_SCHAR_MAX
+#define _OOCLIB_INTMAX_PREFIX hh
+#elif _OOCLIB_INTMAX_MAX == _OOCLIB_SHRT_MAX
+#define _OOCLIB_INTMAX_PREFIX h
+#elif _OOCLIB_INTMAX_MAX == _OOCLIB_INT_MAX
+#define _OOCLIB_INTMAX_PREFIX
+#elif _OOCLIB_INTMAX_MAX == _OOCLIB_LONG_MAX
+#define _OOCLIB_INTMAX_PREFIX l
+#elif _OOCLIB_INTMAX_MAX == _OOCLIB_LLONG_MAX
+#define _OOCLIB_INTMAX_PREFIX ll
 #else
 #error No matching native type for intmax_t. Please check your setup.
 #endif
 
-#if _PDCLIB_INTPTR_MAX == _PDCLIB_SCHAR_MAX
-#define _PDCLIB_INTPTR_PREFIX hh
-#elif _PDCLIB_INTPTR_MAX == _PDCLIB_SHRT_MAX
-#define _PDCLIB_INTPTR_PREFIX h
-#elif _PDCLIB_INTPTR_MAX == _PDCLIB_INT_MAX
-#define _PDCLIB_INTPTR_PREFIX
-#elif _PDCLIB_INTPTR_MAX == _PDCLIB_LONG_MAX
-#define _PDCLIB_INTPTR_PREFIX l
-#elif _PDCLIB_INTPTR_MAX == _PDCLIB_LLONG_MAX
-#define _PDCLIB_INTPTR_PREFIX ll
+#if _OOCLIB_INTPTR_MAX == _OOCLIB_SCHAR_MAX
+#define _OOCLIB_INTPTR_PREFIX hh
+#elif _OOCLIB_INTPTR_MAX == _OOCLIB_SHRT_MAX
+#define _OOCLIB_INTPTR_PREFIX h
+#elif _OOCLIB_INTPTR_MAX == _OOCLIB_INT_MAX
+#define _OOCLIB_INTPTR_PREFIX
+#elif _OOCLIB_INTPTR_MAX == _OOCLIB_LONG_MAX
+#define _OOCLIB_INTPTR_PREFIX l
+#elif _OOCLIB_INTPTR_MAX == _OOCLIB_LLONG_MAX
+#define _OOCLIB_INTPTR_PREFIX ll
 #else
 #error No matching native type for intptr_t. Please check your setup.
 #endif
 
 /* We might not have a type definition for sig_atomic_t at this point. The    */
 /* clang compiler does not provide an appropriate predefine for it. So if we  */
-/* do not have _PDCLIB_sig_atomic_t, identify the type trough its MAX value.  */
+/* do not have _OOCLIB_sig_atomic_t, identify the type trough its MAX value.  */
 
-#ifndef _PDCLIB_sig_atomic_t
+#ifndef _OOCLIB_sig_atomic_t
 
-#if _PDCLIB_SIG_ATOMIC_MAX == _PDCLIB_SCHAR_MAX
-#define _PDCLIB_sig_atomic_t char
-#elif _PDCLIB_SIG_ATOMIC_MAX == _PDCLIB_SHRT_MAX
-#define _PDCLIB_sig_atomic_t short
-#elif _PDCLIB_SIG_ATOMIC_MAX == _PDCLIB_INT_MAX
-#define _PDCLIB_sig_atomic_t int
-#elif _PDCLIB_SIG_ATOMIC_MAX == _PDCLIB_LONG_MAX
-#define _PDCLIB_sig_atomic_t long
-#elif _PDCLIB_SIG_ATOMIC_MAX == _PDCLIB_LLONG_MAX && !defined( _PDCLIB_NO_LLONG )
-#define _PDCLIB_sig_atomic_t long long
+#if _OOCLIB_SIG_ATOMIC_MAX == _OOCLIB_SCHAR_MAX
+#define _OOCLIB_sig_atomic_t char
+#elif _OOCLIB_SIG_ATOMIC_MAX == _OOCLIB_SHRT_MAX
+#define _OOCLIB_sig_atomic_t short
+#elif _OOCLIB_SIG_ATOMIC_MAX == _OOCLIB_INT_MAX
+#define _OOCLIB_sig_atomic_t int
+#elif _OOCLIB_SIG_ATOMIC_MAX == _OOCLIB_LONG_MAX
+#define _OOCLIB_sig_atomic_t long
+#elif _OOCLIB_SIG_ATOMIC_MAX == _OOCLIB_LLONG_MAX && !defined( _OOCLIB_NO_LLONG )
+#define _OOCLIB_sig_atomic_t long long
 #else
 #error No matching native type for sig_atomic_t. Please check your setup.
 #endif
@@ -309,55 +309,55 @@ extern "C" {
 /* Flags for representing mode (see fopen()). Note these must fit the same
    status field as the _IO?BF flags in <stdio.h> and the internal flags below.
 */
-#define _PDCLIB_FREAD   (1u<<3)
-#define _PDCLIB_FWRITE  (1u<<4)
-#define _PDCLIB_FAPPEND (1u<<5)
-#define _PDCLIB_FRW     (1u<<6)
-#define _PDCLIB_FBIN    (1u<<7)
+#define _OOCLIB_FREAD   (1u<<3)
+#define _OOCLIB_FWRITE  (1u<<4)
+#define _OOCLIB_FAPPEND (1u<<5)
+#define _OOCLIB_FRW     (1u<<6)
+#define _OOCLIB_FBIN    (1u<<7)
 
 /* Internal flags, made to fit the same status field as the flags above. */
 /* -------------------------------------------------------------------------- */
 /* free() the buffer memory on closing (setvbuf()) */
-#define _PDCLIB_FREEBUFFER  (1u<<8)
+#define _OOCLIB_FREEBUFFER  (1u<<8)
 /* stream has encountered error / EOF */
-#define _PDCLIB_ERRORFLAG   (1u<<9)
-#define _PDCLIB_EOFFLAG     (1u<<10)
+#define _OOCLIB_ERRORFLAG   (1u<<9)
+#define _OOCLIB_EOFFLAG     (1u<<10)
 /* stream is wide-oriented */
-#define _PDCLIB_WIDESTREAM  (1u<<11)
+#define _OOCLIB_WIDESTREAM  (1u<<11)
 /* stream is byte-oriented */
-#define _PDCLIB_BYTESTREAM  (1u<<12)
+#define _OOCLIB_BYTESTREAM  (1u<<12)
 /* file associated with stream should be remove()d on closing (tmpfile()) */
-#define _PDCLIB_DELONCLOSE  (1u<<13)
+#define _OOCLIB_DELONCLOSE  (1u<<13)
 
 /* Position / status structure for getpos() / fsetpos(). */
-struct _PDCLIB_fpos_t
+struct _OOCLIB_fpos_t
 {
-#ifndef _PDCLIB_NO_LLONG
-    _PDCLIB_uint_least64_t offset; /* File position offset */
+#ifndef _OOCLIB_NO_LLONG
+    _OOCLIB_uint_least64_t offset; /* File position offset */
 #else
-    _PDCLIB_uint_least32_t offset; /* oocc: no 64-bit integers */
+    _OOCLIB_uint_least32_t offset; /* oocc: no 64-bit integers */
 #endif
     int                    status; /* Multibyte parsing state (unused, reserved) */
 };
 
 /* FILE structure */
-struct _PDCLIB_file_t
+struct _OOCLIB_file_t
 {
-    _PDCLIB_fd_t            handle;   /* OS file handle */
+    _OOCLIB_fd_t            handle;   /* OS file handle */
     char *                  buffer;   /* Pointer to buffer memory */
-    _PDCLIB_size_t          bufsize;  /* Size of buffer */
-    _PDCLIB_size_t          bufidx;   /* Index of current position in buffer */
-    _PDCLIB_size_t          bufend;   /* Index of last pre-read character in buffer */
-    struct _PDCLIB_fpos_t   pos;      /* Offset and multibyte parsing state */
-    _PDCLIB_size_t          ungetidx; /* Number of ungetc()'ed characters */
-    unsigned char           ungetbuf[_PDCLIB_UNGETCBUFSIZE]; /* ungetc() buffer */
+    _OOCLIB_size_t          bufsize;  /* Size of buffer */
+    _OOCLIB_size_t          bufidx;   /* Index of current position in buffer */
+    _OOCLIB_size_t          bufend;   /* Index of last pre-read character in buffer */
+    struct _OOCLIB_fpos_t   pos;      /* Offset and multibyte parsing state */
+    _OOCLIB_size_t          ungetidx; /* Number of ungetc()'ed characters */
+    unsigned char           ungetbuf[_OOCLIB_UNGETCBUFSIZE]; /* ungetc() buffer */
     unsigned int            status;   /* Status flags; see above */
     /* multibyte parsing status to be added later */
 #ifndef __STDC_NO_THREADS__
-    _PDCLIB_mtx_t           mtx;      /* Multithreading safety */
+    _OOCLIB_mtx_t           mtx;      /* Multithreading safety */
 #endif
     char *                  filename; /* Name the current stream has been opened with */
-    struct _PDCLIB_file_t * next;     /* Pointer to next struct (internal) */
+    struct _OOCLIB_file_t * next;     /* Pointer to next struct (internal) */
 };
 
 /* -------------------------------------------------------------------------- */
@@ -365,46 +365,46 @@ struct _PDCLIB_file_t
 /* -------------------------------------------------------------------------- */
 
 /* Structure required by both atexit() and exit() for handling atexit functions */
-struct _PDCLIB_exitfunc_t
+struct _OOCLIB_exitfunc_t
 {
-    struct _PDCLIB_exitfunc_t * next;
+    struct _OOCLIB_exitfunc_t * next;
     void ( *func )( void );
 };
 
-/* Status structure required by _PDCLIB_print(). */
-struct _PDCLIB_status_t
+/* Status structure required by _OOCLIB_print(). */
+struct _OOCLIB_status_t
 {
     int              base;   /* base to which the value shall be converted   */
-    _PDCLIB_int_fast32_t flags; /* flags and length modifiers                */
-    _PDCLIB_size_t   n;      /* print: maximum characters to be written      */
+    _OOCLIB_int_fast32_t flags; /* flags and length modifiers                */
+    _OOCLIB_size_t   n;      /* print: maximum characters to be written      */
                              /* scan:  number matched conversion specifiers  */
-    _PDCLIB_size_t   i;      /* number of characters read/written            */
-    _PDCLIB_size_t   current;/* chars read/written in the CURRENT conversion */
+    _OOCLIB_size_t   i;      /* number of characters read/written            */
+    _OOCLIB_size_t   current;/* chars read/written in the CURRENT conversion */
     char *           s;      /* *sprintf(): target buffer                    */
                              /* *sscanf():  source string                    */
-    _PDCLIB_size_t   width;  /* specified field width                        */
+    _OOCLIB_size_t   width;  /* specified field width                        */
     int              prec;   /* specified field precision                    */
-    struct _PDCLIB_file_t * stream; /* *fprintf() / *fscanf() stream         */
-    _PDCLIB_va_list  arg;    /* argument stack                               */
+    struct _OOCLIB_file_t * stream; /* *fprintf() / *fscanf() stream         */
+    _OOCLIB_va_list  arg;    /* argument stack                               */
 };
 
 /* -------------------------------------------------------------------------- */
-/* Declaration of helper functions (implemented in functions/_PDCLIB).        */
+/* Declaration of helper functions (implemented in functions/_OOCLIB).        */
 /* -------------------------------------------------------------------------- */
 
 /* This is the main function called by atoi(), atol() and atoll().            */
-_PDCLIB_LOCAL _PDCLIB_intmax_t _PDCLIB_atomax( const char * s );
+_OOCLIB_LOCAL _OOCLIB_intmax_t _OOCLIB_atomax( const char * s );
 
 /* Two helper functions used by strtol(), strtoul() and long long variants.   */
-_PDCLIB_LOCAL const char * _PDCLIB_strtox_prelim( const char * p, char * sign, int * base );
-_PDCLIB_LOCAL _PDCLIB_uintmax_t _PDCLIB_strtox_main( const char ** p, unsigned int base, _PDCLIB_uintmax_t error, _PDCLIB_uintmax_t limit, char * sign );
+_OOCLIB_LOCAL const char * _OOCLIB_strtox_prelim( const char * p, char * sign, int * base );
+_OOCLIB_LOCAL _OOCLIB_uintmax_t _OOCLIB_strtox_main( const char ** p, unsigned int base, _OOCLIB_uintmax_t error, _OOCLIB_uintmax_t limit, char * sign );
 
 /* Helper function used by strtof(), strtod(), and strtold().                 */
-_PDCLIB_LOCAL int _PDCLIB_strtod_prelim( const char * p, char * sign, char ** endptr );
+_OOCLIB_LOCAL int _OOCLIB_strtod_prelim( const char * p, char * sign, char ** endptr );
 
 /* Digits arrays used by various integer conversion functions */
-extern const char _PDCLIB_digits[];
-extern const char _PDCLIB_Xdigits[];
+extern const char _OOCLIB_digits[];
+extern const char _OOCLIB_Xdigits[];
 
 /* The worker for all printf() type of functions. The pointer spec should point
    to the introducing '%' of a conversion specifier. The status structure is to
@@ -413,7 +413,7 @@ extern const char _PDCLIB_Xdigits[];
    by the function.
    Returns a pointer to the first character not parsed as conversion specifier.
 */
-_PDCLIB_LOCAL const char * _PDCLIB_print( const char * spec, struct _PDCLIB_status_t * status );
+_OOCLIB_LOCAL const char * _OOCLIB_print( const char * spec, struct _OOCLIB_status_t * status );
 
 /* The worker for all scanf() type of functions. The pointer spec should point
    to the introducing '%' of a conversion specifier. The status structure is to
@@ -424,107 +424,107 @@ _PDCLIB_LOCAL const char * _PDCLIB_print( const char * spec, struct _PDCLIB_stat
    or NULL in case of error.
    FIXME: Should distinguish between matching and input error
 */
-_PDCLIB_LOCAL const char * _PDCLIB_scan( const char * spec, struct _PDCLIB_status_t * status );
+_OOCLIB_LOCAL const char * _OOCLIB_scan( const char * spec, struct _OOCLIB_status_t * status );
 
 /* Parsing any fopen() style filemode string into a number of flags. */
-_PDCLIB_LOCAL unsigned int _PDCLIB_filemode( const char * mode );
+_OOCLIB_LOCAL unsigned int _OOCLIB_filemode( const char * mode );
 
 /* Initialize a FILE structure. If the parameter is NULL, a new FILE structure
    is malloc'ed. Returns a pointer to the stream if successful, NULL otherwise.
 */
-_PDCLIB_LOCAL struct _PDCLIB_file_t * _PDCLIB_init_file_t( struct _PDCLIB_file_t * stream );
+_OOCLIB_LOCAL struct _OOCLIB_file_t * _OOCLIB_init_file_t( struct _OOCLIB_file_t * stream );
 
 /* Sanity checking and preparing of read buffer, should be called first thing
    by any stdio read-data function.
    Returns 0 on success, EOF on error.
    On error, EOF / error flags and errno are set appropriately.
 */
-_PDCLIB_LOCAL int _PDCLIB_prepread( struct _PDCLIB_file_t * stream );
+_OOCLIB_LOCAL int _OOCLIB_prepread( struct _OOCLIB_file_t * stream );
 
 /* Sanity checking, should be called first thing by any stdio write-data
    function.
    Returns 0 on success, EOF on error.
    On error, error flags and errno are set appropriately.
 */
-_PDCLIB_LOCAL int _PDCLIB_prepwrite( struct _PDCLIB_file_t * stream );
+_OOCLIB_LOCAL int _OOCLIB_prepwrite( struct _OOCLIB_file_t * stream );
 
 /* Closing all streams on program exit */
-_PDCLIB_LOCAL void _PDCLIB_closeall( void );
+_OOCLIB_LOCAL void _OOCLIB_closeall( void );
 
 /* oocc: what _Exit() calls to flush and close the streams, null until a
    stream is opened (fopen(), freopen(), and so tmpfile()) or written
-   (_PDCLIB_prepwrite()), when it becomes _PDCLIB_closeall. A program that
+   (_OOCLIB_prepwrite()), when it becomes _OOCLIB_closeall. A program that
    never does links no stdio (plans/lean-start.md).
 */
-_PDCLIB_LOCAL extern void ( * _PDCLIB_closeall_hook )( void );
+_OOCLIB_LOCAL extern void ( * _OOCLIB_closeall_hook )( void );
 
 /* Check if a given year is a leap year. Parameter is offset to 1900. */
-_PDCLIB_LOCAL int _PDCLIB_is_leap( int year_offset );
+_OOCLIB_LOCAL int _OOCLIB_is_leap( int year_offset );
 
 /* Read a specified number of lines from a file stream; return a pointer to
    allocated memory holding the lines (newlines replaced with zero terminators)
    or NULL in case of error.
 */
-_PDCLIB_LOCAL char * _PDCLIB_load_lines( struct _PDCLIB_file_t * stream, _PDCLIB_size_t lines );
+_OOCLIB_LOCAL char * _OOCLIB_load_lines( struct _OOCLIB_file_t * stream, _OOCLIB_size_t lines );
 
 /* Returns the (locale dependent) error message associated with the argument
    errno value.
 */
-_PDCLIB_LOCAL char * _PDCLIB_geterrtext( int errnum );
+_OOCLIB_LOCAL char * _OOCLIB_geterrtext( int errnum );
 
 /* Returns non-zero if the given stream is on the internal list of open files,
    zero otherwise. Sets the second paramenter (if not NULL) to the previous
    stream on the list (or NULL if the given stream is the first on the list).
-   This function does not lock _PDCLIB_filelist_mtx, this needs to be done by
-   the calling function (_PDCLIB_getstream() or freopen()).
+   This function does not lock _OOCLIB_filelist_mtx, this needs to be done by
+   the calling function (_OOCLIB_getstream() or freopen()).
 */
-_PDCLIB_LOCAL int _PDCLIB_isstream( struct _PDCLIB_file_t * stream, struct _PDCLIB_file_t ** previous );
+_OOCLIB_LOCAL int _OOCLIB_isstream( struct _OOCLIB_file_t * stream, struct _OOCLIB_file_t ** previous );
 
 /* Removes the given stream from the internal list of open files. Returns zero
    if successful, non-zero otherwise. In case of error, sets errno to EBADF.
-   This function does not lock _PDCLIB_filelist_mtx, this needs to be done by
+   This function does not lock _OOCLIB_filelist_mtx, this needs to be done by
    the calling function (fclose()).
 */
-_PDCLIB_LOCAL int _PDCLIB_getstream( struct _PDCLIB_file_t * stream );
+_OOCLIB_LOCAL int _OOCLIB_getstream( struct _OOCLIB_file_t * stream );
 
 /* Backend for strtok and strtok_s (plus potential extensions like strtok_r). */
-_PDCLIB_LOCAL char * _PDCLIB_strtok( char * _PDCLIB_restrict s1, _PDCLIB_size_t * _PDCLIB_restrict s1max, const char * _PDCLIB_restrict s2, char ** _PDCLIB_restrict ptr );
+_OOCLIB_LOCAL char * _OOCLIB_strtok( char * _OOCLIB_restrict s1, _OOCLIB_size_t * _OOCLIB_restrict s1max, const char * _OOCLIB_restrict s2, char ** _OOCLIB_restrict ptr );
 
 /* oocc: no floating point yet (stage CF) */
-#ifndef _PDCLIB_NO_FLOAT
+#ifndef _OOCLIB_NO_FLOAT
 /* Conversion of exponent notation to floating point */
-_PDCLIB_LOCAL long double _PDCLIB_naive_etod( const char * s, char ** endptr );
+_OOCLIB_LOCAL long double _OOCLIB_naive_etod( const char * s, char ** endptr );
 
 /* Conversion of hexadecimal notation to floating point */
-_PDCLIB_LOCAL long double _PDCLIB_naive_ptod( const char * s, char ** endptr );
+_OOCLIB_LOCAL long double _OOCLIB_naive_ptod( const char * s, char ** endptr );
 
 /* -------------------------------------------------------------------------- */
 /* Declaration of math helper functions (implemented in functions/math).      */
 /* -------------------------------------------------------------------------- */
 
-int _PDCLIB_isnand( double x );
-int _PDCLIB_isnanf( float x );
-int _PDCLIB_isnanl( long double x );
+int _OOCLIB_isnand( double x );
+int _OOCLIB_isnanf( float x );
+int _OOCLIB_isnanl( long double x );
 
-int _PDCLIB_isinfd( double x );
-int _PDCLIB_isinff( float x );
-int _PDCLIB_isinfl( long double x );
+int _OOCLIB_isinfd( double x );
+int _OOCLIB_isinff( float x );
+int _OOCLIB_isinfl( long double x );
 
-int _PDCLIB_signbitd( double x );
-int _PDCLIB_signbitf( float x );
-int _PDCLIB_signbitl( long double x );
+int _OOCLIB_signbitd( double x );
+int _OOCLIB_signbitf( float x );
+int _OOCLIB_signbitl( long double x );
 
-int _PDCLIB_isfinited( double x );
-int _PDCLIB_isfinitef( float x );
-int _PDCLIB_isfinitel( long double x );
+int _OOCLIB_isfinited( double x );
+int _OOCLIB_isfinitef( float x );
+int _OOCLIB_isfinitel( long double x );
 
-int _PDCLIB_isnormald( double x );
-int _PDCLIB_isnormalf( float x );
-int _PDCLIB_isnormall( long double x );
+int _OOCLIB_isnormald( double x );
+int _OOCLIB_isnormalf( float x );
+int _OOCLIB_isnormall( long double x );
 
-int _PDCLIB_fpclassifyd( double x );
-int _PDCLIB_fpclassifyf( float x );
-int _PDCLIB_fpclassifyl( long double x );
+int _OOCLIB_fpclassifyd( double x );
+int _OOCLIB_fpclassifyf( float x );
+int _OOCLIB_fpclassifyl( long double x );
 #endif
 
 /* -------------------------------------------------------------------------- */
@@ -537,40 +537,40 @@ int _PDCLIB_fpclassifyl( long double x );
    operating systems). That is why we use an internal name, providing a means to
    access it through <errno.h>.
 */
-_PDCLIB_PUBLIC int * _PDCLIB_errno_func( void );
+_OOCLIB_PUBLIC int * _OOCLIB_errno_func( void );
 
 /* -------------------------------------------------------------------------- */
 /* <locale.h> support                                                         */
 /* -------------------------------------------------------------------------- */
 
-#define _PDCLIB_LC_ALL        0
-#define _PDCLIB_LC_COLLATE    1
-#define _PDCLIB_LC_CTYPE      2
-#define _PDCLIB_LC_MONETARY   3
-#define _PDCLIB_LC_NUMERIC    4
-#define _PDCLIB_LC_TIME       5
-#define _PDCLIB_LC_MESSAGES   6
-#define _PDCLIB_LC_COUNT      7
+#define _OOCLIB_LC_ALL        0
+#define _OOCLIB_LC_COLLATE    1
+#define _OOCLIB_LC_CTYPE      2
+#define _OOCLIB_LC_MONETARY   3
+#define _OOCLIB_LC_NUMERIC    4
+#define _OOCLIB_LC_TIME       5
+#define _OOCLIB_LC_MESSAGES   6
+#define _OOCLIB_LC_COUNT      7
 
-#define _PDCLIB_CTYPE_ALPHA   1
-#define _PDCLIB_CTYPE_BLANK   2
-#define _PDCLIB_CTYPE_CNTRL   4
-#define _PDCLIB_CTYPE_GRAPH   8
-#define _PDCLIB_CTYPE_PUNCT  16
-#define _PDCLIB_CTYPE_SPACE  32
-#define _PDCLIB_CTYPE_LOWER  64
-#define _PDCLIB_CTYPE_UPPER 128
+#define _OOCLIB_CTYPE_ALPHA   1
+#define _OOCLIB_CTYPE_BLANK   2
+#define _OOCLIB_CTYPE_CNTRL   4
+#define _OOCLIB_CTYPE_GRAPH   8
+#define _OOCLIB_CTYPE_PUNCT  16
+#define _OOCLIB_CTYPE_SPACE  32
+#define _OOCLIB_CTYPE_LOWER  64
+#define _OOCLIB_CTYPE_UPPER 128
 
-#define _PDCLIB_CHARSET_SIZE ( 1 << _PDCLIB_CHAR_BIT )
+#define _OOCLIB_CHARSET_SIZE ( 1 << _OOCLIB_CHAR_BIT )
 
-struct _PDCLIB_lc_lconv_numeric_t
+struct _OOCLIB_lc_lconv_numeric_t
 {
     char * decimal_point;
     char * thousands_sep;
     char * grouping;
 };
 
-struct _PDCLIB_lc_lconv_monetary_t
+struct _OOCLIB_lc_lconv_monetary_t
 {
     char * mon_decimal_point;
     char * mon_thousands_sep;
@@ -595,34 +595,34 @@ struct _PDCLIB_lc_lconv_monetary_t
     char int_n_sign_posn;
 };
 
-struct _PDCLIB_lc_numeric_monetary_t
+struct _OOCLIB_lc_numeric_monetary_t
 {
     struct lconv * lconv;
     int numeric_alloced;
     int monetary_alloced;
 };
 
-extern struct _PDCLIB_lc_numeric_monetary_t _PDCLIB_lc_numeric_monetary;
+extern struct _OOCLIB_lc_numeric_monetary_t _OOCLIB_lc_numeric_monetary;
 
-struct _PDCLIB_lc_collate_t
+struct _OOCLIB_lc_collate_t
 {
     int alloced;
     /* 1..3 code points */
     /* 1..8, 18 collation elements of 3 16-bit integers */
 };
 
-extern struct _PDCLIB_lc_collate_t _PDCLIB_lc_collate_C;
-extern struct _PDCLIB_lc_collate_t * _PDCLIB_lc_collate;
+extern struct _OOCLIB_lc_collate_t _OOCLIB_lc_collate_C;
+extern struct _OOCLIB_lc_collate_t * _OOCLIB_lc_collate;
 
-/* One entry to the _PDCLIB_lc_ctype_t.entry data table */
-struct _PDCLIB_lc_ctype_entry_t
+/* One entry to the _OOCLIB_lc_ctype_t.entry data table */
+struct _OOCLIB_lc_ctype_entry_t
 {
-    _PDCLIB_uint_least16_t flags;  /* Whether a character is of a given CTYPE */
+    _OOCLIB_uint_least16_t flags;  /* Whether a character is of a given CTYPE */
     unsigned char upper;           /* Result for toupper() */
     unsigned char lower;           /* Result for tolower() */
 };
 
-struct _PDCLIB_lc_ctype_t
+struct _OOCLIB_lc_ctype_t
 {
     int alloced;                             /* .entry dynamically allocated? */
     int digits_low;                          /* Where decimal digits start */
@@ -631,22 +631,22 @@ struct _PDCLIB_lc_ctype_t
     int Xdigits_high;                        /* Where A..F end */
     int xdigits_low;                         /* Where a..f start */
     int xdigits_high;                        /* Where a..f end */
-    struct _PDCLIB_lc_ctype_entry_t * entry; /* The data table */
+    struct _OOCLIB_lc_ctype_entry_t * entry; /* The data table */
 };
 
-extern struct _PDCLIB_lc_ctype_t _PDCLIB_lc_ctype_C;
-extern struct _PDCLIB_lc_ctype_t * _PDCLIB_lc_ctype;
+extern struct _OOCLIB_lc_ctype_t _OOCLIB_lc_ctype_C;
+extern struct _OOCLIB_lc_ctype_t * _OOCLIB_lc_ctype;
 
-struct _PDCLIB_lc_messages_t
+struct _OOCLIB_lc_messages_t
 {
     int alloced;
-    char * errno_texts[_PDCLIB_ERRNO_MAX]; /* strerror() / perror()   */
+    char * errno_texts[_OOCLIB_ERRNO_MAX]; /* strerror() / perror()   */
 };
 
-extern struct _PDCLIB_lc_messages_t _PDCLIB_lc_messages_C;
-extern struct _PDCLIB_lc_messages_t * _PDCLIB_lc_messages;
+extern struct _OOCLIB_lc_messages_t _OOCLIB_lc_messages_C;
+extern struct _OOCLIB_lc_messages_t * _OOCLIB_lc_messages;
 
-struct _PDCLIB_lc_time_t
+struct _OOCLIB_lc_time_t
 {
     int alloced;
     char * month_name_abbr[12]; /* month names, abbreviated                   */
@@ -660,57 +660,57 @@ struct _PDCLIB_lc_time_t
     char * am_pm[2];            /* AM / PM designation                        */
 };
 
-extern struct _PDCLIB_lc_time_t _PDCLIB_lc_time_C;
-extern struct _PDCLIB_lc_time_t * _PDCLIB_lc_time;
+extern struct _OOCLIB_lc_time_t _OOCLIB_lc_time_C;
+extern struct _OOCLIB_lc_time_t * _OOCLIB_lc_time;
 
-_PDCLIB_LOCAL struct _PDCLIB_lc_lconv_numeric_t * _PDCLIB_load_lc_numeric( const char * path, const char * locale );
-_PDCLIB_LOCAL struct _PDCLIB_lc_lconv_monetary_t * _PDCLIB_load_lc_monetary( const char * path, const char * locale );
-_PDCLIB_LOCAL struct _PDCLIB_lc_collate_t * _PDCLIB_load_lc_collate( const char * path, const char * locale );
-_PDCLIB_LOCAL struct _PDCLIB_lc_ctype_t * _PDCLIB_load_lc_ctype( const char * path, const char * locale );
-_PDCLIB_LOCAL struct _PDCLIB_lc_time_t * _PDCLIB_load_lc_time( const char * path, const char * locale );
-_PDCLIB_LOCAL struct _PDCLIB_lc_messages_t * _PDCLIB_load_lc_messages( const char * path, const char * locale );
+_OOCLIB_LOCAL struct _OOCLIB_lc_lconv_numeric_t * _OOCLIB_load_lc_numeric( const char * path, const char * locale );
+_OOCLIB_LOCAL struct _OOCLIB_lc_lconv_monetary_t * _OOCLIB_load_lc_monetary( const char * path, const char * locale );
+_OOCLIB_LOCAL struct _OOCLIB_lc_collate_t * _OOCLIB_load_lc_collate( const char * path, const char * locale );
+_OOCLIB_LOCAL struct _OOCLIB_lc_ctype_t * _OOCLIB_load_lc_ctype( const char * path, const char * locale );
+_OOCLIB_LOCAL struct _OOCLIB_lc_time_t * _OOCLIB_load_lc_time( const char * path, const char * locale );
+_OOCLIB_LOCAL struct _OOCLIB_lc_messages_t * _OOCLIB_load_lc_messages( const char * path, const char * locale );
 
 /* -------------------------------------------------------------------------- */
 /* Sanity checks                                                              */
 /* -------------------------------------------------------------------------- */
 
 /* signed-ness of char */
-_PDCLIB_static_assert( _PDCLIB_CHAR_MIN == ((((char) -1) < 0) ? _PDCLIB_SCHAR_MIN : 0), "Compiler disagrees on signed-ness of 'char'." );
+_OOCLIB_static_assert( _OOCLIB_CHAR_MIN == ((((char) -1) < 0) ? _OOCLIB_SCHAR_MIN : 0), "Compiler disagrees on signed-ness of 'char'." );
 
 /* two's complement */
-#if _PDCLIB_TWOS_COMPLEMENT == 1
-#if _PDCLIB_CHAR_MIN < 0
-_PDCLIB_static_assert( ((char) ~ (char) 0 < 0), "Not two's complement on 'char'." );
+#if _OOCLIB_TWOS_COMPLEMENT == 1
+#if _OOCLIB_CHAR_MIN < 0
+_OOCLIB_static_assert( ((char) ~ (char) 0 < 0), "Not two's complement on 'char'." );
 #endif
-_PDCLIB_static_assert( ((short) ~ (short) 0 < 0), "Not two's complement on 'short'." );
-_PDCLIB_static_assert( ((int) ~ (int) 0 < 0), "Not two's complement on 'int'." );
-_PDCLIB_static_assert( ((long) ~ (long) 0 < 0), "Not two's complement on 'long'." );
+_OOCLIB_static_assert( ((short) ~ (short) 0 < 0), "Not two's complement on 'short'." );
+_OOCLIB_static_assert( ((int) ~ (int) 0 < 0), "Not two's complement on 'int'." );
+_OOCLIB_static_assert( ((long) ~ (long) 0 < 0), "Not two's complement on 'long'." );
 /* oocc: no long long */
-#ifndef _PDCLIB_NO_LLONG
-_PDCLIB_static_assert( ((long long) ~ (long long) 0 < 0), "Not two's complement on 'long long'." );
+#ifndef _OOCLIB_NO_LLONG
+_OOCLIB_static_assert( ((long long) ~ (long long) 0 < 0), "Not two's complement on 'long long'." );
 #endif
 #endif
 
 /* size_t as the result of sizeof */
-_PDCLIB_static_assert( sizeof( sizeof( int ) ) == sizeof( _PDCLIB_size_t ), "Compiler disagrees on size_t." );
+_OOCLIB_static_assert( sizeof( sizeof( int ) ) == sizeof( _OOCLIB_size_t ), "Compiler disagrees on size_t." );
 
 /* wchar_t as the type of wide character literals */
 #ifdef __OOCC__
 /* oocc: cc65 gives L'x' int's type, as it does 'x', but makes L"x" an array of char: wchar_t follows the array */
-_PDCLIB_static_assert( sizeof( _PDCLIB_wchar_t ) == sizeof( L"x"[0] ), "Compiler disagrees on wchar_t." );
+_OOCLIB_static_assert( sizeof( _OOCLIB_wchar_t ) == sizeof( L"x"[0] ), "Compiler disagrees on wchar_t." );
 #else
-_PDCLIB_static_assert( sizeof( _PDCLIB_wchar_t ) == sizeof( L'x' ), "Compiler disagrees on wchar_t." );
+_OOCLIB_static_assert( sizeof( _OOCLIB_wchar_t ) == sizeof( L'x' ), "Compiler disagrees on wchar_t." );
 #endif
 #ifdef __cplusplus
-_PDCLIB_static_assert( sizeof( _PDCLIB_wchar_t ) == sizeof( wchar_t ), "Compiler disagrees on wchar_t (C++)." );
+_OOCLIB_static_assert( sizeof( _OOCLIB_wchar_t ) == sizeof( wchar_t ), "Compiler disagrees on wchar_t (C++)." );
 #endif
 
 /* intptr_t/uintptr_t being wide enough to store the value of a pointer */
-_PDCLIB_static_assert( sizeof( void * ) == sizeof( _PDCLIB_intptr_t ), "Compiler disagrees on intptr_t." );
-_PDCLIB_static_assert( sizeof( void * ) == sizeof( _PDCLIB_uintptr_t ), "Compiler disagrees on uintptr_t." );
+_OOCLIB_static_assert( sizeof( void * ) == sizeof( _OOCLIB_intptr_t ), "Compiler disagrees on intptr_t." );
+_OOCLIB_static_assert( sizeof( void * ) == sizeof( _OOCLIB_uintptr_t ), "Compiler disagrees on uintptr_t." );
 
 /* ptrdiff_t as the result of pointer arithmetic */
-_PDCLIB_static_assert( sizeof( &_PDCLIB_digits[1] - &_PDCLIB_digits[0] ) == sizeof( _PDCLIB_ptrdiff_t ), "Compiler disagrees on ptrdiff_t." );
+_OOCLIB_static_assert( sizeof( &_OOCLIB_digits[1] - &_OOCLIB_digits[0] ) == sizeof( _OOCLIB_ptrdiff_t ), "Compiler disagrees on ptrdiff_t." );
 
 #ifdef __cplusplus
 }

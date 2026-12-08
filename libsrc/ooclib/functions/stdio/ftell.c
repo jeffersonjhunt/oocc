@@ -13,7 +13,7 @@
 #include <threads.h>
 #endif
 
-long int ftell( struct _PDCLIB_file_t * stream )
+long int ftell( struct _OOCLIB_file_t * stream )
 {
     /* ftell() must take into account:
        - the actual *physical* offset of the file, i.e. the offset as recognized
@@ -34,20 +34,20 @@ long int ftell( struct _PDCLIB_file_t * stream )
         offset value.
     */
     long int rc;
-    _PDCLIB_LOCK( stream->mtx );
+    _OOCLIB_LOCK( stream->mtx );
 
     if ( ( stream->pos.offset - stream->bufend ) > ( LONG_MAX - ( stream->bufidx - stream->ungetidx ) ) )
     {
         /* integer overflow */
-        _PDCLIB_UNLOCK( stream->mtx );
-        *_PDCLIB_errno_func() = _PDCLIB_ERANGE;
+        _OOCLIB_UNLOCK( stream->mtx );
+        *_OOCLIB_errno_func() = _OOCLIB_ERANGE;
         return -1;
     }
 
     /* oocc: in long: ( int ) -3 plus the unsigned ungetidx is 65533 where size_t is 16 bits, and that wraps
        back only where size_t is as wide as the offset */
     rc = ( long int )stream->pos.offset - ( ( ( long int )stream->bufend - ( long int )stream->bufidx ) + ( long int )stream->ungetidx );
-    _PDCLIB_UNLOCK( stream->mtx );
+    _OOCLIB_UNLOCK( stream->mtx );
     return rc;
 }
 
@@ -55,7 +55,7 @@ long int ftell( struct _PDCLIB_file_t * stream )
 
 #ifdef TEST
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 #include <stdlib.h>
 

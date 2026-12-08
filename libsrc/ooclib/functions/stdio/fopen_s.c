@@ -10,7 +10,7 @@
 
 #ifndef REGTEST
 
-errno_t fopen_s( FILE * _PDCLIB_restrict * _PDCLIB_restrict streamptr, const char * _PDCLIB_restrict filename, const char * _PDCLIB_restrict mode )
+errno_t fopen_s( FILE * _OOCLIB_restrict * _OOCLIB_restrict streamptr, const char * _OOCLIB_restrict filename, const char * _OOCLIB_restrict mode )
 {
     if ( streamptr == NULL || filename == NULL || mode == NULL )
     {
@@ -19,13 +19,13 @@ errno_t fopen_s( FILE * _PDCLIB_restrict * _PDCLIB_restrict streamptr, const cha
             *streamptr = NULL;
         }
 
-        _PDCLIB_constraint_handler( _PDCLIB_CONSTRAINT_VIOLATION( _PDCLIB_EINVAL ) );
-        return _PDCLIB_EINVAL;
+        _OOCLIB_constraint_handler( _OOCLIB_CONSTRAINT_VIOLATION( _OOCLIB_EINVAL ) );
+        return _OOCLIB_EINVAL;
     }
 
     if ( ( *streamptr = fopen( filename, mode ) ) == NULL )
     {
-        return *_PDCLIB_errno_func();
+        return *_OOCLIB_errno_func();
     }
 
     return 0;
@@ -35,7 +35,7 @@ errno_t fopen_s( FILE * _PDCLIB_restrict * _PDCLIB_restrict streamptr, const cha
 
 #ifdef TEST
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 #include <errno.h>
 
@@ -43,7 +43,7 @@ errno_t fopen_s( FILE * _PDCLIB_restrict * _PDCLIB_restrict streamptr, const cha
 
 static int HANDLER_CALLS = 0;
 
-static void test_handler( const char * _PDCLIB_restrict msg, void * _PDCLIB_restrict ptr, errno_t error )
+static void test_handler( const char * _OOCLIB_restrict msg, void * _OOCLIB_restrict ptr, errno_t error )
 {
     ++HANDLER_CALLS;
 }

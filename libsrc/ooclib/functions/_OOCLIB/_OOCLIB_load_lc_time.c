@@ -1,4 +1,4 @@
-/* _PDCLIB_load_lc_time( const char *, const char * )
+/* _OOCLIB_load_lc_time( const char *, const char * )
 
    This file is part of the Public Domain C Library (PDCLib).
    Permission is granted to use, modify, and / or redistribute at will.
@@ -12,11 +12,11 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "pdclib/_PDCLIB_internal.h"
+#include "ooclib/_OOCLIB_internal.h"
 
-struct _PDCLIB_lc_time_t * _PDCLIB_load_lc_time( const char * path, const char * locale )
+struct _OOCLIB_lc_time_t * _OOCLIB_load_lc_time( const char * path, const char * locale )
 {
-    struct _PDCLIB_lc_time_t * rc = NULL;
+    struct _OOCLIB_lc_time_t * rc = NULL;
     const char * extension = "_time.dat";
     char * file = (char *)malloc( strlen( path ) + strlen( locale ) + strlen( extension ) + 1 );
 
@@ -30,9 +30,9 @@ struct _PDCLIB_lc_time_t * _PDCLIB_load_lc_time( const char * path, const char *
 
         if ( ( fh = fopen( file, "rb" ) ) != NULL )
         {
-            if ( ( rc = (struct _PDCLIB_lc_time_t *)malloc( sizeof( struct _PDCLIB_lc_time_t ) ) ) != NULL )
+            if ( ( rc = (struct _OOCLIB_lc_time_t *)malloc( sizeof( struct _OOCLIB_lc_time_t ) ) ) != NULL )
             {
-                char * data = _PDCLIB_load_lines( fh, 44 );
+                char * data = _OOCLIB_load_lines( fh, 44 );
 
                 if ( data != NULL )
                 {
@@ -84,13 +84,13 @@ struct _PDCLIB_lc_time_t * _PDCLIB_load_lc_time( const char * path, const char *
 
 #ifdef TEST
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 int main( void )
 {
 #ifndef REGTEST
     FILE * fh = fopen( "test_time.dat", "wb" );
-    struct _PDCLIB_lc_time_t * lc;
+    struct _OOCLIB_lc_time_t * lc;
 
     TESTCASE( fh != NULL );
 
@@ -145,7 +145,7 @@ int main( void )
     TESTCASE( fprintf( fh, "%s\n", "" ) == 1 ); /* AM */
     TESTCASE( fprintf( fh, "%s\n", "" ) == 1 ); /* PM */
     fclose( fh );
-    TESTCASE( ( lc = _PDCLIB_load_lc_time( "./", "test" ) ) );
+    TESTCASE( ( lc = _OOCLIB_load_lc_time( "./", "test" ) ) );
     remove( "test_time.dat" );
 
     TESTCASE( strcmp( lc->month_name_abbr[ 0 ], "Jan" ) == 0 );

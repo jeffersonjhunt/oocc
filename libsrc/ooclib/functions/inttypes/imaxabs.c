@@ -17,7 +17,7 @@ intmax_t imaxabs( intmax_t j )
 
 #ifdef TEST
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 #include <limits.h>
 

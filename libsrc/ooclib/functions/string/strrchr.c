@@ -32,7 +32,7 @@ char * strrchr( const char * s, int c )
 
 #ifdef TEST
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 int main( void )
 {

@@ -7,7 +7,7 @@
    PDCLib's example platform; it calls oocc's system layer (libsrc/sys).
    A temporary file is a host file through run816 (plans/c1e2-hostio.md), named
    "tmpNNNNN.ooc" in run816's working directory: the first such name not taken,
-   opened "wb+" and removed when it is closed (fclose()'s _PDCLIB_DELONCLOSE).
+   opened "wb+" and removed when it is closed (fclose()'s _OOCLIB_DELONCLOSE).
 */
 
 #include <errno.h>
@@ -15,7 +15,7 @@
 
 #ifndef REGTEST
 
-#include "pdclib/_PDCLIB_glue.h"
+#include "ooclib/_OOCLIB_glue.h"
 
 FILE * tmpfile( void )
 {
@@ -49,7 +49,7 @@ FILE * tmpfile( void )
 
         /* removed when closed: at exit too, as fopen() has set the exit
            hook that closes the streams (_Exit.c; plans/lean-start.md) */
-        rc->status |= _PDCLIB_DELONCLOSE;
+        rc->status |= _OOCLIB_DELONCLOSE;
         return rc;
     }
 
@@ -61,7 +61,7 @@ FILE * tmpfile( void )
 
 #ifdef TEST
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 int main( void )
 {

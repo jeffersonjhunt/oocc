@@ -9,51 +9,51 @@
 
 #ifndef REGTEST
 
-#include "pdclib/_PDCLIB_glue.h"
+#include "ooclib/_OOCLIB_glue.h"
 
 #ifndef __STDC_NO_THREADS__
 #include <threads.h>
-extern mtx_t _PDCLIB_filelist_mtx;
+extern mtx_t _OOCLIB_filelist_mtx;
 #endif
 
-extern struct _PDCLIB_file_t * _PDCLIB_filelist;
+extern struct _OOCLIB_file_t * _OOCLIB_filelist;
 
-int fclose( struct _PDCLIB_file_t * stream )
+int fclose( struct _OOCLIB_file_t * stream )
 {
-    _PDCLIB_LOCK( _PDCLIB_filelist_mtx );
-    _PDCLIB_LOCK( stream->mtx );
+    _OOCLIB_LOCK( _OOCLIB_filelist_mtx );
+    _OOCLIB_LOCK( stream->mtx );
 
     /* Flush buffer */
-    if ( stream->status & _PDCLIB_FWRITE )
+    if ( stream->status & _OOCLIB_FWRITE )
     {
-        if ( _PDCLIB_flushbuffer( stream ) == EOF )
+        if ( _OOCLIB_flushbuffer( stream ) == EOF )
         {
             /* Flush failed, errno already set */
-            _PDCLIB_UNLOCK( stream->mtx );
-            _PDCLIB_UNLOCK( _PDCLIB_filelist_mtx );
+            _OOCLIB_UNLOCK( stream->mtx );
+            _OOCLIB_UNLOCK( _OOCLIB_filelist_mtx );
             return EOF;
         }
     }
 
     /* Close handle */
-    _PDCLIB_close( stream->handle );
+    _OOCLIB_close( stream->handle );
 
     /* Remove stream from list */
-    if ( _PDCLIB_getstream( stream ) )
+    if ( _OOCLIB_getstream( stream ) )
     {
-        _PDCLIB_UNLOCK( stream->mtx );
-        _PDCLIB_UNLOCK( _PDCLIB_filelist_mtx );
+        _OOCLIB_UNLOCK( stream->mtx );
+        _OOCLIB_UNLOCK( _OOCLIB_filelist_mtx );
         return EOF;
     }
 
     /* Delete tmpfile() */
-    if ( stream->status & _PDCLIB_DELONCLOSE )
+    if ( stream->status & _OOCLIB_DELONCLOSE )
     {
-        _PDCLIB_remove( stream->filename );
+        _OOCLIB_remove( stream->filename );
     }
 
     /* Free buffer */
-    if ( stream->status & _PDCLIB_FREEBUFFER )
+    if ( stream->status & _OOCLIB_FREEBUFFER )
     {
         free( stream->buffer );
     }
@@ -63,7 +63,7 @@ int fclose( struct _PDCLIB_file_t * stream )
     */
     free( stream->filename );
 
-    _PDCLIB_UNLOCK( stream->mtx );
+    _OOCLIB_UNLOCK( stream->mtx );
 
 #ifndef __STDC_NO_THREADS__
     mtx_destroy( &stream->mtx );
@@ -75,7 +75,7 @@ int fclose( struct _PDCLIB_file_t * stream )
         free( stream );
     }
 
-    _PDCLIB_UNLOCK( _PDCLIB_filelist_mtx );
+    _OOCLIB_UNLOCK( _OOCLIB_filelist_mtx );
 
     return 0;
 }
@@ -84,28 +84,28 @@ int fclose( struct _PDCLIB_file_t * stream )
 
 #ifdef TEST
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 int main( void )
 {
 #ifndef REGTEST
-    struct _PDCLIB_file_t * file1;
-    struct _PDCLIB_file_t * file2;
+    struct _OOCLIB_file_t * file1;
+    struct _OOCLIB_file_t * file2;
     remove( testfile1 );
     remove( testfile2 );
-    TESTCASE( _PDCLIB_filelist == stdin );
+    TESTCASE( _OOCLIB_filelist == stdin );
     TESTCASE( ( file1 = fopen( testfile1, "w" ) ) != NULL );
-    TESTCASE( _PDCLIB_filelist == file1 );
+    TESTCASE( _OOCLIB_filelist == file1 );
     TESTCASE( ( file2 = fopen( testfile2, "w" ) ) != NULL );
-    TESTCASE( _PDCLIB_filelist == file2 );
+    TESTCASE( _OOCLIB_filelist == file2 );
     TESTCASE( fclose( file2 ) == 0 );
-    TESTCASE( _PDCLIB_filelist == file1 );
+    TESTCASE( _OOCLIB_filelist == file1 );
     TESTCASE( ( file2 = fopen( testfile2, "w" ) ) != NULL );
-    TESTCASE( _PDCLIB_filelist == file2 );
+    TESTCASE( _OOCLIB_filelist == file2 );
     TESTCASE( fclose( file1 ) == 0 );
-    TESTCASE( _PDCLIB_filelist == file2 );
+    TESTCASE( _OOCLIB_filelist == file2 );
     TESTCASE( fclose( file2 ) == 0 );
-    TESTCASE( _PDCLIB_filelist == stdin );
+    TESTCASE( _OOCLIB_filelist == stdin );
     TESTCASE( remove( testfile1 ) == 0 );
     TESTCASE( remove( testfile2 ) == 0 );
 #else

@@ -1,4 +1,4 @@
-/* _PDCLIB_open
+/* _OOCLIB_open
 
    This file is part of the Public Domain C Library (PDCLib).
    Permission is granted to use, modify, and / or redistribute at will.
@@ -11,10 +11,10 @@
 
 #ifndef REGTEST
 
-#include "pdclib/_PDCLIB_glue.h"
+#include "ooclib/_OOCLIB_glue.h"
 #include "oocc_sys.h"
 
-_PDCLIB_fd_t _PDCLIB_open( const char * const filename, unsigned int mode )
+_OOCLIB_fd_t _OOCLIB_open( const char * const filename, unsigned int mode )
 {
     return _oocc_open( filename, mode );
 }
@@ -23,7 +23,7 @@ _PDCLIB_fd_t _PDCLIB_open( const char * const filename, unsigned int mode )
 
 #ifdef TEST
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 int main( void )
 {

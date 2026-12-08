@@ -15,14 +15,14 @@ unsigned long int strtoul( const char * s, char ** endptr, int base )
 {
     unsigned long int rc;
     char sign = '+';
-    const char * p = _PDCLIB_strtox_prelim( s, &sign, &base );
+    const char * p = _OOCLIB_strtox_prelim( s, &sign, &base );
 
     if ( base < 2 || base > 36 )
     {
         return 0;
     }
 
-    rc = ( unsigned long int )_PDCLIB_strtox_main( &p, ( unsigned )base, ( uintmax_t )ULONG_MAX, ( uintmax_t )ULONG_MAX, &sign );
+    rc = ( unsigned long int )_OOCLIB_strtox_main( &p, ( unsigned )base, ( uintmax_t )ULONG_MAX, ( uintmax_t )ULONG_MAX, &sign );
 
     if ( endptr != NULL )
     {
@@ -36,7 +36,7 @@ unsigned long int strtoul( const char * s, char ** endptr, int base )
 
 #ifdef TEST
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 #include <errno.h>
 

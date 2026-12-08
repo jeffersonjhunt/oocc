@@ -10,14 +10,14 @@
 
 int atoi( const char * s )
 {
-    return ( int ) _PDCLIB_atomax( s );
+    return ( int ) _OOCLIB_atomax( s );
 }
 
 #endif
 
 #ifdef TEST
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 int main( void )
 {

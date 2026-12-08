@@ -1,4 +1,4 @@
-/* _PDCLIB_load_lines( FILE *, size_t )
+/* _OOCLIB_load_lines( FILE *, size_t )
 
    This file is part of the Public Domain C Library (PDCLib).
    Permission is granted to use, modify, and / or redistribute at will.
@@ -9,7 +9,7 @@
 
 #ifndef REGTEST
 
-char * _PDCLIB_load_lines( FILE * fh, size_t lines )
+char * _OOCLIB_load_lines( FILE * fh, size_t lines )
 {
     size_t required = 0;
     long pos = ftell( fh );
@@ -53,7 +53,7 @@ char * _PDCLIB_load_lines( FILE * fh, size_t lines )
 
 #ifdef TEST
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 int main( void )
 {
@@ -65,7 +65,7 @@ int main( void )
     TESTCASE( fputs( "Foo\n\nBar\n", fh ) != EOF );
 
     rewind( fh );
-    rc = _PDCLIB_load_lines( fh, 3 );
+    rc = _OOCLIB_load_lines( fh, 3 );
     fclose( fh );
     remove( "test_lines.txt" );
 

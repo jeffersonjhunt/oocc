@@ -1,4 +1,4 @@
-/* _PDCLIB_rename
+/* _OOCLIB_rename
 
    This file is part of the Public Domain C Library (PDCLib).
    Permission is granted to use, modify, and / or redistribute at will.
@@ -11,10 +11,10 @@
 
 #ifndef REGTEST
 
-#include "pdclib/_PDCLIB_glue.h"
+#include "ooclib/_OOCLIB_glue.h"
 #include "oocc_sys.h"
 
-int _PDCLIB_rename( const char * oldpath, const char * newpath )
+int _OOCLIB_rename( const char * oldpath, const char * newpath )
 {
     return _oocc_rename( oldpath, newpath );
 }
@@ -23,7 +23,7 @@ int _PDCLIB_rename( const char * oldpath, const char * newpath )
 
 #ifdef TEST
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 int main( void )
 {

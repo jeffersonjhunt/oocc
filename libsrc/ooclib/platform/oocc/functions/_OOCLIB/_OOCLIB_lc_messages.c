@@ -1,11 +1,11 @@
-/* _PDCLIB_lc_messages
+/* _OOCLIB_lc_messages
 
    This file is part of the Public Domain C Library (PDCLib).
    Permission is granted to use, modify, and / or redistribute at will.
 */
 
 /* oocc: the "C" locale's strerror() and perror() messages.
-   It was part of _PDCLIB_stdinit.c, which held all of the C locale's data
+   It was part of _OOCLIB_stdinit.c, which held all of the C locale's data
    with the standard streams; split out so that a program pays only for what
    it uses (plans/lean-start.md, the owner's answer 4): a program that calls
    isdigit() doesn't get the stream buffers, and one that writes a stream
@@ -16,10 +16,10 @@
 
 #ifndef REGTEST
 
-struct _PDCLIB_lc_messages_t _PDCLIB_lc_messages_C =
+struct _OOCLIB_lc_messages_t _OOCLIB_lc_messages_C =
 {
     0,
-    /* _PDCLIB_errno_texts */
+    /* _OOCLIB_errno_texts */
     {
         /* unknown error   */ ( char * )"unknown error",
         /* EPERM           */ ( char * )"EPERM (Operation not permitted)",
@@ -156,13 +156,13 @@ struct _PDCLIB_lc_messages_t _PDCLIB_lc_messages_C =
     }
 };
 
-struct _PDCLIB_lc_messages_t * _PDCLIB_lc_messages = &_PDCLIB_lc_messages_C;
+struct _OOCLIB_lc_messages_t * _OOCLIB_lc_messages = &_OOCLIB_lc_messages_C;
 
 #endif
 
 #ifdef TEST
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 int main( void )
 {

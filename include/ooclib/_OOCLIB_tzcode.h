@@ -1,17 +1,17 @@
-/* TZ Code declarations and definitions <_PDCLIB_tzcode.h>
+/* TZ Code declarations and definitions <_OOCLIB_tzcode.h>
 
    This file is part of the Public Domain C Library (PDCLib).
    Permission is granted to use, modify, and / or redistribute at will.
 */
 
-#ifndef _PDCLIB_TZCODE_H
-#define _PDCLIB_TZCODE_H _PDCLIB_TZCODE_H
+#ifndef _OOCLIB_TZCODE_H
+#define _OOCLIB_TZCODE_H _OOCLIB_TZCODE_H
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-#include <pdclib/_PDCLIB_config.h>
+#include <ooclib/_OOCLIB_config.h>
 
 #include <stdbool.h>
 #include <stdint.h>
@@ -47,7 +47,7 @@ extern "C" {
 #define EPOCH_YEAR 1970
 #define EPOCH_WDAY TM_THURSDAY
 
-extern struct tm _PDCLIB_tm;
+extern struct tm _OOCLIB_tm;
 extern int lcl_is_set;
 
 static const char gmt[] = "GMT";
@@ -130,21 +130,21 @@ struct state
     int            defaulttype;
 };
 
-extern struct state _PDCLIB_lclmem;
-extern struct state _PDCLIB_gmtmem;
+extern struct state _OOCLIB_lclmem;
+extern struct state _OOCLIB_gmtmem;
 
-void        _PDCLIB_gmtcheck(void);
-struct tm * _PDCLIB_gmtsub( struct state const * sp, time_t const * timep, int_fast32_t offset, struct tm * tmp );
-bool        _PDCLIB_increment_overflow( int * ip, int j );
-void        _PDCLIB_init_ttinfo( struct ttinfo * s, int_fast32_t utoff, bool isdst, int desigidx );
-struct tm * _PDCLIB_localsub( struct state const * sp, time_t const * timep, int_fast32_t setname, struct tm * const tmp );
-struct tm * _PDCLIB_localtime_tzset( time_t const * timep, struct tm * tmp, bool setname );
-time_t      _PDCLIB_mktime_tzname( struct state * sp, struct tm * tmp, bool setname );
-struct tm * _PDCLIB_timesub( const time_t * timep, int_fast32_t offset, const struct state * sp, struct tm * tmp );
-int         _PDCLIB_tzload( char const * name, struct state * sp, bool doextend );
-bool        _PDCLIB_tzparse(char const *, struct state *, bool);
-void        _PDCLIB_tzset_unlocked( void );
-void        _PDCLIB_update_tzname_etc( struct state const * sp, struct ttinfo const * ttisp );
+void        _OOCLIB_gmtcheck(void);
+struct tm * _OOCLIB_gmtsub( struct state const * sp, time_t const * timep, int_fast32_t offset, struct tm * tmp );
+bool        _OOCLIB_increment_overflow( int * ip, int j );
+void        _OOCLIB_init_ttinfo( struct ttinfo * s, int_fast32_t utoff, bool isdst, int desigidx );
+struct tm * _OOCLIB_localsub( struct state const * sp, time_t const * timep, int_fast32_t setname, struct tm * const tmp );
+struct tm * _OOCLIB_localtime_tzset( time_t const * timep, struct tm * tmp, bool setname );
+time_t      _OOCLIB_mktime_tzname( struct state * sp, struct tm * tmp, bool setname );
+struct tm * _OOCLIB_timesub( const time_t * timep, int_fast32_t offset, const struct state * sp, struct tm * tmp );
+int         _OOCLIB_tzload( char const * name, struct state * sp, bool doextend );
+bool        _OOCLIB_tzparse(char const *, struct state *, bool);
+void        _OOCLIB_tzset_unlocked( void );
+void        _OOCLIB_update_tzname_etc( struct state const * sp, struct ttinfo const * ttisp );
 
 #ifdef __cplusplus
 }

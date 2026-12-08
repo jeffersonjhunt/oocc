@@ -12,14 +12,14 @@
 
 int iscntrl( int c )
 {
-    return ( _PDCLIB_lc_ctype->entry[c].flags & _PDCLIB_CTYPE_CNTRL );
+    return ( _OOCLIB_lc_ctype->entry[c].flags & _OOCLIB_CTYPE_CNTRL );
 }
 
 #endif
 
 #ifdef TEST
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 int main( void )
 {

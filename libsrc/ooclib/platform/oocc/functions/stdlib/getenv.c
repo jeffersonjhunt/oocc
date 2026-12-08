@@ -22,7 +22,7 @@ char * getenv( const char * name )
 
 #ifdef TEST
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 int main( void )
 {

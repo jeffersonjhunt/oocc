@@ -9,7 +9,7 @@
 
 #ifndef REGTEST
 
-int vprintf( const char * _PDCLIB_restrict format, _PDCLIB_va_list arg )
+int vprintf( const char * _OOCLIB_restrict format, _OOCLIB_va_list arg )
 {
     return vfprintf( stdout, format, arg );
 }
@@ -22,10 +22,10 @@ int vprintf( const char * _PDCLIB_restrict format, _PDCLIB_va_list arg )
 #include <stdint.h>
 #include <float.h>
 
-#define _PDCLIB_FILEID "stdio/vprintf.c"
-#define _PDCLIB_FILEIO
+#define _OOCLIB_FILEID "stdio/vprintf.c"
+#define _OOCLIB_FILEIO
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 static int testprintf( FILE * stream, const char * format, ... )
 {

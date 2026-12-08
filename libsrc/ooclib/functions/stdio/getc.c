@@ -8,7 +8,7 @@
 
 #ifndef REGTEST
 
-int getc( struct _PDCLIB_file_t * stream )
+int getc( struct _OOCLIB_file_t * stream )
 {
     return fgetc( stream );
 }
@@ -17,7 +17,7 @@ int getc( struct _PDCLIB_file_t * stream )
 
 #ifdef TEST
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 int main( void )
 {

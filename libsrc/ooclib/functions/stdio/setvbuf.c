@@ -14,7 +14,7 @@
 #include <threads.h>
 #endif
 
-int setvbuf( struct _PDCLIB_file_t * _PDCLIB_restrict stream, char * _PDCLIB_restrict buf, int mode, size_t size )
+int setvbuf( struct _OOCLIB_file_t * _OOCLIB_restrict stream, char * _OOCLIB_restrict buf, int mode, size_t size )
 {
     switch ( mode )
     {
@@ -23,7 +23,7 @@ int setvbuf( struct _PDCLIB_file_t * _PDCLIB_restrict stream, char * _PDCLIB_res
                we don't want to e.g. flush the stream for every character of a
                stream being printed.
             */
-            _PDCLIB_LOCK( stream->mtx );
+            _OOCLIB_LOCK( stream->mtx );
             break;
 
         case _IOFBF:
@@ -42,12 +42,12 @@ int setvbuf( struct _PDCLIB_file_t * _PDCLIB_restrict stream, char * _PDCLIB_res
                    the stream so that fclose() does not try to deallocate the
                    user's buffer.
                 */
-                if ( stream->status & _PDCLIB_FREEBUFFER )
+                if ( stream->status & _OOCLIB_FREEBUFFER )
                 {
                     free( stream->buffer );
                 }
 
-                stream->status &= ~_PDCLIB_FREEBUFFER;
+                stream->status &= ~_OOCLIB_FREEBUFFER;
             }
             else
             {
@@ -59,7 +59,7 @@ int setvbuf( struct _PDCLIB_file_t * _PDCLIB_restrict stream, char * _PDCLIB_res
                    current buffer (i.e., do nothing), to save the malloc() /
                    free() overhead.
                 */
-                _PDCLIB_LOCK( stream->mtx );
+                _OOCLIB_LOCK( stream->mtx );
 
                 if ( ( stream->bufsize < size ) || ( stream->bufsize > ( size << 1 ) ) )
                 {
@@ -67,17 +67,17 @@ int setvbuf( struct _PDCLIB_file_t * _PDCLIB_restrict stream, char * _PDCLIB_res
                     if ( ( buf = ( char * ) malloc( size ) ) == NULL )
                     {
                         /* Out of memory error. */
-                        _PDCLIB_UNLOCK( stream->mtx );
+                        _OOCLIB_UNLOCK( stream->mtx );
                         return -1;
                     }
 
-                    if ( stream->status & _PDCLIB_FREEBUFFER )
+                    if ( stream->status & _OOCLIB_FREEBUFFER )
                     {
                         free( stream->buffer );
                     }
 
                     /* This buffer must be free()d on fclose() */
-                    stream->status |= _PDCLIB_FREEBUFFER;
+                    stream->status |= _OOCLIB_FREEBUFFER;
                 }
             }
 
@@ -94,7 +94,7 @@ int setvbuf( struct _PDCLIB_file_t * _PDCLIB_restrict stream, char * _PDCLIB_res
     stream->status &= ~( _IOFBF | _IOLBF | _IONBF );
     /* Set user-defined mode */
     stream->status |= mode;
-    _PDCLIB_UNLOCK( stream->mtx );
+    _OOCLIB_UNLOCK( stream->mtx );
     return 0;
 }
 
@@ -102,7 +102,7 @@ int setvbuf( struct _PDCLIB_file_t * _PDCLIB_restrict stream, char * _PDCLIB_res
 
 #ifdef TEST
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 #include <errno.h>
 

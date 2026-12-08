@@ -8,18 +8,18 @@
 
 #ifndef REGTEST
 
-extern void ( *_PDCLIB_quickexitstack[] )( void );
-extern size_t _PDCLIB_quickexitptr;
+extern void ( *_OOCLIB_quickexitstack[] )( void );
+extern size_t _OOCLIB_quickexitptr;
 
 int at_quick_exit( void ( *func )( void ) )
 {
-    if ( _PDCLIB_quickexitptr == _PDCLIB_ATEXIT_SLOTS )
+    if ( _OOCLIB_quickexitptr == _OOCLIB_ATEXIT_SLOTS )
     {
         return -1;
     }
     else
     {
-        _PDCLIB_quickexitstack[ _PDCLIB_quickexitptr++ ] = func;
+        _OOCLIB_quickexitstack[ _OOCLIB_quickexitptr++ ] = func;
         return 0;
     }
 }
@@ -28,7 +28,7 @@ int at_quick_exit( void ( *func )( void ) )
 
 #ifdef TEST
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 #include <assert.h>
 

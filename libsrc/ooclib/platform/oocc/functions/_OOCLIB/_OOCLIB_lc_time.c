@@ -1,11 +1,11 @@
-/* _PDCLIB_lc_time
+/* _OOCLIB_lc_time
 
    This file is part of the Public Domain C Library (PDCLib).
    Permission is granted to use, modify, and / or redistribute at will.
 */
 
 /* oocc: the "C" locale's day and month names and time formats (strftime()).
-   It was part of _PDCLIB_stdinit.c, which held all of the C locale's data
+   It was part of _OOCLIB_stdinit.c, which held all of the C locale's data
    with the standard streams; split out so that a program pays only for what
    it uses (plans/lean-start.md, the owner's answer 4): a program that calls
    isdigit() doesn't get the stream buffers, and one that writes a stream
@@ -16,10 +16,10 @@
 
 #ifndef REGTEST
 
-struct _PDCLIB_lc_time_t _PDCLIB_lc_time_C =
+struct _OOCLIB_lc_time_t _OOCLIB_lc_time_C =
 {
     0,
-    /* _PDCLIB_month_name_abbr */
+    /* _OOCLIB_month_name_abbr */
     {
         ( char * )"Jan",
         ( char * )"Feb",
@@ -34,7 +34,7 @@ struct _PDCLIB_lc_time_t _PDCLIB_lc_time_C =
         ( char * )"Nov",
         ( char * )"Dec"
     },
-    /* _PDCLIB_month_name_full */
+    /* _OOCLIB_month_name_full */
     {
         ( char * )"January",
         ( char * )"February",
@@ -49,7 +49,7 @@ struct _PDCLIB_lc_time_t _PDCLIB_lc_time_C =
         ( char * )"November",
         ( char * )"December"
     },
-    /* _PDCLIB_day_name_abbr */
+    /* _OOCLIB_day_name_abbr */
     {
         ( char * )"Sun",
         ( char * )"Mon",
@@ -59,7 +59,7 @@ struct _PDCLIB_lc_time_t _PDCLIB_lc_time_C =
         ( char * )"Fri",
         ( char * )"Sat"
     },
-    /* _PDCLIB_day_name_full */
+    /* _OOCLIB_day_name_full */
     {
         ( char * )"Sunday",
         ( char * )"Monday",
@@ -80,13 +80,13 @@ struct _PDCLIB_lc_time_t _PDCLIB_lc_time_C =
     }
 };
 
-struct _PDCLIB_lc_time_t * _PDCLIB_lc_time = &_PDCLIB_lc_time_C;
+struct _OOCLIB_lc_time_t * _OOCLIB_lc_time = &_OOCLIB_lc_time_C;
 
 #endif
 
 #ifdef TEST
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 int main( void )
 {

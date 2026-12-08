@@ -1,4 +1,4 @@
-/* _PDCLIB_filemode( const char * )
+/* _OOCLIB_filemode( const char * )
 
    This file is part of the Public Domain C Library (PDCLib).
    Permission is granted to use, modify, and / or redistribute at will.
@@ -12,7 +12,7 @@
    the PDCLib flags FREAD, FWRITE, FAPPEND, FRW (read-write) and FBIN (binary
    mode).
 */
-unsigned int _PDCLIB_filemode( const char * const mode )
+unsigned int _OOCLIB_filemode( const char * const mode )
 {
     unsigned rc = 0;
     size_t i;
@@ -25,15 +25,15 @@ unsigned int _PDCLIB_filemode( const char * const mode )
     switch ( mode[0] )
     {
         case 'r':
-            rc |= _PDCLIB_FREAD;
+            rc |= _OOCLIB_FREAD;
             break;
 
         case 'w':
-            rc |= _PDCLIB_FWRITE;
+            rc |= _OOCLIB_FWRITE;
             break;
 
         case 'a':
-            rc |= _PDCLIB_FAPPEND | _PDCLIB_FWRITE;
+            rc |= _OOCLIB_FAPPEND | _OOCLIB_FWRITE;
             break;
 
         default:
@@ -46,23 +46,23 @@ unsigned int _PDCLIB_filemode( const char * const mode )
         switch ( mode[i] )
         {
             case '+':
-                if ( rc & _PDCLIB_FRW )
+                if ( rc & _OOCLIB_FRW )
                 {
                     /* Duplicates are invalid */
                     return 0;
                 }
 
-                rc |= _PDCLIB_FRW;
+                rc |= _OOCLIB_FRW;
                 break;
 
             case 'b':
-                if ( rc & _PDCLIB_FBIN )
+                if ( rc & _OOCLIB_FBIN )
                 {
                     /* Duplicates are invalid */
                     return 0;
                 }
 
-                rc |= _PDCLIB_FBIN;
+                rc |= _OOCLIB_FBIN;
                 break;
 
             case '\0':
@@ -83,30 +83,30 @@ unsigned int _PDCLIB_filemode( const char * const mode )
 
 #ifdef TEST
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 int main( void )
 {
 #ifndef REGTEST
-    TESTCASE( _PDCLIB_filemode( "r" ) == _PDCLIB_FREAD );
-    TESTCASE( _PDCLIB_filemode( "w" ) == _PDCLIB_FWRITE );
-    TESTCASE( _PDCLIB_filemode( "a" ) == ( _PDCLIB_FAPPEND | _PDCLIB_FWRITE ) );
-    TESTCASE( _PDCLIB_filemode( "r+" ) == ( _PDCLIB_FREAD | _PDCLIB_FRW ) );
-    TESTCASE( _PDCLIB_filemode( "w+" ) == ( _PDCLIB_FWRITE | _PDCLIB_FRW ) );
-    TESTCASE( _PDCLIB_filemode( "a+" ) == ( _PDCLIB_FAPPEND | _PDCLIB_FWRITE | _PDCLIB_FRW ) );
-    TESTCASE( _PDCLIB_filemode( "rb" ) == ( _PDCLIB_FREAD | _PDCLIB_FBIN ) );
-    TESTCASE( _PDCLIB_filemode( "wb" ) == ( _PDCLIB_FWRITE | _PDCLIB_FBIN ) );
-    TESTCASE( _PDCLIB_filemode( "ab" ) == ( _PDCLIB_FAPPEND | _PDCLIB_FWRITE | _PDCLIB_FBIN ) );
-    TESTCASE( _PDCLIB_filemode( "r+b" ) == ( _PDCLIB_FREAD | _PDCLIB_FRW | _PDCLIB_FBIN ) );
-    TESTCASE( _PDCLIB_filemode( "w+b" ) == ( _PDCLIB_FWRITE | _PDCLIB_FRW | _PDCLIB_FBIN ) );
-    TESTCASE( _PDCLIB_filemode( "a+b" ) == ( _PDCLIB_FAPPEND | _PDCLIB_FWRITE | _PDCLIB_FRW | _PDCLIB_FBIN ) );
-    TESTCASE( _PDCLIB_filemode( "rb+" ) == ( _PDCLIB_FREAD | _PDCLIB_FRW | _PDCLIB_FBIN ) );
-    TESTCASE( _PDCLIB_filemode( "wb+" ) == ( _PDCLIB_FWRITE | _PDCLIB_FRW | _PDCLIB_FBIN ) );
-    TESTCASE( _PDCLIB_filemode( "ab+" ) == ( _PDCLIB_FAPPEND | _PDCLIB_FWRITE | _PDCLIB_FRW | _PDCLIB_FBIN ) );
-    TESTCASE( _PDCLIB_filemode( "x" ) == 0 );
-    TESTCASE( _PDCLIB_filemode( "r++" ) == 0 );
-    TESTCASE( _PDCLIB_filemode( "wbb" ) == 0 );
-    TESTCASE( _PDCLIB_filemode( "a+bx" ) == 0 );
+    TESTCASE( _OOCLIB_filemode( "r" ) == _OOCLIB_FREAD );
+    TESTCASE( _OOCLIB_filemode( "w" ) == _OOCLIB_FWRITE );
+    TESTCASE( _OOCLIB_filemode( "a" ) == ( _OOCLIB_FAPPEND | _OOCLIB_FWRITE ) );
+    TESTCASE( _OOCLIB_filemode( "r+" ) == ( _OOCLIB_FREAD | _OOCLIB_FRW ) );
+    TESTCASE( _OOCLIB_filemode( "w+" ) == ( _OOCLIB_FWRITE | _OOCLIB_FRW ) );
+    TESTCASE( _OOCLIB_filemode( "a+" ) == ( _OOCLIB_FAPPEND | _OOCLIB_FWRITE | _OOCLIB_FRW ) );
+    TESTCASE( _OOCLIB_filemode( "rb" ) == ( _OOCLIB_FREAD | _OOCLIB_FBIN ) );
+    TESTCASE( _OOCLIB_filemode( "wb" ) == ( _OOCLIB_FWRITE | _OOCLIB_FBIN ) );
+    TESTCASE( _OOCLIB_filemode( "ab" ) == ( _OOCLIB_FAPPEND | _OOCLIB_FWRITE | _OOCLIB_FBIN ) );
+    TESTCASE( _OOCLIB_filemode( "r+b" ) == ( _OOCLIB_FREAD | _OOCLIB_FRW | _OOCLIB_FBIN ) );
+    TESTCASE( _OOCLIB_filemode( "w+b" ) == ( _OOCLIB_FWRITE | _OOCLIB_FRW | _OOCLIB_FBIN ) );
+    TESTCASE( _OOCLIB_filemode( "a+b" ) == ( _OOCLIB_FAPPEND | _OOCLIB_FWRITE | _OOCLIB_FRW | _OOCLIB_FBIN ) );
+    TESTCASE( _OOCLIB_filemode( "rb+" ) == ( _OOCLIB_FREAD | _OOCLIB_FRW | _OOCLIB_FBIN ) );
+    TESTCASE( _OOCLIB_filemode( "wb+" ) == ( _OOCLIB_FWRITE | _OOCLIB_FRW | _OOCLIB_FBIN ) );
+    TESTCASE( _OOCLIB_filemode( "ab+" ) == ( _OOCLIB_FAPPEND | _OOCLIB_FWRITE | _OOCLIB_FRW | _OOCLIB_FBIN ) );
+    TESTCASE( _OOCLIB_filemode( "x" ) == 0 );
+    TESTCASE( _OOCLIB_filemode( "r++" ) == 0 );
+    TESTCASE( _OOCLIB_filemode( "wbb" ) == 0 );
+    TESTCASE( _OOCLIB_filemode( "a+bx" ) == 0 );
 #endif
     return TEST_RESULTS;
 }

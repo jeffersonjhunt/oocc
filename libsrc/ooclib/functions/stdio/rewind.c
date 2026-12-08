@@ -8,9 +8,9 @@
 
 #ifndef REGTEST
 
-void rewind( struct _PDCLIB_file_t * stream )
+void rewind( struct _OOCLIB_file_t * stream )
 {
-    stream->status &= ~ _PDCLIB_ERRORFLAG;
+    stream->status &= ~ _OOCLIB_ERRORFLAG;
     fseek( stream, 0L, SEEK_SET );
 }
 
@@ -18,7 +18,7 @@ void rewind( struct _PDCLIB_file_t * stream )
 
 #ifdef TEST
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 int main( void )
 {

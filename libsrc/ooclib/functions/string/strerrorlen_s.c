@@ -18,7 +18,7 @@ size_t strerrorlen_s( errno_t errnum )
 
 #ifdef TEST
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 int main( void )
 {

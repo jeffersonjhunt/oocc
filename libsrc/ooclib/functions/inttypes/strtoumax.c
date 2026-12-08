@@ -11,18 +11,18 @@
 
 #include <stddef.h>
 
-uintmax_t strtoumax( const char * _PDCLIB_restrict nptr, char ** _PDCLIB_restrict endptr, int base )
+uintmax_t strtoumax( const char * _OOCLIB_restrict nptr, char ** _OOCLIB_restrict endptr, int base )
 {
     uintmax_t rc;
     char sign = '+';
-    const char * p = _PDCLIB_strtox_prelim( nptr, &sign, &base );
+    const char * p = _OOCLIB_strtox_prelim( nptr, &sign, &base );
 
     if ( base < 2 || base > 36 )
     {
         return 0;
     }
 
-    rc = _PDCLIB_strtox_main( &p, ( unsigned )base, ( uintmax_t )UINTMAX_MAX, ( uintmax_t )UINTMAX_MAX, &sign );
+    rc = _OOCLIB_strtox_main( &p, ( unsigned )base, ( uintmax_t )UINTMAX_MAX, ( uintmax_t )UINTMAX_MAX, &sign );
 
     if ( endptr != NULL )
     {
@@ -36,7 +36,7 @@ uintmax_t strtoumax( const char * _PDCLIB_restrict nptr, char ** _PDCLIB_restric
 
 #ifdef TEST
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 #include <errno.h>
 

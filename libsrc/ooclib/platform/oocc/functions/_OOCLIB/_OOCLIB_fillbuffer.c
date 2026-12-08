@@ -1,4 +1,4 @@
-/* _PDCLIB_fillbuffer( struct _PDCLIB_file_t * )
+/* _OOCLIB_fillbuffer( struct _OOCLIB_file_t * )
 
    This file is part of the Public Domain C Library (PDCLib).
    Permission is granted to use, modify, and / or redistribute at will.
@@ -11,10 +11,10 @@
 
 #ifndef REGTEST
 
-#include "pdclib/_PDCLIB_glue.h"
+#include "ooclib/_OOCLIB_glue.h"
 #include "oocc_sys.h"
 
-int _PDCLIB_fillbuffer( struct _PDCLIB_file_t * stream )
+int _OOCLIB_fillbuffer( struct _OOCLIB_file_t * stream )
 {
     int rc = _oocc_read( stream->handle, stream->buffer, stream->bufsize );
 
@@ -29,12 +29,12 @@ int _PDCLIB_fillbuffer( struct _PDCLIB_file_t * stream )
     if ( rc < 0 )
     {
         /* errno is set by the system layer */
-        stream->status |= _PDCLIB_ERRORFLAG;
+        stream->status |= _OOCLIB_ERRORFLAG;
         return EOF;
     }
 
     /* End-of-File */
-    stream->status |= _PDCLIB_EOFFLAG;
+    stream->status |= _OOCLIB_EOFFLAG;
     return EOF;
 }
 
@@ -42,7 +42,7 @@ int _PDCLIB_fillbuffer( struct _PDCLIB_file_t * stream )
 
 #ifdef TEST
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 int main( void )
 {

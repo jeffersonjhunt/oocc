@@ -12,7 +12,7 @@
 #           oo2           test/oo2's lib and s1
 #           oodos         test/oodos's ld65, run and osh
 #           oodos-suites  test/val and test/ref as OODOS programs
-#   suites  run val pdclib ref misc large free irq split (test/oocc's, in every model each runs in);
+#   suites  run val ooclib ref misc large free irq split (test/oocc's, in every model each runs in);
 #           oo2-lib oo2-s1; oodos-ld65 oodos-run oodos-osh
 #   run816  run816 built and its self-test (it is built for any native suite or diff anyway)
 #   none    only the quick steps, which always run: checkstyle, sorted, bin with -Werror, the banner, this map's check
@@ -113,7 +113,7 @@ test/oocc/measure/farmove_a.s    oo2-lib
 test/oocc/measure/               none
 test/oocc/run.sh                 run
 test/oocc/val.sh                 val oodos-suites
-test/oocc/pdclib.sh              pdclib
+test/oocc/ooclib.sh              ooclib
 test/oocc/ref.sh                 ref oodos-suites
 test/oocc/misc.sh                misc
 test/oocc/split.sh               split oodos-run

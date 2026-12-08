@@ -22,8 +22,8 @@ errno_t memset_s( void * s, rsize_t smax, int c, rsize_t n )
             memset( s, c, smax );
         }
 
-        _PDCLIB_constraint_handler( _PDCLIB_CONSTRAINT_VIOLATION( _PDCLIB_EINVAL ) );
-        return _PDCLIB_EINVAL;
+        _OOCLIB_constraint_handler( _OOCLIB_CONSTRAINT_VIOLATION( _OOCLIB_EINVAL ) );
+        return _OOCLIB_EINVAL;
     }
 
     while ( n-- )
@@ -38,13 +38,13 @@ errno_t memset_s( void * s, rsize_t smax, int c, rsize_t n )
 
 #ifdef TEST
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 #if ! defined( REGTEST ) || defined( __STDC_LIB_EXT1__ )
 
 static int HANDLER_CALLS = 0;
 
-static void test_handler( const char * _PDCLIB_restrict msg, void * _PDCLIB_restrict ptr, errno_t error )
+static void test_handler( const char * _OOCLIB_restrict msg, void * _OOCLIB_restrict ptr, errno_t error )
 {
     ++HANDLER_CALLS;
 }

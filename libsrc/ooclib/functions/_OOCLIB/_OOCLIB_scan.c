@@ -1,4 +1,4 @@
-/* _PDCLIB_scan( const char *, struct _PDCLIB_status_t * )
+/* _OOCLIB_scan( const char *, struct _OOCLIB_status_t * )
 
    This file is part of the Public Domain C Library (PDCLib).
    Permission is granted to use, modify, and / or redistribute at will.
@@ -15,7 +15,7 @@
 
 #ifndef REGTEST
 
-#include "pdclib/_PDCLIB_glue.h"
+#include "ooclib/_OOCLIB_glue.h"
 
 /* Using an integer's bits as flags for both the conversion flags and length
    modifiers.
@@ -30,7 +30,7 @@
 #define E_ptrdiff    1<<12
 #define E_pointer    1<<13
 #define E_ldouble    1<<14
-/* oocc: a long constant, as _PDCLIB_print.h has them: 1<<16 is 0 where int is 16 bits */
+/* oocc: a long constant, as _OOCLIB_print.h has them: 1<<16 is 0 where int is 16 bits */
 #define E_unsigned   (1L<<16)
 
 
@@ -39,15 +39,15 @@
    so that handling of the return value can be uniform for both streams and
    strings.
 */
-static int GET( struct _PDCLIB_status_t * status )
+static int GET( struct _OOCLIB_status_t * status )
 {
     int rc = EOF;
 
     if ( status->stream != NULL )
     {
-        if ( _PDCLIB_CHECKBUFFER( status->stream ) != EOF )
+        if ( _OOCLIB_CHECKBUFFER( status->stream ) != EOF )
         {
-            rc = _PDCLIB_GETC( status->stream );
+            rc = _OOCLIB_GETC( status->stream );
         }
     }
     else
@@ -68,7 +68,7 @@ static int GET( struct _PDCLIB_status_t * status )
 /* Helper function to put a read character back into the string or stream,
    whatever is used for input.
 */
-static void UNGET( int c, struct _PDCLIB_status_t * status )
+static void UNGET( int c, struct _OOCLIB_status_t * status )
 {
     if ( status->stream != NULL )
     {
@@ -127,7 +127,7 @@ static int IN_SCANSET( const char * scanlist, const char * end_scanlist, int rc 
 }
 
 
-const char * _PDCLIB_scan( const char * spec, struct _PDCLIB_status_t * status )
+const char * _OOCLIB_scan( const char * spec, struct _OOCLIB_status_t * status )
 {
     /* generic input character */
     int rc;
@@ -212,7 +212,7 @@ const char * _PDCLIB_scan( const char * spec, struct _PDCLIB_status_t * status )
         case 'l':
             if ( *spec == 'l' )
             {
-#ifdef _PDCLIB_NO_LLONG
+#ifdef _OOCLIB_NO_LLONG
                 /* oocc: no long long: a bad conversion, so the scan stops here */
                 return NULL;
 #else
@@ -617,7 +617,7 @@ const char * _PDCLIB_scan( const char * spec, struct _PDCLIB_status_t * status )
                     }
                     else
                     {
-                        char * digitptr = (char *)memchr( _PDCLIB_digits, tolower( (unsigned char)rc ), status->base );
+                        char * digitptr = (char *)memchr( _OOCLIB_digits, tolower( (unsigned char)rc ), status->base );
 
                         if ( digitptr == NULL )
                         {
@@ -627,7 +627,7 @@ const char * _PDCLIB_scan( const char * spec, struct _PDCLIB_status_t * status )
                         }
 
                         value *= status->base;
-                        value += digitptr - _PDCLIB_digits;
+                        value += digitptr - _OOCLIB_digits;
                         value_parsed = 1;
                     }
                 }
@@ -686,7 +686,7 @@ const char * _PDCLIB_scan( const char * spec, struct _PDCLIB_status_t * status )
                     *( va_arg( status->arg,      unsigned long * ) ) = ( unsigned long )( value * sign );
                     break;
 
-#ifndef _PDCLIB_NO_LLONG /* oocc */
+#ifndef _OOCLIB_NO_LLONG /* oocc */
                 case E_llong:
                     *( va_arg( status->arg,          long long * ) ) = ( long long )( value * sign );
                     break;
@@ -737,16 +737,16 @@ const char * _PDCLIB_scan( const char * spec, struct _PDCLIB_status_t * status )
 #endif
 
 #ifdef TEST
-#define _PDCLIB_FILEID "_PDCLIB/scan.c"
-#define _PDCLIB_STRINGIO
+#define _OOCLIB_FILEID "_OOCLIB/scan.c"
+#define _OOCLIB_STRINGIO
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 #ifndef REGTEST
 
 static int testscanf( const char * s, const char * format, ... )
 {
-    struct _PDCLIB_status_t status;
+    struct _OOCLIB_status_t status;
     char const * rc;
 
     status.n = 0;
@@ -755,17 +755,17 @@ static int testscanf( const char * s, const char * format, ... )
     status.stream = NULL;
     va_start( status.arg, format );
 
-    rc = _PDCLIB_scan( format, &status );
+    rc = _OOCLIB_scan( format, &status );
 
     if ( rc != NULL && rc[0] != '\0' )
     {
-        printf( "_PDCLIB_scan() did not return end-of-specifier on '%s'.\n", format );
+        printf( "_OOCLIB_scan() did not return end-of-specifier on '%s'.\n", format );
         ++TEST_RESULTS;
     }
 
     if ( rc == NULL && s[0] != '\0' )
     {
-        printf( "_PDCLIB_scan() returned NULL on '%s' input.", s );
+        printf( "_OOCLIB_scan() returned NULL on '%s' input.", s );
         ++TEST_RESULTS;
     }
 

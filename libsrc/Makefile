@@ -3,8 +3,8 @@
 # (cc65 -O). Built by "make lib" (the top-level Makefile's, or here).
 #
 # What it holds:
-#   pdclib/                 PDCLib (public domain, CC0), altered for oocc: see pdclib/README-oocc.md
-#   pdclib/platform/oocc/   PDCLib's platform glue, over the system layer
+#   ooclib/                 PDCLib (public domain, CC0), altered for oocc: see ooclib/README.md
+#   ooclib/platform/oocc/   PDCLib's platform glue, over the system layer
 #   sys/                    the system layer: the one place the library meets the machine (run816's mailbox)
 #   stdlib/heap.c           malloc() and its family
 #   cc65/                   cc65's library beyond C: strdup(), rand()'s sequence, htons() ... (answer 6)
@@ -25,7 +25,7 @@
 #
 # lib/oodos.lib and lib/oodos.cfg (C6(a), plans/c6-oodos-programs.md) are the large model's library for OODOS 2.x
 # programs: every object of oocc-large.lib's but crt0, the system layer, the heap and PDCLib's fopen modes
-# (_PDCLIB_filemode), and oodos/'s in their place. oodos.cfg's source is ../cfg/oodos.cfg, where ld65 -t oodos
+# (_OOCLIB_filemode), and oodos/'s in their place. oodos.cfg's source is ../cfg/oodos.cfg, where ld65 -t oodos
 # finds it.
 #
 # lib/oocc-free-large.lib (plans/oodos-kernel-asks.md, ask 1) is the large model's freestanding library, for an
@@ -75,21 +75,21 @@ AR65    := $(BIN)/ar65
 CFLAGS  := -O --code-name LIBCODE -I $(TOP)/include -I sys
 
 # PDCLib is C99; cc65's own sources (time/) want cc65's mode, which declares _tz
-PDCLIB_FLAGS := --standard c99
+OOCLIB_FLAGS := --standard c99
 
 # PDCLib's functions are all built but for these four, which the library has in assembly (string/, C3(a)); their
-# files stay for their test drivers (test/oocc/pdclib.sh). What PDCLib had that oocc doesn't build (floating point,
+# files stay for their test drivers (test/oocc/ooclib.sh). What PDCLib had that oocc doesn't build (floating point,
 # long long, the 8-byte structs by value, dlmalloc, its time functions and tzcode, rand()) went in the clean fork's
-# unit 6 (plans/clean-fork.md): see pdclib/README-oocc.md
-PDCLIB_OUT :=
-PDCLIB_OUT += pdclib/functions/string/memcpy.c
-PDCLIB_OUT += pdclib/functions/string/memmove.c
-PDCLIB_OUT += pdclib/functions/string/memset.c
-PDCLIB_OUT += pdclib/functions/string/memcmp.c
+# unit 6 (plans/clean-fork.md): see ooclib/README.md
+OOCLIB_OUT :=
+OOCLIB_OUT += ooclib/functions/string/memcpy.c
+OOCLIB_OUT += ooclib/functions/string/memmove.c
+OOCLIB_OUT += ooclib/functions/string/memset.c
+OOCLIB_OUT += ooclib/functions/string/memcmp.c
 
 C_SRCS :=                                                                                                     \
-    $(filter-out $(PDCLIB_OUT),$(wildcard pdclib/functions/*/*.c))                                            \
-    $(wildcard pdclib/platform/oocc/functions/*/*.c)                                                          \
+    $(filter-out $(OOCLIB_OUT),$(wildcard ooclib/functions/*/*.c))                                            \
+    $(wildcard ooclib/platform/oocc/functions/*/*.c)                                                          \
     $(wildcard sys/*.c)                                                                                       \
     $(wildcard stdlib/*.c)                                                                                    \
     $(wildcard cc65/*.c)                                                                                      \
@@ -109,7 +109,7 @@ BIOS_OBJ := $(WRK2)/bios.o
 vpath %.c $(sort $(dir $(C_SRCS)))
 vpath %.s . sys string
 
-.PHONY: all lib mostlyclean clean install zip pdclib-srcs
+.PHONY: all lib mostlyclean clean install zip ooclib-srcs
 .SUFFIXES:
 
 lib: all
@@ -155,7 +155,7 @@ $(4): $(7) | $(TOP)/lib
 	cp $(7) $$@
 
 $(1)/%.o: %.c $(CC65) | $(1)
-	$$(CC65) $$(CFLAGS) $(9) $$(if $$(filter pdclib/%,$$<),$$(PDCLIB_FLAGS)) -o $(1)/$$*.s $$<
+	$$(CC65) $$(CFLAGS) $(9) $$(if $$(filter ooclib/%,$$<),$$(OOCLIB_FLAGS)) -o $(1)/$$*.s $$<
 	$$(CA65) -o $$@ $(1)/$$*.s
 
 $(1)/%.o: %.s | $(1)
@@ -181,7 +181,7 @@ $(eval $(call MODEL_RULES,$(WRKL),$(WRK2L),$(LIBL),$(CFGL),$(LIB2L),$(CFG2L),$(T
 # OODOS 2.x's (C6(a)): the large model's shared objects but its heap and PDCLib's fopen modes, and oodos/'s. argv is
 # mainargs.o and args.o, linked only for a main() that takes parameters (plans/lean-start.md)
 OODOS_OBJS := $(addprefix $(WRKD)/,crt0.o mainargs.o args.o oscall.o sys.o heap.o clock.o filemode.o)
-OODOS_SHARED := $(filter-out $(WRKL)/heap.o $(WRKL)/_PDCLIB_filemode.o,$($(WRKL)_SHARED))
+OODOS_SHARED := $(filter-out $(WRKL)/heap.o $(WRKL)/_OOCLIB_filemode.o,$($(WRKL)_SHARED))
 
 $(LIBD): $(OODOS_SHARED) $(OODOS_OBJS) | $(TOP)/lib
 	$(RM) $@
@@ -257,6 +257,6 @@ endef # ZIP_recipe
 zip:
 	$(foreach dir,$(OUTPUTDIRS),$(ZIP_recipe))
 
-# The PDCLib sources built, one a line, for test/oocc/pdclib.sh
-pdclib-srcs:
-	@for f in $(filter pdclib/%,$(C_SRCS)); do echo $$f; done
+# The PDCLib sources built, one a line, for test/oocc/ooclib.sh
+ooclib-srcs:
+	@for f in $(filter ooclib/%,$(C_SRCS)); do echo $$f; done

@@ -18,7 +18,7 @@ void * bsearch_s( const void * key, const void * base, rsize_t nmemb, rsize_t si
 
     if ( nmemb > RSIZE_MAX || size > RSIZE_MAX || ( nmemb > 0 && ( key == NULL || base == NULL || compar == NULL ) ) )
     {
-        _PDCLIB_constraint_handler( _PDCLIB_CONSTRAINT_VIOLATION( _PDCLIB_EINVAL ) );
+        _OOCLIB_constraint_handler( _OOCLIB_CONSTRAINT_VIOLATION( _OOCLIB_EINVAL ) );
         return NULL;
     }
 
@@ -49,7 +49,7 @@ void * bsearch_s( const void * key, const void * base, rsize_t nmemb, rsize_t si
 
 #ifdef TEST
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 #if ! defined( REGTEST ) || defined( __STDC_LIB_EXT1__ )
 

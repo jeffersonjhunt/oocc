@@ -9,21 +9,21 @@
 
 #ifndef REGTEST
 
-#include "pdclib/_PDCLIB_glue.h"
+#include "ooclib/_OOCLIB_glue.h"
 
 #include <string.h>
 
 #ifndef __STDC_NO_THREADS__
 #include <threads.h>
-extern mtx_t _PDCLIB_filelist_mtx;
+extern mtx_t _OOCLIB_filelist_mtx;
 #endif
 
-extern struct _PDCLIB_file_t * _PDCLIB_filelist;
+extern struct _OOCLIB_file_t * _OOCLIB_filelist;
 
-struct _PDCLIB_file_t * fopen( const char * _PDCLIB_restrict filename, const char * _PDCLIB_restrict mode )
+struct _OOCLIB_file_t * fopen( const char * _OOCLIB_restrict filename, const char * _OOCLIB_restrict mode )
 {
-    struct _PDCLIB_file_t * rc;
-    unsigned int filemode = _PDCLIB_filemode( mode );
+    struct _OOCLIB_file_t * rc;
+    unsigned int filemode = _OOCLIB_filemode( mode );
 
     if ( filemode == 0 )
     {
@@ -39,7 +39,7 @@ struct _PDCLIB_file_t * fopen( const char * _PDCLIB_restrict filename, const cha
 
     /* See tmpfile(), which does much of the same. */
 
-    if ( ( rc = _PDCLIB_init_file_t( NULL ) ) == NULL )
+    if ( ( rc = _OOCLIB_init_file_t( NULL ) ) == NULL )
     {
         /* initializing FILE structure failed */
         return NULL;
@@ -51,11 +51,11 @@ struct _PDCLIB_file_t * fopen( const char * _PDCLIB_restrict filename, const cha
     */
     rc->status |= filemode | _IOLBF;
 
-    /* _PDCLIB_realpath() gives us an absolute path to the file, which
+    /* _OOCLIB_realpath() gives us an absolute path to the file, which
        a later reopen() would need.
     */
-    if ( ( rc->handle = _PDCLIB_open( filename, rc->status ) ) == _PDCLIB_NOHANDLE
-            || ( rc->filename = _PDCLIB_realpath( filename ) ) == NULL )
+    if ( ( rc->handle = _OOCLIB_open( filename, rc->status ) ) == _OOCLIB_NOHANDLE
+            || ( rc->filename = _OOCLIB_realpath( filename ) ) == NULL )
     {
         /* OS open() or realpath() failed */
 #ifndef __STDC_NO_THREADS__
@@ -67,12 +67,12 @@ struct _PDCLIB_file_t * fopen( const char * _PDCLIB_restrict filename, const cha
     }
 
     /* Adding to list of open files */
-    _PDCLIB_LOCK( _PDCLIB_filelist_mtx );
-    rc->next = _PDCLIB_filelist;
-    _PDCLIB_filelist = rc;
+    _OOCLIB_LOCK( _OOCLIB_filelist_mtx );
+    rc->next = _OOCLIB_filelist;
+    _OOCLIB_filelist = rc;
     /* oocc: an open stream is closed at exit (_Exit.c) */
-    _PDCLIB_closeall_hook = _PDCLIB_closeall;
-    _PDCLIB_UNLOCK( _PDCLIB_filelist_mtx );
+    _OOCLIB_closeall_hook = _OOCLIB_closeall;
+    _OOCLIB_UNLOCK( _OOCLIB_filelist_mtx );
     return rc;
 }
 
@@ -80,7 +80,7 @@ struct _PDCLIB_file_t * fopen( const char * _PDCLIB_restrict filename, const cha
 
 #ifdef TEST
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 int main( void )
 {

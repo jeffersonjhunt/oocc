@@ -1,4 +1,4 @@
-/* _PDCLIB_prepread( struct _PDCLIB_file_t * )
+/* _OOCLIB_prepread( struct _OOCLIB_file_t * )
 
    This file is part of the Public Domain C Library (PDCLib).
    Permission is granted to use, modify, and / or redistribute at will.
@@ -8,23 +8,23 @@
 
 #ifndef REGTEST
 
-#include "pdclib/_PDCLIB_glue.h"
+#include "ooclib/_OOCLIB_glue.h"
 
-int _PDCLIB_prepread( struct _PDCLIB_file_t * stream )
+int _OOCLIB_prepread( struct _OOCLIB_file_t * stream )
 {
-    /* oocc: _PDCLIB_FAPPEND isn't refused: an "a+" stream may be read (C 7.21.5.3), and "a" alone is refused by
-       its having neither _PDCLIB_FREAD nor _PDCLIB_FRW (see pdclib/README-oocc.md) */
+    /* oocc: _OOCLIB_FAPPEND isn't refused: an "a+" stream may be read (C 7.21.5.3), and "a" alone is refused by
+       its having neither _OOCLIB_FREAD nor _OOCLIB_FRW (see ooclib/README.md) */
     if ( ( stream->bufidx > stream->bufend ) ||
-         ( stream->status & ( _PDCLIB_FWRITE | _PDCLIB_ERRORFLAG | _PDCLIB_WIDESTREAM | _PDCLIB_EOFFLAG ) ) ||
-         !( stream->status & ( _PDCLIB_FREAD | _PDCLIB_FRW ) ) )
+         ( stream->status & ( _OOCLIB_FWRITE | _OOCLIB_ERRORFLAG | _OOCLIB_WIDESTREAM | _OOCLIB_EOFFLAG ) ) ||
+         !( stream->status & ( _OOCLIB_FREAD | _OOCLIB_FRW ) ) )
     {
         /* Function called on illegal (e.g. output) stream. */
-        *_PDCLIB_errno_func() = _PDCLIB_EBADF;
-        stream->status |= _PDCLIB_ERRORFLAG;
+        *_OOCLIB_errno_func() = _OOCLIB_EBADF;
+        stream->status |= _OOCLIB_ERRORFLAG;
         return EOF;
     }
 
-    stream->status |= _PDCLIB_FREAD | _PDCLIB_BYTESTREAM;
+    stream->status |= _OOCLIB_FREAD | _OOCLIB_BYTESTREAM;
 
     return 0;
 }
@@ -33,7 +33,7 @@ int _PDCLIB_prepread( struct _PDCLIB_file_t * stream )
 
 #ifdef TEST
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 int main( void )
 {

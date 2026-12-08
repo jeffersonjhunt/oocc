@@ -8,7 +8,7 @@
 
 #ifndef REGTEST
 
-void * memcpy( void * _PDCLIB_restrict s1, const void * _PDCLIB_restrict s2, size_t n )
+void * memcpy( void * _OOCLIB_restrict s1, const void * _OOCLIB_restrict s2, size_t n )
 {
     char * dest = ( char * ) s1;
     const char * src = ( const char * ) s2;
@@ -25,7 +25,7 @@ void * memcpy( void * _PDCLIB_restrict s1, const void * _PDCLIB_restrict s2, siz
 
 #ifdef TEST
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 int main( void )
 {

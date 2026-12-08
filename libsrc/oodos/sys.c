@@ -17,7 +17,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <oodos.h>
-#include "pdclib/_PDCLIB_internal.h"
+#include "ooclib/_OOCLIB_internal.h"
 #include "oocc_sys.h"
 
 
@@ -218,14 +218,14 @@ int _oocc_open (const char* name, unsigned mode)
     ** w, write, made, emptied; a, write, made, each write at the end; +,
     ** both read and write; x, refused if it is there
     */
-    if (mode & _PDCLIB_FAPPEND) {
+    if (mode & _OOCLIB_FAPPEND) {
         M = FSO_WRITE | FSO_CREATE | FSO_APPEND;
-    } else if (mode & _PDCLIB_FWRITE) {
+    } else if (mode & _OOCLIB_FWRITE) {
         M = FSO_WRITE | FSO_CREATE | FSO_TRUNC;
     } else {
         M = FSO_READ;
     }
-    if (mode & _PDCLIB_FRW) {
+    if (mode & _OOCLIB_FRW) {
         M |= FSO_READ | FSO_WRITE;
     }
     if (mode & OODOS_FEXCL) {

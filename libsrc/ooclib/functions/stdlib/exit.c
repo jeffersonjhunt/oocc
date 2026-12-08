@@ -12,14 +12,14 @@
    functions that had already been called at the time it was registered."
 */
 
-void ( *_PDCLIB_exitstack[ _PDCLIB_ATEXIT_SLOTS ] )( void );
-size_t _PDCLIB_exitptr = 0;
+void ( *_OOCLIB_exitstack[ _OOCLIB_ATEXIT_SLOTS ] )( void );
+size_t _OOCLIB_exitptr = 0;
 
 void exit( int status )
 {
-    while ( _PDCLIB_exitptr != 0 )
+    while ( _OOCLIB_exitptr != 0 )
     {
-        _PDCLIB_exitstack[ --_PDCLIB_exitptr ]();
+        _OOCLIB_exitstack[ --_OOCLIB_exitptr ]();
     }
 
     _Exit( status );
@@ -29,7 +29,7 @@ void exit( int status )
 
 #ifdef TEST
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 int main( void )
 {

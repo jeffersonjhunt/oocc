@@ -10,14 +10,14 @@
 
 struct lconv * localeconv( void )
 {
-    return _PDCLIB_lc_numeric_monetary.lconv;
+    return _OOCLIB_lc_numeric_monetary.lconv;
 }
 
 #endif
 
 #ifdef TEST
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 int main( void )
 {

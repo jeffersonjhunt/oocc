@@ -8,49 +8,49 @@
 
 #ifndef REGTEST
 
-#include "pdclib/_PDCLIB_glue.h"
+#include "ooclib/_OOCLIB_glue.h"
 
 #ifndef __STDC_NO_THREADS__
 #include <threads.h>
-extern mtx_t _PDCLIB_filelist_mtx;
+extern mtx_t _OOCLIB_filelist_mtx;
 #endif
 
-extern struct _PDCLIB_file_t * _PDCLIB_filelist;
+extern struct _OOCLIB_file_t * _OOCLIB_filelist;
 
-int fflush( struct _PDCLIB_file_t * stream )
+int fflush( struct _OOCLIB_file_t * stream )
 {
     int rc = 0;
 
     if ( stream == NULL )
     {
-        _PDCLIB_LOCK( _PDCLIB_filelist_mtx );
-        stream = _PDCLIB_filelist;
+        _OOCLIB_LOCK( _OOCLIB_filelist_mtx );
+        stream = _OOCLIB_filelist;
 
         /* TODO: Check what happens when fflush( NULL ) encounters write errors, in other libs */
         while ( stream != NULL )
         {
-            _PDCLIB_LOCK( stream->mtx );
+            _OOCLIB_LOCK( stream->mtx );
 
-            if ( stream->status & _PDCLIB_FWRITE )
+            if ( stream->status & _OOCLIB_FWRITE )
             {
-                if ( _PDCLIB_flushbuffer( stream ) == EOF )
+                if ( _OOCLIB_flushbuffer( stream ) == EOF )
                 {
                     rc = EOF;
                 }
             }
 
-            _PDCLIB_UNLOCK( stream->mtx );
+            _OOCLIB_UNLOCK( stream->mtx );
 
             stream = stream->next;
         }
 
-        _PDCLIB_UNLOCK( _PDCLIB_filelist_mtx );
+        _OOCLIB_UNLOCK( _OOCLIB_filelist_mtx );
     }
     else
     {
-        _PDCLIB_LOCK( stream->mtx );
-        rc = _PDCLIB_flushbuffer( stream );
-        _PDCLIB_UNLOCK( stream->mtx );
+        _OOCLIB_LOCK( stream->mtx );
+        rc = _OOCLIB_flushbuffer( stream );
+        _OOCLIB_UNLOCK( stream->mtx );
     }
 
     return rc;
@@ -60,7 +60,7 @@ int fflush( struct _PDCLIB_file_t * stream )
 
 #ifdef TEST
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 int main( void )
 {

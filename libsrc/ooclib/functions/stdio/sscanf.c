@@ -9,7 +9,7 @@
 
 #ifndef REGTEST
 
-int sscanf( const char * _PDCLIB_restrict s, const char * _PDCLIB_restrict format, ... )
+int sscanf( const char * _OOCLIB_restrict s, const char * _OOCLIB_restrict format, ... )
 {
     int rc;
     va_list ap;
@@ -22,10 +22,10 @@ int sscanf( const char * _PDCLIB_restrict s, const char * _PDCLIB_restrict forma
 #endif
 
 #ifdef TEST
-#define _PDCLIB_FILEID "stdio/sscanf.c"
-#define _PDCLIB_STRINGIO
+#define _OOCLIB_FILEID "stdio/sscanf.c"
+#define _OOCLIB_STRINGIO
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 #define testscanf( s, format, ... ) sscanf( s, format, __VA_ARGS__ )
 

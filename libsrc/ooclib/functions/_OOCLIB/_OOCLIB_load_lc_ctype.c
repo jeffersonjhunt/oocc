@@ -1,4 +1,4 @@
-/* _PDCLIB_load_lc_ctype( const char *, const char * )
+/* _OOCLIB_load_lc_ctype( const char *, const char * )
 
    This file is part of the Public Domain C Library (PDCLib).
    Permission is granted to use, modify, and / or redistribute at will.
@@ -14,11 +14,11 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "pdclib/_PDCLIB_internal.h"
+#include "ooclib/_OOCLIB_internal.h"
 
-struct _PDCLIB_lc_ctype_t * _PDCLIB_load_lc_ctype( const char * path, const char * locale )
+struct _OOCLIB_lc_ctype_t * _OOCLIB_load_lc_ctype( const char * path, const char * locale )
 {
-    struct _PDCLIB_lc_ctype_t * rc = NULL;
+    struct _OOCLIB_lc_ctype_t * rc = NULL;
     const char * extension = "_ctype.dat";
     char * file = (char *)malloc( strlen( path ) + strlen( locale ) + strlen( extension ) + 1 );
 
@@ -32,20 +32,20 @@ struct _PDCLIB_lc_ctype_t * _PDCLIB_load_lc_ctype( const char * path, const char
 
         if ( ( fh = fopen( file, "rb" ) ) != NULL )
         {
-            if ( ( rc = (struct _PDCLIB_lc_ctype_t *)malloc( sizeof( struct _PDCLIB_lc_ctype_t ) ) ) != NULL )
+            if ( ( rc = (struct _OOCLIB_lc_ctype_t *)malloc( sizeof( struct _OOCLIB_lc_ctype_t ) ) ) != NULL )
             {
-                struct _PDCLIB_lc_ctype_entry_t * entry;
+                struct _OOCLIB_lc_ctype_entry_t * entry;
 
-                if ( ( entry = (struct _PDCLIB_lc_ctype_entry_t *)malloc( sizeof( struct _PDCLIB_lc_ctype_entry_t ) * _PDCLIB_CHARSET_SIZE + 1 ) ) != NULL )
+                if ( ( entry = (struct _OOCLIB_lc_ctype_entry_t *)malloc( sizeof( struct _OOCLIB_lc_ctype_entry_t ) * _OOCLIB_CHARSET_SIZE + 1 ) ) != NULL )
                 {
                     rc->entry = entry + 1;
                     rc->entry[ -1 ].flags = rc->entry[ -1 ].upper = rc->entry[ -1 ].lower =  0;
 
-                    if ( fscanf( fh, "%x %x %x %x %x %x", &rc->digits_low, &_PDCLIB_lc_ctype->digits_high, &_PDCLIB_lc_ctype->Xdigits_low, &_PDCLIB_lc_ctype->Xdigits_high, &_PDCLIB_lc_ctype->xdigits_low, &_PDCLIB_lc_ctype->xdigits_high ) == 6 )
+                    if ( fscanf( fh, "%x %x %x %x %x %x", &rc->digits_low, &_OOCLIB_lc_ctype->digits_high, &_OOCLIB_lc_ctype->Xdigits_low, &_OOCLIB_lc_ctype->Xdigits_high, &_OOCLIB_lc_ctype->xdigits_low, &_OOCLIB_lc_ctype->xdigits_high ) == 6 )
                     {
                         size_t i;
 
-                        for ( i = 0; i < _PDCLIB_CHARSET_SIZE; ++i )
+                        for ( i = 0; i < _OOCLIB_CHARSET_SIZE; ++i )
                         {
                             if ( fscanf( fh, "%" SCNx16 " %hhx %hhx", &rc->entry[ i ].flags, &rc->entry[ i ].upper, &rc->entry[ i ].lower ) != 3 )
                             {
@@ -79,7 +79,7 @@ struct _PDCLIB_lc_ctype_t * _PDCLIB_load_lc_ctype( const char * path, const char
 
 #ifdef TEST
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 #include <ctype.h>
 
@@ -94,16 +94,16 @@ int main( void )
     /* 0x21..0x26 - xdigits */
     TESTCASE( fprintf( fh, "%x %x\n", 0x00, 0x09 ) );
     TESTCASE( fprintf( fh, "%x %x %x %x\n", 0x11, 0x16, 0x21, 0x26 ) );
-    TESTCASE( fprintf( fh, "%x %x %x\n", _PDCLIB_CTYPE_GRAPH, 0x00, 0x00 ) );
-    TESTCASE( fprintf( fh, "%x %x %x\n", _PDCLIB_CTYPE_GRAPH, 0x01, 0x01 ) );
-    TESTCASE( fprintf( fh, "%x %x %x\n", _PDCLIB_CTYPE_GRAPH, 0x02, 0x02 ) );
-    TESTCASE( fprintf( fh, "%x %x %x\n", _PDCLIB_CTYPE_GRAPH, 0x03, 0x03 ) );
-    TESTCASE( fprintf( fh, "%x %x %x\n", _PDCLIB_CTYPE_GRAPH, 0x04, 0x04 ) );
-    TESTCASE( fprintf( fh, "%x %x %x\n", _PDCLIB_CTYPE_GRAPH, 0x05, 0x05 ) );
-    TESTCASE( fprintf( fh, "%x %x %x\n", _PDCLIB_CTYPE_GRAPH, 0x06, 0x06 ) );
-    TESTCASE( fprintf( fh, "%x %x %x\n", _PDCLIB_CTYPE_GRAPH, 0x07, 0x07 ) );
-    TESTCASE( fprintf( fh, "%x %x %x\n", _PDCLIB_CTYPE_GRAPH, 0x08, 0x08 ) );
-    TESTCASE( fprintf( fh, "%x %x %x\n", _PDCLIB_CTYPE_GRAPH, 0x09, 0x09 ) );
+    TESTCASE( fprintf( fh, "%x %x %x\n", _OOCLIB_CTYPE_GRAPH, 0x00, 0x00 ) );
+    TESTCASE( fprintf( fh, "%x %x %x\n", _OOCLIB_CTYPE_GRAPH, 0x01, 0x01 ) );
+    TESTCASE( fprintf( fh, "%x %x %x\n", _OOCLIB_CTYPE_GRAPH, 0x02, 0x02 ) );
+    TESTCASE( fprintf( fh, "%x %x %x\n", _OOCLIB_CTYPE_GRAPH, 0x03, 0x03 ) );
+    TESTCASE( fprintf( fh, "%x %x %x\n", _OOCLIB_CTYPE_GRAPH, 0x04, 0x04 ) );
+    TESTCASE( fprintf( fh, "%x %x %x\n", _OOCLIB_CTYPE_GRAPH, 0x05, 0x05 ) );
+    TESTCASE( fprintf( fh, "%x %x %x\n", _OOCLIB_CTYPE_GRAPH, 0x06, 0x06 ) );
+    TESTCASE( fprintf( fh, "%x %x %x\n", _OOCLIB_CTYPE_GRAPH, 0x07, 0x07 ) );
+    TESTCASE( fprintf( fh, "%x %x %x\n", _OOCLIB_CTYPE_GRAPH, 0x08, 0x08 ) );
+    TESTCASE( fprintf( fh, "%x %x %x\n", _OOCLIB_CTYPE_GRAPH, 0x09, 0x09 ) );
     TESTCASE( fprintf( fh, "%x %x %x\n", 0x00, 0x0A, 0x0A ) );
     TESTCASE( fprintf( fh, "%x %x %x\n", 0x00, 0x0B, 0x0B ) );
     TESTCASE( fprintf( fh, "%x %x %x\n", 0x00, 0x0C, 0x0C ) );
@@ -111,12 +111,12 @@ int main( void )
     TESTCASE( fprintf( fh, "%x %x %x\n", 0x00, 0x0E, 0x0E ) );
     TESTCASE( fprintf( fh, "%x %x %x\n", 0x00, 0x0F, 0x0F ) );
     TESTCASE( fprintf( fh, "%x %x %x\n", 0x00, 0x10, 0x10 ) );
-    TESTCASE( fprintf( fh, "%x %x %x\n", _PDCLIB_CTYPE_GRAPH | _PDCLIB_CTYPE_ALPHA | _PDCLIB_CTYPE_UPPER, 0x11, 0x11 ) );
-    TESTCASE( fprintf( fh, "%x %x %x\n", _PDCLIB_CTYPE_GRAPH | _PDCLIB_CTYPE_ALPHA | _PDCLIB_CTYPE_UPPER, 0x12, 0x12 ) );
-    TESTCASE( fprintf( fh, "%x %x %x\n", _PDCLIB_CTYPE_GRAPH | _PDCLIB_CTYPE_ALPHA | _PDCLIB_CTYPE_UPPER, 0x13, 0x13 ) );
-    TESTCASE( fprintf( fh, "%x %x %x\n", _PDCLIB_CTYPE_GRAPH | _PDCLIB_CTYPE_ALPHA | _PDCLIB_CTYPE_UPPER, 0x14, 0x14 ) );
-    TESTCASE( fprintf( fh, "%x %x %x\n", _PDCLIB_CTYPE_GRAPH | _PDCLIB_CTYPE_ALPHA | _PDCLIB_CTYPE_UPPER, 0x15, 0x15 ) );
-    TESTCASE( fprintf( fh, "%x %x %x\n", _PDCLIB_CTYPE_GRAPH | _PDCLIB_CTYPE_ALPHA | _PDCLIB_CTYPE_UPPER, 0x16, 0x16 ) );
+    TESTCASE( fprintf( fh, "%x %x %x\n", _OOCLIB_CTYPE_GRAPH | _OOCLIB_CTYPE_ALPHA | _OOCLIB_CTYPE_UPPER, 0x11, 0x11 ) );
+    TESTCASE( fprintf( fh, "%x %x %x\n", _OOCLIB_CTYPE_GRAPH | _OOCLIB_CTYPE_ALPHA | _OOCLIB_CTYPE_UPPER, 0x12, 0x12 ) );
+    TESTCASE( fprintf( fh, "%x %x %x\n", _OOCLIB_CTYPE_GRAPH | _OOCLIB_CTYPE_ALPHA | _OOCLIB_CTYPE_UPPER, 0x13, 0x13 ) );
+    TESTCASE( fprintf( fh, "%x %x %x\n", _OOCLIB_CTYPE_GRAPH | _OOCLIB_CTYPE_ALPHA | _OOCLIB_CTYPE_UPPER, 0x14, 0x14 ) );
+    TESTCASE( fprintf( fh, "%x %x %x\n", _OOCLIB_CTYPE_GRAPH | _OOCLIB_CTYPE_ALPHA | _OOCLIB_CTYPE_UPPER, 0x15, 0x15 ) );
+    TESTCASE( fprintf( fh, "%x %x %x\n", _OOCLIB_CTYPE_GRAPH | _OOCLIB_CTYPE_ALPHA | _OOCLIB_CTYPE_UPPER, 0x16, 0x16 ) );
     TESTCASE( fprintf( fh, "%x %x %x\n", 0x00, 0x17, 0x17 ) );
     TESTCASE( fprintf( fh, "%x %x %x\n", 0x00, 0x18, 0x18 ) );
     TESTCASE( fprintf( fh, "%x %x %x\n", 0x00, 0x19, 0x19 ) );
@@ -127,12 +127,12 @@ int main( void )
     TESTCASE( fprintf( fh, "%x %x %x\n", 0x00, 0x1E, 0x1E ) );
     TESTCASE( fprintf( fh, "%x %x %x\n", 0x00, 0x1F, 0x1F ) );
     TESTCASE( fprintf( fh, "%x %x %x\n", 0x00, 0x20, 0x20 ) );
-    TESTCASE( fprintf( fh, "%x %x %x\n", _PDCLIB_CTYPE_GRAPH | _PDCLIB_CTYPE_ALPHA | _PDCLIB_CTYPE_LOWER, 0x21, 0x21 ) );
-    TESTCASE( fprintf( fh, "%x %x %x\n", _PDCLIB_CTYPE_GRAPH | _PDCLIB_CTYPE_ALPHA | _PDCLIB_CTYPE_LOWER, 0x22, 0x22 ) );
-    TESTCASE( fprintf( fh, "%x %x %x\n", _PDCLIB_CTYPE_GRAPH | _PDCLIB_CTYPE_ALPHA | _PDCLIB_CTYPE_LOWER, 0x23, 0x23 ) );
-    TESTCASE( fprintf( fh, "%x %x %x\n", _PDCLIB_CTYPE_GRAPH | _PDCLIB_CTYPE_ALPHA | _PDCLIB_CTYPE_LOWER, 0x24, 0x24 ) );
-    TESTCASE( fprintf( fh, "%x %x %x\n", _PDCLIB_CTYPE_GRAPH | _PDCLIB_CTYPE_ALPHA | _PDCLIB_CTYPE_LOWER, 0x25, 0x25 ) );
-    TESTCASE( fprintf( fh, "%x %x %x\n", _PDCLIB_CTYPE_GRAPH | _PDCLIB_CTYPE_ALPHA | _PDCLIB_CTYPE_LOWER, 0x26, 0x26 ) );
+    TESTCASE( fprintf( fh, "%x %x %x\n", _OOCLIB_CTYPE_GRAPH | _OOCLIB_CTYPE_ALPHA | _OOCLIB_CTYPE_LOWER, 0x21, 0x21 ) );
+    TESTCASE( fprintf( fh, "%x %x %x\n", _OOCLIB_CTYPE_GRAPH | _OOCLIB_CTYPE_ALPHA | _OOCLIB_CTYPE_LOWER, 0x22, 0x22 ) );
+    TESTCASE( fprintf( fh, "%x %x %x\n", _OOCLIB_CTYPE_GRAPH | _OOCLIB_CTYPE_ALPHA | _OOCLIB_CTYPE_LOWER, 0x23, 0x23 ) );
+    TESTCASE( fprintf( fh, "%x %x %x\n", _OOCLIB_CTYPE_GRAPH | _OOCLIB_CTYPE_ALPHA | _OOCLIB_CTYPE_LOWER, 0x24, 0x24 ) );
+    TESTCASE( fprintf( fh, "%x %x %x\n", _OOCLIB_CTYPE_GRAPH | _OOCLIB_CTYPE_ALPHA | _OOCLIB_CTYPE_LOWER, 0x25, 0x25 ) );
+    TESTCASE( fprintf( fh, "%x %x %x\n", _OOCLIB_CTYPE_GRAPH | _OOCLIB_CTYPE_ALPHA | _OOCLIB_CTYPE_LOWER, 0x26, 0x26 ) );
     TESTCASE( fprintf( fh, "%x %x %x\n", 0x00, 0x27, 0x27 ) );
     TESTCASE( fprintf( fh, "%x %x %x\n", 0x00, 0x28, 0x28 ) );
     TESTCASE( fprintf( fh, "%x %x %x\n", 0x00, 0x29, 0x29 ) );
@@ -351,7 +351,7 @@ int main( void )
     TESTCASE( fprintf( fh, "%x %x %x\n", 0x00, 0xFE, 0xFE ) );
     TESTCASE( fprintf( fh, "%x %x %x\n", 0x00, 0xFF, 0xFF ) );
     fclose( fh );
-    TESTCASE( _PDCLIB_load_lc_ctype( "./", "test" ) != NULL );
+    TESTCASE( _OOCLIB_load_lc_ctype( "./", "test" ) != NULL );
     remove( "test_ctype.dat" );
     /*
     TESTCASE( isdigit( 0x00 ) && ! isxdigit( 0x00 ) && ! isalpha( 0x00 ) );

@@ -1,5 +1,5 @@
 /* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
-/* _PDCLIB_filemode( const char * ) for OODOS 2.x
+/* _OOCLIB_filemode( const char * ) for OODOS 2.x
 
    This file is part of the Public Domain C Library (PDCLib).
    Permission is granted to use, modify, and / or redistribute at will.
@@ -14,11 +14,11 @@
 #include <stddef.h>
 #include <stdio.h>
 
-#include "pdclib/_PDCLIB_internal.h"
+#include "ooclib/_OOCLIB_internal.h"
 
 #define OODOS_FEXCL     (1u << 14)
 
-unsigned int _PDCLIB_filemode( const char * const mode )
+unsigned int _OOCLIB_filemode( const char * const mode )
 {
     unsigned rc = 0;
     size_t i;
@@ -31,15 +31,15 @@ unsigned int _PDCLIB_filemode( const char * const mode )
     switch ( mode[0] )
     {
         case 'r':
-            rc |= _PDCLIB_FREAD;
+            rc |= _OOCLIB_FREAD;
             break;
 
         case 'w':
-            rc |= _PDCLIB_FWRITE;
+            rc |= _OOCLIB_FWRITE;
             break;
 
         case 'a':
-            rc |= _PDCLIB_FAPPEND | _PDCLIB_FWRITE;
+            rc |= _OOCLIB_FAPPEND | _OOCLIB_FWRITE;
             break;
 
         default:
@@ -52,23 +52,23 @@ unsigned int _PDCLIB_filemode( const char * const mode )
         switch ( mode[i] )
         {
             case '+':
-                if ( rc & ( _PDCLIB_FRW | OODOS_FEXCL ) )
+                if ( rc & ( _OOCLIB_FRW | OODOS_FEXCL ) )
                 {
                     /* Duplicates, or + after x, are invalid */
                     return 0;
                 }
 
-                rc |= _PDCLIB_FRW;
+                rc |= _OOCLIB_FRW;
                 break;
 
             case 'b':
-                if ( rc & ( _PDCLIB_FBIN | OODOS_FEXCL ) )
+                if ( rc & ( _OOCLIB_FBIN | OODOS_FEXCL ) )
                 {
                     /* Duplicates, or b after x, are invalid */
                     return 0;
                 }
 
-                rc |= _PDCLIB_FBIN;
+                rc |= _OOCLIB_FBIN;
                 break;
 
             case 'x':

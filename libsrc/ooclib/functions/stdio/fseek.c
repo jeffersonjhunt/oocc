@@ -8,31 +8,31 @@
 
 #ifndef REGTEST
 
-#include "pdclib/_PDCLIB_glue.h"
+#include "ooclib/_OOCLIB_glue.h"
 
 #ifndef __STDC_NO_THREADS__
 #include <threads.h>
 #endif
 
-int fseek( struct _PDCLIB_file_t * stream, long offset, int whence )
+int fseek( struct _OOCLIB_file_t * stream, long offset, int whence )
 {
     int rc;
-    _PDCLIB_LOCK( stream->mtx );
+    _OOCLIB_LOCK( stream->mtx );
 
-    if ( stream->status & _PDCLIB_FWRITE )
+    if ( stream->status & _OOCLIB_FWRITE )
     {
-        if ( _PDCLIB_flushbuffer( stream ) == EOF )
+        if ( _OOCLIB_flushbuffer( stream ) == EOF )
         {
-            _PDCLIB_UNLOCK( stream->mtx );
+            _OOCLIB_UNLOCK( stream->mtx );
             return EOF;
         }
     }
 
-    stream->status &= ~ _PDCLIB_EOFFLAG;
+    stream->status &= ~ _OOCLIB_EOFFLAG;
 
-    if ( stream->status & _PDCLIB_FRW )
+    if ( stream->status & _OOCLIB_FRW )
     {
-        stream->status &= ~( _PDCLIB_FREAD | _PDCLIB_FWRITE );
+        stream->status &= ~( _OOCLIB_FREAD | _OOCLIB_FWRITE );
     }
 
     if ( whence == SEEK_CUR )
@@ -41,8 +41,8 @@ int fseek( struct _PDCLIB_file_t * stream, long offset, int whence )
         offset -= ( ( ( long int )stream->bufend - ( long int )stream->bufidx ) + ( long int )stream->ungetidx );
     }
 
-    rc = ( _PDCLIB_seek( stream, offset, whence ) != EOF ) ? 0 : EOF;
-    _PDCLIB_UNLOCK( stream->mtx );
+    rc = ( _OOCLIB_seek( stream, offset, whence ) != EOF ) ? 0 : EOF;
+    _OOCLIB_UNLOCK( stream->mtx );
     return rc;
 }
 
@@ -50,7 +50,7 @@ int fseek( struct _PDCLIB_file_t * stream, long offset, int whence )
 
 #ifdef TEST
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 #include <string.h>
 

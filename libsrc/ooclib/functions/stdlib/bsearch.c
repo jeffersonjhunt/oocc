@@ -41,7 +41,7 @@ void * bsearch( const void * key, const void * base, size_t nmemb, size_t size, 
 
 #ifdef TEST
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 static int compare( const void * left, const void * right )
 {

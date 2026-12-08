@@ -1,4 +1,4 @@
-/* _PDCLIB_strtox_main( const char **, int, _PDCLIB_uintmax_t, _PDCLIB_uintmax_t, int )
+/* _OOCLIB_strtox_main( const char **, int, _OOCLIB_uintmax_t, _OOCLIB_uintmax_t, int )
 
    This file is part of the Public Domain C Library (PDCLib).
    Permission is granted to use, modify, and / or redistribute at will.
@@ -11,17 +11,17 @@
 
 #ifndef REGTEST
 
-_PDCLIB_uintmax_t _PDCLIB_strtox_main( const char ** p, unsigned int base, uintmax_t error, uintmax_t limit, char * sign )
+_OOCLIB_uintmax_t _OOCLIB_strtox_main( const char ** p, unsigned int base, uintmax_t error, uintmax_t limit, char * sign )
 {
-    _PDCLIB_uintmax_t rc = 0;
+    _OOCLIB_uintmax_t rc = 0;
     int digit = -1;
     const char * x;
-    _PDCLIB_uintmax_t limval = limit / base;
+    _OOCLIB_uintmax_t limval = limit / base;
     int limdigit = limit % base;
 
-    while ( ( x = (const char *)memchr( _PDCLIB_digits, tolower( (unsigned char)**p ), base ) ) != NULL )
+    while ( ( x = (const char *)memchr( _OOCLIB_digits, tolower( (unsigned char)**p ), base ) ) != NULL )
     {
-        digit = x - _PDCLIB_digits;
+        digit = x - _OOCLIB_digits;
 
         if ( ( rc < limval ) || ( ( rc == limval ) && ( digit <= limdigit ) ) )
         {
@@ -34,7 +34,7 @@ _PDCLIB_uintmax_t _PDCLIB_strtox_main( const char ** p, unsigned int base, uintm
 
             /* TODO: Only if endptr != NULL - but do we really want *another* parameter? */
             /* TODO: Earlier version was missing tolower() here but was not caught by tests */
-            while ( memchr( _PDCLIB_digits, tolower( (unsigned char)**p ), base ) != NULL )
+            while ( memchr( _OOCLIB_digits, tolower( (unsigned char)**p ), base ) != NULL )
             {
                 ++( *p );
             }
@@ -58,7 +58,7 @@ _PDCLIB_uintmax_t _PDCLIB_strtox_main( const char ** p, unsigned int base, uintm
 
 #ifdef TEST
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 #include <errno.h>
 
@@ -72,17 +72,17 @@ int main( void )
     /* basic functionality */
     p = test;
     errno = 0;
-    TESTCASE( _PDCLIB_strtox_main( &p, 10u, ( uintmax_t )999, ( uintmax_t )999, &sign ) == 123 );
+    TESTCASE( _OOCLIB_strtox_main( &p, 10u, ( uintmax_t )999, ( uintmax_t )999, &sign ) == 123 );
     TESTCASE( errno == 0 );
     TESTCASE( p == &test[3] );
     /* proper functioning to smaller base */
     p = test;
-    TESTCASE( _PDCLIB_strtox_main( &p, 8u, ( uintmax_t )999, ( uintmax_t )999, &sign ) == 0123 );
+    TESTCASE( _OOCLIB_strtox_main( &p, 8u, ( uintmax_t )999, ( uintmax_t )999, &sign ) == 0123 );
     TESTCASE( errno == 0 );
     TESTCASE( p == &test[3] );
     /* overflowing subject sequence must still return proper endptr */
     p = test;
-    TESTCASE( _PDCLIB_strtox_main( &p, 4u, ( uintmax_t )999, ( uintmax_t )6, &sign ) == 999 );
+    TESTCASE( _OOCLIB_strtox_main( &p, 4u, ( uintmax_t )999, ( uintmax_t )6, &sign ) == 999 );
     TESTCASE( errno == ERANGE );
     TESTCASE( p == &test[3] );
     TESTCASE( sign == '+' );
@@ -90,7 +90,7 @@ int main( void )
     errno = 0;
     p = fail;
     sign = '-';
-    TESTCASE( _PDCLIB_strtox_main( &p, 10u, ( uintmax_t )999, ( uintmax_t )999, &sign ) == 0 );
+    TESTCASE( _OOCLIB_strtox_main( &p, 10u, ( uintmax_t )999, ( uintmax_t )999, &sign ) == 0 );
     TESTCASE( p == NULL );
 #endif
     return TEST_RESULTS;

@@ -8,18 +8,18 @@
 
 #ifndef REGTEST
 
-extern void ( *_PDCLIB_exitstack[] )( void );
-extern size_t _PDCLIB_exitptr;
+extern void ( *_OOCLIB_exitstack[] )( void );
+extern size_t _OOCLIB_exitptr;
 
 int atexit( void ( *func )( void ) )
 {
-    if ( _PDCLIB_exitptr == _PDCLIB_ATEXIT_SLOTS )
+    if ( _OOCLIB_exitptr == _OOCLIB_ATEXIT_SLOTS )
     {
         return -1;
     }
     else
     {
-        _PDCLIB_exitstack[ _PDCLIB_exitptr++ ] = func;
+        _OOCLIB_exitstack[ _OOCLIB_exitptr++ ] = func;
         return 0;
     }
 }
@@ -28,7 +28,7 @@ int atexit( void ( *func )( void ) )
 
 #ifdef TEST
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 #include <assert.h>
 

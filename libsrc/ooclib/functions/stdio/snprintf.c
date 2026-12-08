@@ -9,7 +9,7 @@
 
 #ifndef REGTEST
 
-int snprintf( char * _PDCLIB_restrict s, size_t n, const char * _PDCLIB_restrict format, ... )
+int snprintf( char * _OOCLIB_restrict s, size_t n, const char * _OOCLIB_restrict format, ... )
 {
     int rc;
     va_list ap;
@@ -27,10 +27,10 @@ int snprintf( char * _PDCLIB_restrict s, size_t n, const char * _PDCLIB_restrict
 #include <stdint.h>
 #include <float.h>
 
-#define _PDCLIB_FILEID "stdio/snprintf.c"
-#define _PDCLIB_STRINGIO
+#define _OOCLIB_FILEID "stdio/snprintf.c"
+#define _OOCLIB_STRINGIO
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 #define testprintf( s, ... ) snprintf( s, 100, __VA_ARGS__ )
 

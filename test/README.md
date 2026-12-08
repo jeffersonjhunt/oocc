@@ -1,6 +1,6 @@
 # oocc's tests
 
-- **oocc/**: the native 65816 suites (run.sh, val.sh, ref.sh, misc.sh, pdclib.sh, large/, free/, irq/, split.sh,
+- **oocc/**: the native 65816 suites (run.sh, val.sh, ref.sh, misc.sh, ooclib.sh, large/, free/, irq/, split.sh,
   diff.sh), run on run816 by ci/check.sh.
 - **oo2/** and **oodos/**: the library under the OO-2's ROM monitor, and OODOS 2.x's programs (`cl65 -t oodos`).
 - **corpus/**: the test programs that came with cc65 (val, ref and misc), which oocc keeps as its corpus

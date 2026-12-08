@@ -38,7 +38,7 @@ void * memmove( void * s1, const void * s2, size_t n )
 
 #ifdef TEST
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 int main( void )
 {

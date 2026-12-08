@@ -1,4 +1,4 @@
-/* _PDCLIB_load_lc_collate( const char *, const char * )
+/* _OOCLIB_load_lc_collate( const char *, const char * )
 
    This file is part of the Public Domain C Library (PDCLib).
    Permission is granted to use, modify, and / or redistribute at will.
@@ -11,11 +11,11 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "pdclib/_PDCLIB_internal.h"
+#include "ooclib/_OOCLIB_internal.h"
 
-struct _PDCLIB_lc_collate_t * _PDCLIB_load_lc_collate( const char * path, const char * locale )
+struct _OOCLIB_lc_collate_t * _OOCLIB_load_lc_collate( const char * path, const char * locale )
 {
-    struct _PDCLIB_lc_collate_t * rc = NULL;
+    struct _OOCLIB_lc_collate_t * rc = NULL;
     const char * extension = "_collate.dat";
     char * file = (char *)malloc( strlen( path ) + strlen( locale ) + strlen( extension ) + 1 );
 
@@ -29,7 +29,7 @@ struct _PDCLIB_lc_collate_t * _PDCLIB_load_lc_collate( const char * path, const 
 
         if ( ( fh = fopen( file, "rb" ) ) != NULL )
         {
-            if ( ( rc = (struct _PDCLIB_lc_collate_t *)malloc( sizeof( struct _PDCLIB_lc_collate_t ) ) ) != NULL )
+            if ( ( rc = (struct _OOCLIB_lc_collate_t *)malloc( sizeof( struct _OOCLIB_lc_collate_t ) ) ) != NULL )
             {
                 /* TODO: Collation data */
 
@@ -49,7 +49,7 @@ struct _PDCLIB_lc_collate_t * _PDCLIB_load_lc_collate( const char * path, const 
 
 #ifdef TEST
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 int main( void )
 {

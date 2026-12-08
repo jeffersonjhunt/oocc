@@ -12,7 +12,7 @@
 
 int strcoll( const char * s1, const char * s2 )
 {
-    /* FIXME: This should access _PDCLIB_lc_collate. */
+    /* FIXME: This should access _OOCLIB_lc_collate. */
     return strcmp( s1, s2 );
 }
 
@@ -20,7 +20,7 @@ int strcoll( const char * s1, const char * s2 )
 
 #ifdef TEST
 
-#include "_PDCLIB_test.h"
+#include "_OOCLIB_test.h"
 
 int main( void )
 {
