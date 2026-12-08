@@ -126,10 +126,10 @@ Say "as recommended", or answer by number. The answers are recorded below, verba
      and `charsplit`'s `lo`, `hi`, pushed to test UnreadPush). Both are there on purpose, so kept.
    - test/val, test/ref, test/misc (upstream's, unchanged): bug2461 (ret ×23), cq81 (r04–r34, three functions),
      spill (r1–r11), cq4/cq26/cq626/cq72/cq757 (`s`, `s2`, `k`), decl-extern-shadow (`c`, `f`), incr, switch,
-     goto (ref), cc65091022, strptr, yacc, sitest, lib_common_memmove, and file-scope statics only written
+     goto (ref), cc65091022, strptr, yacc, yaccdbg (`yypvt`), bug2207 (`name`, `size`), sitest, lib_common_memmove, and file-scope statics only written
      (struct-anon2 `i2`, `l2`; bug1332-bitfield `v`; cc65150311 `n`). gcc flags all but those statics. The suites
      pass as on main, but test/misc/goto.c, whose messages misc.sh compares with upstream's goto.ref: eight new
-     warnings. misc.sh compiles its message tests with `-W -unused-set-var` (commit 62dc7ba27).
+     warnings. misc.sh compiles goto.c's message test with `-W -unused-set-var` (commit 62dc7ba27, narrowed to goto.c alone on review M2).
    - Warnings as errors: the 6502 library build (`-W error`, upstream's), test/oocc/free/run.sh, misc's bug1768
      (`-Werror`) and test/oodos/osh.sh (`cl65 -t oodos -W error`). None meets the new warning.
 4. **No code changes.** Native: 2,824 compiles of the corpus and 369 of the libraries, main's compiler against the
@@ -137,3 +137,20 @@ Say "as recommended", or answer by number. The answers are recorded below, verba
    at one path, but four of pdclib.sh's generated `strlen_bad.c` in temporary folders, only their path strings
    differing). 6502: test/val, ref and misc, plain and `-Osir`, for sim6502 (808 compiles), and the c64,
    apple2enh and sim6502 libraries (486): the same output and messages.
+
+## The review and the owner's answer (2026-12-07)
+
+The adversarial review of 5054821b6 found no false positives (about 150 probes; oodos's kernel fs.c and cpm.c,
+os.c, ld.c, the shell, its test programs and S1; OOFS's library at its pin: no new warnings, identical assembly), no
+crashes and no code change. The owner: "as recommended".
+
+- **M1 (accepted, a known difference from gcc):** an assignment in parentheses or on a comma's left, `(x = g);`,
+  `(x = g), y;`, `b = (a = g, 3);`, doesn't warn where gcc does. The native `?:` fix (H1) treats a nested
+  assignment's value as used; carrying the unused-ness further would risk false positives, which matter more to a
+  build that treats warnings as errors.
+- **M2 (fixed):** misc.sh turns the warning off for goto.c's message test alone, not all 14.
+- **M3 (fixed):** the list above names yaccdbg and bug2207 too; gcc flags both.
+- **M4 (accepted):** bitlong.c's existing upstream CHECK failure on the 6502 names expr.c's line, which any edit to
+  expr.c moves.
+- **M5 (accepted):** after an error on a variable, the new warning can follow for it; the build has failed already.
+
