@@ -335,6 +335,60 @@ Built; not yet reviewed or merged. 3,005 files removed, 277,373 lines, against m
 - **The check:** `ci/check.sh changed` on arm64, full (check.sh changed): "oocc ci (changed: asm free full large misc
   native oo2 oodos oodos-suites pdclib ref run split val) PASSED: 4911d7fc8 on aarch64". No remote gate.
 
+## Progress, unit 3 (branch fork/u3-native, 2026-12-08)
+
+Built; not yet reviewed or merged. The compiler is native only: src/cc65 lost 33,037 lines and gained 696 against
+main 02a70a730 (78 files; its .c and .h files went from 85,584 lines to 53,243). The whole branch: 98 files, 36,166
+lines removed.
+
+- **Always native** (1ff3ad62f, 65f278166): the compiler generates native 65816 code with or without `--native816`,
+  which is accepted and does nothing until unit 5; the Native816 variable went once nothing read it.
+  `__OOCC_NATIVE816__` is still defined.
+- **The 6502 optimizer** (506c67991): 17 copt*.c/h pairs and codeoptutil.c/h. codeopt.c is RunOpt alone (RunOpt816
+  with -O, FitBranches816 without); coptjmp.c keeps the four steps the native optimizer calls (OptJumpCascades,
+  OptDeadJumps, OptDeadCode, OptBranchDist) and their helpers. --debug-opt, --debug-opt-output, --disable-opt,
+  --enable-opt and --list-opt-steps went; ci/style/sorted_codeopt.sh with them.
+- **codegen.c** (910f87c1a): its 73 dispatchers call the n816_ functions; the 6502 bodies went (4,265 lines).
+- **The front end** (6c88760a5): expr.c's 6502 paths (php/regsave, the old call and argument code, the variadic
+  path), function.c's and locals.c's register variables and fastcall push, goto.c's computed goto (still refused
+  by n816_todo, the same messages), stdfunc.c's inlining with stdnames.c.
+- **Targets and CPU** (1d9f02402): the compiler's targets are none and oodos (`oo2` was never one: the owner's
+  answer 2), its CPU the 65816 alone; another target or CPU is an error. src/common/target.c's table is unchanged,
+  shared by ca65, ld65 and cl65 (unit 4); cl65's default target is none, and `cl65 --list-targets` still lists
+  the 6502 targets until unit 4. `cl65 -t oodos` and `ld65 -t oodos`'s config search work.
+- **codeinfo and reginfo** (942647a47): codeinfo.c keeps IsZPArg and cc65's zero page names: whether an argument is
+  a zero page address decides an instruction's addressing mode and size, so branch distances and the code split.
+  reginfo.c/h, Use/Chg, the register tracking and GetFuncInfo went; `-d`'s annotation is the size alone.
+- **The inert options** (a1546ae8a, the owner's answer 3): -r, -Or, -Os, --register-vars, --register-space,
+  --inline-stdfuncs and --eagerly-inline-funcs are unknown options (cl65's -r, --register-vars and
+  --register-space too), and the macros only they defined went. The register-variable code went: E_LOC_REGISTER,
+  CF_REGVAR, the regbank names, SymEntry's V.R. A register parameter keeps SC_REGISTER until its function's body,
+  since a type name shows it. Stayed: the #pragmas register-vars, regvaraddr, inline-stdfuncs and
+  allow-eager-inline, accepted and doing nothing, which test/corpus/val/pragmas.c uses.
+- **Still there, unused natively:** the ZP names of cc65's 6502 runtime in codeinfo.c's table (harmless; they
+  decide nothing the native back end writes), the SC_REGISTER storage class for parameters (above), and the "6502"
+  in a few file banners (codegen.c, codeinfo.c), for unit 5's renames.
+- **The corpus and map** (0f94a5318): test/corpus/val's lz4, lzsa1, lzsa2, zx02 and zx02_fast went, and val.sh's
+  list of programs not run with them. ci/test-map.txt lost the rules for paths units 1 and 2 removed, and src/cc65's
+  three rules are one; `test_map.py check`: 1,783 paths, 100 rules.
+- **Tests** (a1702fdd2, the owner's answer 1): run.sh's check that a 6502 compile of err/unusedset.c gave no
+  warning went, the first check having failed on it (71 passed, 1 failed); the native checks stay.
+- **Docs** (7c43304c9, a1546ae8a): doc/cc65.sgml (usage, options, targets, macros, pragmas, register variables),
+  doc/cl65.sgml's usage, doc/coding.sgml, README, BRIEF; UPSTREAM-BUGS.md's 6502 column says each bug was closed by
+  removal (the compiler's in unit 3, the library's two in unit 2).
+- **The guard**, after each compiler commit: 500 files of the corpus (the six native libraries' sources aside:
+  test/oocc, test/oo2 and S1, test/oodos, test/corpus val, ref and misc), both models, plain and -O, compiled by
+  main a1b3a308f with --native816 and by the branch with and without it: 6,174 files (assembly, messages, exit
+  codes; version lines filtered), 0 differ, both ways. The six native libraries' assembly: 369 files, 0 differ.
+  `-E -dP` the same. Register parameters and locals, & of one, %o in asm and sizeof in a prototype: as main's.
+- **oodos, byte for byte:** oodos origin/main and oofs 2e75c89, built by its tools/toolchain/oocc.sh with main
+  02a70a730 and the branch (7c43304c9, then a1546ae8a): OOFS.BIN, ECHO.816 and CTEST.816 are the same. os.lib
+  differs only in its object's debug file names and times.
+- **The first check** (7c43304c9) failed run.sh's unused-set check, 71 passed and 1 failed: its 6502 half (the owner's
+  answer 1, above).
+- **The check:** `ci/check.sh changed` on arm64: "oocc ci (changed: diff native oo2 oodos oodos-suites run val) PASSED: a1546ae8a on aarch64". Its differential: 2,000 agreed (seeds 1001-3000) and 500 in the large model
+  (3001-3500), 0 failed. No remote gate.
+
 ### Unit 2: the owner's answers (2026-12-08)
 
 "1,2,4,5 as recommended."
