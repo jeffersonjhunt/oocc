@@ -1419,8 +1419,11 @@ int main (int argc, char* argv [])
     CmdInit (&LD65, CmdPath, "ld65");
     xfree (CmdPath);
 
-    /* Our default target is the C64 instead of "none" */
-    Target = TGT_C64;
+    /* oocc: the default target is "none": the compiler's targets are none and
+    ** oodos (plans/clean-fork.md, unit 3), so the C64, upstream's default,
+    ** went with the 6502 back end
+    */
+    Target = TGT_NONE;
 
     /* Check the parameters */
     I = 1;

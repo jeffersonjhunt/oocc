@@ -113,7 +113,7 @@ static void Usage (void)
             "  --code-bank-limit n\t\tNatively, split a file's code at n bytes a segment (oocc)\n"
             "  --code-name seg\t\tSet the name of the CODE segment\n"
             "  --codesize x\t\t\tAccept larger code by factor x\n"
-            "  --cpu type\t\t\tSet cpu type (6502, 65c02)\n"
+            "  --cpu type\t\t\tSet cpu type (65816 only)\n"
             "  --create-dep name\t\tCreate a make dependency file\n"
             "  --create-full-dep name\tCreate a full make dependency file\n"
             "  --data-name seg\t\tSet the name of the DATA segment\n"
@@ -129,7 +129,7 @@ static void Usage (void)
             "  --local-strings\t\tEmit string literals immediately\n"
             "  --memory-model model\t\tSet the memory model\n"
             "  --data-model model\t\tNatively, the data model: small or large (oocc)\n"
-            "  --native816\t\t\tNative 65816 code (oocc; spec/abi-65816.md)\n"
+            "  --native816\t\t\tAccepted, and does nothing: the code is native 65816 (oocc)\n"
             "  --register-space b\t\tSet space available for register variables\n"
             "  --register-vars\t\tEnable register variables\n"
             "  --rodata-name seg\t\tSet the name of the RODATA segment\n"
@@ -146,187 +146,16 @@ static void Usage (void)
 
 
 
-static void cbmsys (const char* sys)
-/* Define a CBM system */
-{
-    DefineNumericMacro ("__CBM__", 1);
-    DefineNumericMacro (sys, 1);
-}
-
-
-
 static void SetSys (const char* Sys)
-/* Define a target system */
+/* Define a target system. oocc: the compiler's targets are none and oodos
+** (plans/clean-fork.md, unit 3, answer 2); cc65's 6502 targets went with the
+** 6502 back end. src/common/target.c's table, which ca65, ld65 and cl65 share,
+** still names them until unit 4.
+*/
 {
     switch (Target = FindTarget (Sys)) {
 
         case TGT_NONE:
-            break;
-
-        case TGT_MODULE:
-            AbEnd ("Cannot use 'module' as a target for the compiler");
-            break;
-
-        case TGT_ATARI2600:
-            DefineNumericMacro ("__ATARI2600__", 1);
-            break;
-
-        case TGT_ATARI5200:
-            DefineNumericMacro ("__ATARI5200__", 1);
-            break;
-
-        case TGT_ATARI7800:
-            DefineNumericMacro ("__ATARI7800__", 1);
-            break;
-
-        case TGT_ATARI:
-            DefineNumericMacro ("__ATARI__", 1);
-            break;
-
-        case TGT_ATARIXL:
-            DefineNumericMacro ("__ATARI__", 1);
-            DefineNumericMacro ("__ATARIXL__", 1);
-            break;
-
-        case TGT_C16:
-            cbmsys ("__C16__");
-            break;
-
-        case TGT_C64:
-            cbmsys ("__C64__");
-            break;
-
-        case TGT_VIC20:
-            cbmsys ("__VIC20__");
-            break;
-
-        case TGT_C128:
-            cbmsys ("__C128__");
-            break;
-
-        case TGT_PLUS4:
-            cbmsys ("__C16__");
-            DefineNumericMacro ("__PLUS4__", 1);
-            break;
-
-        case TGT_CBM510:
-            cbmsys ("__CBM510__");
-            break;
-
-        case TGT_CBM610:
-            cbmsys ("__CBM610__");
-            break;
-
-        case TGT_PET:
-            cbmsys ("__PET__");
-            break;
-
-        case TGT_BBC:
-            DefineNumericMacro ("__BBC__", 1);
-            break;
-
-        case TGT_APPLE2:
-            DefineNumericMacro ("__APPLE2__", 1);
-            break;
-
-        case TGT_APPLE2ENH:
-            DefineNumericMacro ("__APPLE2__", 1);
-            DefineNumericMacro ("__APPLE2ENH__", 1);
-            break;
-
-        case TGT_APPLE3:
-            DefineNumericMacro ("__APPLE3__", 1);
-            break;
-
-        case TGT_GAMATE:
-            DefineNumericMacro ("__GAMATE__", 1);
-            break;
-
-        case TGT_GEOS_CBM_DA:
-        case TGT_GEOS_CBM_PRINTER:
-        case TGT_GEOS_CBM_INPUT:
-        case TGT_GEOS_CBM_INPUT128:
-        case TGT_GEOS_CBM:
-            /* Do not handle as a CBM system */
-            DefineNumericMacro ("__GEOS__", 1);
-            DefineNumericMacro ("__GEOS_CBM__", 1);
-            break;
-
-        case TGT_CREATIVISION:
-            DefineNumericMacro ("__CREATIVISION__", 1);
-            break;
-
-        case TGT_GEOS_APPLE:
-            DefineNumericMacro ("__GEOS__", 1);
-            DefineNumericMacro ("__GEOS_APPLE__", 1);
-            break;
-
-        case TGT_LUNIX:
-            DefineNumericMacro ("__LUNIX__", 1);
-            break;
-
-        case TGT_ATMOS:
-            DefineNumericMacro ("__ATMOS__", 1);
-            break;
-
-        case TGT_TELESTRAT:
-            DefineNumericMacro ("__TELESTRAT__", 1);
-            break;
-
-        case TGT_NES:
-            DefineNumericMacro ("__NES__", 1);
-            break;
-
-        case TGT_SUPERVISION:
-            DefineNumericMacro ("__SUPERVISION__", 1);
-            break;
-
-        case TGT_LYNX:
-            DefineNumericMacro ("__LYNX__", 1);
-            break;
-
-        case TGT_SIM6502:
-            DefineNumericMacro ("__SIM6502__", 1);
-            break;
-
-        case TGT_SIM65C02:
-            DefineNumericMacro ("__SIM65C02__", 1);
-            break;
-
-        case TGT_OSIC1P:
-            DefineNumericMacro ("__OSIC1P__", 1);
-            break;
-
-        case TGT_PCENGINE:
-            DefineNumericMacro ("__PCE__", 1);
-            break;
-
-        case TGT_CX16:
-            cbmsys ("__CX16__");
-            break;
-
-        case TGT_SYM1:
-            DefineNumericMacro ("__SYM1__", 1);
-            break;
-
-        case TGT_C65:
-            cbmsys ("__C65__");
-            break;
-
-        case TGT_MEGA65:
-            cbmsys ("__MEGA65__");
-            break;
-
-        case TGT_KIM1:
-            DefineNumericMacro ("__KIM1__", 1);
-            break;
-
-        case TGT_RP6502:
-            DefineNumericMacro ("__RP6502__", 1);
-            break;
-
-        case TGT_AGAT:
-            DefineNumericMacro ("__AGAT__", 1);
             break;
 
         case TGT_OODOS:
@@ -334,7 +163,6 @@ static void SetSys (const char* Sys)
             ** model only (plans/c6-oodos-programs.md, answer 2)
             */
             DefineNumericMacro ("__OODOS__", 1);
-            Native816 = 1;
             DataModelLarge = 1;
             break;
 
@@ -349,75 +177,9 @@ static void SetSys (const char* Sys)
 
 
 static void DefineCpuMacros (void)
-/* Define macros for the target CPU */
+/* Define macros for the target CPU: oocc, the 65816's (OptCPU accepts no other) */
 {
-    const char* CPUName;
-
-    /* Note: The list of CPUs handled here must match the one checked in
-    ** OptCPU().
-    */
-    switch (CPU) {
-
-        /* The following ones are legal CPUs as far as the assembler is
-        ** concerned but are ruled out earlier in the compiler, so this
-        ** function should never see them.
-        */
-        case CPU_NONE:
-        case CPU_SWEET16:
-        case CPU_M740:
-        case CPU_UNKNOWN:
-            CPUName = (CPU == CPU_UNKNOWN)? "unknown" : CPUNames[CPU];
-            Internal ("Invalid CPU \"%s\"", CPUName);
-            break;
-
-        case CPU_6502:
-            DefineNumericMacro ("__CPU_6502__", 1);
-            break;
-
-        case CPU_6502X:
-            DefineNumericMacro ("__CPU_6502X__", 1);
-            break;
-
-        case CPU_6502DTV:
-            DefineNumericMacro ("__CPU_6502DTV__", 1);
-            break;
-
-        case CPU_65SC02:
-            DefineNumericMacro ("__CPU_65SC02__", 1);
-            break;
-
-        case CPU_65C02:
-            DefineNumericMacro ("__CPU_65C02__", 1);
-            break;
-
-        case CPU_65CE02:
-            DefineNumericMacro ("__CPU_65CE02__", 1);
-            break;
-
-        case CPU_65816:
-            DefineNumericMacro ("__CPU_65816__", 1);
-            break;
-
-        case CPU_W65C02:
-            DefineNumericMacro ("__CPU_W65C02__", 1);
-            break;
-
-        case CPU_HUC6280:
-            DefineNumericMacro ("__CPU_HUC6280__", 1);
-            break;
-
-        case CPU_4510:
-            DefineNumericMacro ("__CPU_4510__", 1);
-            break;
-
-        case CPU_45GS02:
-            DefineNumericMacro ("__CPU_45GS02__", 1);
-            break;
-
-        default:
-            FAIL ("Unexpected value in switch");
-            break;
-    }
+    DefineNumericMacro ("__CPU_65816__", 1);
 
     /* Define the macros for instruction sets. We only include the ones for
     ** the available CPUs.
@@ -618,14 +380,12 @@ static void OptCreateFullDep (const char* Opt attribute ((unused)),
 static void OptCPU (const char* Opt, const char* Arg)
 /* Handle the --cpu option */
 {
-    /* Find the CPU from the given name. We do only accept a certain number
-    ** of CPUs. If the list is changed, be sure to adjust SetCpuMacros().
+    /* Find the CPU from the given name. oocc: the compiler generates 65816
+    ** code only, so it accepts only the 65816 (plans/clean-fork.md, unit 3)
     */
     CPU = FindCPU (Arg);
-    if (CPU != CPU_6502 && CPU != CPU_6502X && CPU != CPU_65SC02 &&
-        CPU != CPU_65C02 && CPU != CPU_65816 && CPU != CPU_HUC6280 &&
-        CPU != CPU_6502DTV) {
-        AbEnd ("Invalid argument for %s: '%s'", Opt, Arg);
+    if (CPU != CPU_65816) {
+        AbEnd ("Invalid argument for %s: '%s' (the compiler is the 65816's)", Opt, Arg);
     }
 }
 
@@ -1169,29 +929,13 @@ int main (int argc, char* argv[])
     /* Create the output file name if it was not explicitly given */
     MakeDefaultOutputName (InputFile);
 
-    /* If no CPU given, use the default CPU for the target. Define macros that
-    ** allow to query the CPU.
+    /* The CPU is the 65816, the native back end's. Define macros that allow
+    ** to query the CPU.
     */
-    if (Native816) {
-        /* The native back end is the 65816's; the CPU macros say so */
-        if (CPU != CPU_UNKNOWN && CPU != CPU_65816) {
-            AbEnd ("--native816 is for the 65816: it can't be used with --cpu %s",
-                   CPUNames[CPU]);
-        }
-        CPU = CPU_65816;
-        DefineNumericMacro ("__OOCC_NATIVE816__", 1);
-        if (DataModelLarge) {
-            DefineNumericMacro ("__OOCC_LARGE__", 1);
-        }
-    } else if (DataModelLarge) {
-        AbEnd ("--data-model large is for the native back end: it needs --native816");
-    }
-    if (CPU == CPU_UNKNOWN) {
-        if (Target != TGT_UNKNOWN) {
-            CPU = GetTargetProperties (Target)->DefaultCPU;
-        } else {
-            CPU = CPU_6502;
-        }
+    CPU = CPU_65816;
+    DefineNumericMacro ("__OOCC_NATIVE816__", 1);
+    if (DataModelLarge) {
+        DefineNumericMacro ("__OOCC_LARGE__", 1);
     }
     DefineCpuMacros ();
 
@@ -1222,7 +966,7 @@ int main (int argc, char* argv[])
         unsigned Errors = GetTotalErrors ();
         FinishCompile ();
         Finished = 1;
-        if (Native816 && GetTotalErrors () > Errors) {
+        if (GetTotalErrors () > Errors) {
             ErrorReport ();
         }
     }
@@ -1230,7 +974,7 @@ int main (int argc, char* argv[])
     /* oocc: natively, FinishCompile may refuse a function larger than the code
     ** bank limit (the code split); then there is no output, as for any error
     */
-    if (Finished && (GetTotalErrors () == 0 || Debug || !Native816)) {
+    if (Finished && (GetTotalErrors () == 0 || Debug)) {
 
         /* Open the file */
         OpenOutputFile ();
