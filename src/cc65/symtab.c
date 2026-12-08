@@ -153,6 +153,33 @@ static void FreeSymTable (SymTable* S)
 
 
 
+static int IsSetNeverRead (const SymEntry* Entry)
+/* oocc: true if Entry, a variable with internal linkage or none that is
+** defined and referenced, was only ever stored to, never read, and the
+** -W unused-set-var warning is on (plans/unused-warn.md). Reads count a
+** load of its value, ++, --, op=, &, sizeof and asm's %v; an initialiser and
+** a plain assignment are stores. A parameter, an extern, and one that is
+** volatile, const, anonymous or marked unused stay silent.
+*/
+{
+    unsigned Flags = Entry->Flags;
+    const Type* T = Entry->Type;
+    if (!IS_Get (&WarnUnusedSetVar) || Entry->Reads != 0 ||
+        !SymIsDef (Entry) || !SymIsRef (Entry) ||
+        (Flags & SC_TYPEMASK) != SC_NONE ||
+        (Flags & (SC_CONST | SC_PARAM | SC_STRUCTFIELD)) != 0 ||
+        (Flags & SC_STORAGEMASK) == SC_EXTERN ||
+        SymHasAttr (Entry, atUnused) || IsAnonName (Entry->Name)) {
+        return 0;
+    }
+    while (IsTypeArray (T)) {
+        T = GetElementType (T);
+    }
+    return !IsQualVolatile (T) && !IsQualConst (T);
+}
+
+
+
 static void CheckSymTable (SymTable* Tab)
 /* Check a symbol table for open references, unused symbols ... */
 {
@@ -185,6 +212,11 @@ static void CheckSymTable (SymTable* Tab)
                             Warning ("Variable '%s' is defined but never used", Entry->Name);
                         }
                     }
+                } else if (Native816 && IsSetNeverRead (Entry)) {
+                    /* oocc: natively, one stored to but never read, as gcc's
+                    ** -Wall (plans/unused-warn.md)
+                    */
+                    Warning ("Variable '%s' is set but never read", Entry->Name);
                 }
             }
 

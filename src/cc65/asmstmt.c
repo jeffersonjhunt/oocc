@@ -122,6 +122,11 @@ static SymEntry* AsmGetSym (unsigned Arg, int OnStack)
     /* Mark the symbol as referenced */
     Sym->Flags |= SC_REF;
 
+    /* oocc: and read: what the asm does with it isn't known
+    ** (plans/unused-warn.md)
+    */
+    ++Sym->Reads;
+
     /* Return it */
     return Sym;
 }
