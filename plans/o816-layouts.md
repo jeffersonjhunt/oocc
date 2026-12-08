@@ -192,3 +192,24 @@ moves test/oo2/s1.sh's sources and test/oodos/osh.sh's `os.h` (its PENDING list)
 
 - arm64 (`ci/check.sh`, here): `=== oocc ci PASSED: de2ba0002 on aarch64 (22:11:24)`
 - x86-64 (`ci/remote.sh jhunt@ren.tworivers`): `=== oocc ci PASSED: de2ba0002 on x86_64 (22:17:07)`
+
+## The review and the owner's answer (2026-12-07)
+
+Both gates passed at de2ba0002. The adversarial review of b2662ccdd found no high or medium bug. 72 existing OODOS
+programs linked byte-identically with main's ld65 and the branch's. `.define X ()` matches a 2.19 ca65, built from
+source, on 14 cases. The owner: "as recommended".
+
+- **SPIN:** oocc's oodos pin (20d836ef3) predates spin.s. Moving the pin and adding SPIN is the next small unit.
+- **The strict refusal is kept:** a $1000 alignment on a later segment of a bank-aligned area is refused, though the
+  loader would keep it.
+- **L1 (fix):** the whole-bank BSS exemption from the 9.3 pad also took C objects. A user cfg with 64 KB of C
+  arrays in such an area linked silently, and the last one's end pointer wrapped. Main refused this. The fix: the
+  exemption applies only when no C module (the compiler's model marker) has a segment in the area. Otherwise the
+  area is refused as before. A negative test goes with it.
+- **L2 (fix):** an alignment of a page or less is accepted without checking that the segment sits on it (`Rel %
+  A`). Main had this too.
+- **I1 (document):** a rw code-and-data area of whole pages gets the pad, one byte more than mk816.py writes.
+  doc/oodos.md states the pad rule.
+- **I2 (fix):** ld65.sh's refusal loop gains the non-divisor cases (`align = 3`, `.align 3`).
+- **I3 (fix):** doc/oodos.md: bank alignment applies to a segment at its area's offset 0, and every other
+  alignment is refused (e.g. $200-$8000, 3).
