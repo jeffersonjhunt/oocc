@@ -69,36 +69,12 @@ struct tm {
     int     tm_isdst;
 };
 
-#if defined(__ATARI5200__)
-#  define CLOCKS_PER_SEC        60
-#elif defined(__ATMOS__)
-#  define CLOCKS_PER_SEC        100
-#elif defined(__CBM__)
-#  if defined(__CBM510__) || defined(__CBM610__)
-/* The 510/610 gets its clock from the AC current */
-#    define CLOCKS_PER_SEC      50
-#  else
-#    define CLOCKS_PER_SEC      60
-#  endif
-#elif defined(__NES__)
-#  define CLOCKS_PER_SEC        60
-#elif defined(__PCE__)
-#  define CLOCKS_PER_SEC        60
-#elif defined(__GAMATE__)
-#  define CLOCKS_PER_SEC        135   /* FIXME */
-#elif defined(__GEOS__)
-#  define CLOCKS_PER_SEC        1
-#elif defined (__RP6502__)
-#  define CLOCKS_PER_SEC        1000UL
-#elif defined (__OODOS__)
+/* oocc: the clock's rate is known for OODOS alone (unit 5 dropped cc65's 6502
+** targets' rates, U4R-3); run816 has none, and leaves CLOCKS_PER_SEC undefined
+*/
+#if defined(__OODOS__)
 /* oocc C6(a): OODOS 2.x's TM_MS, milliseconds */
 #  define CLOCKS_PER_SEC        1000UL
-#elif defined(__TELESTRAT__)
-#  define CLOCKS_PER_SEC        10
-#elif defined(__ATARI__) || defined (__LYNX__)
-/* Read the clock rate at runtime */
-clock_t __clocks_per_sec (void);
-#  define CLOCKS_PER_SEC        __clocks_per_sec()
 #endif
 #define CLOCK_REALTIME          0
 
