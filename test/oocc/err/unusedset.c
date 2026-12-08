@@ -1,3 +1,4 @@
+/* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
 /* oocc (plans/unused-warn.md): natively a variable that is set but never read draws "Variable 'NAME' is set but never
 ** read", as gcc's -Wall, at the end of its scope. Each line marked WARN must give exactly that warning for each name
 ** it lists, and no other line any; WARN-EOF names a file-scope static, warned at the end of the file. The file

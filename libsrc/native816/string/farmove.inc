@@ -1,3 +1,4 @@
+; oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
 ; oocc C4(c): the large data model's block moves between any banks (spec/abi-65816.md 9.7; plans/c4-large-data.md,
 ; the owner's answer 4 (c), and their "i" on its measurement), for memcpy.s, memmove.s and memset.s. MVN and MVP take
 ; their banks as operands, so a move between banks known only at run time runs from a stub built on the stack for

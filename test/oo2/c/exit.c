@@ -1,3 +1,4 @@
+/* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
 /* oocc C2: lib/oo2.lib's end and its console input on the OO-2 (plans/c2-oo2.md, review F4): exit() from 40 calls
 ** deep unwinds to crt0 and back to the monitor (oo2run fails if the prompt doesn't come back), after the atexit
 ** functions in the reverse of their order and the streams flushed; and stdin is the ROM's console, a key at a

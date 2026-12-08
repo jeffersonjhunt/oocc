@@ -1,3 +1,4 @@
+/* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
 /* oocc, the upstream fixes (plans/upstream-three.md, oodos's ask 6): a "?:" nested in another's false arm, where
 ** the outer true arm is converted to the result's type (a long, an unsigned long, a function pointer, or a data
 ** pointer in the large model). cc65 made the true arm's conversion after the false arm and moved it in front of

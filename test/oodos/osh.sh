@@ -1,4 +1,5 @@
 #!/bin/sh
+# oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
 # oocc: <oodos.h> beside oodos's os.h (plans/oodos-kernel-asks.md, ask 2). Both name OODOS's functions and their
 # constants; oocc's header spells each macro they share as os.h does, token for token, so a program may include
 # both, in either order. os.h is the pinned oodos's (util/run816/oodos.pin, by ci/fetch-pin.sh), so a later change

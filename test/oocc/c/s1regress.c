@@ -1,3 +1,4 @@
+/* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
 /* oocc C1(c): the regressions S1 found in other compilers (BRIEF.md): 32-bit ~ and negation; masking a 32-bit
 ** value to a byte; unsigned 32-bit constant compares at and above 0x80000000; a loop mixing int with uint16_t
 ** when int is 16 bits. Each check returns its own number; all pass: 42. expect: 42 */

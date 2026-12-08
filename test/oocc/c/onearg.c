@@ -1,3 +1,4 @@
+/* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
 /* oocc C3(b): a call to a function of one parameter, by name, passes its argument in A with no frame
 ** (src/cc65/expr.c's FunctionArgList816): the argument's value, not what a deferred increment or decrement
 ** leaves after it (f(i++), f(*p++), f(l--), f(c++) for a char), X kept as well as A for a 4-byte argument (a long

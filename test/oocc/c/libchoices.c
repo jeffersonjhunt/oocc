@@ -1,3 +1,4 @@
+/* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
 /* oocc C1(e1): the native library's choices where it differs from PDCLib's or C leaves one open, as cc65 makes
 ** them (plans/c1e-libc.md, answer 6 and review round 1): EXIT_FAILURE is 1; wchar_t is char, as cc65's L"..."
 ** is a char array; the case-blind compares fold to upper case, so "_" sorts after "a"; with no long long, "%lld"

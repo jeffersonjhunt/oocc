@@ -1,3 +1,4 @@
+/* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
 /**
  * @file harness.cpp
  * @brief oocc C6(a) and C6(b): programs built by cl65 -t oodos run under OODOS 2.x on the emulated OO-2

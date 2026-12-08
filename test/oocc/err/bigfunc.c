@@ -1,3 +1,4 @@
+/* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
 /* oocc's code split (plans/code-split.md): a function must lie in one bank, so one larger than the code bank limit
 ** (cc65 --code-bank-limit, 60 KB by default) is refused at compile time, the error naming it, on the line its code
 ** starts on; the function before it, which fits, is not. test/oocc/run.sh checks the error and its line, and that

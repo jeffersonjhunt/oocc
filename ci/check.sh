@@ -1,4 +1,5 @@
 #!/bin/sh
+# oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
 # oocc's CI: the committed HEAD, exported to local disk and checked as upstream's Linux CI checks it, plus oocc's
 # own checks. Exit 0 only if every step passed.
 #

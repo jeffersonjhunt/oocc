@@ -1,3 +1,4 @@
+/* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
 /* oocc, H4-H6 (plans/rvalue-addr.md): rvaddr.c's expressions read, not assigned to or taken the address of, which
 ** must compile (test/oocc/run.sh) with no message: a struct "?:", call and assignment as an assignment's source;
 ** sizeof of a member that isn't a bit-field, and a bit-field read; an array member's element and its address, and

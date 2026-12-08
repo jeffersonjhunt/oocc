@@ -1,3 +1,4 @@
+/* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
 /*
 ** oocc C6(a): clock() under OODOS 2.x: the milliseconds since the program
 ** started, by TM_MS (CLOCKS_PER_SEC is 1000 with __OODOS__, <time.h>). OODOS

@@ -1,3 +1,4 @@
+; oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
 ; oocc C6(a): every relocation ld65's .816 writer makes (src/ld65/o816.c), for test/oodos/ld65.sh: linked by ld65
 ; with FORMAT o816 (kinds.cfg) and by mk816.py from ld65's per-segment links (kinds-mk.cfg), the two must agree.
         .setcpu "65816"

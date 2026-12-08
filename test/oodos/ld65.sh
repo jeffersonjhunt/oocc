@@ -1,4 +1,5 @@
 #!/bin/sh
+# oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
 # oocc C6(a): ld65's .816 programs (src/ld65/o816.c; plans/c6-oodos-programs.md, part 0) against oodos's own maker,
 # tools/mk816.py at util/run816/oodos.pin (python3 -I, on the host only), and cl65 -t oodos's refusals:
 #

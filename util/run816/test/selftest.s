@@ -1,3 +1,4 @@
+; oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
 ; run816's self-test (oocc C0, U4): a hand-written 65816 program, called by JSL with 16-bit registers.
 ; It prints a line through the ACIA, calls a routine in bank 2 by JSL, which reads its two arguments by
 ; stack-relative addressing and returns their sum, and returns that sum, 42, as its exit code.

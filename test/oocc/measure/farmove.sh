@@ -1,4 +1,5 @@
 #!/bin/sh
+# oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
 # oocc C4(c): the far memcpy measurement (plans/c4-large-data.md, C4(c) point 5). farmove.c is built in the large
 # data model with -O and linked with lib/native816-large.lib and, but for "lib", one of the memcpys here in place of
 # the library's: lib, the library's (answer 4 (c), string/farmove.inc: the same as c since the owner's "i"); a, a

@@ -1,3 +1,4 @@
+/* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
 /* oocc, H2 (plans/rvalue-addr.md): an array member of a struct or union of 1, 2 or 4 bytes that is no lvalue, from a
 ** "?:" or a call. Such a struct is carried in A (and X), and its array member was indexed as if that value were its
 ** address (UPSTREAM-BUGS.md). Natively, the struct is put in a temporary on the stack, whose address is the array's

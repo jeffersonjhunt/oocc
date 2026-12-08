@@ -1,3 +1,4 @@
+/* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
 /* oocc C3(a): memcpy(), memmove(), memset() and memcmp() in assembly (libsrc/native816/string/), against byte
 ** loops: lengths 0 to 3 and 257 at even and odd places, overlaps a byte apart and 12 apart in both directions, the
 ** bytes either side left alone, the values returned, memset's byte from an int above 255, and memcmp's result as

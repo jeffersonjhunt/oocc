@@ -1,3 +1,4 @@
+/* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
 /*
 ** oocc: <setjmp.h> for the native 65816 back end (spec/abi-65816.md);
 ** setjmp() and longjmp() are in libsrc/native816/setjmp.s.

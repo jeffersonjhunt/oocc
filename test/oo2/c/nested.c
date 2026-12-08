@@ -1,3 +1,4 @@
+/* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
 /* oocc C4(c): memcpy() in an interrupt handler while another memcpy is under way (plans/c4-large-data.md, the
 ** owner's answer 4 (c)). The large model's memcpy moves by MVN through a stub built on the stack per call, so a
 ** copy in an interrupt handler can't disturb the copy it interrupts; a stub in the data bank would be rewritten by

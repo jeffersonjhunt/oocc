@@ -1,3 +1,4 @@
+/* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
 /* oocc C3(d) review F1: a "?:" whose true branch ends in a label (its "!x", "x && y", "x || y", "a < b" or a
 ** nested "?:") and is converted to the result's type, a long. cc65 moves the conversion in front of the true
 ** branch's jump to the end; the label stayed on the jump, so a path through it skipped the conversion and X, the

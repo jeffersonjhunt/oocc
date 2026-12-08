@@ -1,4 +1,5 @@
 #!/bin/sh
+# oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
 # oocc's code split (plans/code-split.md): one source file with more code than a bank, natively. The program is
 # generated here (split.sh --gen writes it), not committed: about 150 functions of straight-line arithmetic, with
 # their prototypes first, in the order the compiler writes them, so that main and a_* come before the split and

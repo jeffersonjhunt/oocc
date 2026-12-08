@@ -1,3 +1,4 @@
+/* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
 /* oocc C4(c) review F1: qsort() of an array larger than 32,767 bytes. qsort stacks the larger of its two parts
 ** and sorts the smaller; it compared their sizes as ptrdiff_t, 16 bits, so a part over 32,767 bytes compared as
 ** negative, the smaller part was stacked, and the stack of parts overran (its 32 entries in the large model). The

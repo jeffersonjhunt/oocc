@@ -1,3 +1,4 @@
+/* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
 /* oocc C2: oodos's stage S1 trial (test/s1/main816.c) for oocc: the smoke test, then the OOFS trial on a block
  * device of RAM at RAMDISK_BASE, which the harness reads back and compares with the host's image. As oodos's,
  * but for how the RAM disk is reached: oocc's data pointers reach bank 0 only (spec/abi-65816.md section 2), so

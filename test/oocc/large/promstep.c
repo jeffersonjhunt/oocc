@@ -1,3 +1,4 @@
+/* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
 /* oocc, the r0 stage's step 3 (plans/r0-loop.md): pointers -O's PromoteSlots keeps in r4-r7, in the large data
 ** model, used where they are ([r4], [r4],y) and stepped on their low word (spec 9.5: inc r4, or clc; adc), walked to
 ** one past the end of an object that ends at its bank's second-last byte, $03FFFE (as ptrstep.c's), so that one

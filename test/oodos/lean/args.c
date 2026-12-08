@@ -1,3 +1,4 @@
+/* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
 /*
 ** oocc: the lean start (plans/lean-start.md). main(argc, argv) under OODOS:
 ** the compiler's import of initmainargs links the argv start-up (mainargs.s

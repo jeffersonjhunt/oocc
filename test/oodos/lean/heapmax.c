@@ -1,3 +1,4 @@
+/* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
 /*
 ** oocc: _heapmaxavail under OODOS is the largest Size malloc can deliver now
 ** (plans/heapmaxavail.md, the owner's answer): from an arena's free block, a

@@ -1,3 +1,4 @@
+/* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
 /* oocc C2: lib/oo2.lib on the OO-2 under its ROM monitor (plans/c2-oo2.md): stdout and stderr to COM1 by the
 ** ROM, a line's end as CR LF; no files (fopen fails with ENOSYS); no clock; main given argc 0 and argv[0] null;
 ** data in bank 0: a string, a static, the heap, a long, a struct copied, a call through a function pointer.

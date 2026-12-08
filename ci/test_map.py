@@ -1,3 +1,4 @@
+# oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
 """What a branch's changes choose to run, by ci/test-map.txt (`ci/check.sh changed` runs it).
 
     python3 -I ci/test_map.py select [BASE] [--commit REV] [--map REV]

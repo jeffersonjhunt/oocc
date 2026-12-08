@@ -1,3 +1,4 @@
+/* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
 /* oocc (plans/unused-warn.md): variables that are read, or that stay silent though only set, beside unusedset.c's
 ** that are set but never read. This file must compile natively with no message at all (test/oocc/run.sh). */
 struct pt { int x; int y; };

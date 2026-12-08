@@ -1,3 +1,4 @@
+/* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
 /*
 ** oocc C2: the native library's system layer on the OO-2, for an image the
 ** ROM monitor calls (plans/c2-oo2.md, answer 1): the console is the ROM's,

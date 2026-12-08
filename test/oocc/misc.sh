@@ -1,4 +1,5 @@
 #!/bin/sh
+# oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
 # oocc C1(f): test/misc natively (plans/c1f-misc.md). Each file is checked as upstream's test/misc/Makefile checks it
 # on the 6502, with cc65 --native816: a program run and its output compared with its .ref; programs that must exit 0;
 # one that must never end; cc65's messages compared with a .ref; and files that must fail to compile, which pass only

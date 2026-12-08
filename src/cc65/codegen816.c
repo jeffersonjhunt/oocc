@@ -8,7 +8,7 @@
 
 
 
-/* oocc, an altered version of cc65 (zlib licence, LICENSE).
+/* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
 **
 ** Native mode, 16-bit A and index, everything at a call boundary as section 1
 ** of spec/abi-65816.md says. The primary register is A for 8 and 16 bits (a

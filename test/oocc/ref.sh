@@ -1,4 +1,5 @@
 #!/bin/sh
+# oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
 # oocc C1(e2): test/ref natively, as upstream runs it on the 6502 (test/ref/Makefile): each program is built by
 # the host's gcc with upstream's flags and run, giving the reference output, and built with cc65 --native816,
 # linked with lib/native816.lib and run in run816; the two standard outputs must be equal (test/isequal.c, as

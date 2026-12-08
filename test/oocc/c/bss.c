@@ -1,3 +1,4 @@
+/* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
 /* oocc C1(b): crt0 clears BSS. run816's memory starts zeroed, so the first run proves nothing: main dirties BSS
 ** and DATA, then runs the startup again (crt0's oocc_restart), and the second run must find them as the image
 ** had them. A word at $0F00, below what crt0 touches, says which run this is. data_var is the last of DATA, just

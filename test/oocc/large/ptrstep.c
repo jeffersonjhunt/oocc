@@ -1,3 +1,4 @@
+/* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
 /* oocc C4(e): a data pointer's steps on its low word in the large data model (plans/c4e-large-speed.md, spec 9.5:
 ** p++, p += n, p + i and p - i change the low word and keep the bank, the same result for every case C defines,
 ** as no object crosses a bank or includes a bank's last byte, 9.3). Objects in bank 3 (one ending at the bank's

@@ -1,3 +1,4 @@
+/* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
 /* oocc C1(e2): main's arguments, from run816 through its mailbox (crt0.s, sys/sys.c's _oocc_args): argv[0] the
 ** image's name, then the words after it, argv[argc] a null pointer. expect: 42 args: one -two 3 */
 #include <string.h>

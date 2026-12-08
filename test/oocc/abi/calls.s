@@ -1,3 +1,4 @@
+; oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
 ; oocc C1(a): the calling convention's call sequences (spec/abi-65816.md sections 3, 6 and 7), run in run816 with
 ; D = $1234: a direct call with the first argument in A, and __callr0 to another bank and to offset $0000 of a
 ; bank with a 32-bit first argument in A and X. Exit 42 if D, S and every result are right, 1 if not; without

@@ -1,3 +1,4 @@
+/* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
 /* oocc C1(b) review F1-F3: ++ and -- on a global or static char change that byte alone; the value of a compound
 ** assignment to a char is the char as stored (cut to 8 bits), wherever it is stored; a fixed address below $100
 ** is absolute, not direct page (which is D-relative). Each check returns its own number; all pass: 42.

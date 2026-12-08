@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
 # oocc: the random-program generator of the differential suite, test/oocc/diff.sh (handoff brief:
 # plans/handoff/differential-test.md).
 # Written by a C3 reviewer (C3(c)'s review, plans/c3-optimiser.md) and kept here as it was; only these lines are new.

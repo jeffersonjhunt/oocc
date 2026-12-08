@@ -1,4 +1,5 @@
 #!/bin/sh
+# oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
 # oocc C6(b): cc65's test/val and test/ref as OODOS 2.x programs (plans/c6-oodos-programs.md, C6(b); oodos's
 # hw/future/oocc-programs.md, part 5). Every program the large model's native suites run optimised
 # (OOCC_MODEL=large OOCC_OPT=-O test/oocc/val.sh and ref.sh) is built by cl65 -t oodos -O and run under the pinned

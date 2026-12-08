@@ -1,4 +1,5 @@
 #!/bin/sh
+# oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
 # oocc: the freestanding library (lib/native816-free-large.lib; plans/oodos-kernel-asks.md, ask 1; spec/abi-65816.md
 # 9.7) under run816, in images with no crt0: entry.s, free.c and the library, nothing else, linked by free.cfg.
 #

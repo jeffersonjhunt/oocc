@@ -1,3 +1,4 @@
+/* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
 /* oocc C1(b): char/int conversions both ways, ++ and -- inside expressions, struct assignment and initialised
 ** local arrays. Each check returns its own number; all pass: 42. expect: 42 */
 struct pair { int a; char b; int c; };

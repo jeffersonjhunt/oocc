@@ -1,3 +1,4 @@
+; oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
 ; oocc: the entry of the freestanding library's test image (test/oocc/free/run.sh), in place of a crt0, as OODOS's
 ; OOFS.BIN has its own head.s: it is linked with lib/native816-free-large.lib and nothing else.
 ;

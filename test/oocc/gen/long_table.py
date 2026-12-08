@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
 """oocc C1(c): writes test/oocc/c/longtable.c, a table-driven test of the native back end's 32-bit operations.
 
 Python computes every expected value (C's semantics: two's complement, 32 bits, division toward zero), so no

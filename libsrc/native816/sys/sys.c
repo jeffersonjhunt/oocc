@@ -1,3 +1,4 @@
+/* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
 /*
 ** oocc: the native 65816 library's system layer under run816: each call a
 ** request through run816's mailbox (host.s; spec/run816-hostio.md).

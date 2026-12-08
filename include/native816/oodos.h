@@ -1,3 +1,4 @@
+/* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
 /*
 ** oocc C6(a): OODOS 2.x's system call from C, for programs built with
 ** cl65 -t oodos (plans/c6-oodos-programs.md). The C library's own system

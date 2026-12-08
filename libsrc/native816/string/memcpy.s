@@ -1,3 +1,4 @@
+; oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
 ; oocc C3(a): memcpy() for the native 65816 back end (plans/c3-optimiser.md), in place of PDCLib's C: a block
 ; move, 7 cycles a byte. All C data is in bank 0 (spec/abi-65816.md), so the move is bank 0 to bank 0 and leaves
 ; DBR 0, as it found it.

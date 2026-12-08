@@ -33,7 +33,7 @@
  * a BRK, COP, NMI or IRQ (the ROM traps them all), an unloadable image, or an emulator error. The ambiguity with
  * an image that returns 254 or 255 is sim65's too.
  *
- * Copyright (c) 2026 the oocc authors. zlib licence, as cc65's (LICENSE).
+ * oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
  */
 
 #include "ooe/test_api.h"

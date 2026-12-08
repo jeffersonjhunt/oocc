@@ -1,4 +1,5 @@
 #!/bin/sh
+# oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
 # The published OODOS card test/oodos/card.pin names (C6(a), plans/c6-oodos-programs.md): fetched once from the
 # assets bucket over HTTPS, its gzip checked against the pin's sha256, unpacked and cached under $OOCC_CACHE
 # (default ~/.cache/oocc), as ci/fetch-pin.sh caches the pinned repositories; prints the card image's path.

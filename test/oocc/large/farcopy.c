@@ -1,3 +1,4 @@
+/* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
 /* oocc C4(b): structs copied between banks in the large data model (spec/abi-65816.md section 9): static data in
 ** bank 2 (large.cfg), locals in bank 0, a buffer in bank 3 made from a long. A struct of 12 bytes (copied by
 ** n816_copy, through two 24-bit pointers) and one of 4 (through A and X) are assigned between every pair of banks,

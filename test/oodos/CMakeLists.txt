@@ -1,3 +1,4 @@
+# oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
 # oocc C6(a)'s harness for OODOS 2.x on the emulated OO-2 (harness.cpp), against ooe-6502's test API at the pinned
 # commit; test/oodos/run.sh builds it:
 #   cmake -S test/oodos -B build -Dooe-6502_DIR=<ooe-6502 build tree>

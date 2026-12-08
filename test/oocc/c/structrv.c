@@ -1,3 +1,4 @@
+/* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
 /* oocc, struct rvalues (plans/struct-rvalue.md, N4 (a)): a member of a struct that is no lvalue, read. A struct of 1,
 ** 2 or 4 bytes is carried as a basic type, and its member was taken by a shift down that left its neighbours above
 ** it: (one ? G1 : G2).a, an unsigned char of a 2-byte struct, read 0x6c18 for 0x18; a signed char wasn't extended;

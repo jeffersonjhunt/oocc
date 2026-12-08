@@ -1,3 +1,4 @@
+/* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
 /* oocc C1(b): globals and statics, initialised and not (crt0 copies DATA and RODATA to bank 0 and clears BSS),
 ** a string literal and a const table read by index. Each check returns its own number; all pass: 42.
 ** expect: 42 */

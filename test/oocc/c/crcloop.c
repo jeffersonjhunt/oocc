@@ -1,3 +1,4 @@
+/* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
 /* oocc C3(e): the templates of liboofs's CRC loop (plans/c3-optimiser.md), by what the code computes; run.sh runs
 ** it without -O and, in the gate's second run, with it.
 ** - A long's XOR, OR and AND with its left operand on the stack, the right one a byte read through a pointer, an

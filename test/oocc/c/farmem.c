@@ -1,3 +1,4 @@
+/* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
 /* oocc C4(c): memcpy, memmove and memset between and within the places C's data lives (plans/c4-large-data.md,
 ** C4(c) tests): static data (the data bank, bank 2 in the large model), a local (bank 0), the heap (bank 4) and,
 ** in the large model, buffers in banks 6, 7 and 8 made from longs. Every pair, both ways, at lengths 0, 1, odd and

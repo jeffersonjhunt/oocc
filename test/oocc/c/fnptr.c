@@ -1,3 +1,4 @@
+/* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
 /* oocc C1(d): function pointers, 24 bits in 4 bytes: their size; a function's address (code is in bank 1);
 ** initialised tables of them; calls through locals, globals, struct members, array elements and a pointer a call
 ** returns; first arguments of 0, 2 and 4 bytes with stacked ones; nested calls through pointers in the arguments;

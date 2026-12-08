@@ -1,3 +1,4 @@
+/* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
 /* oocc, the r0 stage's step 3 (plans/r0-loop.md): an interrupt handler whose callee keeps values in r4-r7 (-O's
 ** PromoteSlots), interrupting code that keeps its own there, under run816 --irq (test/oocc/irq/run.sh), with three
 ** stubs (stub.s).

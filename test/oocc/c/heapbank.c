@@ -1,3 +1,4 @@
+/* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
 /* oocc C4(c): malloc's blocks (plans/c4-large-data.md, C4(c) point 4 and tests). The heap is filled with blocks,
 ** each written whole and checked, freed in an order that leaves holes, and reused; the smallest blocks are freed
 ** and taken again, as a free block keeps its next pointer in its bytes (4 in the large model); and when all is

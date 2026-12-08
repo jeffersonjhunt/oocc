@@ -1,3 +1,4 @@
+/* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
 /* oocc, the r0 pointer stage (plans/r0-pointer.md, step 2): p[k] and *(p + k) with a constant k not negative keep
 ** k as the element's offset, read and written by Y (ldy #k; lda [r0],y in the large model, lda a:$k,y in the
 ** small), not added to the pointer; a negative k, and an element that is an array, are added as before; &p[k] is

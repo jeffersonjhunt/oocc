@@ -1,3 +1,4 @@
+/* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
 /* oocc C1(b): pointers to locals and globals, char and int through pointers, pointer arithmetic, arrays of int
 ** and of structs, struct members. Each check returns its own number; all pass: 42. expect: 42 */
 struct point { int x; unsigned char tag; int y; };

@@ -1,3 +1,4 @@
+/* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
 /* oocc C4(b): data pointers across banks in the large data model (spec/abi-65816.md section 9). Static data is in
 ** bank 2 (test/oocc/large/large.cfg, DBR set to it), locals in bank 0 (the stack), and a buffer in bank 3 is made
 ** from a long. Pointers to each are passed, returned, stored (in statics, locals, arrays, structs, through ->),

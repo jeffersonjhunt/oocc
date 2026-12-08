@@ -1,3 +1,4 @@
+; oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
 ; run816's host I/O self-test (oocc C1(e2), spec/run816-hostio.md): a hand-written 65816 program, no library,
 ; that makes one mailbox request of each kind and checks run816's answer. Run as "run816 hostio.bin arg1" with
 ; "xy" on stdin, it prints "mailbox: ok" to stdout through the mailbox and returns 42; a check that fails returns

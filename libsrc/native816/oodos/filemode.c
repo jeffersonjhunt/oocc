@@ -1,3 +1,4 @@
+/* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
 /* _PDCLIB_filemode( const char * ) for OODOS 2.x
 
    This file is part of the Public Domain C Library (PDCLib).

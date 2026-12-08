@@ -1,3 +1,4 @@
+/* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
 /* oocc, the r0 stage's step 3 (plans/r0-loop.md): longjmp past functions that keep values in r4-r7 (-O's
 ** PromoteSlots). A function that saved its caller's values there and is passed over by a longjmp never puts them
 ** back, so setjmp keeps r4-r7 in the jmp_buf and longjmp puts them back (libsrc/native816/setjmp.s).

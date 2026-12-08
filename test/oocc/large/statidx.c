@@ -1,3 +1,4 @@
+/* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
 /* oocc C4(e): static objects indexed by a computed value in the large data model (plans/c4e-large-speed.md, spec
 ** 9.3-9.5). An array, or a struct's array member, reached by name is in the data bank (bank 2 here:
 ** test/oocc/large/large.cfg, DBR set to it), so its element is reached by a 16-bit offset through DBR, and the

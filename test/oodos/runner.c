@@ -1,3 +1,4 @@
+/* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
 /*
 ** oocc C6(a): the runner, RUNNER.816: runs the programs a list names, one after
 ** another, by PROC_RUN, and says how each ended (plans/c6-oodos-programs.md,
