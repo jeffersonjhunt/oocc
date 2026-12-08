@@ -454,3 +454,74 @@ One round by a fresh read-only reviewer at 7b5c5c3da: no correctness bug. The ow
 - A. The builder's removal of cl65's -r, --register-vars and --register-space: kept.
 - B. The four inert #pragmas (register-vars, regvaraddr, inline-stdfuncs, allow-eager-inline): kept; unit 6 may
   decide whether they go.
+
+## Progress, unit 4 (branch fork/u4-trim, 2026-12-08)
+
+Built; not yet reviewed or merged. ca65 and ld65 keep the 6502, 65C02, W65C02 and 65816 CPUs and the bin and o816
+formats (the owner's answer 2); the targets are none and oodos everywhere. Against main 7f6f2a4c7 the branch
+removes 10,169 lines and adds 244 (84 files): src 5,587 removed, test 3,348, doc 1,232.
+
+- **The CPUs** (574231523): 6502X, 6502DTV, 65SC02, 65CE02, 4510, 45GS02, HuC6280, M740 and Sweet16 went from
+  src/common/cpu.c/h, ca65's instruction tables, addressing modes, operand parser, scanner (Q, Z, Rn, @, SP),
+  tokens, .P*/.IFP* directives and predefined symbols (easw16.c/h deleted), and the compiler's `__CPU_ISET_`
+  macros for them. The CPU_ISET bit values stay as they were, so `.cpu`, the kept symbols and `__CPU__` are
+  unchanged; the cpu_t enum is dense. CPU_ISET_65SC02 stays: it is the original CMOS set the 65C02, W65C02 and 65816
+  include, and the library and cpudetect test it. The five targets whose CPU went (supervision, lynx, pce, c65,
+  mega65) went with it.
+- **The targets** (14cae3584): src/common/target.c's table is none, module (until the next commit) and oodos, and
+  the Atari, OSI, PET and Agat character tables went; ca65's per-target symbols with it. cl65 --list-targets lists
+  none and oodos. (The message says "39 other" targets; it was 37, five having gone in the commit before.)
+- **The formats** (729955f5d): ld65's o65.c/h, xex.c/h and extsyms.c/h, the config's o65 and atari formats and
+  their attributes, --module-id; cl65's --module and --module-id; the module target. BINFMT_O816 keeps its value.
+  od65 and ar65 needed nothing.
+- **Errors:** `ca65 --cpu 4510` "Invalid CPU: '4510'"; `.P4510` "'.P4510' is not a recognized control command";
+  `.setcpu "huc6280"` "CPU not supported"; `-t c64` refused by ca65, ld65 and cl65; `FORMAT = o65` "File format
+  expected but got 'O65'", with a note naming bin, binary and o816; an o65 FORMATS entry "Format attribute
+  expected"; --module-id and --module unknown options. Each is plain from the code, so no must-fail test was added.
+- **Tests that went with the CPUs:** test/asm/opcodes' nine (6502x, 6502dtv, 65sc02, 65ce02, 4510, 45GS02,
+  huc6280, m740, sweet16; .s and .ref), cpudetect's nine refs for them, listing/210 (absx-idx-45gs02, with its
+  control and ref). cpudetect.s, allinst.inc and listings 109, 110 (65SC02 to 65C02), 211 and 313 lost their
+  removed-CPU parts; their new refs are the old ones with the removed bytes cut out.
+- **Docs** (093570eaf, a836d37e1): ca65.sgml, cpus.sgml (65SC02's section stays, as the original CMOS set),
+  cc65.sgml's macros, ld65.sgml's targets and FILES/FORMAT (bin and o816, pointing at doc/oodos.md), cl65.sgml's
+  usage and an OODOS example in place of `-t c64` (checked: both its four steps and its cl65 line build
+  ECHO.816), index.sgml, README. The first gate stopped at checkstyle on tabs pasted from cl65 -h; a836d37e1
+  expanded them.
+- **The test map** needed no change: the removed paths match src/ca65/, src/ld65/ and test/asm/; `test_map.py
+  check`: 1,744 paths, 100 rules.
+- **The guard, after each commit.** Byte identity is not possible for real ca65 objects: every predefined symbol's
+  name is in the object's string pool, and -g lists them, so removing CPU symbols changes every object. So the
+  guard builds the branch a second time with ca65 also predefining the removed symbols, main's values in main's
+  order; that build's objects must equal main's, which tests everything else.
+  - The six native libraries: 760 files (369 .s, 391 .o), 0 differ, at each commit.
+  - Every kept CPU's mnemonics by 60 operand forms (the 65816 in 6 variants): 51,240 sources, 109,970 outputs
+    (objects, messages, exit codes; 7,490 assemble), 0 differ. With the real build, messages and exit codes the
+    same, the objects differing in the string pool alone.
+  - Main's test/asm with the guard build: 202 files differ, all the removed CPUs' tests and the parts of
+    cpudetect.s and listings 109, 110, 210, 211 and 313 for them; the kept CPUs' opcode, listing and cpudetect
+    outputs are main's. `make -C test/asm` passes.
+  - oodos, byte for byte: oodos origin/main and oofs 2e75c89, built by its oocc.sh (scratch XDG_CACHE_HOME,
+    OOCC_PIN) with main and with each commit: OOFS.BIN, ECHO.816 and CTEST.816 the same.
+- **The check:** `ci/check.sh changed` on arm64 (full, since check.sh's comment changed): "oocc ci (changed: asm
+  diff full native oo2 oodos oodos-suites) PASSED: a836d37e1 on aarch64"; native tests 73 passed, the differential
+  2,000 and 500 agreed, 0 failed. No remote gate.
+- **Stayed, for the owner** (the questions below): ca65's .macpack docs for apple2, atari, cbm and module (their
+  files went in unit 2); ld65's Relocatable machinery and SF_ZP, now never true; cl65's --print-target-path;
+  cl65's .grc/.o65 refusals; EATab's comments.
+
+### Unit 4: questions for the owner
+
+1. ca65.sgml still documents `.MACPACK apple2`, `atari`, `cbm` and `module` (and lists atari and cbm under
+   .MACPACK), whose files went in unit 2: `.macpack cbm` is "Cannot open include file 'cbm.mac'". Recommend:
+   remove those sections and list generic and longbranch only (docs only).
+2. ld65's Relocatable memory-area flag, RelocatableBinFmt and SF_ZP ("o65 only") are now always false: bin and o816
+   are written as placed. Recommend: remove them in a follow-up, guarded by the o816 and library byte identity;
+   keep `type = zp` as a segment type.
+3. cl65's --print-target-path prints a target/ directory oocc doesn't ship. Recommend: remove the option.
+4. cl65 still refuses .grc and .o65/.emd/.joy/.mou/.ser/.tgi inputs by name ("no grc65", "no co65"). Recommend:
+   keep; the error is clearer than "unknown file type", and it costs a few lines.
+5. `.setcpu "huc6280"` says "CPU not supported" without the name, where `--cpu` says "Invalid CPU: '4510'".
+   Recommend: name it (a one-line change, cc65's message as it was).
+6. ca65's EATab comments still name removed CPUs' mnemonics among the kept ones (Table 0: seo, set, slw;
+   Table 1: tst). Recommend: trim them in the follow-up of question 2 (comments only).
+7. The 65SC02: its CPU went, its instruction-set bit stayed (above). Recommend: keep it so.
