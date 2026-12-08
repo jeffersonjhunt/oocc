@@ -2,7 +2,7 @@
 /* oocc: cc65's stdlib functions beyond C, natively (plans/c1e-libc.md, answer 6), through PDCLib's extension
 ** hook (_PDCLIB_EXTEND_STDLIB_H). posix_memalign is POSIX's; the heap's figures are cc65's.
 */
-#if __CC65_STD__ == __CC65_STD_CC65__
+#if __OOCC_STD__ == __OOCC_STD_CC65__
 int posix_memalign (void** memptr, size_t alignment, size_t size);
 /* The bytes free on the heap in all, and the largest block malloc() can give now */
 size_t __heapmemavail (void);

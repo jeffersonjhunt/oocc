@@ -6,7 +6,7 @@
 /* cc65's internal name for bzero(), declared in every mode, as cc65 does */
 void* __bzero (void* ptr, size_t n);
 
-#if __CC65_STD__ == __CC65_STD_CC65__
+#if __OOCC_STD__ == __OOCC_STD_CC65__
 void bzero (void* ptr, size_t n);                               /* BSD */
 char* strdup (const char* s);                                   /* SYSV/BSD */
 char* strndup (const char* s, size_t maxlen);                   /* SYSV/BSD */

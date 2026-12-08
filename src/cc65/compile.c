@@ -421,10 +421,10 @@ void Compile (const char* FileName)
     }
 
     /* Language standard that is supported */
-    DefineNumericMacro ("__CC65_STD_C89__", STD_C89);
-    DefineNumericMacro ("__CC65_STD_C99__", STD_C99);
-    DefineNumericMacro ("__CC65_STD_CC65__", STD_CC65);
-    DefineNumericMacro ("__CC65_STD__", IS_Get (&Standard));
+    DefineNumericMacro ("__OOCC_STD_C89__", STD_C89);
+    DefineNumericMacro ("__OOCC_STD_C99__", STD_C99);
+    DefineNumericMacro ("__OOCC_STD_CC65__", STD_CC65);
+    DefineNumericMacro ("__OOCC_STD__", IS_Get (&Standard));
 
     /* Optimization macros. Since no source code has been parsed for now, the
     ** IS_Get functions access the values in effect now, regardless of any

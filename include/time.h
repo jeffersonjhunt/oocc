@@ -92,7 +92,7 @@ time_t __fastcall__ time (time_t* t);
 void tzset (void);
 
 
-#if __CC65_STD__ >= __CC65_STD_CC65__
+#if __OOCC_STD__ >= __OOCC_STD_CC65__
 
 typedef unsigned char clockid_t;
 
