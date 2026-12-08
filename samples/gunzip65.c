@@ -1,3 +1,4 @@
+/* Altered for oocc by Jefferson J Hunt @ OOE, 2026. */
 /*
 ** gunzip65 - a gunzip utility for 6502-based machines.
 **

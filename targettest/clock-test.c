@@ -1,3 +1,4 @@
+/* Altered for oocc by Jefferson J Hunt @ OOE, 2026. */
 /* Calendar-clock test program
 **
 ** 2018-Sep-25, chris@groessler.org

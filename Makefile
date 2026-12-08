@@ -1,3 +1,4 @@
+# Altered for oocc by Jefferson J Hunt @ OOE, 2026.
 # ---- Display info during parsing phase ----
 SILENT:=$(findstring s,$(word 1, $(MAKEFLAGS)))
 ifneq ($(SILENT),s)

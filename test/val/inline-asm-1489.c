@@ -1,3 +1,4 @@
+/* Altered for oocc by Jefferson J Hunt @ OOE, 2026. */
 
 #include <stddef.h>
 #include <stdlib.h>

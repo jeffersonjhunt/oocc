@@ -1,3 +1,4 @@
+/* Altered for oocc by Jefferson J Hunt @ OOE, 2026. */
 /*
 ** Simple ("tiny") shell to test filename and directory functions.
 ** Copyright (c) 2013,2016 Christian Groessler, chris@groessler.org

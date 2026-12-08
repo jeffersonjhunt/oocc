@@ -1,3 +1,4 @@
+/* Altered for oocc by Jefferson J Hunt @ OOE, 2026. */
 /*
 ** Test a function that formats and writes characters into a string buffer.
 ** This program does not test formatting.  It tests some behaviors that are

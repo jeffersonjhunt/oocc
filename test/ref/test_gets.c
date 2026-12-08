@@ -1,3 +1,4 @@
+/* Altered for oocc by Jefferson J Hunt @ OOE, 2026. */
 /*
   !!DESCRIPTION!! gets test
   !!LICENCE!!     Public domain

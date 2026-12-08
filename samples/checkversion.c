@@ -1,3 +1,4 @@
+/* Altered for oocc by Jefferson J Hunt @ OOE, 2026. */
 /* oocc: __OOCC__ is oocc's version as a number, (VER_MAJOR * 0x10000) + (VER_MINOR * 0x100) + VER_PATCH,
  * a byte for each part (src/common/version.c). cc65's __CC65__ is no longer defined.
  */
