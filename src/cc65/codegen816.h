@@ -92,7 +92,7 @@ void n816_getstatic (unsigned Flags, uintptr_t Label, long Offs);
 void n816_putstatic (unsigned Flags, uintptr_t Label, long Offs);
 void n816_getind (unsigned Flags, unsigned Offs);
 void n816_putind (unsigned Flags, unsigned Offs);
-void n816_leasp (int Offs);
+void n816_leasp (unsigned Flags, int Offs);
 void n816_addaddr_local (unsigned Flags, int Offs);
 void n816_addaddr_static (unsigned Flags, uintptr_t Label, long Offs);
 void n816_addlocal (unsigned Flags, int Offs);
@@ -116,6 +116,9 @@ void n816_callind (unsigned PullSlot, unsigned ArgSize);
 unsigned n816_argframe_begin (void);
 void n816_argframe_put (unsigned Flags, unsigned At);
 void n816_argframe_end (unsigned Size);
+/* H2 */
+void n816_tmpaddr (unsigned Flags);
+const char* n816_tmpname (void);
 
 void n816_switch (struct Collection* Nodes, unsigned DefaultLabel, unsigned Depth);
 

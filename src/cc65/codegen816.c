@@ -138,10 +138,23 @@ static ArgFrame ArgFrames[MAX_ARGFRAMES];
 static unsigned ArgFrameCount;
 static unsigned ArgFrameNextId;
 
+/* oocc (H2, plans/rvalue-addr.md): the function's temporaries, a frame of
+** this kind opened at its entry, always ArgFrames[0] in a function: made
+** below the first argument's slot with its size a placeholder, and that size
+** put in at its exit (n816_leave), when every temporary is known. With none,
+** the frame's code is taken out again, and the function is as it was.
+*/
+static unsigned TmpSize;        /* The bytes of temporaries made so far */
+static void TmpRegionOpen (void);
+static unsigned TmpRegionClose (void);
 
 
-static const char* StackOperand (unsigned D, int Offs)
-/* D, and the placeholder of each open frame below cc65's offset Offs */
+
+static const char* StackOperandPast (unsigned D, int Offs, int Past0)
+/* D, and the placeholder of each open frame below cc65's offset Offs; of the
+** function's frame of temporaries (ArgFrames[0]) if Past0 is 1, not if 0, and
+** if -1 as Offs says (J1: AddrOffs)
+*/
 {
     static char Bufs[4][128];
     static unsigned Next;
@@ -149,11 +162,20 @@ static const char* StackOperand (unsigned D, int Offs)
     unsigned I;
     int Len = sprintf (B, "%u", D);
     for (I = 0; I < ArgFrameCount; ++I) {
-        if (Offs >= ArgFrames[I].Base && Len < 110) {
+        int Past = (I == 0 && Past0 >= 0)? Past0 : Offs >= ArgFrames[I].Base;
+        if (Past && Len < 110) {
             Len += sprintf (B + Len, "+__va%u", ArgFrames[I].Id);
         }
     }
     return B;
+}
+
+
+
+static const char* StackOperand (unsigned D, int Offs)
+/* D, and the placeholder of each open frame below cc65's offset Offs */
+{
+    return StackOperandPast (D, Offs, -1);
 }
 
 
@@ -286,6 +308,7 @@ void n816_enter (unsigned Flags attribute ((unused)),
         }
         AddCodeLine ("pha");
     }
+    TmpRegionOpen ();
 }
 
 
@@ -296,7 +319,7 @@ void n816_leave (void)
 */
 {
     const FuncDesc* D = CurrentFunc->Desc;
-    unsigned ToDrop = (unsigned) -StackPtr;
+    unsigned ToDrop = (unsigned) -StackPtr + TmpRegionClose ();
     if (N816_FirstInRegister (D)) {
         ToDrop += N816_ArgSlot (D->SymTab->SymHead->Type);
     }
@@ -1518,12 +1541,16 @@ void n816_putind (unsigned Flags, unsigned Offs)
 
 
 
-static const char* AddrOffs (int Offs)
+static const char* AddrOffs (unsigned Flags, int Offs)
 /* The distance from S of a local at cc65's offset Offs: its address is S plus
-** this, any size (no 255 limit: it is added, not an operand).
+** this, any size (no 255 limit: it is added, not an operand). Past the
+** function's frame of temporaries if it is an argument's, as CF_STACKARG or
+** CF_STACKLOCAL says (J1: a local's address with a constant folded in may be
+** any offset, its end 0, the first argument's); with neither, as Offs says.
 */
 {
-    return StackOperand ((unsigned) (Offs - StackPtr + 1) & 0xFFFF, Offs);
+    int Past0 = (Flags & CF_STACKARG) != 0? 1 : (Flags & CF_STACKLOCAL) != 0? 0 : -1;
+    return StackOperandPast ((unsigned) (Offs - StackPtr + 1) & 0xFFFF, Offs, Past0);
 }
 
 
@@ -1552,7 +1579,7 @@ static int InFrame (int Offs)
 
 
 
-void n816_leasp (int Offs)
+void n816_leasp (unsigned Flags, int Offs)
 /* The primary = the address of a local (the stack is in bank 0; in the large
 ** data model the bank, 0, is in X, or what a constant folded into Offs makes
 ** of it)
@@ -1561,7 +1588,7 @@ void n816_leasp (int Offs)
     unsigned Hi = AddrOffsHigh (Offs);
     AddCodeLine ("tsc");
     AddCodeLine ("clc");
-    AddCodeLine ("adc #%s", AddrOffs (Offs));
+    AddCodeLine ("adc #%s", AddrOffs (Flags, Offs));
     if (DataModelLarge) {
         if (InFrame (Offs)) {
             /* S and a local's or an argument's offset: within bank 0, no
@@ -1590,7 +1617,7 @@ void n816_addaddr_local (unsigned Flags, int Offs)
         AddCodeLine ("sta r0");
         AddCodeLine ("tsc");
         AddCodeLine ("clc");
-        AddCodeLine ("adc #%s", AddrOffs (Offs));
+        AddCodeLine ("adc #%s", AddrOffs (Flags, Offs));
         AddCodeLine ("clc");
         AddCodeLine ("adc r0");
         AddCodeLine ("ldx #$0000");
@@ -1601,7 +1628,7 @@ void n816_addaddr_local (unsigned Flags, int Offs)
         AddCodeLine ("stx r0+2");
         AddCodeLine ("tsc");
         AddCodeLine ("clc");
-        AddCodeLine ("adc #%s", AddrOffs (Offs));
+        AddCodeLine ("adc #%s", AddrOffs (Flags, Offs));
         AddCodeLine ("tay");
         AddCodeLine ("lda #$%04X", AddrOffsHigh (Offs));
         AddCodeLine ("adc r0+2");
@@ -1619,7 +1646,7 @@ void n816_addaddr_local (unsigned Flags, int Offs)
     AddCodeLine ("sta r0");
     AddCodeLine ("tsc");
     AddCodeLine ("clc");
-    AddCodeLine ("adc #%s", AddrOffs (Offs));
+    AddCodeLine ("adc #%s", AddrOffs (Flags, Offs));
     AddCodeLine ("clc");
     AddCodeLine ("adc r0");
 }
@@ -2560,9 +2587,54 @@ void n816_argframe_put (unsigned Flags, unsigned At)
 
 
 
+static int IsSymChar (char C)
+/* True if C may be part of an assembler symbol's name */
+{
+    return IsAlNum (C) || C == '_' || C == '@';
+}
+
+
+
+static int IsSimpleTerm (const char* P, size_t Len)
+/* True if the Len characters at P are one term ReplacePlaceholder may fold:
+** decimal digits, a symbol's name, or a "$" and hex digits
+*/
+{
+    size_t I;
+    if (Len == 0) {
+        return 0;
+    }
+    if (*P == '$') {
+        if (Len == 1) {
+            return 0;
+        }
+        for (I = 1; I < Len; ++I) {
+            if (!IsXDigit (P[I])) {
+                return 0;
+            }
+        }
+        return 1;
+    }
+    for (I = 0; I < Len; ++I) {
+        if (!IsSymChar (P[I])) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+
+
 static int ReplacePlaceholder (CodeEntry* E, const char* Name, unsigned Size)
-/* Put Size for Name in E's operand ("n+__va1+__va2" or "__va1"). Returns
-** true if E's operand had it.
+/* Put Size for Name in E's operand. A sum of simple terms ("n+__va1+__va2",
+** "__va1", an asm statement's "$05+__va1") is folded: its decimal terms and
+** Size summed, first, and the others kept after it, as the code generator
+** and the optimizer read a stack operand. Any other operand (an asm
+** statement's "$08+__va1+2-2", "<($03+__va1+1)", "$08+__va1-$06+__va1": K1,
+** K2) has every Name, bounded by characters no symbol has, replaced by Size
+** where it stands, and an argument's "$08+__va1" by the one number it is
+** ("$0A"), so that "-%o" subtracts all of it. Returns true if E's operand
+** had it.
 */
 {
     const char* A = E->Arg;
@@ -2570,16 +2642,62 @@ static int ReplacePlaceholder (CodeEntry* E, const char* Name, unsigned Size)
     char Rest[128];
     unsigned long N = 0;
     size_t NameLen = strlen (Name);
+    size_t Len;
     int Found = 0;
+    int Simple = 1;
     const char* P;
     Rest[0] = '\0';
     if (A == 0 || strstr (A, Name) == 0) {
         return 0;
     }
-    P = A;
-    while (*P) {
+    for (P = A; Simple && *P; ) {
         const char* End = strchr (P, '+');
-        size_t Len = End? (size_t) (End - P) : strlen (P);
+        Len = End? (size_t) (End - P) : strlen (P);
+        Simple = IsSimpleTerm (P, Len);
+        P = End? End + 1 : P + Len;
+        if (End && *P == '\0') {
+            Simple = 0;
+        }
+    }
+    if (!Simple) {
+        Len = 0;
+        P = A;
+        while (*P && Len + 24 < sizeof (Buf)) {
+            const char* H = P + 1;
+            while (*P == '$' && IsXDigit (*H)) {
+                ++H;
+            }
+            if (H > P + 1 && *H == '+' && strncmp (H + 1, Name, NameLen) == 0 &&
+                (P == A || !IsSymChar (P[-1])) && !IsSymChar (H[1 + NameLen])) {
+                /* asmstmt.c's "$08+__vaN", the offset of an argument: one
+                ** number, as "-%o" and "%o*2" mean it
+                */
+                unsigned long V = strtoul (P + 1, 0, 16) + Size;
+                Len += sprintf (Buf + Len, (V > 0xFF)? "$%04lX" : "$%02lX", V);
+                P = H + 1 + NameLen;
+                Found = 1;
+            } else if (strncmp (P, Name, NameLen) == 0 &&
+                (P == A || !IsSymChar (P[-1])) && !IsSymChar (P[NameLen])) {
+                Len += sprintf (Buf + Len, "%u", Size);
+                P += NameLen;
+                Found = 1;
+            } else {
+                Buf[Len++] = *P++;
+            }
+        }
+        if (*P) {
+            Internal ("An operand too long for its frame's size: %s", A);
+        }
+        if (!Found) {
+            return 0;
+        }
+        Buf[Len] = '\0';
+        CE_SetArg (E, Buf);
+        return 1;
+    }
+    for (P = A; *P; ) {
+        const char* End = strchr (P, '+');
+        Len = End? (size_t) (End - P) : strlen (P);
         if (Len == NameLen && strncmp (P, Name, Len) == 0) {
             N += Size;
             Found = 1;
@@ -2618,4 +2736,135 @@ void n816_argframe_end (unsigned Size)
         ReplacePlaceholder (CS_GetEntry (CS->Code, I), Name, Size);
     }
     StackPtr -= (int) Size;
+}
+
+
+
+static void TmpRegionOpen (void)
+/* The function's frame of temporaries: S moved down by a placeholder, below
+** the first argument's slot (cc65's offsets from 0 up are past it). Any frame
+** of an earlier function left open by an error is forgotten.
+*/
+{
+    ArgFrame* F = &ArgFrames[0];
+    ArgFrameCount = 1;
+    TmpSize = 0;
+    F->Base = 0;
+    F->Id = ++ArgFrameNextId;
+    AddCodeLine ("tsc");
+    AddCodeLine ("sec");
+    AddCodeLine ("sbc #__va%u", F->Id);
+    AddCodeLine ("tcs");
+}
+
+
+
+static unsigned TmpRegionClose (void)
+/* At the function's exit: the size of its temporaries put into every operand
+** that reaches past them, and returned; with none, the code that made the
+** frame is taken out.
+*/
+{
+    char Name[32];
+    unsigned I;
+    unsigned Count = CS_GetEntryCount (CS->Code);
+    if (ArgFrameCount != 1) {
+        Internal ("Argument frames left open at the function's end: %u", ArgFrameCount);
+    }
+    ArgFrameCount = 0;
+    sprintf (Name, "__va%u", ArgFrames[0].Id);
+    for (I = 0; I < Count; ++I) {
+        CodeEntry* E = CS_GetEntry (CS->Code, I);
+        if (TmpSize == 0 && I >= 2 && I + 1 < Count && E->OPC == OP65_SBC &&
+            E->Arg != 0 && strcmp (E->Arg, Name) == 0) {
+            /* tsc, sec, sbc #__vaN, tcs: not needed */
+            CHECK (CS_GetEntry (CS->Code, I - 1)->OPC == OP65_SEC);
+            CS_DelEntries (CS->Code, I - 2, 4);
+            Count -= 4;
+            I -= 3;
+            continue;
+        }
+        if (TmpSize > 0) {
+            ReplacePlaceholder (E, Name, TmpSize);
+        } else if (E->Arg != 0 && strstr (E->Arg, Name) != 0) {
+            /* Every "+__vaN" taken out: the operand as it would have been
+            ** (an asm statement's "$05+__vaN" stays "$05"; K2: each of two,
+            ** "$08+__vaN-$06+__vaN")
+            */
+            char Buf[128];
+            const char* A = E->Arg;
+            const char* P;
+            size_t NameLen = strlen (Name);
+            size_t Len = 0;
+            CHECK (strlen (A) < sizeof (Buf));
+            for (P = A; *P; ) {
+                if (*P == '+' && strncmp (P + 1, Name, NameLen) == 0 &&
+                    !IsSymChar (P[1 + NameLen])) {
+                    P += 1 + NameLen;
+                } else {
+                    Buf[Len++] = *P++;
+                }
+            }
+            Buf[Len] = '\0';
+            CE_SetArg (E, Buf);
+        }
+    }
+    return TmpSize;
+}
+
+
+
+const char* n816_tmpname (void)
+/* The placeholder of the function's frame of temporaries, for an asm
+** statement's offset of a local past it (asmstmt.c's %o)
+*/
+{
+    static char Name[32];
+    sprintf (Name, "__va%u", ArgFrames[0].Id);
+    return Name;
+}
+
+
+
+void n816_tmpaddr (unsigned Flags)
+/* oocc (H2): the primary, a struct of 1, 2 or 4 bytes carried in A (and X)
+** as a value of the type Flags gives, is put into a new temporary in the
+** function's frame of them; the primary is then its address (the stack is in
+** bank 0: in the large data model X is 0, spec/abi-65816.md 9.3). It lives
+** until the function returns, which is past the end of the full expression
+** that made it.
+*/
+{
+    unsigned Size = (Flags & CF_TYPEMASK) == CF_LONG? 4 : 2;
+    int      D    = ArgFrames[0].Base - StackPtr + 1 + (int) TmpSize;
+    char     Lo[160];
+    char     Hi[160];
+    int      LoLen, HiLen;
+    unsigned I;
+    if (ArgFrameCount < 1) {
+        Internal ("No frame of temporaries");
+    }
+    if (D < 1 || D + (int) Size - 2 > 255) {
+        n816_todo ("a temporary more than 255 bytes from the stack pointer");
+        return;
+    }
+    /* Past every argument frame made since: their placeholders */
+    LoLen = sprintf (Lo, "%d", D);
+    HiLen = sprintf (Hi, "%d", D + 2);
+    for (I = 1; I < ArgFrameCount && LoLen < 140; ++I) {
+        LoLen += sprintf (Lo + LoLen, "+__va%u", ArgFrames[I].Id);
+        HiLen += sprintf (Hi + HiLen, "+__va%u", ArgFrames[I].Id);
+    }
+    AddCodeLine ("sta %s,s", Lo);
+    if (Size == 4) {
+        AddCodeLine ("txa");
+        AddCodeLine ("sta %s,s", Hi);
+    }
+    AddCodeLine ("tsc");
+    AddCodeLine ("clc");
+    AddCodeLine ("adc #%s", Lo);
+    if (DataModelLarge) {
+        AddCodeLine ("ldx #$0000");
+    }
+    TmpSize += Size;
 }

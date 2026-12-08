@@ -137,6 +137,14 @@ static void CopyStruct (ExprDesc* LExpr, ExprDesc* RExpr)
 
         /* Restore the indirection level of lhs */
         ED_IndExpr (LExpr);
+
+        /* oocc (N4): natively, an rvalue still, though loaded as an lvalue,
+        ** its loads as they were: (s = t).m = 1 is refused (upstream stores
+        ** to s, UPSTREAM-BUGS.md)
+        */
+        if (Native816) {
+            LExpr->Flags |= E_NOT_LVAL;
+        }
     }
 
     /* Clear the tested flag set during loading. This is not neccessary
@@ -641,6 +649,7 @@ void OpAssign (const GenDesc* Gen, ExprDesc* Expr, const char* Op)
 /* Parse an "=" (if 'Gen' is 0) or "op=" operation */
 {
     const Type* ltype = Expr->Type;
+    int         NoLVal = 0;     /* oocc (H4): refused, as no lvalue */
 
     ExprDesc Expr2;
     ED_Init (&Expr2);
@@ -656,8 +665,11 @@ void OpAssign (const GenDesc* Gen, ExprDesc* Expr, const char* Op)
         /* Check for assignment to incomplete type */
         if (IsIncompleteESUType (ltype)) {
             Error ("Assignment to incomplete type '%s'", GetFullTypeName (ltype));
-        } else if (ED_IsRVal (Expr)) {
-            /* Assignment can only be used with lvalues */
+        } else if (!ED_IsModifiable (Expr)) {
+            /* Assignment can only be used with lvalues (oocc, N4: natively,
+            ** not a member of a struct rvalue loaded as an lvalue)
+            */
+            NoLVal = 1;
             if (IsTypeArray (ltype)) {
                 Error ("Array type '%s' is not assignable", GetFullTypeName (ltype));
             } else if (IsTypeFunc (ltype)) {
@@ -679,7 +691,15 @@ void OpAssign (const GenDesc* Gen, ExprDesc* Expr, const char* Op)
     ** allow it here.
     ** Note: IsClassStruct() is also true for union types.
     */
-    if (IsClassStruct (ltype)) {
+    if (IsClassStruct (ltype) && Native816 && NoLVal) {
+        /* oocc (H4): natively, after the error, the right side is parsed
+        ** and no copy made: the left side may be a value in the primary
+        ** that no address reaches, as (c ? s : t) = u's is (upstream copies
+        ** to it, and stops: "Unknown address type", UPSTREAM-BUGS.md)
+        */
+        hie1 (&Expr2);
+        ED_FinalizeRValLoad (Expr);
+    } else if (IsClassStruct (ltype)) {
         /* Copy the struct or union by value */
         CopyStruct (Expr, &Expr2);
     } else if (IsTypeFragBitField (ltype)) {
@@ -721,8 +741,8 @@ void OpAddSubAssign (const GenDesc* Gen, ExprDesc *Expr, const char* Op)
         ** break, so this is the best error recovery.
         */
     } else {
-        /* We must have an lvalue */
-        if (ED_IsRVal (Expr)) {
+        /* We must have an lvalue (oocc, N4: as above) */
+        if (!ED_IsModifiable (Expr)) {
             Error ("Invalid lvalue in assignment");
         } else if (IsQualConst (Expr->Type)) {
             /* The left side must not be const qualified */

@@ -983,11 +983,11 @@ void g_getind (unsigned Flags, unsigned Offs)
 
 
 
-void g_leasp (int Offs)
+void g_leasp (unsigned Flags attribute ((unused)), int Offs)
 /* Fetch the address of the specified symbol into the primary register */
 {
     if (Native816) {
-        n816_leasp (Offs);
+        n816_leasp (Flags, Offs);
         return;
     }
     unsigned char Lo, Hi;
