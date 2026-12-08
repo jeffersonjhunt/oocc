@@ -23,6 +23,8 @@
         .i16
 
         .export __STARTUP__ : absolute = 1
+        .export initmainargs : absolute = 1     ; the compiler's import for a main() with parameters: this start-up
+                                                ; always passes them (plans/lean-start.md)
 .ifdef __OOCC_LARGE__
         .export __oocc_model_large : absolute = 1       ; the large data model's (spec/abi-65816.md 9.1)
 .else

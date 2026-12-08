@@ -8,7 +8,7 @@
 #include <time.h>
 #include <oodos.h>
 
-extern unsigned long _oodos_ms0;        /* sys.c's _oocc_args, at the start */
+extern unsigned long _oodos_ms0;        /* crt0.s's, at the start */
 
 clock_t clock (void)
 {
