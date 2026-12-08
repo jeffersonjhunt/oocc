@@ -105,3 +105,63 @@ Say "as recommended", or answer by number. The answers are recorded below, verba
    native files alone skips them.
 3. The differential test runs at its full seed count for any change to the native code generator or optimiser.
    Every other change skips it.
+
+## Progress
+
+**Built (2026-12-08, b46771c95 on `ci/changed`).**
+- `ci/test_map.py` (stdlib only, `python3 -I`), after oodos's `tools/test_map.py` (62385b0):
+  - `select [BASE]` compares the working tree, untracked files too, with BASE's merge base; `--commit REV` compares
+    REV as committed instead (what check.sh checks), and `--map REV` reads the map and check.sh from REV. It prints
+    each changed path with its rule on stderr and `steps NAME...` on stdout. A changed path with no rule exits 1.
+  - `check` holds every tracked path, and every untracked one not ignored, to a rule, and every name a rule gives to
+    a step of check.sh (`--commit REV`: REV's tree, map and check.sh).
+- `ci/check.sh changed [BASE]`: the steps that can be chosen are `when GROUP SUITE COMMAND...` lines, which
+  test_map.py reads for the names. Groups: upstream6502, native, diff, oo2, oodos, oodos-suites; suites: run, val,
+  pdclib, ref, misc, large, free, irq, split (each in every model it runs in), oo2-lib, oo2-s1, oodos-ld65, oodos-run,
+  oodos-osh; and run816. Always: checkstyle, sorted, bin with `-Werror`, the banner, and the map's check. run816 is
+  built and self-tested for any native suite, diff or run816; the native libraries for anything but upstream6502 and
+  run816. It checks HEAD as committed (it says so, and notes uncommitted changes), and refuses to run in
+  ci/remote.sh's copy, which has no history. It prints the paths and what they chose first, and ends
+  `=== oocc ci (changed: NAMES) PASSED: SHA on ARCH`. With no argument, the same steps in the same order as before.
+- `ci/test-map.txt`, 105 rules over 4,836 paths. The main ones:
+  - src/cc65: the 65816-only files are codegen816.[ch] and codeopt816.[ch] (no coptimize816, templates or n816_ files
+    exist); they choose native, diff, oo2, oodos, oodos-suites. The rest of src/cc65, codegen.c's dispatch and
+    codeopt.c included, is shared: the same plus upstream6502 (answers 2 and 3).
+  - src/ld65/o816.[ch]: oodos, oodos-suites. src/ld65, src/ca65, src/common, src/ar65, src/Makefile, the top Makefile:
+    upstream6502, native, oo2, oodos. src/cl65: upstream6502, oodos; src/od65: upstream6502, split, oo2-s1; the other
+    tools: upstream6502. The Windows project files: none.
+  - libsrc/native816: oodos/ chooses oodos, oodos-suites; oo2/ and oo2*.cfg oo2, split; free/ free; native*.cfg
+    native, diff; the rest native, oo2, oodos, oodos-suites. libsrc's 6502 folders and asminc: upstream6502
+    (asminc/oocc816.inc, which no test uses: none).
+  - include/native816: native, oo2, oodos (oodos.h: oodos); include/: upstream6502 and those; cfg/oodos.cfg: oodos,
+    oodos-suites; cfg/: upstream6502.
+  - test/oocc/X, test/oo2/X, test/oodos/X: that suite, plus its other users (test/oocc/lean: run, oo2-lib,
+    oodos-run; val.sh and ref.sh also oodos-suites, which reads their skip lists; split.sh also oodos-run).
+    upstream's test/val and test/ref: upstream6502, their native suite and oodos-suites; test/misc upstream6502, misc.
+  - util/run816: run816, native, diff; the pins: their users (ooe-6502.pin: everything that runs on the emulator).
+  - ci/: check.sh, the map and the banner check choose nothing (the quick steps run them); fetch-pin.sh and
+    fetch-card.sh their users. plans/, doc/, spec/, *.md: none.
+- BRIEF.md's "How it is tested" states the rule.
+
+**Checks.**
+- `test_map.py check` passes on the tree (4,836 paths, 105 rules). With an untracked `zz-scratch.txt` it fails:
+  `test_map: no rule for zz-scratch.txt`, exit 1 (and `select` too: `no rule in ci/test-map.txt for: zz-scratch.txt`).
+  The file was removed.
+- `select` on the recorded branches. They are merged, so their merge base with origin/main is their tip and the diff
+  is empty; BASE is the merge commit's first parent and `--commit` the branch's tip:
+  - origin/feat/o816-layouts (BASE d73653bfb^1): src/ca65/macro.c chose upstream6502, native, oo2, oodos;
+    src/ld65/o816.c oodos, oodos-suites; the tests run, oodos-ld65, oodos-run; the docs none.
+    `steps native oo2 oodos oodos-ld65 oodos-run oodos-suites run upstream6502`: everything but diff.
+  - origin/feat/unused-warn (BASE 7f67a0b7c^1): ten shared src/cc65 files, so
+    `steps diff misc native oo2 oodos oodos-suites run upstream6502`: everything.
+  - origin/fix/heapmaxavail (BASE 225b0ca42^1): libsrc/native816/oodos/heap.c, which only oodos.lib holds, and
+    test/oodos's: `steps oodos oodos-run oodos-suites`. Narrower than the table's "libsrc/native816": the change
+    was OODOS's own.
+  - da3ca3a5b, this plan alone: `steps` (the quick steps only).
+- The full `ci/check.sh`'s steps, by a dry run and by the real run, are the old run's (b1bd3bc9e's gate) line for
+  line: 62 `===` lines, the same commands, both models, OODOS_SAMPLE as before.
+- `ci/check.sh changed` on this branch: chose none, so checkstyle, sorted, bin and the banner;
+  `=== oocc ci (changed: none) PASSED: b46771c95 on aarch64`, 6 s.
+- Full `ci/check.sh`, arm64: `=== oocc ci PASSED: b46771c95 on aarch64`, 282 s.
+- Full `ci/check.sh` by ci/remote.sh on ren, x86-64: `=== oocc ci PASSED: b46771c95 on x86_64`, 340 s; its 62 steps
+  are the old x86-64 run's, OOCC_OODOS_SAMPLE=4 included.
