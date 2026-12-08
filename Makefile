@@ -5,7 +5,7 @@ ifneq ($(SILENT),s)
     $(info Using Makefile: $(realpath $(firstword $(MAKEFILE_LIST))) $(MAKECMDGOALS))
 endif
 
-.PHONY: all mostlyclean clean install zip avail unavail bin lib doc html info samples test util checkstyle check checkprefix
+.PHONY: all mostlyclean clean install zip avail unavail bin lib doc html info test util checkstyle check checkprefix
 
 .SUFFIXES:
 
@@ -14,7 +14,6 @@ all:
 	@$(MAKE) -C libsrc      --no-print-directory $@
 	@$(MAKE) -C doc         --no-print-directory $@
 	@$(MAKE) -C util        --no-print-directory $@
-	@$(MAKE) -C samples     --no-print-directory $@
 	@$(MAKE) checkprefix    --no-print-directory
 
 zip:
@@ -22,7 +21,6 @@ zip:
 	@$(MAKE) -C libsrc      --no-print-directory $@
 	@$(MAKE) -C doc         --no-print-directory $@
 	@$(MAKE) -C util        --no-print-directory $@
-	@$(MAKE) -C samples     --no-print-directory $@
 
 install:
 ifndef PREFIX
@@ -34,16 +32,13 @@ endif
 	@$(MAKE) -C libsrc     --no-print-directory $@
 	@$(MAKE) -C doc        --no-print-directory $@
 	@$(MAKE) -C util       --no-print-directory $@
-	@$(MAKE) -C samples    --no-print-directory $@
 
 mostlyclean clean:
 	@$(MAKE) -C src        --no-print-directory $@
 	@$(MAKE) -C libsrc     --no-print-directory $@
 	@$(MAKE) -C doc        --no-print-directory $@
 	@$(MAKE) -C util       --no-print-directory $@
-	@$(MAKE) -C samples    --no-print-directory $@
 	@$(MAKE) -C test       --no-print-directory $@
-	@$(MAKE) -C targettest --no-print-directory $@
 
 avail unavail:
 # FIXME: actually not true, PREFIX is ignored?
@@ -61,9 +56,6 @@ lib:
 
 doc html info:
 	@$(MAKE) -C doc        --no-print-directory $@
-
-samples:
-	@$(MAKE) -C samples    --no-print-directory $@
 
 util:
 	@$(MAKE) -C util       --no-print-directory $@
@@ -103,5 +95,3 @@ check:
 	@$(MAKE) -C ci/style sorted     --no-print-directory
 	@$(MAKE) -C src test                  --no-print-directory
 	@$(MAKE) test
-	@$(MAKE) -C targettest platforms      --no-print-directory
-	@$(MAKE) -C samples platforms         --no-print-directory
