@@ -7,6 +7,9 @@
 /* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE,                          */
 /* under the zlib licence (LICENSE).                                         */
 /*                                                                           */
+/* RunOpt, the optimizer's entry, was cc65's codeopt.c's, (C) 2001-2012      */
+/* Ullrich von Bassewitz, zlib (licenses/cc65_LICENSE); altered for oocc.    */
+/*                                                                           */
 /*****************************************************************************/
 
 
@@ -52,7 +55,6 @@
 /* cc65 */
 #include "codeent.h"
 #include "codeopt.h"
-#include "codeopt816.h"
 #include "codeseg.h"
 #include "coptjmp.h"
 #include "datatype.h"
@@ -3196,5 +3198,21 @@ void RunOpt816 (CodeSeg* S)
             OptBranchDist (S);
             Size = CodeSize (S);
         } while (Size < Before);
+    }
+}
+
+
+
+void RunOpt (CodeSeg* S)
+/* Run the optimizer. oocc: the optimizer is the native one, RunOpt816;
+** cc65's 6502 steps went with the 6502 back end (plans/clean-fork.md, unit 3).
+** Without -O, branches out of reach are still made long (C3(d)): ca65 doesn't
+** choose a branch's size.
+*/
+{
+    if (S->Optimize) {
+        RunOpt816 (S);
+    } else {
+        FitBranches816 (S);
     }
 }
