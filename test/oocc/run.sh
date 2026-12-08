@@ -211,7 +211,8 @@ else
 fi
 # test/oocc/err/unusedset.c (plans/unused-warn.md) must compile, "Variable 'NAME' is set but never read" given for
 # exactly the names each line marks WARN, and WARN-EOF's at the end of the file, and no other message; with -W
-# -unused-set-var none, nor for a 6502 target; unusedsetok.c, what is read or stays silent, must compile with no message
+# -unused-set-var none; unusedsetok.c, what is read or stays silent, must compile with no message. (Its check that a
+# 6502 compile gave none went with the 6502 back end: plans/clean-fork.md, unit 3, the owner's answer 1)
 f=$H/err/unusedset.c
 eof=$(($(wc -l <"$f") + 1))
 want=$(awk -v eof="$eof" '{ n = split($0, w, " "); for (i = 1; i <= n; i++) {
@@ -221,16 +222,15 @@ if msgs=$("$BIN/cc65" --native816 $MODEL $OOCC_OPT -o "$W/unusedset.s" "$f" 2>&1
     got=$(echo "$msgs" | sed -n "s/^.*unusedset\.c:\([0-9]*\): Warning: Variable '\([^']*\)' is set but never read\$/\1 \2/p" |
         sort)
     off=$("$BIN/cc65" --native816 $MODEL $OOCC_OPT -W -unused-set-var -o "$W/unusedset0.s" "$f" 2>&1) || off="failed: $off"
-    six=$("$BIN/cc65" -o "$W/unusedset6.s" "$f" 2>&1) || six="failed: $six"
     ok=$("$BIN/cc65" --native816 $MODEL $OOCC_OPT -o "$W/unusedsetok.s" "$H/err/unusedsetok.c" 2>&1) ||
         ok="failed: $ok"
     if [ -n "$want" ] && [ "$want" = "$got" ] &&
         [ "$(echo "$msgs" | wc -l | tr -d ' ')" -eq "$(echo "$want" | wc -l | tr -d ' ')" ] &&
-        [ -z "$off" ] && [ -z "$six" ] && [ -z "$ok" ]; then
+        [ -z "$off" ] && [ -z "$ok" ]; then
         pass=$((pass + 1))
     else
         echo "err/unusedset.c: warned '$(echo "$got" | tr '\n' ',')', expected '$(echo "$want" | tr '\n' ',')';" \
-            "all its messages: $msgs; with -W -unused-set-var: $off; for the 6502: $six; unusedsetok.c: $ok"
+            "all its messages: $msgs; with -W -unused-set-var: $off; unusedsetok.c: $ok"
         fail=$((fail + 1))
     fi
 else
