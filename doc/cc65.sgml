@@ -7,9 +7,9 @@
 <url url="mailto:gregdk@users.sf.net" name="Greg King">
 
 <abstract>
-cc65 is a C compiler for 6502 targets. It supports several 6502-based home
-computers such as the Commodore and Atari machines, but it easily is
-retargetable.
+cc65 is a C compiler for 6502 targets. oocc, an altered version of cc65,
+compiles C to native-mode 65816 code only, for OODOS and the OO-2; its 6502
+back end and targets are gone (oocc's <tt>plans/clean-fork.md</tt>, unit 3).
 </abstract>
 
 <!-- Table of contents -->
@@ -83,27 +83,23 @@ Long options:
   --code-bank-limit n           Natively, split a file's code at n bytes a segment (oocc)
   --code-name seg               Set the name of the CODE segment
   --codesize x                  Accept larger code by factor x
-  --cpu type                    Set cpu type (6502, 65c02)
+  --cpu type                    Set cpu type (65816 only)
   --create-dep name             Create a make dependency file
   --create-full-dep name        Create a full make dependency file
   --data-name seg               Set the name of the DATA segment
   --debug                       Debug mode
   --debug-tables name           Write symbol table debug info to a file
   --debug-info                  Add debug info to object file
-  --debug-opt name              Debug optimization steps
-  --debug-opt-output            Debug output of each optimization step
   --dep-target target           Use this dependency target
-  --disable-opt name            Disable an optimization step
   --eagerly-inline-funcs        Eagerly inline some known functions
-  --enable-opt name             Enable an optimization step
   --help                        Help (this text)
   --include-dir dir             Set an include directory search path
   --inline-stdfuncs             Inline some standard functions
-  --list-opt-steps              List all optimizer steps and exit
   --list-warnings               List available warning types for -W
   --local-strings               Emit string literals immediately
   --memory-model model          Set the memory model
-  --native816                   Native 65816 code (oocc)
+  --data-model model            Natively, the data model: small or large (oocc)
+  --native816                   Accepted, and does nothing: the code is native 65816 (oocc)
   --register-space b            Set space available for register variables
   --register-vars               Enable register variables
   --rodata-name seg             Set the name of the RODATA segment
@@ -200,12 +196,9 @@ Here is a description of all the command line options:
   <label id="option--cpu">
   <tag><tt>--cpu CPU</tt></tag>
 
-  Set the CPU, the compiler generates code for. You may specify "6502" or
-  "65C02" as the CPU. The default depends on the selected target (see option
-  <tt/<ref id="option-t" name="-t">/). It is the 6502 CPU for most targets or
-  if no target has been set. Specifying 65C02 will use a few 65C02
-  instructions when generating code. Don't expect too much from this option:
-  In most cases the difference in size and speed is just 1-2%.
+  Set the CPU the compiler generates code for. oocc generates native 65816
+  code only, so the one CPU accepted is "65816", the default; any other is an
+  error.
 
 
   <label id="option-create-dep">
@@ -443,25 +436,6 @@ Here is a description of all the command line options:
   </verb></tscreen>
 
 
-  <tag><tt>--debug-opt name</tt></tag>
-
-  The named file contains a list of specific optimization steps to enable or disable.
-  Each line contains the name of an optimization step with either a
-  <tt>+</tt> (enable) or <tt>-</tt> (disable) prefix.
-  The name <tt>all</tt> can be used to enable or disable all optimizations.
-  Comment lines may begin with <tt>#</tt> or <tt>;</tt>.
-
-  Use <tt>--list-opt-steps</tt> to generate a complete list of available optimization steps.
-
-  Use <tt>--debug</tt> to see a list of optimizations applied during compilation.
-
-
-  <tag><tt>--debug-opt-output</tt></tag>
-
-  For debugging the output of each optimization pass, step by step.
-  Generates a <tt>name.opt</tt> output listing for each optimized function <tt>name</tt>.
-
-
   <label id="option-dep-target">
   <tag><tt>--dep-target target</tt></tag>
 
@@ -487,6 +461,9 @@ Here is a description of all the command line options:
 
   <label id="option-eagerly-inline-funcs">
   <tag><tt>--eagerly-inline-funcs</tt></tag>
+
+  oocc: accepted, and does nothing (see <tt/--inline-stdfuncs/); it still
+  defines <tt/__EAGERLY_INLINE_FUNCS__/. Upstream's description follows.
 
   Have the compiler eagerly inline these functions from the C library:
   <itemize>
@@ -522,6 +499,9 @@ Here is a description of all the command line options:
   <label id="option-inline-stdfuncs">
   <tag><tt>--inline-stdfuncs</tt></tag>
 
+  oocc: accepted, and does nothing; the native back end inlines no standard
+  function. Upstream's description follows.
+
   Allow the compiler to inline some standard functions from the C library like
   strlen.  This will not only remove the overhead for a function call, but will
   make the code visible for the optimizer.  See also the <tt><ref id="option-O"
@@ -553,13 +533,11 @@ Here is a description of all the command line options:
 
   <tag><tt>--native816</tt></tag>
 
-  oocc, an altered version of cc65: generate native-mode 65816 code, with 16
-  bit registers and the hardware stack, to the calling convention in oocc's
-  <tt>spec/abi-65816.md</tt>. It implies <tt>--cpu 65816</tt> and defines
-  <tt/__OOCC_NATIVE816__/. Upstream's <tt>--cpu 65816</tt> on its own keeps
-  its meaning (6502 code that may use 65816 instructions). The native back end
-  is being written: what it can't compile yet stops with an error saying so,
-  and the optimizer is off for it (<tt/-O/ is accepted and ignored).
+  oocc: accepted, and does nothing. The compiler always generates native-mode
+  65816 code, with 16 bit registers and the hardware stack, to the calling
+  convention in oocc's <tt>spec/abi-65816.md</tt>, and always defines
+  <tt/__OOCC_NATIVE816__/. What it can't compile stops with an error saying
+  so.
 
 
   <tag><tt>-mm model, --memory-model model</tt></tag>
@@ -593,6 +571,9 @@ Here is a description of all the command line options:
   <label id="option-register-vars">
   <tag><tt>-r, --register-vars</tt></tag>
 
+  oocc: accepted, and does nothing; natively a <tt/register/ variable is an
+  ordinary local. Upstream's description follows.
+
   <tt/-r/ will make the compiler honor the <tt/register/ keyword. Local
   variables may be placed in registers (which are actually zero page
   locations). There is some overhead involved with register variables, since
@@ -609,6 +590,9 @@ Here is a description of all the command line options:
 
   <label id="option-register-space">
   <tag><tt>--register-space</tt></tag>
+
+  oocc: accepted, and does nothing (see <tt/-r/). Upstream's description
+  follows.
 
   This option takes a numeric parameter and is used to specify, how much
   zero page register space is available. Please note that just giving this
@@ -671,54 +655,13 @@ Here is a description of all the command line options:
   <label id="option-t">
   <tag><tt>-t target, --target target</tt></tag>
 
-  This option is used to set the target system. The target system determines
-  the character set that is used for strings and character constants and the
-  default CPU. The CPU setting can be overridden by use of the <tt/<ref
-  id="option--cpu" name="--cpu">/ option.
-
-  The following target systems are supported:
+  This option is used to set the target system. oocc's compiler accepts two:
 
   <itemize>
-  <item>none
-  <item>agat (a russian apple2 like computer)
-  <item>apple2
-  <item>apple2enh
-  <item>apple3
-  <item>atari
-  <item>atari2600
-  <item>atari5200
-  <item>atari7800
-  <item>atarixl
-  <item>atmos
-  <item>bbc
-  <item>c16 (works also for the c116 with memory up to 32K)
-  <item>c64
-  <item>c65
-  <item>c128
-  <item>cbm510 (CBM-II series with 40 column video)
-  <item>cbm610 (all CBM-II II computers with 80 column video)
-  <item>creativision
-  <item>cx16
-  <item>gamate
-  <item>geos-apple
-  <item>geos-cbm
-  <item>geos (alias for geos-cbm)
-  <item>kim1
-  <item>lunix
-  <item>lynx
-  <item>mega65
-  <item>nes
-  <item>osic1p
-  <item>pce (PC engine)
-  <item>pet (all CBM PET systems except the 2001)
-  <item>plus4
-  <item>rp6502
-  <item>sim6502
-  <item>sim65c02
-  <item>supervision
-  <item>sym1
-  <item>telestrat
-  <item>vic20
+  <item>none: no target; <tt/__OODOS__/ isn't defined, and the data model is
+        small unless <tt/--data-model/ says otherwise
+  <item>oodos: OODOS 2.x programs; it defines <tt/__OODOS__/ and selects the
+        large data model
   </itemize>
 
   <tag><tt>-v, --verbose</tt></tag>
@@ -813,6 +756,10 @@ Here is a description of all the command line options:
   for a function call, but will make the code visible for the optimizer.
   See also the <tt/<ref id="option-inline-stdfuncs" name="--inline-stdfuncs">/
   command line option.
+
+  oocc: natively <tt/-Or/ and <tt/-Os/ are <tt/-O/; the register variables
+  and inlining they ask for are not done (see <tt/-r/ and
+  <tt/--inline-stdfuncs/).
 
   It is possible to concatenate the modifiers for <tt/-O/. For example, to
   enable register variables and inlining of standard functions, you may use
@@ -1197,81 +1144,22 @@ This cc65 version has some extensions to the ISO C standard.
 The compiler defines several macros at startup:
 
 <descrip>
-  <tag><tt>__AGAT__</tt></tag>
-
-  This macro is defined if the target is the Agat (-t agat).
-
-  <tag><tt>__APPLE2__</tt></tag>
-
-  This macro is defined if the target is the Apple ][ (-t apple2) or the enhanced Apple //e (-t apple2enh).
-
-  <tag><tt>__APPLE2ENH__</tt></tag>
-
-  This macro is defined if the target is the enhanced Apple //e (-t apple2enh).
-
-  <tag><tt>__ATARI2600__</tt></tag>
-
-  This macro is defined if the target is the Atari 2600 game console (-t atari2600).
-
-  <tag><tt>__ATARI5200__</tt></tag>
-
-  This macro is defined if the target is the Atari 5200 game console (-t atari5200).
-
-  <tag><tt>__ATARI7800__</tt></tag>
-
-  This macro is defined if the target is the Atari 7800 game console (-t atari7800).
-
-  <tag><tt>__ATARI__</tt></tag>
-
-  This macro is defined if the target is the Atari 400/800 (-t atari) or the Atari 800XL/130XE (-t atarixl).
-
-  <tag><tt>__ATARIXL__</tt></tag>
-
-  This macro is defined if the target is the Atari 800XL/130XE (-t atarixl).
-
-  <tag><tt>__ATMOS__</tt></tag>
-
-  This macro is defined if the target is the Oric Atmos (-t atmos).
-
-  <tag><tt>__BBC__</tt></tag>
-
-  This macro is defined if the target is the BBC (-t bbc).
-
-  <tag><tt>__C128__</tt></tag>
-
-  This macro is defined if the target is the Commodore 128 (-t c128).
-
-  <tag><tt>__C16__</tt></tag>
-
-  This macro is defined if the target is the Commodore 16/116 (-t c16) or the Commodore Plus/4 (-t plus4).
-
-  <tag><tt>__C64__</tt></tag>
-
-  This macro is defined if the target is the Commodore 64 (-t c64).
-
-  <tag><tt>__C65__</tt></tag>
-
-  This macro is defined if the target is the Commodore 65 (-t c65).
-
-  <tag><tt>__CBM__</tt></tag>
-
-  This macro is defined if the target system is one of the CBM targets.
-
-  <tag><tt>__CBM510__</tt></tag>
-
-  This macro is defined if the target is the CBM 500 series of computers.
-
-  <tag><tt>__CBM610__</tt></tag>
-
-  This macro is defined if the target is one of the CBM 600/700 family of
-  computers (called B series in the US).
-
   <tag><tt>__OOCC__</tt></tag>
 
   oocc: this macro is always defined (cc65's <tt/__CC65__/ is not). Its value is
   oocc's version as a number: <tt>(VER_MAJOR * 0x1000) + (VER_MINOR * 0x100) +
   VER_PATCH</tt>: four bits each for the major and minor, a byte for the patch, so it fits an <tt/int/. Version 0.9.0 defines it as
   <tt/0x0900/, and 1.0.0 as <tt/0x1000/.
+
+  <tag><tt>__OOCC_NATIVE816__</tt></tag>
+
+  oocc: always defined, to 1: the compiler generates native 65816 code
+  (<tt>spec/abi-65816.md</tt>). <tt/__OOCC_LARGE__/ is defined too in the
+  large data model.
+
+  <tag><tt>__OODOS__</tt></tag>
+
+  oocc: defined if the target is oodos (<tt/-t oodos/).
 
   <tag><tt>__CC65_STD__</tt></tag>
 
@@ -1296,9 +1184,8 @@ The compiler defines several macros at startup:
   This is much simpler and more future proof than checking for specific CPUs.
 
   The compiler defines a set of constants named <tt/__CPU_ISET_xxx/ to do the
-  checks. The <tt/__CPU__/ variable is usually derived from the target system
-  given, but can be changed using the <tt/<ref id="option--cpu" name="--cpu">/
-  command line option.
+  checks. oocc's compiler generates code for the 65816 only, so <tt/__CPU__/
+  is always <tt/__CPU_ISET_65816__/'s set.
 
   Note that, since the different CMOS instruction sets are not orthogonal, the
   following test macros only test for the group of instructions <bf>added</bf>
@@ -1307,54 +1194,9 @@ The compiler defines several macros at startup:
   see <htmlurl url="ca65.html#.CPU" name=".CPU"> for details on the ISET*
   dilemma.
 
-  <tag><tt>__CPU_4510__</tt></tag>
-
-  This macro is defined if the code is compiled for a 4510 CPU.
-
-  <tag><tt>__CPU_45GS02__</tt></tag>
-
-  This macro is defined if the code is compiled for a 45GS02 CPU.
-
-  <tag><tt>__CPU_6502__</tt></tag>
-
-  This macro is defined if the code is compiled for a 6502 CPU.
-
-  <tag><tt>__CPU_6502X__</tt></tag>
-
-  This macro is defined if the code is compiled for a 6502 CPU with invalid
-  opcodes.
-
-  <tag><tt>__CPU_6502DTV__</tt></tag>
-
-  This macro is defined if the code is compiled for a DTV CPU.
-
-  <tag><tt>__CPU_65SC02__</tt></tag>
-
-  This macro is defined if the code is compiled for a 65SC02 CPU.
-
-  <tag><tt>__CPU_65C02__</tt></tag>
-
-  This macro is defined if the code is compiled for a 65C02 CPU.
-
-  <tag><tt>__CPU_65CE02__</tt></tag>
-
-  This macro is defined if the code is compiled for a 65CE02 CPU.
-
   <tag><tt>__CPU_65816__</tt></tag>
 
   This macro is defined if the code is compiled for a 65816 CPU.
-
-  <tag><tt>__CPU_HUC6280__</tt></tag>
-
-  This macro is defined if the code is compiled for a HUC6280 CPU.
-
-  <tag><tt>__CPU_M740__</tt></tag>
-
-  This macro is defined if the code is compiled for a M740 CPU.
-
-  <tag><tt>__CPU_W65C02__</tt></tag>
-
-  This macro is defined if the code is compiled for a W65C02 CPU.
 
   <tag><tt>__CPU_ISET_6502__</tt></tag>
 
@@ -1416,14 +1258,6 @@ The compiler defines several macros at startup:
   <tt/<ref id="macro-CPU" name="__CPU__">/ macro for the instruction set
   of the W65C02 CPU.
 
-  <tag><tt>__CREATIVISION__</tt></tag>
-
-  This macro is defined if the target is the VTech Creativision game console (-t creativision).
-
-  <tag><tt>__CX16__</tt></tag>
-
-  This macro is defined if the target is the Commander X16 (-t cx16).
-
   <tag><tt>__DATE__</tt></tag>
 
   This macro expands to the date of translation of the preprocessing
@@ -1438,45 +1272,9 @@ The compiler defines several macros at startup:
 
   This macro expands to a string containing the name of the C source file.
 
-  <tag><tt>__GAMATE__</tt></tag>
-
-  This macro is defined if the target is the Gamate handheld (-t gamate).
-
-  <tag><tt>__GEOS__</tt></tag>
-
-  This macro is defined if you are compiling for one of the GEOS systems.
-
-  <tag><tt>__GEOS_APPLE__</tt></tag>
-
-  This macro is defined if you are compiling for the Apple GEOS system (-t geos-apple).
-
-  <tag><tt>__GEOS_CBM__</tt></tag>
-
-  This macro is defined if you are compiling for the GEOS 64/128 system (-t geos-cbm).
-
-  <tag><tt>__KIM1__</tt></tag>
-
-  This macro is defined if the target is the KIM-1 (-t kmi1).
-
   <tag><tt>__LINE__</tt></tag>
 
   This macro expands to the current line number.
-
-  <tag><tt>__LUNIX__</tt></tag>
-
-  This macro is defined if you are compiling for the LUnix system (-t lunix).
-
-  <tag><tt>__LYNX__</tt></tag>
-
-  This macro is defined if the target is the Atari Lynx (-t lynx).
-
-  <tag><tt>__MEGA65__</tt></tag>
-
-  This macro is defined if the target is the Mega 65 (-t mega65).
-
-  <tag><tt>__NES__</tt></tag>
-
-  This macro is defined if the target is the Nintendo Entertainment System (-t nes).
 
   <tag><tt>__OPT__</tt></tag>
 
@@ -1493,35 +1291,6 @@ The compiler defines several macros at startup:
   <tag><tt>__OPT_s__</tt></tag>
 
   Is defined if the compiler was called with the <tt/-Os/ command line option.
-
-  <tag><tt>__OSIC1P__</tt></tag>
-
-  This macro is defined if the target is the Ohio Scientific Challenger 1P
-  (-t osic1p).
-
-  <tag><tt>__PCE__</tt></tag>
-
-  This macro is defined if the target is the PC Engine game console (-t pce).
-
-  <tag><tt>__PET__</tt></tag>
-
-  This macro is defined if the target is the PET family of computers (-t pet).
-
-  <tag><tt>__PLUS4__</tt></tag>
-
-  This macro is defined if the target is the Commodore Plus/4 (-t plus4).
-
-  <tag><tt>__RP6502__</tt></tag>
-
-  This macro is defined if the target is the Picocomputer 6502 (-t rp6502).
-
-  <tag><tt>__SIM6502__</tt></tag>
-
-  This macro is defined if the target is sim65 in 6502 mode (-t sim6502).
-
-  <tag><tt>__SIM65C02__</tt></tag>
-
-  This macro is defined if the target is sim65 in 65C02 mode (-t sim65c02).
 
   <tag><tt>__STDC_HOSTED__</tt></tag>
 
@@ -1543,26 +1312,11 @@ The compiler defines several macros at startup:
 
   This macro expands to the integer constant 1 if the language standard is cc65 (--standard cc65).
 
-  <tag><tt>__SUPERVISION__</tt></tag>
-
-  This macro is defined if the target is the Supervision (-t supervision).
-
-  <tag><tt>__SYM1__</tt></tag>
-
-  This macro is defined if the target is the Sym-1 (-t sym1).
-
-  <tag><tt>__TELESTRAT__</tt></tag>
-
-  This macro is defined if the target is the Telestrat (-t telestrat).
-
   <tag><tt>__TIME__</tt></tag>
 
   This macro expands to the time of translation of the preprocessing
   translation unit in the form "hh:mm:ss".
 
-  <tag><tt>__VIC20__</tt></tag>
-
-  This macro is defined if the target is the Commodore VIC20 (-t vic20).
 </descrip>
 
 
@@ -1991,6 +1745,9 @@ void somefunc2(int, char *);
 
 
 <sect>Register variables<label id="register-vars"><p>
+
+oocc: natively there are no register variables: <tt/register/ is accepted, and
+the variable is an ordinary local. Upstream's description follows.
 
 The runtime for all supported platforms has 6 bytes of zero page space
 available for register variables (this could be increased, but I think it's a

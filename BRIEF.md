@@ -40,8 +40,9 @@ Until it does, OODOS carries on with vbcc at `-O0`.
   has to stay byte-identical until a review after 1.0: what the native toolchain, the oo2 and oodos targets and
   OODOS don't use goes, in plans/clean-fork.md's units. Unit 2 removed the 6502 platform libraries, samples,
   targettest, their configurations, include files and headers, the tools oocc doesn't ship (sim65, da65, grc65,
-  sp65, co65, chrcvt65, dbginfo), util's extras, the 6502 test folders, and with them the 6502 suites in ci; the
-  compiler's 6502 back end and targets stay until unit 3.
+  sp65, co65, chrcvt65, dbginfo), util's extras, the 6502 test folders, and with them the 6502 suites in ci. Unit 3
+  made the compiler native only: its 6502 code generator, optimizer and inlining went, its targets are none and
+  oodos, its CPU the 65816, and `--native816` is accepted and does nothing.
 - **Repository:** Gitea, `jeffersonjhunt/oocc`, branch `main`. The owner's practice applies: branches, `--no-ff`
   merges on the owner's word, Gitea only (never GitHub), no force-push, no rebase.
 
