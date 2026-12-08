@@ -1,5 +1,5 @@
 /* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
-/* oocc, the r0 pointer stage (plans/r0-pointer.md, step 4): -O's KeepTest (src/cc65/codeopt816.c) keeps a test
+/* oocc, the r0 pointer stage (plans/r0-pointer.md, step 4): -O's KeepTest (src/cc65/codeopt.c) keeps a test
 ** across a deferred increment or decrement ("while (n--)", "if (*p++)") in Y (tay ... tya) instead of pushing and
 ** pulling P (php ... plp), the n,s operands between made one less. Counting loops on ints, unsigneds, longs and
 ** chars, tests of a pointer stepped and of what it reads, a comparison's result kept across a step, the stepped

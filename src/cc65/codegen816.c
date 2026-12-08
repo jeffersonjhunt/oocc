@@ -596,7 +596,7 @@ static int PtrLow (unsigned Flags)
 static void PtrLowConst (unsigned long Val, int Sub)
 /* C4(e): A (a pointer's low word) += Val, or -=; X, the bank, kept. CLC or
 ** SEC as any add or subtraction has it, so C after is the ADC's or SBC's, not
-** one left from before (codeopt816.c's steps see C made here, not live).
+** one left from before (codeopt.c's steps see C made here, not live).
 */
 {
     unsigned V = (unsigned) (Val & 0xFFFF);
@@ -1651,7 +1651,7 @@ void n816_addaddr_static (unsigned Flags, uintptr_t Label, long Offs)
         ** subscript of a static by name): its address's low word added, the
         ** bank the object's, ^sym without the offset (an object never
         ** crosses a bank: spec/abi-65816.md 9.3). X is set first, so that
-        ** clc, adc, tay stay together for TableIndex (codeopt816.c).
+        ** clc, adc, tay stay together for TableIndex (codeopt.c).
         ** GetLabelName's buffer is static: each name is used before the next.
         */
         AddCodeLine ("ldx #^(%s)", GetLabelName (Flags, Label, 0));

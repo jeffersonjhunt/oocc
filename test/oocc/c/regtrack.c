@@ -1,5 +1,5 @@
 /* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
-/* oocc, the r0 pointer stage (plans/r0-pointer.md, step 1): -O's RegTrack (src/cc65/codeopt816.c) removes a reload
+/* oocc, the r0 pointer stage (plans/r0-pointer.md, step 1): -O's RegTrack (src/cc65/codeopt.c) removes a reload
 ** of a pointer into r0 (or Y), a load or a store of a value already where it goes, while nothing could have
 ** changed it. Each check here changes the pointer, or what holds it, between two accesses, so that a pass that
 ** didn't forget would read through the old pointer:

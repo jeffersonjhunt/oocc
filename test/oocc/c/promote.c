@@ -1,5 +1,5 @@
 /* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
-/* oocc, the r0 stage's step 3 (plans/r0-loop.md): -O's PromoteSlots (src/cc65/codeopt816.c) keeps a function's
+/* oocc, the r0 stage's step 3 (plans/r0-loop.md): -O's PromoteSlots (src/cc65/codeopt.c) keeps a function's
 ** values used in loops in r4-r7, callee-saved (spec/abi-65816.md section 5), for the whole function: saved at its
 ** entry, put back before it returns. Each function here with a loop has its values moved (checked in its -O
 ** output when the file was written), and each check returns its own number; all pass: 42.

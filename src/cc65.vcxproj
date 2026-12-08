@@ -154,7 +154,7 @@
     <ClCompile Include="cc65\codegen816.c" />
     <ClCompile Include="cc65\codeinfo.c" />
     <ClCompile Include="cc65\codelab.c" />
-    <ClCompile Include="cc65\codeopt816.c" />
+    <ClCompile Include="cc65\codeopt.c" />
     <ClCompile Include="cc65\codeseg.c" />
     <ClCompile Include="cc65\compile.c" />
     <ClCompile Include="cc65\coptjmp.c" />

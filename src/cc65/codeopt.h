@@ -54,7 +54,7 @@
 void RunOpt (CodeSeg* S);
 /* Run the optimizer */
 
-/* oocc: the native 65816 optimizer (C3(c)), codeopt816.c */
+/* oocc: the native 65816 optimizer (C3(c)), codeopt.c */
 
 void RunOpt816 (CodeSeg* S);
 /* Run the native 65816 optimizer over S, until nothing changes */

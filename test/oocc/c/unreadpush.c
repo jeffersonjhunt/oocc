@@ -1,5 +1,5 @@
 /* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
-/* oocc, the r0 pointer stage (plans/r0-pointer.md, found on the way): -O's UnreadPush (src/cc65/codeopt816.c)
+/* oocc, the r0 pointer stage (plans/r0-pointer.md, found on the way): -O's UnreadPush (src/cc65/codeopt.c)
 ** removes a word pushed and pulled again unread (a long pushed for an operation that reads only its low word, its
 ** high word pulled into X and dropped), the n,s operands above it made two less. Longs XORed, ANDed, ORed and
 ** added where only the low byte or word is kept (the CRC-32C step, a table indexed by (crc ^ *p++) & 0xFF) and
