@@ -25,7 +25,8 @@ make -C libsrc native816     # the native libraries, into lib/
 ```
 
 `ci/check.sh` builds everything from the committed HEAD on local disk and runs every suite: oocc's own
-(test/oocc, test/oo2, test/oodos) on the run816 65816 runner, and the test corpus. `ci/check.sh changed` runs only
+(test/oocc, test/oo2, test/oodos) on the run816 65816 runner, the test corpus, and the assembler's and linker's
+tests (test/asm, which `make test` runs too). `ci/check.sh changed` runs only
 the steps a branch's changes choose, by `ci/test-map.txt`.
 
 Documentation
@@ -53,10 +54,12 @@ own code is under the zlib licence ([LICENSE](LICENSE)).
 - **[PDCLib](https://github.com/DevSolar/pdclib)**, the Public Domain C Library (CC0;
   [licenses/PDCLib_LICENSE](licenses/PDCLib_LICENSE)): the C library, from its commit 38b588d, configured and
   altered for the 65816 ([libsrc/native816/pdclib/README-oocc.md](libsrc/native816/pdclib/README-oocc.md)).
-- **The test corpus**, test/val, test/ref and test/misc, came with cc65. Among its programs are tests from
-  [SDCC](https://sdcc.sourceforge.net/)'s regression suite, under the GPL
+- **The test corpus**, test/corpus/val, test/corpus/ref and test/corpus/misc, came with cc65. Among its programs
+  are tests from [SDCC](https://sdcc.sourceforge.net/)'s regression suite, under the GPL
   ([licenses/SDCC-tests_LICENSE](licenses/SDCC-tests_LICENSE)), and from [lcc](https://github.com/drh/lcc)'s
   ([licenses/LCC-tests_LICENSE](licenses/LCC-tests_LICENSE)). They are test inputs, not part of what oocc ships.
 
-The 6502 targets, libraries and tools that came with cc65 are still in the tree;
-[plans/clean-fork.md](plans/clean-fork.md) says what goes, and when.
+cc65's 6502 platform libraries, its samples, configurations and headers for them, and the tools oocc doesn't ship
+(sim65, da65, grc65, sp65, co65, chrcvt65) are gone. The compiler's 6502 code generator and targets are still in
+the tree, and ca65 and ld65 assemble and link for the 6502, 65C02 and W65C02 as well as the 65816;
+[plans/clean-fork.md](plans/clean-fork.md) says what goes next, and when.

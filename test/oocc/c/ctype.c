@@ -1,6 +1,6 @@
 /* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
 /* oocc C1(e1): <ctype.h> natively, the "C" locale's classes as ASCII has them (plans/c1e-libc.md, answer 11:
-** test/val's lib_common_ctype checks cc65's own classes for 127 to 255, so it is left out natively, and this
+** test/corpus/val's lib_common_ctype checks cc65's own classes for 127 to 255, so it is left out natively, and this
 ** checks 0 to 255 instead). Each class is written here from ASCII's ranges, not from the library's tables;
 ** EOF is in no class. Returns 42, or 1 plus the first character found wrong. expect: 42 */
 #include <ctype.h>

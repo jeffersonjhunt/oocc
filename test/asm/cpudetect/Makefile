@@ -54,7 +54,7 @@ all: $(CPUDETECT_BINS)
 $(WORKDIR):
 	$(call MKDIR,$(WORKDIR))
 
-$(ISEQUAL): ../../isequal.c | $(WORKDIR)
+$(ISEQUAL): ../../corpus/isequal.c | $(WORKDIR)
 	$(CC) $(CFLAGS) -o $@ $<
 
 define CPUDETECT_template
@@ -62,7 +62,7 @@ define CPUDETECT_template
 $(WORKDIR)/$1-cpudetect.bin: cpudetect.s $1-cpudetect.ref $(ISEQUAL)
 	$(if $(QUIET),echo asm/$1-cpudetect.bin)
 	$(CA65) --no-utf8 -t none --cpu $1 -l $$(@:.bin=.lst) -o $$(@:.bin=.o) $$< $(CATERR)
-	$(LD65) --no-utf8 -t none -o $$@ $$(@:.bin=.o) none.lib $(CATERR)
+	$(LD65) --no-utf8 -C ../asmtest.cfg -o $$@ $$(@:.bin=.o) $(CATERR)
 	$(ISEQUAL) $1-cpudetect.ref $$@
 
 endef # CPUDETECT_template

@@ -111,9 +111,7 @@ struct CmdDesc {
 /* Command descriptors for the different programs */
 static CmdDesc CC65 = { 0, 0, 0, 0, 0, 0, 0 };
 static CmdDesc CA65 = { 0, 0, 0, 0, 0, 0, 0 };
-static CmdDesc CO65 = { 0, 0, 0, 0, 0, 0, 0 };
 static CmdDesc LD65 = { 0, 0, 0, 0, 0, 0, 0 };
-static CmdDesc GRC  = { 0, 0, 0, 0, 0, 0, 0 };
 
 /* Pseudo-command to track files we want to delete */
 static CmdDesc RM   = { 0, 0, 0, 0, 0, 0, 0 };
@@ -382,14 +380,6 @@ static void CmdSetOutput (CmdDesc* Cmd, const char* File)
 /* Set the output file in a command desc */
 {
     CmdAddArg2 (Cmd, "-o", File);
-}
-
-
-
-static void CmdSetAsmOutput (CmdDesc* Cmd, const char* File)
-/* Set the output asm file in a command desc for grc65 */
-{
-    CmdAddArg2 (Cmd, "-s", File);
 }
 
 
@@ -720,90 +710,6 @@ static void Compile (const char* File)
 
 
 
-static void CompileRes (const char* File)
-/* Compile the given geos resource file */
-{
-    /* tmp Asm file name, if needed */
-    char* AsmName = NULL;
-
-    /* Remember the current assembler argument count */
-    unsigned ArgCount = GRC.ArgCount;
-
-    /* Resource files need an geos-apple or geos-cbm target but this
-    ** is checked within grc65.
-    */
-    CmdSetTarget (&GRC, Target);
-
-    /* Changes to output file name must come
-    ** BEFORE adding the file
-    */
-    if (DoAssemble && DoLink) {
-        AsmName = MakeTmpFilename(OutputDirectory, File, ".s");
-        CmdSetAsmOutput(&GRC, AsmName);
-    }
-
-    /* Add the file as argument for the resource compiler */
-    CmdAddArg (&GRC, File);
-
-    /* Add a NULL pointer to terminate the argument list */
-    CmdAddArg (&GRC, 0);
-
-    /* Run the compiler */
-    ExecProgram (&GRC);
-
-    /* Remove the excess arguments */
-    CmdDelArgs (&GRC, ArgCount);
-
-    /* If this is not the final step, assemble the generated file, then
-    ** remove it
-    */
-    if (DoAssemble) {
-        /* Assemble the intermediate file and remove it */
-        AssembleIntermediate (File, AsmName);
-        if (AsmName) {
-            xfree(AsmName);
-        }
-    }
-}
-
-
-
-static void ConvertO65 (const char* File)
-/* Convert an o65 object file into an assembler file */
-{
-    /* Remember the current converter argument count */
-    unsigned ArgCount = CO65.ArgCount;
-
-    /* If we won't assemble, this is the final step. In this case, set the
-    ** output name.
-    */
-    if (!DoAssemble && OutputName) {
-        CmdSetOutput (&CO65, OutputName);
-    }
-
-    /* Add the file as argument for the object file converter */
-    CmdAddArg (&CO65, File);
-
-    /* Add a NULL pointer to terminate the argument list */
-    CmdAddArg (&CO65, 0);
-
-    /* Run the converter */
-    ExecProgram (&CO65);
-
-    /* Remove the excess arguments */
-    CmdDelArgs (&CO65, ArgCount);
-
-    /* If this is not the final step, assemble the generated file, then
-    ** remove it
-    */
-    if (DoAssemble) {
-        /* Assemble the intermediate file and remove it */
-        AssembleIntermediate (File, NULL);
-    }
-}
-
-
-
 /*****************************************************************************/
 /*                                   Code                                    */
 /*****************************************************************************/
@@ -854,13 +760,11 @@ static void Usage (void)
             "  --asm-define sym[=v]\t\tDefine an assembler symbol\n"
             "  --asm-include-dir dir\t\tSet an assembler include directory\n"
             "  --bin-include-dir dir\t\tSet an assembler binary include directory\n"
-            "  --bss-label name\t\tDefine and export a BSS segment label\n"
             "  --bss-name seg\t\tSet the name of the BSS segment\n"
             "  --cc-args options\t\tPass options to the compiler\n"
             "  --cfg-path path\t\tSpecify a config file search path\n"
             "  --check-stack\t\t\tGenerate stack overflow checks\n"
             "  --code-bank-limit n\t\tNatively, split a file's code at n bytes a segment (oocc)\n"
-            "  --code-label name\t\tDefine and export a CODE segment label\n"
             "  --code-name seg\t\tSet the name of the CODE segment\n"
             "  --codesize x\t\t\tAccept larger code by factor x\n"
             "  --color [on|auto|off]\t\tColor diagnostics (default: auto)\n"
@@ -868,7 +772,6 @@ static void Usage (void)
             "  --cpu type\t\t\tSet CPU type\n"
             "  --create-dep name\t\tCreate a make dependency file\n"
             "  --create-full-dep name\tCreate a full make dependency file\n"
-            "  --data-label name\t\tDefine and export a DATA segment label\n"
             "  --data-name seg\t\tSet the name of the DATA segment\n"
             "  --debug\t\t\tDebug mode\n"
             "  --debug-info\t\t\tAdd debug info\n"
@@ -887,7 +790,6 @@ static void Usage (void)
             "  --module-id id\t\tSpecify a module ID for the linker\n"
             "  --no-target-lib\t\tDon't link the target library\n"
             "  --no-utf8\t\t\tDisable use of UTF-8 in diagnostics\n"
-            "  --o65-model model\t\tOverride the o65 model\n"
             "  --obj file\t\t\tLink this object file\n"
             "  --obj-path path\t\tSpecify an object file search path\n"
             "  --print-target-path\t\tPrint the target file path\n"
@@ -903,9 +805,7 @@ static void Usage (void)
             "  --version\t\t\tPrint the version number\n"
             "  --verbose\t\t\tVerbose mode\n"
             "  --warn-align-waste\t\tPrint bytes \"wasted\" for alignment\n"
-            "  --warnings-as-errors\t\tTreat warnings as errors\n"
-            "  --zeropage-label name\t\tDefine and export a ZEROPAGE segment label\n"
-            "  --zeropage-name seg\t\tSet the name of the ZEROPAGE segment\n",
+            "  --warnings-as-errors\t\tTreat warnings as errors\n",
             ProgName);
 }
 
@@ -960,19 +860,10 @@ static void OptBinIncludeDir (const char* Opt attribute ((unused)), const char* 
 
 
 
-static void OptBssLabel (const char* Opt attribute ((unused)), const char* Arg)
-/* Handle the --bss-label option */
-{
-    CmdAddArg2 (&CO65, "--bss-label", Arg);
-}
-
-
-
 static void OptBssName (const char* Opt attribute ((unused)), const char* Arg)
 /* Handle the --bss-name option */
 {
     CmdAddArg2 (&CC65, "--bss-name", Arg);
-    CmdAddArg2 (&CO65, "--bss-name", Arg);
 }
 
 
@@ -1012,19 +903,10 @@ static void OptCodeBankLimit (const char* Opt attribute ((unused)), const char* 
 
 
 
-static void OptCodeLabel (const char* Opt attribute ((unused)), const char* Arg)
-/* Handle the --code-label option */
-{
-    CmdAddArg2 (&CO65, "--code-label", Arg);
-}
-
-
-
 static void OptCodeName (const char* Opt attribute ((unused)), const char* Arg)
 /* Handle the --code-name option */
 {
     CmdAddArg2 (&CC65, "--code-name", Arg);
-    CmdAddArg2 (&CO65, "--code-name", Arg);
 }
 
 
@@ -1095,19 +977,10 @@ static void OptCreateFullDep (const char* Opt attribute ((unused)), const char* 
 
 
 
-static void OptDataLabel (const char* Opt attribute ((unused)), const char* Arg)
-/* Handle the --data-label option */
-{
-    CmdAddArg2 (&CO65, "--data-label", Arg);
-}
-
-
-
 static void OptDataName (const char* Opt attribute ((unused)), const char* Arg)
 /* Handle the --data-name option */
 {
     CmdAddArg2 (&CC65, "--data-name", Arg);
-    CmdAddArg2 (&CO65, "--data-name", Arg);
 }
 
 
@@ -1117,7 +990,6 @@ static void OptDebug (const char* Opt attribute ((unused)),
 /* Debug mode (compiler and cl65 utility) */
 {
     CmdAddArg (&CC65, "-d");
-    CmdAddArg (&CO65, "-d");
     Debug = 1;
 }
 
@@ -1129,7 +1001,6 @@ static void OptDebugInfo (const char* Opt attribute ((unused)),
 {
     CmdAddArg (&CC65, "-g");
     CmdAddArg (&CA65, "-g");
-    CmdAddArg (&CO65, "-g");
 }
 
 
@@ -1275,14 +1146,6 @@ static void OptNoUtf8 (const char* Opt attribute ((unused)),
 {
     CmdAddArg (&CA65, "--no-utf8");
     CmdAddArg (&LD65, "--no-utf8");
-}
-
-
-
-static void OptO65Model (const char* Opt attribute ((unused)), const char* Arg)
-/* Handle the --o65-model option */
-{
-    CmdAddArg2 (&CO65, "-m", Arg);
 }
 
 
@@ -1434,7 +1297,6 @@ static void OptVerbose (const char* Opt attribute ((unused)),
 {
     CmdAddArg (&CC65, "-v");
     CmdAddArg (&CA65, "-v");
-    CmdAddArg (&CO65, "-v");
     CmdAddArg (&LD65, "-v");
 }
 
@@ -1446,22 +1308,6 @@ static void OptVersion (const char* Opt attribute ((unused)),
 {
     fprintf (stderr, "%s (oocc) %s\n", ProgName, GetVersionAsString ());
     exit(EXIT_SUCCESS);
-}
-
-
-
-static void OptZeropageLabel (const char* Opt attribute ((unused)), const char* Arg)
-/* Handle the --zeropage-label option */
-{
-    CmdAddArg2 (&CO65, "--zeropage-label", Arg);
-}
-
-
-
-static void OptZeropageName (const char* Opt attribute ((unused)), const char* Arg)
-/* Handle the --zeropage-name option */
-{
-    CmdAddArg2 (&CO65, "--zeropage-name", Arg);
 }
 
 
@@ -1498,13 +1344,11 @@ int main (int argc, char* argv [])
         { "--asm-define",          1, OptAsmDefine          },
         { "--asm-include-dir",     1, OptAsmIncludeDir      },
         { "--bin-include-dir",     1, OptBinIncludeDir      },
-        { "--bss-label",           1, OptBssLabel           },
         { "--bss-name",            1, OptBssName            },
         { "--cc-args",             1, OptCCArgs             },
         { "--cfg-path",            1, OptCfgPath            },
         { "--check-stack",         0, OptCheckStack         },
         { "--code-bank-limit",     1, OptCodeBankLimit      },
-        { "--code-label",          1, OptCodeLabel          },
         { "--code-name",           1, OptCodeName           },
         { "--codesize",            1, OptCodeSize           },
         { "--color",               1, OptColor              },
@@ -1512,7 +1356,6 @@ int main (int argc, char* argv [])
         { "--cpu",                 1, OptCPU                },
         { "--create-dep",          1, OptCreateDep          },
         { "--create-full-dep",     1, OptCreateFullDep      },
-        { "--data-label",          1, OptDataLabel          },
         { "--data-name",           1, OptDataName           },
         { "--debug",               0, OptDebug              },
         { "--debug-info",          0, OptDebugInfo          },
@@ -1531,7 +1374,6 @@ int main (int argc, char* argv [])
         { "--module-id",           1, OptModuleId           },
         { "--no-target-lib",       0, OptNoTargetLib        },
         { "--no-utf8",             0, OptNoUtf8             },
-        { "--o65-model",           1, OptO65Model           },
         { "--obj",                 1, OptObj                },
         { "--obj-path",            1, OptObjPath            },
         { "--print-target-path",   0, OptPrintTargetPath    },
@@ -1546,8 +1388,6 @@ int main (int argc, char* argv [])
         { "--target",              1, OptTarget             },
         { "--verbose",             0, OptVerbose            },
         { "--version",             0, OptVersion            },
-        { "--zeropage-label",      1, OptZeropageLabel      },
-        { "--zeropage-name",       1, OptZeropageName       },
         { "--warn-align-waste",    0, OptWarnAlignWaste     },
         { "--warnings-as-errors",  0, OptWarningsAsErrors   },
     };
@@ -1576,9 +1416,7 @@ int main (int argc, char* argv [])
     }
     CmdInit (&CC65, CmdPath, "cc65");
     CmdInit (&CA65, CmdPath, "ca65");
-    CmdInit (&CO65, CmdPath, "co65");
     CmdInit (&LD65, CmdPath, "ld65");
-    CmdInit (&GRC,  CmdPath, "grc65");
     xfree (CmdPath);
 
     /* Our default target is the C64 instead of "none" */
@@ -1772,13 +1610,13 @@ int main (int argc, char* argv [])
                     break;
 
                 case FILETYPE_GR:
-                    /* Add to the resource compiler files */
-                    CompileRes (Arg);
+                    /* oocc: grc65 is gone (plans/clean-fork.md, unit 2) */
+                    Error ("'%s': GEOS resource files are not supported (no grc65)", Arg);
                     break;
 
                 case FILETYPE_O65:
-                    /* Add the object file converter files */
-                    ConvertO65 (Arg);
+                    /* oocc: co65 is gone (plans/clean-fork.md, unit 2) */
+                    Error ("'%s': o65 object files are not supported (no co65)", Arg);
                     break;
 
                 default:

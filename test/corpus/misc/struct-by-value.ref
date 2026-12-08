@@ -1,0 +1,4 @@
+struct-by-value.c:33: Error: Function return type 'struct s3' of size 3 is unsupported
+struct-by-value.c:50: Error: Passing 'struct s3' of this size (3) by value is not supported
+struct-by-value.c:50: Error: Passing 'struct s3' of this size (3) by value is not supported
+struct-by-value.c:84: Error: Passing 'struct s3' of this size (3) by value is not supported

@@ -253,3 +253,95 @@ Built; not yet reviewed or merged.
   - doc/'s sgml, which still calls oocc "an altered version of cc65" in three places (unit 2 replaces it);
   - src/Makefile's zip target, which still points at cc65's GitHub commits;
   - test/CPYRIGHT.LCC and PDCLib's COPYING.CC0 and 3rdPartySources.txt, where they are, for units 2 and 6.
+
+## Progress, unit 2 (branch fork/u2-drop, 2026-12-08)
+
+Built; not yet reviewed or merged. 3,005 files removed, 277,373 lines, against main bbd69fe49.
+
+- **libsrc** (98b3e5563): the 47 6502 library folders (2,167 files, 144,332 lines) and NameClashes.md (380 lines).
+  libsrc/Makefile keeps native816, install, zip and the clean targets; `all` and `lib` build the native libraries,
+  and `make -C libsrc native816` is as it was. The top-level `lib` target builds them; `libtest` is gone.
+- **samples/ and targettest/** (99e65f7e8): 136 and 70 files (13,813 and 7,289 lines), with the top-level samples
+  target.
+- **cfg/ and asminc/** (eb2822870, 23221749e): 91 configurations (4,231 lines) and 80 include files (10,957 lines).
+  Stayed: cfg/oodos.cfg, asminc/oocc816.inc, and two of ca65's macro packages, which `.macpack` reads from asminc:
+  longbranch.mac, which every file the compiler generates names (the native libraries didn't assemble without it),
+  and generic.mac, which oodos's 6502 sources use. cpu.mac (obsolete), module.mac (6502 drivers) and the targets'
+  packs went.
+- **include/** (5eb2d45db, 6bb3eaac8): 126 headers (17,843 lines) and their folders. Six moved into
+  include/native816 (found by `cc65 --create-full-dep` over the libraries' and the test folders' 758 sources):
+  time.h, unistd.h, fcntl.h and conio.h (the library and the corpus), sys/types.h (unistd.h's companion; nothing
+  includes it natively, but the brief named it), and cc65.h (test/corpus/val/lib_common_mulxx.c's mul20() and
+  mul40(), which the native library has). conio.h no longer includes <target.h>, which chose a 6502 target's header
+  (none natively); 5eb2d45db's message describes that edit, but it landed in 6bb3eaac8. libsrc/native816/Makefile
+  and test/oocc/pdclib.sh no longer search include/. zlib.h, lz4.h, lzsa.h and zx02.h went, so test/corpus/val's
+  lz4, lzsa1, lzsa2, zx02 and zx02_fast, never built natively (val.sh's answer 3 (i): cc65's 6502 decompressors),
+  no longer compile.
+- **src tools** (c86957220): sim65 (7,916 lines), da65 (12,410), grc65 (1,259), chrcvt65 (793), sp65 (6,426), co65
+  (2,415) and dbginfo (10,031): 137 files, 41,250 lines, with their .vcxproj files and cc65.sln's entries.
+  src/Makefile builds ar65, ca65, cc65, cl65, ld65 and od65; its test target built only dbginfo and dbgsh, and
+  went. cl65 no longer starts co65 or grc65: a .o65 (and .emd, .joy, .mou, .ser, .tgi) or .grc input is an error
+  ("o65 object files are not supported (no co65)", "GEOS resource files are not supported (no grc65)"), and the
+  options that only fed co65 went (--bss-label, --code-label, --data-label, --zeropage-label, --zeropage-name,
+  --o65-model).
+- **util/** (969aef4e2): atari, gamate, zlib, ca65html, parse-bsnes-log.awk, util/Makefile and util/.gitignore (11
+  files, 1,604 lines). util/run816 stays.
+- **The corpus** (2bd874da8): test/val, ref, misc, isequal.c and CPYRIGHT.LCC are under test/corpus, CPYRIGHT.LCC
+  beside the 39 files that name it. Their users follow: val.sh, ref.sh, misc.sh, test/oodos/suites.sh, ci's
+  comments, README, BRIEF, UPSTREAM-BUGS, doc/oodos.md, licenses/ (LCC's count is 39, test/err/front.c gone) and
+  the comments that name corpus files. The three folders' Makefiles, cc65's sim65 runners, went.
+- **misc.sh's error checks**: the four NOCOMPILE files were passed if the native compiler's first error was
+  `cc65 -t sim6502`'s. Now each must fail to compile with messages equal to a .ref of the native compiler's own, as
+  the MESSAGES files are checked. The .refs are new (none had one): bug2304-implicit-func.ref (3 lines),
+  struct-by-value.ref (4), pptest2.ref (21) and sitest.ref (44), each the same in both models, plain and -O, and
+  the same as main's compiler gives; each first error is the 6502's. sitest's whole output differs from the 6502's:
+  natively there is no imaxdiv_t error (PDCLib's <inttypes.h> has it), and oocc's set-but-never-read warning is in
+  it. No existing .ref changed.
+- **test/** (38a3c1b06): test/err (87 files), dasm (14), standard (5), standard_err (2) and todo (5), test/Makefile
+  and test/readme.txt; test/README.md says what test/ holds.
+- **test/asm**: kept cpudetect (13 CPUs), opcodes (12 CPUs' tables), listing (91 tests), scope-merge and err, which
+  need ca65 and ld65 alone. They linked by `ld65 -t none` with none.lib; they link by test/asm/asmtest.cfg, a copy
+  of cfg/none.cfg, alone, and every reference still matches. Went: test/asm/val and misc (19 files, run on sim65),
+  and listing/080-sp-compat.s, which tested the 6502 library's `sp` warning through asminc's zeropage.inc.
+  `make -C test/asm` runs them (a changed reference byte fails it); the top-level `test` and `check` run it, and
+  ci/check.sh's new group asm. (38a3c1b06's message says 13 opcode CPUs and 101 listing tests: 12 and 91.)
+- **ci** (953f90f0d): upstream6502 and its steps went (src's tests, util, the 6502 libraries, checksp and
+  ci/style/checksp.sh, `make test`, samples, targettest); `when asm asm make -C test/asm` runs after the banner
+  check. The answer that shared compiler, assembler and linker code runs the 6502 suites lapsed with them: ca65's,
+  ld65's and src/common's code, the Makefiles and isequal.c choose asm. The removed paths keep rules choosing
+  nothing, under their own heading, so that select has one across this branch; they can go once no branch
+  compares across unit 2. `test_map.py check`: 1,878 paths, 133 rules.
+- **Docs** (a7bc50e58): 47 sgml files (26,993 lines): the six tools', the 31 platforms', and ten on the 6502
+  libraries and their use (library, funcref, dio, tgi, smc, decompression, debugging, intro, using-make,
+  customizing). ar65, ca65, cc65, cl65, ld65 and od65's stay until unit 5, with cpus, coding and cc65-intern;
+  index.sgml lists them. README says what is gone and what of the 6502 side stays; BRIEF says what unit 2 removed.
+- **Stayed, and why:** the compiler's 6502 back end and targets (unit 3; `cl65`'s default target is still c64);
+  ca65's and ld65's CPUs and the o65 format (unit 4; index.sgml still points at o65's description); cl65's
+  `--module`, which links an o65 module (unit 4); the "native816" names (unit 5).
+- **The guard:** main's tree (bbd69fe49) and this branch's, each built from its own sources: the six native
+  libraries' 369 assembly files are the same (version lines filtered). Of the 1,878 compiles of test/oocc, oo2,
+  oodos and the corpus (both models, plain and -O), compiled from this branch with the corpus at its old paths
+  (through links), 1,858 are the same and 118 refused by both; the other 20 are the five decompressor programs,
+  now refused. From the corpus's new paths, 96 more differ only in the file name in `__FILE__` and assert's
+  strings.
+- **Run while building:** misc.sh (all four modes), val.sh and ref.sh (small plain, large -O), pdclib.sh, and
+  `make -C test/asm` pass.
+- **The first check** stopped at test/oocc/free/link.sh: its must-fail program, and free/run.sh's free.c, include
+  <string.h> but were compiled with no -I, so they had found cc65's 6502 include/string.h by the compiler's own
+  search path. Both now search include/native816 (PDCLib's string.h), as every other native compile does; free.c's
+  assembly changes with the header (its imports and string labels), and both scripts pass, free/run.sh plain and -O.
+- **The check:** `ci/check.sh changed` on arm64, full (check.sh changed): "oocc ci (changed: asm free full large misc
+  native oo2 oodos oodos-suites pdclib ref run split val) PASSED: 4911d7fc8 on aarch64". No remote gate.
+
+### Unit 2: the owner's answers (2026-12-08)
+
+"1,2,4,5 as recommended."
+1. test/oocc/free's two programs now compile with `-I include/native816`. Before, they silently used cc65's 6502
+   string.h. Accepted as a test fix.
+2. misc.sh's four must-not-compile tests compare their full error output with our own .ref files. Accepted.
+4. The test map's catch-all rules for removed folders, which choose nothing, are removed in unit 3.
+5. No separate review; merge. The guard showed identical library and test/oocc assembly, and oodos's OOFS.BIN,
+   ECHO.816 and CTEST.816, built by oodos's oocc.sh with main and with this branch, are byte-identical.
+
+3 (the five corpus programs that need cc65's 6502 decompressors, lz4, lzsa1, lzsa2, zx02 and zx02_fast): the owner
+asked whether porting the decompressors to the 65816 has future value. The answer is pending.

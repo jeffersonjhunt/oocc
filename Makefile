@@ -5,7 +5,7 @@ ifneq ($(SILENT),s)
     $(info Using Makefile: $(realpath $(firstword $(MAKEFILE_LIST))) $(MAKECMDGOALS))
 endif
 
-.PHONY: all mostlyclean clean install zip avail unavail bin lib doc html info samples test util checkstyle check checkprefix
+.PHONY: all mostlyclean clean install zip avail unavail bin lib doc html info test checkstyle check checkprefix
 
 .SUFFIXES:
 
@@ -13,16 +13,12 @@ all:
 	@$(MAKE) -C src         --no-print-directory $@
 	@$(MAKE) -C libsrc      --no-print-directory $@
 	@$(MAKE) -C doc         --no-print-directory $@
-	@$(MAKE) -C util        --no-print-directory $@
-	@$(MAKE) -C samples     --no-print-directory $@
 	@$(MAKE) checkprefix    --no-print-directory
 
 zip:
 	@$(MAKE) -C src         --no-print-directory $@
 	@$(MAKE) -C libsrc      --no-print-directory $@
 	@$(MAKE) -C doc         --no-print-directory $@
-	@$(MAKE) -C util        --no-print-directory $@
-	@$(MAKE) -C samples     --no-print-directory $@
 
 install:
 ifndef PREFIX
@@ -33,17 +29,12 @@ endif
 	@$(MAKE) -C src        --no-print-directory $@
 	@$(MAKE) -C libsrc     --no-print-directory $@
 	@$(MAKE) -C doc        --no-print-directory $@
-	@$(MAKE) -C util       --no-print-directory $@
-	@$(MAKE) -C samples    --no-print-directory $@
 
 mostlyclean clean:
 	@$(MAKE) -C src        --no-print-directory $@
 	@$(MAKE) -C libsrc     --no-print-directory $@
 	@$(MAKE) -C doc        --no-print-directory $@
-	@$(MAKE) -C util       --no-print-directory $@
-	@$(MAKE) -C samples    --no-print-directory $@
-	@$(MAKE) -C test       --no-print-directory $@
-	@$(MAKE) -C targettest --no-print-directory $@
+	@$(MAKE) -C test/asm   --no-print-directory clean
 
 avail unavail:
 # FIXME: actually not true, PREFIX is ignored?
@@ -56,17 +47,11 @@ bin:
 	@$(MAKE) -C src         --no-print-directory $@
 	@$(MAKE) checkprefix    --no-print-directory
 
-lib libtest:
+lib:
 	@$(MAKE) -C libsrc     --no-print-directory $@
 
 doc html info:
 	@$(MAKE) -C doc        --no-print-directory $@
-
-samples:
-	@$(MAKE) -C samples    --no-print-directory $@
-
-util:
-	@$(MAKE) -C util       --no-print-directory $@
 
 %65:
 	@$(MAKE) -C src        --no-print-directory $@
@@ -89,19 +74,12 @@ checkstyle:
 sorted:
 	@$(MAKE) -C ci/style --no-print-directory $@
 
-# check that no modules use "sp", requires the binaries to be built first
-checksp:
-	@$(MAKE) -C ci/style --no-print-directory $@
-
-# runs regression tests, requires libtest target libraries
+# the assembler's and linker's tests (test/asm); oocc's own suites are ci/check.sh's
 test:
-	@$(MAKE) -C test                 --no-print-directory $@
+	@$(MAKE) -C test/asm             --no-print-directory
 
 # GNU "check" target, which runs all tests
 check:
 	@$(MAKE) -C ci/style checkstyle --no-print-directory
 	@$(MAKE) -C ci/style sorted     --no-print-directory
-	@$(MAKE) -C src test                  --no-print-directory
 	@$(MAKE) test
-	@$(MAKE) -C targettest platforms      --no-print-directory
-	@$(MAKE) -C samples platforms         --no-print-directory

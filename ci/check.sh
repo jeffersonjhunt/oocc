@@ -18,14 +18,15 @@
 # Docker Desktop `fakeowner` mount, `test -x` is true for every file, and upstream's noexec style check then fails
 # on every source file.
 #
-# Steps are those of cc65's CI workflow (its .github/workflows/build-on-pull-request.yml, which oocc no longer
-# carries) in its order, without `doc` (it needs linuxdoc tools) and the mingw cross-build; its style checks are
-# ci/style's (make checkstyle, sorted). Then oocc's: the banner (ci/check-banner.sh), and the 65816 runner built
-# (ci/run816.sh) and its self-test (ci/check-run816.sh).
+# The first steps are those of cc65's CI workflow (its .github/workflows/build-on-pull-request.yml, which oocc no
+# longer carries) that still apply: its style checks, ci/style's (make checkstyle, sorted), and bin. Its 6502 steps
+# (the 6502 libraries, src's tests, util, checksp, `make test` on sim65, samples, targettest) went with what they
+# built and ran (plans/clean-fork.md, unit 2). Then oocc's: the banner (ci/check-banner.sh), the assembler's and
+# linker's tests (test/asm), and the 65816 runner built (ci/run816.sh) and its self-test (ci/check-run816.sh).
 #
 # A step the changes can choose is `when GROUP SUITE COMMAND...`: it runs if everything does, or the changes chose
-# its group (upstream6502, native, diff, oo2, oodos, oodos-suites) or its suite (a test folder's own, in every model
-# it runs in). ci/test_map.py reads these lines for the names the map may use.
+# its group (asm, native, diff, oo2, oodos, oodos-suites) or its suite (a test folder's own, in every model it runs
+# in). ci/test_map.py reads these lines for the names the map may use.
 
 set -e
 J=$(nproc 2>/dev/null || echo 2)
@@ -104,25 +105,20 @@ step python3 -I "$ROOT/ci/test_map.py" check --commit HEAD
 step make -j"$J" checkstyle
 step make -j"$J" sorted
 step make -j"$J" bin USER_CFLAGS=-Werror QUIET=1 "$B"
-when upstream6502 upstream6502 make -j"$J" -C src test QUIET=1 "$B"
-when upstream6502 upstream6502 make -j"$J" util QUIET=1
-when upstream6502 upstream6502 make -j"$J" lib QUIET=1
-when upstream6502 upstream6502 make -j"$J" checksp QUIET=1
-when upstream6502 upstream6502 make -j"$J" test QUIET=1
-when upstream6502 upstream6502 make -C samples platforms QUIET=1
-when upstream6502 upstream6502 make -C targettest platforms QUIET=1
 step sh ci/check-banner.sh bin
+# ca65 and ld65 for the 6502, 65C02, W65C02 and 65816 and the CPUs unit 4 decides on: cc65's tests that need no sim65
+when asm asm make -C test/asm QUIET=1
 # run816, for the steps that run programs on it (and for a change to run816 itself)
 if any run816 native diff run val pdclib ref misc large free irq split; then
     echo "=== the 65816 runner ($(date +%T))"
     RUN816=$(sh ci/run816.sh "$DIR/build-run816")
     step sh ci/check-run816.sh "$RUN816" bin
 fi
-# the native libraries, for every step but upstream's and run816's
+# the native libraries, for every step but test/asm's and run816's
 native_lib() {
     [ "$MODE" = all ] && return 0
     for n in $CHOSEN; do
-        case $n in upstream6502 | run816) ;; *) return 0 ;; esac
+        case $n in asm | run816) ;; *) return 0 ;; esac
     done
     return 1
 }
@@ -153,9 +149,9 @@ when oodos oodos-ld65 sh test/oodos/ld65.sh bin
 when oodos oodos-run sh test/oodos/run.sh bin
 # <oodos.h> beside the pinned oodos's os.h (plans/oodos-kernel-asks.md)
 when oodos oodos-osh sh test/oodos/osh.sh bin
-# test/val and test/ref as OODOS programs (C6(b)): all of them on arm64; on x86-64 a sample, every fourth of
-# test/val's with all of test/ref and the guards (the owner's answer 3 on C6(b): the whole is about 10 minutes on
-# intel-nuc's 4 CPUs). ci/oodos-suites.sh runs the whole on another machine when wanted.
+# test/corpus/val and test/corpus/ref as OODOS programs (C6(b)): all of them on arm64; on x86-64 a sample, every
+# fourth of test/corpus/val's with all of test/corpus/ref and the guards (the owner's answer 3 on C6(b): the whole is
+# about 10 minutes on intel-nuc's 4 CPUs). ci/oodos-suites.sh runs the whole on another machine when wanted.
 case $(uname -m) in x86_64 | amd64) OODOS_SAMPLE=4 ;; *) OODOS_SAMPLE=1 ;; esac
 when oodos-suites oodos-suites env OOCC_OODOS_SAMPLE=$OODOS_SAMPLE sh test/oodos/suites.sh bin
 section "the native suites again, optimised: OOCC_OPT=-O (C3(c))" \

@@ -1,0 +1,44 @@
+sitest.c:41: Warning: #warning: "this test checks C99 features, but NO_WCHAR is defined so the test will most definitely fail."
+sitest.c:50: Error: Include file 'wchar.h' not found
+sitest.c:128: Error: Undeclared identifier 'wint_t'
+sitest.c:417: Warning: Result of comparison is always false
+sitest.c:418: Warning: Unreachable code
+sitest.c:421: Warning: Result of comparison is always false
+sitest.c:422: Warning: Unreachable code
+sitest.c:427: Warning: Result of comparison is always false
+sitest.c:428: Warning: Unreachable code
+sitest.c:431: Warning: Result of comparison is always false
+sitest.c:432: Warning: Unreachable code
+sitest.c:436: Warning: Result of comparison is always false
+sitest.c:437: Warning: Unreachable code
+sitest.c:440: Warning: Result of comparison is always false
+sitest.c:441: Warning: Unreachable code
+sitest.c:457: Error: Numerical constant "1234567890123456789L" too large for internal 32-bit representation
+sitest.c:457: Error: Numerical constant "1234567890123456789" too large for internal 32-bit representation
+sitest.c:457: Warning: Result of comparison is always false
+sitest.c:458: Warning: Unreachable code
+sitest.c:460: Error: Numerical constant "1234567890123456789L" too large for internal 32-bit representation
+sitest.c:462: Error: Numerical constant "1234567890123456789UL" too large for internal 32-bit representation
+sitest.c:462: Error: Numerical constant "1234567890123456789" too large for internal 32-bit representation
+sitest.c:462: Warning: Result of comparison is always false
+sitest.c:463: Warning: Unreachable code
+sitest.c:465: Error: Numerical constant "1234567890123456789UL" too large for internal 32-bit representation
+sitest.c:832: Warning: Variable 'result' is defined but never used
+sitest.c:832: Warning: Variable 'div_data' is set but never read
+sitest.c:832: Warning: Variable 'ddp' is defined but never used
+sitest.c:993: Warning: Integer constant implies signed long
+sitest.c:995: Warning: Integer constant implies signed long
+sitest.c:1001: Warning: Integer constant implies unsigned long
+sitest.c:1003: Warning: Integer constant implies unsigned long
+sitest.c:1004: Error: Numerical constant "4294967296" too large for internal 32-bit representation
+sitest.c:1005: Error: Numerical constant "4294967296" too large for internal 32-bit representation
+sitest.c:1006: Error: Numerical constant "4294967296" too large for internal 32-bit representation
+sitest.c:1007: Error: Numerical constant "9223372036854775807" too large for internal 32-bit representation
+sitest.c:1007: Warning: Integer constant implies unsigned long
+sitest.c:1008: Error: Numerical constant "9223372036854775807" too large for internal 32-bit representation
+sitest.c:1008: Warning: Integer constant implies unsigned long
+sitest.c:1009: Error: Numerical constant "1234567890123456789" too large for internal 32-bit representation
+sitest.c:1010: Error: Numerical constant "1234567890123456789" too large for internal 32-bit representation
+sitest.c:1199: Error: Call to undeclared function 'wcstoimax'
+sitest.c:1248: Error: Call to undeclared function 'wcstoumax'
+sitest.c:1347: Error: Call to undeclared function 'wcstoumax'

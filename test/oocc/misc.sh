@@ -1,11 +1,12 @@
 #!/bin/sh
 # oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
-# oocc C1(f): test/misc natively (plans/c1f-misc.md). Each file is checked as upstream's test/misc/Makefile checks it
-# on the 6502, with cc65 --native816: a program run and its output compared with its .ref; programs that must exit 0;
-# one that must never end; cc65's messages compared with a .ref; and files that must fail to compile, which pass only
-# if the native compiler's first error is the 6502's. The computed-goto files are listed, not run. Every .c in
-# test/misc must be placed below: a new one fails the run. Must-fail checks: a changed output line and a changed
-# message line are caught.
+# oocc C1(f): test/corpus/misc natively (plans/c1f-misc.md). Each file is checked as cc65's test/misc/Makefile
+# checked it on the 6502, with cc65 --native816: a program run and its output compared with its .ref; programs that
+# must exit 0; one that must never end; cc65's messages compared with a .ref; and files that must fail to compile,
+# whose messages are compared with a .ref of the native compiler's own (plans/clean-fork.md, unit 2: they were
+# compared with cc65 -t sim6502's first error, and the 6502 target is gone). The computed-goto files are listed, not
+# run. Every .c in test/corpus/misc must be placed below: a new one fails the run. Must-fail checks: a changed output
+# line and a changed message line are caught.
 #
 # Usage: test/oocc/misc.sh RUN816 BINDIR
 # OOCC_OPT: options given to every native compile here, "-O" for the optimizer's run (C3(c), plans/c3-optimiser.md
@@ -26,13 +27,13 @@ case "$RUN816" in */*) RUN816=$(cd "$(dirname "$RUN816")" && pwd)/$(basename "$R
 BIN=$(cd "$2" && pwd)
 H=$(cd "$(dirname "$0")" && pwd)
 R=$(cd "$H/../.." && pwd)
-M=$R/test/misc
+M=$R/test/corpus/misc
 [ -f "$R/lib/$LIBNAME.lib" ] && [ -f "$R/lib/$LIBNAME.cfg" ] ||
     { echo "no lib/$LIBNAME.lib: build it with make -C libsrc native816" >&2; exit 2; }
 W=$(mktemp -d "${TMPDIR:-/tmp}/oocc-misc.XXXXXX")
-"${HOSTCC:-gcc}" -O2 -o "$W/isequal" "$R/test/isequal.c"
+"${HOSTCC:-gcc}" -O2 -o "$W/isequal" "$R/test/corpus/isequal.c"
 
-# Each file's kind, as upstream's Makefile has it; OPTS[name] are the cc65 options upstream gives it
+# Each file's kind, as cc65's Makefile had it; OPTS[name] are the cc65 options upstream gives it
 RUNREF="limits"
 RUN0="bug1265 bug1768"
 ENDLESS="endless"
@@ -98,13 +99,14 @@ for n in $ENDLESS; do
     fi
 done
 # messages NAME REF WANT [OPTION...]: cc65's messages for NAME equal to REF, and its exit as upstream's rule wants:
-# WANT ok (it compiles) or fails (an error, never a crash)
+# WANT ok (it compiles) or fails (an error, never a crash). NOCOMPILE's .ref files are the native compiler's messages,
+# the same in both models, plain and -O
 messages() {
     n=$1
     ref=$2
     want=$3
     shift 3
-    # from test/misc, as upstream runs it: the messages name the file as given. goto.c has variables set but never
+    # from test/corpus/misc, as upstream ran it: the messages name the file as given. goto.c has variables set but never
     # read, so it is compiled without oocc's native warning for them (plans/unused-warn.md): its .ref is upstream's
     # messages. Every other test keeps the warning, so a misfire there shows against its .ref (review M2)
     case "$n" in goto) unset_off="-W -unused-set-var" ;; *) unset_off= ;; esac
@@ -139,18 +141,10 @@ for n in $MESSAGES; do
 done
 for n in $NOCOMPILE; do
     # shellcheck disable=SC2046 # the options are words
-    if "$BIN/cc65" --native816 $MODEL $OOCC_OPT -I "$R/include/native816" $(opts "$n") -o "$W/$n.s" "$M/$n.c" >"$W/$n.nat" 2>&1; then
-        no "$n: compiled natively; upstream expects it to fail"
-        continue
-    fi
-    # shellcheck disable=SC2046
-    "$BIN/cc65" -t sim6502 $(opts "$n") -o "$W/$n.6.s" "$M/$n.c" >"$W/$n.6502" 2>&1 || true
-    nat=$(grep -m1 ': Error: ' "$W/$n.nat" || true)
-    old=$(grep -m1 ': Error: ' "$W/$n.6502" || true)
-    if [ -n "$nat" ] && [ "$nat" = "$old" ]; then
+    if messages "$n" "$M/$n.ref" fails $(opts "$n"); then
         pass=$((pass + 1))
     else
-        no "$n: fails natively with '$nat', the 6502 with '$old'"
+        no "$n: cc65 exited $st (it must fail to compile), or its messages differ from $n.ref"
     fi
 done
 for n in $GOTO; do
@@ -161,16 +155,16 @@ for n in $GOTO; do
     fi
 done
 
-# Every .c in test/misc placed
+# Every .c in test/corpus/misc placed
 ALL=" $(echo $RUNREF $RUN0 $ENDLESS $MESSAGES $NOCOMPILE $GOTO) "
 for f in "$M"/*.c; do
     n=$(basename "$f" .c)
-    case "$ALL" in *" $n "*) ;; *) no "$n: in test/misc but not placed in misc.sh" ;; esac
+    case "$ALL" in *" $n "*) ;; *) no "$n: in test/corpus/misc but not placed in misc.sh" ;; esac
 done
 for n in $ALL; do
-    [ -f "$M/$n.c" ] || no "$n: placed in misc.sh but not in test/misc"
+    [ -f "$M/$n.c" ] || no "$n: placed in misc.sh but not in test/corpus/misc"
 done
-[ "$pass" -gt 0 ] || no "no test/misc file passed"
+[ "$pass" -gt 0 ] || no "no test/corpus/misc file passed"
 
 # The checks can fail: a changed output line, and a changed message line
 if [ -f "$W/limits.out" ]; then
@@ -183,5 +177,5 @@ sed '1 s/$/!/' "$M/goto.ref" >"$W/bad.ref"
 if messages goto "$W/bad.ref" ok; then no "a changed message line compared equal"; fi
 
 rm -rf "$W"
-echo "native 65816 test/misc: $pass passed, $fail failed, $skipped not run (listed)"
+echo "native 65816 test/corpus/misc: $pass passed, $fail failed, $skipped not run (listed)"
 [ "$fail" -eq 0 ]

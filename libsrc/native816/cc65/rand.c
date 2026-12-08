@@ -1,5 +1,5 @@
 /* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
-/* oocc: rand() and srand() with cc65's sequence (libsrc/common/rand.s, which test/val/rand.c checks), in place
+/* oocc: rand() and srand() with cc65's sequence (libsrc/common/rand.s, which test/corpus/val/rand.c checks), in place
 ** of PDCLib's: C leaves the sequence to the library. A 32-bit LCG; each result is the top two bytes, reversed,
 ** XORed with the bottom two, less its top bit. The seed starts as srand(1) leaves it.
 */

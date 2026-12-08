@@ -6,7 +6,7 @@
 # to run".
 #
 # The names are ci/check.sh's (its `when GROUP SUITE` lines):
-#   groups  upstream6502  the 6502 libraries, src's tests, util, checksp, `make test` on sim65, samples, targettest
+#   groups  asm           test/asm: cc65's tests of ca65 and ld65 that need no sim65 (cpudetect, opcodes, listing, ...)
 #           native        the native libraries' test/oocc suites below, small plain and -O, large plain and -O
 #           diff          test/oocc/diff.sh, -O against plain, both models, its full seed count (the owner's answer 3)
 #           oo2           test/oo2's lib and s1
@@ -18,8 +18,9 @@
 #   none    only the quick steps, which always run: checkstyle, sorted, bin with -Werror, the banner, this map's check
 #   full    everything, as ci/check.sh with no argument runs it (a change to check.sh itself)
 #
-# The owner's answers (2026-12-08): shared compiler, assembler or linker code always chooses upstream6502, native files
-# alone never do; the native code generator and optimiser choose diff, nothing else does.
+# The owner's answer (2026-12-08): the native code generator and optimiser choose diff, nothing else does. Its
+# companion, that shared compiler, assembler or linker code always chooses the 6502 suites (upstream6502), lapsed
+# when they went (plans/clean-fork.md, unit 2): the assembler's and linker's code chooses asm, test/asm's.
 
 # --- prose, and what no check runs
 plans/                           none
@@ -51,8 +52,7 @@ ci/check.sh                      full
 ci/test_map.py                   none
 ci/test-map.txt                  none
 ci/check-banner.sh               none
-# the style and table checks (checkstyle, sorted: quick steps); checksp is upstream6502's
-ci/style/checksp.sh              upstream6502
+# the style and table checks (checkstyle, sorted: quick steps)
 ci/style/                        none
 ci/remote.sh                     none
 ci/oodos-suites.sh               none
@@ -64,23 +64,22 @@ ci/fetch-pin.sh                  oo2-s1 oodos oodos-suites
 ci/fetch-card.sh                 oodos-run oodos-suites
 
 # --- the compiler. The 65816 code generator and optimiser are their own files; the rest of src/cc65 (codegen.c's
-# dispatch, expr.c, codeopt.c, ...) is shared, and keeps the 6502's output as it is (answer 2)
+# dispatch, expr.c, codeopt.c, ...) is shared, its 6502 side until unit 3 of plans/clean-fork.md
 src/cc65/codegen816.*            native diff oo2 oodos oodos-suites
 src/cc65/codeopt816.*            native diff oo2 oodos oodos-suites
-src/cc65/                        upstream6502 native diff oo2 oodos oodos-suites
+src/cc65/                        native diff oo2 oodos oodos-suites
 
 # --- the other tools. ld65's o816 format is OODOS's alone; cl65 -t oodos builds test/oodos's programs; od65 reads
 # objects in split.sh and s1.sh
 src/ld65/o816.*                  oodos oodos-suites
-src/ld65/                        upstream6502 native oo2 oodos oodos-suites
-src/ca65/                        upstream6502 native oo2 oodos oodos-suites
-src/common/                      upstream6502 native diff oo2 oodos oodos-suites
-src/ar65/                        upstream6502 native oo2 oodos oodos-suites
-src/cl65/                        upstream6502 oodos oodos-suites
-src/od65/                        upstream6502 split oo2-s1 free
-src/Makefile                     upstream6502 native oo2 oodos oodos-suites
-src/                             upstream6502
-Makefile                         upstream6502 native oo2 oodos oodos-suites
+src/ld65/                        asm native oo2 oodos oodos-suites
+src/ca65/                        asm native oo2 oodos oodos-suites
+src/common/                      asm native diff oo2 oodos oodos-suites
+src/ar65/                        native oo2 oodos oodos-suites
+src/cl65/                        oodos oodos-suites
+src/od65/                        split oo2-s1 free
+src/Makefile                     asm native oo2 oodos oodos-suites
+Makefile                         asm native oo2 oodos oodos-suites
 
 # --- the native libraries: crt0 and sys per target (oo2/, oodos/), the freestanding one (free/), and the C library
 # all of them share
@@ -90,16 +89,15 @@ libsrc/native816/oo2*.cfg        oo2 split
 libsrc/native816/free/           free
 libsrc/native816/native*.cfg     native diff
 libsrc/native816/                native oo2 oodos oodos-suites
-libsrc/Makefile                  upstream6502 native oo2 oodos oodos-suites
-libsrc/                          upstream6502
-asminc/                          upstream6502
+libsrc/Makefile                  native oo2 oodos oodos-suites
+# ca65's macro packages: every file the compiler generates says .macpack longbranch
+asminc/longbranch.mac            native diff oo2 oodos oodos-suites
+asminc/generic.mac               none
 
 # --- headers and configs. The native library and programs search include/native816, then include/
 include/native816/oodos.h        oodos oodos-suites
 include/native816/               native oo2 oodos oodos-suites
-include/                         upstream6502 native oo2 oodos oodos-suites
 cfg/oodos.cfg                    oodos oodos-suites
-cfg/                             upstream6502
 
 # --- run816 and the pins
 util/run816/test/                run816
@@ -107,7 +105,6 @@ util/run816/ooe-6502.pin         run816 native diff oo2 oodos oodos-suites
 util/run816/oodos.pin            oo2-s1 oodos
 util/run816/oofs.pin             oo2-s1 oodos-run oodos-suites
 util/run816/                     run816 native diff
-util/                            upstream6502
 
 # --- oocc's suites
 test/oocc/c/                     run large split
@@ -151,11 +148,40 @@ test/oodos/oodos-mk.cfg          oodos-ld65
 test/oodos/*-o816.cfg            oodos-ld65
 test/oodos/                      oodos oodos-suites
 
-# --- upstream's tests, which the native suites run too
-test/val/                        upstream6502 val oodos-suites
-test/ref/                        upstream6502 ref oodos-suites
-test/misc/                       upstream6502 misc
-test/isequal.c                   upstream6502 ref misc oodos-suites
-test/                            upstream6502
-samples/                         upstream6502
-targettest/                      upstream6502
+# --- the corpus, cc65's tests, which the native suites run; and cc65's tests of ca65 and ld65
+test/corpus/val/                 val oodos-suites
+test/corpus/ref/                 ref oodos-suites
+test/corpus/misc/                misc
+test/corpus/isequal.c            ref misc oodos-suites asm
+test/corpus/CPYRIGHT.LCC         none
+test/asm/                        asm
+
+# --- removed in the clean fork's unit 2 (plans/clean-fork.md): kept so that a diff across their removal has a rule.
+# The corpus's old paths choose nothing: their new ones choose its suites
+libsrc/                          none
+asminc/                          none
+include/                         none
+cfg/                             none
+util/                            none
+src/sim65/                       none
+src/da65/                        none
+src/grc65/                       none
+src/chrcvt65/                    none
+src/sp65/                        none
+src/co65/                        none
+src/dbginfo/                     none
+ci/style/checksp.sh              none
+samples/                         none
+targettest/                      none
+test/err/                        none
+test/dasm/                       none
+test/standard/                   none
+test/standard_err/               none
+test/todo/                       none
+test/Makefile                    none
+test/readme.txt                  none
+test/val/                        none
+test/ref/                        none
+test/misc/                       none
+test/isequal.c                   none
+test/CPYRIGHT.LCC                none

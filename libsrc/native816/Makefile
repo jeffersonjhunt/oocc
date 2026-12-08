@@ -1,7 +1,6 @@
 # oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
 # oocc: the native 65816 C library, lib/native816.lib (plans/c1e-libc.md, part 3), compiled by oocc itself
-# (cc65 --native816). Built by "make -C libsrc native816"; not part of "make all", so the 6502 targets build as
-# they did.
+# (cc65 --native816). Built by "make -C libsrc native816" (and by "make lib", which builds nothing else).
 #
 # What it holds:
 #   pdclib/                 PDCLib (public domain, CC0), altered for oocc: see pdclib/README-oocc.md
@@ -72,7 +71,7 @@ CA65    := $(BIN)/ca65
 AR65    := $(BIN)/ar65
 
 # The library's code goes in LIBCODE, which native.cfg places in a bank of its own; optimised (C3(c))
-CFLAGS  := --native816 -O --code-name LIBCODE -I $(TOP)/include/native816 -I $(TOP)/include -I sys
+CFLAGS  := --native816 -O --code-name LIBCODE -I $(TOP)/include/native816 -I sys
 
 # PDCLib is C99; cc65's own sources (time/) want cc65's mode, which declares _tz
 PDCLIB_FLAGS := --standard c99

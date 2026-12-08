@@ -3,12 +3,9 @@
 /info/
 /lib/
 /libwrk/
-/target/
 /testwrk/
 /wrk/
 /cc65.zip
-/util/atari/*.exe
-/util/gamate/*.exe
 
 .sdlc-state.json
 .review-state.json

@@ -1,6 +1,12 @@
 Assembler Testcases
 ===================
 
+oocc (plans/clean-fork.md, unit 2): cc65's ca65 and ld65 tests that need neither
+sim65 nor a 6502 library. They link by asmtest.cfg, a copy of cc65's
+cfg/none.cfg, without none.lib; "make -C test/asm" runs them all (ci/check.sh's
+asm group). cc65's val and misc folders, which ran their programs on sim65, and
+listing/080-sp-compat.s, which tested the 6502 library's 'sp', are gone.
+
 cpudetect
 ---------
 
@@ -36,17 +42,3 @@ scope-merge:
 Tests the --merge-scopes command line option, including scope fragments in
 the same source file and in include files, enabling with .feature, nested
 namespaces, scope sizes, and duplicate symbols.
-
-
-val:
-----
-
-Runtime assembly tests using sim65 that should end with an exit code of 0 if
-they pass. If they fail the exit code should be either -1, or a number
-indicating what part of the test failed.
-
-
-misc:
------
-
-This is for tests that require special make steps or conditions.

@@ -14,7 +14,7 @@
 
 int vsprintf( char * _PDCLIB_restrict s, const char * _PDCLIB_restrict format, va_list arg )
 {
-    /* oocc: a null buffer is an error, as cc65 has it (test/val/snprintf-test.c) */
+    /* oocc: a null buffer is an error, as cc65 has it (test/corpus/val/snprintf-test.c) */
     if ( s == NULL )
     {
         errno = EINVAL;

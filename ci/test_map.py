@@ -27,7 +27,7 @@ MAP, CHECK = "ci/test-map.txt", "ci/check.sh"
 # check.sh's choosable steps: `when GROUP SUITE COMMAND...`
 WHEN = re.compile(r"^\s*when ([\w-]+) ([\w-]+) ", re.M)
 # the groups a `when` line may name; its suite is a test folder's own (or the group again)
-GROUPS = {"upstream6502", "native", "diff", "oo2", "oodos", "oodos-suites"}
+GROUPS = {"asm", "native", "diff", "oo2", "oodos", "oodos-suites"}
 EXTRA = {"run816", "none", "full"}
 
 

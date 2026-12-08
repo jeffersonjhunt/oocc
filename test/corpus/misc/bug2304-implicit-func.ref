@@ -1,0 +1,3 @@
+bug2304-implicit-func.c:14: Warning: Call to undeclared function 'f'
+bug2304-implicit-func.c:14: Error: Conflicting function types for 'f'
+bug2304-implicit-func.c:14: Note: 'int ()' vs 'unsigned int ()'

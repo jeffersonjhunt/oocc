@@ -1,10 +1,10 @@
 The GNU General Public License, for test files from SDCC's regression tests
 https://sdcc.sourceforge.net/
 
-43 of the test programs oocc took with cc65, in test/val and test/ref, carry the
-header "!!LICENCE!! GPL, read COPYING.GPL": 42 from SDCC's regression tests
-(!!ORIGIN!! SDCC regression tests) and test/ref/otccex.c from OTCC (whose header
-says "GPL (?)"). cc65 never included the COPYING.GPL they name. The headers give
+43 of the test programs oocc took with cc65, in test/corpus/val and test/corpus/ref,
+carry the header "!!LICENCE!! GPL, read COPYING.GPL": 42 from SDCC's regression
+tests (!!ORIGIN!! SDCC regression tests) and test/corpus/ref/otccex.c from OTCC
+(whose header says "GPL (?)"). cc65 never included the COPYING.GPL they name. The headers give
 no version of the GPL; the version 2 text follows, as plans/clean-fork.md's
 answer 6 records. These files are test inputs only: none of them is part of the
 compiler, the assembler, the linker or the libraries oocc ships.

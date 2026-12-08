@@ -1,10 +1,11 @@
 lcc's copyright notice, for test files from lcc's test suite
 https://github.com/drh/lcc
 
-40 of the test programs oocc took with cc65, in test/val, test/ref, test/misc
-and test/err, come from lcc, the retargetable C compiler by Christopher W. Fraser
-and David R. Hanson, and name its notice, test/CPYRIGHT.LCC, which follows. They
-are test inputs only: none of them is part of what oocc ships.
+39 of the test programs oocc took with cc65, in test/corpus/val, test/corpus/ref
+and test/corpus/misc, come from lcc, the retargetable C compiler by Christopher W.
+Fraser and David R. Hanson, and name its notice, test/corpus/CPYRIGHT.LCC, which
+follows (a 40th, test/err/front.c, went with test/err in plans/clean-fork.md's
+unit 2). They are test inputs only: none of them is part of what oocc ships.
 
 --------------------------------------------------------------------------------
 

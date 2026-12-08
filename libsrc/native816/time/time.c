@@ -18,7 +18,7 @@
 
 time_t __fastcall__ time (time_t* t)
 /* The time in seconds since 1/1/1970, from clock_gettime(); (time_t) -1 if it
-** fails. A program may supply its own clock_gettime() (test/val/time-test2.c).
+** fails. A program may supply its own clock_gettime() (test/corpus/val/time-test2.c).
 */
 {
     struct timespec ts;

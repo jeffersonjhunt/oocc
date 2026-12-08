@@ -1,10 +1,10 @@
 #!/bin/sh
 # oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
-# oocc C1(e2): test/ref natively, as upstream runs it on the 6502 (test/ref/Makefile): each program is built by
-# the host's gcc with upstream's flags and run, giving the reference output, and built with cc65 --native816,
-# linked with lib/native816.lib and run in run816; the two standard outputs must be equal (test/isequal.c, as
+# oocc C1(e2): test/corpus/ref natively, as upstream ran it on the 6502 (cc65's test/ref/Makefile): each program is
+# built by the host's gcc with upstream's flags and run, giving the reference output, and built with cc65 --native816,
+# linked with lib/native816.lib and run in run816; the two standard outputs must be equal (test/corpus/isequal.c, as
 # upstream compares them) and the native run must exit 0. Each run is in a folder of its own holding copies of
-# test/ref's input files (*.in), with stdin from /dev/null, so nothing is written in the tree
+# test/corpus/ref's input files (*.in), with stdin from /dev/null, so nothing is written in the tree
 # (plans/c1e2-hostio.md, answer 1). The programs listed below are not run, each for its reason; the list must be
 # exact. An empty run fails, and a native output with a line changed must be caught.
 #
@@ -12,7 +12,7 @@
 # OOCC_OPT: options given to every native compile here, "-O" for the optimizer's run (C3(c), plans/c3-optimiser.md
 # answer 2); empty, the compiler's own code.
 set -e
-# test/ref/Makefile's CFLAGS
+# cc65's test/ref/Makefile's CFLAGS
 GCCFLAGS="-std=gnu17 -O2 -Wall -W -Wextra -funsigned-char -fwrapv -fno-strict-overflow -Wno-error=implicit-int
 -Wno-error=int-conversion"
 # OOCC_MODEL: the data model (C4(c), spec/abi-65816.md section 9): small, the default, or large, which compiles
@@ -56,7 +56,7 @@ if [ "$1" = "--one" ]; then
     BIN=$3
     R=$4
     W=$5
-    REF=$R/test/ref
+    REF=$R/test/corpus/ref
     HOSTCC=${HOSTCC:-gcc}
     ISEQUAL=$W/isequal
     if out=$(run "$6"); then
@@ -70,8 +70,8 @@ fi
 # The lists of programs not run
 lists() {
     # Not run natively, by program:
-    # - they test cc65's messages, not a program's output (test/ref/Makefile's CUSTOMSOURCES and ERRORSOURCES): the
-    #   6502 runs check them, and the messages are the front end's, the same natively:
+    # - they test cc65's messages, not a program's output (cc65's test/ref/Makefile's CUSTOMSOURCES and ERRORSOURCES):
+    #   the 6502 runs checked them, and the messages are the front end's, the same natively:
     MESSAGES="custom-reference custom-reference-error inline-error bug1889-missing-identifier
     bug2312-preprocessor-error"
     # - C1(e)'s answer 3 (iii): conversions between function and data pointers; otccex keeps a function's address in a
@@ -79,8 +79,8 @@ lists() {
     FNPTR="cvt otccex"
 }
 
-# For test/oodos/suites.sh (C6(b)), which runs test/ref under OODOS as this does: "ref.sh --skips" prints a line a
-# program not run: its name, "skip", and why; "ref.sh --gccflags" the flags gcc builds the references with
+# For test/oodos/suites.sh (C6(b)), which runs test/corpus/ref under OODOS as this does: "ref.sh --skips" prints a
+# line a program not run: its name, "skip", and why; "ref.sh --gccflags" the flags gcc builds the references with
 if [ "$1" = "--skips" ]; then
     lists
     for n in $MESSAGES; do echo "$n skip it tests cc65's messages, not a program's output"; done
@@ -97,11 +97,11 @@ RUN816=$1
 BIN=$2
 H=$(cd "$(dirname "$0")" && pwd)
 R=$(cd "$H/../.." && pwd)
-REF=$R/test/ref
+REF=$R/test/corpus/ref
 [ -f "$R/lib/$LIBNAME.lib" ] && [ -f "$R/lib/$LIBNAME.cfg" ] ||
     { echo "no lib/$LIBNAME.lib: build it with make -C libsrc native816" >&2; exit 2; }
 W=$(mktemp -d "${TMPDIR:-/tmp}/oocc-ref.XXXXXX")
-"${HOSTCC:-gcc}" -O2 -o "$W/isequal" "$R/test/isequal.c"
+"${HOSTCC:-gcc}" -O2 -o "$W/isequal" "$R/test/corpus/isequal.c"
 
 lists
 SKIP=" $(echo $MESSAGES $FNPTR) "
@@ -118,7 +118,7 @@ for f in "$REF"/*.c; do
 done
 for n in $SKIP; do
     if [ ! -f "$REF/$n.c" ]; then
-        echo "FAIL: $n is listed as not run, but isn't in test/ref"
+        echo "FAIL: $n is listed as not run, but isn't in test/corpus/ref"
         fail=$((fail + 1))
     fi
 done
@@ -132,7 +132,7 @@ if [ "$(wc -l <"$W/results")" -ne "$(wc -l <"$W/list")" ]; then
     fail=$((fail + 1))
 fi
 if [ "$pass" -eq 0 ]; then
-    echo "FAIL: no test/ref program ran"
+    echo "FAIL: no test/corpus/ref program ran"
     fail=$((fail + 1))
 fi
 # A native output with a line changed must be caught: cf's, which reads cf.in, with its last line altered
@@ -147,5 +147,5 @@ else
     fail=$((fail + 1))
 fi
 rm -rf "$W"
-echo "native 65816 test/ref programs: $pass passed, $fail failed, $skipped not run (listed)"
+echo "native 65816 test/corpus/ref programs: $pass passed, $fail failed, $skipped not run (listed)"
 [ "$fail" -eq 0 ]
