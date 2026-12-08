@@ -3,11 +3,11 @@
 # own checks. Exit 0 only if every step passed.
 #
 # Usage: ci/check.sh [changed [BASE]] [-j N] [--keep]
-#   changed  only the steps HEAD's changes choose (ci/test-map.txt, by ci/test_map.py): the paths that differ, as
-#            committed, from the merge base of BASE (default origin/main) and HEAD. Uncommitted changes are not
-#            checked, nor do they choose anything. It needs this repository's history, so it runs here only: the
-#            copy ci/remote.sh sends has none. The quick steps always run: checkstyle, sorted, bin with -Werror,
-#            the banner check, and the map's own check.
+#   changed  only the steps HEAD's changes choose (ci/test-map.txt, by ci/test_map.py; every step, for a change
+#            to this script): the paths that differ, as committed, from the merge base of BASE (default
+#            origin/main) and HEAD. Uncommitted changes are not checked, nor do they choose anything. It needs
+#            this repository's history, so it runs here only: the copy ci/remote.sh sends has none. The quick
+#            steps always run: the map's own check, checkstyle, sorted, bin with -Werror, and the banner check.
 #   -j N     parallel jobs (default: the CPU count)
 #   --keep   keep the export afterwards (default: removed on success)
 #
@@ -48,18 +48,20 @@ SHA=${OOCC_SHA:-$(git -C "$ROOT" rev-parse --short HEAD)}
 
 # changed: what HEAD's changes choose, before anything is built
 CHOSEN=
+FULL=0
 if [ "$MODE" = changed ]; then
     [ -z "$OOCC_SHA" ] || { echo "ci/check.sh changed: not in ci/remote.sh's copy, which has no history" >&2; exit 2; }
     echo "oocc ci changed: HEAD ($SHA) as committed, against $BASE's merge base; uncommitted changes are not checked"
-    [ -z "$(git -C "$ROOT" status --porcelain)" ] || echo "  (the working tree has uncommitted changes: commit them to check them)"
-    python3 -I "$ROOT/ci/test_map.py" check --commit HEAD
+    [ -z "$(git -C "$ROOT" status --porcelain)" ] ||
+        echo "  (the working tree has uncommitted changes: commit them to check them)"
     out=$(python3 -I "$ROOT/ci/test_map.py" select "$BASE" --commit HEAD --map HEAD) || exit 1
     CHOSEN=$(echo "$out" | sed -n 's/^steps *//p')
     echo "oocc ci changed: chosen: ${CHOSEN:-none (the quick steps only)}"
+    case " $CHOSEN " in *" full "*) FULL=1; echo "oocc ci changed: full: every step, as with no argument" ;; esac
 fi
 # wants NAME: everything is run, or the changes chose NAME. any NAME...: wants one of them.
 wants() {
-    [ "$MODE" = all ] && return 0
+    [ "$MODE" = all ] || [ "$FULL" = 1 ] && return 0
     case " $CHOSEN " in *" $1 "*) return 0 ;; *) return 1 ;; esac
 }
 any() {
@@ -95,6 +97,8 @@ unset OOCC_OPT
 # An export has no .git: give the build the commit, so the banners name it.
 B="BUILD_ID=Git $SHA"
 
+# the map's own check (ci/test-map.txt against HEAD's paths and this script's steps), in both modes
+step python3 -I "$ROOT/ci/test_map.py" check --commit HEAD
 step make -j"$J" checkstyle
 step make -j"$J" sorted
 step make -j"$J" bin USER_CFLAGS=-Werror QUIET=1 "$B"
@@ -152,7 +156,8 @@ when oodos oodos-osh sh test/oodos/osh.sh bin
 # intel-nuc's 4 CPUs). ci/oodos-suites.sh runs the whole on another machine when wanted.
 case $(uname -m) in x86_64 | amd64) OODOS_SAMPLE=4 ;; *) OODOS_SAMPLE=1 ;; esac
 when oodos-suites oodos-suites env OOCC_OODOS_SAMPLE=$OODOS_SAMPLE sh test/oodos/suites.sh bin
-section "the native suites again, optimised: OOCC_OPT=-O (C3(c))" native run val pdclib ref misc large free irq split oo2 oo2-lib
+section "the native suites again, optimised: OOCC_OPT=-O (C3(c))" \
+    native run val pdclib ref misc large free irq split oo2 oo2-lib
 when native run env OOCC_OPT=-O sh test/oocc/run.sh "$RUN816" bin
 when native val env OOCC_OPT=-O sh test/oocc/val.sh "$RUN816" bin
 when native pdclib env OOCC_OPT=-O sh test/oocc/pdclib.sh "$RUN816" bin

@@ -10,7 +10,8 @@ Each changed path and its choice go to stderr; stdout is one line, `steps NAME..
 only). A changed path with no rule exits 1: it never means "nothing to run".
 
 check: every tracked path and every untracked one not ignored (with --commit REV, REV's tree instead) matches a rule,
-and every name a rule gives is one of ci/check.sh's (its `when GROUP SUITE` lines name both), run816, or none.
+and every name a rule gives is one of ci/check.sh's (its `when GROUP SUITE` lines name both), run816, none or full
+(everything, as with no argument). Each `when` line's group must be one of GROUPS, and each suite chosen by some rule.
 
 The map and check.sh are read from the working tree, or from REV with --map REV (select) or --commit REV (check).
 """
@@ -24,7 +25,9 @@ ROOT = Path(__file__).resolve().parent.parent
 MAP, CHECK = "ci/test-map.txt", "ci/check.sh"
 # check.sh's choosable steps: `when GROUP SUITE COMMAND...`
 WHEN = re.compile(r"^\s*when ([\w-]+) ([\w-]+) ", re.M)
-EXTRA = {"run816", "none"}
+# the groups a `when` line may name; its suite is a test folder's own (or the group again)
+GROUPS = {"upstream6502", "native", "diff", "oo2", "oodos", "oodos-suites"}
+EXTRA = {"run816", "none", "full"}
 
 
 def git(*args):
@@ -62,15 +65,20 @@ def known(rev):
     return names
 
 
+def paths_of(*args):
+    """git's paths, NUL-separated, so none is quoted."""
+    return [p for p in git(*args, "-z").split("\0") if p]
+
+
 def select(base, rev, maprev):
     table = rules(maprev)
     mb = git("merge-base", base, rev or "HEAD").strip()
     if rev:
-        paths = set(git("diff", "--name-only", "--no-renames", mb, rev).splitlines())
+        paths = set(paths_of("diff", "--name-only", "--no-renames", mb, rev))
         what = f"{rev} as committed"
     else:
-        paths = set(git("diff", "--name-only", "--no-renames", mb).splitlines())
-        paths |= set(git("ls-files", "--others", "--exclude-standard").splitlines())
+        paths = set(paths_of("diff", "--name-only", "--no-renames", mb))
+        paths |= set(paths_of("ls-files", "--others", "--exclude-standard"))
         what = "the working tree"
     print(f"test_map: {what}, against {base}'s merge base {mb[:9]}: {len(paths)} path(s) changed", file=sys.stderr)
     chosen, bad = set(), []
@@ -92,12 +100,17 @@ def select(base, rev, maprev):
 def check(rev):
     table, names, bad = rules(rev), known(rev), []
     if rev:
-        paths = git("ls-tree", "-r", "--name-only", rev).splitlines()
+        paths = paths_of("ls-tree", "-r", "--name-only", rev)
     else:
-        paths = (git("ls-files") + git("ls-files", "--others", "--exclude-standard")).splitlines()
+        paths = paths_of("ls-files") + paths_of("ls-files", "--others", "--exclude-standard")
     bad += [f"no rule for {p}" for p in paths if rule_for(p, table) is None]
     bad += [f"{pat}: {n} is no step of {CHECK}" for pat, ns in table for n in ns if n not in names]
     bad += [f"{pat}: chooses nothing (none, if nothing runs it)" for pat, ns in table if not ns]
+    whens = WHEN.findall(read(CHECK, rev))
+    bad += [f"{CHECK}: `when {g} {s}`: {g} is no group ({' '.join(sorted(GROUPS))})"
+            for g, s in whens if g not in GROUPS]
+    named = {n for _, ns in table for n in ns}
+    bad += [f"{CHECK}: suite {s} is chosen by no rule" for s in sorted({s for _, s in whens} - GROUPS - named)]
     for b in bad:
         print(f"test_map: {b}")
     if not bad:
