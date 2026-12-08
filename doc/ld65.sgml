@@ -165,7 +165,8 @@ Here is a description of all of the command-line options:
   systems are:
 
   <itemize>
-  <item>none
+  <item>none (no linker config: a link needs <tt/-C &lt;config&gt;/, and ld65
+        says so)
   <item>oodos (OODOS 2.x's <tt/.816/ programs, by <tt/oodos.cfg/: doc/oodos.md)
   </itemize>
 
@@ -249,9 +250,9 @@ Here is a description of all of the command-line options:
   <tag><tt>-S addr, --start-addr addr</tt></tag>
 
   Using -S you may define the default starting address. If and how this
-  address is used depends on the config file in use. For the default
-  configurations, only the "none", "apple2" and "apple2enh" systems honor an
-  explicit start address, all other default configs provide their own.
+  address is used depends on the config file in use (its
+  <tt/__STARTADDRESS__/); oodos.cfg gives its own addresses and doesn't use
+  it.
 
 
   <tag><tt>-V, --version</tt></tag>

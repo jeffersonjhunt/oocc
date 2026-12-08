@@ -1329,7 +1329,7 @@ constant is defined:
 
 <tscreen><verb>
     CPU_ISET_6502
-    CPU_ISET_65SC02     (the original CMOS set, which the others include)
+    CPU_ISET_65SC02     (the original CMOS set: the 65C02, W65C02 and 65816 include it)
     CPU_ISET_65C02
     CPU_ISET_W65C02
     CPU_ISET_65816
@@ -3635,8 +3635,6 @@ See: <tt><ref id=".ASCIIZ" name=".ASCIIZ"></tt>,<tt><ref id=".BYTE" name=".BYTE"
   packages are:
 
   <tscreen><verb>
-        atari           Defines the scrcode macro.
-        cbm             Defines the scrcode macro.
         generic         Defines generic macros like add, sub, and blt.
         longbranch      Defines conditional long-jump macros.
   </verb></tscreen>
@@ -4818,32 +4816,6 @@ The package defines the following macros:
 
 
 
-<sect1><tt>.MACPACK apple2</tt><p>
-
-This macro package defines a macro named <tt/scrcode/. It takes a string
-as argument and places this string into memory translated into screen codes.
-
-
-<sect1><tt>.MACPACK atari</tt><p>
-
-This macro package defines a macro named <tt/scrcode/. It takes a string
-as argument and places this string into memory translated into screen codes.
-
-
-<sect1><tt>.MACPACK cbm</tt><p>
-
-This macro package defines a macro named <tt/scrcode/. It takes a string
-as argument and places this string into memory translated into screen codes.
-
-
-<sect1><tt>.MACPACK module</tt><p>
-
-This macro package defines a macro named <tt/module_header/. It takes an
-identifier as argument and is used to define the header of a module both
-in the dynamic and static variant.
-
-
-
 <sect>Predefined constants<label id="predefined-constants"><p>
 
 For better orthogonality, the assembler defines similar symbols as the
@@ -5189,8 +5161,6 @@ of such simple assemblers.
         ; ("a" instead of the default 'a')
         .feature loose_char_term
 
-                .word *+2       ; the cbm load address
-
                 [yourcode here]
 </verb></tscreen>
 
@@ -5229,14 +5199,13 @@ of <tt/.goto/, everything involving loops must be replaced by
         .reloc  ; back to normal
 </verb></tscreen>
 
-<item>Then assemble like this:
+<item>Then assemble and link with a config of your own (the none target has
+no linker config; oocc removed cc65's 6502 targets, plans/clean-fork.md,
+unit 4):
 
 <tscreen><verb>
-        cl65 --start-addr 0x0ffe -t none myprog.s -o myprog.prg
+        cl65 -C myprog.cfg myprog.s -o myprog.bin
 </verb></tscreen>
-
-Note that you need to use the actual start address minus two, since two bytes
-are used for the cbm load address.
 
 </enum>
 

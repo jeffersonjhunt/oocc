@@ -7,9 +7,9 @@
 <url url="mailto:greg.king5@verizon.net" name="Greg King">
 
 <abstract>
-cl65 is the compile &amp; link utility for cc65, the 6502 C compiler. It was
-designed as a smart frontend for the C compiler (cc65), the assembler (ca65),
-the object file converter (co65), and the linker (ld65).
+cl65 is the compile &amp; link utility for oocc, the 65816 C compiler (a fork of
+cc65). It was designed as a smart frontend for the C compiler (cc65), the
+assembler (ca65) and the linker (ld65).
 </abstract>
 
 <!-- Table of contents -->
@@ -19,7 +19,7 @@ the object file converter (co65), and the linker (ld65).
 
 <sect>Overview<p>
 
-cl65 is a frontend for cc65, ca65, co65 and ld65. While you may not use the
+cl65 is a frontend for cc65, ca65 and ld65. While you may not use the
 full power of the tools when calling them through cl65, most features are
 available, and the use of cl65 is much simpler.
 
@@ -101,7 +101,6 @@ Long options:
   --no-utf8                     Disable use of UTF-8 in diagnostics
   --obj file                    Link this object file
   --obj-path path               Specify an object file search path
-  --print-target-path           Print the target file path
   --rodata-name seg             Set the name of the RODATA segment
   --signed-chars                Default characters are signed
   --stack-size n                Set the stack's bytes (__STACKSIZE__)
@@ -162,20 +161,14 @@ There are a few remaining options that control the behaviour of cl65:
   shouldn't use <tt/-o/ when more than one output file is created.
 
 
-  <tag><tt>--print-target-path</tt></tag>
-
-  This option prints the absolute path of the target file directory, and exits
-  then. It is supposed to be used with shell backquotes or the GNU make shell
-  function. That way, you can write build scripts or Makefiles accessing target
-  files without any assumption about the cc65 installation path.
-
-
   <tag><tt>-t sys, --target sys</tt></tag>
 
   If the option is missing, cl65 uses the "none" system settings, as the
   compiler, assembler and linker do. (oocc: cc65's cl65 defaulted to "c64";
   oocc's compiler has no such target, plans/clean-fork.md, unit 3.) OODOS
-  programs are built with <tt/-t oodos/.
+  programs are built with <tt/-t oodos/. The "none" target has no linker
+  config, so a link with it needs <tt/-C &lt;config&gt;/; without one, cl65
+  says so.
 
 
   <tag><tt>--no-target-lib</tt></tag>
@@ -229,7 +222,8 @@ package, it tries to be smart about several things.
 <itemize>
 
 <item>  If you don't give a target system on the command line, cl65
-        uses "none".
+        uses "none", which has no linker config: give one with <tt/-C/ to
+        link.
 
 <item>  When linking, cl65 will supply the name of the library file for
         the target system to the linker; so, you don't have to do that.
