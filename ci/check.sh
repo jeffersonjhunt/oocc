@@ -2,9 +2,16 @@
 # oocc's CI: the committed HEAD, exported to local disk and checked as upstream's Linux CI checks it, plus oocc's
 # own checks. Exit 0 only if every step passed.
 #
-# Usage: ci/check.sh [-j N] [--keep]
-#   -j N    parallel jobs (default: the CPU count)
-#   --keep  keep the export afterwards (default: removed on success)
+# Usage: ci/check.sh [changed [BASE]] [-j N] [--keep]
+#   changed  only the steps HEAD's changes choose (ci/test-map.txt, by ci/test_map.py; every step, for a change
+#            to this script): the paths that differ, as committed, from the merge base of BASE (default
+#            origin/main) and HEAD. Uncommitted changes are not checked, nor do they choose anything. It needs
+#            this repository's history, so it runs here only: the copy ci/remote.sh sends has none. The quick
+#            steps always run: the map's own check, checkstyle, sorted, bin with -Werror, and the banner check.
+#   -j N     parallel jobs (default: the CPU count)
+#   --keep   keep the export afterwards (default: removed on success)
+#
+# With no mode, everything (a release, a commit offered to oodos as a pin: on both architectures).
 #
 # It checks what is committed, not the working tree. It exports to local disk because some host mounts lie: on a
 # Docker Desktop `fakeowner` mount, `test -x` is true for every file, and upstream's noexec style check then fails
@@ -13,21 +20,64 @@
 # Steps are upstream's .github/workflows/build-on-pull-request.yml in its order, without `doc` (it needs linuxdoc
 # tools) and the mingw cross-build. Then oocc's: the altered-version banner (ci/check-banner.sh), and the 65816 runner
 # built (ci/run816.sh) and its self-test (ci/check-run816.sh).
+#
+# A step the changes can choose is `when GROUP SUITE COMMAND...`: it runs if everything does, or the changes chose
+# its group (upstream6502, native, diff, oo2, oodos, oodos-suites) or its suite (a test folder's own, in every model
+# it runs in). ci/test_map.py reads these lines for the names the map may use.
 
 set -e
 J=$(nproc 2>/dev/null || echo 2)
 KEEP=0
+MODE=all
+BASE=origin/main
+usage() { echo "usage: $0 [changed [BASE]] [-j N] [--keep]" >&2; exit 2; }
 while [ $# -gt 0 ]; do
     case $1 in
+        changed)
+            MODE=changed; shift
+            case ${1:-} in "" | -*) ;; *) BASE=$1; shift ;; esac ;;
         -j) J=$2; shift 2 ;;
         --keep) KEEP=1; shift ;;
-        *) echo "usage: $0 [-j N] [--keep]" >&2; exit 2 ;;
+        *) usage ;;
     esac
 done
 
 ROOT=$(git -C "$(dirname "$0")" rev-parse --show-toplevel)
 # OOCC_SHA: the commit as ci/remote.sh names it (its remote copy is a new one-commit repository).
 SHA=${OOCC_SHA:-$(git -C "$ROOT" rev-parse --short HEAD)}
+
+# changed: what HEAD's changes choose, before anything is built
+CHOSEN=
+FULL=0
+if [ "$MODE" = changed ]; then
+    [ -z "$OOCC_SHA" ] || { echo "ci/check.sh changed: not in ci/remote.sh's copy, which has no history" >&2; exit 2; }
+    echo "oocc ci changed: HEAD ($SHA) as committed, against $BASE's merge base; uncommitted changes are not checked"
+    [ -z "$(git -C "$ROOT" status --porcelain)" ] ||
+        echo "  (the working tree has uncommitted changes: commit them to check them)"
+    out=$(python3 -I "$ROOT/ci/test_map.py" select "$BASE" --commit HEAD --map HEAD) || exit 1
+    CHOSEN=$(echo "$out" | sed -n 's/^steps *//p')
+    echo "oocc ci changed: chosen: ${CHOSEN:-none (the quick steps only)}"
+    case " $CHOSEN " in *" full "*) FULL=1; echo "oocc ci changed: full: every step, as with no argument" ;; esac
+fi
+# wants NAME: everything is run, or the changes chose NAME. any NAME...: wants one of them.
+wants() {
+    [ "$MODE" = all ] || [ "$FULL" = 1 ] && return 0
+    case " $CHOSEN " in *" $1 "*) return 0 ;; *) return 1 ;; esac
+}
+any() {
+    for n in "$@"; do wants "$n" && return 0; done
+    return 1
+}
+# when GROUP SUITE COMMAND...: the step, if GROUP or SUITE is wanted. section TEXT NAME...: a heading, if any is.
+when() {
+    g=$1 s=$2; shift 2
+    if any "$g" "$s"; then step "$@"; fi
+}
+section() {
+    t=$1; shift
+    if any "$@"; then echo "=== $t ($(date +%T))"; fi
+}
+
 # Where run816.sh clones ooe-6502 from, and fetch-pin.sh oodos and oofs (C2; C6(a)'s test/oodos too): the export has no origin to derive
 # them from, so derive them here, each only if it isn't given.
 sib() { git -C "$ROOT" remote get-url origin | sed "s#/oocc\(\.git\)*\$#/$1.git#"; }
@@ -47,75 +97,95 @@ unset OOCC_OPT
 # An export has no .git: give the build the commit, so the banners name it.
 B="BUILD_ID=Git $SHA"
 
+# the map's own check (ci/test-map.txt against HEAD's paths and this script's steps), in both modes
+step python3 -I "$ROOT/ci/test_map.py" check --commit HEAD
 step make -j"$J" checkstyle
 step make -j"$J" sorted
 step make -j"$J" bin USER_CFLAGS=-Werror QUIET=1 "$B"
-step make -j"$J" -C src test QUIET=1 "$B"
-step make -j"$J" util QUIET=1
-step make -j"$J" lib QUIET=1
-step make -j"$J" checksp QUIET=1
-step make -j"$J" test QUIET=1
-step make -C samples platforms QUIET=1
-step make -C targettest platforms QUIET=1
+when upstream6502 upstream6502 make -j"$J" -C src test QUIET=1 "$B"
+when upstream6502 upstream6502 make -j"$J" util QUIET=1
+when upstream6502 upstream6502 make -j"$J" lib QUIET=1
+when upstream6502 upstream6502 make -j"$J" checksp QUIET=1
+when upstream6502 upstream6502 make -j"$J" test QUIET=1
+when upstream6502 upstream6502 make -C samples platforms QUIET=1
+when upstream6502 upstream6502 make -C targettest platforms QUIET=1
 step sh ci/check-banner.sh bin
-echo "=== the 65816 runner ($(date +%T))"
-RUN816=$(sh ci/run816.sh "$DIR/build-run816")
-step sh ci/check-run816.sh "$RUN816" bin
-step make -C libsrc native816 QUIET=1
-step sh test/oocc/run.sh "$RUN816" bin
-step sh test/oocc/val.sh "$RUN816" bin
-step sh test/oocc/pdclib.sh "$RUN816" bin
-step sh test/oocc/ref.sh "$RUN816" bin
-step sh test/oocc/misc.sh "$RUN816" bin
-step sh test/oocc/large/run.sh "$RUN816" bin
+# run816, for the steps that run programs on it (and for a change to run816 itself)
+if any run816 native diff run val pdclib ref misc large free irq split; then
+    echo "=== the 65816 runner ($(date +%T))"
+    RUN816=$(sh ci/run816.sh "$DIR/build-run816")
+    step sh ci/check-run816.sh "$RUN816" bin
+fi
+# the native libraries, for every step but upstream's and run816's
+native_lib() {
+    [ "$MODE" = all ] && return 0
+    for n in $CHOSEN; do
+        case $n in upstream6502 | run816) ;; *) return 0 ;; esac
+    done
+    return 1
+}
+if native_lib; then
+    step make -C libsrc native816 QUIET=1
+fi
+when native run sh test/oocc/run.sh "$RUN816" bin
+when native val sh test/oocc/val.sh "$RUN816" bin
+when native pdclib sh test/oocc/pdclib.sh "$RUN816" bin
+when native ref sh test/oocc/ref.sh "$RUN816" bin
+when native misc sh test/oocc/misc.sh "$RUN816" bin
+when native large sh test/oocc/large/run.sh "$RUN816" bin
 # the freestanding library, for an image with no crt0: its imports, and it under run816, interrupted too
 # (plans/oodos-kernel-asks.md)
-step sh test/oocc/free/link.sh bin
-step sh test/oocc/free/run.sh "$RUN816" bin
+when native free sh test/oocc/free/link.sh bin
+when native free sh test/oocc/free/run.sh "$RUN816" bin
 # an interrupt handler with its own direct page, interrupting code that keeps values in r4-r7 (plans/r0-loop.md)
-step sh test/oocc/irq/run.sh "$RUN816" bin
+when native irq sh test/oocc/irq/run.sh "$RUN816" bin
 # a file with more code than a bank, split across banks (plans/code-split.md)
-step sh test/oocc/split.sh "$RUN816" bin
+when native split sh test/oocc/split.sh "$RUN816" bin
 # -O against no -O over generated programs: it builds both ways itself, so it isn't run again below
-step sh test/oocc/diff.sh "$RUN816" bin
-echo "=== the OO-2 under its ROM monitor (C2) ($(date +%T))"
-step sh test/oo2/lib.sh bin
-step sh test/oo2/s1.sh bin
-echo "=== OODOS 2.x's programs, cl65 -t oodos (C6(a), C6(b)) ($(date +%T))"
-step sh test/oodos/ld65.sh bin
-step sh test/oodos/run.sh bin
+when diff diff sh test/oocc/diff.sh "$RUN816" bin
+section "the OO-2 under its ROM monitor (C2)" oo2 oo2-lib oo2-s1
+when oo2 oo2-lib sh test/oo2/lib.sh bin
+when oo2 oo2-s1 sh test/oo2/s1.sh bin
+section "OODOS 2.x's programs, cl65 -t oodos (C6(a), C6(b))" oodos oodos-ld65 oodos-run oodos-osh oodos-suites
+when oodos oodos-ld65 sh test/oodos/ld65.sh bin
+when oodos oodos-run sh test/oodos/run.sh bin
 # <oodos.h> beside the pinned oodos's os.h (plans/oodos-kernel-asks.md)
-step sh test/oodos/osh.sh bin
+when oodos oodos-osh sh test/oodos/osh.sh bin
 # test/val and test/ref as OODOS programs (C6(b)): all of them on arm64; on x86-64 a sample, every fourth of
 # test/val's with all of test/ref and the guards (the owner's answer 3 on C6(b): the whole is about 10 minutes on
 # intel-nuc's 4 CPUs). ci/oodos-suites.sh runs the whole on another machine when wanted.
 case $(uname -m) in x86_64 | amd64) OODOS_SAMPLE=4 ;; *) OODOS_SAMPLE=1 ;; esac
-step env OOCC_OODOS_SAMPLE=$OODOS_SAMPLE sh test/oodos/suites.sh bin
-echo "=== the native suites again, optimised: OOCC_OPT=-O (C3(c)) ($(date +%T))"
-step env OOCC_OPT=-O sh test/oocc/run.sh "$RUN816" bin
-step env OOCC_OPT=-O sh test/oocc/val.sh "$RUN816" bin
-step env OOCC_OPT=-O sh test/oocc/pdclib.sh "$RUN816" bin
-step env OOCC_OPT=-O sh test/oocc/ref.sh "$RUN816" bin
-step env OOCC_OPT=-O sh test/oocc/misc.sh "$RUN816" bin
-step env OOCC_OPT=-O sh test/oocc/large/run.sh "$RUN816" bin
-step env OOCC_OPT=-O sh test/oocc/free/run.sh "$RUN816" bin
-step env OOCC_OPT=-O sh test/oocc/irq/run.sh "$RUN816" bin
-step env OOCC_OPT=-O sh test/oocc/split.sh "$RUN816" bin
-step env OOCC_OPT=-O sh test/oo2/lib.sh bin
-echo "=== the large data model: OOCC_MODEL=large (C4(c)) ($(date +%T))"
+when oodos-suites oodos-suites env OOCC_OODOS_SAMPLE=$OODOS_SAMPLE sh test/oodos/suites.sh bin
+section "the native suites again, optimised: OOCC_OPT=-O (C3(c))" \
+    native run val pdclib ref misc large free irq split oo2 oo2-lib
+when native run env OOCC_OPT=-O sh test/oocc/run.sh "$RUN816" bin
+when native val env OOCC_OPT=-O sh test/oocc/val.sh "$RUN816" bin
+when native pdclib env OOCC_OPT=-O sh test/oocc/pdclib.sh "$RUN816" bin
+when native ref env OOCC_OPT=-O sh test/oocc/ref.sh "$RUN816" bin
+when native misc env OOCC_OPT=-O sh test/oocc/misc.sh "$RUN816" bin
+when native large env OOCC_OPT=-O sh test/oocc/large/run.sh "$RUN816" bin
+when native free env OOCC_OPT=-O sh test/oocc/free/run.sh "$RUN816" bin
+when native irq env OOCC_OPT=-O sh test/oocc/irq/run.sh "$RUN816" bin
+when native split env OOCC_OPT=-O sh test/oocc/split.sh "$RUN816" bin
+when oo2 oo2-lib env OOCC_OPT=-O sh test/oo2/lib.sh bin
+section "the large data model: OOCC_MODEL=large (C4(c))" native run val pdclib ref misc split oo2 oo2-lib oo2-s1 diff
 for o in "" -O; do
-    step env OOCC_MODEL=large OOCC_OPT="$o" sh test/oocc/run.sh "$RUN816" bin
-    step env OOCC_MODEL=large OOCC_OPT="$o" sh test/oocc/val.sh "$RUN816" bin
-    step env OOCC_MODEL=large OOCC_OPT="$o" sh test/oocc/pdclib.sh "$RUN816" bin
-    step env OOCC_MODEL=large OOCC_OPT="$o" sh test/oocc/ref.sh "$RUN816" bin
-    step env OOCC_MODEL=large OOCC_OPT="$o" sh test/oocc/misc.sh "$RUN816" bin
-    step env OOCC_MODEL=large OOCC_OPT="$o" sh test/oocc/split.sh "$RUN816" bin
-    step env OOCC_MODEL=large OOCC_OPT="$o" sh test/oo2/lib.sh bin
+    when native run env OOCC_MODEL=large OOCC_OPT="$o" sh test/oocc/run.sh "$RUN816" bin
+    when native val env OOCC_MODEL=large OOCC_OPT="$o" sh test/oocc/val.sh "$RUN816" bin
+    when native pdclib env OOCC_MODEL=large OOCC_OPT="$o" sh test/oocc/pdclib.sh "$RUN816" bin
+    when native ref env OOCC_MODEL=large OOCC_OPT="$o" sh test/oocc/ref.sh "$RUN816" bin
+    when native misc env OOCC_MODEL=large OOCC_OPT="$o" sh test/oocc/misc.sh "$RUN816" bin
+    when native split env OOCC_MODEL=large OOCC_OPT="$o" sh test/oocc/split.sh "$RUN816" bin
+    when oo2 oo2-lib env OOCC_MODEL=large OOCC_OPT="$o" sh test/oo2/lib.sh bin
 done
 # oodos's S1 trial built large (C4(d)): it always compiles with -O, so once
-step env OOCC_MODEL=large sh test/oo2/s1.sh bin
+when oo2 oo2-s1 env OOCC_MODEL=large sh test/oo2/s1.sh bin
 # 500 seeds past the small model's, about a quarter of its time
-step env OOCC_MODEL=large OOCC_DIFF_SEED=3001 OOCC_DIFF_COUNT=500 sh test/oocc/diff.sh "$RUN816" bin
+when diff diff env OOCC_MODEL=large OOCC_DIFF_SEED=3001 OOCC_DIFF_COUNT=500 sh test/oocc/diff.sh "$RUN816" bin
 
-echo "=== oocc ci PASSED: $SHA on $(uname -m) ($(date +%T))"
+if [ "$MODE" = all ]; then
+    echo "=== oocc ci PASSED: $SHA on $(uname -m) ($(date +%T))"
+else
+    echo "=== oocc ci (changed: ${CHOSEN:-none}) PASSED: $SHA on $(uname -m) ($(date +%T))"
+fi
 if [ $KEEP -eq 0 ]; then rm -rf "$DIR"; else echo "kept: $DIR"; fi

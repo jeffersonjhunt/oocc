@@ -1,0 +1,158 @@
+# What a changed path chooses, for `ci/check.sh changed` (ci/test_map.py reads it; plans/testing-in-proportion.md).
+#
+# One rule a line: a pattern, then the names it chooses. The first rule that matches a path counts, so a specific
+# rule goes above a general one. A pattern ending in / matches everything under that folder; any other is a glob over
+# the whole path (* crosses /). Every tracked path must match a rule: a changed path with none fails, never "nothing
+# to run".
+#
+# The names are ci/check.sh's (its `when GROUP SUITE` lines):
+#   groups  upstream6502  the 6502 libraries, src's tests, util, checksp, `make test` on sim65, samples, targettest
+#           native        the native libraries' test/oocc suites below, small plain and -O, large plain and -O
+#           diff          test/oocc/diff.sh, -O against plain, both models, its full seed count (the owner's answer 3)
+#           oo2           test/oo2's lib and s1
+#           oodos         test/oodos's ld65, run and osh
+#           oodos-suites  test/val and test/ref as OODOS programs
+#   suites  run val pdclib ref misc large free irq split (test/oocc's, in every model each runs in);
+#           oo2-lib oo2-s1; oodos-ld65 oodos-run oodos-osh
+#   run816  run816 built and its self-test (it is built for any native suite or diff anyway)
+#   none    only the quick steps, which always run: checkstyle, sorted, bin with -Werror, the banner, this map's check
+#   full    everything, as ci/check.sh with no argument runs it (a change to check.sh itself)
+#
+# The owner's answers (2026-12-08): shared compiler, assembler or linker code always chooses upstream6502, native files
+# alone never do; the native code generator and optimiser choose diff, nothing else does.
+
+# --- prose, and what no check runs
+plans/                           none
+doc/                             none
+spec/                            none
+*.md                             none
+LICENSE                          none
+.editorconfig                    none
+.gitattributes                   none
+.gitignore                       none
+*/.gitignore                     none
+.travis.yml                      none
+Makefile.travis                  none
+.github/checks/checksp.sh        upstream6502
+.github/checks/                  none
+.github/                         none
+# the Windows build, which no check runs
+src/*.vcxproj                    none
+src/cc65.sln                     none
+src/cc65.props                   none
+src/msbuild.cmd                  none
+src/cc65/.lclintrc               none
+src/cc65/copyleft.jrd            none
+# the 65816 macros for hand-written code: installed, used by no test
+asminc/oocc816.inc               none
+
+# --- ci/: the quick steps check these themselves, or nothing runs them here; a change to check.sh runs it all
+ci/check.sh                      full
+ci/test_map.py                   none
+ci/test-map.txt                  none
+ci/check-banner.sh               none
+ci/remote.sh                     none
+ci/oodos-suites.sh               none
+ci/check-run816.sh               run816
+# ci/run816.sh also builds ooe-6502 for oo2 and oodos, but only on a cold cache (keyed by ooe-6502.pin, which
+# chooses them itself), so a change to it chooses run816's users alone
+ci/run816.sh                     run816 native diff
+ci/fetch-pin.sh                  oo2-s1 oodos oodos-suites
+ci/fetch-card.sh                 oodos-run oodos-suites
+
+# --- the compiler. The 65816 code generator and optimiser are their own files; the rest of src/cc65 (codegen.c's
+# dispatch, expr.c, codeopt.c, ...) is shared, and keeps the 6502's output as it is (answer 2)
+src/cc65/codegen816.*            native diff oo2 oodos oodos-suites
+src/cc65/codeopt816.*            native diff oo2 oodos oodos-suites
+src/cc65/                        upstream6502 native diff oo2 oodos oodos-suites
+
+# --- the other tools. ld65's o816 format is OODOS's alone; cl65 -t oodos builds test/oodos's programs; od65 reads
+# objects in split.sh and s1.sh
+src/ld65/o816.*                  oodos oodos-suites
+src/ld65/                        upstream6502 native oo2 oodos oodos-suites
+src/ca65/                        upstream6502 native oo2 oodos oodos-suites
+src/common/                      upstream6502 native diff oo2 oodos oodos-suites
+src/ar65/                        upstream6502 native oo2 oodos oodos-suites
+src/cl65/                        upstream6502 oodos oodos-suites
+src/od65/                        upstream6502 split oo2-s1 free
+src/Makefile                     upstream6502 native oo2 oodos oodos-suites
+src/                             upstream6502
+Makefile                         upstream6502 native oo2 oodos oodos-suites
+
+# --- the native libraries: crt0 and sys per target (oo2/, oodos/), the freestanding one (free/), and the C library
+# all of them share
+libsrc/native816/oodos/          oodos oodos-suites
+libsrc/native816/oo2/            oo2 split
+libsrc/native816/oo2*.cfg        oo2 split
+libsrc/native816/free/           free
+libsrc/native816/native*.cfg     native diff
+libsrc/native816/                native oo2 oodos oodos-suites
+libsrc/Makefile                  upstream6502 native oo2 oodos oodos-suites
+libsrc/                          upstream6502
+asminc/                          upstream6502
+
+# --- headers and configs. The native library and programs search include/native816, then include/
+include/native816/oodos.h        oodos oodos-suites
+include/native816/               native oo2 oodos oodos-suites
+include/                         upstream6502 native oo2 oodos oodos-suites
+cfg/oodos.cfg                    oodos oodos-suites
+cfg/                             upstream6502
+
+# --- run816 and the pins
+util/run816/test/                run816
+util/run816/ooe-6502.pin         run816 native diff oo2 oodos oodos-suites
+util/run816/oodos.pin            oo2-s1 oodos
+util/run816/oofs.pin             oo2-s1 oodos-run oodos-suites
+util/run816/                     run816 native diff
+util/                            upstream6502
+
+# --- oocc's suites
+test/oocc/c/                     run large split
+test/oocc/err/                   run
+test/oocc/abi/                   run
+test/oocc/asm/                   run
+test/oocc/lean/                  run oo2-lib oodos-run
+test/oocc/gen/                   diff
+test/oocc/diff.sh                diff
+test/oocc/large/                 large
+test/oocc/free/                  free
+test/oocc/irq/                   irq
+test/oocc/measure/farmove_a.s    oo2-lib
+test/oocc/measure/               none
+test/oocc/run.sh                 run
+test/oocc/val.sh                 val oodos-suites
+test/oocc/pdclib.sh              pdclib
+test/oocc/ref.sh                 ref oodos-suites
+test/oocc/misc.sh                misc
+test/oocc/split.sh               split oodos-run
+test/oocc/                       native diff
+test/oo2/c/                      oo2-lib
+test/oo2/lib.sh                  oo2-lib
+test/oo2/s1/                     oo2-s1
+test/oo2/s1.sh                   oo2-s1
+test/oo2/                        oo2
+test/oodos/suites.sh             oodos-suites
+test/oodos/osh.sh                oodos-osh
+test/oodos/card.pin              oodos-run oodos-suites
+test/oodos/harness.cpp           oodos-run oodos-suites
+test/oodos/CMakeLists.txt        oodos-run oodos-suites
+test/oodos/runner.c              oodos oodos-suites
+test/oodos/first.c               oodos
+test/oodos/run.sh                oodos-run
+test/oodos/databank.c            oodos-run
+test/oodos/lean/                 oodos-run
+test/oodos/ld65.sh               oodos-ld65
+test/oodos/kinds*                oodos-ld65
+test/oodos/cmp816.py             oodos-ld65
+test/oodos/oodos-mk.cfg          oodos-ld65
+test/oodos/*-o816.cfg            oodos-ld65
+test/oodos/                      oodos oodos-suites
+
+# --- upstream's tests, which the native suites run too
+test/val/                        upstream6502 val oodos-suites
+test/ref/                        upstream6502 ref oodos-suites
+test/misc/                       upstream6502 misc
+test/isequal.c                   upstream6502 ref misc oodos-suites
+test/                            upstream6502
+samples/                         upstream6502
+targettest/                      upstream6502
