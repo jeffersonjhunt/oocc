@@ -12,6 +12,8 @@
 /* EMail:        uz@cc65.org                                                 */
 /*                                                                           */
 /*                                                                           */
+/* Altered for oocc by Jefferson J Hunt @ OOE, 2026.                         */
+/*                                                                           */
 /* This software is provided 'as-is', without any expressed or implied       */
 /* warranty.  In no event will the authors be held liable for any damages    */
 /* arising from the use of this software.                                    */
@@ -55,7 +57,7 @@
 
 
 #include <stdarg.h>
-#include <target.h>
+/* oocc: no <target.h>: it named cc65's 6502 targets' headers, which are gone */
 
 
 
