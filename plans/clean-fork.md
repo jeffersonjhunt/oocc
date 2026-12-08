@@ -673,6 +673,33 @@ from include/native816; the old environment names are not read.
   run816 split val) PASSED: 987d06b50 on aarch64"; native tests 73 passed, the differential 2,000 and 500 agreed,
   0 failed. No remote gate.
 
+**The review's fixes and the owner's answers** (f09dad398 to 19e977e6c, "as recommended"):
+- Question 4 (f09dad398): run816.cfg, run816-large.cfg, oo2.cfg and oo2-large.cfg moved from libsrc/ to cfg/ (git
+  mv), as oodos.cfg is; `make lib` still copies them into lib/. `ld65 -C run816.cfg` finds them by name from the
+  tree, an install (share/oocc/cfg) or OOCC_HOME.
+- Question 3 (6ddc5c8a7): cl65 adds no target library for target none (it added none.lib, which doesn't exist; main
+  fails the same way), and takes `--data-model`, passed to the compiler. `-t oodos` is unchanged. test/oocc/run.sh
+  builds ret42.c with `cl65 $MODEL -C $CFGNAME.cfg ... $LIBNAME.lib` and runs it (exit 42), in each model: 74 tests
+  now. It fails with main's cl65 (none.lib), and the large link fails if --data-model doesn't reach the compiler.
+- U5R-2 (fa99013d1): `-t oodos` links by cfg/oodos.cfg (getting-started.md, oodos.md); getting-started's run816
+  hello is one cl65 line in each model, every command run from the tree and from an install.
+- U5R-3 and question 5 (edfa81ab7, and libsrc/Makefile's in f09dad398): `make zip` writes oocc.zip; the HTML
+  manuals install to share/doc/oocc. `__CC65_STD__` waits for unit 6; `--standard cc65` keeps its name.
+- U5R-5 (ab16c9614): the top-level Makefile is main's again.
+- U5R-1 (19e977e6c): codeopt.c carries cc65's full notice, with the "Altered for oocc" line, as codegen.c does.
+- U5R-4: the oodos patch's missing-library message says "OOFS.BIN needs oocc 1.0 or later" (and its comment "from
+  oocc 1.0 on"); the patch applies to oodos 1e5ef26.
+- More renames, for the 1.0 notes: `cc65.zip` is `oocc.zip`; `$(PREFIX)/share/doc/cc65` is
+  `$(PREFIX)/share/doc/oocc`; the run816 and OO-2 configs are in cfg/ as well as lib/; cl65 adds no library for
+  target none and takes `--data-model`.
+- **The guard at 19e977e6c:** the libraries' 369 .s and 391 .o against main, 0 differ (lib/'s two run816 configs
+  differ by their comment line, as before); the corpus from the branch's sources, 6,130 files with `-I include` and
+  6,140 with `-t oodos`, 0 differ; oodos 1e5ef26 (main's build unpatched, the branch's with the patch): OOFS.BIN,
+  ECHO.816 and CTEST.816 byte-identical, no warning, the library build's warnings main's.
+- **The check:** "oocc ci (changed: asm diff free full irq large misc native oo2 oo2-lib oo2-s1 oodos oodos-ld65
+  oodos-osh oodos-run oodos-suites pdclib ref run run816 split val) PASSED: 19e977e6c on aarch64"; native tests 74
+  passed, the differential 2,000 and 500 agreed, 0 failed.
+
 ### Unit 5: questions for the owner
 
 1. **CA65_INC's new name.** The plan named OOCC_HOME, OOCC_INC and LD65_*'s; ca65's own include variable needed one
