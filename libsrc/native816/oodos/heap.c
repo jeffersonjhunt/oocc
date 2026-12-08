@@ -6,13 +6,14 @@
 ** plans it:
 **
 **   arenas of 16 pages (4 KB), each within one bank (no MAF_CROSS), taken in
-**   the data segment's bank first (MAF_INBANK) and in any bank after, as
-**   many as are needed. In the data bank an arena steps down through 8, 4,
-**   2 and 1 pages when 16 aren't free there, as long as it still holds the
-**   block asked for (plans/lean-start.md, the owner's answer 1 on the
-**   build: a small program's data may leave less than 16 pages after it); their blocks as stdlib/heap.c's: a 2-byte size, then
-**   the caller's bytes, a free list in address order in each arena, joined
-**   to its free neighbours on free(). An arena emptied is kept;
+**   the data segment's bank first (MAF_INBANK) and in any bank after, as many
+**   as are needed. In the data bank an arena steps down through 8, 4, 2 and 1
+**   pages when 16 aren't free there, as long as it still holds the block
+**   asked for (plans/lean-start.md, the owner's answer 1 on the build: a
+**   small program's data may leave less than 16 pages after it); their blocks
+**   as stdlib/heap.c's: a 2-byte size, then the caller's bytes, a free list
+**   in address order in each arena, joined to its free neighbours on free().
+**   An arena emptied is kept;
 **
 **   a request too big for an arena, a block of its own from MEM_ALLOC, up
 **   to a bank (256 pages), given back to OODOS by free(): a 6-byte header
@@ -74,6 +75,20 @@ static unsigned BlockSize (size_t Size)
     }
     Size = (Size + HDR + 1) & ~1u;
     return Size < MIN_BLOCK? MIN_BLOCK : Size;
+}
+
+
+
+static unsigned ArenaNeed (unsigned long Size)
+/* The arena block that holds Size bytes; 0 if they are a block of its own's */
+{
+    unsigned Need;
+
+    if (Size > ARENA_BYTES) {
+        return 0;
+    }
+    Need = BlockSize ((size_t) Size);
+    return Need > ARENA_BYTES - sizeof (Arena) - 2u? 0 : Need;
 }
 
 
@@ -231,14 +246,14 @@ static void* Carve (Arena* A, unsigned Need)
 
 void* malloc (size_t Size)
 {
-    unsigned Need = BlockSize (Size);
+    unsigned Need = ArenaNeed (Size);
     Arena*   A;
     void*    P;
 
     if (Size == 0) {
         return 0;
     }
-    if (Need == 0 || Need > ARENA_BYTES - sizeof (Arena) - 2u) {
+    if (Need == 0) {
         return Own (Size, 1);
     }
     for (A = Arenas; A != 0; A = A->Next) {
@@ -405,7 +420,8 @@ int posix_memalign (void** MemPtr, size_t Align, size_t Size)
     if (Align == 0 || (Align & (Align - 1)) != 0 || Size == 0) {
         return EINVAL;
     }
-    if (Room > ARENA_BYTES - sizeof (Arena) - 2u) {
+    /* As malloc judges Room, or it gives a block of its own, not in an arena */
+    if (ArenaNeed (Room) == 0) {
         P = Own (Size, Align);
         if (P == 0) {
             return ENOMEM;
