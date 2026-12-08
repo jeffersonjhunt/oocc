@@ -166,27 +166,6 @@ Say "as recommended", or answer by number. The answers are recorded below, verba
 - Full `ci/check.sh` by ci/remote.sh on ren, x86-64: `=== oocc ci PASSED: b46771c95 on x86_64`, 340 s; its 62 steps
   are the old x86-64 run's, OOCC_OODOS_SAMPLE=4 included.
 
-## The review and the owner's answer (2026-12-08)
-
-The adversarial review of ffd761783 found no blocker. Full mode is the same 62 steps, and a failing step fails the
-run. It found places where the map under-selects. The owner: "as recommended".
-
-- **U1 (fix):** the header rules (include/native816/oodos.h, include/native816/, include/) also choose
-  oodos-suites.
-- **U2 (fix):** src/ld65/, src/ca65/, src/common/, src/ar65/ and src/cl65/ also choose oodos-suites. src/common/
-  gets src/cc65/'s set, diff included.
-- **U3 (fix):** a change to ci/check.sh runs the full check.
-- **U4 (fix):** src/od65/ also chooses free.
-- **U5 (fix):** catch-alls: `test/oocc/` chooses native and diff; `test/oodos/` chooses oodos and oodos-suites.
-- **T1 (fix):** `check` checks each `when` line's group against the fixed set, and that every suite is named by
-  some map rule.
-- **T2 (fix):** select reads git's paths unquoted (`-z` or core.quotePath=false).
-- **I1 (fix):** the map's check runs in both modes.
-- **I2 (document):** ci/run816.sh's ooe-6502 build affects oo2 and oodos only on a cold cache, keyed by the pin.
-
-Then this branch's own changed check, which is a full run because check.sh changed, on arm64 only. Merge when it
-passes.
-
 **The review's fixes (b61a57321).**
 - U1: include/native816/oodos.h, include/native816/ and include/ also choose oodos-suites.
 - U2: src/ld65/, src/ca65/, src/ar65/ and src/cl65/ also choose oodos-suites; src/common/ chooses src/cc65/'s set,
@@ -221,3 +200,24 @@ passes.
 - `ci/check.sh changed` on this branch, arm64 only (answer 1): chose `full`, since check.sh changed;
   `=== oocc ci (changed: full) PASSED: b61a57321 on aarch64`, 374 s. Its 63 steps are the earlier full run's 62,
   line for line, and the map's check first.
+
+## The review and the owner's answer (2026-12-08)
+
+The adversarial review of ffd761783 found no blocker. Full mode is the same 62 steps, and a failing step fails the
+run. It found places where the map under-selects. The owner: "as recommended".
+
+- **U1 (fix):** the header rules (include/native816/oodos.h, include/native816/, include/) also choose
+  oodos-suites.
+- **U2 (fix):** src/ld65/, src/ca65/, src/common/, src/ar65/ and src/cl65/ also choose oodos-suites. src/common/
+  gets src/cc65/'s set, diff included.
+- **U3 (fix):** a change to ci/check.sh runs the full check.
+- **U4 (fix):** src/od65/ also chooses free.
+- **U5 (fix):** catch-alls: `test/oocc/` chooses native and diff; `test/oodos/` chooses oodos and oodos-suites.
+- **T1 (fix):** `check` checks each `when` line's group against the fixed set, and that every suite is named by
+  some map rule.
+- **T2 (fix):** select reads git's paths unquoted (`-z` or core.quotePath=false).
+- **I1 (fix):** the map's check runs in both modes.
+- **I2 (document):** ci/run816.sh's ooe-6502 build affects oo2 and oodos only on a cold cache, keyed by the pin.
+
+Then this branch's own changed check, which is a full run because check.sh changed, on arm64 only. Merge when it
+passes.
