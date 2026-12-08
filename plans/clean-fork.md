@@ -13,7 +13,8 @@ This replaces two standing rules:
 
 What stays supported:
 - the native 65816 toolchain, `--native816`, in the small and large data models;
-- the oo2 and oodos targets, ld65's o816 format, and the freestanding library;
+- the oodos target, OO-2 programs (linked with their library and config, as now), ld65's o816 format, and the
+  freestanding library;
 - what oodos and the OO-2 use.
 
 The owner, later the same day: "we should probably update the "native816" as it really has no meaning I know where
@@ -98,7 +99,8 @@ Campaign: several units, each its own branch, check and review, merged in order.
 3. **The compiler is native only:**
    - the 6502 code generator, its optimiser and stdfunc's inlining go;
    - codegen.c keeps the shared functions and calls the native ones directly;
-   - the targets are none, oo2 and oodos (question 2);
+   - the targets are none and oodos (question 2; corrected 2026-12-08: there was never an `oo2` compiler target,
+     plans/c2-oo2.md answer 6 deferred it);
    - codeinfo and reginfo shrink to what codeent and codeseg need.
 
    **The guard:** every native compile of the whole corpus (the libraries, test/val, ref, misc, test/oocc, S1, oodos
@@ -356,3 +358,15 @@ asked whether porting the decompressors to the 65816 has future value. The answe
   only).
 - oodos is told, through the owner, that unit 3 removes the 6502 back end from the compiler, and that nothing it
   calls changes.
+
+### Unit 3: the owner's answers (2026-12-08)
+
+"as recommended"
+1. test/oocc/run.sh's `six` check (no "set but never read" warning when compiling for the 6502) goes: there is no
+   6502 compile any more. The native checks stay, and the gate continues.
+2. The targets stay none and oodos. The plan was wrong to list an `oo2` target: the compiler never had one
+   (plans/c2-oo2.md answer 6 deferred it), and OO-2 programs link with their library and config passed by hand.
+   `-t oo2` would be a separate decision.
+3. The inert 6502-only options (`-r`, `-Os`, `-Or`, `--register-vars`, `--register-space`, `--inline-stdfuncs`,
+   `--eagerly-inline-funcs`) and the unreachable register-variable code are removed in this unit, so the options
+   become errors. The same guard covers it.
