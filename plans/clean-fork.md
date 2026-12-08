@@ -694,3 +694,18 @@ from include/native816; the old environment names are not read.
 6. **The cc65 notice in merged files.** codegen.c carries cc65's full notice for its shared part; codeopt.c names
    RunOpt's cc65 origin in a line pointing at licenses/cc65_LICENSE, since RunOpt is a few lines oocc rewrote.
    Recommend: as done.
+
+### Unit 5: the review, the questions, and the owner's answers (2026-12-08)
+
+One round by a fresh read-only reviewer at 45c12708f: nothing critical or major (paths resolve as before from the
+tree, an install and OOCC_HOME; the merged codegen.c/codeopt.c match main's assembly on 946 programs in four modes;
+oodos's OOFS.BIN and 16 programs byte-identical with the patch). The owner: "as recommended".
+- U5R-1 (codeopt.c lost cc65's full notice): fixed, the notice restored as in codegen.c.
+- U5R-2 (getting-started.md:46 names lib/oodos.cfg; ld65 uses cfg/oodos.cfg): fixed.
+- U5R-3 (HTML manuals install to share/doc/cc65): fixed, share/doc/oocc.
+- U5R-4 (the oodos patch's missing-library message names an old commit): fixed in the patch.
+- U5R-5 (the top-level Makefile's -C libsrc lines lost their alignment): fixed.
+- Questions: 1 OOCC_ASMINC kept; 2 the internal n816_/…816 names wait for a small unit after 1.0; 3 cl65 adds no
+  library for target none and passes --data-model to the compiler, with one test (main fails the same way);
+  4 the run816 and OO-2 configs are installed into cfg/ as well; 5 cc65.zip is renamed now, the __CC65_STD__
+  macros in unit 6, and `--standard cc65` keeps its name; 6 codegen.c as done, codeopt.c per U5R-1.
