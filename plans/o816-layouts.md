@@ -213,3 +213,38 @@ source, on 14 cases. The owner: "as recommended".
 - **I2 (fix):** ld65.sh's refusal loop gains the non-divisor cases (`align = 3`, `.align 3`).
 - **I3 (fix):** doc/oodos.md: bank alignment applies to a segment at its area's offset 0, and every other
   alignment is refused (e.g. $200-$8000, 3).
+
+**After the review** (`2d11655de`, ld65 o816 and its tests and doc):
+
+- **L1.** The whole-bank BSS exemption from the pad applies only when no C module has bytes in the area. `HoldsC`
+  checks each section with bytes for an import of `__oocc_model_small` or `__oocc_model_large`.
+  - cc65's native preamble (`n816_preamble`, codegen816.c) forces that import into every module, unconditionally.
+  - Verified with od65 on four files in both models, with and without -O, and on `cl65 -t oodos -c`: a function
+    with data, the review's two 32 KB arrays, a lone `int`, and an empty file. Every object carried it.
+  - The library's assembly that imports the guard (setjmp.s, oscall.s) only makes the test stricter.
+  - The size error now says "...and a data segment's last byte is kept free (but for a whole bank of assembly's
+    BSS)".
+- **L2.** `CheckAlign` refuses a segment whose offset in its area isn't a multiple of its alignment (`Rel % A`),
+  with "...is aligned to $%lX, but starts $%lX bytes into memory area `%s', not on its alignment".
+- **I2.** The refusal loop gains config `align = 3` and source `.align 3`.
+- **New tests:**
+  - L1: the review's repro, oodos.cfg plus `BIG`/`BIGBSS` (by sed, guarded), with `char a[32768]; char b[32768];`
+    under `#pragma bss-name (push,"BIGBSS")` and a `main`. It must be refused with "Memory area `BIG' holds 65537
+    bytes". BLKT still matches mk816.py byte for byte.
+  - L2: RODATA of 3 bytes, then DATA with `.align $100`. It must be refused for its alignment.
+- **I1, I3.** doc/oodos.md states:
+  - the pad rule: every rw area of whole pages, an entry's code-and-data area included, one byte more than mk816.py;
+    the one exception is a whole bank of assembly's BSS;
+  - that bank alignment is for the segment at the area's offset 0, and every other alignment is refused.
+- **Negative tests.** `test/oodos/ld65.sh` with the branch's ld65 before the fix (284914a93, a scratch export):
+  26 passed, 2 failed.
+  - "FAIL: DATA's .align $100 after 3 bytes of RODATA: linked" (L2)
+  - "FAIL: a whole bank of C's BSS: linked" (L1)
+  - The `3` cases pass there: 3 doesn't divide a page, so they were already refused.
+- **Suites** (at 2d11655de):
+  - "OODOS .816 by ld65: 28 passed, 0 failed"
+  - "native 65816 tests: 72 passed, 0 failed"
+  - "OODOS programs: 21 runs, COM1 the host's; SPLIT.816 4 code segments"
+- **Gates:**
+  - `=== oocc ci PASSED: 2d11655de on aarch64 (07:26:33)`
+  - `=== oocc ci PASSED: 2d11655de on x86_64 (07:32:13)`
