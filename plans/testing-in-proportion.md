@@ -186,3 +186,38 @@ run. It found places where the map under-selects. The owner: "as recommended".
 
 Then this branch's own changed check, which is a full run because check.sh changed, on arm64 only. Merge when it
 passes.
+
+**The review's fixes (b61a57321).**
+- U1: include/native816/oodos.h, include/native816/ and include/ also choose oodos-suites.
+- U2: src/ld65/, src/ca65/, src/ar65/ and src/cl65/ also choose oodos-suites; src/common/ chooses src/cc65/'s set,
+  diff included. src/Makefile, libsrc/Makefile and the top Makefile, which build those tools and libraries, also
+  choose oodos-suites.
+- U3: ci/check.sh chooses `full`: check.sh honours it as every step, as with no argument.
+- U4: src/od65/ also chooses free.
+- U5: catch-alls last in their sections: `test/oocc/` chooses native and diff; `test/oodos/` chooses oodos and
+  oodos-suites, with test/oodos/ld65.sh's own files (kinds*, cmp816.py, oodos-mk.cfg, *-o816.cfg) given oodos-ld65
+  above it.
+- T1: `check` holds each `when` line's group to {upstream6502, native, diff, oo2, oodos, oodos-suites} (run816 is
+  not a `when` group: it is a name of its own), and each suite to at least one rule that chooses it.
+- T2: select and check read git's paths with `-z`.
+- I1: the map's check is the first step in both modes (`=== python3 -I .../ci/test_map.py check --commit HEAD`), so
+  the full run has 63 steps: the 62 before, and it.
+- I2: noted in the map, above ci/run816.sh's rule.
+
+**Evidence after the fixes.**
+- T1, in the worktree, restored after each:
+  - `when native run` misspelt `when natve run`: `test_map: ci/check.sh: \`when natve run\`: natve is no group
+    (diff native oo2 oodos oodos-suites upstream6502)`, exit 1;
+  - test/oocc/pdclib.sh's rule removed: `test_map: ci/check.sh: suite pdclib is chosen by no rule`, exit 1.
+- U3: a comment added to ci/check.sh alone, `select HEAD`: `ci/check.sh: full`, `steps full`.
+- T2: an untracked `test/oocc/c/zz-é.c` is matched by its name (`run large split`), not git's quoted form.
+- `select` again, BASE the merge's first parent:
+  - origin/feat/o816-layouts: `steps native oo2 oodos oodos-ld65 oodos-run oodos-suites run upstream6502` (as
+    before; src/ca65/macro.c now chooses oodos-suites itself);
+  - origin/feat/unused-warn: `steps diff misc native oo2 oodos oodos-suites run upstream6502` (everything);
+  - origin/fix/heapmaxavail: `steps oodos oodos-run oodos-suites`;
+  - da3ca3a5b (a plan alone): `steps`;
+  - b7660e3f2 (<oodos.h> and test/oodos/osh.sh): `steps oodos oodos-osh oodos-suites` (before U1: oodos only).
+- `ci/check.sh changed` on this branch, arm64 only (answer 1): chose `full`, since check.sh changed;
+  `=== oocc ci (changed: full) PASSED: b61a57321 on aarch64`, 374 s. Its 63 steps are the earlier full run's 62,
+  line for line, and the map's check first.
