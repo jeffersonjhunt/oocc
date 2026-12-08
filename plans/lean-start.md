@@ -223,3 +223,16 @@ around here.
 - The 6502 compiler's output is unchanged: test/val's and test/ref's 374 programs compiled `-t c64 -O` by the
   compiler before and after give the same assembly.
 - The gates were not run: both would stop at `test/oodos/run.sh`.
+
+## The owner's answers on the build (2026-12-07)
+
+"as recommended"
+
+1. **FIRST.816 heap:** the check stays. heap.c steps down through 16, 8, 4, 2 and 1 pages in the data segment's bank
+   (`MAF_INBANK`) before it takes an arena anywhere else.
+2. **val.sh `bss-name-decl`:** on the large model's list of exceptions, with the reason: `(unsigned)&n` keeps only the
+   address within the data bank, and with the data now small `n` is below $100 there. The test assumes the small
+   model.
+3. **argv on demand:** OODOS only. run816 and the OO-2 go on passing argv always.
+4. **The mechanism is confirmed:** the `__oocc_main` alias that a `main` without parameters exports, with the forced
+   import of `initmainargs`.
