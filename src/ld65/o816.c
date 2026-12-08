@@ -40,8 +40,14 @@
 ** are those up to the end of its last segment that isn't BSS (the loader
 ** zeroes the rest). A memory area of type ro is a code segment (kind 1), one
 ** of type rw a data segment (kind 3), or a BSS segment (kind 4) if nothing of
-** it is in the file. An empty memory area is left out, as mk816.py leaves an
-** empty segment out.
+** it is in the file; the one holding the entry is a code segment, whatever
+** its type. An empty memory area is left out, as mk816.py leaves an empty
+** segment out.
+**
+** A segment is page-aligned, or bank-aligned when it is a whole bank or its
+** memory area's first ld65 segment is aligned to a bank (the config's
+** `align = $10000' or the source's `.align $10000'). Any other alignment
+** above a page is refused, since the loader wouldn't keep it.
 **
 ** The relocations come from the expressions themselves, in the way mk816.py
 ** finds them from whole links, but one field at a time and in one link: every
@@ -61,7 +67,8 @@
 ** limit. No compiler output does this; hand-written assembly should not.
 **
 ** A data segment (rw) whose bytes in memory are whole pages gets one byte of
-** BSS more (spec/abi-65816.md 9.3: see SetupSegments).
+** BSS more (spec/abi-65816.md 9.3: see SetupSegments), but for a BSS segment
+** of exactly a bank that holds no C module's bytes (hand-written assembly's).
 */
 
 
@@ -85,6 +92,7 @@
 #include "global.h"
 #include "memarea.h"
 #include "o816.h"
+#include "objdata.h"
 #include "segments.h"
 #include "spool.h"
 
@@ -124,6 +132,7 @@ struct O816Seg {
     unsigned long   MemBytes;   /* Its bytes in memory */
     unsigned long   FileOffs;   /* Where they are in the file */
     unsigned        Kind;       /* KIND_xxx */
+    unsigned        Align;      /* ALIGN_PAGE or ALIGN_BANK */
 };
 
 /* One relocation */
@@ -416,6 +425,70 @@ static int O816Unresolved (unsigned Name attribute ((unused)), void* D)
 
 
 
+static void CheckAlign (const SegDesc* SD, const MemoryArea* M, unsigned long Rel, unsigned long A,
+                        unsigned* Align)
+/* An alignment of a segment (the config's or its objects'), which the loader
+** must keep wherever it puts the memory area: one that divides a page, kept
+** by every placement, or a bank, at the area's first byte, which makes the
+** .816 segment bank-aligned. Anything else is refused, and so is a segment
+** that isn't on its alignment in its area (a source's `.align' that the
+** config doesn't give: ld65 only warns).
+*/
+{
+    if (A <= 1) {
+        return;
+    }
+    if (PAGE % A != 0 && A != BANK) {
+        Error ("Segment `%s' is aligned to $%lX: the loader keeps a page's alignment at most, "
+               "or a bank's at a memory area's start", GetString (SD->Name), A);
+    }
+    if (A == BANK && Rel != 0) {
+        Error ("Segment `%s' is aligned to a bank, $%lX bytes into memory area `%s': the loader keeps "
+               "a bank's alignment only at a memory area's start", GetString (SD->Name), Rel,
+               GetString (M->Name));
+    }
+    if (Rel % A != 0) {
+        Error ("Segment `%s' is aligned to $%lX, but starts $%lX bytes into memory area `%s', "
+               "not on its alignment", GetString (SD->Name), A, Rel, GetString (M->Name));
+    }
+    if (A == BANK) {
+        *Align = ALIGN_BANK;
+    }
+}
+
+
+
+static int HoldsC (const MemoryArea* M)
+/* Whether a module compiled from C has bytes in a memory area: cc65's native
+** output imports its data model's guard, __oocc_model_small or
+** __oocc_model_large (spec/abi-65816.md 9.1), in every module, whatever it
+** holds (a library's assembly may too, which only makes this stricter)
+*/
+{
+    unsigned Small = GetStringId ("__oocc_model_small");
+    unsigned Large = GetStringId ("__oocc_model_large");
+    unsigned J, K, L;
+
+    for (J = 0; J < CollCount (&M->SegList); ++J) {
+        const SegDesc* SD = CollConstAt (&M->SegList, J);
+        for (K = 0; K < CollCount (&SD->Seg->Sections); ++K) {
+            const Section* Sec = CollConstAt (&SD->Seg->Sections, K);
+            if (Sec->Obj == 0 || Sec->Size == 0) {
+                continue;
+            }
+            for (L = 0; L < CollCount (&Sec->Obj->Imports); ++L) {
+                const Import* I = CollConstAt (&Sec->Obj->Imports, L);
+                if (I->Name == Small || I->Name == Large) {
+                    return 1;
+                }
+            }
+        }
+    }
+    return 0;
+}
+
+
+
 static void SetupSegments (O816Desc* D, File* F)
 /* Each memory area of the file a segment, its sizes and its kind */
 {
@@ -426,6 +499,7 @@ static void SetupSegments (O816Desc* D, File* F)
         MemoryArea*     M = CollAtUnchecked (&F->MemoryAreas, I);
         unsigned long   FileEnd = 0;
         unsigned long   MemEnd = 0;
+        unsigned        Align = ALIGN_PAGE;
         O816Seg*        S;
 
         if ((M->Start & (PAGE - 1)) != 0) {
@@ -443,10 +517,8 @@ static void SetupSegments (O816Desc* D, File* F)
                 Error ("Segment `%s' loads in one memory area and runs in another: a .816 segment is "
                        "loaded where it runs", GetString (SD->Name));
             }
-            if (SD->Seg->Alignment > PAGE) {
-                Error ("Segment `%s' is aligned to $%lX: the loader keeps a page's alignment at most",
-                       GetString (SD->Name), SD->Seg->Alignment);
-            }
+            CheckAlign (SD, M, Rel, SD->RunAlignment, &Align);
+            CheckAlign (SD, M, Rel, SD->Seg->Alignment, &Align);
             if (Rel < MemEnd) {
                 Error ("Segment `%s' overlaps the one before it in memory area `%s'",
                        GetString (SD->Name), GetString (M->Name));
@@ -464,7 +536,8 @@ static void SetupSegments (O816Desc* D, File* F)
             }
             continue;
         }
-        if ((M->Flags & MF_RO) == 0 && (MemEnd & (PAGE - 1)) == 0) {
+        if ((M->Flags & MF_RO) == 0 && (MemEnd & (PAGE - 1)) == 0 &&
+            !(MemEnd == BANK && FileEnd == 0 && !HoldsC (M))) {
             /* The loader may put a segment on any page of a bank, its last
             ** page too. A data segment of whole pages could then end on the
             ** bank's last byte, and its last C object with it, which
@@ -472,12 +545,18 @@ static void SetupSegments (O816Desc* D, File* F)
             ** to the bank's start, 9.5). One byte of BSS more keeps every
             ** object off that byte. A code segment (ro) isn't padded: oodos.cfg
             ** puts RODATA, like all C data, in the rw data area.
+            **
+            ** A BSS segment of exactly a bank (nothing of it in the file) of
+            ** hand-written assembly isn't padded: it can only be loaded as a
+            ** whole bank, and a byte more wouldn't fit (oodos's BLKT.816 has
+            ** one, its BUF). One with a C module's bytes is, and so refused
+            ** below: its last object's end would wrap.
             */
             ++MemEnd;
         }
         if (MemEnd > BANK) {
             Error ("Memory area `%s' holds %lu bytes: a .816 segment is at most 65,536, within a bank, "
-                   "and a data segment's last byte is kept free",
+                   "and a data segment's last byte is kept free (but for a whole bank of assembly's BSS)",
                    GetString (M->Name), MemEnd);
         }
         if (D->Count == SEGS_MAX) {
@@ -489,6 +568,7 @@ static void SetupSegments (O816Desc* D, File* F)
         S->FileBytes = FileEnd;
         S->MemBytes  = MemEnd;
         S->Kind      = (M->Flags & MF_RO)? KIND_CODE : (FileEnd? KIND_DATA : KIND_BSS);
+        S->Align     = (PagesOf (MemEnd) == 256)? ALIGN_BANK : Align;
     }
     if (D->Count == 0) {
         Error ("Nothing to write to `%s'", D->Filename);
@@ -629,7 +709,12 @@ void O816WriteTarget (O816Desc* D, File* F)
         }
         EntrySeg = SegmentOf (D, Entry, "The entry");
         EntryOffs = (unsigned long) GetExprVal (Entry);
-        if (D->Segs[EntrySeg].Kind != KIND_CODE || EntryOffs >= D->Segs[EntrySeg].FileBytes) {
+        /* The memory area holding the entry is code, whatever its type: one
+        ** rw area may hold a program's code and its data, with the data bank
+        ** its own (oodos's prog1.cfg; plans/o816-layouts.md, answer 2)
+        */
+        D->Segs[EntrySeg].Kind = KIND_CODE;
+        if (EntryOffs >= D->Segs[EntrySeg].FileBytes) {
             Error ("The entry, `%s' + $%04lX, isn't in a code segment's bytes",
                    GetString (D->Segs[EntrySeg].M->Name), EntryOffs);
         }
@@ -699,7 +784,7 @@ void O816WriteTarget (O816Desc* D, File* F)
         const O816Seg* S = D->Segs + I;
         Write8 (D->F, S->Kind);
         Write8 (D->F, SF_ONEBANK);
-        Write8 (D->F, PagesOf (S->MemBytes) == 256? ALIGN_BANK : ALIGN_PAGE);
+        Write8 (D->F, S->Align);
         Write8 (D->F, 0);
         Write32 (D->F, S->MemBytes);
         Write32 (D->F, S->FileBytes);

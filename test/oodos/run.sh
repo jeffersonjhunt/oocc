@@ -25,6 +25,10 @@
 # that malloc (_heapmaxavail ()) succeeds and a byte more fails, after a range of allocations and frees (one leaving a
 # free block of 4,084 bytes) and with OODOS's memory taken, some given back (plans/heapmaxavail.md).
 #
+# DATABANK.816 (databank.c; plans/o816-layouts.md) is linked by lib/oodos.cfg with `align = $10000' on RODATA, so
+# that its data segment is bank-aligned: it says whether its code and data are in different banks and its data at
+# its bank's start, from its own addresses, and is compared with the host's in the same way.
+#
 # Usage: test/oodos/run.sh BINDIR [OUTDIR]     OUTDIR keeps COM1's text, the host's and the stack lines
 set -e
 [ $# -ge 1 ] || { echo "usage: $0 BINDIR [OUTDIR]" >&2; exit 2; }
@@ -72,6 +76,11 @@ for f in "$R"/test/oocc/lean/*.c "$H"/lean/*.c; do
     "$BIN/cl65" -t oodos -O -m "$W/LEAN/$n.map" -o "$W/LEAN/$n.816" "$f"
     "$HOSTCC" -std=c99 -D_POSIX_C_SOURCE=200809L -O1 -o "$W/host/LEAN/$n.816" "$f"
 done
+# The bank-aligned data segment's program, by oodos.cfg with RODATA aligned to a bank
+sed 's/^\(    RODATA: *load = DATA, *type = ro, define = yes\);$/\1, align = $10000;/' "$R/lib/oodos.cfg" >"$W/databank.cfg"
+grep -q 'RODATA:.*align = \$10000;$' "$W/databank.cfg" || { echo "FAIL: oodos.cfg's RODATA line changed"; exit 1; }
+"$BIN/cl65" -t oodos -O -C "$W/databank.cfg" -o "$W/DATABANK.816" "$H/databank.c"
+"$HOSTCC" -std=c99 -O1 -o "$W/host/DATABANK.816" "$H/databank.c"
 STACK=$(od -An -tu2 -j16 -N2 "$W/FIRST.816" | tr -d ' ')
 
 # The list: what the program is run with, the echo run's input
@@ -98,12 +107,13 @@ LEAN/CLOCK.816
 LEAN/HEAPBANK.816
 LEAN/MEMALIGN.816
 LEAN/HEAPMAX.816
+DATABANK.816
 LIST
 echo in >"$W/IN.TXT"
 
 # The volume
 "$W/mkfs.oofs" -q -s 1024K -b 1024 -n 2048 -L Tests -T 2026-12-04T12:00:00 "$W/TESTS.IMG"
-for f in RUNNER.816 FIRST.816 SPLIT.816 LIST.TXT; do "$W/oofs" "$W/TESTS.IMG" cp "$W/$f" ":/$f"; done
+for f in RUNNER.816 FIRST.816 SPLIT.816 DATABANK.816 LIST.TXT; do "$W/oofs" "$W/TESTS.IMG" cp "$W/$f" ":/$f"; done
 "$W/oofs" "$W/TESTS.IMG" mkdir :/DIR
 "$W/oofs" "$W/TESTS.IMG" cp "$W/IN.TXT" :/DIR/IN.TXT
 "$W/oofs" "$W/TESTS.IMG" mkdir :/LEAN
@@ -153,7 +163,7 @@ elif ! "$W/fsck.oofs" -n "$W/AFTER.IMG" >"$OUT/fsck.txt" 2>&1; then
 fi
 # (an exit line ends a line: it starts one unless the program's output had no newline at its end)
 runs=$(grep -c 'exit: code [0-9]* how [0-9]*$' "$OUT/com1.txt" || true)
-[ "$runs" -eq 21 ] || { echo "FAIL: $runs runs ended, not 21"; fail=1; }
+[ "$runs" -eq 22 ] || { echo "FAIL: $runs runs ended, not 22"; fail=1; }
 rm -rf "$W"
 if [ "$fail" -eq 0 ]; then echo "OODOS programs: $runs runs, COM1 the host's; SPLIT.816 $ncode code segments"; else echo "OODOS programs: FAILED"; fi
 [ "$fail" -eq 0 ]

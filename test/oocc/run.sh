@@ -7,6 +7,8 @@
 # run816 turns a crash into 255 and a hang into 254; a function that leaves the stack unbalanced does one or the
 # other, since its RTL returns somewhere else.
 # test/oocc/abi/calls.s, the convention's call sequences by hand, must exit 42 too.
+# test/oocc/asm/emptydef.s, ca65's `.define X ()' (plans/o816-layouts.md, answer 4), must assemble to cc65 2.19's
+# bytes, beside a `.define' with parameters, one without a list and a classic `.macro', unchanged.
 # test/oocc/err/fpcast.c must fail to compile, with its errors on the lines it marks; test/oocc/err/fpint.c must
 # compile, with its warnings on the lines it marks; test/oocc/err/bigfunc.c must be refused, a function larger than
 # the code bank limit (the code split), on the line it marks. test/oocc/err/structrv.c must be refused, an error on
@@ -64,6 +66,17 @@ set +e
 rc=$?
 set -e
 if [ "$rc" -eq 42 ]; then pass=$((pass + 1)); else echo "abi/calls.s: exit $rc, expected 42"; fail=$((fail + 1)); fi
+# lda GXA, lda GXA ,y, lda GXB, lda GXB ,y (2.19's, measured by oodos), lda #ADD(1, 2), lda #K, NOP2
+printf 'MEMORY { M: start = $1000, size = $100, file = %%O; }\nSEGMENTS { CODE: load = M, type = ro; }\n' >"$W/raw.cfg"
+got=$("$BIN/ca65" -o "$W/emptydef.o" "$H/asm/emptydef.s" 2>&1 &&
+    "$BIN/ld65" -C "$W/raw.cfg" -o "$W/emptydef.bin" "$W/emptydef.o" 2>&1 && od -An -tx1 "$W/emptydef.bin" | tr -d '\n') || true
+# shellcheck disable=SC2086 # od's spacing, split away
+if [ "$(echo $got)" = "a7 10 b7 10 b2 10 b1 10 a9 03 a9 05 ea ea" ]; then
+    pass=$((pass + 1))
+else
+    echo "asm/emptydef.s: '$got', not 2.19's bytes"
+    fail=$((fail + 1))
+fi
 for t in "$H"/c/*.c; do
     expect=$(sed -n 's/.*expect: \([0-9][0-9]*\).*/\1/p' "$t" | head -1)
     CYCLES=$(sed -n 's/.*cycles: \([0-9][0-9]*\).*/\1/p' "$t" | head -1)

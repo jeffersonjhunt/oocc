@@ -469,8 +469,10 @@ void MacDef (unsigned Style)
         }
     }
 
-    /* Parse the parameter list */
-    if (HaveParams) {
+    /* Parse the parameter list. oocc: a define-style list may be empty,
+    ** `.define X () ...', as cc65 2.19 took it (UPSTREAM-BUGS.md)
+    */
+    if (HaveParams && !(Style == MAC_STYLE_DEFINE && CurTok.Tok == TOK_RPAREN)) {
         while (Expect (TOK_IDENT, "Expected a parameter name")) {
             /* Create a struct holding the identifier */
             IdDesc* I = NewIdDesc (&CurTok.SVal);

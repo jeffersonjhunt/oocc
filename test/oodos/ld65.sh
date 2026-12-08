@@ -9,7 +9,17 @@
 # - the stack: 256 and 16,384 bytes are the header's, 255 and 16,385 refused, by cl65 --stack-size;
 # - a data segment of whole pages a byte bigger in memory;
 # - an address the format can't relocate (one that moves with two segments, or doubled) refused, with its line;
-# - an object of the small data model refused (spec/abi-65816.md 9.1: __oocc_model_small unresolved).
+# - an object of the small data model refused (spec/abi-65816.md 9.1: __oocc_model_small unresolved);
+# - oodos's ca65 programs from the pin's test/oo2/progs (plans/o816-layouts.md): HELLO, KEYS, CLK and BLKT by mk816.py
+#   from links by prog1.cfg, and ASM from links by prog816.cfg, as oodos's test/oo2/CMakeLists.txt makes them, and
+#   by ld65 with the same layouts in o816 (prog1-o816.cfg, prog816-o816.cfg): byte for byte the same, but for ASM's
+#   RODATA segment's kind (byte 64: ld65's code, 1, where mk816.py's is rodata, 2; the loader treats them alike);
+#   (SPIN, which oodos builds the same way, is younger than the pin);
+# - alignments: a config's `align = $10000' on a memory area's first segment and a source's `.align $10000' make it
+#   bank-aligned (the segment entry's byte 2, 16); anything from $200 to $8000, or 3, is refused, from the config or
+#   the source, and so is a bank's alignment on a segment after the first, and a segment not on its own alignment
+#   (DATA's `.align $100' after 3 bytes of RODATA);
+# - a whole bank of C's BSS is padded, and so refused (65,537 bytes), where BLKT's, assembly's, isn't.
 #
 # Usage: test/oodos/ld65.sh BINDIR
 set -e
@@ -101,6 +111,95 @@ if "$BIN/ld65" -t oodos -o "$W/small.816" "$W/small.o" "$R/lib/oodos.lib" >"$W/s
     bad "a small-model object linked for OODOS"
 elif grep -q "__oocc_model_small" "$W/small.log"; then ok
 else bad "the small-model object: refused, but not by the model guard: $(cat "$W/small.log")"
+fi
+
+# oodos's ca65 programs, both ways (oodos's test/oo2/CMakeLists.txt: oo2_asm816 and ASM.816)
+PROGS=$OODOS/test/oo2/progs
+for n in hello keys clk blkt; do
+    "$BIN/ca65" --cpu 65816 -g -I "$OODOS/oodos2/include" -I "$PROGS" "$PROGS/$n.s" -o "$W/$n.o"
+    buf=16711680
+    set -- --seg prog=code,bss=__BSS_SIZE__,align=bank
+    if [ $n = blkt ]; then
+        set -- "$@" --seg buf=bss,bss=65536,align=bank
+        buf="{buf}"
+    fi
+    python3 -I "$MK" -o "$W/$n-mk.816" "$@" --entry start --dbr prog \
+        --link "$BIN/ld65 -C $PROGS/prog1.cfg -D B_prog={prog} -D B_buf=$buf $W/$n.o -o {dir}/p -Ln {dir}/p.lbl" \
+        --file '{dir}/p.{seg}' --syms '{dir}/p.lbl' >"$W/$n-mk.log" 2>&1 || cat "$W/$n-mk.log"
+    if "$BIN/ld65" -C "$H/prog1-o816.cfg" -o "$W/$n.816" "$W/$n.o" >"$W/$n.log" 2>&1 &&
+        cmp -s "$W/$n.816" "$W/$n-mk.816"; then
+        ok
+    else
+        bad "$n: ld65's .816 isn't mk816.py's: $(cat "$W/$n.log"; cmp "$W/$n.816" "$W/$n-mk.816" 2>&1)"
+    fi
+done
+"$BIN/ca65" --cpu 65816 -g -I "$OODOS/oodos2/include" "$PROGS/asm816.s" -o "$W/asm816.o"
+python3 -I "$MK" -o "$W/asm-mk.816" --seg code=code --seg code2=code,align=bank --seg rodata=rodata \
+    --seg data=data,align=bank,bss=__BSS_SIZE__ --entry start --dbr data \
+    --link "$BIN/ld65 -C $PROGS/prog816.cfg -D B_code={code} -D B_code2={code2} -D B_rodata={rodata} -D B_data={data} $W/asm816.o -o {dir}/p -Ln {dir}/p.lbl" \
+    --file '{dir}/p.{seg}' --syms '{dir}/p.lbl' >"$W/asm-mk.log" 2>&1 || cat "$W/asm-mk.log"
+# The one byte allowed to differ: offset 64 (cmp -l counts from 1), ld65's 1 and mk816.py's 2
+if "$BIN/ld65" -C "$H/prog816-o816.cfg" -o "$W/asm.816" "$W/asm816.o" >"$W/asm.log" 2>&1 &&
+    [ "$(cmp -l "$W/asm.816" "$W/asm-mk.816" 2>&1 | tr -s ' ' | sed 's/^ //')" = "65 1 2" ]; then
+    ok
+else
+    bad "asm816: ld65's .816 isn't mk816.py's but for RODATA's kind: $(cat "$W/asm.log"; cmp -l "$W/asm.816" "$W/asm-mk.816" 2>&1 | head -5)"
+fi
+
+# Alignments. align1 CFGALIGN SRCALIGN: code at the area's start, data in DATA with the alignments given; the
+# config's line is kinds.cfg's DATA. Segment 1's alignment byte: header 32, its entry's byte 2
+align1() {
+    printf '        .setcpu "65816"\n        .export start\n        .segment "CODE"\nstart:  rtl\n        .segment "DATA"\n        .align %s\n        .byte 1\n' "$2" >"$W/al.s"
+    sed "s/^    DATA:   load = DATA,  type = rw;/    DATA:   load = DATA,  type = rw, align = $1;/" "$H/kinds.cfg" >"$W/al.cfg"
+    grep -q "type = rw, align = $1;" "$W/al.cfg" || { bad "kinds.cfg's DATA line changed"; return 1; }
+    "$BIN/ca65" -o "$W/al.o" "$W/al.s" && "$BIN/ld65" -C "$W/al.cfg" -o "$W/al.816" "$W/al.o" >"$W/al.log" 2>&1
+}
+# bank-aligned, by the config and by the source, with DATA first in its area (no RODATA)
+for a in '$10000 1' '1 $10000'; do
+    set -- $a
+    if align1 "$1" "$2"; then
+        got=$(od -An -tu1 -j50 -N1 "$W/al.816" | tr -d ' ')
+        if [ "$got" = 16 ]; then ok; else bad "align $1, .align $2: segment 1's alignment is $got, not a bank's (16)"; fi
+    else
+        bad "align $1, .align $2: refused: $(cat "$W/al.log")"
+    fi
+done
+# refused: $1000 from the config or the source
+for a in '$1000 1' '1 $1000' '$200 1' '$8000 1' '3 1' '1 3'; do
+    set -- $a
+    if align1 "$1" "$2"; then
+        bad "align $1, .align $2: linked"
+    elif grep -q "is aligned to \$[0-9A-F]*: the loader keeps a page's alignment at most" "$W/al.log"; then ok
+    else bad "align $1, .align $2: refused, but not for its alignment: $(cat "$W/al.log")"
+    fi
+done
+# refused: a bank's alignment on a segment after the first (DATA's, after RODATA)
+printf '        .setcpu "65816"\n        .export start\n        .segment "CODE"\nstart:  rtl\n        .segment "RODATA"\n        .byte 2\n        .segment "DATA"\n        .align $10000\n        .byte 1\n' >"$W/al2.s"
+"$BIN/ca65" -o "$W/al2.o" "$W/al2.s"
+if "$BIN/ld65" -C "$H/kinds.cfg" -o "$W/al2.816" "$W/al2.o" >"$W/al2.log" 2>&1; then
+    bad "a bank's alignment after RODATA: linked"
+elif grep -q "the loader keeps a bank's alignment only at a memory area's start" "$W/al2.log"; then ok
+else bad "a bank's alignment after RODATA: refused, but not for its alignment: $(cat "$W/al2.log")"
+fi
+# refused: a segment not on its own alignment (DATA's .align $100, 3 bytes into its area)
+printf '        .setcpu "65816"\n        .export start\n        .segment "CODE"\nstart:  rtl\n        .segment "RODATA"\n        .byte 1, 2, 3\n        .segment "DATA"\n        .align $100\n        .byte 1\n' >"$W/al3.s"
+"$BIN/ca65" -o "$W/al3.o" "$W/al3.s"
+if "$BIN/ld65" -C "$H/kinds.cfg" -o "$W/al3.816" "$W/al3.o" >"$W/al3.log" 2>&1; then
+    bad "DATA's .align \$100 after 3 bytes of RODATA: linked"
+elif grep -q "is aligned to \$100, but starts \$3 bytes into memory area .DATA., not on its alignment" "$W/al3.log"
+then ok
+else bad "DATA's .align \$100 after 3 bytes of RODATA: refused, but not for its alignment: $(cat "$W/al3.log")"
+fi
+
+# A whole bank of C's BSS (the review's L1): its last object's end would wrap, so it gets the pad and is refused
+sed 's/^\(    LIBCODE2: start = $070000, size = $10000, type = ro, file = %O;\)$/\1\n    BIG:     start = $080000, size = $10000, type = rw, file = %O;/
+     s/^\(    BSS: *load = DATA, *type = bss, define = yes;\)$/\1\n    BIGBSS:  load = BIG,     type = bss;/' "$R/lib/oodos.cfg" >"$W/big.cfg"
+[ "$(grep -c 'BIG' "$W/big.cfg")" -eq 2 ] || bad "oodos.cfg's LIBCODE2 or BSS line changed"
+printf '#pragma bss-name (push,"BIGBSS")\nchar a[32768];\nchar b[32768];\n#pragma bss-name (pop)\nint main (void) { return a[0] + b[32767]; }\n' >"$W/big.c"
+if "$BIN/cl65" -t oodos -C "$W/big.cfg" -o "$W/big.816" "$W/big.c" >"$W/big.log" 2>&1; then
+    bad "a whole bank of C's BSS: linked"
+elif grep -q "Memory area .BIG. holds 65537 bytes" "$W/big.log"; then ok
+else bad "a whole bank of C's BSS: refused, but not by its size: $(cat "$W/big.log")"
 fi
 
 rm -rf "$W"
