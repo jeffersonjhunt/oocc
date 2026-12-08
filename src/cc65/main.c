@@ -38,7 +38,6 @@
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
-#include <errno.h>
 
 /* common */
 #include "abend.h"
@@ -121,16 +120,11 @@ static void Usage (void)
             "  --debug\t\t\tDebug mode\n"
             "  --debug-tables name\t\tWrite symbol table debug info to a file\n"
             "  --debug-info\t\t\tAdd debug info to object file\n"
-            "  --debug-opt name\t\tDebug optimization steps\n"
-            "  --debug-opt-output\t\tDebug output of each optimization step\n"
             "  --dep-target target\t\tUse this dependency target\n"
-            "  --disable-opt name\t\tDisable an optimization step\n"
             "  --eagerly-inline-funcs\tEagerly inline some known functions\n"
-            "  --enable-opt name\t\tEnable an optimization step\n"
             "  --help\t\t\tHelp (this text)\n"
             "  --include-dir dir\t\tSet an include directory search path\n"
             "  --inline-stdfuncs\t\tInline some standard functions\n"
-            "  --list-opt-steps\t\tList all optimizer steps and exit\n"
             "  --list-warnings\t\tList available warning types for -W\n"
             "  --local-strings\t\tEmit string literals immediately\n"
             "  --memory-model model\t\tSet the memory model\n"
@@ -671,94 +665,10 @@ static void OptDebugInfo (const char* Opt attribute ((unused)),
 
 
 
-static void OptDebugOpt (const char* Opt attribute ((unused)), const char* Arg)
-/* Debug optimization steps */
-{
-    char Buf [128];
-    char* Line;
-
-    /* Open the file */
-    FILE* F = fopen (Arg, "r");
-    if (F == 0) {
-        AbEnd ("Cannot open '%s': %s", Arg, strerror (errno));
-    }
-
-    /* Read line by line, ignore empty lines and switch optimization
-    ** steps on/off.
-    */
-    while (fgets (Buf, sizeof (Buf), F) != 0) {
-
-        /* Remove trailing control chars. This will also remove the
-        ** trailing newline.
-        */
-        unsigned Len = strlen (Buf);
-        while (Len > 0 && IsControl (Buf[Len-1])) {
-            --Len;
-        }
-        Buf[Len] = '\0';
-
-        /* Get a pointer to the buffer and remove leading white space */
-        Line = Buf;
-        while (IsBlank (*Line)) {
-            ++Line;
-        }
-
-        /* Check the first character and enable/disable the step or
-        ** ignore the line
-        */
-        switch (*Line) {
-
-            case '\0':
-            case '#':
-            case ';':
-                /* Empty or comment line */
-                continue;
-
-            case '-':
-                DisableOpt (Line+1);
-                break;
-
-            case '+':
-                ++Line;
-                /* FALLTHROUGH */
-
-            default:
-                EnableOpt (Line);
-                break;
-
-        }
-
-    }
-
-    /* Close the file, no error check here since we were just reading and
-    ** this is only a debug function.
-    */
-    (void) fclose (F);
-}
-
-
-
-static void OptDebugOptOutput (const char* Opt attribute ((unused)),
-                               const char* Arg attribute ((unused)))
-/* Output optimization steps */
-{
-    DebugOptOutput = 1;
-}
-
-
-
 static void OptDepTarget (const char* Opt attribute ((unused)), const char* Arg)
 /* Handle the --dep-target option */
 {
     FileNameOption (Opt, Arg, &DepTarget);
-}
-
-
-
-static void OptDisableOpt (const char* Opt attribute ((unused)), const char* Arg)
-/* Disable an optimization step */
-{
-    DisableOpt (Arg);
 }
 
 
@@ -769,14 +679,6 @@ static void OptEagerlyInlineFuncs (const char* Opt attribute((unused)),
 {
     IS_Set (&InlineStdFuncs, 1);
     IS_Set (&EagerlyInlineFuncs, 1);
-}
-
-
-
-static void OptEnableOpt (const char* Opt attribute ((unused)), const char* Arg)
-/* Enable an optimization step */
-{
-    EnableOpt (Arg);
 }
 
 
@@ -805,19 +707,6 @@ static void OptInlineStdFuncs (const char* Opt attribute((unused)),
 /* Inline some standard functions */
 {
     IS_Set (&InlineStdFuncs, 1);
-}
-
-
-
-static void OptListOptSteps (const char* Opt attribute ((unused)),
-                             const char* Arg attribute ((unused)))
-/* List all optimizer steps */
-{
-    /* List the optimizer steps */
-    ListOptSteps (stdout);
-
-    /* Terminate */
-    exit (EXIT_SUCCESS);
 }
 
 
@@ -1071,17 +960,12 @@ int main (int argc, char* argv[])
         { "--debug",                0,      OptDebug                },
         { "--debug-tables",         1,      OptDebugTables          },
         { "--debug-info",           0,      OptDebugInfo            },
-        { "--debug-opt",            1,      OptDebugOpt             },
-        { "--debug-opt-output",     0,      OptDebugOptOutput       },
         { "--dep-target",           1,      OptDepTarget            },
         { "--data-model",           1,      OptDataModel            },
-        { "--disable-opt",          1,      OptDisableOpt           },
         { "--eagerly-inline-funcs", 0,      OptEagerlyInlineFuncs   },
-        { "--enable-opt",           1,      OptEnableOpt            },
         { "--help",                 0,      OptHelp                 },
         { "--include-dir",          1,      OptIncludeDir           },
         { "--inline-stdfuncs",      0,      OptInlineStdFuncs       },
-        { "--list-opt-steps",       0,      OptListOptSteps         },
         { "--list-warnings",        0,      OptListWarnings         },
         { "--local-strings",        0,      OptLocalStrings         },
         { "--memory-model",         1,      OptMemoryModel          },

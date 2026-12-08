@@ -52,7 +52,6 @@ unsigned char DebugInfo         = 0;    /* Add debug info to the obj */
 unsigned char DumpPredefMacros  = 0;    /* Output predefined macros */
 unsigned char DumpUserMacros    = 0;    /* Output user macros */
 unsigned char PreprocessOnly    = 0;    /* Just preprocess the input */
-unsigned char DebugOptOutput    = 0;    /* Output debug stuff */
 unsigned char Native816         = 1;    /* oocc: the native 65816 back end, always (unit 3) */
 unsigned char DataModelLarge    = 0;    /* oocc: natively, the large data model */
 unsigned      CodeBankLimit     = 61440;/* oocc: natively, the most code a segment gets before the next */

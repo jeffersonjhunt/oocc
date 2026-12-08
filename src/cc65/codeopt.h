@@ -12,6 +12,8 @@
 /* EMail:        uz@cc65.org                                                 */
 /*                                                                           */
 /*                                                                           */
+/* Altered for oocc by Jefferson J Hunt @ OOE, 2026.                         */
+/*                                                                           */
 /* This software is provided 'as-is', without any expressed or implied       */
 /* warranty.  In no event will the authors be held liable for any damages    */
 /* arising from the use of this software.                                    */
@@ -48,15 +50,6 @@
 /*****************************************************************************/
 
 
-
-void DisableOpt (const char* Name);
-/* Disable the optimization with the given name */
-
-void EnableOpt (const char* Name);
-/* Enable the optimization with the given name */
-
-void ListOptSteps (FILE* F);
-/* List all optimization steps */
 
 void RunOpt (CodeSeg* S);
 /* Run the optimizer */
