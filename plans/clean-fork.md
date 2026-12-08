@@ -326,3 +326,7 @@ Built; not yet reviewed or merged. 3,005 files removed, 277,373 lines, against m
   strings.
 - **Run while building:** misc.sh (all four modes), val.sh and ref.sh (small plain, large -O), pdclib.sh, and
   `make -C test/asm` pass.
+- **The first check** stopped at test/oocc/free/link.sh: its must-fail program, and free/run.sh's free.c, include
+  <string.h> but were compiled with no -I, so they had found cc65's 6502 include/string.h by the compiler's own
+  search path. Both now search include/native816 (PDCLib's string.h), as every other native compile does; free.c's
+  assembly changes with the header (its imports and string labels), and both scripts pass, free/run.sh plain and -O.
