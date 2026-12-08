@@ -103,9 +103,12 @@ messages() {
     ref=$2
     want=$3
     shift 3
-    # from test/misc, as upstream runs it: the messages name the file as given
+    # from test/misc, as upstream runs it: the messages name the file as given. Without oocc's native warning for a
+    # variable set but never read (plans/unused-warn.md): the .refs are upstream's messages, and goto.c has such
+    # variables
     set +e
-    (cd "$M" && "$BIN/cc65" --native816 $MODEL $OOCC_OPT -I "$R/include/native816" "$@" -o "$W/$n.s" "$n.c" >/dev/null 2>"$W/$n.msg")
+    (cd "$M" && "$BIN/cc65" --native816 $MODEL $OOCC_OPT -I "$R/include/native816" -W -unused-set-var "$@" \
+        -o "$W/$n.s" "$n.c" >/dev/null 2>"$W/$n.msg")
     st=$?
     set -e
     case "$want" in
