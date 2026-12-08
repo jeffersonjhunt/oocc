@@ -11,13 +11,13 @@ endif
 
 all:
 	@$(MAKE) -C src         --no-print-directory $@
-	@$(MAKE) -C libsrc  --no-print-directory $@
+	@$(MAKE) -C libsrc      --no-print-directory $@
 	@$(MAKE) -C doc         --no-print-directory $@
 	@$(MAKE) checkprefix    --no-print-directory
 
 zip:
 	@$(MAKE) -C src         --no-print-directory $@
-	@$(MAKE) -C libsrc  --no-print-directory $@
+	@$(MAKE) -C libsrc      --no-print-directory $@
 	@$(MAKE) -C doc         --no-print-directory $@
 
 install:
@@ -27,12 +27,12 @@ ifndef DESTDIR
 endif
 endif
 	@$(MAKE) -C src        --no-print-directory $@
-	@$(MAKE) -C libsrc --no-print-directory $@
+	@$(MAKE) -C libsrc     --no-print-directory $@
 	@$(MAKE) -C doc        --no-print-directory $@
 
 mostlyclean clean:
 	@$(MAKE) -C src        --no-print-directory $@
-	@$(MAKE) -C libsrc --no-print-directory $@
+	@$(MAKE) -C libsrc     --no-print-directory $@
 	@$(MAKE) -C doc        --no-print-directory $@
 	@$(MAKE) -C test/asm   --no-print-directory clean
 
@@ -48,7 +48,7 @@ bin:
 	@$(MAKE) checkprefix    --no-print-directory
 
 lib:
-	@$(MAKE) -C libsrc --no-print-directory $@
+	@$(MAKE) -C libsrc     --no-print-directory $@
 
 doc html info:
 	@$(MAKE) -C doc        --no-print-directory $@
@@ -57,7 +57,7 @@ doc html info:
 	@$(MAKE) -C src        --no-print-directory $@
 
 %:
-	@$(MAKE) -C libsrc --no-print-directory $@
+	@$(MAKE) -C libsrc     --no-print-directory $@
 
 checkprefix:
 ifndef PREFIX
