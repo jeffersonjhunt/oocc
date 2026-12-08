@@ -106,7 +106,7 @@ step make -j"$J" checkstyle
 step make -j"$J" sorted
 step make -j"$J" bin USER_CFLAGS=-Werror QUIET=1 "$B"
 step sh ci/check-banner.sh bin
-# ca65 and ld65 for the 6502, 65C02, W65C02 and 65816 and the CPUs unit 4 decides on: cc65's tests that need no sim65
+# ca65 and ld65 for the 6502, 65C02, W65C02 and 65816: cc65's tests that need no sim65
 when asm asm make -C test/asm QUIET=1
 # run816, for the steps that run programs on it (and for a change to run816 itself)
 if any run816 native diff run val pdclib ref misc large free irq split; then
