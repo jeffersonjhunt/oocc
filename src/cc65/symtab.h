@@ -159,10 +159,6 @@ SymEntry FindStructField (const Type* TypeArray, const char* Name);
 ** value, or an empty entry struct if the field is not found.
 */
 
-unsigned short FindSPAdjustment (const char* Name);
-/* Search for an entry in the table of SP adjustments */
-
-
 /*****************************************************************************/
 /*                       Add stuff to the symbol table                       */
 /*****************************************************************************/
@@ -207,9 +203,6 @@ SymTable* GetGlobalSymTab (void);
 
 SymTable* GetFieldSymTab (void);
 /* Return the current field symbol table */
-
-SymTable* GetLabelSymTab (void);
-/* Return the label symbol table */
 
 int SymIsLocal (const SymEntry* Sym);
 /* Return true if the symbol is declared in the highest lexical level */

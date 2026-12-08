@@ -76,11 +76,6 @@ void MakeDefaultOutputName (const char* InputFilename);
 void OpenOutputFile ();
 /* Open the output file. Will call Fatal() in case of failures. */
 
-void OpenDebugOutputFile (const char* Name);
-/* Open an output file for debugging purposes. Will call Fatal() in case of
-** failures.
-*/
-
 void CloseOutputFile ();
 /* Close the output file. Will call Fatal() in case of failures. */
 

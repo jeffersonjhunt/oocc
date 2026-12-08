@@ -401,11 +401,6 @@ void g_save (unsigned flags);
 void g_restore (unsigned flags);
 /* Copy hold register to primary. */
 
-void g_cmp (unsigned flags, unsigned long val);
-/* Immediate compare. The primary register will not be changed, Z flag
-** will be set.
-*/
-
 void g_test (unsigned flags);
 /* Test the value in the primary and set the condition codes */
 

@@ -359,21 +359,6 @@ int ParseOpcArgStr (const char* Arg, unsigned short* ArgInfo, struct StrBuf* Nam
 
 
 
-const char* MakeHexArg (unsigned Num)
-/* Convert Num into a string in the form $XY, suitable for passing it as an
-** argument to NewCodeEntry, and return a pointer to the string.
-** BEWARE: The function returns a pointer to a static buffer, so the value is
-** gone if you call it twice (and apart from that it's not thread and signal
-** safe).
-*/
-{
-    static char Buf[16];
-    xsprintf (Buf, sizeof (Buf), "$%02X", (unsigned char) Num);
-    return Buf;
-}
-
-
-
 void PreparseArg (CodeEntry* E)
 /* Parse the argument string and memorize the result for the code entry */
 {
@@ -476,14 +461,6 @@ void CE_ReplaceOPC (CodeEntry* E, opc_t OPC)
     E->OPC  = OPC;
     E->Info = D->Info;
     E->Size = GetInsnSize (E->OPC, E->AM);
-}
-
-
-
-int CodeEntriesAreEqual (const CodeEntry* E1, const CodeEntry* E2)
-/* Check if both code entries are equal */
-{
-    return (E1->OPC == E2->OPC && E1->AM == E2->AM && strcmp (E1->Arg, E2->Arg) == 0);
 }
 
 
@@ -653,14 +630,6 @@ void CE_SetNumArg (CodeEntry* E, long Num)
 
     /* Replace the whole argument by the new one */
     CE_SetArg (E, Buf);
-}
-
-
-
-int CE_IsArgStrParsed (const CodeEntry* E)
-/* Return true if the argument of E was successfully parsed last time */
-{
-    return (E->ArgInfo & AIF_FAILURE) == 0;
 }
 
 

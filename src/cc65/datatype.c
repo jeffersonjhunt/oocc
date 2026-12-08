@@ -1096,21 +1096,6 @@ int IsVariadicFunc (const Type* T)
 
 
 
-int IsFastcallFunc (const Type* T)
-/* Return true if this is a function type or pointer to function type by
-** __fastcall__ calling convention.
-** Check fails if the type is not a function or a pointer to function.
-*/
-{
-    if (GetUnqualRawTypeCode (T) == T_PTR) {
-        /* Pointer to function */
-        ++T;
-    }
-    return !IsVariadicFunc (T) && (AutoCDecl ? IsQualFastcall (T) : !IsQualCDecl (T));
-}
-
-
-
 FuncDesc* GetFuncDesc (const Type* T)
 /* Get the FuncDesc pointer from a function or pointer-to-function type */
 {

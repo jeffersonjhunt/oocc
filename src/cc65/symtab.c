@@ -1134,20 +1134,6 @@ DefOrRef* AddDefOrRef (SymEntry* E, unsigned Flags)
 
 
 
-unsigned short FindSPAdjustment (const char* Name)
-/* Search for an entry in the table of SP adjustments */
-{
-    SymEntry* Entry = FindSymInTable (SPAdjustTab, Name, HashStr (Name));
-
-    if (!Entry) {
-        Internal ("No SP adjustment label entry found");
-    }
-
-    return Entry->V.SPAdjustment;
-}
-
-
-
 SymEntry* AddLabelSym (const char* Name, unsigned Flags)
 /* Add a C goto label to the label table */
 {
@@ -1548,14 +1534,6 @@ SymTable* GetFieldSymTab (void)
 /* Return the current field symbol table */
 {
     return FieldTab;
-}
-
-
-
-SymTable* GetLabelSymTab (void)
-/* Return the global symbol table */
-{
-    return LabelTab;
 }
 
 

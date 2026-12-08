@@ -64,7 +64,6 @@
 #include "segments.h"
 #include "stackptr.h"
 #include "textseg.h"
-#include "util.h"
 #include "codegen.h"
 #include "codegen816.h"
 
@@ -912,16 +911,6 @@ void g_restore (unsigned flags)
 /* Copy hold register to primary. */
 {
     n816_restore (flags);
-}
-
-
-
-void g_cmp (unsigned flags, unsigned long val)
-/* Immediate compare. The primary register will not be changed, Z flag
-** will be set.
-*/
-{
-    n816_cmp (flags, val);
 }
 
 

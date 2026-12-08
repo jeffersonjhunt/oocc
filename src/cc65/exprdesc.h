@@ -299,13 +299,6 @@ const char* ED_GetLabelName (const ExprDesc* Expr, long Offs);
 ** call to the function.
 */
 
-int ED_GetStackOffs (const ExprDesc* Expr, int Offs);
-/* Get the stack offset of an address on the stack in Expr taking into account
-** an additional offset in Offs.
-*/
-
-
-
 /*****************************************************************************/
 /*                                Predicates                                 */
 /*****************************************************************************/
@@ -348,12 +341,6 @@ static inline int ED_IsDataBankExpr (const ExprDesc* Expr)
 */
 {
     return (Expr->Flags & (E_MASK_LOC | E_DATA_BANK)) == (E_LOC_EXPR | E_DATA_BANK);
-}
-
-static inline int ED_IsLocLiteral (const ExprDesc* Expr)
-/* Return true if the expression is a string from the literal pool */
-{
-    return (Expr->Flags & E_MASK_LOC) == E_LOC_LITERAL;
 }
 
 static inline int ED_IsLocConst (const ExprDesc* Expr)
@@ -517,12 +504,6 @@ int ED_IsQuasiConstAddr (const ExprDesc* Expr);
 /* Return true if the expression denotes a quasi-constant address of some sort.
 ** This can be a constant address or a stack variable address.
 */
-
-int ED_IsStackAddr (const ExprDesc* Expr);
-/* Return true if the expression denotes a fixed address on stack */
-
-int ED_IsZPInd (const ExprDesc* Expr);
-/* Return true if the expression is located on the zeropage */
 
 int ED_IsNullPtr (const ExprDesc* Expr);
 /* Return true if the given expression is a null pointer.

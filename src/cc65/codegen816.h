@@ -77,7 +77,6 @@ void n816_lt (unsigned Flags, unsigned long Val);
 void n816_le (unsigned Flags, unsigned long Val);
 void n816_gt (unsigned Flags, unsigned long Val);
 void n816_ge (unsigned Flags, unsigned long Val);
-void n816_cmp (unsigned Flags, unsigned long Val);
 void n816_test (unsigned Flags);
 void n816_truejump (unsigned Label);
 void n816_falsejump (unsigned Label);

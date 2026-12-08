@@ -61,7 +61,6 @@
 /* Flags used */
 #define CEF_USERMARK    0x0001U         /* Generic mark by user functions */
 #define CEF_NUMARG      0x0002U         /* Insn has numerical argument */
-#define CEF_DONT_REMOVE 0x0004U         /* Insn shouldn't be removed, marked by user functions */
 #define CEF_ASMLINE     0x0008U         /* oocc: natively, from an inline asm line */
 
 /* Code entry structure */
@@ -113,14 +112,6 @@ int ParseOpcArgStr (const char* Arg, unsigned short* ArgInfo, struct StrBuf* Nam
 ** Return whether parsing succeeds or not.
 */
 
-const char* MakeHexArg (unsigned Num);
-/* Convert Num into a string in the form $XY, suitable for passing it as an
-** argument to NewCodeEntry, and return a pointer to the string.
-** BEWARE: The function returns a pointer to a static buffer, so the value is
-** gone if you call it twice (and apart from that it's not thread and signal
-** safe).
-*/
-
 void PreparseArg (CodeEntry* E);
 /* Parse the argument string and memorize the result for the code entry */
 
@@ -135,9 +126,6 @@ void CE_ReplaceOPC (CodeEntry* E, opc_t OPC);
 /* Replace the opcode of the instruction. This will also replace related info,
 ** Info and Size, but it will NOT update any arguments or labels.
 */
-
-int CodeEntriesAreEqual (const CodeEntry* E1, const CodeEntry* E2);
-/* Check if both code entries are equal */
 
 void CE_AttachLabel (CodeEntry* E, CodeLabel* L);
 /* Attach the label to the entry */
@@ -220,9 +208,6 @@ void CE_SetNumArg (CodeEntry* E, long Num);
 ** have a numeric argument.
 */
 
-int CE_IsArgStrParsed (const CodeEntry* E);
-/* Return true if the argument of E was successfully parsed last time */
-
 int CE_HasArgBase (const CodeEntry* E);
 /* Return true if the argument of E has a non-blank base name */
 
@@ -236,18 +221,6 @@ int CE_IsKnownImm (const CodeEntry* E, unsigned long Num);
 /* Return true if the argument of E is a constant immediate value that is
 ** equal to Num.
 */
-
-static inline int CE_IsCallTo (const CodeEntry* E, const char* Name)
-/* Check if this is a call to the given function */
-{
-    return (E->OPC == OP65_JSR && strcmp (E->Arg, Name) == 0);
-}
-
-static inline int CE_IsJumpTo (const CodeEntry* E, const char* Name)
-/* Check if this is a jump to the given function */
-{
-    return (E->OPC == OP65_JMP && strcmp (E->Arg, Name) == 0);
-}
 
 void CE_Output (const CodeEntry* E);
 /* Output the code entry to the output file */

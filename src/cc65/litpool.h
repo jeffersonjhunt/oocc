@@ -71,9 +71,6 @@ typedef struct LiteralPool LiteralPool;
 Literal* UseLiteral (Literal* L);
 /* Increase the reference counter for the literal and return it */
 
-void ReleaseLiteral (Literal* L);
-/* Decrement the reference counter for the literal */
-
 void TranslateLiteral (Literal* L);
 /* Translate a literal into the target charset */
 

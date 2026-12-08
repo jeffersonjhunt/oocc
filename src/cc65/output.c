@@ -109,24 +109,6 @@ void OpenOutputFile ()
 
 
 
-void OpenDebugOutputFile (const char* Name)
-/* Open an output file for debugging purposes. Will call Fatal() in case of
-** failures.
-*/
-{
-    /* Output file must not be open and we must have a name*/
-    PRECONDITION (OutputFile == 0);
-
-    /* Open the file */
-    OutputFile = fopen (Name, "w");
-    if (OutputFile == 0) {
-        Fatal ("Cannot open debug output file '%s': %s", Name, strerror (errno));
-    }
-    Print (stdout, 1, "Opened debug output file '%s'\n", Name);
-}
-
-
-
 void CloseOutputFile ()
 /* Close the output file. Will call Fatal() in case of failures. */
 {

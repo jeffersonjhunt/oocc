@@ -150,15 +150,6 @@ Literal* UseLiteral (Literal* L)
 
 
 
-void ReleaseLiteral (Literal* L)
-/* Decrement the reference counter for the literal */
-{
-    --L->RefCount;
-    CHECK (L->RefCount >= 0);
-}
-
-
-
 void TranslateLiteral (Literal* L)
 /* Translate a literal into the target charset */
 {
