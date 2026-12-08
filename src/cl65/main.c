@@ -493,6 +493,11 @@ static void Link (void)
     */
     if (LinkerConfig) {
         CmdAddArg2 (&LD65, "-C", LinkerConfig);
+    } else if (Target == TGT_NONE) {
+        /* oocc: target none has no linker config (none.cfg went with
+        ** cc65's 6502 targets, plans/clean-fork.md, unit 2)
+        */
+        Error ("Target 'none' has no linker config: link with -C <config> (or -t oodos)");
     } else {
         CmdSetTarget (&LD65, Target);
     }
@@ -776,7 +781,6 @@ static void Usage (void)
             "  --no-utf8\t\t\tDisable use of UTF-8 in diagnostics\n"
             "  --obj file\t\t\tLink this object file\n"
             "  --obj-path path\t\tSpecify an object file search path\n"
-            "  --print-target-path\t\tPrint the target file path\n"
             "  --rodata-name seg\t\tSet the name of the RODATA segment\n"
             "  --signed-chars\t\tDefault characters are signed\n"
             "  --stack-size n\t\tSet the stack's bytes (__STACKSIZE__)\n"
@@ -1130,42 +1134,6 @@ static void OptObjPath (const char* Opt attribute ((unused)), const char* Arg)
 
 
 
-static void OptPrintTargetPath (const char* Opt attribute ((unused)),
-                                const char* Arg attribute ((unused)))
-/* Print the target file path */
-{
-    char* TargetPath;
-    char* tmp;
-
-    SearchPaths* TargetPaths = NewSearchPath ();
-    AddSubSearchPathFromEnv (TargetPaths, "CC65_HOME", "target");
-#if defined(CL65_TGT) && !defined(_WIN32) && !defined(_AMIGA)
-    AddSearchPath (TargetPaths, CL65_TGT);
-#endif
-    AddSubSearchPathFromBin (TargetPaths, "target");
-
-    TargetPath = SearchFile (TargetPaths, ".");
-    if (!TargetPath) {
-        fprintf (stderr, "%s: error - could not determine target path\n", ProgName);
-        exit (EXIT_FAILURE);
-    }
-    tmp = strrchr(TargetPath, '.');
-    if (tmp) {
-        *(--tmp) = 0;
-    }
-    while (*TargetPath) {
-        if (*TargetPath == ' ') {
-            /* Escape spaces */
-            putchar ('\\');
-        }
-        putchar (*TargetPath++);
-    }
-    putchar ('\n');
-    exit (EXIT_SUCCESS);
-}
-
-
-
 static void OptRodataName (const char* Opt attribute ((unused)), const char* Arg)
 /* Handle the --rodata-name option */
 {
@@ -1319,7 +1287,6 @@ int main (int argc, char* argv [])
         { "--no-utf8",             0, OptNoUtf8             },
         { "--obj",                 1, OptObj                },
         { "--obj-path",            1, OptObjPath            },
-        { "--print-target-path",   0, OptPrintTargetPath    },
         { "--rodata-name",         1, OptRodataName         },
         { "--signed-chars",        0, OptSignedChars        },
         { "--stack-size",          1, OptStackSize          },
