@@ -113,9 +113,10 @@ Say "as recommended", or answer by number. The answers are recorded below, verba
 2. **The checks.** commit c122855d4: `test/oocc/err/unusedset.c` (must warn: each line marked `WARN`, file-scope
    statics `WARN-EOF`) and `unusedsetok.c` (must give no message), in `test/oocc/run.sh`; also none with
    `-W -unused-set-var`, nor for the 6502. Against main dad8af851, both models, plain and `-O`, it fails: no
-   warning, and `-W -unused-set-var` refused. Every must-warn line matches gcc 13's `-Wall` but the file-scope
-   statics; gcc also warns, where this stays silent by the answers, `volatile`, `const`, a parameter set, and
-   `1[a] = 2` (counted a read here, as `i[x]` loses the variable).
+   warning, and `-W -unused-set-var` refused. Every must-warn line matches gcc 14's `-Wall` but the file-scope
+   statics; gcc also warns, where this stays silent by the answers, `volatile`, `const`, a parameter set, a
+   static read only by asm's `%v` (gcc can't see it), and `1[a] = 2` (counted a read here, as `i[x]` loses the
+   variable).
 3. **What it finds.** Built natively with the branch's compiler against main's: the libraries (PDCLib, the
    runtime, oodos, OO-2, both models: 369 compiles), test/val, ref, misc, oocc (both models, plain and `-O`,
    large, free, irq, split, pdclib) and the S1 trial (liboofs, mkfs; both models).
