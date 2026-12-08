@@ -1269,9 +1269,9 @@ The compiler defines several macros at startup:
   <tag><tt>__OOCC__</tt></tag>
 
   oocc: this macro is always defined (cc65's <tt/__CC65__/ is not). Its value is
-  oocc's version as a number: <tt>(VER_MAJOR * 0x10000) + (VER_MINOR * 0x100) +
-  VER_PATCH</tt>, a byte for each part. Version 0.9.0 defines it as
-  <tt/0x0900/, and 1.0.0 as <tt/0x10000/.
+  oocc's version as a number: <tt>(VER_MAJOR * 0x1000) + (VER_MINOR * 0x100) +
+  VER_PATCH</tt>: four bits each for the major and minor, a byte for the patch, so it fits an <tt/int/. Version 0.9.0 defines it as
+  <tt/0x0900/, and 1.0.0 as <tt/0x1000/.
 
   <tag><tt>__CC65_STD__</tt></tag>
 

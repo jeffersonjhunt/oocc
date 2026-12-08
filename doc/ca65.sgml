@@ -1620,10 +1620,10 @@ CPU added which instructions (look <htmlurl url="cpus.html" name="here"> for ref
   Reading this pseudo variable gives oocc's version as a number, as cc65's
   <tt/__OOCC__/ macro does:
 
-        <tt>(VER_MAJOR * 0x10000) + (VER_MINOR * 0x100) + VER_PATCH</tt>
+        <tt>(VER_MAJOR * 0x1000) + (VER_MINOR * 0x100) + VER_PATCH</tt>
 
-  a byte for each part. Version 0.9.0 gives <tt/0x0900/, and 1.0.0
-  <tt/0x10000/.
+  four bits each for the major and minor, a byte for the patch. Version 0.9.0 gives <tt/0x0900/, and 1.0.0
+  <tt/0x1000/.
 
 
 <sect>Pseudo functions<label id="pseudo-functions"><p>

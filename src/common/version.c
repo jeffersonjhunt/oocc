@@ -53,10 +53,11 @@
 **
 ** As a number (cc65's __OOCC__ and ca65's .version), it is
 **
-**     VER_MAJOR * 0x10000 + VER_MINOR * 0x100 + VER_PATCH
+**     VER_MAJOR * 0x1000 + VER_MINOR * 0x100 + VER_PATCH
 **
-** a byte for each part: 0.9.0 is 0x0900, 0.9.1 is 0x0901 and 1.0.0 is 0x10000. A later version is always the
-** larger number while each part stays below 256.
+** so that it fits the target's 16-bit int (the owner, 2026-12-08): 0.9.0 is 0x0900, 0.9.1 is 0x0901 and 1.0.0 is
+** 0x1000. A later version is always the larger number while the major and minor stay below 16, and the patch
+** below 256.
 */
 #define VER_MAJOR       0U
 #define VER_MINOR       9U
@@ -88,8 +89,8 @@ const char* GetVersionAsString (void)
 unsigned GetVersionAsNumber (void)
 /* Returns the version number as a combined unsigned for use in a #define */
 {
-#if VER_MINOR >= 0x100 || VER_PATCH >= 0x100
-#error "VER_MINOR and VER_PATCH must be smaller than 0x100"
+#if VER_MAJOR >= 0x10 || VER_MINOR >= 0x10 || VER_PATCH >= 0x100
+#error "VER_MAJOR and VER_MINOR must be smaller than 0x10, VER_PATCH than 0x100"
 #endif
-    return ((VER_MAJOR * 0x10000) + (VER_MINOR * 0x100) + VER_PATCH);
+    return ((VER_MAJOR * 0x1000) + (VER_MINOR * 0x100) + VER_PATCH);
 }
