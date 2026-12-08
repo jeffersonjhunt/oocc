@@ -737,16 +737,19 @@ Include files in quotes are searched in the following places:
 <enum>
 <item>The current file's directory.
 <item>Any directory added with the <tt/-I/ option on the command line.
-<item>The value of the environment variable <tt/CC65_INC/ if it is defined.
+<item>The value of the environment variable <tt/OOCC_INC/ if it is defined.
 </enum>
 
 Include files in angle brackets are searched in the following places:
 <enum>
 <item>Any directory added with the <tt/-I/ option on the command line.
-<item>The value of the environment variable <tt/CC65_INC/ if it is defined.
+<item>The value of the environment variable <tt/OOCC_INC/ if it is defined.
 <item>A subdirectory named <tt/include/ of the directory defined in the
-      environment variable <tt/CC65_HOME/, if it is defined.
-<item>An optionally compiled-in directory.
+      environment variable <tt/OOCC_HOME/, if it is defined.
+<item>The compiled-in directory, <tt>share/oocc/include</tt> under the
+      <tt/PREFIX/ oocc was built with.
+<item>A subdirectory named <tt/include/ of the directory above cc65's own
+      (beside its <tt/bin/): oocc's headers, with no <tt/-I/ needed.
 </enum>
 
 

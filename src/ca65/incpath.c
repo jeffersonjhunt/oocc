@@ -12,6 +12,8 @@
 /* EMail:         uz@cc65.org                                                */
 /*                                                                           */
 /*                                                                           */
+/* Altered for oocc by Jefferson J Hunt @ OOE, 2026.                         */
+/*                                                                           */
 /* This software is provided 'as-is', without any expressed or implied       */
 /* warranty.  In no event will the authors be held liable for any damages    */
 /* arising from the use of this software.                                    */
@@ -69,14 +71,14 @@ void FinishIncludePaths (void)
 /* Finish creating the include path search list. */
 {
     /* Add specific paths from the environment */
-    AddSearchPathFromEnv (IncSearchPath, "CA65_INC");
+    AddSearchPathFromEnv (IncSearchPath, "OOCC_ASMINC");
 
     /* Add paths relative to a main directory defined in an env. var. */
-    AddSubSearchPathFromEnv (IncSearchPath, "CC65_HOME", "asminc");
+    AddSubSearchPathFromEnv (IncSearchPath, "OOCC_HOME", "asminc");
 
     /* Add some compiled-in search paths if defined at compile time. */
-#if defined(CA65_INC) && !defined(_WIN32) && !defined(_AMIGA)
-    AddSearchPath (IncSearchPath, CA65_INC);
+#if defined(OOCC_ASMINC) && !defined(_WIN32) && !defined(_AMIGA)
+    AddSearchPath (IncSearchPath, OOCC_ASMINC);
 #endif
 
     /* Add paths relative to the parent directory of the Windows binary. */

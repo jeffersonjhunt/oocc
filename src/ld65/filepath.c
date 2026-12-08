@@ -12,6 +12,8 @@
 /* EMail:         uz@cc65.org                                                */
 /*                                                                           */
 /*                                                                           */
+/* Altered for oocc by Jefferson J Hunt @ OOE, 2026.                         */
+/*                                                                           */
 /* This software is provided 'as-is', without any expressed or implied       */
 /* warranty.  In no event will the authors be held liable for any damages    */
 /* arising from the use of this software.                                    */
@@ -78,24 +80,24 @@ void InitSearchPaths (void)
     AddSearchPath (CfgSearchPath, "");
 
     /* Add specific paths from the environment. */
-    AddSearchPathFromEnv (LibDefaultPath, "LD65_LIB");
-    AddSearchPathFromEnv (ObjDefaultPath, "LD65_OBJ");
-    AddSearchPathFromEnv (CfgDefaultPath, "LD65_CFG");
+    AddSearchPathFromEnv (LibDefaultPath, "OOCC_LIB");
+    AddSearchPathFromEnv (ObjDefaultPath, "OOCC_OBJ");
+    AddSearchPathFromEnv (CfgDefaultPath, "OOCC_CFG");
 
     /* Add paths relative to a main directory defined in an env. var. */
-    AddSubSearchPathFromEnv (LibDefaultPath, "CC65_HOME", "lib");
-    AddSubSearchPathFromEnv (ObjDefaultPath, "CC65_HOME", "lib");
-    AddSubSearchPathFromEnv (CfgDefaultPath, "CC65_HOME", "cfg");
+    AddSubSearchPathFromEnv (LibDefaultPath, "OOCC_HOME", "lib");
+    AddSubSearchPathFromEnv (ObjDefaultPath, "OOCC_HOME", "lib");
+    AddSubSearchPathFromEnv (CfgDefaultPath, "OOCC_HOME", "cfg");
 
     /* Add some compiled-in search paths if defined at compile time. */
-#if defined(LD65_LIB) && !defined(_WIN32) && !defined(_AMIGA)
-    AddSearchPath (LibDefaultPath, LD65_LIB);
+#if defined(OOCC_LIB) && !defined(_WIN32) && !defined(_AMIGA)
+    AddSearchPath (LibDefaultPath, OOCC_LIB);
 #endif
-#if defined(LD65_OBJ) && !defined(_WIN32) && !defined(_AMIGA)
-    AddSearchPath (ObjDefaultPath, LD65_OBJ);
+#if defined(OOCC_OBJ) && !defined(_WIN32) && !defined(_AMIGA)
+    AddSearchPath (ObjDefaultPath, OOCC_OBJ);
 #endif
-#if defined(LD65_CFG) && !defined(_WIN32) && !defined(_AMIGA)
-    AddSearchPath (CfgDefaultPath, LD65_CFG);
+#if defined(OOCC_CFG) && !defined(_WIN32) && !defined(_AMIGA)
+    AddSearchPath (CfgDefaultPath, OOCC_CFG);
 #endif
 
     /* Add paths relative to the parent directory of the Windows binary. */

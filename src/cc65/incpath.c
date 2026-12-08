@@ -76,15 +76,15 @@ void FinishIncludePaths (void)
     */
 
     /* Add specific paths from the environment */
-    AddSearchPathFromEnv (SysIncSearchPath, "CC65_INC");
-    AddSearchPathFromEnv (UsrIncSearchPath, "CC65_INC");
+    AddSearchPathFromEnv (SysIncSearchPath, "OOCC_INC");
+    AddSearchPathFromEnv (UsrIncSearchPath, "OOCC_INC");
 
     /* Add paths relative to a main directory defined in an env. var. */
-    AddSubSearchPathFromEnv (SysIncSearchPath, "CC65_HOME", "include");
+    AddSubSearchPathFromEnv (SysIncSearchPath, "OOCC_HOME", "include");
 
     /* Add some compiled-in search paths if defined at compile time. */
-#if defined(CC65_INC) && !defined(_WIN32) && !defined(_AMIGA)
-    AddSearchPath (SysIncSearchPath, CC65_INC);
+#if defined(OOCC_INC) && !defined(_WIN32) && !defined(_AMIGA)
+    AddSearchPath (SysIncSearchPath, OOCC_INC);
 #endif
 
     /* Add paths relative to the parent directory of the Windows binary. */

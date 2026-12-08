@@ -249,7 +249,7 @@ clean:
 
 # install and zip (cc65's libsrc/Makefile's, zlib, altered for oocc): lib/, asminc/, cfg/, include/ and include/'s
 # folders, each folder's files (a name with a dot) into $(datadir)
-datadir = $(PREFIX)/share/cc65
+datadir = $(PREFIX)/share/oocc
 
 OUTPUTDIRS := lib asminc cfg include \
               $(subst $(TOP)/,,$(filter-out $(wildcard $(TOP)/include/*.*),$(wildcard $(TOP)/include/*)))
