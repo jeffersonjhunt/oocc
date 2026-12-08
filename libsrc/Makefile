@@ -3,8 +3,8 @@
 # (cc65 -O). Built by "make lib" (the top-level Makefile's, or here).
 #
 # What it holds:
-#   ooclib/                 PDCLib (public domain, CC0), altered for oocc: see ooclib/README.md
-#   ooclib/platform/oocc/   PDCLib's platform glue, over the system layer
+#   ooclib/                 OOCLib, the C library, from PDCLib (CC0): see ooclib/README.md
+#   ooclib/platform/oocc/   OOCLib's platform glue, over the system layer
 #   sys/                    the system layer: the one place the library meets the machine (run816's mailbox)
 #   stdlib/heap.c           malloc() and its family
 #   cc65/                   cc65's library beyond C: strdup(), rand()'s sequence, htons() ... (answer 6)
@@ -24,7 +24,7 @@
 # take their place.
 #
 # lib/oodos.lib and lib/oodos.cfg (C6(a), plans/c6-oodos-programs.md) are the large model's library for OODOS 2.x
-# programs: every object of oocc-large.lib's but crt0, the system layer, the heap and PDCLib's fopen modes
+# programs: every object of oocc-large.lib's but crt0, the system layer, the heap and OOCLib's fopen modes
 # (_OOCLIB_filemode), and oodos/'s in their place. oodos.cfg's source is ../cfg/oodos.cfg, where ld65 -t oodos
 # finds it.
 #
@@ -74,10 +74,10 @@ AR65    := $(BIN)/ar65
 # The library's code goes in LIBCODE, which run816.cfg places in a bank of its own; optimised (C3(c))
 CFLAGS  := -O --code-name LIBCODE -I $(TOP)/include -I sys
 
-# PDCLib is C99; cc65's own sources (time/) want cc65's mode, which declares _tz
+# OOCLib is C99; cc65's own sources (time/) want cc65's mode, which declares _tz
 OOCLIB_FLAGS := --standard c99
 
-# PDCLib's functions are all built but for these four, which the library has in assembly (string/, C3(a)); their
+# OOCLib's functions are all built but for these four, which the library has in assembly (string/, C3(a)); their
 # files stay for their test drivers (test/oocc/ooclib.sh). What PDCLib had that oocc doesn't build (floating point,
 # long long, the 8-byte structs by value, dlmalloc, its time functions and tzcode, rand()) went in the clean fork's
 # unit 6 (plans/clean-fork.md): see ooclib/README.md
@@ -161,7 +161,7 @@ $(1)/%.o: %.c $(CC65) | $(1)
 $(1)/%.o: %.s | $(1)
 	$$(CA65) $(10) -o $$@ $$<
 
-# string/'s, by a static pattern rule: the .c rule above would find PDCLib's sources of the same names by vpath;
+# string/'s, by a static pattern rule: the .c rule above would find OOCLib's sources of the same names by vpath;
 # farmove.inc, which three of them include, rebuilds them all
 $(1)_STRING_OBJS := $(addprefix $(1)/,$(notdir $(filter string/%,$(S_SRCS:.s=.o))))
 $$($(1)_STRING_OBJS): $(1)/%.o: string/%.s string/farmove.inc | $(1)
@@ -178,7 +178,7 @@ endef
 $(eval $(call MODEL_RULES,$(WRK),$(WRK2),$(LIB),$(CFG),$(LIB2),$(CFG2),$(TOP)/cfg/run816.cfg,$(TOP)/cfg/oo2.cfg,,))
 $(eval $(call MODEL_RULES,$(WRKL),$(WRK2L),$(LIBL),$(CFGL),$(LIB2L),$(CFG2L),$(TOP)/cfg/run816-large.cfg,$(TOP)/cfg/oo2-large.cfg,--data-model large,-D __OOCC_LARGE__=1))
 
-# OODOS 2.x's (C6(a)): the large model's shared objects but its heap and PDCLib's fopen modes, and oodos/'s. argv is
+# OODOS 2.x's (C6(a)): the large model's shared objects but its heap and OOCLib's fopen modes, and oodos/'s. argv is
 # mainargs.o and args.o, linked only for a main() that takes parameters (plans/lean-start.md)
 OODOS_OBJS := $(addprefix $(WRKD)/,crt0.o mainargs.o args.o oscall.o sys.o heap.o clock.o filemode.o)
 OODOS_SHARED := $(filter-out $(WRKL)/heap.o $(WRKL)/_OOCLIB_filemode.o,$($(WRKL)_SHARED))
@@ -203,7 +203,7 @@ $(WRKD):
 
 # The freestanding large model's: string.h's functions that need nothing outside the set (strtok, strerror, the _s
 # functions but strnlen_s, which has no runtime-constraints, and cc65's extras reach the constraint handler,
-# PDCLib's locale and stdio, or malloc: doc/oodos.md),
+# OOCLib's locale and stdio, or malloc: doc/oodos.md),
 # memcpy, memmove and memset with their stack stub (string/farmove.inc), the runtime helpers, and the mark.
 # test/oocc/free/link.sh checks that every import is met within it.
 FREE_STRING := memchr memcmp memcpy memmove memset strcat strchr strcmp strcoll strcpy strcspn strlen strncat \
@@ -257,6 +257,6 @@ endef # ZIP_recipe
 zip:
 	$(foreach dir,$(OUTPUTDIRS),$(ZIP_recipe))
 
-# The PDCLib sources built, one a line, for test/oocc/ooclib.sh
+# The OOCLib sources built, one a line, for test/oocc/ooclib.sh
 ooclib-srcs:
 	@for f in $(filter ooclib/%,$(C_SRCS)); do echo $$f; done

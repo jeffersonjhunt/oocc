@@ -186,7 +186,7 @@ namespace
     constexpr unsigned HANDLES = 16;   // the image's handles; 0-2 are stdin, stdout and stderr
     constexpr size_t NAME_MAX_ = 1024; // longest file name taken from the image
 
-    // The library's open modes (PDCLib's, include/ooclib/_OOCLIB_internal.h)
+    // The library's open modes (OOCLib's, include/ooclib/_OOCLIB_internal.h)
     constexpr unsigned M_READ = 1u << 3, M_WRITE = 1u << 4, M_APPEND = 1u << 5, M_RW = 1u << 6;
 
     // oocc's errno values (POSIX's numbers as Linux has them: _OOCLIB_config.h), from the host's names
@@ -375,7 +375,7 @@ namespace
                 err = ENAMETOOLONG;
                 return -1;
             }
-            int flags; // append first: PDCLib's "a" is M_APPEND | M_WRITE
+            int flags; // append first: OOCLib's "a" is M_APPEND | M_WRITE
             if (mode & M_READ)
                 flags = (mode & M_RW) ? O_RDWR : O_RDONLY;
             else if (mode & M_APPEND)

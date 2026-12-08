@@ -3,7 +3,7 @@
 # oocc: the freestanding library's link check (plans/oodos-kernel-asks.md, ask 1). lib/oocc-free-large.lib
 # is for an image with no crt0, no system layer and no heap, so every symbol its modules import must be exported
 # by one of them: the model's mark (free/model.s) among them. A module that reaches outside (a crt0 variable, the
-# system layer, PDCLib's stdio or locale, malloc) fails here, by name, instead of being pulled in from elsewhere.
+# system layer, OOCLib's stdio or locale, malloc) fails here, by name, instead of being pulled in from elsewhere.
 # And no module has static data (spec/abi-65816.md 9.7): a member with bytes in any segment but LIBCODE, its code,
 # fails, by od65's segment sizes.
 # And a program that calls a function the library leaves out (strtok, strerror, the _s functions but strnlen_s,

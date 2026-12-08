@@ -247,7 +247,7 @@ static void files (void)
     errno = 0;
     i = rename ("F4.TXT", "SYSTEM:/F4.TXT");
     printf ("rename to another volume: %d %s\n", i, errname (errno));
-    /* By another name for it: PDCLib's remove() refuses a name its own
+    /* By another name for it: OOCLib's remove() refuses a name its own
     ** streams have open itself, without errno
     */
     f = fopen ("F4.TXT", "r");

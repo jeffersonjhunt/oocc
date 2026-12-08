@@ -4,11 +4,11 @@
    This file is part of the Public Domain C Library (PDCLib).
    Permission is granted to use, modify, and / or redistribute at will.
 
-   oocc C6(a): oodos.lib's in place of PDCLib's (plans/c6-oodos-programs.md,
+   oocc C6(a): oodos.lib's in place of OOCLib's (plans/c6-oodos-programs.md,
    part 3): it takes C11's x too, after w ("wx", "wbx", "w+x", "w+bx"), as
    OODOS's FSO_EXCL: refused if the file is there. x is a flag of oodos.lib's
-   own, bit 14 of the stream's status (PDCLib's take bits 0-13), which sys.c's
-   _oocc_open reads; the other libraries keep PDCLib's.
+   own, bit 14 of the stream's status (OOCLib's take bits 0-13), which sys.c's
+   _oocc_open reads; the other libraries keep OOCLib's.
    Derived from PDCLib (CC0), https://github.com/DevSolar/pdclib; part of OOCLib, oocc. */
 
 #include <stddef.h>

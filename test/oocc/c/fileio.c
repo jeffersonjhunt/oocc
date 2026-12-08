@@ -66,7 +66,7 @@ int main (void)
     errno = 0;
     if (close (12) != -1 || errno != EBADF) return 18;
 
-    /* C6(a): "a+" read after a write and a rewind (PDCLib's _OOCLIB_prepread refused any stream with
+    /* C6(a): "a+" read after a write and a rewind (OOCLib's _OOCLIB_prepread refused any stream with
     ** _OOCLIB_FAPPEND: EBADF), and written again at the end after the read; "a" alone still can't be read */
     if ((f = fopen ("ap.txt", "w")) == 0 || fputs ("one\n", f) == EOF || fclose (f) != 0) return 26;
     if ((f = fopen ("ap.txt", "a+")) == 0 || fputs ("two\n", f) == EOF) return 27;

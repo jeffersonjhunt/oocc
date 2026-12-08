@@ -70,7 +70,7 @@ void InitIncludePaths (void)
 void FinishIncludePaths (void)
 /* Finish creating the include path search lists. */
 {
-    /* oocc: the native library's headers (PDCLib's, and the few of cc65's
+    /* oocc: the native library's headers (OOCLib's, and the few of cc65's
     ** it keeps) are in include/, for every target (plans/clean-fork.md,
     ** unit 5; until then OODOS programs searched include/native816 first)
     */

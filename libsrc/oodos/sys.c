@@ -203,7 +203,7 @@ int _oocc_read (int fd, char* buf, unsigned n)
 
 
 
-/* fopen's x (EXCL), a flag of oodos.lib's own (filemode.c): PDCLib's
+/* fopen's x (EXCL), a flag of oodos.lib's own (filemode.c): OOCLib's
 ** status bits 0-13 are taken
 */
 #define OODOS_FEXCL     (1u << 14)

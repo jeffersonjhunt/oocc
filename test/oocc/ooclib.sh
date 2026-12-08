@@ -1,6 +1,6 @@
 #!/bin/sh
 # oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
-# oocc C1(e1): PDCLib's own tests, natively. Each PDCLib source the native library builds
+# oocc C1(e1): OOCLib's own tests (PDCLib's), natively. Each OOCLib source the native library builds
 # (libsrc/Makefile) carries a test driver, a main() built with -DTEST; each is compiled with cc65
 # linked with lib/oocc.lib, and run in run816 (C1(e2): in a folder of its own holding the
 # test_support/ its files go in, stdin from /dev/null), and must exit 0. The drivers listed below are
@@ -45,7 +45,7 @@ INTMAX64="strtoimax strtoumax"
 SKIP=" $(echo $ELSEWHERE $STREAMS $INTMAX64) "
 
 # The functions the library has in assembly (libsrc/string/, C3(a)): their drivers are built with
-# -DREGTEST, which leaves out PDCLib's C copy of the function, so they test the library's.
+# -DREGTEST, which leaves out OOCLib's C copy of the function, so they test the library's.
 ASM="memcpy memmove memset memcmp"
 
 # run SRC [NAME]: 0 if SRC's driver built and exited 0; the reason otherwise
@@ -104,7 +104,7 @@ for n in $SKIP; do
     esac
 done
 if [ "$pass" -eq 0 ]; then
-    echo "FAIL: no PDCLib driver ran"
+    echo "FAIL: no OOCLib driver ran"
     fail=$((fail + 1))
 fi
 # strlen's driver against a strlen that counts one too many must fail
@@ -117,5 +117,5 @@ elif run "$W/strlen_bad.c" strlen_bad >/dev/null; then
     fail=$((fail + 1))
 fi
 rm -rf "$W"
-echo "PDCLib's tests natively: $pass passed, $fail failed, $skipped not run (listed)"
+echo "OOCLib's tests natively: $pass passed, $fail failed, $skipped not run (listed)"
 [ "$fail" -eq 0 ]
