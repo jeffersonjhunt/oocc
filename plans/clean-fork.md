@@ -345,3 +345,14 @@ Built; not yet reviewed or merged. 3,005 files removed, 277,373 lines, against m
 
 3 (the five corpus programs that need cc65's 6502 decompressors, lz4, lzsa1, lzsa2, zx02 and zx02_fast): the owner
 asked whether porting the decompressors to the 65816 has future value. The answer is pending.
+
+### Unit 2's question 3, and the order (the owner, 2026-12-08)
+
+"as recommended, start unit 3"
+- The five corpus programs that need cc65's 6502 decompressors (lz4, lzsa1, lzsa2, zx02, zx02_fast) are dropped in
+  unit 3. If oodos or the OO-2 later wants compressed images, a small C library unit adds them then (ZX02 or LZ4
+  first), with these tests from git history as its check.
+- The order stays as planned: unit 3, then 4, then 5 (the "native816" rename comes after the compiler is native
+  only).
+- oodos is told, through the owner, that unit 3 removes the 6502 back end from the compiler, and that nothing it
+  calls changes.
