@@ -94,3 +94,14 @@ What it runs:
    does. Every other change skips it.
 
 Say "as recommended", or answer by number. The answers are recorded below, verbatim, before any code.
+
+## The owner's answers (2026-12-08)
+
+"as recommended"
+
+1. x86-64 on ren runs the full `ci/check.sh` only for a release, or a commit offered to oodos as a pin. A branch runs
+   `ci/check.sh changed` on arm64 alone.
+2. A change to shared compiler, assembler or linker code always runs the 6502 suites (upstream6502). A change to
+   native files alone skips them.
+3. The differential test runs at its full seed count for any change to the native code generator or optimiser.
+   Every other change skips it.
