@@ -127,8 +127,10 @@ BIOS_OBJ := $(WRK2)/bios.o
 vpath %.c $(sort $(dir $(C_SRCS)))
 vpath %.s . sys string
 
-.PHONY: all clean pdclib-srcs
+.PHONY: all lib mostlyclean clean install zip pdclib-srcs
 .SUFFIXES:
+
+lib: all
 
 all: $(LIB) $(CFG) $(LIB2) $(CFG2) $(LIBL) $(CFGL) $(LIB2L) $(CFG2L) $(LIBD) $(CFGD) $(LIBF)
 
@@ -239,9 +241,39 @@ $(WRKF):
 $(TOP)/lib:
 	mkdir -p $@
 
+mostlyclean:
+	$(RM) -r $(TOP)/libwrk
+
 clean:
-	$(RM) -r $(WRK) $(WRK2) $(LIB) $(CFG) $(LIB2) $(CFG2) $(WRKL) $(WRK2L) $(LIBL) $(CFGL) $(LIB2L) $(CFG2L) \
-	    $(WRKD) $(LIBD) $(CFGD) $(WRKF) $(LIBF)
+	$(RM) -r $(TOP)/libwrk $(TOP)/lib
+
+# install and zip (cc65's libsrc/Makefile's, zlib, altered for oocc): lib/, asminc/, cfg/, include/ and include/'s
+# folders, each folder's files (a name with a dot) into $(datadir)
+datadir = $(PREFIX)/share/cc65
+
+OUTPUTDIRS := lib asminc cfg include \
+              $(subst $(TOP)/,,$(filter-out $(wildcard $(TOP)/include/*.*),$(wildcard $(TOP)/include/*)))
+
+INSTALL = install
+
+define INSTALL_recipe
+
+$(INSTALL) -d $(DESTDIR)$(datadir)/$(dir)
+$(INSTALL) -m0644 $(TOP)/$(dir)/*.* $(DESTDIR)$(datadir)/$(dir)
+
+endef # INSTALL_recipe
+
+install:
+	$(foreach dir,$(OUTPUTDIRS),$(INSTALL_recipe))
+
+define ZIP_recipe
+
+@cd $(TOP) && zip cc65 $(dir)/*.*
+
+endef # ZIP_recipe
+
+zip:
+	$(foreach dir,$(OUTPUTDIRS),$(ZIP_recipe))
 
 # The PDCLib sources built, one a line, for test/oocc/pdclib.sh
 pdclib-srcs:
