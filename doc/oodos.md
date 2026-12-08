@@ -172,12 +172,68 @@ into the next bank. Walking a pointer through one object is always safe, since n
 that steps from one bank's memory into another's isn't.
 
 ld65 gives a data segment that is a whole number of pages one byte more, so that no object ends on its bank's last
-byte wherever OODOS loads it (spec 9.3).
+byte wherever OODOS loads it (spec 9.3); a segment of exactly a bank of BSS is the one exception (below).
 
 **In hand-written assembly**, ld65 finds what to relocate by linking each field again with every segment moved a
 page, a bank and to the last page of its bank. A field that uses an address other than as a high byte, a bank byte or
 a 24-bit address can look constant at all of those, and be written unrelocated: `^sym >> 1` is one. Compiler output
 never does this, and mk816.py has the same limit.
+
+## Layouts of your own: ld65's o816 format
+
+`lib/oodos.cfg` is one layout; ld65 writes a `.816` from any config whose output file has `format = o816` (`FILES`)
+and a `FORMATS` line naming the entry, and optionally the data bank, the stack and the direct page:
+
+```
+FILES   { %O: format = o816; }
+FORMATS { o816: entry = start, databank = M_PROG; }
+```
+
+Each memory area of the file that holds bytes is one `.816` segment, which OODOS loads into a bank of its choosing
+and relocates (`start` is only the link's address; it must be on a page). An empty area is left out.
+
+- **Its kind.** An area of type `ro` is a code segment, one of type `rw` a data segment, or a BSS segment if none of
+  it is in the file (only BSS, which the loader zeroes). **The area that holds the entry is a code segment, whatever
+  its type.** So a program in hand-written assembly can be one `rw` area holding its code, constants, data and BSS,
+  with the data bank its own (DBR = PBR), as oodos's `prog1.cfg` is:
+
+  ```
+  MEMORY {
+      ZP:     start = 0,       size = $100,   type = rw, file = "";
+      M_PROG: start = $100000, size = $10000, type = rw, file = %O;
+  }
+  FILES   { %O: format = o816; }
+  FORMATS { o816: entry = start, databank = M_PROG; }
+  SEGMENTS {
+      ZEROPAGE: load = ZP,     type = zp;
+      CODE:     load = M_PROG, type = ro;
+      RODATA:   load = M_PROG, type = ro;
+      DATA:     load = M_PROG, type = rw;
+      BSS:      load = M_PROG, type = bss, define = yes;
+  }
+  ```
+
+- **Alignment.** A segment is placed on a page, anywhere in its bank, unless it is **bank-aligned**, at a bank's
+  start. A segment is bank-aligned when its area is a whole bank (65,536 bytes), or when the **first segment of its
+  area** has `align = $10000` in the config or `.align $10000` in the source. For a segment smaller than a bank
+  whose data must start a bank (code and data apart, say), put the alignment on its area's first segment:
+
+  ```
+      RODATA:  load = DATA, type = ro, define = yes, align = $10000;
+  ```
+
+  The loader keeps only those: any alignment that divides a page (up to `$100`) is kept wherever the segment goes,
+  and a bank's at an area's start. Anything else is refused by ld65, from the config or the source alike: an
+  alignment from `$200` to `$8000`, which the loader wouldn't keep ("the loader keeps a page's alignment at most"),
+  and a bank's on a segment that isn't at its area's start. `align_load` doesn't apply: a `.816` segment is loaded
+  where it runs, so a segment with different `load` and `run` areas is refused.
+
+- **Size.** An area holds at most a bank. A `rw` area whose bytes in memory are whole pages gets one byte of BSS
+  more (spec 9.3, above), so such an area is at most 65,535 bytes, but for an area of exactly 65,536 bytes of BSS
+  alone (none of it in the file), which isn't padded: a buffer of a whole bank, for hand-written code.
+
+`test/oodos/ld65.sh` builds oodos's own ca65 programs this way (`test/oodos/prog1-o816.cfg` and `prog816-o816.cfg`),
+and compares them with oodos's `mk816.py`'s.
 
 ## The test suites under OODOS
 
