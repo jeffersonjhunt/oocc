@@ -124,3 +124,102 @@ Say "as recommended", or answer by number. The answers are recorded below, verba
    modules of their own.
 
 The build starts once the struct-rvalue unit (N4) has merged, in the owner's order.
+
+## Progress
+
+**Built on `feat/lean-start`** (2026-12-07), after merging main (c93595f91). Every part of the owner's four answers
+is in; two existing checks then failed, and are the owner's to decide (**Open**, below).
+
+### What was built
+
+1. **`_PDCLIB_stdinit` split** (answer 4). The "C" locale's data is in five modules of its own:
+   `_PDCLIB_lc_ctype.c`, `_PDCLIB_lc_collate.c`, `_PDCLIB_lconv.c`, `_PDCLIB_lc_messages.c`, `_PDCLIB_lc_time.c`
+   (`platform/oocc/functions/_PDCLIB/`). `_PDCLIB_stdinit.c` keeps the streams and their buffers.
+2. **The exit hook** (answers 1 and 3), in every native library. `_Exit()` calls `_PDCLIB_closeall_hook`, null until
+   `_PDCLIB_prepwrite()`, `fopen()` or `freopen()` sets it to `_PDCLIB_closeall`. `tmpfile()` opens through `fopen()`,
+   so it needs nothing of its own. `freopen()` is beside `fopen()` as the other way to open a stream.
+3. **argv on demand** (answer 2), OODOS's library:
+   - The compiler force-imports `initmainargs` for a `main` with parameters (`g_importmainargs`, no longer skipped
+     natively), and exports a `main` without them as `__oocc_main` too (`g_mainnoargs`:
+     `.export __oocc_main := _main`).
+   - OODOS's crt0 calls `__oocc_main`. A `main(void)` program meets it itself. Otherwise `mainargs.s`, the one module
+     in `oodos.lib` exporting `__oocc_main` and `initmainargs`, is linked with the parser, `args.c` (out of `sys.c`).
+     It calls `_oocc_args` and `main(argc, argv)`.
+   - Why this design: ld65 has no weak references, and a library module is linked for any open import it can meet,
+     in the library's order. Two crt0 objects, one with argv, would both export `start`, which `oodos.cfg`'s entry
+     imports, and `_oocc_exit`, which `_PDCLIB_Exit` imports, so which one came in would depend on the order of the
+     archive and of the passes, and some programs would link both. Here each symbol has one exporter in the library,
+     and the main object meets the import itself when it doesn't want argv. A `main` the compiler didn't see (in
+     assembly) gets argv, as before.
+   - The first try was a constructor (`.constructor initmainargs`, oodos.cfg's `CONDES`), cc65's own pattern. Its
+     table entries are 2 bytes, which is a range error for code above bank 0 in any format but `.816`:
+     `test/oodos/ld65.sh`'s cross-check with oodos's `mk816.py` (a plain link at each bank) failed, ld65 stopping on a
+     precondition. It was replaced (b43f97217).
+   - `clock()`'s start: crt0 reads `TM_MS` into `_oodos_ms0` itself, before main, with or without argv.
+   - run816's and the OO-2's crt0 always pass `argc` and `argv` as before, and export `initmainargs` as an absolute
+     mark for the compiler's import. Only OODOS's argv is on demand; run816's could follow the same way.
+4. **`oodos.cfg`**: `LIBCODE` is `optional = yes`.
+
+### Sizes
+
+Measured with the investigation's method: `cc65 --native816 -O` (`--data-model large -D __OODOS__` for OODOS),
+`ca65`, `ld65 -m` with each library and config, and the segments summed from the map. Bytes in memory, BSS included.
+"Pages" are OODOS's 256-byte units, code, library code and data each rounded up. The shell is oodos's
+`oodos2/shell/*.c` and `oodos2/lib/os.c` (fb60b5c), with the investigation's ca65 `os_call`.
+
+| Program | Before (main c93595f91) | Split stdinit | + the exit hook | + argv on demand (final) |
+|---|---|---|---|---|
+| OODOS `main(void) { return 0; }` | 17,159 (68 pages) | 12,586 (51) | 5,884 (25) | **726 (4)** |
+| OODOS, one `oodos_call` | 17,182 (68) | 12,609 (51) | 5,907 (25) | **775 (5)** |
+| oodos's shell | 70,134 (275) | 65,561 (257) | 58,920 (232) | **53,809 (212)** |
+| run816, small model, empty | 9,642 | 5,453 | 2,011 | **2,011** |
+| run816, large model, empty | 11,830 | 7,257 | 2,192 | **2,192** |
+
+The final empty OODOS program is 47 bytes of code (crt0 and main), 503 of library code (`exit`, `_Exit`,
+`_PDCLIB_Exit`, `rt816`) and 176 of data (the `atexit` table). The shell saves 63 pages, 16.1 KB; the investigation's
+prototype gave 211.
+
+### Checks
+
+New programs, in `test/oocc/lean/` (shared) and `test/oodos/lean/` (OODOS's own):
+
+| Check | Where | Seen to fail by |
+|---|---|---|
+| printf with no newline, then return | run816 (`run.sh`, both models), OO-2 (`lib.sh`), OODOS (`run.sh`, against gcc) | `_PDCLIB_prepwrite` not setting the hook: output empty in all three |
+| `exit(3)` with an atexit function that prints: main's output, then the atexit function's, then status 3 | the same | the same |
+| the only write is an atexit function's; status 5 | the same | the same |
+| `fopen`, a write, never closed: the file holds it | run816 (the file read back), OODOS (`CAT.816` run after) | `_Exit` not calling the hook: the file empty |
+| `main(void)` returning 7: status 7; the map has no `fclose`, heap, `sys`, `args` or `mainargs` | all three (status: run816, OODOS); the map: OODOS | the map of main c93595f91's library (fclose.o, heap.o, sys.o); and `main(void)` built without the compiler's alias (args.o, mainargs.o) |
+| an argv printer, `main(argc, argv)`; its map has `args.o` and `mainargs.o` | OODOS, against gcc | (`FIRST args` covers argv as before) |
+| `clock()` under a quarter second at main's start, and counting | OODOS, against gcc | crt0 not storing `_oodos_ms0`: "a quarter of a second or more" |
+
+The OO-2's monitor doesn't show a program's status, so the OO-2 checks output only. Each break was made in the
+library, the suites run, and the file restored from git.
+
+### Open: two existing checks fail with the smaller data segment
+
+Both follow from the data shrinking (the stdinit split and the hook), not from a fault in either; neither is worked
+around here.
+
+1. **`test/oodos/run.sh`, `FIRST.816 heap`: "the first arena in the data bank: FAILED".** heap.c asks OODOS for its
+   first 16-page arena in the data segment's bank (`MAF_INBANK`), and takes one anywhere when that fails. FIRST's
+   data segment went from 37 pages to 24 (and the runner's shrank too), and OODOS now places it in a bank without 16
+   free pages after it. With 6,000 bytes of padding added to `first.c`'s data (a scratch copy), the check passes
+   again. The library does as designed; the check asserts where OODOS puts segments.
+2. **`test/oocc/val.sh`, large model (plain and `-O`): `bss-name-decl` exits 1.** It returns
+   `(unsigned) &n >= 0x100 ? 0 : 1`, to see that `n` isn't in the zero page. In the large model the cast keeps the
+   address within the data bank, and with RODATA and DATA smaller, `n` is now below $100 there. The test assumes the
+   small model, as val.sh's `LARGE_MODEL` list records for others.
+
+### Suites (arm64, this worktree, before the gates)
+
+- Green: `test/oocc/run.sh` (70 each, both models, plain and `-O`), `val.sh` small (290), `ref.sh` (54, all four),
+  `misc.sh` (20, all four), `pdclib.sh` (156, or 160 small with `-O`), `split.sh`, `large/run.sh` (45), `free/run.sh`,
+  `free/link.sh`, `irq/run.sh`, `test/oo2/lib.sh` (7, all four), the OO-2 S1 image in both models,
+  `test/oodos/ld65.sh` (12), `osh.sh`, and `test/oodos/suites.sh` in full (282 test/val and 54 test/ref under OODOS,
+  `bss-name-decl` among them).
+- Failing: `val.sh` large (plain and `-O`): `bss-name-decl`; `test/oodos/run.sh`: `FIRST heap`'s arena check
+  (Open, above). Every new lean-start check passes.
+- The 6502 compiler's output is unchanged: test/val's and test/ref's 374 programs compiled `-t c64 -O` by the
+  compiler before and after give the same assembly.
+- The gates were not run: both would stop at `test/oodos/run.sh`.

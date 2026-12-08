@@ -31,6 +31,22 @@ it, `0x0001u` and so on, so the second definition is identical to the first and 
 `MEM_ALLOC`, `MEM_FREE`, `MEM_INFO`, `MAF_CROSS`, `MAF_BANK` and `MAF_INBANK` follow fb60b5c's spelling until the
 pin moves.
 
+## What a program links
+
+A program carries only what it uses (plans/lean-start.md). `int main(void) { return 0; }` is well under 1 KB: crt0,
+`exit()` and the runtime's call helper. Three things come in only when a program asks for them:
+
+- **argv.** The command-line parser is linked only when `main` takes parameters (`main(int argc, char** argv)`):
+  the compiler asks for it then, and not for `main(void)`.
+- **stdio.** The streams, their buffers and `fclose` come in with the first function that writes or opens a stream
+  (`printf`, `puts`, `fopen` ...). A program that only reads `stdin`, or never touches a stream, doesn't link the
+  flush at exit.
+- **The rest of the library by what it calls.** The `<ctype.h>` table, the locale, the `strerror` messages and the
+  time names are modules of their own: `isdigit` doesn't bring the stream buffers, nor `printf` the messages.
+
+A program that calls OODOS only through `<oodos.h>` (`oodos_call`), and uses `string.h`'s functions, links little
+beyond them.
+
 ## How much code
 
 A function's code must fit in one bank, up to 64 KB, since the 65816's program counter wraps within its bank. A file's
@@ -65,7 +81,8 @@ bytes and the deepest 281 to 444, depending on the batching and where interrupts
 
 ## The command line
 
-`main` gets `argc` and `argv` from the command line OODOS passes:
+`main(int argc, char** argv)` gets `argc` and `argv` from the command line OODOS passes (`main(void)` links none of
+this):
 
 - `argv[0]` is `""`: OODOS doesn't pass the program's name.
 - Spaces separate words.
@@ -86,7 +103,8 @@ bytes and the deepest 281 to 444, depending on the batching and where interrupts
   on.
 - **Time.** `time()` is the real-time clock's local time, counted as if it were UTC. `clock()` counts milliseconds
   since the program started (`CLOCKS_PER_SEC` is 1000).
-- **Ending.** `exit()` and main's return run the `atexit` functions, flush and close the streams, and end the
+- **Ending.** `exit()` and main's return run the `atexit` functions, flush and close the streams (if any was
+  opened or written: output still in a buffer is written, a file left open is closed with its data), and end the
   program with the status as its exit code.
 - **The heap.** `malloc` takes memory from OODOS as the program needs it, 4 KB at a time. A block bigger than that
   gets memory of its own, up to a bank: at most 65,529 bytes. Everything is freed when the program ends.

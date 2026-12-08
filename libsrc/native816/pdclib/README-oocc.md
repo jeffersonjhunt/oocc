@@ -88,6 +88,22 @@ things change; the small model's code is as before:
   elements or fewer isn't partitioned: at most about 14 levels of two pointers, under 65,536 bytes. That holds
   only with the fix below to the comparison that picks the larger part.
 
+## The lean start (plans/lean-start.md)
+
+A program pays only for what it uses. Two changes, in every native library (run816's, the OO-2's and OODOS's, both
+models):
+
+- **The streams are closed at exit through a hook.** `_Exit()` called `_PDCLIB_closeall()` itself, so every program
+  linked `fclose()`, the stream buffers and, through `free()`, the heap. It calls `_PDCLIB_closeall_hook` now
+  (declared in `_PDCLIB_internal.h`, defined in `_Exit.c`), a function pointer that is null until something opens or
+  writes a stream: `_PDCLIB_prepwrite()` (every write: `fputc`, `fputs`, `fwrite`, `puts`, `vfprintf`), `fopen()`
+  and `freopen()` set it to `_PDCLIB_closeall`; `tmpfile()` opens through `fopen()`. A program that never does
+  links no stdio. The order at exit is C's, as before: the `atexit` functions, then the flush and close.
+- **`_PDCLIB_stdinit.c` keeps only the standard streams.** The "C" locale's data it also held is in modules of its
+  own, unchanged, in `platform/oocc/functions/_PDCLIB/`: `_PDCLIB_lc_ctype.c` (the `<ctype.h>` table),
+  `_PDCLIB_lc_collate.c`, `_PDCLIB_lconv.c` (with `_PDCLIB_lc_numeric_monetary`), `_PDCLIB_lc_messages.c` (the
+  `strerror()` messages) and `_PDCLIB_lc_time.c`. Each has a test driver, as `_PDCLIB_stdinit.c` has.
+
 ## Two files tidied for cc65's style check
 
 cc65's checks (`.github/checks`, the gate's first step) reject trailing spaces and executable source files:
