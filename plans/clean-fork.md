@@ -815,6 +815,28 @@ as `OOCLIB_`, `pdclib` as `ooclib`, `__CC65_STD` as `__OOCC_STD`):
   oo2 ooclib oodos oodos-suites run run816 split val) PASSED: d7a4dd68e on aarch64"; native tests 74 passed, OOCLib's
   drivers 156, the differential 2,000 and 500 agreed, 0 failed.
 
+**The review's fixes and the owner's answers** (341093cfc to 303288408, "as recommended"):
+- Question 2 (341093cfc): `_OOCLIB_tzcode.h` went, with its include and the `#ifndef __OOCC__` block
+  (`_OOCLIB_lclmem`, `_OOCLIB_gmtmem`, `_OOCLIB_tm`) in `_OOCLIB_stdinit.c`; licenses/PDCLib_LICENSE no longer
+  carries tzcode's note, and with no third-party part of PDCLib left, the excerpt and its "three parts" heading
+  went too (U6R-3). OOCLib's README says so.
+- U6R-2 (a1199df83): BRIEF.md says the floating-point parts were removed in unit 6, and CF brings back what it needs.
+- U6R-1 (303288408): doc/release/oodos-1.0-names.patch regenerated against oodos origin/main 8ffe22c (still its
+  newest), with a header naming that base; `git apply --check` passes there. To be regenerated at the 1.0 pin move.
+- U6R-4: question 3's list corrected below. The print_fp helpers in `_OOCLIB_print.h` are unconditional too (its
+  only conditions are the include guard and two small blocks), so they stay in the list.
+- **The guard at 303288408:** the libraries against main, the same as before (369 .s and 391 .o the same once
+  mapped but tmpfile_s's assert() string, its bytes main's once mapped; the member lists the same), and against the
+  commit before question 2's, a full rebuild, 0 differ, the 12 warnings the same; the corpus, 6,130 files with
+  `-I include`, 6,130 without, 6,140 with `-t oodos`, 0 differ once mapped. oodos 8ffe22c: main dca9f4f62 on the
+  unpatched tree can't build (cc65: "Unknown option: --native816"; unit 5 removed the old names, so it fails by
+  design), so both builds used the patched tree: main dca9f4f62 and this branch at a1199df83 give OOFS.BIN
+  (226,387 bytes), ECHO.816 (8,292) and CTEST.816 (10,271) byte-identical, warnings.txt empty, the library build's
+  13 warnings the same once mapped.
+- **The check:** "oocc ci (changed: diff free full large native oo2 ooclib oodos oodos-suites run run816 split val)
+  PASSED: 303288408 on aarch64"; native tests 74 passed, OOCLib's drivers 156 (160 with -O), the differential 2,000
+  and 500 agreed, 0 failed.
+
 ### Unit 6: questions for the owner
 
 1. **72 or 68.** Four of the 72 files the library doesn't build, string/memcpy.c, memmove.c, memset.c and
@@ -825,8 +847,10 @@ as `OOCLIB_`, `pdclib` as `ooclib`, `__CC65_STD` as `__OOCC_STD`):
    tzcode's note for it. Recommend: a follow-up removes the dead block, the include, the header and the note,
    guarded by the libraries' assembly.
 3. **Declarations of removed functions.** The headers still declare what went: most under the switches
-   (`_OOCLIB_NO_FLOAT`, `_NO_LLONG`, `_NO_BIG_STRUCT_VALUE`), but some unconditionally (`_OOCLIB_is_leap`,
-   `_OOCLIB_seed` in stdlib.h, `_OOCLIB_print.h`'s bigint and print_fp helpers, `_OOCLIB_naive_*`). Recommend: leave
+   (`_OOCLIB_NO_FLOAT`, `_NO_LLONG`, `_NO_BIG_STRUCT_VALUE`), but some unconditionally: `_OOCLIB_print.h`'s bigint
+   helpers (and its print_fp ones: its only conditions are the include guard and two small blocks), `_OOCLIB_seed`
+   in stdlib.h, and `_OOCLIB_is_leap` in `_OOCLIB_internal.h`; `_OOCLIB_naive_*` are under `#ifndef
+   _OOCLIB_NO_FLOAT` there (corrected after the review, U6R-4). Recommend: leave
    them for stage CF, which brings much of it back; a call links as a missing symbol, as before.
 4. **PDCLib's own documents** (Readme.txt, Notes.txt, Internals.txt) stayed, and the rename reached
    Internals.txt's `_PDCLIB_` (now `_OOCLIB_`, as the code is). Recommend: as done.
