@@ -11,7 +11,8 @@ oocc keeps the documents of the tools it ships: ar65, ca65, cc65, cl65, ld65
 and od65. The documents of cc65's 6502 platforms, their libraries, and the
 tools oocc dropped (sim65, da65, grc65, sp65, co65, chrcvt65) went with them
 (plans/clean-fork.md, unit 2). oocc's own documents are in markdown beside
-these (oodos.md, style.md), and replace them in the clean fork's unit 5.
+these (getting-started.md, oodos.md, style.md); the 1.0 user guide, in
+markdown, replaces these (plans/clean-fork.md, unit 5's answers).
 
 <sect>Program documentation<p>
 
@@ -52,6 +53,10 @@ these (oodos.md, style.md), and replace them in the clean fork's unit 5.
 <sect>Library information and other references<p>
 
 <descrip>
+
+  <tag><htmlurl url="getting-started.md" name="getting-started.md"></tag>
+  Building oocc, a first program for OODOS and for run816, the data models,
+  where the libraries and configs are, and the environment.
 
   <tag><htmlurl url="oodos.md" name="oodos.md"></tag>
   OODOS 2.x's programs: the oodos target and ld65's o816 format. (cc65's

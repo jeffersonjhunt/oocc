@@ -32,6 +32,8 @@ the steps a branch's changes choose, by `ci/test-map.txt`.
 Documentation
 -------------
 
+- [doc/getting-started.md](doc/getting-started.md): building oocc, a first program for OODOS and for run816, the
+  data models, where the libraries and configs are, and the environment variables.
 - [doc/oodos.md](doc/oodos.md): C programs for OODOS 2.x.
 - [spec/](spec): the native calling convention and data models (abi-65816.md), and run816's host I/O.
 - [doc/style.md](doc/style.md): how the sources are written.
