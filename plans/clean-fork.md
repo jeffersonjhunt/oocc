@@ -424,3 +424,17 @@ asked whether porting the decompressors to the 65816 has future value. The answe
 3. The inert 6502-only options (`-r`, `-Os`, `-Or`, `--register-vars`, `--register-space`, `--inline-stdfuncs`,
    `--eagerly-inline-funcs`) and the unreachable register-variable code are removed in this unit, so the options
    become errors. The same guard covers it.
+
+### Unit 3: the review, and the owner's dispositions (2026-12-08)
+
+One round by a fresh read-only reviewer at 7b5c5c3da: no correctness bug. The owner: "as recommended".
+- U3R-1 (docs and comments that describe removed behaviour: cl65's c64 default, the `-Oirs` example,
+  "with --native816", the 6502 and register-bank text, pdclib.sh's -Or/-Os comment): fixed.
+- U3R-2 (16 functions and 5 header items with no caller; InitRegVars/DoneRegVars declared, never defined): removed.
+- U3R-3 (`&` of a `register` object compiles silently; C forbids it; not a regression from main): fixed, an error
+  again, with one must-fail test.
+- U3R-4 (cl65 still lists and accepts 6502 targets until cc65 refuses): accepted; unit 4 trims the targets.
+- U3R-5 (an already-erroneous program reports 2 errors, not 3): accepted.
+- A. The builder's removal of cl65's -r, --register-vars and --register-space: kept.
+- B. The four inert #pragmas (register-vars, regvaraddr, inline-stdfuncs, allow-eager-inline): kept; unit 6 may
+  decide whether they go.
