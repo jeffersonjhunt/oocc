@@ -191,3 +191,23 @@ release (1.0) runs on both architectures.
    - The alternative is a clean cut: oodos changes its files in the same step it moves its pin.
 
 Say "as recommended", or answer by number. The answers are recorded below, verbatim, before any code.
+
+## The owner's answers (2026-12-08)
+
+"as recommended"
+
+1. Keep this repository and its history, trimmed. Remove the `upstream` remote. Upstream's V2.x tags stay.
+2. The compiler becomes native only, and upstream's 44 targets go. ca65 and ld65 keep the 6502, 65C02, W65C02 and
+   65816 CPUs and the bin and o816 formats. The other CPUs and o65/xex go.
+3. The tools keep their names for 1.0. CC65_HOME and its kin become OOCC_*, share/cc65 becomes share/oocc, and
+   `__CC65__` becomes `__OOCC__`.
+4. oocc's own semantic version: 0.9.0 now, 1.0.0 at the release. The banner is `<tool> (oocc) <version> - Git
+   <sha>`, and `__OOCC__` is the version as a number.
+5. zlib for oocc's own code. The holder is "Jefferson J Hunt @ OOE".
+6. test/val, ref and misc stay as our corpus, under test/corpus, with their GPL-2.0 and LCC licences in licenses/.
+7. PDCLib becomes OOCLib, internal names included (`_PDCLIB_` to `_OOCLIB_`). The 72 files we don't compile are
+   removed, and the TEST drivers stay.
+8. The order is units 1, 2, 3, 4, 5 and 6, then the 1.0 release. oodos is told through the owner before units 3
+   and 5.
+9. "native816" is renamed everywhere in unit 5. The old spellings (`--native816`, the make target, the library
+   names, `include/native816`) keep working with a warning for one oodos pin move, and go in the unit after.
