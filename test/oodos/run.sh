@@ -21,7 +21,9 @@
 # hold no stdio (fclose), heap, system layer or argv start-up; ARGS's must hold the argv start-up. HEAPBANK
 # (test/oodos/lean/heapbank.c) leaves its data bank one free page and no run of 16, and malloc's first arena must be
 # that page (heap.c's step down). MEMALIGN (test/oodos/lean/memalign.c) takes posix_memalign's blocks at an arena's
-# edge, and bank 0's low page must not change (plans/memalign.md).
+# edge, and bank 0's low page must not change (plans/memalign.md). HEAPMAX (test/oodos/lean/heapmax.c) checks
+# that malloc (_heapmaxavail ()) succeeds and a byte more fails, after a range of allocations and frees (one leaving a
+# free block of 4,084 bytes) and with OODOS's memory taken, some given back (plans/heapmaxavail.md).
 #
 # DATABANK.816 (databank.c; plans/o816-layouts.md) is linked by lib/oodos.cfg with `align = $10000' on RODATA, so
 # that its data segment is bank-aligned: it says whether its code and data are in different banks and its data at
@@ -104,6 +106,7 @@ LEAN/ARGS.816 one "two words" ""
 LEAN/CLOCK.816
 LEAN/HEAPBANK.816
 LEAN/MEMALIGN.816
+LEAN/HEAPMAX.816
 DATABANK.816
 LIST
 echo in >"$W/IN.TXT"
@@ -160,7 +163,7 @@ elif ! "$W/fsck.oofs" -n "$W/AFTER.IMG" >"$OUT/fsck.txt" 2>&1; then
 fi
 # (an exit line ends a line: it starts one unless the program's output had no newline at its end)
 runs=$(grep -c 'exit: code [0-9]* how [0-9]*$' "$OUT/com1.txt" || true)
-[ "$runs" -eq 21 ] || { echo "FAIL: $runs runs ended, not 21"; fail=1; }
+[ "$runs" -eq 22 ] || { echo "FAIL: $runs runs ended, not 22"; fail=1; }
 rm -rf "$W"
 if [ "$fail" -eq 0 ]; then echo "OODOS programs: $runs runs, COM1 the host's; SPLIT.816 $ncode code segments"; else echo "OODOS programs: FAILED"; fi
 [ "$fail" -eq 0 ]
