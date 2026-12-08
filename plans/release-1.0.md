@@ -1,0 +1,83 @@
+# oocc 1.0.0: the release
+
+Plan, 2026-12-08. The clean fork's six units are merged (main 6c443de53). This plan takes main to oocc 1.0.0: a
+version, notes, a tag, binaries in S3 and a user guide. Nothing new goes into the compiler for 1.0.
+
+## What 1.0 is
+
+- The native 65816 toolchain: cc65, ca65, ld65, ar65, cl65 and od65, oocc's own version (0.9.0 today).
+- C for the 65816 in the small and large data models; targets `none` (run816, or a config of your own) and `oodos`.
+- OOCLib (the hosted library for OODOS programs), the freestanding library, and the run816 runner.
+- Not in 1.0 (BRIEF.md, "Not in v1"): floating point (stage CF), far data pointers beyond the large model.
+
+## The steps
+
+1. **R1, the user guide** (question 4): on a branch, then reviewed against the tools, then merged.
+2. **R2, the release commit**, on a branch:
+   - the version becomes 1.0.0 (`src/common/version.c`; `__OOCC__` becomes 0x1000; doc/cc65.sgml and
+     samples/checkversion.c follow, as in unit 1);
+   - `doc/release/1.0.0.md`, the release notes (question 5);
+   - `doc/release/PROCEDURE.md`, how a release is made (question 7), replacing upstream's dropped HOWTO-Release.md;
+   - doc/release/oodos-1.0-names.patch regenerated against oodos's main of the day;
+   - the fresh-tree `make -j8 bin lib util` failure fixed (question 8);
+   - BRIEF.md brought up to date for 1.0 (its stage table and the superseded 6502 paragraph).
+3. **The release check** on R2's final commit: the full `ci/check.sh` on arm64 here and `ci/remote.sh` on ren
+   (x86-64), one host at a time each, under the gate locks. This is the one place the testing rule asks for both.
+4. **Merge R2** on the owner's word, then **tag** the merge commit (question 3) and push the tag to Gitea.
+5. **Binaries** (questions 1 and 2): built from the tag on each architecture, packed, checksummed, and uploaded to
+   S3 on the owner's word; each fetched back over HTTPS and its sha256 checked.
+6. **oodos is told** through the owner: the tag, the notes, and the patch for its one pin move.
+
+## The facts
+
+- The tools find their files from the binary's own place: `AddSubSearchPathFromBin` (src/common/searchpath.c)
+  takes the parent of the `bin` folder the tool runs from. So an archive holding `bin/`, `include/`, `asminc/`,
+  `lib/` and `cfg/` side by side works wherever it is unpacked, with no OOCC_HOME and no install step.
+- `make install PREFIX=...` installs to `$PREFIX/bin` and `$PREFIX/share/oocc` (unit 5's review checked it).
+- Release binaries go to `s3://assets.oneoffendeavors.com/` under a plain path, never as Gitea release assets, with
+  a `.sha256` beside each, fetched back over HTTPS and checked. Uploading is publishing: the owner's word first.
+- The build hosts: arm64 here; x86-64 on jhunt@ren.tworivers (24 CPUs), which `ci/remote.sh` already uses.
+- Upstream's V2.x tags stay in the repository (clean fork, answer 1).
+- UPSTREAM-BUGS.md has no open native entry: every row's native column says "right", with its test.
+- Accepted, not blocking: follow-ups F3 and F4 (r0 stage), J4, M1 (the unused-set warning doesn't see a
+  parenthesised assignment). After 1.0: one small unit for the internal `n816_`/`...816` names and unit 3's four
+  inert pragmas (clean fork, units 5 and 6).
+- Docs today: doc/getting-started.md and doc/oodos.md in markdown; the manuals (cc65, ca65, ld65, cl65, ar65, od65,
+  coding, cpus, cc65-intern, index) in linuxdoc .sgml, updated for oocc's names in units 1-6 but still upstream's
+  structure. Unit 5's answer 2: "Converting the rest belongs to the 1.0 user guide."
+
+## Questions for the owner
+
+1. **Which binaries.** **Recommended:** Linux arm64 and Linux x86-64, built on our two hosts, plus a source archive.
+   No macOS or Windows builds for 1.0 (the code builds there as cc65 did, but we test neither).
+2. **The archive and its place in S3.** **Recommended:** `oocc-1.0.0-linux-arm64.tar.gz`,
+   `oocc-1.0.0-linux-x86_64.tar.gz` and `oocc-1.0.0-src.tar.gz`, each with a `.sha256`, under
+   `s3://assets.oneoffendeavors.com/oocc/1.0.0/`. Each binary archive unpacks to `oocc-1.0.0/` with `bin/`,
+   `include/`, `asminc/`, `lib/`, `cfg/`, `doc/` (markdown and the licences), so it runs from wherever it is unpacked.
+   The binaries are built on each host from the tag and link only against the C library (glibc).
+3. **The tag.** **Recommended:** `oocc-1.0.0`, annotated, on the merge commit of R2. A plain `v1.0.0` would sit
+   beside upstream's `V2.19` and read as an older cc65.
+4. **The user guide.** **Recommended:** for 1.0, the manuals become markdown, cut to what oocc supports, and the
+   .sgml and its linuxdoc build go:
+   - `doc/guide/`: getting started (exists), the compiler, the assembler, the linker and its configs, cl65,
+     ar65/od65, OOCLib, the memory models and ABI (pointing at the spec), oodos programs (doc/oodos.md);
+   - each option and directive described is one the tools accept, checked against `--help` and the tables by the
+     review, as for an interface reference;
+   - cc65-intern, coding and cpus are folded in or dropped where they describe the 6502.
+   The alternative is 1.0 with the .sgml as it is and getting-started.md alone; the conversion after.
+5. **The release notes** (`doc/release/1.0.0.md`). **Recommended:** what oocc is and where it came from (with the
+   licences); what 1.0 supports; what is gone from cc65 (the 6502 compiler and targets, the other CPUs, o65/xex,
+   the tools); the rename tables from clean-fork units 5 and 6; the oodos patch; the known limits (no floating
+   point, no far pointers beyond the large model; accepted follow-ups); how to verify a download (sha256).
+6. **The version after the tag.** **Recommended:** main stays at 1.0.0 until the next release commit sets the next
+   version; the banner's `Git <sha>` tells builds apart. No `-dev` suffix.
+7. **The release procedure** (`doc/release/PROCEDURE.md`). **Recommended:** the steps above as a checklist: the
+   version, the notes, the full check on both architectures, the merge and tag, the archives built from the tag,
+   the sha256, S3 upload on the owner's word, the fetch-back check, telling oodos.
+8. **The fresh-tree build.** `make -j8 bin lib util` fails in a fresh tree, because `lib` starts before cc65 exists.
+   Anyone building 1.0 from source hits it. **Recommended:** fix it in R2 (the top-level Makefile makes `lib`
+   depend on `bin`), with the release check covering it.
+9. **The order.** **Recommended:** R1 (the guide), then R2 (the release commit), then the check, merge, tag and
+   binaries. If question 4 is answered "after", R1 shrinks to nothing and R2 starts now.
+
+Say "as recommended", or answer by number. The answers are recorded below, verbatim, before any work.
