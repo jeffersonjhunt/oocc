@@ -1,14 +1,12 @@
 PDCLib, the Public Domain C Library
 https://github.com/DevSolar/pdclib
 
-oocc's C library for the native 65816 back end, in libsrc/ooclib and
-include/, began as PDCLib at its commit 38b588d (2026-08-19); see
+OOCLib, oocc's C library for the native 65816 back end, in libsrc/ooclib
+and include/, began as PDCLib at its commit 38b588d (2026-08-19); see
 libsrc/ooclib/README.md. PDCLib is released under CC0 1.0
-Universal, whose text (PDCLib's COPYING.CC0) follows. After it, PDCLib's note
-on the third-party code it contains (from its 3rdPartySources.txt), for the
-part oocc still carries: tzcode's declarations, in _OOCLIB_tzcode.h. oocc never
-compiled dlmalloc or tzcode's code; both went in the clean fork's unit 6, and
-dlmalloc's note with them.
+Universal, whose text (PDCLib's COPYING.CC0) follows. PDCLib also contains
+third-party code (dlmalloc, and IANA's tzcode); oocc never compiled either,
+and both went in the clean fork's unit 6 with their notes.
 
 --------------------------------------------------------------------------------
 
@@ -133,11 +131,3 @@ express Statement of Purpose.
  d. Affirmer understands and acknowledges that Creative Commons is not a
     party to this document and has no duty or obligation with respect to
     this CC0 or use of the Work.
-
---------------------------------------------------------------------------------
-
-PDCLib contains three parts of third party software:
-
-- Large parts of the functionality behind <time.h> is included
-  courtesy of the IANA, https://www.iana.org/time-zones/
-  tzcode2020a.tar.gz), which was released into the Public Domain.

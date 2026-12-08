@@ -18,11 +18,6 @@
 
 #ifndef REGTEST
 
-/* oocc: PDCLib's time functions aren't built (libsrc/time is cc65's) */
-#ifndef __OOCC__
-#include "ooclib/_OOCLIB_tzcode.h"
-#endif
-
 /* In a POSIX system, stdin / stdout / stderr are equivalent to the (int) file
    descriptors 0, 1, and 2 respectively.
 */
@@ -64,19 +59,6 @@ _OOCLIB_mtx_t _OOCLIB_time_mtx = _OOCLIB_MTX_PLAIN_INIT;
    _OOCLIB_lc_ctype.c, _OOCLIB_lc_collate.c, _OOCLIB_lconv.c,
    _OOCLIB_lc_messages.c and _OOCLIB_lc_time.c.
 */
-
-#ifndef __OOCC__ /* oocc */
-struct state _OOCLIB_lclmem;
-struct state _OOCLIB_gmtmem;
-
-/* Section 4.12.3 of X3.159-1989 requires that
-    Except for the strftime function, these functions [asctime,
-    ctime, gmtime, localtime] return values in one of two static
-    objects: a broken-down time structure and an array of char.
-   Thanks to Paul Eggert for noting this.
-*/
-struct tm _OOCLIB_tm;
-#endif
 
 #endif
 

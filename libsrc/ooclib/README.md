@@ -51,7 +51,8 @@ the floating-point ones (`functions/math`, `strtod` and its kin, the `bigint`, `
 `_dlmalloc` (written for 32-bit and 64-bit machines: `libsrc/stdlib/heap.c` instead), PDCLib's time functions and
 `_tzcode` (cc65's are used, in `libsrc/time`, so that `time_t` stays cc65's `unsigned long`), and `rand()`,
 `srand()` and their seed (`libsrc/cc65/rand.c` gives cc65's sequence). Stage CF brings back what it needs. The
-headers are unchanged by the removal. `memcpy.c`, `memmove.c`, `memset.c` and `memcmp.c` aren't
+headers are unchanged by the removal but one: `_OOCLIB_tzcode.h`, tzcode's declarations, went too, with the block
+of `_OOCLIB_stdinit.c` that included it (under `#ifndef __OOCC__`, so never compiled). `memcpy.c`, `memmove.c`, `memset.c` and `memcmp.c` aren't
 built either (the library has them in assembly, `libsrc/string`) but stay for their test drivers.
 
 ## Bugs fixed that show only where `int` is 16 bits or `char` is unsigned
