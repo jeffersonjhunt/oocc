@@ -78,7 +78,7 @@ static void PageHeader (void)
 /* Print a page header */
 {
     fprintf (F,
-             "; da65 V%s\n"
+             "; da65 (oocc) %s\n"
              "; Created:    %s\n"
              "; Input file: %s\n"
              "; Page:       %u\n\n",

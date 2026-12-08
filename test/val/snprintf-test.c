@@ -138,7 +138,7 @@ unsigned char main(void)
         printf("There were no");
     }
     printf(" failures.\nTap a key.\n");
-#if defined(__CC65__) && !defined(__SIM6502__) && !defined(__SIM65C02__)
+#if defined(__OOCC__) && !defined(__SIM6502__) && !defined(__SIM65C02__)
     cgetc();
 #endif
     return failures;

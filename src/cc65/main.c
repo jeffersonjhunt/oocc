@@ -981,7 +981,7 @@ static void OptVersion (const char* Opt attribute ((unused)),
                         const char* Arg attribute ((unused)))
 /* Print the compiler version */
 {
-    fprintf (stderr, "%s V%s\n", ProgName, GetVersionAsString ());
+    fprintf (stderr, "%s (oocc) %s\n", ProgName, GetVersionAsString ());
     exit (EXIT_SUCCESS);
 }
 

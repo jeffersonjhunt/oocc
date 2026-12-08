@@ -152,7 +152,7 @@ static void SetOptions (void)
     StrBuf Buf = STATIC_STRBUF_INITIALIZER;
 
     /* Set the translator */
-    SB_Printf (&Buf, "ca65 V%s", GetVersionAsString ());
+    SB_Printf (&Buf, "ca65 (oocc) %s", GetVersionAsString ());
     OptTranslator (&Buf);
 
     /* Set date and time */
@@ -759,7 +759,7 @@ static void OptVersion (const char* Opt attribute ((unused)),
                         const char* Arg attribute ((unused)))
 /* Print the assembler version */
 {
-    fprintf (stderr, "%s V%s\n", ProgName, GetVersionAsString ());
+    fprintf (stderr, "%s (oocc) %s\n", ProgName, GetVersionAsString ());
     exit (EXIT_SUCCESS);
 }
 

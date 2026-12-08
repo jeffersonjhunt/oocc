@@ -122,7 +122,7 @@ int main (int argc, char* argv [])
                 break;
 
             case 'V':
-                fprintf (stderr, "%s V%s\n", ProgName, GetVersionAsString ());
+                fprintf (stderr, "%s (oocc) %s\n", ProgName, GetVersionAsString ());
                 break;
 
             default:

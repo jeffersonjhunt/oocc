@@ -10,7 +10,7 @@
 #include <time.h>
 #include <errno.h>
 
-#ifdef __CC65__
+#ifdef __OOCC__
  #include <conio.h>
  #include <cc65.h>
 #endif
@@ -41,7 +41,7 @@ int main(int argc, char **argv)
     struct tm cur_time;
     struct timespec new_time;
 
-#ifdef __CC65__
+#ifdef __OOCC__
     /* If DOS automatically will clear the screen after the program exits,
     ** then wait for a key-press.
     */
@@ -80,7 +80,7 @@ int main(int argc, char **argv)
 
     printf("\nYou are about to set the time to\n-->  %s\nContinue (y/n)? ", ctime(&new_time.tv_sec));
     do {
-#ifdef __CC65__
+#ifdef __OOCC__
         c = cgetc();
 #else
         c = getchar();

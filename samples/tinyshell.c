@@ -18,7 +18,7 @@
 #define HAVE_SUBDIRS
 #endif
 
-#ifdef __CC65__
+#ifdef __OOCC__
 #define CHECK_SP
 #endif
 
@@ -30,7 +30,7 @@
 #include <string.h>
 #include <errno.h>
 #include <unistd.h>
-#ifndef __CC65__
+#ifndef __OOCC__
 #include <sys/stat.h>
 #include <sys/param.h>
 #define HAVE_SUBDIRS
