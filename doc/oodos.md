@@ -113,7 +113,7 @@ this):
 ## The freestanding library, for an image with no crt0
 
 OODOS's own C that the kernel enters (`OOFS.BIN`) has no program start: no crt0, no system layer, no heap. It
-links `lib/native816-free-large.lib` (spec/abi-65816.md 9.7, "The freestanding library"), which holds:
+links `lib/oocc-free-large.lib` (spec/abi-65816.md 9.7, "The freestanding library"), which holds:
 
 - `string.h`'s functions that need nothing else: `memchr`, `memcmp`, `memcpy`, `memmove`, `memset`, `strcat`,
   `strchr`, `strcmp`, `strcoll`, `strcpy`, `strcspn`, `strlen`, `strncat`, `strncmp`, `strncpy`, `strnlen_s`,
@@ -139,7 +139,7 @@ library.
 **Linking it.** Compile with `cc65 --native816 --data-model large`, and link with your own config and entry:
 
 ```
-ld65 -C oofs.cfg -o OOFS.BIN head.o fs.o cpm.o ... lib/native816-free-large.lib
+ld65 -C oofs.cfg -o OOFS.BIN head.o fs.o cpm.o ... lib/oocc-free-large.lib
 ```
 
 oocc ships no config for it. The config places `LIBCODE` (the library's code) beside the image's code, and

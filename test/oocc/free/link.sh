@@ -1,6 +1,6 @@
 #!/bin/sh
 # oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
-# oocc: the freestanding library's link check (plans/oodos-kernel-asks.md, ask 1). lib/native816-free-large.lib
+# oocc: the freestanding library's link check (plans/oodos-kernel-asks.md, ask 1). lib/oocc-free-large.lib
 # is for an image with no crt0, no system layer and no heap, so every symbol its modules import must be exported
 # by one of them: the model's mark (free/model.s) among them. A module that reaches outside (a crt0 variable, the
 # system layer, PDCLib's stdio or locale, malloc) fails here, by name, instead of being pulled in from elsewhere.
@@ -9,13 +9,13 @@
 # And a program that calls a function the library leaves out (strtok, strerror, the _s functions but strnlen_s,
 # cc65's extras: doc/oodos.md) fails to link against it alone.
 #
-# Usage: test/oocc/free/link.sh BINDIR [LIBRARY]     LIBRARY: default lib/native816-free-large.lib
+# Usage: test/oocc/free/link.sh BINDIR [LIBRARY]     LIBRARY: default lib/oocc-free-large.lib
 set -e
 [ $# -ge 1 ] && [ $# -le 2 ] || { echo "usage: $0 BINDIR [LIBRARY]" >&2; exit 2; }
 BIN=$(cd "$1" && pwd)
 H=$(cd "$(dirname "$0")" && pwd)
 R=$(cd "$H/../../.." && pwd)
-LIB=${2:-$R/lib/native816-free-large.lib}
+LIB=${2:-$R/lib/oocc-free-large.lib}
 [ -f "$LIB" ] || { echo "no $LIB: build it with make lib" >&2; exit 2; }
 LIB=$(cd "$(dirname "$LIB")" && pwd)/$(basename "$LIB")
 W=$(mktemp -d "${TMPDIR:-/tmp}/oocc-free-link.XXXXXX")

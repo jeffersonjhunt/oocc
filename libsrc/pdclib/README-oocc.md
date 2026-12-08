@@ -75,7 +75,7 @@ gives cc65's sequence).
 
 ## The large data model (oocc C4(c), spec/abi-65816.md section 9)
 
-PDCLib is compiled in both data models (`lib/native816.lib` and `lib/native816-large.lib`). Under
+PDCLib is compiled in both data models (`lib/oocc.lib` and `lib/oocc-large.lib`). Under
 `__OOCC_LARGE__`, which cc65 defines for `--data-model large`, data pointers are 24 bits in 4 bytes, and three
 things change; the small model's code is as before:
 

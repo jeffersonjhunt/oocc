@@ -1,5 +1,5 @@
 /* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
-/* oocc: the freestanding library (lib/native816-free-large.lib; plans/oodos-kernel-asks.md, ask 1) under run816,
+/* oocc: the freestanding library (lib/oocc-free-large.lib; plans/oodos-kernel-asks.md, ask 1) under run816,
 ** in an image with no crt0: entry.s sets D to a page of its own and DBR to bank 3, the data bank, and calls
 ** test_main(). Every routine in the library is called and its result checked:
 **   - memcpy, memmove, memset, memcmp, memchr and string.h's str* between the data bank, the stack (bank 0) and

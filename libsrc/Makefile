@@ -1,5 +1,5 @@
 # oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
-# oocc: the native 65816 C library, lib/native816.lib (plans/c1e-libc.md, part 3), compiled by oocc itself
+# oocc: the native 65816 C library, lib/oocc.lib (plans/c1e-libc.md, part 3), compiled by oocc itself
 # (cc65 --native816). Built by "make lib" (the top-level Makefile's, or here).
 #
 # What it holds:
@@ -16,24 +16,24 @@
 #   oo2/                    C2: the OO-2's startup and system layer, for images its ROM monitor calls
 #   oodos/                  C6(a): OODOS 2.x's startup, system layer, heap and fopen modes, for cl65 -t oodos
 #
-# native.cfg, ld65's configuration for run816, is installed beside the library as lib/native816.cfg.
+# run816.cfg, ld65's configuration for run816, is installed beside the library as lib/run816.cfg.
 #
 # lib/oo2.lib and lib/oo2.cfg (plans/c2-oo2.md, answer 5) are the same library for the OO-2 under its ROM's
-# monitor: every object but crt0 and the system layer (sys/sys.c, sys/host.s) is native816.lib's, and oo2/'s
+# monitor: every object but crt0 and the system layer (sys/sys.c, sys/host.s) is oocc.lib's, and oo2/'s
 # take their place.
 #
 # lib/oodos.lib and lib/oodos.cfg (C6(a), plans/c6-oodos-programs.md) are the large model's library for OODOS 2.x
-# programs: every object of native816-large.lib's but crt0, the system layer, the heap and PDCLib's fopen modes
+# programs: every object of oocc-large.lib's but crt0, the system layer, the heap and PDCLib's fopen modes
 # (_PDCLIB_filemode), and oodos/'s in their place. oodos.cfg's source is ../../cfg/oodos.cfg, where ld65 -t oodos
 # finds it.
 #
-# lib/native816-free-large.lib (plans/oodos-kernel-asks.md, ask 1) is the large model's freestanding library, for an
+# lib/oocc-free-large.lib (plans/oodos-kernel-asks.md, ask 1) is the large model's freestanding library, for an
 # image with no crt0 (OODOS's OOFS.BIN): string.h's freestanding functions, the runtime helpers and free/model.s,
-# which exports the model's mark; native816-large.lib's own objects but the mark's. No crt0, system layer or heap,
+# which exports the model's mark; oocc-large.lib's own objects but the mark's. No crt0, system layer or heap,
 # and no config: the image brings its own (doc/oodos.md; spec/abi-65816.md 9.7).
 #
 # C4(c): each is built for both data models (spec/abi-65816.md section 9): the small model's as above, and the
-# large model's, lib/native816-large.lib with native816-large.cfg and lib/oo2-large.lib with oo2-large.cfg. The C
+# large model's, lib/oocc-large.lib with run816-large.cfg and lib/oo2-large.lib with oo2-large.cfg. The C
 # sources are compiled once per model (cc65 --data-model large for the large one), each model in its own work
 # folder; each assembly source is assembled once per model too, the large one with __OOCC_LARGE__ defined
 # (ca65 -D), which selects its code and the model it imports (9.1). rt816.s and oo2/bios.s are model-free: one
@@ -45,16 +45,16 @@ endif
 
 TOP     := ..
 BIN     := $(TOP)/bin
-WRK     := $(TOP)/libwrk/native816
-LIB     := $(TOP)/lib/native816.lib
-CFG     := $(TOP)/lib/native816.cfg
+WRK     := $(TOP)/libwrk/oocc
+LIB     := $(TOP)/lib/oocc.lib
+CFG     := $(TOP)/lib/run816.cfg
 WRK2    := $(TOP)/libwrk/oo2
 LIB2    := $(TOP)/lib/oo2.lib
 CFG2    := $(TOP)/lib/oo2.cfg
 # The large model's (C4(c))
-WRKL    := $(TOP)/libwrk/native816-large
-LIBL    := $(TOP)/lib/native816-large.lib
-CFGL    := $(TOP)/lib/native816-large.cfg
+WRKL    := $(TOP)/libwrk/oocc-large
+LIBL    := $(TOP)/lib/oocc-large.lib
+CFGL    := $(TOP)/lib/run816-large.cfg
 WRK2L   := $(TOP)/libwrk/oo2-large
 # OODOS 2.x's (C6(a))
 WRKD    := $(TOP)/libwrk/oodos
@@ -63,14 +63,14 @@ CFGD    := $(TOP)/lib/oodos.cfg
 LIB2L   := $(TOP)/lib/oo2-large.lib
 CFG2L   := $(TOP)/lib/oo2-large.cfg
 # The freestanding large model's (plans/oodos-kernel-asks.md)
-WRKF    := $(TOP)/libwrk/native816-free-large
-LIBF    := $(TOP)/lib/native816-free-large.lib
+WRKF    := $(TOP)/libwrk/oocc-free-large
+LIBF    := $(TOP)/lib/oocc-free-large.lib
 
 CC65    := $(BIN)/cc65
 CA65    := $(BIN)/ca65
 AR65    := $(BIN)/ar65
 
-# The library's code goes in LIBCODE, which native.cfg places in a bank of its own; optimised (C3(c))
+# The library's code goes in LIBCODE, which run816.cfg places in a bank of its own; optimised (C3(c))
 CFLAGS  := --native816 -O --code-name LIBCODE -I $(TOP)/include -I sys
 
 # PDCLib is C99; cc65's own sources (time/) want cc65's mode, which declares _tz
@@ -193,8 +193,8 @@ $(1) $(2):
 	mkdir -p $$@
 endef
 
-$(eval $(call MODEL_RULES,$(WRK),$(WRK2),$(LIB),$(CFG),$(LIB2),$(CFG2),native.cfg,oo2.cfg,,))
-$(eval $(call MODEL_RULES,$(WRKL),$(WRK2L),$(LIBL),$(CFGL),$(LIB2L),$(CFG2L),native-large.cfg,oo2-large.cfg,--data-model large,-D __OOCC_LARGE__=1))
+$(eval $(call MODEL_RULES,$(WRK),$(WRK2),$(LIB),$(CFG),$(LIB2),$(CFG2),run816.cfg,oo2.cfg,,))
+$(eval $(call MODEL_RULES,$(WRKL),$(WRK2L),$(LIBL),$(CFGL),$(LIB2L),$(CFG2L),run816-large.cfg,oo2-large.cfg,--data-model large,-D __OOCC_LARGE__=1))
 
 # OODOS 2.x's (C6(a)): the large model's shared objects but its heap and PDCLib's fopen modes, and oodos/'s. argv is
 # mainargs.o and args.o, linked only for a main() that takes parameters (plans/lean-start.md)

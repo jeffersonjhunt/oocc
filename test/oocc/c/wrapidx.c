@@ -20,7 +20,7 @@
 ** The second review's N2 (27): that address as a static initialiser, kinit, took its bank from _kb-1, the bank below
 ** kb's in the large model (it failed there against the compiler before the fix); natively it is kb's.
 ** It includes a header, so that test/oocc/large/run.sh, whose data bank starts at $1000, leaves it out: run.sh runs
-** it in both models, linked by lib/native816-large.cfg in the large one, where kb is the bank's first byte.
+** it in both models, linked by lib/run816-large.cfg in the large one, where kb is the bank's first byte.
 ** expect: 42 */
 
 #include <stddef.h>

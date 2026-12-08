@@ -4,7 +4,7 @@
 ; gives C its own direct page (not at 0, so that code assuming D = 0 fails here), sets DBR to 0 (section 2),
 ; calls main() and returns main's result to run816, whose exit code is A's low byte. (A function that leaves
 ; the stack unbalanced returns somewhere else by its RTL, so the run crashes or hangs: run816 exits 255 or 254.)
-; Before main, it copies RODATA and DATA from the image in bank 1 to where they run in bank 0 (native.cfg),
+; Before main, it copies RODATA and DATA from the image in bank 1 to where they run in bank 0 (run816.cfg),
 ; since a data pointer reaches only bank 0 (section 2), and clears BSS (C1(b), C0's F9).
 ;
 ; C1(e2): main is called with the arguments run816 was given after the image (argv[0] the image's name),
@@ -15,7 +15,7 @@
 ; into the run that started it. The heap's bounds, for malloc(): from the end of BSS to the end of RAM0.
 ;
 ; C4(c): assembled with __OOCC_LARGE__ defined, the large data model's startup (spec/abi-65816.md section 9,
-; lib/native816-large.cfg): RODATA and DATA are copied into the data bank (DBANK, bank 2) and BSS cleared there,
+; lib/run816-large.cfg): RODATA and DATA are copied into the data bank (DBANK, bank 2) and BSS cleared there,
 ; DBR is set to the data bank before any C runs and is the data bank whenever C runs (9.3); it exports
 ; __oocc_model_large (9.1). run816 writes argv's pointers as 16-bit words, beside their strings in _oocc_argbuf
 ; (in the data bank); the startup widens them into an array of 4-byte pointers on the stack (bank 0), with the

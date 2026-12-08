@@ -1,7 +1,7 @@
 #!/bin/sh
 # oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
 # oocc's native 65816 tests: each test/oocc/c/*.c is compiled with cc65 --native816, assembled, linked with
-# the native library (lib/native816.lib: crt0, the runtime and the C library), and run in run816, in a work folder
+# the native library (lib/oocc.lib: crt0, the runtime and the C library), and run in run816, in a work folder
 # of its own (files it writes go there) with the words of its "args: ..." comment, if it has one, after the image
 # and stdin from /dev/null; its exit code must be the one its "expect: N" comment gives. It has 10,000,000 cycles,
 # or the number its "cycles: N" comment gives (C4(c): qsortbig.c).
@@ -27,10 +27,10 @@
 # answer 2); empty, the compiler's own code.
 set -e
 # OOCC_MODEL: the data model (C4(c), spec/abi-65816.md section 9): small, the default, or large, which compiles
-# with --data-model large and links lib/native816-large.lib by native816-large.cfg
+# with --data-model large and links lib/oocc-large.lib by run816-large.cfg
 case ${OOCC_MODEL:-small} in
-    small) MODEL= ; LIBNAME=native816 ;;
-    large) MODEL="--data-model large" ; LIBNAME=native816-large ;;
+    small) MODEL= ; LIBNAME=oocc ; CFGNAME=run816 ;;
+    large) MODEL="--data-model large" ; LIBNAME=oocc-large ; CFGNAME=run816-large ;;
     *) echo "$0: OOCC_MODEL is small or large, not '$OOCC_MODEL'" >&2; exit 2 ;;
 esac
 [ $# -eq 2 ] || { echo "usage: $0 RUN816 BINDIR" >&2; exit 2; }
@@ -40,7 +40,7 @@ H=$(cd "$(dirname "$0")" && pwd)
 W=$(mktemp -d "${TMPDIR:-/tmp}/oocc-native.XXXXXX")
 L=$H/../../lib
 INC="-I $H/../../include"
-[ -f "$L/$LIBNAME.lib" ] && [ -f "$L/$LIBNAME.cfg" ] ||
+[ -f "$L/$LIBNAME.lib" ] && [ -f "$L/$CFGNAME.cfg" ] ||
     { echo "no lib/$LIBNAME.lib: build it with make lib" >&2; exit 2; }
 
 # one FILE EXPECT [ARG...]: 0 if FILE built and, given the ARGs, exited EXPECT
@@ -48,7 +48,7 @@ one() {
     n=$(basename "$1" .c)
     "$BIN/cc65" --native816 $MODEL $OOCC_OPT $INC -W -unused-param -o "$W/$n.s" "$1" &&
     "$BIN/ca65" -o "$W/$n.o" "$W/$n.s" &&
-    "$BIN/ld65" -C "$L/$LIBNAME.cfg" -o "$W/$n.bin" "$W/$n.o" "$L/$LIBNAME.lib" || return 1
+    "$BIN/ld65" -C "$L/$CFGNAME.cfg" -o "$W/$n.bin" "$W/$n.o" "$L/$LIBNAME.lib" || return 1
     e=$2
     shift 2
     set +e
@@ -127,7 +127,7 @@ fi
 awk '{ print } /^\tlda / { print "\tpha" }' "$W/ret42.s" > "$W/unbal.s"
 grep -q '^.pha' "$W/unbal.s" || { echo "FAIL: no PHA went into the unbalanced main"; fail=$((fail + 1)); }
 "$BIN/ca65" -o "$W/unbal.o" "$W/unbal.s"
-"$BIN/ld65" -C "$L/$LIBNAME.cfg" -o "$W/unbal.bin" "$W/unbal.o" "$L/$LIBNAME.lib"
+"$BIN/ld65" -C "$L/$CFGNAME.cfg" -o "$W/unbal.bin" "$W/unbal.o" "$L/$LIBNAME.lib"
 set +e
 "$RUN816" -x 10000000 "$W/unbal.bin" >/dev/null 2>&1
 rc=$?

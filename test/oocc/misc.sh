@@ -13,10 +13,10 @@
 # answer 2); empty, the compiler's own code.
 set -e
 # OOCC_MODEL: the data model (C4(c), spec/abi-65816.md section 9): small, the default, or large, which compiles
-# with --data-model large and links lib/native816-large.lib by native816-large.cfg
+# with --data-model large and links lib/oocc-large.lib by run816-large.cfg
 case ${OOCC_MODEL:-small} in
-    small) MODEL= ; LIBNAME=native816 ;;
-    large) MODEL="--data-model large" ; LIBNAME=native816-large ;;
+    small) MODEL= ; LIBNAME=oocc ; CFGNAME=run816 ;;
+    large) MODEL="--data-model large" ; LIBNAME=oocc-large ; CFGNAME=run816-large ;;
     *) echo "$0: OOCC_MODEL is small or large, not '$OOCC_MODEL'" >&2; exit 2 ;;
 esac
 
@@ -28,7 +28,7 @@ BIN=$(cd "$2" && pwd)
 H=$(cd "$(dirname "$0")" && pwd)
 R=$(cd "$H/../.." && pwd)
 M=$R/test/corpus/misc
-[ -f "$R/lib/$LIBNAME.lib" ] && [ -f "$R/lib/$LIBNAME.cfg" ] ||
+[ -f "$R/lib/$LIBNAME.lib" ] && [ -f "$R/lib/$CFGNAME.cfg" ] ||
     { echo "no lib/$LIBNAME.lib: build it with make lib" >&2; exit 2; }
 W=$(mktemp -d "${TMPDIR:-/tmp}/oocc-misc.XXXXXX")
 "${HOSTCC:-gcc}" -O2 -o "$W/isequal" "$R/test/corpus/isequal.c"
@@ -65,7 +65,7 @@ build() {
     # shellcheck disable=SC2046 # the options are words
     "$BIN/cc65" --native816 $MODEL $OOCC_OPT -I "$R/include" $(opts "$1") -o "$W/$1.s" "$M/$1.c" >"$W/$1.log" 2>&1 &&
     "$BIN/ca65" -o "$W/$1.o" "$W/$1.s" >>"$W/$1.log" 2>&1 &&
-    "$BIN/ld65" -C "$R/lib/$LIBNAME.cfg" -o "$W/$1.bin" "$W/$1.o" "$R/lib/$LIBNAME.lib" >>"$W/$1.log" 2>&1
+    "$BIN/ld65" -C "$R/lib/$CFGNAME.cfg" -o "$W/$1.bin" "$W/$1.o" "$R/lib/$LIBNAME.lib" >>"$W/$1.log" 2>&1
 }
 
 # runs NAME LIMIT: run816's exit code, the output in W/NAME.out

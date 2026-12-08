@@ -1,7 +1,7 @@
 #!/bin/sh
 # oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
 # oocc C1(e1): test/corpus/val natively. Every program in test/corpus/val is compiled with cc65 --native816, linked with
-# lib/native816.lib, and run in run816, and must exit 0, as it does on the 6502; but for those listed below, each
+# lib/oocc.lib, and run in run816, and must exit 0, as it does on the 6502; but for those listed below, each
 # for its reason (plans/c1e-libc.md: answer 3 allows three reasons; the owner ruled on the others). Each runs in a
 # folder of its own, stdin from /dev/null (C1(e2): files lead to the host's, plans/c1e2-hostio.md). The list must
 # be exact: a listed program not in test/corpus/val fails the run. Every program to run must report; an empty run
@@ -12,10 +12,10 @@
 # answer 2); empty, the compiler's own code.
 set -e
 # OOCC_MODEL: the data model (C4(c), spec/abi-65816.md section 9): small, the default, or large, which compiles
-# with --data-model large and links lib/native816-large.lib by native816-large.cfg
+# with --data-model large and links lib/oocc-large.lib by run816-large.cfg
 case ${OOCC_MODEL:-small} in
-    small) MODEL= ; LIBNAME=native816 ;;
-    large) MODEL="--data-model large" ; LIBNAME=native816-large ;;
+    small) MODEL= ; LIBNAME=oocc ; CFGNAME=run816 ;;
+    large) MODEL="--data-model large" ; LIBNAME=oocc-large ; CFGNAME=run816-large ;;
     *) echo "$0: OOCC_MODEL is small or large, not '$OOCC_MODEL'" >&2; exit 2 ;;
 esac
 
@@ -24,7 +24,7 @@ run() {
     n=$(basename "$1" .c)
     "$BIN/cc65" --native816 $MODEL $OOCC_OPT -I "$R/include" -o "$W/$n.s" "$1" >"$W/$n.log" 2>&1 &&
     "$BIN/ca65" -o "$W/$n.o" "$W/$n.s" >>"$W/$n.log" 2>&1 &&
-    "$BIN/ld65" -C "$R/lib/$LIBNAME.cfg" -o "$W/$n.bin" "$W/$n.o" "$R/lib/$LIBNAME.lib" >>"$W/$n.log" 2>&1 ||
+    "$BIN/ld65" -C "$R/lib/$CFGNAME.cfg" -o "$W/$n.bin" "$W/$n.o" "$R/lib/$LIBNAME.lib" >>"$W/$n.log" 2>&1 ||
         { echo "$n: didn't build: $(grep -i -m1 'error' "$W/$n.log")"; return 1; }
     # In a folder of its own (a program's files go there), stdin from /dev/null
     rm -rf "$W/run.$n"
@@ -123,7 +123,7 @@ lists() {
     #   that n isn't in the zero page: in the large model the cast keeps only the address within the data bank, and
     #   with the library's data now small (the lean start), n is below $100 there.
     LARGE_MODEL=
-    if [ "$LIBNAME" = native816-large ]; then
+    if [ "$LIBNAME" = oocc-large ]; then
         LARGE_MODEL="bzero pptest3 void-size1 lib_common_malloc bss-name-decl"
     fi
 }
@@ -158,7 +158,7 @@ BIN=$2
 H=$(cd "$(dirname "$0")" && pwd)
 R=$(cd "$H/../.." && pwd)
 VAL=$R/test/corpus/val
-[ -f "$R/lib/$LIBNAME.lib" ] && [ -f "$R/lib/$LIBNAME.cfg" ] ||
+[ -f "$R/lib/$LIBNAME.lib" ] && [ -f "$R/lib/$CFGNAME.cfg" ] ||
     { echo "no lib/$LIBNAME.lib: build it with make lib" >&2; exit 2; }
 W=$(mktemp -d "${TMPDIR:-/tmp}/oocc-val.XXXXXX")
 

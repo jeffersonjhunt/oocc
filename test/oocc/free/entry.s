@@ -1,6 +1,6 @@
 ; oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
 ; oocc: the entry of the freestanding library's test image (test/oocc/free/run.sh), in place of a crt0, as OODOS's
-; OOFS.BIN has its own head.s: it is linked with lib/native816-free-large.lib and nothing else.
+; OOFS.BIN has its own head.s: it is linked with lib/oocc-free-large.lib and nothing else.
 ;
 ; run816 calls it by JSL at $010000 with D = 0 and DBR = 0. It:
 ;   - fills bank 0's page 0 with GUARD, the bytes of C's direct page past the 64 a context gives the compiler

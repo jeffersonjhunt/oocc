@@ -30,8 +30,8 @@ fail=0
 # build MODEL NAME [CA65 OPTIONS]: irqdp.c and stub.s as NAME.bin, and its labels
 build() {
     case $1 in
-        small) model= ; asm= ; lib=native816 ;;
-        large) model="--data-model large" ; asm="-D __OOCC_LARGE__=1" ; lib=native816-large ;;
+        small) model= ; asm= ; lib=oocc ; cfg=run816 ;;
+        large) model="--data-model large" ; asm="-D __OOCC_LARGE__=1" ; lib=oocc-large ; cfg=run816-large ;;
     esac
     n=$2
     shift 2
@@ -40,7 +40,7 @@ build() {
     "$BIN/cc65" --native816 $model $OOCC_OPT -o "$W/$n.s" "$H/irqdp.c" &&
         "$BIN/ca65" -o "$W/$n.o" "$W/$n.s" &&
         "$BIN/ca65" $asm "$@" -o "$W/$n-stub.o" "$H/stub.s" &&
-        "$BIN/ld65" -C "$R/lib/$lib.cfg" -Ln "$W/$n.lbl" -o "$W/$n.bin" "$W/$n.o" "$W/$n-stub.o" "$R/lib/$lib.lib"
+        "$BIN/ld65" -C "$R/lib/$cfg.cfg" -Ln "$W/$n.lbl" -o "$W/$n.bin" "$W/$n.o" "$W/$n-stub.o" "$R/lib/$lib.lib"
 }
 
 # run NAME: run816's exit code for NAME.bin, interrupted every 100,000 cycles

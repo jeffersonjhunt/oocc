@@ -25,7 +25,7 @@
         .forceimport __oocc_model_small  ; bank-0 pointers: the small model's (spec/abi-65816.md 9.1)
 .endif
 
-        .segment "LIBCODE"     ; the library's code: bank 2 (native.cfg)
+        .segment "LIBCODE"     ; the library's code: bank 2 (run816.cfg)
 
 r4      = $10                   ; r4-r7, callee-saved: 16 bytes, through D
 
