@@ -24,7 +24,7 @@ git -C "$ROOT" archive --format=tar HEAD |
 ssh "$HOST" "cd ~/$REMOTE_DIR && export OOE6502_URL='$URL' OODOS_URL='$DOS' OOFS_URL='$FS' &&
     J=\$(nproc 2>/dev/null || echo 2) && echo \"oocc OODOS suites: $SHA on \$(uname -m) (\$(hostname)), -j\$J\" &&
     make -j\$J bin QUIET=1 'BUILD_ID=Git $SHA' >build.log 2>&1 &&
-    make -j\$J -C libsrc native816 QUIET=1 >>build.log 2>&1 || { tail -20 build.log; exit 1; }
+    make -j\$J lib QUIET=1 >>build.log 2>&1 || { tail -20 build.log; exit 1; }
     s=\$(date +%s); sh test/oodos/suites.sh bin; rc=\$?
     echo \"the suites: \$((\$(date +%s) - s)) s\"
     cd && rm -rf ~/$REMOTE_DIR; exit \$rc"

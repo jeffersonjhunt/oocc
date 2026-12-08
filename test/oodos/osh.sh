@@ -21,7 +21,7 @@ H=$(cd "$(dirname "$0")" && pwd)
 R=$(cd "$H/../.." && pwd)
 OODOS=$(sh "$R/ci/fetch-pin.sh" oodos)
 OSINC=$OODOS/oodos2/include
-OODOSH=$R/include/native816/oodos.h
+OODOSH=$R/include/oodos.h
 PENDING=
 W=$(mktemp -d "${TMPDIR:-/tmp}/oocc-osh.XXXXXX")
 trap 'rm -rf "$W"' EXIT

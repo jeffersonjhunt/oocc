@@ -2,7 +2,7 @@
 # oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
 # oocc C2: oodos's stage S1 trial built by oocc and run on the emulated OO-2 (plans/c2-oo2.md): the acceptance
 # test of BRIEF's stage C2. liboofs (oofs at util/run816/oofs.pin) and the trial's shared sources (oodos at
-# util/run816/oodos.pin: smoke.c, trial.c, print.c, s1.h) are built by cc65 --native816 with oocc's own main816.c
+# util/run816/oodos.pin: smoke.c, trial.c, print.c, s1.h) are built by cc65 with oocc's own main816.c
 # and s1.s (test/oo2/s1/), linked with lib/oo2.lib by lib/oo2.cfg, and run by oodos's harness
 # (test/s1/run816.cpp, unchanged) on kit oo2/0.9 of ooe-6502 at util/run816/ooe-6502.pin. The run passes only if
 # the harness's checks all hold: the image returns to the monitor, COM1's trial lines are the host's (the same
@@ -36,7 +36,7 @@ BIN=$(cd "$1" && pwd)
 R=$(cd "$(dirname "$0")/../.." && pwd)
 T=$R/test/oo2/s1
 [ -f "$R/lib/$LIBNAME.lib" ] && [ -f "$R/lib/$LIBNAME.cfg" ] ||
-    { echo "no lib/$LIBNAME.lib: build it with make -C libsrc native816" >&2; exit 2; }
+    { echo "no lib/$LIBNAME.lib: build it with make lib" >&2; exit 2; }
 OODOS=$(sh "$R/ci/fetch-pin.sh" oodos)
 OOFS=$(sh "$R/ci/fetch-pin.sh" oofs)
 S1=$OODOS/test/s1
@@ -61,7 +61,7 @@ HOSTCC=${HOSTCC:-gcc}
 (cd "$W" && ./host_ref ref.img >ref.txt) || { echo "FAIL: the host's reference failed"; exit 1; }
 
 # The trial by oocc: each C file compiled once to measure its code, then again into the segment chosen for it
-CFLAGS="--native816 $MODEL -O --standard c99 -I $R/include/native816 -I $OOFS/include -I $OOFS/lib -I $S1"
+CFLAGS="$MODEL -O --standard c99 -I $R/include -I $OOFS/include -I $OOFS/lib -I $S1"
 SRCS="$OOFS/lib/*.c $S1/smoke.c $S1/trial.c $S1/print.c $T/main816.c"
 : >"$W/sizes"
 for f in $SRCS; do

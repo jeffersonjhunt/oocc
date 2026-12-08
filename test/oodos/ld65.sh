@@ -28,7 +28,7 @@ set -e
 BIN=$(cd "$1" && pwd)
 H=$(cd "$(dirname "$0")" && pwd)
 R=$(cd "$H/../.." && pwd)
-[ -f "$R/lib/oodos.lib" ] || { echo "no lib/oodos.lib: build it with make -C libsrc native816" >&2; exit 2; }
+[ -f "$R/lib/oodos.lib" ] || { echo "no lib/oodos.lib: build it with make lib" >&2; exit 2; }
 OODOS=$(sh "$R/ci/fetch-pin.sh" oodos)
 MK=$OODOS/tools/mk816.py
 W=$(mktemp -d "${TMPDIR:-/tmp}/oocc-ld65-816.XXXXXX")
@@ -106,7 +106,7 @@ for t in two twice; do
 done
 
 # The small model's object
-"$BIN/cc65" --native816 -I "$R/include/native816" -o "$W/small.s" "$H/runner.c"
+"$BIN/cc65" -I "$R/include" -o "$W/small.s" "$H/runner.c"
 "$BIN/ca65" -o "$W/small.o" "$W/small.s"
 if "$BIN/ld65" -t oodos -o "$W/small.816" "$W/small.o" "$R/lib/oodos.lib" >"$W/small.log" 2>&1; then
     bad "a small-model object linked for OODOS"

@@ -1,6 +1,6 @@
 #!/bin/sh
 # oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
-# oocc: the freestanding library (lib/native816-free-large.lib; plans/oodos-kernel-asks.md, ask 1; spec/abi-65816.md
+# oocc: the freestanding library (lib/oocc-free-large.lib; plans/oodos-kernel-asks.md, ask 1; spec/abi-65816.md
 # 9.7) under run816, in images with no crt0: entry.s, free.c and the library, nothing else, linked by free.cfg.
 #
 # - free: every routine in the library called and checked, with D on a page of its own and DBR the data bank
@@ -23,8 +23,8 @@ RUN816=$1
 BIN=$2
 H=$(cd "$(dirname "$0")" && pwd)
 R=$(cd "$H/../../.." && pwd)
-LIB=$R/lib/native816-free-large.lib
-[ -f "$LIB" ] || { echo "no lib/native816-free-large.lib: build it with make -C libsrc native816" >&2; exit 2; }
+LIB=$R/lib/oocc-free-large.lib
+[ -f "$LIB" ] || { echo "no lib/oocc-free-large.lib: build it with make lib" >&2; exit 2; }
 W=$(mktemp -d "${TMPDIR:-/tmp}/oocc-free.XXXXXX")
 trap 'rm -rf "$W"' EXIT
 pass=0
@@ -39,7 +39,7 @@ build() {
     n=$1
     shift
     # shellcheck disable=SC2086 # options are words
-    "$BIN/cc65" --native816 --data-model large $OOCC_OPT -I "$R/include/native816" -W error "$@" -o "$W/$n.s" "$H/free.c" &&
+    "$BIN/cc65" --data-model large $OOCC_OPT -I "$R/include" -W error "$@" -o "$W/$n.s" "$H/free.c" &&
         "$BIN/ca65" -o "$W/$n.o" "$W/$n.s" &&
         "$BIN/ld65" -C "$H/free.cfg" -Ln "$W/$n.lbl" -o "$W/$n.bin" "$W/entry.o" "$W/$n.o" "$LIB"
 }

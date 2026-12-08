@@ -1,5 +1,5 @@
 /* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
-/* oocc C1(e1): setjmp() and longjmp() (libsrc/native816/setjmp.s): the value setjmp returns the second time (1
+/* oocc C1(e1): setjmp() and longjmp() (libsrc/setjmp.s): the value setjmp returns the second time (1
 ** for a longjmp of 0), a jump out of nested calls with the stack put back, and D put back after a jump from code
 ** running with D elsewhere (anyd.c's oocc_call_with_d). expect: 42 */
 #include <setjmp.h>

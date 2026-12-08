@@ -1,9 +1,9 @@
 PDCLib, the Public Domain C Library
 https://github.com/DevSolar/pdclib
 
-oocc's C library for the native 65816 back end, in libsrc/native816/pdclib and
-include/native816, began as PDCLib at its commit 38b588d (2026-08-19); see
-libsrc/native816/pdclib/README-oocc.md. PDCLib is released under CC0 1.0
+oocc's C library for the native 65816 back end, in libsrc/pdclib and
+include/, began as PDCLib at its commit 38b588d (2026-08-19); see
+libsrc/pdclib/README-oocc.md. PDCLib is released under CC0 1.0
 Universal, whose text (PDCLib's COPYING.CC0) follows. After it, PDCLib's notes
 on the third-party code it contains (its 3rdPartySources.txt): oocc does not
 compile dlmalloc or tzcode, but their files are still in the tree.

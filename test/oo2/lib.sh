@@ -1,6 +1,6 @@
 #!/bin/sh
 # oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
-# oocc C2: lib/oo2.lib on the emulated OO-2 (plans/c2-oo2.md): each test/oo2/c/*.c is built with cc65 --native816,
+# oocc C2: lib/oo2.lib on the emulated OO-2 (plans/c2-oo2.md): each test/oo2/c/*.c is built with cc65,
 # linked with lib/oo2.lib by lib/oo2.cfg, run by the ROM monitor on kit oo2/0.9 (oo2run), and what it prints on
 # COM1 must be test/oo2/c/NAME.out, line ends as LF. An empty
 # set fails; a program that doesn't return to the monitor fails. C4(c): NAME.s beside NAME.c, if there is one, is
@@ -26,7 +26,7 @@ esac
 BIN=$(cd "$1" && pwd)
 R=$(cd "$(dirname "$0")/../.." && pwd)
 [ -f "$R/lib/$LIBNAME.lib" ] && [ -f "$R/lib/$LIBNAME.cfg" ] ||
-    { echo "no lib/$LIBNAME.lib: build it with make -C libsrc native816" >&2; exit 2; }
+    { echo "no lib/$LIBNAME.lib: build it with make lib" >&2; exit 2; }
 PIN=$(head -1 "$R/util/run816/ooe-6502.pin")
 OOE=${OOCC_CACHE:-$HOME/.cache/oocc}/ooe-6502-$PIN
 [ -f "$OOE/.oocc-built" ] || sh "$R/ci/run816.sh" "$(mktemp -d)" >/dev/null
@@ -42,7 +42,7 @@ build() {
     i=$2
     shift 2
     # shellcheck disable=SC2086 # options are words
-    "$BIN/cc65" --native816 $MODEL $OOCC_OPT -I "$R/include/native816" -o "$W/$b.s" "$c" \
+    "$BIN/cc65" $MODEL $OOCC_OPT -I "$R/include" -o "$W/$b.s" "$c" \
         >"$W/$b.log" 2>&1 &&
     "$BIN/ca65" -o "$W/$b.o" "$W/$b.s" >>"$W/$b.log" 2>&1 || return 1
     hook=

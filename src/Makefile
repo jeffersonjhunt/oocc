@@ -21,13 +21,13 @@ PROGS = ar65 \
 .SUFFIXES:
 
 bindir  := $(PREFIX)/bin
-datadir := $(PREFIX)/share/cc65
+datadir := $(PREFIX)/share/oocc
 
-CA65_INC = $(datadir)/asminc
-CC65_INC = $(datadir)/include
-LD65_LIB = $(datadir)/lib
-LD65_OBJ = $(datadir)/lib
-LD65_CFG = $(datadir)/cfg
+OOCC_ASMINC = $(datadir)/asminc
+OOCC_INC    = $(datadir)/include
+OOCC_LIB    = $(datadir)/lib
+OOCC_OBJ    = $(datadir)/lib
+OOCC_CFG    = $(datadir)/cfg
 
 ifdef CMD_EXE
   NULLDEV = nul:
@@ -80,8 +80,8 @@ endif
 
 CFLAGS += -MMD -MP -O3 -I common \
           -Wall -Wextra -Wno-char-subscripts $(USER_CFLAGS) \
-          -DCA65_INC="\"$(CA65_INC)\"" -DCC65_INC="\"$(CC65_INC)\"" \
-          -DLD65_LIB="\"$(LD65_LIB)\"" -DLD65_OBJ="\"$(LD65_OBJ)\"" -DLD65_CFG="\"$(LD65_CFG)\"" \
+          -DOOCC_ASMINC="\"$(OOCC_ASMINC)\"" -DOOCC_INC="\"$(OOCC_INC)\"" \
+          -DOOCC_LIB="\"$(OOCC_LIB)\"" -DOOCC_OBJ="\"$(OOCC_OBJ)\"" -DOOCC_CFG="\"$(OOCC_CFG)\"" \
           -DBUILD_ID="\"$(BUILD_ID)\""
 
 LDLIBS += -lm
@@ -146,8 +146,8 @@ unavail:
 endif # CMD_EXE
 
 zip:
-	@cd .. && zip cc65 bin/*
-	@echo 'https://github.com/cc65/cc65/commits/'$(word 2,$(BUILD_ID))|zip -zq ../cc65
+	@cd .. && zip oocc bin/*
+	@echo 'https://github.com/cc65/cc65/commits/'$(word 2,$(BUILD_ID))|zip -zq ../oocc
 
 define OBJS_template
 

@@ -2,12 +2,12 @@
 # oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
 # oocc C4(b): the large data model (spec/abi-65816.md section 9, plans/c4-large-data.md) under run816. Every
 # library-free test in test/oocc/c (those with no #include: the large model's library is C4(c)'s) and every test in
-# test/oocc/large/ is compiled with cc65 --native816 --data-model large, linked with test/oocc/large/crt0.s (static
-# data in bank 2, DBR set to it) and the runtime helpers (libsrc/native816/rt816.s) by large.cfg, and run; its exit
+# test/oocc/large/ is compiled with cc65 --data-model large, linked with test/oocc/large/crt0.s (static
+# data in bank 2, DBR set to it) and the runtime helpers (libsrc/rt816.s) by large.cfg, and run; its exit
 # code must be the one its "expect: N" comment gives. run816 turns a crash into 255 and a hang into 254. All 44 must
 # run (a test in test/oocc/large/ with #include is a failure, not skipped); volread.c's volatile reads must survive -O.
 # Then the checks are shown to fail: ret42.c held to 43 must be reported as a failure; and the model guard (9.1): a
-# large object must not link with the small model's library (lib/native816.lib, which must be built), nor with its
+# large object must not link with the small model's library (lib/oocc.lib, which must be built), nor with its
 # memcpy alone, nor a small one with the large crt0.
 #
 # Usage: test/oocc/large/run.sh RUN816 BINDIR
@@ -19,10 +19,10 @@ BIN=$2
 H=$(cd "$(dirname "$0")" && pwd)
 R=$(cd "$H/../../.." && pwd)
 W=$(mktemp -d "${TMPDIR:-/tmp}/oocc-large.XXXXXX")
-CC="--native816 --data-model large"
+CC="--data-model large"
 
 "$BIN/ca65" -o "$W/crt0.o" "$H/crt0.s"
-"$BIN/ca65" -o "$W/rt816.o" "$R/libsrc/native816/rt816.s"
+"$BIN/ca65" -o "$W/rt816.o" "$R/libsrc/rt816.s"
 
 # one FILE EXPECT: 0 if FILE built in the large model and exited EXPECT
 one() {
@@ -77,10 +77,10 @@ if one "$R/test/oocc/c/ret42.c" 43 >/dev/null; then
     fail=$((fail + 1))
 fi
 # The model guard: a large object with the small library (crt0 included), and a small object with the large crt0
-if [ ! -f "$R/lib/native816.lib" ]; then
-    echo "FAIL: no lib/native816.lib (make -C libsrc native816): the guard's checks can't run"
+if [ ! -f "$R/lib/oocc.lib" ]; then
+    echo "FAIL: no lib/oocc.lib (make lib): the guard's checks can't run"
     fail=$((fail + 1))
-elif "$BIN/ld65" -C "$R/lib/native816.cfg" -o "$W/mix1.bin" "$W/ret42.o" "$R/lib/native816.lib" >/dev/null 2>&1; then
+elif "$BIN/ld65" -C "$R/lib/run816.cfg" -o "$W/mix1.bin" "$W/ret42.o" "$R/lib/oocc.lib" >/dev/null 2>&1; then
     echo "FAIL: a large-model object linked with the small model's library"
     fail=$((fail + 1))
 else
@@ -92,20 +92,20 @@ else
     # shellcheck disable=SC2086 # options are words
     "$BIN/cc65" $CC $OOCC_OPT -o "$W/mix3.s" "$W/mix3.c"
     "$BIN/ca65" -o "$W/mix3.o" "$W/mix3.s"
-    grep -v 'forceimport' "$R/libsrc/native816/string/memcpy.s" >"$W/memcpy-free.s"
+    grep -v 'forceimport' "$R/libsrc/string/memcpy.s" >"$W/memcpy-free.s"
     "$BIN/ca65" -o "$W/memcpy-free.o" "$W/memcpy-free.s"
     if ! "$BIN/ld65" -C "$H/large.cfg" -o "$W/mix3a.bin" "$W/crt0.o" "$W/mix3.o" "$W/rt816.o" "$W/memcpy-free.o" \
         >/dev/null 2>&1; then
         echo "FAIL: a large object and memcpy without the guard didn't link: the memcpy check proves nothing"
         fail=$((fail + 1))
     elif "$BIN/ld65" -C "$H/large.cfg" -o "$W/mix3b.bin" "$W/crt0.o" "$W/mix3.o" "$W/rt816.o" \
-        "$R/lib/native816.lib" >/dev/null 2>&1; then
+        "$R/lib/oocc.lib" >/dev/null 2>&1; then
         echo "FAIL: a large-model object linked with the small model's memcpy"
         fail=$((fail + 1))
     fi
 fi
 # shellcheck disable=SC2086 # options are words
-"$BIN/cc65" --native816 $OOCC_OPT -o "$W/small.s" "$R/test/oocc/c/ret42.c"
+"$BIN/cc65" $OOCC_OPT -o "$W/small.s" "$R/test/oocc/c/ret42.c"
 "$BIN/ca65" -o "$W/small.o" "$W/small.s"
 if "$BIN/ld65" -C "$H/large.cfg" -o "$W/mix2.bin" "$W/crt0.o" "$W/small.o" "$W/rt816.o" >/dev/null 2>&1; then
     echo "FAIL: a small-model object linked with the large model's crt0"

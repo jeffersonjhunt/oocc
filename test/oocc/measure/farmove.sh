@@ -1,7 +1,7 @@
 #!/bin/sh
 # oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
 # oocc C4(c): the far memcpy measurement (plans/c4-large-data.md, C4(c) point 5). farmove.c is built in the large
-# data model with -O and linked with lib/native816-large.lib and, but for "lib", one of the memcpys here in place of
+# data model with -O and linked with lib/oocc-large.lib and, but for "lib", one of the memcpys here in place of
 # the library's: lib, the library's (answer 4 (c), string/farmove.inc: the same as c since the owner's "i"); a, a
 # stub in the data bank (4 (a)); b, a word loop (4 (b)); c, 4 (c) tightened; n, one that copies nothing. Each is run
 # with 100 and with 2,100 calls, and the difference over 2,000 is the cycles a call: the loop, the arguments, the
@@ -16,20 +16,20 @@ BIN=$2
 H=$(cd "$(dirname "$0")" && pwd)
 R=$(cd "$H/../../.." && pwd)
 L=$R/lib
-[ -f "$L/native816-large.lib" ] || { echo "no lib/native816-large.lib: make -C libsrc native816" >&2; exit 2; }
+[ -f "$L/oocc-large.lib" ] || { echo "no lib/oocc-large.lib: make lib" >&2; exit 2; }
 W=$(mktemp -d "${TMPDIR:-/tmp}/farmove.XXXXXX")
 
 # cycles VARIANT N CROSS REPS [OPTION]: run816's cycle count for the whole run
 cycles() {
     # shellcheck disable=SC2086 # the option is a word, or none
-    "$BIN/cc65" --native816 --data-model large -O -I "$R/include/native816" $5 -DN="$2" -DCROSS="$3" -DREPS="$4" \
+    "$BIN/cc65" --data-model large -O -I "$R/include" $5 -DN="$2" -DCROSS="$3" -DREPS="$4" \
         -o "$W/t.s" "$H/farmove.c"
     "$BIN/ca65" -o "$W/t.o" "$W/t.s"
     if [ "$1" = lib ]; then
-        "$BIN/ld65" -C "$L/native816-large.cfg" -o "$W/t.bin" "$W/t.o" "$L/native816-large.lib"
+        "$BIN/ld65" -C "$L/run816-large.cfg" -o "$W/t.bin" "$W/t.o" "$L/oocc-large.lib"
     else
         "$BIN/ca65" -o "$W/v.o" "$H/farmove_$1.s"
-        "$BIN/ld65" -C "$L/native816-large.cfg" -o "$W/t.bin" "$W/t.o" "$W/v.o" "$L/native816-large.lib"
+        "$BIN/ld65" -C "$L/run816-large.cfg" -o "$W/t.bin" "$W/t.o" "$W/v.o" "$L/oocc-large.lib"
     fi
     "$RUN816" -x 0 -c "$W/t.bin" 2>&1 >/dev/null | sed -n 's/ cycles$//p'
 }

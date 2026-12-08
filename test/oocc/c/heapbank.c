@@ -3,7 +3,7 @@
 ** each written whole and checked, freed in an order that leaves holes, and reused; the smallest blocks are freed
 ** and taken again, as a free block keeps its next pointer in its bytes (4 in the large model); and when all is
 ** freed, the heap is as it was. In the large model the heap is a bank of its own (bank 4 under run816,
-** native816-large.cfg), and each block must be in it, none ending at its last byte, $04FFFF (spec/abi-65816.md
+** run816-large.cfg), and each block must be in it, none ending at its last byte, $04FFFF (spec/abi-65816.md
 ** 9.3). Seen to fail (each in a scratch copy): the smallest block left 4 bytes in the large model (a free block's
 ** next pointer runs into the next block's size: 13), the heap given its bank's last byte too (its end wraps to the
 ** bank's start: 1), and the heap moved 16 bytes up its bank, so that it crosses into the next (4); and before

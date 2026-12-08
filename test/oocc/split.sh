@@ -105,8 +105,8 @@ if [ "$1" = "--gen" ]; then
 fi
 
 case ${OOCC_MODEL:-small} in
-    small) MODEL= ; LIBNAME=native816 ; OO2=oo2 ;;
-    large) MODEL="--data-model large" ; LIBNAME=native816-large ; OO2=oo2-large ;;
+    small) MODEL= ; LIBNAME=oocc ; CFGNAME=run816 ; OO2=oo2 ;;
+    large) MODEL="--data-model large" ; LIBNAME=oocc-large ; CFGNAME=run816-large ; OO2=oo2-large ;;
     *) echo "$0: OOCC_MODEL is small or large, not '$OOCC_MODEL'" >&2; exit 2 ;;
 esac
 [ $# -eq 2 ] || { echo "usage: $0 RUN816 BINDIR" >&2; exit 2; }
@@ -115,8 +115,8 @@ BIN=$2
 H=$(cd "$(dirname "$0")" && pwd)
 R=$(cd "$H/../.." && pwd)
 L=$R/lib
-[ -f "$L/$LIBNAME.lib" ] && [ -f "$L/$LIBNAME.cfg" ] && [ -f "$L/$OO2.lib" ] && [ -f "$L/$OO2.cfg" ] ||
-    { echo "no lib/$LIBNAME.lib: build it with make -C libsrc native816" >&2; exit 2; }
+[ -f "$L/$LIBNAME.lib" ] && [ -f "$L/$CFGNAME.cfg" ] && [ -f "$L/$OO2.lib" ] && [ -f "$L/$OO2.cfg" ] ||
+    { echo "no lib/$LIBNAME.lib: build it with make lib" >&2; exit 2; }
 W=$(mktemp -d "${TMPDIR:-/tmp}/oocc-split.XXXXXX")
 trap 'rm -rf "$W"' EXIT
 
@@ -128,9 +128,9 @@ gen >"$W/split.c"
 "$W/host" >"$W/host.txt"
 
 # shellcheck disable=SC2086 # MODEL and OOCC_OPT are words
-"$BIN/cc65" --native816 $MODEL $OOCC_OPT -I "$R/include/native816" -o "$W/split.s" "$W/split.c"
+"$BIN/cc65" $MODEL $OOCC_OPT -I "$R/include" -o "$W/split.s" "$W/split.c"
 "$BIN/ca65" -o "$W/split.o" "$W/split.s"
-"$BIN/ld65" -C "$L/$LIBNAME.cfg" -m "$W/split.map" -o "$W/split.bin" "$W/split.o" "$L/$LIBNAME.lib"
+"$BIN/ld65" -C "$L/$CFGNAME.cfg" -m "$W/split.map" -o "$W/split.bin" "$W/split.o" "$L/$LIBNAME.lib"
 
 # Its code: more than a bank, in more than one segment
 code=$("$BIN/od65" --dump-segsize "$W/split.o" | awk '$1 ~ /^CODE[0-9]*:$/ { n++; s += $2 } END { print n + 0, s + 0 }')
@@ -165,7 +165,7 @@ fi
 bound() { # FILE: "NAME COUNT SIZE" a line in $W/bound.pairs for each of its functions; 1 if it didn't build
     b=$W/bound.$(basename "$1" .c)
     # shellcheck disable=SC2086 # MODEL and OOCC_OPT are words
-    "$BIN/cc65" --native816 $MODEL $OOCC_OPT -v -v -I "$R/include/native816" -o "$b.s" "$1" 2>"$b.err" |
+    "$BIN/cc65" $MODEL $OOCC_OPT -v -v -I "$R/include" -o "$b.s" "$1" 2>"$b.err" |
         sed -n "s/^Code of '\(.*\)': at most \([0-9]*\) bytes$/\1 \2/p" | LC_ALL=C sort >"$b.count" || return 1
     awk '{ l[NR] = $0 }
         END {
@@ -195,10 +195,10 @@ nb=$(wc -l <"$W/bound.pairs")
 # small model, bank 3 in the large), not filled out past it (ld65's fillgap)
 printf 'int main (void) { return 0; }\n' >"$W/small.c"
 # shellcheck disable=SC2086 # MODEL and OOCC_OPT are words
-"$BIN/cc65" --native816 $MODEL $OOCC_OPT -o "$W/small.s" "$W/small.c"
+"$BIN/cc65" $MODEL $OOCC_OPT -o "$W/small.s" "$W/small.c"
 "$BIN/ca65" -o "$W/small.o" "$W/small.s"
-"$BIN/ld65" -C "$L/$LIBNAME.cfg" -o "$W/small.bin" "$W/small.o" "$L/$LIBNAME.lib"
-case $LIBNAME in native816) end=131072 ;; *) end=196608 ;; esac
+"$BIN/ld65" -C "$L/$CFGNAME.cfg" -o "$W/small.bin" "$W/small.o" "$L/$LIBNAME.lib"
+case $LIBNAME in oocc) end=131072 ;; *) end=196608 ;; esac
 [ "$(wc -c <"$W/small.bin")" -lt "$end" ] ||
     bad "a program without CODE2 has an image of $(wc -c <"$W/small.bin") bytes, past the library's bank"
 

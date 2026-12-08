@@ -1,8 +1,8 @@
 #!/bin/sh
 # oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
 # oocc C1(e1): PDCLib's own tests, natively. Each PDCLib source the native library builds
-# (libsrc/native816/Makefile) carries a test driver, a main() built with -DTEST; each is compiled with cc65
-# --native816, linked with lib/native816.lib, and run in run816 (C1(e2): in a folder of its own holding the
+# (libsrc/Makefile) carries a test driver, a main() built with -DTEST; each is compiled with cc65
+# linked with lib/oocc.lib, and run in run816 (C1(e2): in a folder of its own holding the
 # test_support/ its files go in, stdin from /dev/null), and must exit 0. The drivers listed below are
 # not run, each for its reason, and the list must be exact: a listed driver that isn't built fails the run. An
 # empty run fails, and strlen's driver must fail against a strlen() that counts one too many.
@@ -12,10 +12,10 @@
 # answer 2); empty, the compiler's own code.
 set -e
 # OOCC_MODEL: the data model (C4(c), spec/abi-65816.md section 9): small, the default, or large, which compiles
-# with --data-model large and links lib/native816-large.lib by native816-large.cfg
+# with --data-model large and links lib/oocc-large.lib by run816-large.cfg
 case ${OOCC_MODEL:-small} in
-    small) MODEL= ; LIBNAME=native816 ;;
-    large) MODEL="--data-model large" ; LIBNAME=native816-large ;;
+    small) MODEL= ; LIBNAME=oocc ; CFGNAME=run816 ;;
+    large) MODEL="--data-model large" ; LIBNAME=oocc-large ; CFGNAME=run816-large ;;
     *) echo "$0: OOCC_MODEL is small or large, not '$OOCC_MODEL'" >&2; exit 2 ;;
 esac
 [ $# -eq 2 ] || { echo "usage: $0 RUN816 BINDIR" >&2; exit 2; }
@@ -24,9 +24,9 @@ BIN=$2
 H=$(cd "$(dirname "$0")" && pwd)
 R=$H/../..
 L=$R/lib
-P=$R/libsrc/native816
-[ -f "$L/$LIBNAME.lib" ] && [ -f "$L/$LIBNAME.cfg" ] ||
-    { echo "no lib/$LIBNAME.lib: build it with make -C libsrc native816" >&2; exit 2; }
+P=$R/libsrc/
+[ -f "$L/$LIBNAME.lib" ] && [ -f "$L/$CFGNAME.cfg" ] ||
+    { echo "no lib/$LIBNAME.lib: build it with make lib" >&2; exit 2; }
 W=$(mktemp -d "${TMPDIR:-/tmp}/oocc-pdclib.XXXXXX")
 
 # Not run, by driver name:
@@ -39,12 +39,12 @@ ELSEWHERE="abort_handler_s ignore_handler_s _PDCLIB_init_file_t strerrorlen_s _P
 #   and they run (only for the word -O itself: -Oi leaves them out, as before). Each listed is still
 #   compiled, and must still be refused so: one that compiles fails the run, so a stale entry shows.
 STREAMS="fprintf printf vfprintf vprintf"
-case " $OOCC_OPT " in *" -O "*) [ "$LIBNAME" = native816-large ] || STREAMS= ;; esac
+case " $OOCC_OPT " in *" -O "*) [ "$LIBNAME" = oocc-large ] || STREAMS= ;; esac
 # - they need a 64-bit intmax_t:
 INTMAX64="strtoimax strtoumax"
 SKIP=" $(echo $ELSEWHERE $STREAMS $INTMAX64) "
 
-# The functions the library has in assembly (libsrc/native816/string/, C3(a)): their drivers are built with
+# The functions the library has in assembly (libsrc/string/, C3(a)): their drivers are built with
 # -DREGTEST, which leaves out PDCLib's C copy of the function, so they test the library's.
 ASM="memcpy memmove memset memcmp"
 
@@ -53,10 +53,10 @@ run() {
     n=${2:-$(basename "$1" .c)}
     reg=
     case " $ASM " in *" $n "*) reg=-DREGTEST ;; esac
-    "$BIN/cc65" --native816 $MODEL $OOCC_OPT --standard c99 -DTEST $reg -I "$R/include/native816" \
+    "$BIN/cc65" $MODEL $OOCC_OPT --standard c99 -DTEST $reg -I "$R/include" \
         -I "$P/sys" -I "$P/pdclib/test_support" -o "$W/$n.s" "$1" >"$W/$n.log" 2>&1 &&
     "$BIN/ca65" -o "$W/$n.o" "$W/$n.s" >>"$W/$n.log" 2>&1 &&
-    "$BIN/ld65" -C "$L/$LIBNAME.cfg" -o "$W/$n.bin" "$W/$n.o" "$L/$LIBNAME.lib" >>"$W/$n.log" 2>&1 ||
+    "$BIN/ld65" -C "$L/$CFGNAME.cfg" -o "$W/$n.bin" "$W/$n.o" "$L/$LIBNAME.lib" >>"$W/$n.log" 2>&1 ||
         { echo "$n: didn't build: $(grep -i -m1 'error' "$W/$n.log")"; return 1; }
     # In a folder of its own: the drivers write their files under test_support/, and stdin is /dev/null
     rm -rf "$W/run.$n"

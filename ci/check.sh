@@ -95,7 +95,7 @@ cd "$DIR"
 echo "oocc ci: $SHA on $(uname -m) ($(hostname)), $(cc --version | head -1), -j$J, in $DIR"
 step() { echo "=== $* ($(date +%T))"; "$@"; }
 # The first run of the native suites is unoptimised whatever the caller has set; the second sets -O. Either way
-# they link the library as built above, with -O (libsrc/native816/Makefile): no unoptimised library is built
+# they link the library as built above, with -O (libsrc/Makefile): no unoptimised library is built
 unset OOCC_OPT
 # An export has no .git: give the build the commit, so the banners name it.
 B="BUILD_ID=Git $SHA"
@@ -123,7 +123,7 @@ native_lib() {
     return 1
 }
 if native_lib; then
-    step make -C libsrc native816 QUIET=1
+    step make lib QUIET=1
 fi
 when native run sh test/oocc/run.sh "$RUN816" bin
 when native val sh test/oocc/val.sh "$RUN816" bin

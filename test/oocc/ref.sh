@@ -1,8 +1,8 @@
 #!/bin/sh
 # oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
 # oocc C1(e2): test/corpus/ref natively, as upstream ran it on the 6502 (cc65's test/ref/Makefile): each program is
-# built by the host's gcc with upstream's flags and run, giving the reference output, and built with cc65 --native816,
-# linked with lib/native816.lib and run in run816; the two standard outputs must be equal (test/corpus/isequal.c, as
+# built by the host's gcc with upstream's flags and run, giving the reference output, and built with cc65,
+# linked with lib/oocc.lib and run in run816; the two standard outputs must be equal (test/corpus/isequal.c, as
 # upstream compares them) and the native run must exit 0. Each run is in a folder of its own holding copies of
 # test/corpus/ref's input files (*.in), with stdin from /dev/null, so nothing is written in the tree
 # (plans/c1e2-hostio.md, answer 1). The programs listed below are not run, each for its reason; the list must be
@@ -16,10 +16,10 @@ set -e
 GCCFLAGS="-std=gnu17 -O2 -Wall -W -Wextra -funsigned-char -fwrapv -fno-strict-overflow -Wno-error=implicit-int
 -Wno-error=int-conversion"
 # OOCC_MODEL: the data model (C4(c), spec/abi-65816.md section 9): small, the default, or large, which compiles
-# with --data-model large and links lib/native816-large.lib by native816-large.cfg
+# with --data-model large and links lib/oocc-large.lib by run816-large.cfg
 case ${OOCC_MODEL:-small} in
-    small) MODEL= ; LIBNAME=native816 ;;
-    large) MODEL="--data-model large" ; LIBNAME=native816-large ;;
+    small) MODEL= ; LIBNAME=oocc ; CFGNAME=run816 ;;
+    large) MODEL="--data-model large" ; LIBNAME=oocc-large ; CFGNAME=run816-large ;;
     *) echo "$0: OOCC_MODEL is small or large, not '$OOCC_MODEL'" >&2; exit 2 ;;
 esac
 
@@ -37,9 +37,9 @@ run() {
         { echo "$n: gcc didn't build it: $(grep -m1 'error' "$d/gcc.log")"; return 1; }
     (cd "$d/host" && "../host.exe" </dev/null >"../ref.txt" 2>/dev/null) ||
         { echo "$n: gcc's reference exited $?, so its output can't be trusted"; return 1; }
-    "$BIN/cc65" --native816 $MODEL $OOCC_OPT -I "$R/include/native816" -o "$d/$n.s" "$1" >"$d/cc.log" 2>&1 &&
+    "$BIN/cc65" $MODEL $OOCC_OPT -I "$R/include" -o "$d/$n.s" "$1" >"$d/cc.log" 2>&1 &&
     "$BIN/ca65" -o "$d/$n.o" "$d/$n.s" >>"$d/cc.log" 2>&1 &&
-    "$BIN/ld65" -C "$R/lib/$LIBNAME.cfg" -o "$d/$n.bin" "$d/$n.o" "$R/lib/$LIBNAME.lib" >>"$d/cc.log" 2>&1 ||
+    "$BIN/ld65" -C "$R/lib/$CFGNAME.cfg" -o "$d/$n.bin" "$d/$n.o" "$R/lib/$LIBNAME.lib" >>"$d/cc.log" 2>&1 ||
         { echo "$n: didn't build natively: $(grep -i -m1 'error' "$d/cc.log")"; return 1; }
     set +e
     (cd "$d/native" && "$RUN816" -x 400000000 "../$n.bin" </dev/null >"../out.txt" 2>"../err.txt")
@@ -98,8 +98,8 @@ BIN=$2
 H=$(cd "$(dirname "$0")" && pwd)
 R=$(cd "$H/../.." && pwd)
 REF=$R/test/corpus/ref
-[ -f "$R/lib/$LIBNAME.lib" ] && [ -f "$R/lib/$LIBNAME.cfg" ] ||
-    { echo "no lib/$LIBNAME.lib: build it with make -C libsrc native816" >&2; exit 2; }
+[ -f "$R/lib/$LIBNAME.lib" ] && [ -f "$R/lib/$CFGNAME.cfg" ] ||
+    { echo "no lib/$LIBNAME.lib: build it with make lib" >&2; exit 2; }
 W=$(mktemp -d "${TMPDIR:-/tmp}/oocc-ref.XXXXXX")
 "${HOSTCC:-gcc}" -O2 -o "$W/isequal" "$R/test/corpus/isequal.c"
 

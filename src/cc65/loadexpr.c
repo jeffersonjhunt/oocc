@@ -37,7 +37,7 @@
 
 /* cc65 */
 #include "codegen.h"
-#include "codeopt816.h"
+#include "codeopt.h"
 #include "error.h"
 #include "expr.h"
 #include "exprdesc.h"

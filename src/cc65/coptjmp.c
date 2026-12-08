@@ -46,7 +46,7 @@
 
 
 
-/* oocc: the four steps the native optimizer uses (codeopt816.c); cc65's other
+/* oocc: the four steps the native optimizer uses (codeopt.c); cc65's other
 ** branch and jump steps were the 6502 optimizer's, and went with it
 ** (plans/clean-fork.md, unit 3).
 */

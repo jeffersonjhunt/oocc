@@ -1,7 +1,7 @@
 ; oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
 ; oocc C4(b): a test-only startup for large-data-model programs (spec/abi-65816.md section 9) run by run816, for
 ; test/oocc/large/run.sh. The large model's library is C4(c)'s, so this is all a library-free test links besides
-; the runtime helpers (libsrc/native816/rt816.s, model-free assembly): no argv, no exit(), no heap.
+; the runtime helpers (libsrc/rt816.s, model-free assembly): no argv, no exit(), no heap.
 ; run816 calls it by JSL at $010000 in native mode with 16-bit registers, D = 0, DBR = 0 and S = $EFFF. It gives C
 ; its own direct page at DPAGE (not at 0), copies RODATA and DATA from the image in bank 1 to where they run in the
 ; data bank (bank 2, large.cfg), clears BSS there, sets DBR to the data bank (9.3) and calls main(); main's result
@@ -10,7 +10,7 @@
 ;
 ; It exports __oocc_model_large (9.1), so only large-model objects link with it, and the test entries the
 ; library-free tests in test/oocc/c use: oocc_restart (bss.c: the startup run again from C) and oocc_call_with_d and
-; oocc_get_d (anyd.c), as libsrc/native816/crt0.s has them.
+; oocc_get_d (anyd.c), as libsrc/crt0.s has them.
 
         .setcpu "65816"
         .a16
@@ -64,7 +64,7 @@ bssdone:
         pld
         rtl
 
-; Test support for test/oocc/c/anyd.c, as in libsrc/native816/crt0.s:
+; Test support for test/oocc/c/anyd.c, as in libsrc/crt0.s:
 ;
 ; int oocc_call_with_d(unsigned d, int (*f)(int), int arg): call f(arg) through __callr0 with D = d, and put D
 ; back. d comes in A, f at 4,s (4 bytes), arg at 8,s (spec/abi-65816.md section 3).

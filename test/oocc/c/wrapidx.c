@@ -14,13 +14,13 @@
 ** object's start took its bank from ^(sym+offs) in the large model, the bank below for kb at the data bank's start
 ** (F1: ka1 failed there); and an offset from $8000 past the object's end, which didn't wrap, gave an immediate
 ** ld65 refused in the small model and the bank above in the large (F2: ka3 failed in both, and ka2 with xa,
-** whose size isn't known where it is indexed). Natively the bank is ^sym (codegen816.c's n816_getimmed), such an
+** whose size isn't known where it is indexed). Natively the bank is ^sym (codegen.c's n816_getimmed), such an
 ** offset is taken less $10000, and an address immediate with an offset below 0 or from $8000 is .loword's. ka4
 ** guards that last: &kb[0x8000u] folds to _kb-32768, which ld65 refused as a plain immediate.
 ** The second review's N2 (27): that address as a static initialiser, kinit, took its bank from _kb-1, the bank below
 ** kb's in the large model (it failed there against the compiler before the fix); natively it is kb's.
 ** It includes a header, so that test/oocc/large/run.sh, whose data bank starts at $1000, leaves it out: run.sh runs
-** it in both models, linked by lib/native816-large.cfg in the large one, where kb is the bank's first byte.
+** it in both models, linked by lib/run816-large.cfg in the large one, where kb is the bank's first byte.
 ** expect: 42 */
 
 #include <stddef.h>

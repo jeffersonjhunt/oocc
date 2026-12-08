@@ -76,20 +76,19 @@ Makefile                         asm native oo2 oodos oodos-suites
 
 # --- the native libraries: crt0 and sys per target (oo2/, oodos/), the freestanding one (free/), and the C library
 # all of them share
-libsrc/native816/oodos/          oodos oodos-suites
-libsrc/native816/oo2/            oo2 split
-libsrc/native816/oo2*.cfg        oo2 split
-libsrc/native816/free/           free
-libsrc/native816/native*.cfg     native diff
-libsrc/native816/                native oo2 oodos oodos-suites
-libsrc/Makefile                  native oo2 oodos oodos-suites
+libsrc/oodos/                    oodos oodos-suites
+libsrc/oo2/                      oo2 split
+cfg/oo2*.cfg                     oo2 split
+libsrc/free/                     free
+cfg/run816*.cfg                  native diff
+libsrc/                          native oo2 oodos oodos-suites
 # ca65's macro packages: every file the compiler generates says .macpack longbranch
 asminc/longbranch.mac            native diff oo2 oodos oodos-suites
 asminc/generic.mac               none
 
-# --- headers and configs. The native library and programs search include/native816, then include/
-include/native816/oodos.h        oodos oodos-suites
-include/native816/               native oo2 oodos oodos-suites
+# --- headers and configs. The native library and programs search include/
+include/oodos.h                  oodos oodos-suites
+include/                         native oo2 oodos oodos-suites
 cfg/oodos.cfg                    oodos oodos-suites
 
 # --- run816 and the pins

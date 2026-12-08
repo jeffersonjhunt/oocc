@@ -1,5 +1,5 @@
 /* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
-/* oocc C1(e2): stdio on the host's files through run816's mailbox (libsrc/native816/sys, spec/run816-hostio.md):
+/* oocc C1(e2): stdio on the host's files through run816's mailbox (libsrc/sys, spec/run816-hostio.md):
 ** a file written, appended to, read back, positioned with fseek/ftell, fgetpos/fsetpos and SEEK_CUR (with bytes
 ** unwritten), updated in place ("r+"), renamed and
 ** removed; "a+" read and written (C6(a)); the errors run816 answers with (ENOENT, EBADF); a temporary file;

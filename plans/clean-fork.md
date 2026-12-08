@@ -561,3 +561,178 @@ sources assembled and linked by the real tools of both trees, 0 differences). Th
   rrf too; 7 CPU_ISET_65SC02 stays (ca65's jmp (abs) check, cc65's coptjmp.c and opcodes.c use it).
 - The first gate's checkstyle failure (TABs in doc/cl65.sgml, written in this unit), which the builder fixed
   without stopping: accepted.
+
+### Unit 5: answer 9 revisited (the owner, 2026-12-08)
+
+The corrected fact: oodos2/fs/Makefile (oodos origin/main 0601190) passes `--native816` and
+`-I $(OOCC)/include/native816` and fails the OOFS.BIN build on any compiler message for fs.c, cpm.c or ld.c, so a
+compiler warning on an old spelling breaks oodos's unchanged build.
+
+"1=b, 2 as recommended, 3 I will update oodos that we are doing a clean cut."
+1. (b) The compiler warns on `--native816` and on `-I .../include/native816`; oodos's unchanged build fails, so
+   oodos changes oocc.sh and oodos2/fs/Makefile in the same step it moves its pin (a clean cut). The make target and
+   the old library names keep their aliases (a make warning; copies), and all the aliases go in the unit after.
+2. The .sgml docs stay in this unit, updated for the new names; a markdown getting-started page is added.
+   Converting the rest belongs to the 1.0 user guide.
+3. The owner tells oodos it is a clean cut.
+
+oodos's reply, through the owner (2026-12-08): oodos stays pinned at oocc 225b0ca4 and moves once, to 1.0, so it
+needs none of the old "native816" spellings. These stay exactly as they are, with no rename or alias: `cl65 -t
+oodos`, oodos.lib, oodos.cfg, `--data-model large` and `__OOCC_LARGE__`. Every user-visible rename is listed in
+the Progress section, for the 1.0 notes.
+
+The owner: "just drop the aliases, dont resend." This supersedes 1's aliases: `--native816` is an unknown option,
+`__OOCC_NATIVE816__` is not defined, and `make -C libsrc native816`, the old library names and include/native816
+are gone. The guard of oodos's unchanged build goes with them; its build with the new names (a patch to oocc.sh and
+oodos2/fs/Makefile, kept for the 1.0 notes) must give OOFS.BIN, ECHO.816 and CTEST.816 byte-identical to main's.
+
+## Progress, unit 5 (branch fork/u5-names, 2026-12-08)
+
+Built; not yet reviewed or merged. "native816" is gone from the tree outside plans/ (and history: UPSTREAM-BUGS.md's
+`Native816` check, a comment in src/cc65/incpath.c), the environment and install folder are oocc's, and there are
+no aliases (the owner: "just drop the aliases, dont resend"). Against main 5fc356e69: 413 files, +6,902 -6,970
+(most of it moves).
+
+**The renames, for the 1.0 notes.** Every user-visible name that changed:
+
+| Was | Is |
+|---|---|
+| `include/native816/` | `include/` (the headers moved up; cc65 finds them beside its `bin/` for every target, so a run816 program needs no `-I`) |
+| `libsrc/native816/` | `libsrc/` |
+| `make -C libsrc native816` | `make lib` (top level, or `make -C libsrc lib`) |
+| `lib/native816.lib`, `native816-large.lib`, `native816-free-large.lib` | `lib/oocc.lib`, `oocc-large.lib`, `oocc-free-large.lib` |
+| `lib/native816.cfg`, `native816-large.cfg` (sources `libsrc/native816/native.cfg`, `native-large.cfg`) | `lib/run816.cfg`, `run816-large.cfg` (sources `libsrc/run816.cfg`, `run816-large.cfg`) |
+| `--native816` | removed: an unknown option |
+| `__OOCC_NATIVE816__` | removed: not defined (`__OOCC__` tells oocc from other compilers) |
+| `CC65_HOME` | `OOCC_HOME` |
+| `CC65_INC` | `OOCC_INC` |
+| `CA65_INC` | `OOCC_ASMINC` (the builder's name: question 1) |
+| `LD65_LIB`, `LD65_OBJ`, `LD65_CFG` | `OOCC_LIB`, `OOCC_OBJ`, `OOCC_CFG` |
+| `$(PREFIX)/share/cc65` (the install folder, compiled into the tools) | `$(PREFIX)/share/oocc` |
+| `libwrk/native816`, `native816-large`, `native816-free-large` (build folders) | `libwrk/oocc`, `oocc-large`, `oocc-free-large` |
+
+Unchanged, by oodos's reply: `cl65 -t oodos`, `lib/oodos.lib`, `lib/oodos.cfg` (and cfg/oodos.cfg),
+`--data-model large`, `__OOCC_LARGE__`; and `lib/oo2*.lib`, `oo2*.cfg`. The tools keep cc65's names (answer 3).
+Behaviour beside the names: cc65 no longer searches `include/native816` before `include/` for `-t oodos` (one
+folder now); `make install` copies include/'s folders' headers (pdclib/, oocc/, sys/, arpa/), which it didn't
+from include/native816; the old environment names are not read.
+
+**The commits:**
+- 0ddea9188: include/native816 is include/ (git mv), and cc65's oodos-only search of it goes.
+- 1dd5adb7b, d46f52369: libsrc/Makefile's install, zip and clean targets move into the library's Makefile and the
+  forwarder goes; then libsrc/native816 is libsrc (git mv; `git log --follow libsrc/Makefile` reaches the library's
+  history). `make lib`; ci/check.sh and ci/oodos-suites.sh use it.
+- aac149e2d: oodos's reply and the owner's "drop the aliases", under answer 9 revisited.
+- 1ff356295, 80a206494: the library and config names. 1ff356295 holds only the two configs' git mv: the add of its
+  edits failed on a moved path and the commit went ahead; 80a206494 is the rest, its message says so. The tests
+  name a model's config apart from its library (CFGNAME; `cfg` in irq/run.sh).
+- f421e8bbf: `--native816` and `__OOCC_NATIVE816__` go. PDCLib's _PDCLIB_internal.h and stdinit.c and test/oocc/c's
+  rvarray.c and rvend.c test `__OOCC__` instead; cc65.sgml documents `__OOCC_LARGE__` in the macro's place.
+- 7fd9a2301, 839567004: codeopt816.c is codeopt.c. codeopt.c held only RunOpt, which moved to codeopt816.c's end
+  (its header credits cc65's codeopt.c); codeopt816.h's declarations moved into codeopt.h; then git mv.
+- 70b35bd35, 8c99d3b31: codegen816.c is codegen.c. The old codegen.c (the shared functions and the g_* dispatchers)
+  moved to codegen816.c's end with its cc65 notice in the header; codegen816.h's declarations into codegen.h; then
+  git mv. Each file keeps the history of its larger part (codegen816.c's, codeopt816.c's; codegen.h's, codeopt.h's).
+  One edit beyond the move: AbsName's buffer is 258 bytes, since gcc, seeing GetLabelName's 256-byte buffer in the
+  same file, failed -Werror's format-truncation; a label is at most 64 characters and an offset, so no output
+  changes. The n816_ prefix and the 816 names (RunOpt816, StepOn816 ...) stay: question 2.
+- 69bb19958: U4R-3, time.h's CLOCKS_PER_SEC for OODOS alone; thirteen 6502 targets' branches went.
+- 396db54b3: the OOCC_* environment and share/oocc; the sgml search-path sections name them, the compiled-in
+  folders and the folder beside the binary (ld65's object path is lib/ under OOCC_HOME, as the code has it; the doc
+  said obj/). Checked by hand: each new variable is read and the old ones aren't.
+- 987d06b50: doc/getting-started.md (building and installing, a hello for OODOS and for run816 in both models, the
+  models' libraries and configs, where things are, the environment), linked from README and doc/index.sgml. Each
+  command on it was run, from the tree and from a fresh tree built with PREFIX and installed. The sgml stays
+  (answer 2), updated for the names.
+
+**The guard** (main 5fc356e69 built from `git archive`, against the branch at each code commit; at the end, HEAD
+987d06b50):
+- The libraries: 369 .s and 391 .o (objects compared section by section, the version string and the sources'
+  times aside), 0 differ, once paths are mapped old to new. The one content difference in the objects is the C
+  objects' source name in the string pool, "../../libwrk/native816/x.s" from libsrc/native816 read as
+  "../libwrk/oocc/x.s" from libsrc (ca65 records the name it was given). lib/'s 11 files: run816.cfg and
+  run816-large.cfg differ from native816.cfg and native816-large.cfg in one comment line each, naming the library.
+- The corpus (496 sources of test/oocc, oo2, oodos and corpus val, ref and misc, and S1's 25; four modes: small,
+  small -O, large, large -O; assembly, messages and exit codes, version lines filtered): with `-I include` 6,130
+  files, and with `-t oodos` and no `-I` 6,140 files, 0 differ, compiled from the branch's own sources. From
+  main's sources, only rvarray.c and rvend.c differ (10 and 12 files): they test the removed `__OOCC_NATIVE816__`.
+  No message differs: no compile names a header's path or an option the unit renamed.
+- oodos (origin/main 0601190, oofs 2e75c89), built by its oocc.sh and oodos2/fs/Makefile patched for the new names
+  (scratch XDG_CACHE_HOME, OOCC_PIN=987d06b50): OOFS.BIN, ECHO.816 and CTEST.816 byte-identical to main's; no
+  warning in fs.c, cpm.c, ld.c or liboofs (warnings.txt empty, as main's), and the library build's 12 warnings are
+  main's. The patch (oocc.sh: `make lib`, oocc-free-large.lib, unset OOCC_*; fs/Makefile: no --native816,
+  `-I $(OOCC)/include`, oocc-free-large.lib; head.s's comment) is kept for oodos's 1.0 move:
+  /tmp/claude-1000/s/128337959258/scratchpad/u5/oodos-new-names.patch. oodos's unchanged build was not run (the
+  aliases went; it fails by design).
+- Run while building, after the --native816 commit: run, val, ref, misc, pdclib and split in both models, large,
+  free (link and run), irq, oo2 lib, oodos ld65 and osh, and the differential at 50 seeds a model: all pass.
+- `test_map.py check`: 1,740 paths, 99 rules (the libsrc/ and include/ rules follow the paths; the old
+  libsrc/Makefile rule went, libsrc/ covers it).
+- **The check:** `ci/check.sh changed` on arm64 (full, since ci/check.sh changed): "oocc ci (changed: asm diff free
+  full irq large misc native oo2 oo2-lib oo2-s1 oodos oodos-ld65 oodos-osh oodos-run oodos-suites pdclib ref run
+  run816 split val) PASSED: 987d06b50 on aarch64"; native tests 73 passed, the differential 2,000 and 500 agreed,
+  0 failed. No remote gate.
+
+**The review's fixes and the owner's answers** (f09dad398 to 19e977e6c, "as recommended"):
+- Question 4 (f09dad398): run816.cfg, run816-large.cfg, oo2.cfg and oo2-large.cfg moved from libsrc/ to cfg/ (git
+  mv), as oodos.cfg is; `make lib` still copies them into lib/. `ld65 -C run816.cfg` finds them by name from the
+  tree, an install (share/oocc/cfg) or OOCC_HOME.
+- Question 3 (6ddc5c8a7): cl65 adds no target library for target none (it added none.lib, which doesn't exist; main
+  fails the same way), and takes `--data-model`, passed to the compiler. `-t oodos` is unchanged. test/oocc/run.sh
+  builds ret42.c with `cl65 $MODEL -C $CFGNAME.cfg ... $LIBNAME.lib` and runs it (exit 42), in each model: 74 tests
+  now. It fails with main's cl65 (none.lib), and the large link fails if --data-model doesn't reach the compiler.
+- U5R-2 (fa99013d1): `-t oodos` links by cfg/oodos.cfg (getting-started.md, oodos.md); getting-started's run816
+  hello is one cl65 line in each model, every command run from the tree and from an install.
+- U5R-3 and question 5 (edfa81ab7, and libsrc/Makefile's in f09dad398): `make zip` writes oocc.zip; the HTML
+  manuals install to share/doc/oocc. `__CC65_STD__` waits for unit 6; `--standard cc65` keeps its name.
+- U5R-5 (ab16c9614): the top-level Makefile is main's again.
+- U5R-1 (19e977e6c): codeopt.c carries cc65's full notice, with the "Altered for oocc" line, as codegen.c does.
+- U5R-4: the oodos patch's missing-library message says "OOFS.BIN needs oocc 1.0 or later" (and its comment "from
+  oocc 1.0 on"); the patch applies to oodos 1e5ef26.
+- More renames, for the 1.0 notes: `cc65.zip` is `oocc.zip`; `$(PREFIX)/share/doc/cc65` is
+  `$(PREFIX)/share/doc/oocc`; the run816 and OO-2 configs are in cfg/ as well as lib/; cl65 adds no library for
+  target none and takes `--data-model`.
+- **The guard at 19e977e6c:** the libraries' 369 .s and 391 .o against main, 0 differ (lib/'s two run816 configs
+  differ by their comment line, as before); the corpus from the branch's sources, 6,130 files with `-I include` and
+  6,140 with `-t oodos`, 0 differ; oodos 1e5ef26 (main's build unpatched, the branch's with the patch): OOFS.BIN,
+  ECHO.816 and CTEST.816 byte-identical, no warning, the library build's warnings main's.
+- **The check:** "oocc ci (changed: asm diff free full irq large misc native oo2 oo2-lib oo2-s1 oodos oodos-ld65
+  oodos-osh oodos-run oodos-suites pdclib ref run run816 split val) PASSED: 19e977e6c on aarch64"; native tests 74
+  passed, the differential 2,000 and 500 agreed, 0 failed.
+
+### Unit 5: questions for the owner
+
+1. **CA65_INC's new name.** The plan named OOCC_HOME, OOCC_INC and LD65_*'s; ca65's own include variable needed one
+   apart from cc65's OOCC_INC. Recommend: keep `OOCC_ASMINC`, after the folder it names.
+2. **The 816 names inside the compiler.** 78 `n816_` functions (283 uses in 7 files) and RunOpt816, StepOn816,
+   FitBranches816, N816HighRegs, FunctionArgList816 and the OOCC_OPT816_OFF variable keep "816". Recommend: a
+   mechanical rename in its own small unit (n816_x to the plain name where no g_x exists, otherwise cg_x), guarded
+   by the corpus's assembly; it is internal, so it can wait until after 1.0.
+3. **cl65 can't link for target none.** `cl65 -C lib/run816.cfg hello.c lib/oocc.lib` fails, "Input file 'none.lib'
+   not found": cl65 adds a library of the target's name (as main does). Recommend: cl65 adds no target library
+   when the target is none, so a run816 program builds with one cl65 line; and cl65 passes `--data-model` to the
+   compiler (today `-Wc --data-model,large`).
+4. **The run816 and OO-2 configs live in lib/**, so ld65 doesn't find `-C run816.cfg` by name (oodos.cfg is in cfg/
+   too). Recommend: install run816*.cfg and oo2*.cfg into cfg/ as well (lib/ keeps them), so `-C run816.cfg` works
+   from a tree, an install or OOCC_HOME.
+5. **`__CC65_STD__` and its `__CC65_STD_C89__`/`C99`/`CC65` values** still say cc65, as do `--standard cc65` and
+   the zip targets' `cc65.zip`. Recommend: rename the macros to `__OOCC_STD__` and kin with OOCLib (unit 6), whose
+   headers test them, and the zip name now or at 1.0; keep `--standard cc65` as the name of the dialect.
+6. **The cc65 notice in merged files.** codegen.c carries cc65's full notice for its shared part; codeopt.c names
+   RunOpt's cc65 origin in a line pointing at licenses/cc65_LICENSE, since RunOpt is a few lines oocc rewrote.
+   Recommend: as done.
+
+### Unit 5: the review, the questions, and the owner's answers (2026-12-08)
+
+One round by a fresh read-only reviewer at 45c12708f: nothing critical or major (paths resolve as before from the
+tree, an install and OOCC_HOME; the merged codegen.c/codeopt.c match main's assembly on 946 programs in four modes;
+oodos's OOFS.BIN and 16 programs byte-identical with the patch). The owner: "as recommended".
+- U5R-1 (codeopt.c lost cc65's full notice): fixed, the notice restored as in codegen.c.
+- U5R-2 (getting-started.md:46 names lib/oodos.cfg; ld65 uses cfg/oodos.cfg): fixed.
+- U5R-3 (HTML manuals install to share/doc/cc65): fixed, share/doc/oocc.
+- U5R-4 (the oodos patch's missing-library message names an old commit): fixed in the patch.
+- U5R-5 (the top-level Makefile's -C libsrc lines lost their alignment): fixed.
+- Questions: 1 OOCC_ASMINC kept; 2 the internal n816_/…816 names wait for a small unit after 1.0; 3 cl65 adds no
+  library for target none and passes --data-model to the compiler, with one test (main fails the same way);
+  4 the run816 and OO-2 configs are installed into cfg/ as well; 5 cc65.zip is renamed now, the __CC65_STD__
+  macros in unit 6, and `--standard cc65` keeps its name; 6 codegen.c as done, codeopt.c per U5R-1.

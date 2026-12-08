@@ -1,5 +1,5 @@
 /* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
-/* oocc C3(b): constant shifts and constant AND, OR and XOR of a long (src/cc65/codegen816.c's LongShift and
+/* oocc C3(b): constant shifts and constant AND, OR and XOR of a long (src/cc65/codegen.c's LongShift and
 ** LongLogicConst): every count 1-31 each way, signed and unsigned, and constants whose words are 0, $FFFF or
 ** neither, on six values read from data (so nothing folds), against results worked out on the host. Generated
 ** by the script in plans/c3-optimiser.md (C3(b)); the first check to fail is printed. expect: 42 */

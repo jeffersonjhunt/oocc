@@ -1,5 +1,5 @@
 /* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
-/* oocc C1(e1): malloc(), free(), calloc() and realloc() (libsrc/native816/stdlib/heap.c): blocks don't overlap,
+/* oocc C1(e1): malloc(), free(), calloc() and realloc() (libsrc/stdlib/heap.c): blocks don't overlap,
 ** a freed block is used again, free neighbours are joined and the top of the heap given back (the heap holds as
 ** many blocks after everything is freed as it did at first, and then one block nearly as large as all of them),
 ** an impossible request gives NULL and ENOMEM, and realloc keeps the contents. expect: 42 */

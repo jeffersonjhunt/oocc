@@ -1,5 +1,5 @@
 /* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
-/* oocc, the r0 pointer stage (plans/r0-pointer.md, step 4): -O's ShiftEight (src/cc65/codeopt816.c) makes the
+/* oocc, the r0 pointer stage (plans/r0-pointer.md, step 4): -O's ShiftEight (src/cc65/codeopt.c) makes the
 ** first eight of eight or more "asl a" or "lsr a" a byte swap and a mask (xba; and #$FF00, xba; and #$00FF), the
 ** shifts past eight kept after. Ints and unsigned ints shifted left and right by 7 to 15 (a signed right shift is
 ** left as it is, checked beside), the result's N/Z branched on, from values with every bit pattern near the byte

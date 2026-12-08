@@ -2,7 +2,7 @@
 
 oocc C1(e2) (plans/c1e2-hostio.md). How a program running in run816 (`util/run816`) reaches the host: files,
 stdin, stdout, stderr, the time and its arguments. The native C library's system layer
-(`libsrc/native816/sys`) is the one user; this is the contract between the two, and nothing else of the library
+(`libsrc/sys`) is the one user; this is the contract between the two, and nothing else of the library
 depends on run816.
 
 ## The mailbox
@@ -19,7 +19,7 @@ depends on run816.
 | 10 | 2 | `n`: a length in bytes | program |
 | 12 | 4 | `off`: `seek`'s offset, signed | program |
 | 16 | 4 | `result`: as each op says; -1 (`$FFFFFFFF`) on failure | run816 |
-| 20 | 2 | `err`: on failure, the error, as oocc's `errno` values (POSIX's numbers as Linux has them, `include/native816/pdclib/_PDCLIB_config.h`); 0 on success | run816 |
+| 20 | 2 | `err`: on failure, the error, as oocc's `errno` values (POSIX's numbers as Linux has them, `include/pdclib/_PDCLIB_config.h`); 0 on success | run816 |
 | 22 | 10 | reserved | |
 
 **The exchange.** The program writes `op` to `off` (offsets 1-15), then sets `go` to 1, then reads `go` until it
@@ -28,7 +28,7 @@ serves the request if `go` is nonzero: it reads the fields, does the work, write
 `go`. A request therefore costs the program the rest of a slice, about 1,000 cycles on average, spent spinning
 (counted against `-x`). A request left waiting when the program stops is not served.
 
-A program must not otherwise use `$0F:FF00`-`$0F:FFFF`. The native layout (`libsrc/native816/native.cfg`) keeps
+A program must not otherwise use `$0F:FF00`-`$0F:FFFF`. The native layout (`cfg/run816.cfg`) keeps
 the image in banks 1 and 2.
 
 ## The operations
@@ -63,7 +63,7 @@ Any other `op` fails with `EINVAL`.
   strings, NUL-ended. `argv[0]` is the image's name as run816 was given it; the rest are the words after it.
   If they don't fit in `n` bytes, or would cross out of `buf`'s bank, run816 stops with a message on stderr and
   exit 255: a program must not run with fewer arguments than it was given. (The native library's buffer is 256
-  bytes, `libsrc/native816/sys/sys.c`.)
+  bytes, `libsrc/sys/sys.c`.)
 - **Addresses** `buf` and `buf2` are 24-bit, so a request can name any bank; the native library's data is in bank
   0 (spec/abi-65816.md section 2), so its requests give bank 0.
 

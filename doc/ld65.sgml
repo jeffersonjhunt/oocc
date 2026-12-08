@@ -360,10 +360,13 @@ The library search-path list contains in this order:
 <item>The current directory.
 <item>Any directory added with the <tt><ref id="option--lib-path"
       name="--lib-path"></tt> option on the command line.
-<item>The value of the environment variable <tt/LD65_LIB/ if it is defined.
+<item>The value of the environment variable <tt/OOCC_LIB/ if it is defined.
 <item>A subdirectory named <tt/lib/ of the directory defined in the environment
-      variable <tt/CC65_HOME/, if it is defined.
-<item>An optionally compiled-in library path.
+      variable <tt/OOCC_HOME/, if it is defined.
+<item>The compiled-in library path, <tt>share/oocc/lib</tt> under the
+      <tt/PREFIX/ oocc was built with.
+<item>A subdirectory named <tt/lib/ of the directory above ld65's own (beside
+      its <tt/bin/).
 </enum>
 
 
@@ -375,10 +378,12 @@ The object file search-path list contains in this order:
 <item>The current directory.
 <item>Any directory added with the <tt><ref id="option--obj-path"
       name="--obj-path"></tt> option on the command line.
-<item>The value of the environment variable <tt/LD65_OBJ/ if it is defined.
-<item>A subdirectory named <tt/obj/ of the directory defined in the environment
-      variable <tt/CC65_HOME/, if it is defined.
-<item>An optionally compiled-in directory.
+<item>The value of the environment variable <tt/OOCC_OBJ/ if it is defined.
+<item>A subdirectory named <tt/lib/ of the directory defined in the environment
+      variable <tt/OOCC_HOME/, if it is defined.
+<item>The compiled-in directory, <tt>share/oocc/lib</tt> under the <tt/PREFIX/
+      oocc was built with.
+<item>A subdirectory named <tt/lib/ of the directory above ld65's own.
 </enum>
 
 
@@ -390,10 +395,12 @@ The config file search-path list contains in this order:
 <item>The current directory.
 <item>Any directory added with the <tt><ref id="option--cfg-path"
       name="--cfg-path"></tt> option on the command line.
-<item>The value of the environment variable <tt/LD65_CFG/ if it is defined.
+<item>The value of the environment variable <tt/OOCC_CFG/ if it is defined.
 <item>A subdirectory named <tt/cfg/ of the directory defined in the environment
-      variable <tt/CC65_HOME/, if it is defined.
-<item>An optionally compiled-in directory.
+      variable <tt/OOCC_HOME/, if it is defined.
+<item>The compiled-in directory, <tt>share/oocc/cfg</tt> under the <tt/PREFIX/
+      oocc was built with.
+<item>A subdirectory named <tt/cfg/ of the directory above ld65's own.
 </enum>
 
 

@@ -446,10 +446,12 @@ Normal include files are searched in the following places:
 <item>The current file's directory.
 <item>Any directory added with the <tt/<ref id="option-I" name="-I">/ option
 on the command line.
-<item>The value of the environment variable <tt/CA65_INC/ if it is defined.
+<item>The value of the environment variable <tt/OOCC_ASMINC/ if it is defined.
 <item>A subdirectory named <tt/asminc/ of the directory defined in the
-      environment variable <tt/CC65_HOME/, if it is defined.
-<item>An optionally compiled-in directory.
+      environment variable <tt/OOCC_HOME/, if it is defined.
+<item>The compiled-in directory, <tt>share/oocc/asminc</tt> under the
+      <tt/PREFIX/ oocc was built with.
+<item>A subdirectory named <tt/asminc/ of the directory above ca65's own.
 </enum>
 
 Binary include files are searched in the following places:

@@ -1,3 +1,4 @@
+# Altered for oocc by Jefferson J Hunt @ OOE, 2026.
 # ---- Display info during parsing phase ----
 SILENT:=$(findstring s,$(word 1, $(MAKEFLAGS)))
 ifneq ($(SILENT),s)
@@ -12,7 +13,7 @@ endif
 
 .SUFFIXES:
 
-htmldir = $(PREFIX)/share/doc/cc65$(DESTPACKAGE_SUFFIX)/html
+htmldir = $(PREFIX)/share/doc/oocc$(DESTPACKAGE_SUFFIX)/html
 infodir = $(PREFIX)/share/info
 
 ifdef CMD_EXE
@@ -63,7 +64,7 @@ endif
 
 zip:
 ifneq "$(wildcard ../html)" ""
-	@cd .. && zip cc65 html/*.*
+	@cd .. && zip oocc html/*.*
 endif
 
 endif # CMD_EXE
