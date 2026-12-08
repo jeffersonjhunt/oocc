@@ -42,9 +42,16 @@ GWBASIC.816 needs more than this:
 - two separate ld65 links joined by generated thunks;
 - oodos's own answer 9(a) keeps GW-BASIC on the system's cc65 2.19.
 
-oocc's ca65 also refuses one GW-BASIC idiom, `.define GXA () [GXP]` ("Expected a parameter name but found ')'"). I
-reproduced that with oocc's ca65. The investigation says 2.19 accepts it, which I couldn't confirm here (no 2.19 on
-this machine). The likely cause is upstream cc65's macro-parser rework of 2025-07-04, not oocc.
+oocc's ca65 also refuses one GW-BASIC idiom, `.define GXA () [GXP]` ("Expected a parameter name but found ')'").
+- **2.19 accepted it.** oodos ran stock 2.19 (Debian 2.19-2), and it assembles. In 2.19's source, MacDef's loop is
+  `while (CurTok.Tok == TOK_IDENT)`, so an empty list falls through to ConsumeRParen. Upstream later changed it to
+  `while (Expect (TOK_IDENT, "Expected a parameter name"))`, which refuses one. This is an upstream regression, not
+  oocc's.
+- **The form can't be dropped.** `.define GXA (GXP)` would make GXP a parameter.
+- **oodos's results with oocc 225b0ca42:**
+  - the OODOS 2.x kernel (BOOT.BIN) is byte-identical to 2.19's;
+  - with only this one-line scratch fix to MacDef, GWBASIC.COM, GWBASIC.OVL and GWBASIC.816 are byte-identical
+    too. `.define X ()` is the only assembler difference they found.
 
 ## The change
 
@@ -87,16 +94,20 @@ The investigation's options:
    FORMATS section: clearer, but new syntax.
 3. **Ask 4.** **Recommended:** nothing now (P3), since oodos says "not needed" and has a working table. If they ask,
    P1 is its own unit, opt-in, for compiled C.
-4. **ca65's `.define X ()`.** **Recommended:** accept it again natively, in this unit, if 2.19 accepted it: an empty
-   parameter list is a reasonable form, and refusing it is an upstream regression. Record it in UPSTREAM-BUGS.md.
-   The fix is in ca65's macro parser; the builder confirms 2.19's behaviour from its source first, and comes back
-   if it didn't accept it.
+4. **ca65's `.define X ()`.** **Recommended:** accept it again in this unit, as 2.19 did (now confirmed), and
+   record it in UPSTREAM-BUGS.md.
+   - The fix is oodos's one line: skip the loop for a define-style list that starts with `)`.
+   - The assembler is shared, so the 6502 targets get it too. It only accepts a source that was refused before, so
+     every source that assembles today gives the same output.
+   - The check: the empty form, `[GXP]` and `(GXP)` bodies, used as `lda GXA` and `lda GXA ,y`, with 2.19's
+     bytes. A classic `.macro` with no parameters is unchanged.
 
-## For oodos (through the owner; their answers don't block this unit)
+## oodos's answers (their note, 2026-12-07, tested with oocc 225b0ca42)
 
-- Does prog1's `align=bank` (HELLO, KEYS, CLK, SPIN) need a bank's start, or would a page do? With (b), their
-  config decides either way.
-- Do GW-BASIC's two 255-page code segments need a bank's start, or only to stay within one bank?
-- Ask 4: is the hand table fine for now?
+- prog1's `align=bank` (HELLO, KEYS, CLK, SPIN): "from reading the code, a page should do, because the loader never
+  lets a segment cross a bank". Not yet run that way. "We'll keep align=bank for now, so your byte comparison holds."
+- GW-BASIC's two code segments: "likewise, they should only need to stay within one bank". Not yet run off a bank's
+  start.
+- Packing code across banks: "our hand table is fine for now".
 
 Say "as recommended", or answer by number. The answers are recorded below, verbatim, before any code.
