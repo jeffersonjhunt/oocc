@@ -846,11 +846,11 @@ static void OptLocalStrings (const char* Opt attribute ((unused)),
 
 static void OptNative816 (const char* Opt attribute ((unused)),
                          const char* Arg attribute ((unused)))
-/* Handle the --native816 option (oocc): native-mode 65816 code, 16-bit
-** registers, by spec/abi-65816.md. Upstream's --cpu 65816 keeps its meaning.
+/* Handle the --native816 option (oocc): accepted, and does nothing. The
+** compiler generates native-mode 65816 code (spec/abi-65816.md) whether it is
+** given or not (plans/clean-fork.md, unit 3; unit 5 deprecates the option).
 */
 {
-    Native816 = 1;
 }
 
 
