@@ -111,3 +111,14 @@ The investigation's options:
 - Packing code across banks: "our hand table is fine for now".
 
 Say "as recommended", or answer by number. The answers are recorded below, verbatim, before any code.
+
+## The owner's answers (2026-12-07)
+
+"as recommended"
+
+1. "Retire mk816.py" covers the ca65 test programs: HELLO, KEYS, CLK, SPIN, BLKT, ASM and TWO's `-databank`.
+   GW-BASIC stays on mk816.py (load≠run, two joined links) until oodos asks otherwise.
+2. The memory area that holds the entry is a code segment, whatever its type (a1). No new syntax.
+3. Ask 4: nothing now. oodos's hand table stays ("our hand table is fine for now").
+4. ca65 accepts `.define X ()` again, as 2.19 did, with oodos's one-line MacDef fix. It is recorded in
+   UPSTREAM-BUGS.md, and checked against 2.19's bytes.
