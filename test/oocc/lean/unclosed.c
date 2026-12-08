@@ -1,0 +1,17 @@
+/* oocc: the lean start (plans/lean-start.md). A file opened, written with no newline (a stream fopen() opens is
+** line-buffered) and never closed: _Exit's hook flushes and closes it, so after the run LEAN.TXT holds "held after
+** exit". Its output must be unclosed.out exactly. expect: 0 */
+#include <stdio.h>
+
+int main (void)
+{
+    FILE* f = fopen ("LEAN.TXT", "w");
+
+    if (f == 0) {
+        printf ("LEAN.TXT didn't open\n");
+        return 1;
+    }
+    fputs ("held after exit", f);
+    printf ("LEAN.TXT written, not closed\n");
+    return 0;
+}

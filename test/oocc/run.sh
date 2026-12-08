@@ -12,6 +12,8 @@
 # the code bank limit (the code split), on the line it marks. test/oocc/err/structrv.c must be refused, an error on
 # each line it marks (a member of a struct rvalue stored to); test/oocc/err/structrvok.c, read, must compile; so must
 # test/oocc/err/rvaddr.c and rvaddrok.c (what isn't an lvalue: H4-H6).
+# The lean start's exit and flush cases (plans/lean-start.md), test/oocc/lean/*.c: each is run as above, and what it
+# writes to stdout must be its NAME.out exactly; unclosed.c's file, never closed, must hold what it wrote.
 # Then the checks are shown to fail: ret42.c held to 43 must be reported as a failure, and ret42.c with a push
 # added after it loads its result (an unbalanced stack) must not pass.
 #
@@ -83,6 +85,24 @@ if [ $((pass + fail)) -eq 0 ]; then
     exit 1
 fi
 CYCLES=10000000
+for t in "$H"/lean/*.c; do
+    n=$(basename "$t" .c)
+    expect=$(sed -n 's/.*expect: \([0-9][0-9]*\).*/\1/p' "$t" | head -1)
+    if [ -z "$expect" ]; then
+        echo "lean/$n.c: no 'expect: N' comment"
+        fail=$((fail + 1))
+    elif ! one "$t" "$expect"; then
+        fail=$((fail + 1))
+    elif ! cmp -s "$W/$n.out" "${t%.c}.out"; then
+        echo "lean/$n: its output isn't lean/$n.out: '$(cat "$W/$n.out")'"
+        fail=$((fail + 1))
+    elif [ "$n" = unclosed ] && [ "$(cat "$W/run.$n/LEAN.TXT" 2>/dev/null)" != "held after exit" ]; then
+        echo "lean/unclosed: LEAN.TXT, never closed, holds '$(cat "$W/run.$n/LEAN.TXT" 2>/dev/null)'"
+        fail=$((fail + 1))
+    else
+        pass=$((pass + 1))
+    fi
+done
 if one "$H/c/ret42.c" 43 >/dev/null; then
     echo "FAIL: ret42.c held to 43 passed: the check can't fail"
     fail=$((fail + 1))
