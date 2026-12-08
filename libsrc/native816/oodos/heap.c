@@ -58,7 +58,7 @@ struct Arena {
 /* The largest arena block malloc() takes: a whole arena's, less 2 bytes for
 ** one at a bank's end
 */
-#define ARENA_MAX       (ARENA_BYTES - sizeof (Arena) - 2u)
+#define ARENA_MAX       (ARENA_BYTES - sizeof (Arena) - 2u)     /* ArenaRoom (ARENA_PAGES) */
 
 static Arena*   Arenas;         /* The arenas, oldest first */
 
@@ -97,10 +97,43 @@ static unsigned ArenaNeed (unsigned long Size)
 
 
 
-static Arena* NewArena (unsigned Need)
-/* An arena from OODOS that holds a block of Need bytes: in the data bank if
-** it has room, 16 pages or fewer, else 16 pages anywhere
+static unsigned ArenaRoom (unsigned Pages)
+/* The largest block an arena of Pages holds wherever it is, at a bank's end
+** too
 */
+{
+    return Pages * 256u - sizeof (Arena) - 2u;
+}
+
+
+
+static int ArenaPages (struct oodos_mem_alloc* B, unsigned Need)
+/* OODOS's pages for an arena that holds a block of Need bytes: in the data
+** bank if it has room, 16 pages or fewer, else 16 pages anywhere. 0 if
+** OODOS gave them (at oodos_x:oodos_a, B->pages of them)
+*/
+{
+    B->len = sizeof (*B);
+    B->flags = MAF_INBANK;
+    B->bank = (unsigned) (Addr (&Arenas) >> 16);
+    for (B->pages = ARENA_PAGES; B->pages != 0; B->pages >>= 1) {
+        if (ArenaRoom (B->pages) < Need) {
+            break;              /* smaller ones hold it no better */
+        }
+        if (oodos_callp (MEM_ALLOC, B) == 0) {
+            return 0;
+        }
+    }
+    B->flags = 0;
+    B->bank = 0;
+    B->pages = ARENA_PAGES;
+    return oodos_callp (MEM_ALLOC, B) != 0;
+}
+
+
+
+static Arena* NewArena (unsigned Need)
+/* An arena from OODOS that holds a block of Need bytes, or 0 */
 {
     struct oodos_mem_alloc B;
     Arena*  A;
@@ -108,25 +141,8 @@ static Arena* NewArena (unsigned Need)
     unsigned Low;
     unsigned Bytes;
 
-    B.len = sizeof (B);
-    B.flags = MAF_INBANK;
-    B.bank = (unsigned) (Addr (&Arenas) >> 16);
-    for (B.pages = ARENA_PAGES; B.pages != 0; B.pages >>= 1) {
-        if (B.pages * 256u - sizeof (Arena) - 2u < Need) {
-            B.pages = 0;        /* smaller ones hold it no better */
-            break;
-        }
-        if (oodos_callp (MEM_ALLOC, &B) == 0) {
-            break;
-        }
-    }
-    if (B.pages == 0) {
-        B.flags = 0;
-        B.bank = 0;
-        B.pages = ARENA_PAGES;
-        if (oodos_callp (MEM_ALLOC, &B) != 0) {
-            return 0;
-        }
+    if (ArenaPages (&B, Need) != 0) {
+        return 0;
     }
     Bytes = B.pages * 256u;
     A = (Arena*) (((unsigned long) oodos_x << 16) | oodos_a);
@@ -482,15 +498,19 @@ size_t __heapmemavail (void)
 
 
 size_t __heapmaxavail (void)
-/* The largest Size malloc() meets from the arenas' free blocks without
-** asking OODOS for more (cc65's "the largest block that may be allocated
-** from the heap"): the largest whose ArenaNeed is not 0 and fits a free
-** block, so a block no larger than an arena's largest (ArenaNeed's limit),
-** less its header; 0 if there is none
+/* The largest Size malloc() can deliver now (cc65's "the largest block that
+** may be allocated from the heap using malloc"; plans/heapmaxavail.md), the
+** largest of: one ArenaNeed puts in an arena that fits a free block there;
+** one a new arena holds, if OODOS gives one as malloc() would take it (asked
+** for, then given back); and one past ArenaNeed's limit, a block of its own,
+** that OODOS's longest free run within a bank holds. 0 if there is none.
 */
 {
+    struct oodos_mem_alloc N;
+    struct oodos_mem_info I;
     size_t   Max = 0;
     unsigned Room;
+    unsigned long Own;
     Arena*   A;
     Block*   B;
 
@@ -504,6 +524,24 @@ size_t __heapmaxavail (void)
             if (Room >= MIN_BLOCK && Room - HDR > Max) {
                 Max = Room - HDR;
             }
+        }
+    }
+    /* A new arena: the largest malloc() takes, 16 pages anywhere, else the
+    ** data bank's largest it steps down to
+    */
+    if (ArenaPages (&N, ARENA_MAX) == 0 || ArenaPages (&N, MIN_BLOCK) == 0) {
+        oodos_callp (MEM_FREE, (void*) (((unsigned long) oodos_x << 16) | oodos_a));
+        Room = ArenaRoom (N.pages);
+        if (Room - HDR > Max) {
+            Max = Room - HDR;
+        }
+    }
+    /* A block of its own: only a Size ArenaNeed sends there */
+    I.len = sizeof (I);
+    if (oodos_callp (MEM_INFO, &I) == 0 && I.largest1 != 0) {
+        Own = (unsigned long) I.largest1 * 256 - OWN_HDR - 1;
+        if (ArenaNeed (Own) == 0 && Own > Max) {
+            Max = (size_t) Own;
         }
     }
     return Max;

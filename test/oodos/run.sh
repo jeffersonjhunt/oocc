@@ -21,9 +21,9 @@
 # hold no stdio (fclose), heap, system layer or argv start-up; ARGS's must hold the argv start-up. HEAPBANK
 # (test/oodos/lean/heapbank.c) leaves its data bank one free page and no run of 16, and malloc's first arena must be
 # that page (heap.c's step down). MEMALIGN (test/oodos/lean/memalign.c) takes posix_memalign's blocks at an arena's
-# edge, and bank 0's low page must not change (plans/memalign.md). HEAPMAX (test/oodos/lean/heapmax.c) takes
-# malloc (_heapmaxavail ()) after each of a range of allocations and frees, one leaving a free block of 4,084 bytes,
-# and OODOS must not be asked for a block (plans/heapmaxavail.md).
+# edge, and bank 0's low page must not change (plans/memalign.md). HEAPMAX (test/oodos/lean/heapmax.c) checks
+# that malloc (_heapmaxavail ()) succeeds and a byte more fails, after a range of allocations and frees (one leaving a
+# free block of 4,084 bytes) and with OODOS's memory taken, some given back (plans/heapmaxavail.md).
 #
 # Usage: test/oodos/run.sh BINDIR [OUTDIR]     OUTDIR keeps COM1's text, the host's and the stack lines
 set -e
