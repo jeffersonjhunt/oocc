@@ -30,6 +30,24 @@ the program's OODOS block count growing. It must be seen to fail against today's
 
 "as recommended": fix it now, as a tiny unit of its own.
 
+## The corrected fact and the owner's answer (2026-12-07)
+
+The plan's paraphrase of cc65's doc, "the largest block malloc can satisfy without asking for more", was wrong.
+doc/funcref.sgml says `_heapmaxavail` returns "the size of the largest block that may be allocated from the heap
+using malloc". Under OODOS, malloc may ask OODOS for memory (a new arena, or a block of its own), so the two differ.
+The first fix (cff7463d5) followed the paraphrase and reported only the arenas' free blocks.
+
+The owner's answer: "as recommended": keep cc65's meaning and fix only the bug. `_heapmaxavail` reports the largest
+Size malloc can deliver now, the largest of:
+
+- a Size whose `ArenaNeed` is not 0 and that fits a free block of an arena malloc has;
+- a Size up to `ARENA_MAX - HDR` that a new arena would hold, if OODOS can give one as `NewArena` takes it (the data
+  bank's 16, 8, 4, 2 or 1 pages while they hold it, else 16 pages anywhere);
+- a Size past the arena limit, which malloc gives a block of its own, if OODOS's longest free run within a bank
+  (MEM_INFO) holds it with Own's header, within Own's limits.
+
+A Size malloc would send where it can't be held (the old 4,084-byte case) is never reported.
+
 ## Progress
 
 - **What each reports** (doc/funcref.sgml; libsrc/common/_heapmaxavail.s, _heapmemavail.s). `_heapmaxavail`: "the
