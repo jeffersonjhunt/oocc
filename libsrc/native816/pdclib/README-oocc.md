@@ -3,12 +3,12 @@
 This is **an altered version of PDCLib**, the Public Domain C Library (CC0; see `COPYING.CC0`), taken from its
 repository at commit 38b588d (2026-08-19). It is oocc's C library for the native 65816 back end
 (`cc65 --native816`), compiled by oocc itself (plans/c1e-libc.md, the owner's answer 5). The commit that brought
-it in has it exactly as published; `git log -- libsrc/native816/pdclib include/native816` shows every change since.
+it in has it exactly as published; `git log --follow` on any of its files shows every change since.
 Each change in PDCLib's own files is marked `oocc` in a comment.
 
 ## The configuration
 
-`include/native816/pdclib/_PDCLIB_config.h` is oocc's, written after PDCLib's example platform's: `char` 8 bits
+`include/pdclib/_PDCLIB_config.h` is oocc's, written after PDCLib's example platform's: `char` 8 bits
 and unsigned (as cc65 has it), `short` and `int` 16, `long` 32; data pointers 16 bits; `intmax_t` is `long`;
 `va_list` walks the native convention's stacked argument slots (spec/abi-65816.md, section 3); no threads. It
 sets three switches of oocc's own, which leave PDCLib's parts out rather than delete them:
@@ -118,12 +118,12 @@ executable bit. Neither changes any code; neither carries an `oocc` comment, so 
 - `raise()` (`platform/oocc`) ignores a signal left at `SIG_DFL`, as cc65's does, but for `SIGABRT`, which still
   ends the program, so `abort()` does as C says.
 - cc65's functions beyond C are declared through PDCLib's extension hooks (`_PDCLIB_EXTEND_STRING_H` and its kin,
-  set in `_PDCLIB_config.h`) in `include/native816/oocc/`, so PDCLib's headers are unchanged; they are built
+  set in `_PDCLIB_config.h`) in `include/oocc/`, so PDCLib's headers are unchanged; they are built
   from `libsrc/native816/cc65/` and `stdlib/heap.c`.
 
 ## Beside cc65's headers
 
-The native headers are PDCLib's, searched before cc65's (`include/native816`, then `include`), so a program may
+The native headers are PDCLib's, with the few of cc65's that oocc keeps beside them in `include/`, so a program may
 include both; `time.h` is always cc65's. For that:
 
 - `NULL` is defined only where no cc65 header has defined it already.

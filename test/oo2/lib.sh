@@ -42,7 +42,7 @@ build() {
     i=$2
     shift 2
     # shellcheck disable=SC2086 # options are words
-    "$BIN/cc65" --native816 $MODEL $OOCC_OPT -I "$R/include/native816" -o "$W/$b.s" "$c" \
+    "$BIN/cc65" --native816 $MODEL $OOCC_OPT -I "$R/include" -o "$W/$b.s" "$c" \
         >"$W/$b.log" 2>&1 &&
     "$BIN/ca65" -o "$W/$b.o" "$W/$b.s" >>"$W/$b.log" 2>&1 || return 1
     hook=

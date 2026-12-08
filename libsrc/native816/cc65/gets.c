@@ -1,5 +1,5 @@
 /* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
-/* oocc: gets() (include/native816/oocc/stdio.h), as C99 had it (7.19.7.7) and cc65 has it: a line from stdin
+/* oocc: gets() (include/oocc/stdio.h), as C99 had it (7.19.7.7) and cc65 has it: a line from stdin
 ** into s, its newline dropped; NULL at the end of the file before any character, or on a read error.
 */
 #include <stdio.h>

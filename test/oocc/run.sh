@@ -39,7 +39,7 @@ BIN=$2
 H=$(cd "$(dirname "$0")" && pwd)
 W=$(mktemp -d "${TMPDIR:-/tmp}/oocc-native.XXXXXX")
 L=$H/../../lib
-INC="-I $H/../../include/native816"
+INC="-I $H/../../include"
 [ -f "$L/$LIBNAME.lib" ] && [ -f "$L/$LIBNAME.cfg" ] ||
     { echo "no lib/$LIBNAME.lib: build it with make -C libsrc native816" >&2; exit 2; }
 

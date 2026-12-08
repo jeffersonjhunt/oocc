@@ -71,7 +71,7 @@ CA65    := $(BIN)/ca65
 AR65    := $(BIN)/ar65
 
 # The library's code goes in LIBCODE, which native.cfg places in a bank of its own; optimised (C3(c))
-CFLAGS  := --native816 -O --code-name LIBCODE -I $(TOP)/include/native816 -I sys
+CFLAGS  := --native816 -O --code-name LIBCODE -I $(TOP)/include -I sys
 
 # PDCLib is C99; cc65's own sources (time/) want cc65's mode, which declares _tz
 PDCLIB_FLAGS := --standard c99
@@ -155,7 +155,7 @@ $(5): $$($(1)_SHARED) $(2)/crt0.o $(BIOS_OBJ) $(2)/sys.o | $(TOP)/lib
 $(6): $(8) | $(TOP)/lib
 	cp $(8) $$@
 
-$(2)/sys.o: oo2/sys.c sys/oocc_sys.h $(wildcard $(TOP)/include/native816/*.h $(TOP)/include/native816/*/*.h) \
+$(2)/sys.o: oo2/sys.c sys/oocc_sys.h $(wildcard $(TOP)/include/*.h $(TOP)/include/*/*.h) \
                $(CC65) Makefile | $(2)
 	$$(CC65) $$(CFLAGS) $(9) -o $(2)/sys.s $$<
 	$$(CA65) -o $$@ $(2)/sys.s
@@ -185,7 +185,7 @@ $$($(1)_STRING_OBJS): $(1)/%.o: string/%.s string/farmove.inc | $(1)
 
 # A header change rebuilds everything: the headers are few and the library is small
 $$($(1)_C_OBJS) $$($(1)_S_OBJS): Makefile
-$$($(1)_C_OBJS): $(wildcard $(TOP)/include/native816/*.h $(TOP)/include/native816/*/*.h sys/*.h time/*.h)
+$$($(1)_C_OBJS): $(wildcard $(TOP)/include/*.h $(TOP)/include/*/*.h sys/*.h time/*.h)
 
 $(1) $(2):
 	mkdir -p $$@
@@ -206,7 +206,7 @@ $(LIBD): $(OODOS_SHARED) $(OODOS_OBJS) | $(TOP)/lib
 $(CFGD): $(TOP)/cfg/oodos.cfg | $(TOP)/lib
 	cp $< $@
 
-$(WRKD)/%.o: oodos/%.c sys/oocc_sys.h $(wildcard $(TOP)/include/native816/*.h $(TOP)/include/native816/*/*.h) \
+$(WRKD)/%.o: oodos/%.c sys/oocc_sys.h $(wildcard $(TOP)/include/*.h $(TOP)/include/*/*.h) \
                $(CC65) Makefile | $(WRKD)
 	$(CC65) $(CFLAGS) --data-model large -D __OOCC_LARGE__=1 -D __OODOS__=1 -o $(WRKD)/$*.s $<
 	$(CA65) -o $@ $(WRKD)/$*.s

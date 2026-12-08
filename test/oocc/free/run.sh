@@ -39,7 +39,7 @@ build() {
     n=$1
     shift
     # shellcheck disable=SC2086 # options are words
-    "$BIN/cc65" --native816 --data-model large $OOCC_OPT -I "$R/include/native816" -W error "$@" -o "$W/$n.s" "$H/free.c" &&
+    "$BIN/cc65" --native816 --data-model large $OOCC_OPT -I "$R/include" -W error "$@" -o "$W/$n.s" "$H/free.c" &&
         "$BIN/ca65" -o "$W/$n.o" "$W/$n.s" &&
         "$BIN/ld65" -C "$H/free.cfg" -Ln "$W/$n.lbl" -o "$W/$n.bin" "$W/entry.o" "$W/$n.o" "$LIB"
 }

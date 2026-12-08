@@ -1,5 +1,5 @@
 /* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
-/* oocc: cc65's string functions beyond C (include/native816/oocc/string.h), natively, in C. The case-blind
+/* oocc: cc65's string functions beyond C (include/oocc/string.h), natively, in C. The case-blind
 ** comparisons fold to upper case, as cc65's do (libsrc/common/stricmp.s and strnicmp.s), and give the difference
 ** of the first folded bytes that differ; so "_" sorts before "a", as on the 6502 (POSIX folds to lower case).
 */

@@ -64,7 +64,7 @@ echo "link: $members modules examined, $(wc -l <"$W/exports" | tr -d ' ') export
 if [ -z "$2" ]; then
     printf '#include <string.h>\nchar s[] = "a b";\nint start (void) { return strtok (s, " ") != 0; }\n' >"$W/out.c"
     printf 'MEMORY { M: start = $010000, size = $10000, file = %%O; }\nSEGMENTS { CODE: load = M, type = ro; LIBCODE: load = M, type = ro; RODATA: load = M, type = ro; DATA: load = M, type = rw; BSS: load = M, type = bss; }\n' >"$W/out.cfg"
-    "$BIN/cc65" --native816 --data-model large -O -I "$R/include/native816" -o "$W/out.s" "$W/out.c"
+    "$BIN/cc65" --native816 --data-model large -O -I "$R/include" -o "$W/out.s" "$W/out.c"
     "$BIN/ca65" -o "$W/out.o" "$W/out.s"
     if "$BIN/ld65" -C "$W/out.cfg" -o "$W/out.bin" "$W/out.o" "$LIB" >"$W/out.log" 2>&1; then
         bad "a call to strtok linked against the library alone"

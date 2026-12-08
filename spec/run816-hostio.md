@@ -19,7 +19,7 @@ depends on run816.
 | 10 | 2 | `n`: a length in bytes | program |
 | 12 | 4 | `off`: `seek`'s offset, signed | program |
 | 16 | 4 | `result`: as each op says; -1 (`$FFFFFFFF`) on failure | run816 |
-| 20 | 2 | `err`: on failure, the error, as oocc's `errno` values (POSIX's numbers as Linux has them, `include/native816/pdclib/_PDCLIB_config.h`); 0 on success | run816 |
+| 20 | 2 | `err`: on failure, the error, as oocc's `errno` values (POSIX's numbers as Linux has them, `include/pdclib/_PDCLIB_config.h`); 0 on success | run816 |
 | 22 | 10 | reserved | |
 
 **The exchange.** The program writes `op` to `off` (offsets 1-15), then sets `go` to 1, then reads `go` until it

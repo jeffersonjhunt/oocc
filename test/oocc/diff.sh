@@ -67,7 +67,7 @@ if [ "$1" = "--one" ]; then
     # build B: 0 if build B (plain or O) compiled, assembled and linked; else why not, in d/B.why
     build() {
         o=; [ "$1" = O ] && o=-O
-        if ! "$BIN/cc65" --native816 $MODEL $o -I "$R/include/native816" -o "$d/$1.s" "$d/t.c" >"$d/$1.log" 2>&1; then
+        if ! "$BIN/cc65" --native816 $MODEL $o -I "$R/include" -o "$d/$1.s" "$d/t.c" >"$d/$1.log" 2>&1; then
             echo "didn't compile: $(grep -m1 -i 'error' "$d/$1.log")" >"$d/$1.why"
         elif ! "$BIN/ca65" -o "$d/$1.o" "$d/$1.s" >>"$d/$1.log" 2>&1; then
             echo "didn't assemble: $(grep -m1 -i 'error' "$d/$1.log")" >"$d/$1.why"

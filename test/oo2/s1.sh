@@ -61,7 +61,7 @@ HOSTCC=${HOSTCC:-gcc}
 (cd "$W" && ./host_ref ref.img >ref.txt) || { echo "FAIL: the host's reference failed"; exit 1; }
 
 # The trial by oocc: each C file compiled once to measure its code, then again into the segment chosen for it
-CFLAGS="--native816 $MODEL -O --standard c99 -I $R/include/native816 -I $OOFS/include -I $OOFS/lib -I $S1"
+CFLAGS="--native816 $MODEL -O --standard c99 -I $R/include -I $OOFS/include -I $OOFS/lib -I $S1"
 SRCS="$OOFS/lib/*.c $S1/smoke.c $S1/trial.c $S1/print.c $T/main816.c"
 : >"$W/sizes"
 for f in $SRCS; do

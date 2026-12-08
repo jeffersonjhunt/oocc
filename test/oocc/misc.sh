@@ -63,7 +63,7 @@ no() { echo "$1"; fail=$((fail + 1)); }
 # build NAME: the native image W/NAME.bin
 build() {
     # shellcheck disable=SC2046 # the options are words
-    "$BIN/cc65" --native816 $MODEL $OOCC_OPT -I "$R/include/native816" $(opts "$1") -o "$W/$1.s" "$M/$1.c" >"$W/$1.log" 2>&1 &&
+    "$BIN/cc65" --native816 $MODEL $OOCC_OPT -I "$R/include" $(opts "$1") -o "$W/$1.s" "$M/$1.c" >"$W/$1.log" 2>&1 &&
     "$BIN/ca65" -o "$W/$1.o" "$W/$1.s" >>"$W/$1.log" 2>&1 &&
     "$BIN/ld65" -C "$R/lib/$LIBNAME.cfg" -o "$W/$1.bin" "$W/$1.o" "$R/lib/$LIBNAME.lib" >>"$W/$1.log" 2>&1
 }
@@ -111,7 +111,7 @@ messages() {
     # messages. Every other test keeps the warning, so a misfire there shows against its .ref (review M2)
     case "$n" in goto) unset_off="-W -unused-set-var" ;; *) unset_off= ;; esac
     set +e
-    (cd "$M" && "$BIN/cc65" --native816 $MODEL $OOCC_OPT -I "$R/include/native816" $unset_off "$@" \
+    (cd "$M" && "$BIN/cc65" --native816 $MODEL $OOCC_OPT -I "$R/include" $unset_off "$@" \
         -o "$W/$n.s" "$n.c" >/dev/null 2>"$W/$n.msg")
     st=$?
     set -e
@@ -149,7 +149,7 @@ for n in $NOCOMPILE; do
 done
 for n in $GOTO; do
     skipped=$((skipped + 1))
-    if "$BIN/cc65" --native816 $MODEL $OOCC_OPT -I "$R/include/native816" -o "$W/$n.s" "$M/$n.c" >"$W/$n.nat" 2>&1 ||
+    if "$BIN/cc65" --native816 $MODEL $OOCC_OPT -I "$R/include" -o "$W/$n.s" "$M/$n.c" >"$W/$n.nat" 2>&1 ||
         ! grep -q "Error: The native 65816 back end can't compile a computed goto yet" "$W/$n.nat"; then
         no "$n: listed for computed goto, but natively it isn't refused for that: $(grep -m1 'Error' "$W/$n.nat")"
     fi

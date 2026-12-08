@@ -87,9 +87,9 @@ libsrc/Makefile                  native oo2 oodos oodos-suites
 asminc/longbranch.mac            native diff oo2 oodos oodos-suites
 asminc/generic.mac               none
 
-# --- headers and configs. The native library and programs search include/native816, then include/
-include/native816/oodos.h        oodos oodos-suites
-include/native816/               native oo2 oodos oodos-suites
+# --- headers and configs. The native library and programs search include/
+include/oodos.h                  oodos oodos-suites
+include/                         native oo2 oodos oodos-suites
 cfg/oodos.cfg                    oodos oodos-suites
 
 # --- run816 and the pins

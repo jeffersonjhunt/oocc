@@ -4,7 +4,7 @@
 ; has put the segments where it chose and made their relocations, loaded the data segment's bytes and zeroed the rest
 ; of it (BSS, its tail: lib/oodos.cfg), so nothing is copied or cleared here. It enters start with:
 ;   A, X and Y 16 bits, decimal clear, interrupts on;
-;   A the process ID, kept in oodos_pid (include/native816/oodos.h);
+;   A the process ID, kept in oodos_pid (include/oodos.h);
 ;   X and Y the command line, a 24-bit pointer (X its address, Y its bank), kept in _oocc_cmdline for args.c's
 ;     _oocc_args, which splits it into argv: argv[0] is "", spaces separate words, double quotes keep spaces in a
 ;     word and are removed, no escapes (oodos's hw/future/oocc-programs.md, its owner's answers 1 and 2);

@@ -53,7 +53,7 @@ run() {
     n=${2:-$(basename "$1" .c)}
     reg=
     case " $ASM " in *" $n "*) reg=-DREGTEST ;; esac
-    "$BIN/cc65" --native816 $MODEL $OOCC_OPT --standard c99 -DTEST $reg -I "$R/include/native816" \
+    "$BIN/cc65" --native816 $MODEL $OOCC_OPT --standard c99 -DTEST $reg -I "$R/include" \
         -I "$P/sys" -I "$P/pdclib/test_support" -o "$W/$n.s" "$1" >"$W/$n.log" 2>&1 &&
     "$BIN/ca65" -o "$W/$n.o" "$W/$n.s" >>"$W/$n.log" 2>&1 &&
     "$BIN/ld65" -C "$L/$LIBNAME.cfg" -o "$W/$n.bin" "$W/$n.o" "$L/$LIBNAME.lib" >>"$W/$n.log" 2>&1 ||

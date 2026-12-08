@@ -3,7 +3,7 @@
 ; second one stacked at 4,s above the 3-byte return address. Data is in bank 0 (DBR = 0), so a jmp_buf is
 ; reached through X.
 ;
-; jmp_buf (include/native816/setjmp.h): [0] S at the call, the return address below it; [1] the return
+; jmp_buf (include/setjmp.h): [0] S at the call, the return address below it; [1] the return
 ; address's low 16 bits; [2] its bank; [3] D; [4] to [11] r4-r7 ($10-$1F of the direct page), callee-saved
 ; (spec/abi-65816.md section 5), where -O's PromoteSlots keeps C's values (plans/r0-loop.md). longjmp puts them back
 ; as they were at setjmp, in the direct page D was then, as the functions it passes over would have before
