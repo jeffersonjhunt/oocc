@@ -10,11 +10,11 @@
 # - a data segment of whole pages a byte bigger in memory;
 # - an address the format can't relocate (one that moves with two segments, or doubled) refused, with its line;
 # - an object of the small data model refused (spec/abi-65816.md 9.1: __oocc_model_small unresolved);
-# - oodos's ca65 programs from the pin's test/oo2/progs (plans/o816-layouts.md): HELLO, KEYS, CLK and BLKT by mk816.py
-#   from links by prog1.cfg, and ASM from links by prog816.cfg, as oodos's test/oo2/CMakeLists.txt makes them, and
-#   by ld65 with the same layouts in o816 (prog1-o816.cfg, prog816-o816.cfg): byte for byte the same, but for ASM's
-#   RODATA segment's kind (byte 64: ld65's code, 1, where mk816.py's is rodata, 2; the loader treats them alike);
-#   (SPIN, which oodos builds the same way, is younger than the pin);
+# - oodos's ca65 programs from the pin's test/oo2/progs (plans/o816-layouts.md): HELLO, KEYS, CLK, SPIN and BLKT by
+#   mk816.py from links by prog1.cfg, and ASM from links by prog816.cfg, as oodos's test/oo2/CMakeLists.txt makes
+#   them, and by ld65 with the same layouts in o816 (prog1-o816.cfg, prog816-o816.cfg): byte for byte the same, but
+#   for ASM's RODATA segment's kind (byte 64: ld65's code, 1, where mk816.py's is rodata, 2; the loader treats them
+#   alike);
 # - alignments: a config's `align = $10000' on a memory area's first segment and a source's `.align $10000' make it
 #   bank-aligned (the segment entry's byte 2, 16); anything from $200 to $8000, or 3, is refused, from the config or
 #   the source, and so is a bank's alignment on a segment after the first, and a segment not on its own alignment
@@ -115,7 +115,7 @@ fi
 
 # oodos's ca65 programs, both ways (oodos's test/oo2/CMakeLists.txt: oo2_asm816 and ASM.816)
 PROGS=$OODOS/test/oo2/progs
-for n in hello keys clk blkt; do
+for n in hello keys clk spin blkt; do
     "$BIN/ca65" --cpu 65816 -g -I "$OODOS/oodos2/include" -I "$PROGS" "$PROGS/$n.s" -o "$W/$n.o"
     buf=16711680
     set -- --seg prog=code,bss=__BSS_SIZE__,align=bank

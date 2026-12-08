@@ -4,10 +4,9 @@
 # both, in either order. os.h is the pinned oodos's (util/run816/oodos.pin, by ci/fetch-pin.sh), so a later change
 # on either side shows here.
 #
-# - Every macro <oodos.h> defines is in the pin's os.h, but for PENDING: the six of S12f's memory calls, which the
-#   pin (20d836ef3) predates. They are spelled as oodos fb60b5c's os.h spells them. When the pin moves past S12f
-#   (a change of its own), PENDING empties and this covers all 68; a name in PENDING that the pin has is checked
-#   with the rest.
+# - Every macro <oodos.h> defines is in the pin's os.h, but for PENDING: names <oodos.h> has ahead of the pin's os.h.
+#   It is empty: the pin (a797e0e) is past S12f, so its os.h has all 68, the memory calls among them. A name in
+#   PENDING that the pin has is checked with the rest.
 # - A program including both, each order, compiles by cl65 -t oodos with warnings as errors (-W error): a macro
 #   spelled differently is "Macro redefinition is not identical".
 # - Their values are equal: each shared macro's value from <oodos.h>, kept in an enumerator, is compared with
@@ -22,7 +21,7 @@ R=$(cd "$H/../.." && pwd)
 OODOS=$(sh "$R/ci/fetch-pin.sh" oodos)
 OSINC=$OODOS/oodos2/include
 OODOSH=$R/include/native816/oodos.h
-PENDING="MEM_ALLOC MEM_FREE MEM_INFO MAF_CROSS MAF_BANK MAF_INBANK"
+PENDING=
 W=$(mktemp -d "${TMPDIR:-/tmp}/oocc-osh.XXXXXX")
 trap 'rm -rf "$W"' EXIT
 pass=0
