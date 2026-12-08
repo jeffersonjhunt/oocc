@@ -561,3 +561,17 @@ sources assembled and linked by the real tools of both trees, 0 differences). Th
   rrf too; 7 CPU_ISET_65SC02 stays (ca65's jmp (abs) check, cc65's coptjmp.c and opcodes.c use it).
 - The first gate's checkstyle failure (TABs in doc/cl65.sgml, written in this unit), which the builder fixed
   without stopping: accepted.
+
+### Unit 5: answer 9 revisited (the owner, 2026-12-08)
+
+The corrected fact: oodos2/fs/Makefile (oodos origin/main 0601190) passes `--native816` and
+`-I $(OOCC)/include/native816` and fails the OOFS.BIN build on any compiler message for fs.c, cpm.c or ld.c, so a
+compiler warning on an old spelling breaks oodos's unchanged build.
+
+"1=b, 2 as recommended, 3 I will update oodos that we are doing a clean cut."
+1. (b) The compiler warns on `--native816` and on `-I .../include/native816`; oodos's unchanged build fails, so
+   oodos changes oocc.sh and oodos2/fs/Makefile in the same step it moves its pin (a clean cut). The make target and
+   the old library names keep their aliases (a make warning; copies), and all the aliases go in the unit after.
+2. The .sgml docs stay in this unit, updated for the new names; a markdown getting-started page is added.
+   Converting the rest belongs to the 1.0 user guide.
+3. The owner tells oodos it is a clean cut.
