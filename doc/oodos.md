@@ -106,8 +106,9 @@ this):
 - **Ending.** `exit()` and main's return run the `atexit` functions, flush and close the streams (if any was
   opened or written: output still in a buffer is written, a file left open is closed with its data), and end the
   program with the status as its exit code.
-- **The heap.** `malloc` takes memory from OODOS as the program needs it, 4 KB at a time. A block bigger than that
-  gets memory of its own, up to a bank: at most 65,529 bytes. Everything is freed when the program ends.
+- **The heap.** `malloc` takes memory from OODOS as the program needs it, 4 KB at a time, or less in the data bank
+  when 4 KB isn't free there (16, 8, 4, 2 or 1 pages, as long as that holds the block asked for). A block bigger than
+  4 KB gets memory of its own, up to a bank: at most 65,529 bytes. Everything is freed when the program ends.
 
 ## The freestanding library, for an image with no crt0
 
