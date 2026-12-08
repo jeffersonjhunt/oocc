@@ -144,6 +144,19 @@ unsigned CG_AddrModeFlags (const ExprDesc* Expr)
 
 
 
+unsigned CG_StackFlags (const ExprDesc* Expr)
+/* oocc (J1): CF_STACKARG or CF_STACKLOCAL for the address of a stack object,
+** as its symbol is an argument or a local; neither without a symbol
+*/
+{
+    if (Expr->Sym == 0) {
+        return 0;
+    }
+    return (Expr->Sym->Flags & SC_PARAM) == SC_PARAM? CF_STACKARG : CF_STACKLOCAL;
+}
+
+
+
 static unsigned CG_TypeOfBySize (unsigned Size)
 /* Get the code generator replacement type of the object by its size */
 {
@@ -1901,6 +1914,25 @@ static void StructRef (ExprDesc* Expr)
         FinalType->C |= Q;
     }
 
+    if (Native816 &&
+        (IsTypeArray (Field.Type) ||
+         (IsClassStruct (Field.Type) && GetStructReplacementType (Field.Type) == Field.Type)) &&
+        ED_IsRVal (Expr) && ED_IsLocPrimary (Expr) && !IsTypePtr (Expr->Type) &&
+        !ED_IsUneval (Expr)) {
+        /* oocc (H2): natively, an array member of a struct carried in A (and
+        ** X), or a member that is a struct of 3 bytes (carried by its address,
+        ** IsStructByAddr), is reached through the struct's copy in a temporary
+        ** on the stack: the primary is its address, and the member is at its
+        ** offset there, as in any struct reached by its address (upstream
+        ** takes the struct's value for the member's address, UPSTREAM-BUGS.md).
+        ** Unevaluated (sizeof's operand, a dead arm) no code is kept, and no
+        ** temporary is made.
+        */
+        n816_tmpaddr (CG_TypeOf (GetStructReplacementType (Expr->Type)));
+        ED_IndExpr (Expr);
+        Expr->Flags |= E_NOT_LVAL;
+    }
+
     if (ED_IsRVal (Expr) && ED_IsLocPrimary (Expr) && !IsTypePtr (Expr->Type)) {
 
         unsigned Flags = 0;
@@ -1910,8 +1942,16 @@ static void StructRef (ExprDesc* Expr)
         unsigned StructSize = SizeOf (Expr->Type);
         unsigned FieldSize  = SizeOf (Field.Type);
 
-        /* Safety check */
-        CHECK (Field.V.Offs + FieldSize <= StructSize);
+        /* Safety check (oocc, H3: natively, a bit-field's by its bits, not
+        ** its declared type's size: a long one may start past byte 0 of a
+        ** 4-byte struct; upstream stops, UPSTREAM-BUGS.md)
+        */
+        if (Native816 && SymIsBitField (&Field)) {
+            CHECK (Field.V.Offs * CHAR_BITS + Field.Type->A.B.Offs + Field.Type->A.B.Width <=
+                   StructSize * CHAR_BITS);
+        } else {
+            CHECK (Field.V.Offs + FieldSize <= StructSize);
+        }
 
         /* The type of the operation depends on the type of the struct/union */
         switch (StructSize) {
@@ -1945,6 +1985,14 @@ static void StructRef (ExprDesc* Expr)
             ** load shifts it again (UPSTREAM-BUGS.md).
             */
             const Type* PType = IntPromotion (FinalType);
+            if (ED_IsUneval (Expr)) {
+                /* oocc (H5): unevaluated, sizeof's operand perhaps, the
+                ** bit-field keeps its type, so that sizeof refuses it as
+                ** it does a named struct's; no code is kept
+                */
+                Expr->Type = FinalType;
+                return;
+            }
             g_extractbitfield (Flags, CG_TypeOf (PType) | CF_UNSIGNED, IsSignSigned (FinalType),
                                BitOffs + FinalType->A.B.Offs, FinalType->A.B.Width);
             Expr->Type = PType;
@@ -1994,7 +2042,14 @@ static void StructRef (ExprDesc* Expr)
         ** contain functions).
         */
         if (IsTypeArray (Expr->Type)) {
+            /* oocc (H6): natively, an array member of a struct that is no
+            ** lvalue keeps that mark, so that & refuses it
+            */
+            int NotLVal = !ED_IsModifiable (Expr);
             ED_AddrExpr (Expr);
+            if (Native816 && NotLVal) {
+                Expr->Flags |= E_NOT_LVAL;
+            }
         }
 
     }
@@ -2487,7 +2542,13 @@ void hie10 (ExprDesc* Expr)
             /* The & operator may be applied to any lvalue, and it may be
             ** applied to functions and arrays, even if they're not lvalues.
             */
-            if (!IsTypeFunc (Expr->Type) && !IsTypeArray (Expr->Type)) {
+            if (Native816 && IsTypeArray (Expr->Type) && (Expr->Flags & E_NOT_LVAL) != 0) {
+                /* oocc (H6): natively, nor an array member of a struct that
+                ** is no lvalue, or a comma's result (upstream takes it,
+                ** UPSTREAM-BUGS.md)
+                */
+                Error ("Illegal address");
+            } else if (!IsTypeFunc (Expr->Type) && !IsTypeArray (Expr->Type)) {
                 if (!ED_IsModifiable (Expr)) {
                     /* oocc (N4): natively, nor a struct rvalue's member */
                     Error ("Illegal address");
@@ -3511,7 +3572,7 @@ static void parseadd (ExprDesc* Expr, int DoArrayRef)
                         g_inc (flags | CF_CONST, Expr->IVal);
                     } else if (ED_IsLocStack (Expr)) {
                         /* Local stack address */
-                        g_addaddr_local (flags, Expr->IVal);
+                        g_addaddr_local (flags | CG_StackFlags (Expr), Expr->IVal);
                     } else {
                         /* Static address */
                         g_addaddr_static (flags | CG_AddrModeFlags (Expr) | ObjBank (Expr), Expr->Name, Expr->IVal);
@@ -3533,7 +3594,7 @@ static void parseadd (ExprDesc* Expr, int DoArrayRef)
                         g_inc (flags | CF_CONST, Expr2.IVal);
                     } else if (ED_IsLocStack (&Expr2)) {
                         /* Local stack address */
-                        g_addaddr_local (flags, Expr2.IVal);
+                        g_addaddr_local (flags | CG_StackFlags (&Expr2), Expr2.IVal);
                     } else {
                         /* Static address */
                         g_addaddr_static (flags | CG_AddrModeFlags (&Expr2) | ObjBank (&Expr2), Expr2.Name, Expr2.IVal);
@@ -3643,7 +3704,7 @@ static void parseadd (ExprDesc* Expr, int DoArrayRef)
                 } else if (lscale == 1) {
                     if (ED_IsLocStack (Expr)) {
                         /* Constant address */
-                        g_addaddr_local (flags, Expr->IVal);
+                        g_addaddr_local (flags | CG_StackFlags (Expr), Expr->IVal);
                     } else {
                         g_addaddr_static (flags | ObjBank (Expr), Expr->Name, Expr->IVal);
                     }
@@ -4704,9 +4765,27 @@ static void hieQuest (ExprDesc* Expr)
     int         Expr3IsNULL;    /* Expression 3 is a NULL pointer */
     Type*       ResultType;     /* Type of result */
     int         ByAddr = 0;     /* oocc: a struct's address is the result */
+    unsigned    Need = Expr->Flags & E_MASK_NEED;
+
+    /* oocc (H1): natively, only a "?:" that is the whole of an expression
+    ** statement or a for clause (or the arm of one) may leave its arms
+    ** unloaded, its value unused. Every operator below this level uses its
+    ** operand's value: *, ->, [], ++ and an assignment's left side use it as
+    ** an address, and a "?:" in parentheses there must be loaded. So the
+    ** operand is parsed as a value, and what was asked of this level is
+    ** given back after it (upstream passes "unused" down, and stores
+    ** through whatever the primary held, UPSTREAM-BUGS.md).
+    */
+    if (Native816) {
+        Expr->Flags &= ~E_MASK_NEED;
+    }
 
     /* Call the lower level eval routine */
     ExprWithCheck (hieOr, Expr);
+
+    if (Native816) {
+        Expr->Flags = (Expr->Flags & ~E_MASK_NEED) | Need;
+    }
 
     /* Check if it's a ternary expression */
     if (CurTok.Tok == TOK_QUEST) {
@@ -5151,10 +5230,15 @@ void hie0 (ExprDesc *Expr)
 
         /* oocc (N4): natively, a struct result is no lvalue, though loaded as
         ** one (its loads as they were): (x, s).m = 1 is refused (upstream
-        ** stores to s, UPSTREAM-BUGS.md)
+        ** stores to s, UPSTREAM-BUGS.md). H6: nor is any other (C11 6.5.17):
+        ** (c, x) = 5, (c, x)++ and &(c, x) are refused too. J3: an array or a
+        ** function is converted to a pointer (C11 6.3.2.1): sizeof (c, a) is
+        ** a pointer's size, not the array's (upstream, UPSTREAM-BUGS.md). The
+        ** address is as it was, an rvalue, as hieQuest's arms are.
         */
-        if (Native816 && IsClassStruct (Expr->Type)) {
+        if (Native816) {
             Expr->Flags |= E_NOT_LVAL;
+            Expr->Type = PtrConversion (Expr->Type);
         }
 
         /* Propagate viral flags */

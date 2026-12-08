@@ -649,6 +649,7 @@ void OpAssign (const GenDesc* Gen, ExprDesc* Expr, const char* Op)
 /* Parse an "=" (if 'Gen' is 0) or "op=" operation */
 {
     const Type* ltype = Expr->Type;
+    int         NoLVal = 0;     /* oocc (H4): refused, as no lvalue */
 
     ExprDesc Expr2;
     ED_Init (&Expr2);
@@ -668,6 +669,7 @@ void OpAssign (const GenDesc* Gen, ExprDesc* Expr, const char* Op)
             /* Assignment can only be used with lvalues (oocc, N4: natively,
             ** not a member of a struct rvalue loaded as an lvalue)
             */
+            NoLVal = 1;
             if (IsTypeArray (ltype)) {
                 Error ("Array type '%s' is not assignable", GetFullTypeName (ltype));
             } else if (IsTypeFunc (ltype)) {
@@ -689,7 +691,15 @@ void OpAssign (const GenDesc* Gen, ExprDesc* Expr, const char* Op)
     ** allow it here.
     ** Note: IsClassStruct() is also true for union types.
     */
-    if (IsClassStruct (ltype)) {
+    if (IsClassStruct (ltype) && Native816 && NoLVal) {
+        /* oocc (H4): natively, after the error, the right side is parsed
+        ** and no copy made: the left side may be a value in the primary
+        ** that no address reaches, as (c ? s : t) = u's is (upstream copies
+        ** to it, and stops: "Unknown address type", UPSTREAM-BUGS.md)
+        */
+        hie1 (&Expr2);
+        ED_FinalizeRValLoad (Expr);
+    } else if (IsClassStruct (ltype)) {
         /* Copy the struct or union by value */
         CopyStruct (Expr, &Expr2);
     } else if (IsTypeFragBitField (ltype)) {
