@@ -52,48 +52,11 @@
 
 
 
-/* Supported target systems */
+/* Supported target systems: oocc's (the compiler takes none and oodos) */
 typedef enum {
     TGT_UNKNOWN = -1,           /* Not specified or invalid target */
     TGT_NONE,
     TGT_MODULE,
-    TGT_ATARI,
-    TGT_ATARI2600,
-    TGT_ATARI5200,
-    TGT_ATARI7800,
-    TGT_ATARIXL,
-    TGT_VIC20,
-    TGT_C16,
-    TGT_C64,
-    TGT_C128,
-    TGT_PLUS4,
-    TGT_CBM510,
-    TGT_CBM610,
-    TGT_OSIC1P,
-    TGT_PET,
-    TGT_BBC,
-    TGT_APPLE2,
-    TGT_APPLE2ENH,
-    TGT_APPLE3,
-    TGT_GEOS_CBM,
-    TGT_CREATIVISION,
-    TGT_GEOS_APPLE,
-    TGT_LUNIX,
-    TGT_ATMOS,
-    TGT_TELESTRAT,
-    TGT_NES,
-    TGT_SIM6502,
-    TGT_SIM65C02,
-    TGT_GAMATE,
-    TGT_CX16,
-    TGT_SYM1,
-    TGT_KIM1,
-    TGT_RP6502,
-    TGT_AGAT,
-    TGT_GEOS_CBM_DA,
-    TGT_GEOS_CBM_PRINTER,
-    TGT_GEOS_CBM_INPUT,
-    TGT_GEOS_CBM_INPUT128,
     TGT_OODOS,                  /* oocc: OODOS 2.x's .816 programs, native 65816 */
     TGT_COUNT                   /* Number of target systems */
 } target_t;

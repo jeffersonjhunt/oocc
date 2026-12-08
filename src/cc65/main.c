@@ -142,8 +142,8 @@ static void Usage (void)
 static void SetSys (const char* Sys)
 /* Define a target system. oocc: the compiler's targets are none and oodos
 ** (plans/clean-fork.md, unit 3, answer 2); cc65's 6502 targets went with the
-** 6502 back end. src/common/target.c's table, which ca65, ld65 and cl65 share,
-** still names them until unit 4.
+** 6502 back end, and from src/common/target.c's table, which ca65, ld65 and
+** cl65 share, in unit 4.
 */
 {
     switch (Target = FindTarget (Sys)) {
