@@ -145,8 +145,9 @@ reports that it requires the OO-AP and exits: no silent fallback. This replaces 
 startup. CF pins ooap-0.1 for `ooap.h` and the test vectors (ooap's `docs/plan.md`, section 4), and waits for
 ooe-6502's OO-AP model (APE1).
 
-C1(e)'s library is built with this stage in mind: a borrowed library's floating-point parts are switched off, not
-removed, and `printf` keeps a place for `%f`.
+C1(e)'s library was built with this stage in mind, and `printf` keeps a place for `%f`. Its floating-point parts,
+switched off at first, were removed in the clean fork's unit 6 (plans/clean-fork.md): the headers keep their
+declarations under `_OOCLIB_NO_FLOAT`, and this stage brings back what it needs from PDCLib by hand.
 
 ## Where things are
 
