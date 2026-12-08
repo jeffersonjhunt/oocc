@@ -43,7 +43,6 @@
 /* cc65 */
 #include "asmlabel.h"
 #include "codegen.h"
-#include "codegen816.h"
 #include "codeseg.h"
 #include "datatype.h"
 #include "error.h"
