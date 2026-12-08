@@ -47,6 +47,8 @@ FILE * tmpfile( void )
             return NULL;
         }
 
+        /* removed when closed: at exit too, as fopen() has set the exit
+           hook that closes the streams (_Exit.c; plans/lean-start.md) */
         rc->status |= _PDCLIB_DELONCLOSE;
         return rc;
     }

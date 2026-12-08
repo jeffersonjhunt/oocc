@@ -21,6 +21,8 @@ int _PDCLIB_prepwrite( struct _PDCLIB_file_t * stream )
     }
 
     stream->status |= _PDCLIB_FWRITE | _PDCLIB_BYTESTREAM;
+    /* oocc: what's written is flushed at exit (_Exit.c) */
+    _PDCLIB_closeall_hook = _PDCLIB_closeall;
     return 0;
 }
 
