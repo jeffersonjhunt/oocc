@@ -56,7 +56,7 @@ bin:
 	@$(MAKE) -C src         --no-print-directory $@
 	@$(MAKE) checkprefix    --no-print-directory
 
-lib libtest:
+lib:
 	@$(MAKE) -C libsrc     --no-print-directory $@
 
 doc html info:

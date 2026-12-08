@@ -1,7 +1,6 @@
 # oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
 # oocc: the native 65816 C library, lib/native816.lib (plans/c1e-libc.md, part 3), compiled by oocc itself
-# (cc65 --native816). Built by "make -C libsrc native816"; not part of "make all", so the 6502 targets build as
-# they did.
+# (cc65 --native816). Built by "make -C libsrc native816" (and by "make lib", which builds nothing else).
 #
 # What it holds:
 #   pdclib/                 PDCLib (public domain, CC0), altered for oocc: see pdclib/README-oocc.md
