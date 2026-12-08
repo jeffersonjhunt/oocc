@@ -16,6 +16,10 @@ What stays supported:
 - the oo2 and oodos targets, ld65's o816 format, and the freestanding library;
 - what oodos and the OO-2 use.
 
+The owner, later the same day: "we should probably update the "native816" as it really has no meaning I know where
+"native" came from but it was just an internal reference as we move on its redudant. Also PDCLib should probably
+just become OOCLib."
+
 Campaign: several units, each its own branch, check and review, merged in order.
 
 ## The facts (an inventory of origin/main 07dbcb6db)
@@ -102,9 +106,31 @@ Campaign: several units, each its own branch, check and review, merged in order.
    showed for 2,824 + 369 compiles.
 4. **The assembler and linker** keep the CPUs and formats question 2 decides; the rest go (o65, xex, and the
    other CPUs' tables).
-5. **Names and docs** (question 3): the environment variables, the install folder (share/cc65), and the user
-   guide in markdown, the "getting started" page 1.0 needs.
-6. **PDCLib, trimmed** (question 7). Its README-oocc.md becomes the record of what we took and changed.
+5. **Names and docs** (questions 3 and 9).
+   - "native816" goes everywhere. Once the compiler is native only, there is nothing else for it to name:
+     - `include/native816/` becomes `include/`, and `libsrc/native816/` becomes `libsrc/` (upstream's 6502 content
+       there is gone by then);
+     - `make -C libsrc native816` becomes `make lib`;
+     - native816.lib, native816-large.lib and native816-free-large.lib become oocc.lib, oocc-large.lib and
+       oocc-free-large.lib;
+     - native.cfg and native-large.cfg, the run816 runner's configs, become run816.cfg and run816-large.cfg;
+     - `--native816` and `__OOCC_NATIVE816__` go, since the compiler is always native (question 9);
+     - inside the compiler, the `Native816` flag goes with the 6502 code in unit 3, and codegen816.c and codeopt816.c
+       become codegen.c and codeopt.c.
+   - The environment variables, the install folder (share/cc65) and the user guide in markdown: the "getting
+     started" page 1.0 needs.
+   - Counted at 07dbcb6db: "native816" is in 85 files, `Native816` in 24, `NATIVE816` in 9, `n816_` in 15. In oodos,
+     it is in oocc.sh (`make -C libsrc native816`, native816-free-large.lib) and oodos2/fs/Makefile (`--native816`,
+     `-I $(OOCC)/include/native816`, the library).
+6. **PDCLib becomes OOCLib** (question 7).
+   - `libsrc/native816/pdclib/` becomes `libsrc/ooclib/`, and its headers `include/ooclib/`.
+   - The internal names `_PDCLIB_*` become `_OOCLIB_*` (283 files).
+   - README-oocc.md becomes OOCLib's README: what it is, the PDCLib commit it began from, and its changes since.
+   - PDCLib is credited in licenses/ (PDCLib_LICENSE, CC0) and in the README's "Origins". Each file derived from it
+     says so in its header.
+   - The 72 files we don't compile are removed.
+   - **The guard:** every compile's assembly is the same as before once `_PDCLIB_` is read as `_OOCLIB_`, and the
+     suites pass.
 
 Each unit checks with `ci/check.sh changed`. Units 1-4 change most of the tree, so they run in full on arm64. The
 release (1.0) runs on both architectures.
@@ -121,8 +147,8 @@ release (1.0) runs on both architectures.
    (6502X, DTV, 65CE02, 4510, 45GS02, HuC6280, m740, Sweet16) and o65/xex go.
    - This keeps oodos's option of building its 6502 code with oocc's tools.
    - If you'd rather the toolchain be 65816 only, ca65 keeps just 65816.
-3. **Names.** **Recommended:** the tools keep their names (cc65, ca65, ld65, ar65, cl65, od65) for 1.0, so oodos
-   changes nothing. The things that say "cc65" become ours:
+3. **Names.** **Recommended:** the tools keep their names (cc65, ca65, ld65, ar65, cl65, od65) for 1.0, so oodos's
+   calls to them change nothing (question 9 covers the "native816" names). The things that say "cc65" become ours:
    - CC65_HOME, CC65_INC, LD65_* become OOCC_HOME and so on (oodos unsets the old ones, so it is unaffected);
    - share/cc65 becomes share/oocc;
    - `__CC65__` becomes `__OOCC__`.
@@ -142,15 +168,26 @@ release (1.0) runs on both architectures.
      today, and LCC's CPYRIGHT.LCC for its 40 files.
    - These are test inputs, not part of what oocc ships.
    - The alternative is to drop those 83 files and lose their coverage.
-7. **PDCLib.** **Recommended:** remove the 72 files we don't compile. The floating-point stage (CF) brings back
-   what it needs from PDCLib, with its record in README-oocc.md, rather than carrying it switched off as BRIEF.md
-   says today.
+7. **OOCLib.** **Recommended:** PDCLib becomes OOCLib, internal names included (`_PDCLIB_` to `_OOCLIB_`). We
+   don't take PDCLib's changes any more; the floating-point stage takes pieces by hand.
+   - The 72 files we don't compile are removed. CF brings back what it needs, rather than carrying it switched off
+     as BRIEF.md says today.
    - dlmalloc's and tzcode's notes go with their code.
-   - PDCLib's per-file TEST drivers stay: test/oocc/pdclib.sh runs them.
+   - The per-file TEST drivers stay: test/oocc/pdclib.sh, which becomes ooclib.sh, runs them.
+   - The alternative is to rename only the folders and the library, and keep `_PDCLIB_` inside. That is less churn,
+     but the old name stays visible in every file.
 8. **Order.** **Recommended:** 1 (licence, version, banner, README), then 2 (dropping files), then 3 (the compiler),
    then 4 (assembler and linker), then 5 (names and docs) and 6 (PDCLib), then the 1.0 release.
    - Each unit is its own branch with its plan's questions where it has any.
    - oodos is told through you before unit 3, and again before unit 5, since that changes the environment
      variables and install folder.
+
+9. **"native816" for oodos.** oodos uses `--native816`, `include/native816`, `make -C libsrc native816` and
+   native816-free-large.lib.
+   - **Recommended:** unit 5 renames them all, as above. For one oodos pin move, the old spellings still work with a
+     warning: `--native816` is accepted and does nothing, and the old `make` target and library name are aliases.
+   - oodos changes its two files (oocc.sh, oodos2/fs/Makefile) when it next moves its pin, and the aliases go in
+     the unit after.
+   - The alternative is a clean cut: oodos changes its files in the same step it moves its pin.
 
 Say "as recommended", or answer by number. The answers are recorded below, verbatim, before any code.
