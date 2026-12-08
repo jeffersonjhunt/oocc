@@ -487,11 +487,24 @@ void g_importmainargs (void)
 /* Forced import of a special symbol that handles arguments to main. This will
    happen only when the compiler sees a main function that takes arguments. */
 {
-    /* oocc: natively, crt0 passes main's arguments itself (libsrc/native816/crt0.s) */
-    if (Native816) {
-        return;
-    }
+    /* oocc: natively too (the lean start, plans/lean-start.md): see
+    ** g_mainnoargs
+    */
     AddTextLine ("\t.forceimport\tinitmainargs");
+}
+
+
+
+void g_mainnoargs (void)
+/* oocc: natively, main() without parameters is exported as __oocc_main too
+** (the lean start, plans/lean-start.md). OODOS's crt0 calls __oocc_main: a
+** main(void) program meets it itself, so the library's argv start-up, which
+** exports __oocc_main and initmainargs, is linked only for a main() that
+** takes parameters (whose import of initmainargs, or a main() that doesn't
+** say, pulls it in). run816's and the OO-2's crt0 call main itself.
+*/
+{
+    AddTextLine ("\t.export\t\t__oocc_main := _main");
 }
 
 

@@ -124,6 +124,10 @@ done <"$W/ref.skips"
 #   passes a pointer for %d, which is undefined in C, and %s then reads a pointer out of line: whether it passes
 #   depends on what a stray bank holds (an unmapped bank under run816; RAM on the OO-2, where it passes);
 OODOS_SKIP="pptest3"
+# - not run: bss-name-decl (one of the large model's, above, listed as failing with exit 1). It returns
+#   (unsigned) &n >= 0x100, the address within the data bank, which under OODOS is where the loader put the data
+#   segment in its bank: it passes or fails by the placement (plans/lean-start.md, the owner's answer 2 on the build);
+OODOS_PLACED="bss-name-decl"
 # - run, and each must fail as oodos_fails records, or the run fails (a stale entry): what the test assumes of a
 #   heap that can't grow. OODOS's heap takes more memory from OODOS when it needs it, a block over 4 KB memory of
 #   its own (doc/oodos.md), so the large allocation the test expects to fail succeeds.
@@ -138,13 +142,18 @@ oodos_fails() {
         *) echo "none" ;;
     esac
 }
-for n in $OODOS_SKIP $OODOS_HEAP; do
+for n in $OODOS_SKIP $OODOS_PLACED $OODOS_HEAP; do
     [ -f "$R/test/val/$n.c" ] || bad "$n is listed as not run under OODOS, but isn't in test/val"
 done
 # Their kinds override the native lists': skip, or heap (checked as model is)
 for n in $OODOS_SKIP; do
     sed -i "/^$n /d" "$W/val.skips"
     echo "$n skip OODOS: it passes a pointer for %d, undefined in C; the result depends on a stray bank" \
+        >>"$W/val.skips"
+done
+for n in $OODOS_PLACED; do
+    sed -i "/^$n /d" "$W/val.skips"
+    echo "$n skip OODOS: (unsigned) &n is its address within the data bank, which OODOS's placement decides" \
         >>"$W/val.skips"
 done
 for n in $OODOS_HEAP; do

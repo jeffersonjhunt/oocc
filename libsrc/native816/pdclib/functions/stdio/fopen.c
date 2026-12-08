@@ -70,6 +70,8 @@ struct _PDCLIB_file_t * fopen( const char * _PDCLIB_restrict filename, const cha
     _PDCLIB_LOCK( _PDCLIB_filelist_mtx );
     rc->next = _PDCLIB_filelist;
     _PDCLIB_filelist = rc;
+    /* oocc: an open stream is closed at exit (_Exit.c) */
+    _PDCLIB_closeall_hook = _PDCLIB_closeall;
     _PDCLIB_UNLOCK( _PDCLIB_filelist_mtx );
     return rc;
 }

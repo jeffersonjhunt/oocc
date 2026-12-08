@@ -11,9 +11,18 @@
 
 #include "pdclib/_PDCLIB_glue.h"
 
+/* oocc: the streams are closed through a hook, set by whatever opens or
+   writes one, so that a program that never does links no stdio
+   (_PDCLIB_internal.h; plans/lean-start.md)
+*/
+void ( * _PDCLIB_closeall_hook )( void );
+
 void _Exit( int status )
 {
-    _PDCLIB_closeall();
+    if ( _PDCLIB_closeall_hook != NULL ) /* oocc */
+    {
+        _PDCLIB_closeall_hook();
+    }
     _PDCLIB_Exit( status );
 }
 

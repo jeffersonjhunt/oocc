@@ -451,6 +451,13 @@ _PDCLIB_LOCAL int _PDCLIB_prepwrite( struct _PDCLIB_file_t * stream );
 /* Closing all streams on program exit */
 _PDCLIB_LOCAL void _PDCLIB_closeall( void );
 
+/* oocc: what _Exit() calls to flush and close the streams, null until a
+   stream is opened (fopen(), freopen(), and so tmpfile()) or written
+   (_PDCLIB_prepwrite()), when it becomes _PDCLIB_closeall. A program that
+   never does links no stdio (plans/lean-start.md).
+*/
+_PDCLIB_LOCAL extern void ( * _PDCLIB_closeall_hook )( void );
+
 /* Check if a given year is a leap year. Parameter is offset to 1900. */
 _PDCLIB_LOCAL int _PDCLIB_is_leap( int year_offset );
 

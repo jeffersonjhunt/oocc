@@ -6,6 +6,9 @@
 # assembled in the same model (__OOCC_LARGE__ defined for the large one) and linked with it. In the large model,
 # nested.c is then linked with a memcpy whose MVN stub is in the data bank (test/oocc/measure/farmove_a.s), and it
 # must fail: a copy in an interrupt handler rewrites that stub under the copy it interrupted.
+# The lean start's exit and flush cases (plans/lean-start.md), test/oocc/lean/*.c, are run the same way, each against
+# its NAME.out there, but unclosed.c: the OO-2's library has no files. (Their exit status goes back to the monitor,
+# which doesn't show it: test/oocc/run.sh checks it under run816.)
 #
 # Usage: test/oo2/lib.sh BINDIR
 # OOCC_OPT: options given to every native compile here, "-O" for the optimizer's run (C3(c), plans/c3-optimiser.md
@@ -33,17 +36,18 @@ cmake -S "$R/test/oo2" -B "$W/build" -DCMAKE_BUILD_TYPE=Release -Dooe-6502_DIR="
 # build NAME.c IMAGE [OBJECT...]: NAME.c, and NAME.s if there is one, built in the model and linked into IMAGE, the
 # OBJECTs before the library
 build() {
+    c=$1
     b=$(basename "$1" .c)
     i=$2
     shift 2
     # shellcheck disable=SC2086 # options are words
-    "$BIN/cc65" --native816 $MODEL $OOCC_OPT -I "$R/include/native816" -o "$W/$b.s" "$R/test/oo2/c/$b.c" \
+    "$BIN/cc65" --native816 $MODEL $OOCC_OPT -I "$R/include/native816" -o "$W/$b.s" "$c" \
         >"$W/$b.log" 2>&1 &&
     "$BIN/ca65" -o "$W/$b.o" "$W/$b.s" >>"$W/$b.log" 2>&1 || return 1
     hook=
-    if [ -f "$R/test/oo2/c/$b.s" ]; then
+    if [ -f "${c%.c}.s" ]; then
         # shellcheck disable=SC2086 # the option is a word, or none
-        "$BIN/ca65" $ASMODEL -o "$W/$b-s.o" "$R/test/oo2/c/$b.s" >>"$W/$b.log" 2>&1 || return 1
+        "$BIN/ca65" $ASMODEL -o "$W/$b-s.o" "${c%.c}.s" >>"$W/$b.log" 2>&1 || return 1
         hook=$W/$b-s.o
     fi
     "$BIN/ld65" -C "$R/lib/$LIBNAME.cfg" -o "$i" "$W/$b.o" ${hook:+"$hook"} "$@" "$R/lib/$LIBNAME.lib" \
@@ -62,8 +66,9 @@ ASMODEL=
 [ "$LIBNAME" = oo2-large ] && ASMODEL="-D __OOCC_LARGE__=1"
 pass=0
 fail=0
-for t in "$R"/test/oo2/c/*.c; do
+for t in "$R"/test/oo2/c/*.c "$R"/test/oocc/lean/*.c; do
     n=$(basename "$t" .c)
+    [ "$t" != "$R/test/oocc/lean/unclosed.c" ] || continue
     if [ ! -f "${t%.c}.out" ]; then echo "$n: no $n.out"; fail=$((fail + 1)); continue; fi
     if ! build "$t" "$W/$n.bin"; then
         echo "$n: didn't build: $(grep -i -m1 error "$W/$n.log")"; fail=$((fail + 1)); continue

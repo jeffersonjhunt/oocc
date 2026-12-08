@@ -194,8 +194,9 @@ endef
 $(eval $(call MODEL_RULES,$(WRK),$(WRK2),$(LIB),$(CFG),$(LIB2),$(CFG2),native.cfg,oo2.cfg,,))
 $(eval $(call MODEL_RULES,$(WRKL),$(WRK2L),$(LIBL),$(CFGL),$(LIB2L),$(CFG2L),native-large.cfg,oo2-large.cfg,--data-model large,-D __OOCC_LARGE__=1))
 
-# OODOS 2.x's (C6(a)): the large model's shared objects but its heap and PDCLib's fopen modes, and oodos/'s
-OODOS_OBJS := $(addprefix $(WRKD)/,crt0.o oscall.o sys.o heap.o clock.o filemode.o)
+# OODOS 2.x's (C6(a)): the large model's shared objects but its heap and PDCLib's fopen modes, and oodos/'s. argv is
+# mainargs.o and args.o, linked only for a main() that takes parameters (plans/lean-start.md)
+OODOS_OBJS := $(addprefix $(WRKD)/,crt0.o mainargs.o args.o oscall.o sys.o heap.o clock.o filemode.o)
 OODOS_SHARED := $(filter-out $(WRKL)/heap.o $(WRKL)/_PDCLIB_filemode.o,$($(WRKL)_SHARED))
 
 $(LIBD): $(OODOS_SHARED) $(OODOS_OBJS) | $(TOP)/lib

@@ -56,6 +56,7 @@ model_fails() {
         pptest3) echo "254 " ;;                 # the misread %s pointer: strlen runs to the cycle limit
         void-size1) echo "1 " ;;                # its sizeof check
         lib_common_malloc) echo "1 malloc (61000) returned something" ;;
+        bss-name-decl) echo "1 " ;;             # n below $100 within the data bank
         *) echo "none" ;;
     esac
 }
@@ -117,9 +118,12 @@ lists() {
     #   2-byte pointers; lib_common_malloc expects malloc(61000) to fail, but the large model's heap is a bank of
     #   its own. Each must fail as model_fails (above) records, or the run fails. (Its code larger than a bank,
     #   C4(c)'s other reason, is no longer one: plans/code-split.md.)
+    #   bss-name-decl (plans/lean-start.md, the owner's answer 2 on the build) returns (unsigned) &n >= 0x100, to see
+    #   that n isn't in the zero page: in the large model the cast keeps only the address within the data bank, and
+    #   with the library's data now small (the lean start), n is below $100 there.
     LARGE_MODEL=
     if [ "$LIBNAME" = native816-large ]; then
-        LARGE_MODEL="bzero pptest3 void-size1 lib_common_malloc"
+        LARGE_MODEL="bzero pptest3 void-size1 lib_common_malloc bss-name-decl"
     fi
 }
 

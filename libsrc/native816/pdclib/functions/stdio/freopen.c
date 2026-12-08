@@ -204,6 +204,9 @@ struct _PDCLIB_file_t * freopen( const char * _PDCLIB_restrict filename, const c
     stream->next = _PDCLIB_filelist;
     _PDCLIB_filelist = stream;
 
+    /* oocc: an open stream is closed at exit (_Exit.c) */
+    _PDCLIB_closeall_hook = _PDCLIB_closeall;
+
     _PDCLIB_UNLOCK( stream->mtx );
     _PDCLIB_UNLOCK( _PDCLIB_filelist_mtx );
 

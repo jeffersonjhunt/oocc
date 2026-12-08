@@ -14,6 +14,14 @@
 # more code than a bank, which the compiler splits across code segments. Its .816 must have more than one code
 # segment, and it runs from the same list, compared with the host's in the same way.
 #
+# The lean start's programs (plans/lean-start.md) run from the same list, in LEAN/, and are compared with the host's
+# in the same way: test/oocc/lean/*.c (printf's output with no newline at the end; exit(3) with an atexit function;
+# a write only an atexit function makes; a file written and never closed, and CAT, test/oodos/lean/cat.c, run after
+# it to show what it holds; main(void) returning 7), and test/oodos/lean/'s argv printer and clock(). RET7's map must
+# hold no stdio (fclose), heap, system layer or argv start-up; ARGS's must hold the argv start-up. HEAPBANK
+# (test/oodos/lean/heapbank.c) leaves its data bank one free page and no run of 16, and malloc's first arena must be
+# that page (heap.c's step down).
+#
 # Usage: test/oodos/run.sh BINDIR [OUTDIR]     OUTDIR keeps COM1's text, the host's and the stack lines
 set -e
 [ $# -ge 1 ] || { echo "usage: $0 BINDIR [OUTDIR]" >&2; exit 2; }
@@ -54,6 +62,13 @@ sh "$R/test/oocc/split.sh" --gen >"$W/split.c"
 mkdir "$W/host"
 "$HOSTCC" -std=c99 -D_POSIX_C_SOURCE=200809L -O1 -o "$W/host/FIRST.816" "$H/first.c"
 "$HOSTCC" -std=c99 -O1 -o "$W/host/SPLIT.816" "$W/split.c"
+# The lean start's, each with its map
+mkdir "$W/LEAN" "$W/host/LEAN"
+for f in "$R"/test/oocc/lean/*.c "$H"/lean/*.c; do
+    n=$(basename "$f" .c | tr a-z A-Z)
+    "$BIN/cl65" -t oodos -O -m "$W/LEAN/$n.map" -o "$W/LEAN/$n.816" "$f"
+    "$HOSTCC" -std=c99 -D_POSIX_C_SOURCE=200809L -O1 -o "$W/host/LEAN/$n.816" "$f"
+done
 STACK=$(od -An -tu2 -j16 -N2 "$W/FIRST.816" | tr -d ' ')
 
 # The list: what the program is run with, the echo run's input
@@ -69,14 +84,25 @@ FIRST.816 ret 42
 FIRST.816 keys
 FIRST.816 tmpfile
 SPLIT.816
+LEAN/RET7.816
+LEAN/NONL.816
+LEAN/EXIT3.816
+LEAN/ATEXITONLY.816
+LEAN/UNCLOSED.816
+LEAN/CAT.816
+LEAN/ARGS.816 one "two words" ""
+LEAN/CLOCK.816
+LEAN/HEAPBANK.816
 LIST
 echo in >"$W/IN.TXT"
 
 # The volume
-"$W/mkfs.oofs" -q -s 512K -b 1024 -n 2048 -L Tests -T 2026-12-04T12:00:00 "$W/TESTS.IMG"
+"$W/mkfs.oofs" -q -s 1024K -b 1024 -n 2048 -L Tests -T 2026-12-04T12:00:00 "$W/TESTS.IMG"
 for f in RUNNER.816 FIRST.816 SPLIT.816 LIST.TXT; do "$W/oofs" "$W/TESTS.IMG" cp "$W/$f" ":/$f"; done
 "$W/oofs" "$W/TESTS.IMG" mkdir :/DIR
 "$W/oofs" "$W/TESTS.IMG" cp "$W/IN.TXT" :/DIR/IN.TXT
+"$W/oofs" "$W/TESTS.IMG" mkdir :/LEAN
+for f in "$W"/LEAN/*.816; do "$W/oofs" "$W/TESTS.IMG" cp "$f" ":/LEAN/$(basename "$f")"; done
 
 # The host's run
 cp "$W/LIST.TXT" "$W/host/LIST.TXT"
@@ -86,6 +112,13 @@ cp "$W/IN.TXT" "$W/host/DIR/IN.TXT"
 
 # OODOS's: the echo run (the fifth) types its line and Ctrl-D; the keys run (the eighth) Backspace, ^Z and Ctrl-D
 fail=0
+# The lean start's maps: what main(void) returning 7 links, and what argv brings (a module is a map's "LIB(NAME.o):")
+for m in fclose heap sys args mainargs; do
+    ! grep -q "(${m}\.o):\$" "$W/LEAN/RET7.map" || { echo "FAIL: RET7.816, main(void) returning 7, links $m.o"; fail=1; }
+done
+for m in args mainargs; do
+    grep -q "(${m}\.o):\$" "$W/LEAN/ARGS.map" || { echo "FAIL: ARGS.816, main(argc, argv), doesn't link $m.o"; fail=1; }
+done
 # SPLIT.816's code segments (kind 1), from its header: the count at byte 11, then 16-byte entries from byte 32
 nseg=$(od -An -tu1 -j11 -N1 "$W/SPLIT.816" | tr -d ' ')
 ncode=0
@@ -113,8 +146,9 @@ elif ! "$W/fsck.oofs" -n "$W/AFTER.IMG" >"$OUT/fsck.txt" 2>&1; then
     cat "$OUT/fsck.txt"
     fail=1
 fi
-runs=$(grep -c '^exit: code' "$OUT/com1.txt" || true)
-[ "$runs" -eq 10 ] || { echo "FAIL: $runs runs ended, not 10"; fail=1; }
+# (an exit line ends a line: it starts one unless the program's output had no newline at its end)
+runs=$(grep -c 'exit: code [0-9]* how [0-9]*$' "$OUT/com1.txt" || true)
+[ "$runs" -eq 19 ] || { echo "FAIL: $runs runs ended, not 19"; fail=1; }
 rm -rf "$W"
 if [ "$fail" -eq 0 ]; then echo "OODOS programs: $runs runs, COM1 the host's; SPLIT.816 $ncode code segments"; else echo "OODOS programs: FAILED"; fi
 [ "$fail" -eq 0 ]

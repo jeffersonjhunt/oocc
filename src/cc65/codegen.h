@@ -210,6 +210,9 @@ void g_importstartup (void);
 void g_importmainargs (void);
 /* Forced import of a special symbol that handles arguments to main */
 
+void g_mainnoargs (void);
+/* oocc: natively, main() without parameters exported as __oocc_main too */
+
 
 
 /*****************************************************************************/

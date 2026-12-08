@@ -7,7 +7,10 @@
 **
 **   arenas of 16 pages (4 KB), each within one bank (no MAF_CROSS), taken in
 **   the data segment's bank first (MAF_INBANK) and in any bank after, as
-**   many as are needed; their blocks as stdlib/heap.c's: a 2-byte size, then
+**   many as are needed. In the data bank an arena steps down through 8, 4,
+**   2 and 1 pages when 16 aren't free there, as long as it still holds the
+**   block asked for (plans/lean-start.md, the owner's answer 1 on the
+**   build: a small program's data may leave less than 16 pages after it); their blocks as stdlib/heap.c's: a 2-byte size, then
 **   the caller's bytes, a free list in address order in each arena, joined
 **   to its free neighbours on free(). An arena emptied is kept;
 **
@@ -75,30 +78,43 @@ static unsigned BlockSize (size_t Size)
 
 
 
-static Arena* NewArena (void)
-/* An arena from OODOS, in the data bank if it has room, else anywhere */
+static Arena* NewArena (unsigned Need)
+/* An arena from OODOS that holds a block of Need bytes: in the data bank if
+** it has room, 16 pages or fewer, else 16 pages anywhere
+*/
 {
     struct oodos_mem_alloc B;
     Arena*  A;
     Block*  F;
     unsigned Low;
+    unsigned Bytes;
 
     B.len = sizeof (B);
     B.flags = MAF_INBANK;
-    B.pages = ARENA_PAGES;
     B.bank = (unsigned) (Addr (&Arenas) >> 16);
-    if (oodos_callp (MEM_ALLOC, &B) != 0) {
+    for (B.pages = ARENA_PAGES; B.pages != 0; B.pages >>= 1) {
+        if (B.pages * 256u - sizeof (Arena) - 2u < Need) {
+            B.pages = 0;        /* smaller ones hold it no better */
+            break;
+        }
+        if (oodos_callp (MEM_ALLOC, &B) == 0) {
+            break;
+        }
+    }
+    if (B.pages == 0) {
         B.flags = 0;
         B.bank = 0;
+        B.pages = ARENA_PAGES;
         if (oodos_callp (MEM_ALLOC, &B) != 0) {
             return 0;
         }
     }
+    Bytes = B.pages * 256u;
     A = (Arena*) (((unsigned long) oodos_x << 16) | oodos_a);
     Low = oodos_a;
     F = (Block*) (A + 1);
     /* An arena at a bank's end leaves its last bytes out (9.3) */
-    F->Size = ARENA_BYTES - sizeof (Arena) - (Low == (unsigned) (0x10000UL - ARENA_BYTES)? 2u : 0u);
+    F->Size = Bytes - sizeof (Arena) - ((unsigned long) Low + Bytes == 0x10000UL? 2u : 0u);
     F->Next = 0;
     A->Free = F;
     A->End = (char*) F + F->Size;
@@ -123,7 +139,7 @@ static Arena* ArenaOf (const void* P)
 {
     Arena* A;
     for (A = Arenas; A != 0; A = A->Next) {
-        if (Addr (P) - Addr (A) < ARENA_BYTES) {
+        if (Addr (P) - Addr (A) < Addr (A->End) - Addr (A)) {
             return A;
         }
     }
@@ -230,7 +246,7 @@ void* malloc (size_t Size)
             return P;
         }
     }
-    if ((A = NewArena ()) == 0) {
+    if ((A = NewArena (Need)) == 0) {
         errno = ENOMEM;
         return 0;
     }
