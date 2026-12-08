@@ -2,22 +2,22 @@
 
    This file is part of the Public Domain C Library (PDCLib).
    Permission is granted to use, modify, and / or redistribute at will.
-*/
+   Derived from PDCLib (CC0), https://github.com/DevSolar/pdclib; part of OOCLib, oocc. */
 
-#ifndef _PDCLIB_LOCALE_H
-#define _PDCLIB_LOCALE_H _PDCLIB_LOCALE_H
+#ifndef _OOCLIB_LOCALE_H
+#define _OOCLIB_LOCALE_H _OOCLIB_LOCALE_H
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-#include "pdclib/_PDCLIB_internal.h"
+#include "ooclib/_OOCLIB_internal.h"
 
-#ifndef _PDCLIB_NULL_DEFINED
-#define _PDCLIB_NULL_DEFINED _PDCLIB_NULL_DEFINED
+#ifndef _OOCLIB_NULL_DEFINED
+#define _OOCLIB_NULL_DEFINED _OOCLIB_NULL_DEFINED
 /* oocc: unless a cc65 header (time.h) has defined it */
 #ifndef NULL
-#define NULL _PDCLIB_NULL
+#define NULL _OOCLIB_NULL
 #endif
 #endif
 
@@ -70,23 +70,23 @@ struct lconv
          and keep things in sync.
 */
 /* Entire locale */
-#define LC_ALL      _PDCLIB_LC_ALL
+#define LC_ALL      _OOCLIB_LC_ALL
 /* Collation (strcoll(), strxfrm()) */
-#define LC_COLLATE  _PDCLIB_LC_COLLATE
+#define LC_COLLATE  _OOCLIB_LC_COLLATE
 /* Character types (<ctype.h>, <wctype.h>) */
-#define LC_CTYPE    _PDCLIB_LC_CTYPE
+#define LC_CTYPE    _OOCLIB_LC_CTYPE
 /* Monetary formatting (as returned by localeconv) */
-#define LC_MONETARY _PDCLIB_LC_MONETARY
+#define LC_MONETARY _OOCLIB_LC_MONETARY
 /* Decimal-point character (for printf() / scanf() functions), string
    conversions, nonmonetary formatting as returned by localeconv
 */
-#define LC_NUMERIC  _PDCLIB_LC_NUMERIC
+#define LC_NUMERIC  _OOCLIB_LC_NUMERIC
 /* Time formats (strftime(), wcsftime()) */
-#define LC_TIME     _PDCLIB_LC_TIME
+#define LC_TIME     _OOCLIB_LC_TIME
 /* Messages (not specified but allowed by C99, and specified by POSIX)
    (used by perror() / strerror())
 */
-#define LC_MESSAGES _PDCLIB_LC_MESSAGES
+#define LC_MESSAGES _OOCLIB_LC_MESSAGES
 
 /* The category parameter can be any of the LC_* macros to specify if the call
    to setlocale() shall affect the entire locale or only a portion thereof.
@@ -96,12 +96,12 @@ struct lconv
    Otherwise, returns a pointer to a string associated with the specified
    category for the new locale.
 */
-_PDCLIB_PUBLIC char * setlocale( int category, const char * locale );
+_OOCLIB_PUBLIC char * setlocale( int category, const char * locale );
 
 /* Returns a struct lconv initialized to the values appropriate for the current
    locale setting.
 */
-_PDCLIB_PUBLIC struct lconv * localeconv( void );
+_OOCLIB_PUBLIC struct lconv * localeconv( void );
 
 #ifdef __cplusplus
 }
@@ -110,8 +110,8 @@ _PDCLIB_PUBLIC struct lconv * localeconv( void );
 /* Extension hook for downstream projects that want to have non-standard
    extensions to standard headers.
 */
-#ifdef _PDCLIB_EXTEND_LOCALE_H
-#include _PDCLIB_EXTEND_LOCALE_H
+#ifdef _OOCLIB_EXTEND_LOCALE_H
+#include _OOCLIB_EXTEND_LOCALE_H
 #endif
 
 #endif

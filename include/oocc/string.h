@@ -1,12 +1,12 @@
 /* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
-/* oocc: cc65's string functions beyond C, natively (plans/c1e-libc.md, answer 6). PDCLib's string.h includes
-** this file through its extension hook (_PDCLIB_EXTEND_STRING_H, set in _PDCLIB_config.h). As in cc65's
+/* oocc: cc65's string functions beyond C, natively (plans/c1e-libc.md, answer 6). OOCLib's string.h includes
+** this file through its extension hook (_OOCLIB_EXTEND_STRING_H, set in _OOCLIB_config.h). As in cc65's
 ** string.h, they are declared only in cc65's own mode, not under --standard c89 or c99.
 */
 /* cc65's internal name for bzero(), declared in every mode, as cc65 does */
 void* __bzero (void* ptr, size_t n);
 
-#if __CC65_STD__ == __CC65_STD_CC65__
+#if __OOCC_STD__ == __OOCC_STD_CC65__
 void bzero (void* ptr, size_t n);                               /* BSD */
 char* strdup (const char* s);                                   /* SYSV/BSD */
 char* strndup (const char* s, size_t maxlen);                   /* SYSV/BSD */

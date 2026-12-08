@@ -2,29 +2,29 @@
 
    This file is part of the Public Domain C Library (PDCLib).
    Permission is granted to use, modify, and / or redistribute at will.
-*/
+   Derived from PDCLib (CC0), https://github.com/DevSolar/pdclib; part of OOCLib, oocc. */
 
-#ifndef _PDCLIB_MATH_H
-#define _PDCLIB_MATH_H _PDCLIB_MATH_H
+#ifndef _OOCLIB_MATH_H
+#define _OOCLIB_MATH_H _OOCLIB_MATH_H
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-#include "pdclib/_PDCLIB_lib_ext1.h"
-#include "pdclib/_PDCLIB_internal.h"
+#include "ooclib/_OOCLIB_lib_ext1.h"
+#include "ooclib/_OOCLIB_internal.h"
 
 /* oocc: no floating point yet (stage CF, BRIEF.md): math.h declares nothing */
-#ifndef _PDCLIB_NO_FLOAT
+#ifndef _OOCLIB_NO_FLOAT
 
 typedef float float_t;
 typedef double double_t;
 
-#define HUGE_VALF _PDCLIB_HUGE_VALF
-#define HUGE_VAL _PDCLIB_HUGE_VAL
-#define HUGE_VALL _PDCLIB_HUGE_VALL
+#define HUGE_VALF _OOCLIB_HUGE_VALF
+#define HUGE_VAL _OOCLIB_HUGE_VAL
+#define HUGE_VALL _OOCLIB_HUGE_VALL
 
-#define INFINITY (_PDCLIB_FLT_MAX * 2)
+#define INFINITY (_OOCLIB_FLT_MAX * 2)
 #define NAN ( -(0.0f / 0.0f) )
 
 #define FP_FAST_FMAF
@@ -42,22 +42,22 @@ typedef double double_t;
 /* Classification */
 
 /* FP_ZERO, FP_SUBNORMAL, FP_NORMAL */
-#define isfinite( x ) _PDCLIB_GENERIC( isfinite, x )
+#define isfinite( x ) _OOCLIB_GENERIC( isfinite, x )
 
 /* FP_INFINITE */
-#define isinf( x ) _PDCLIB_GENERIC( isinf, x )
+#define isinf( x ) _OOCLIB_GENERIC( isinf, x )
 
 /* FP_NAN */
-#define isnan( x ) _PDCLIB_GENERIC( isnan, x )
+#define isnan( x ) _OOCLIB_GENERIC( isnan, x )
 
 /* FP_NORMAL */
-#define isnormal( x ) _PDCLIB_GENERIC( isnormal, x )
+#define isnormal( x ) _OOCLIB_GENERIC( isnormal, x )
 
 /* Negative */
-#define signbit( x ) _PDCLIB_GENERIC( signbit, x )
+#define signbit( x ) _OOCLIB_GENERIC( signbit, x )
 
 /* See FP_* classes */
-#define fpclassify( x ) _PDCLIB_GENERIC( fpclassify, x )
+#define fpclassify( x ) _OOCLIB_GENERIC( fpclassify, x )
 
 #define FP_INFINITE   1
 #define FP_NAN        2
@@ -463,10 +463,10 @@ long double fmal( long double x, long double y, long double z );
 /* Extension hook for downstream projects that want to have non-standard
    extensions to standard headers.
 */
-#ifdef _PDCLIB_EXTEND_MATH_H
-#include _PDCLIB_EXTEND_MATH_H
+#ifdef _OOCLIB_EXTEND_MATH_H
+#include _OOCLIB_EXTEND_MATH_H
 #endif
 
-#endif /* _PDCLIB_NO_FLOAT */
+#endif /* _OOCLIB_NO_FLOAT */
 
 #endif

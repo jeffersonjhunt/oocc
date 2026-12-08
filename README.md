@@ -11,7 +11,7 @@ assembles and links it, with its own C library.
   anywhere with 24-bit pointers. Code spans banks in both.
 - **Two targets:** `oo2`, images the OO-2's ROM monitor calls; and `oodos`, programs for OODOS 2.x
   (`cl65 -t oodos`), which ld65 writes as `.816` files, the format OODOS loads.
-- **A C library** for each, from PDCLib, and a freestanding one for an image with no startup code.
+- **A C library**, OOCLib, for each, from PDCLib, and a freestanding one for an image with no startup code.
 
 The tools keep cc65's names: cc65, ca65, ld65, ar65, cl65 and od65. Each one's `--version` says
 `<tool> (oocc) 0.9.0 - Git <sha>`.
@@ -54,8 +54,9 @@ own code is under the zlib licence ([LICENSE](LICENSE)).
   systems and largely rewrote, and which its team and contributors have kept up since. The files oocc changed keep
   cc65's notice and say they are altered for oocc.
 - **[PDCLib](https://github.com/DevSolar/pdclib)**, the Public Domain C Library (CC0;
-  [licenses/PDCLib_LICENSE](licenses/PDCLib_LICENSE)): the C library, from its commit 38b588d, configured and
-  altered for the 65816 ([libsrc/pdclib/README-oocc.md](libsrc/pdclib/README-oocc.md)).
+  [licenses/PDCLib_LICENSE](licenses/PDCLib_LICENSE)): OOCLib, oocc's C library, began as PDCLib at its commit 38b588d, configured and
+  altered for the 65816 since ([libsrc/ooclib/README.md](libsrc/ooclib/README.md)). Each file derived from it says
+  so.
 - **The test corpus**, test/corpus/val, test/corpus/ref and test/corpus/misc, came with cc65. Among its programs
   are tests from [SDCC](https://sdcc.sourceforge.net/)'s regression suite, under the GPL
   ([licenses/SDCC-tests_LICENSE](licenses/SDCC-tests_LICENSE)), and from [lcc](https://github.com/drh/lcc)'s

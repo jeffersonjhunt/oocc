@@ -11,7 +11,7 @@
 /*                D-70794 Filderstadt                                        */
 /* EMail:         uz@cc65.org                                                */
 /*                                                                           */
-/*                                                                           */
+/* Altered for oocc by Jefferson J Hunt @ OOE, 2026.                         */
 /* This software is provided 'as-is', without any expressed or implied       */
 /* warranty.  In no event will the authors be held liable for any damages    */
 /* arising from the use of this software.                                    */
@@ -92,7 +92,7 @@ unsigned __fastcall__ sleep (unsigned seconds);
 int __fastcall__ getopt (int argc, char* const* argv, const char* optstring);
 
 /* Non standard: */
-#if __CC65_STD__ == __CC65_STD_CC65__
+#if __OOCC_STD__ == __OOCC_STD_CC65__
 int __fastcall__ exec (const char* progname, const char* cmdline);
 #endif
 

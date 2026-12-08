@@ -1045,14 +1045,14 @@ The compiler defines several macros at startup:
 
   oocc: defined if the target is oodos (<tt/-t oodos/).
 
-  <tag><tt>__CC65_STD__</tt></tag>
+  <tag><tt>__OOCC_STD__</tt></tag>
 
   This macro is defined to one of the following depending on the <tt><ref
   id="option--standard" name="--standard"></tt> command line option:
   <itemize>
-  <item><tt/__CC65_STD_C89__/
-  <item><tt/__CC65_STD_C99__/
-  <item><tt/__CC65_STD_CC65__/
+  <item><tt/__OOCC_STD_C89__/
+  <item><tt/__OOCC_STD_C99__/
+  <item><tt/__OOCC_STD_CC65__/
   </itemize>
 
   <label id="macro-CPU">

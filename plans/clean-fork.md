@@ -736,3 +736,143 @@ oodos's OOFS.BIN and 16 programs byte-identical with the patch). The owner: "as 
   library for target none and passes --data-model to the compiler, with one test (main fails the same way);
   4 the run816 and OO-2 configs are installed into cfg/ as well; 5 cc65.zip is renamed now, the __CC65_STD__
   macros in unit 6, and `--standard cc65` keeps its name; 6 codegen.c as done, codeopt.c per U5R-1.
+
+## Progress, unit 6 (branch fork/u6-ooclib, 2026-12-08)
+
+Built; not yet reviewed or merged. PDCLib is OOCLib, internal names included, with no alias; the files oocc never
+compiled are gone; `__CC65_STD__` is `__OOCC_STD__`. Against main dca9f4f62: 317 files, +3,902 -19,930 (most of it
+the removed files and the renames).
+
+**The renames, for the 1.0 notes.** Every name that changed:
+
+| Was | Is |
+|---|---|
+| `__CC65_STD__`, `__CC65_STD_C89__`, `__CC65_STD_C99__`, `__CC65_STD_CC65__` | `__OOCC_STD__`, `__OOCC_STD_C89__`, `__OOCC_STD_C99__`, `__OOCC_STD_CC65__` (the same values; no alias). `--standard cc65` keeps its name |
+| `include/pdclib/` (`_PDCLIB_config.h`, `_PDCLIB_internal.h`, `_PDCLIB_glue.h`, `_PDCLIB_lib_ext1.h`, `_PDCLIB_platform_errno.h`, `_PDCLIB_print.h`, `_PDCLIB_tzcode.h`) | `include/ooclib/` (`_OOCLIB_config.h` and so on) |
+| the library's `_PDCLIB_*` names: its internal functions and data (e.g. `_PDCLIB_Exit`, `_PDCLIB_stdinit`, `_PDCLIB_errno_func`), macros (`_PDCLIB_EXTEND_STRING_H` and kin, `_PDCLIB_FREAD` ...), types and include guards | `_OOCLIB_*` |
+| the library members `_PDCLIB_*.o` (`ar65 t`) | `_OOCLIB_*.o` |
+| `PDCLIB_I18N` (the locale-path variable the config names; setlocale's use of it isn't compiled) | `OOCLIB_I18N` |
+| `libsrc/pdclib/` (`functions/_PDCLIB/`, `platform/oocc/functions/_PDCLIB/`) | `libsrc/ooclib/` (`functions/_OOCLIB/`, ...) |
+| `libsrc/pdclib/README-oocc.md` | `libsrc/ooclib/README.md`, OOCLib's README |
+| `test/oocc/pdclib.sh` ("PDCLib's tests natively: ...") | `test/oocc/ooclib.sh` ("OOCLib's tests natively: ...") |
+| `make -C libsrc pdclib-srcs`; libsrc/Makefile's `PDCLIB_OUT`, `PDCLIB_FLAGS` | `ooclib-srcs`; `OOCLIB_OUT`, `OOCLIB_FLAGS` |
+| the ci step `pdclib` (ci/check.sh, ci/test-map.txt) | `ooclib` |
+
+Unchanged: the C headers' names (`stdio.h` ...), the libraries' and configs' names, `licenses/PDCLib_LICENSE`,
+PDCLib's URLs, and plans/ (the record).
+
+**The commits:**
+- 4f64633f6: `__CC65_STD*` to `__OOCC_STD*` in compile.c, assert.h, time.h, unistd.h, include/oocc's three,
+  cc65.sgml, and test/corpus/val/lib_common_ctype.c, which is upstream cc65's test (updated to the new name; it and
+  unistd.h gain the "Altered for oocc" line in place of a blank comment line).
+- 03b3eac63: the files not compiled. Of PDCLib's 235 .c, 163 are built and 72 weren't; **68 removed**: functions/math
+  (10), _dlmalloc (1), time (11), _tzcode (12), the bigint, fp, naive, print_fp, is_leap and seed helpers (22),
+  stdlib's strtod, strtof, strtold, atoll, llabs, lldiv, strtoll, strtoull, ldiv, rand and srand (11), and
+  inttypes' imaxdiv (1). memcpy.c, memmove.c, memset.c and memcmp.c **stay** (question 1): the library has
+  them in assembly, but ooclib.sh runs their drivers (-DREGTEST) against it. With them went dlmalloc's patch,
+  tzcode's Readme and PDCLib's 3rdPartySources.txt; licenses/PDCLib_LICENSE keeps tzcode's note (question 2) and
+  drops dlmalloc's.
+- 2c03749d8: the moves alone (186 git mv, R100), so `git log --follow` reaches every file; the tree doesn't build at
+  this commit. Done with the content in one commit, five small headers lost git's rename detection.
+- 9c845d160: the names inside 220 files (`_PDCLIB` to `_OOCLIB`, `PDCLIB_` to `OOCLIB_`, `pdclib/` to `ooclib/`,
+  README-oocc.md to README.md, the step and script names); checked: each file is its parent's once those are
+  mapped, no line count changes.
+- 89f809b7e: 199 files say "Derived from PDCLib (CC0), https://github.com/DevSolar/pdclib; part of OOCLib, oocc.":
+  the 195 .c/.h with PDCLib's notice, _OOCLIB_config.h and the three case tables in test_support. The note is on
+  the line that closes PDCLib's notice comment, so no line moves (tmpfile_s's assert() carries its line number, and
+  the compiler's messages theirs); the three case tables, which had no header, gain a first line (only the drivers
+  include them).
+- 56fc973b6: OOCLib's README (what it is, Origins: PDCLib 38b588d, brought in by dd35bf073; its changes since: the
+  names, the removal, then the existing sections, "Bugs fixed" unchanged); README.md and BRIEF.md name OOCLib.
+- f606b311f: comments and docs that mean oocc's library say OOCLib; those meaning PDCLib upstream, or crediting it,
+  still say PDCLib.
+- d7a4dd68e: unit 5's oodos patch is doc/release/oodos-1.0-names.patch. OOCLib needs nothing more of it: oodos's
+  origin/main 11b84c2 names no pdclib header and no `_PDCLIB_` name outside its plans' prose
+  (hw/future/d2-switch.md mentions `_PDCLIB_Exit` and `_PDCLIB_stdinit`, which are `_OOCLIB_*` from 1.0).
+
+**The guard** (main dca9f4f62 built from `git archive`; main's outputs read with `_PDCLIB` as `_OOCLIB`, `PDCLIB_`
+as `OOCLIB_`, `pdclib` as `ooclib`, `__CC65_STD` as `__OOCC_STD`):
+- The removed files: every library's member list (`ar65 t`, 6 archives: 189, 189, 23, 189, 189 and 192 members)
+  identical to main's, and libwrk's 369 .s and 391 .o identical, before the renames: none was built.
+- The libraries after the renames: 369 .s and 391 .o, lib/'s 11 files, the member lists: the same once mapped but
+  tmpfile_s (.s and .o, both models), whose assert() string holds the expression and the file's path
+  (`*_PDCLIB_errno_func()`, `pdclib/functions/stdio/tmpfile_s.c`): its bytes, decoded, are main's once mapped. The
+  library build's 12 warnings the same once mapped (their paths). Each later commit against the one before: 0
+  differ.
+- The corpus (496 sources of test/oocc, oo2, oodos and corpus val, ref and misc, and S1's 25; small, small -O,
+  large, large -O; assembly, messages and exit codes, version lines filtered), each tree's own sources: with
+  `-I include` 6,130 files, without `-I` 6,130, and with `-t oodos` and no `-I` 6,140, 0 differ once mapped. 1,560 of
+  the 1,962 .s name an `_OOCLIB_` symbol; no message or exit code differs at all: no compile names a renamed header
+  or macro. The message classes that differ by the renames: the library build's warning paths, and ooclib.sh's
+  result line.
+- oodos (origin/main 11b84c2 with the patch, oofs 2e75c89, scratch XDG_CACHE_HOME, OOCC_PIN dca9f4f62 and
+  d7a4dd68e): OOFS.BIN (226,387 bytes), ECHO.816 (8,292) and CTEST.816 (10,271) byte-identical; warnings.txt empty in
+  both; the library build's 13 warnings the same once mapped.
+- Run while building: ooclib (156 drivers passed, 11 listed, both models), run, misc, split (both models), val, ref,
+  large, free (link and run), irq, oo2 lib, oodos ld65 and osh, and the differential at 50 seeds a model: all pass.
+- `test_map.py check`: 1,670 paths, 99 rules.
+- **The check:** `ci/check.sh changed` on arm64, once, at d7a4dd68e: "oocc ci (changed: diff free full large native
+  oo2 ooclib oodos oodos-suites run run816 split val) PASSED: d7a4dd68e on aarch64"; native tests 74 passed, OOCLib's
+  drivers 156, the differential 2,000 and 500 agreed, 0 failed.
+
+**The review's fixes and the owner's answers** (341093cfc to 303288408, "as recommended"):
+- Question 2 (341093cfc): `_OOCLIB_tzcode.h` went, with its include and the `#ifndef __OOCC__` block
+  (`_OOCLIB_lclmem`, `_OOCLIB_gmtmem`, `_OOCLIB_tm`) in `_OOCLIB_stdinit.c`; licenses/PDCLib_LICENSE no longer
+  carries tzcode's note, and with no third-party part of PDCLib left, the excerpt and its "three parts" heading
+  went too (U6R-3). OOCLib's README says so.
+- U6R-2 (a1199df83): BRIEF.md says the floating-point parts were removed in unit 6, and CF brings back what it needs.
+- U6R-1 (303288408): doc/release/oodos-1.0-names.patch regenerated against oodos origin/main 8ffe22c (still its
+  newest), with a header naming that base; `git apply --check` passes there. To be regenerated at the 1.0 pin move.
+- U6R-4: question 3's list corrected below. The print_fp helpers in `_OOCLIB_print.h` are unconditional too (its
+  only conditions are the include guard and two small blocks), so they stay in the list.
+- **The guard at 303288408:** the libraries against main, the same as before (369 .s and 391 .o the same once
+  mapped but tmpfile_s's assert() string, its bytes main's once mapped; the member lists the same), and against the
+  commit before question 2's, a full rebuild, 0 differ, the 12 warnings the same; the corpus, 6,130 files with
+  `-I include`, 6,130 without, 6,140 with `-t oodos`, 0 differ once mapped. oodos 8ffe22c: main dca9f4f62 on the
+  unpatched tree can't build (cc65: "Unknown option: --native816"; unit 5 removed the old names, so it fails by
+  design), so both builds used the patched tree: main dca9f4f62 and this branch at a1199df83 give OOFS.BIN
+  (226,387 bytes), ECHO.816 (8,292) and CTEST.816 (10,271) byte-identical, warnings.txt empty, the library build's
+  13 warnings the same once mapped.
+- **The check:** "oocc ci (changed: diff free full large native oo2 ooclib oodos oodos-suites run run816 split val)
+  PASSED: 303288408 on aarch64"; native tests 74 passed, OOCLib's drivers 156 (160 with -O), the differential 2,000
+  and 500 agreed, 0 failed.
+
+### Unit 6: questions for the owner
+
+1. **72 or 68.** Four of the 72 files the library doesn't build, string/memcpy.c, memmove.c, memset.c and
+   memcmp.c, hold the TEST drivers ooclib.sh runs against the assembly versions (-DREGTEST), and answer 7 keeps the
+   drivers. Recommend: keep them, as done (68 removed).
+2. **tzcode's leftovers.** `_OOCLIB_tzcode.h` stays: `_OOCLIB_stdinit.c` includes it, for a block under
+   `#ifndef __OOCC__` that oocc never compiles (`_OOCLIB_lclmem`, `_OOCLIB_gmtmem`); licenses/PDCLib_LICENSE keeps
+   tzcode's note for it. Recommend: a follow-up removes the dead block, the include, the header and the note,
+   guarded by the libraries' assembly.
+3. **Declarations of removed functions.** The headers still declare what went: most under the switches
+   (`_OOCLIB_NO_FLOAT`, `_NO_LLONG`, `_NO_BIG_STRUCT_VALUE`), but some unconditionally: `_OOCLIB_print.h`'s bigint
+   helpers (and its print_fp ones: its only conditions are the include guard and two small blocks), `_OOCLIB_seed`
+   in stdlib.h, and `_OOCLIB_is_leap` in `_OOCLIB_internal.h`; `_OOCLIB_naive_*` are under `#ifndef
+   _OOCLIB_NO_FLOAT` there (corrected after the review, U6R-4). Recommend: leave
+   them for stage CF, which brings much of it back; a call links as a missing symbol, as before.
+4. **PDCLib's own documents** (Readme.txt, Notes.txt, Internals.txt) stayed, and the rename reached
+   Internals.txt's `_PDCLIB_` (now `_OOCLIB_`, as the code is). Recommend: as done.
+5. **Prose inside the derived files** ("PDCLib internal logic", "TODO: PDCLib does not yet support locales") still
+   says PDCLib: it is PDCLib's text, under its notice. Recommend: leave it.
+6. **`_OOCLIB_platform_errno.h`** is oocc's own (no PDCLib notice), so it doesn't carry the derived-from line.
+   Recommend: as done.
+7. **The inert pragmas** (unit 3's B: register-vars, regvaraddr, inline-stdfuncs, allow-eager-inline, "unit 6 may
+   decide") weren't in this unit's scope. Recommend: their own small change, or the post-1.0 internal-names unit.
+
+### Unit 6: the review, the questions, and the owner's answers (2026-12-08)
+
+One round by a fresh read-only reviewer at d112fb2a5: nothing critical or major (no live PDCLib name left; the 68
+removed files in no build; the 40 headers preprocessed under each standard, model and target match main's once
+mapped, #line numbers included; line numbers held; the README's history checked against git and upstream PDCLib).
+The owner: "as recommended".
+- U6R-1 (doc/release/oodos-1.0-names.patch does not apply to oodos origin/main 8ffe22c): fixed, regenerated against
+  8ffe22c with its base named, and oodos's byte identity redone there. It is regenerated once more at 1.0.
+- U6R-2 (BRIEF.md:148 says the floating-point parts are switched off, not removed): fixed.
+- U6R-3 (licenses/PDCLib_LICENSE says "three parts" and lists one): fixed.
+- U6R-4 (question 3's list overstated: only the bigint helpers and `_OOCLIB_seed` are unconditional): the plan's
+  text corrected; the recommendation stands.
+- Questions: 1 68 removed, the four mem*.c drivers kept; 2 the tzcode header, its include and its licence note
+  removed in this unit (no oocc compile reads them); 3 the declarations wait for stage CF; 4, 5, 6 as done;
+  7 the four inert pragmas go in the small unit after 1.0 with the internal "816" names.

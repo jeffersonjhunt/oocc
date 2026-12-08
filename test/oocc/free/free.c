@@ -21,7 +21,7 @@
 
 #include <string.h>
 
-/* PDCLib's (Annex K), which cc65's string.h, the one included here, doesn't declare */
+/* OOCLib's (Annex K), which cc65's string.h, the one included here, doesn't declare */
 size_t strnlen_s (const char* s, size_t maxsize);
 void out (char c);
 void irq_on (void);

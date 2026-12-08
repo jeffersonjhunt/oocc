@@ -1,8 +1,8 @@
 /* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
 /*
 ** oocc: the native 65816 library's system layer (libsrc/sys), the
-** one place the C library meets the machine. PDCLib's platform glue
-** (libsrc/pdclib/platform/oocc) calls these and nothing else.
+** one place the C library meets the machine. OOCLib's platform glue
+** (libsrc/ooclib/platform/oocc) calls these and nothing else.
 **
 ** Under run816 (util/run816), every call is a request through run816's
 ** mailbox (spec/run816-hostio.md; plans/c1e2-hostio.md): files, stdin, stdout,
@@ -20,7 +20,7 @@ int _oocc_write (int fd, const char* buf, unsigned n);
 /* Read up to n bytes from fd: the number read, 0 at the end of the file */
 int _oocc_read (int fd, char* buf, unsigned n);
 
-/* Open a file with PDCLib's mode flags (_PDCLIB_FREAD ...): a handle */
+/* Open a file with OOCLib's mode flags (_OOCLIB_FREAD ...): a handle */
 int _oocc_open (const char* name, unsigned mode);
 
 int _oocc_close (int fd);

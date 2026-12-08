@@ -23,7 +23,7 @@ the spaces check).
 
 - **Every source file starts with its notice:** oocc's own say "oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE,
   under the zlib licence (LICENSE)", then what the file is. A file from cc65 keeps cc65's notice unchanged and adds
-  a line saying it is altered for oocc. PDCLib's files keep PDCLib's notes. See `licenses/`.
+  a line saying it is altered for oocc. OOCLib's files keep PDCLib's notices, and each derived from PDCLib says so (libsrc/ooclib/README.md). See `licenses/`.
 - **Indentation** is four spaces a level.
 - **C** is C89 with a few C99 things (`stdint.h`), and compiles with no warnings (`ci/check.sh` builds with
   `-Werror`). A warning is fixed, not hidden by a cast. Comments are `/* */`, never `//`.

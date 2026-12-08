@@ -8,7 +8,7 @@
 // See "LICENSE" file for legal information.
 //
 // Unit test for character classification functions ("is..")
-//
+// Altered for oocc by Jefferson J Hunt @ OOE, 2026.
 
 #include <ctype.h>
 #include <stdbool.h>
@@ -358,7 +358,7 @@ TEST
         // isxdigit()
         ASSERT_AreEqual(testSet[i].isxdigit, (isxdigit(i) ? true : false), "%d", "Invalid 'isxdigit(%d)' classification!" COMMA i);
 
-#if __CC65_STD__ >= __CC65_STD_C99__
+#if __OOCC_STD__ >= __OOCC_STD_C99__
         // isblank()
         ASSERT_AreEqual(testSet[i].isblank, (isblank(i) ? true : false), "%d", "Invalid 'isblank(%d)' classification!" COMMA i);
 #endif

@@ -2,10 +2,10 @@
 
    This file is part of the Public Domain C Library (PDCLib).
    Permission is granted to use, modify, and / or redistribute at will.
-*/
+   Derived from PDCLib (CC0), https://github.com/DevSolar/pdclib; part of OOCLib, oocc. */
 
-#ifndef _PDCLIB_ISO646_H
-#define _PDCLIB_ISO646_H _PDCLIB_ISO646_H
+#ifndef _OOCLIB_ISO646_H
+#define _OOCLIB_ISO646_H _OOCLIB_ISO646_H
 
 #ifndef __cplusplus
 #define and &&
@@ -24,8 +24,8 @@
 /* Extension hook for downstream projects that want to have non-standard
    extensions to standard headers.
 */
-#ifdef _PDCLIB_EXTEND_ISO646_H
-#include _PDCLIB_EXTEND_ISO646_H
+#ifdef _OOCLIB_EXTEND_ISO646_H
+#include _OOCLIB_EXTEND_ISO646_H
 #endif
 
 #endif
