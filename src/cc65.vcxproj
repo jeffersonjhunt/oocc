@@ -125,7 +125,6 @@
     <ClInclude Include="cc65\ppexpr.h" />
     <ClInclude Include="cc65\pragma.h" />
     <ClInclude Include="cc65\preproc.h" />
-    <ClInclude Include="cc65\reginfo.h" />
     <ClInclude Include="cc65\scanner.h" />
     <ClInclude Include="cc65\scanstrbuf.h" />
     <ClInclude Include="cc65\segments.h" />
@@ -190,7 +189,6 @@
     <ClCompile Include="cc65\ppexpr.c" />
     <ClCompile Include="cc65\pragma.c" />
     <ClCompile Include="cc65\preproc.c" />
-    <ClCompile Include="cc65\reginfo.c" />
     <ClCompile Include="cc65\scanner.c" />
     <ClCompile Include="cc65\scanstrbuf.c" />
     <ClCompile Include="cc65\segments.c" />

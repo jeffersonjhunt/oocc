@@ -49,7 +49,6 @@
 #include "codelab.h"
 #include "lineinfo.h"
 #include "opcodes.h"
-#include "reginfo.h"
 
 
 
@@ -76,12 +75,9 @@ struct CodeEntry {
     unsigned long       Num;            /* Numeric argument */
     unsigned short      Info;           /* Additional code info */
     unsigned short      ArgInfo;        /* Additional argument info */
-    unsigned int        Use;            /* Registers used */
-    unsigned int        Chg;            /* Registers changed/destroyed */
     CodeLabel*          JumpTo;         /* Jump label */
     Collection          Labels;         /* Labels for this instruction */
     LineInfo*           LI;             /* Source line info for this insn */
-    RegInfo*            RI;             /* Register info for this insn */
     char*               ArgBase;        /* Argument broken into a base and an offset, */
     long                ArgOff;         /* only done when requested. */
 };
@@ -137,7 +133,7 @@ void FreeCodeEntry (CodeEntry* E);
 
 void CE_ReplaceOPC (CodeEntry* E, opc_t OPC);
 /* Replace the opcode of the instruction. This will also replace related info,
-** Size, Use and Chg, but it will NOT update any arguments or labels.
+** Info and Size, but it will NOT update any arguments or labels.
 */
 
 int CodeEntriesAreEqual (const CodeEntry* E1, const CodeEntry* E2);
@@ -252,19 +248,6 @@ static inline int CE_IsJumpTo (const CodeEntry* E, const char* Name)
 {
     return (E->OPC == OP65_JMP && strcmp (E->Arg, Name) == 0);
 }
-
-int CE_UseLoadFlags (CodeEntry* E);
-/* Return true if the instruction uses any flags that are set by a load of
-** a register (N and Z).
-*/
-
-void CE_FreeRegInfo (CodeEntry* E);
-/* Free an existing register info struct */
-
-void CE_GenRegInfo (CodeEntry* E, RegContents* InputRegs);
-/* Generate register info for this instruction. If an old info exists, it is
-** overwritten.
-*/
 
 void CE_Output (const CodeEntry* E);
 /* Output the code entry to the output file */

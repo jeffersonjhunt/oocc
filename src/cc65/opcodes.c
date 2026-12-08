@@ -44,7 +44,6 @@
 #include "cpu.h"
 
 /* cc65 */
-#include "codeinfo.h"
 #include "error.h"
 #include "global.h"
 #include "opcodes.h"
@@ -67,450 +66,322 @@ const OPCDesc OPCTable[OP65_COUNT] = {
     {   OP65_ADC,                               /* opcode */
         "adc",                                  /* mnemonic */
         0,                                      /* size */
-        OF_SETF | OF_READ,                      /* flags */
-        REG_A | PSTATE_C,                       /* use */
-        REG_A | PSTATE_CZVN                     /* chg */
+        OF_SETF | OF_READ                       /* flags */
     },
     {   OP65_AND,                               /* opcode */
         "and",                                  /* mnemonic */
         0,                                      /* size */
-        OF_SETF | OF_READ,                      /* flags */
-        REG_A,                                  /* use */
-        REG_A | PSTATE_ZN                       /* chg */
+        OF_SETF | OF_READ                       /* flags */
     },
     {   OP65_ASL,                               /* opcode */
         "asl",                                  /* mnemonic */
         0,                                      /* size */
-        OF_SETF | OF_NOIMP | OF_RMW,            /* flags */
-        REG_NONE,                               /* use */
-        PSTATE_CZN                              /* chg */
+        OF_SETF | OF_NOIMP | OF_RMW             /* flags */
     },
     {   OP65_BCC,                               /* opcode */
         "bcc",                                  /* mnemonic */
         2,                                      /* size */
-        OF_CBRA,                                /* flags */
-        PSTATE_C,                               /* use */
-        REG_NONE                                /* chg */
+        OF_CBRA                                 /* flags */
     },
     {   OP65_BCS,                               /* opcode */
         "bcs",                                  /* mnemonic */
         2,                                      /* size */
-        OF_CBRA,                                /* flags */
-        PSTATE_C,                               /* use */
-        REG_NONE                                /* chg */
+        OF_CBRA                                 /* flags */
     },
     {   OP65_BEQ,                               /* opcode */
         "beq",                                  /* mnemonic */
         2,                                      /* size */
-        OF_CBRA | OF_ZBRA | OF_FBRA,            /* flags */
-        PSTATE_Z,                               /* use */
-        REG_NONE                                /* chg */
+        OF_CBRA | OF_ZBRA | OF_FBRA             /* flags */
     },
     {   OP65_BIT,                               /* opcode */
         "bit",                                  /* mnemonic */
         0,                                      /* size */
-        OF_READ,                                /* flags */
-        REG_A,                                  /* use */
-        PSTATE_ZVN                              /* chg */
+        OF_READ                                 /* flags */
     },
     {   OP65_BMI,                               /* opcode */
         "bmi",                                  /* mnemonic */
         2,                                      /* size */
-        OF_CBRA | OF_FBRA,                      /* flags */
-        PSTATE_N,                               /* use */
-        REG_NONE                                /* chg */
+        OF_CBRA | OF_FBRA                       /* flags */
     },
     {   OP65_BNE,                               /* opcode */
         "bne",                                  /* mnemonic */
         2,                                      /* size */
-        OF_CBRA | OF_ZBRA | OF_FBRA,            /* flags */
-        PSTATE_Z,                               /* use */
-        REG_NONE                                /* chg */
+        OF_CBRA | OF_ZBRA | OF_FBRA             /* flags */
     },
     {   OP65_BPL,                               /* opcode */
         "bpl",                                  /* mnemonic */
         2,                                      /* size */
-        OF_CBRA | OF_FBRA,                      /* flags */
-        PSTATE_N,                               /* use */
-        REG_NONE                                /* chg */
+        OF_CBRA | OF_FBRA                       /* flags */
     },
     {   OP65_BRA,                               /* opcode */
         "bra",                                  /* mnemonic */
         2,                                      /* size */
-        OF_UBRA,                                /* flags */
-        REG_NONE,                               /* use */
-        REG_NONE                                /* chg */
+        OF_UBRA                                 /* flags */
     },
     {   OP65_BRK,                               /* opcode */
         "brk",                                  /* mnemonic */
         1,                                      /* size */
-        OF_NONE,                                /* flags */
-        REG_NONE,                               /* use */
-        PSTATE_B                                /* chg */
+        OF_NONE                                 /* flags */
     },
     {   OP65_BVC,                               /* opcode */
         "bvc",                                  /* mnemonic */
         2,                                      /* size */
-        OF_CBRA,                                /* flags */
-        PSTATE_V,                               /* use */
-        REG_NONE                                /* chg */
+        OF_CBRA                                 /* flags */
     },
     {   OP65_BVS,                               /* opcode */
         "bvs",                                  /* mnemonic */
         2,                                      /* size */
-        OF_CBRA,                                /* flags */
-        PSTATE_V,                               /* use */
-        REG_NONE                                /* chg */
+        OF_CBRA                                 /* flags */
     },
     {   OP65_CLC,                               /* opcode */
         "clc",                                  /* mnemonic */
         1,                                      /* size */
-        OF_NONE,                                /* flags */
-        REG_NONE,                               /* use */
-        PSTATE_C                                /* chg */
+        OF_NONE                                 /* flags */
     },
     {   OP65_CLD,                               /* opcode */
         "cld",                                  /* mnemonic */
         1,                                      /* size */
-        OF_NONE,                                /* flags */
-        REG_NONE,                               /* use */
-        PSTATE_D                                /* chg */
+        OF_NONE                                 /* flags */
     },
     {   OP65_CLI,                               /* opcode */
         "cli",                                  /* mnemonic */
         1,                                      /* size */
-        OF_NONE,                                /* flags */
-        REG_NONE,                               /* use */
-        PSTATE_I                                /* chg */
+        OF_NONE                                 /* flags */
     },
     {   OP65_CLV,                               /* opcode */
         "clv",                                  /* mnemonic */
         1,                                      /* size */
-        OF_NONE,                                /* flags */
-        REG_NONE,                               /* use */
-        PSTATE_V                                /* chg */
+        OF_NONE                                 /* flags */
     },
     {   OP65_CMP,                               /* opcode */
         "cmp",                                  /* mnemonic */
         0,                                      /* size */
-        OF_SETF | OF_CMP | OF_READ,             /* flags */
-        REG_A,                                  /* use */
-        PSTATE_CZN                              /* chg */
+        OF_SETF | OF_CMP | OF_READ              /* flags */
     },
     {   OP65_CPX,                               /* opcode */
         "cpx",                                  /* mnemonic */
         0,                                      /* size */
-        OF_SETF | OF_CMP | OF_READ,             /* flags */
-        REG_X,                                  /* use */
-        PSTATE_CZN                              /* chg */
+        OF_SETF | OF_CMP | OF_READ              /* flags */
     },
     {   OP65_CPY,                               /* opcode */
         "cpy",                                  /* mnemonic */
         0,                                      /* size */
-        OF_SETF | OF_CMP | OF_READ,             /* flags */
-        REG_Y,                                  /* use */
-        PSTATE_CZN                              /* chg */
+        OF_SETF | OF_CMP | OF_READ              /* flags */
     },
     {   OP65_DEA,                               /* opcode */
         "dea",                                  /* mnemonic */
         1,                                      /* size */
-        OF_REG_INCDEC | OF_SETF,                /* flags */
-        REG_A,                                  /* use */
-        REG_A | PSTATE_ZN                       /* chg */
+        OF_REG_INCDEC | OF_SETF                 /* flags */
     },
     {   OP65_DEC,                               /* opcode */
         "dec",                                  /* mnemonic */
         0,                                      /* size */
-        OF_SETF | OF_NOIMP | OF_RMW,            /* flags */
-        REG_NONE,                               /* use */
-        PSTATE_ZN                               /* chg */
+        OF_SETF | OF_NOIMP | OF_RMW             /* flags */
     },
     {   OP65_DEX,                               /* opcode */
         "dex",                                  /* mnemonic */
         1,                                      /* size */
-        OF_REG_INCDEC | OF_SETF,                /* flags */
-        REG_X,                                  /* use */
-        REG_X | PSTATE_ZN                       /* chg */
+        OF_REG_INCDEC | OF_SETF                 /* flags */
     },
     {   OP65_DEY,                               /* opcode */
         "dey",                                  /* mnemonic */
         1,                                      /* size */
-        OF_REG_INCDEC | OF_SETF,                /* flags */
-        REG_Y,                                  /* use */
-        REG_Y | PSTATE_ZN                       /* chg */
+        OF_REG_INCDEC | OF_SETF                 /* flags */
     },
     {   OP65_EOR,                               /* opcode */
         "eor",                                  /* mnemonic */
         0,                                      /* size */
-        OF_SETF | OF_READ,                      /* flags */
-        REG_A,                                  /* use */
-        REG_A | PSTATE_ZN                       /* chg */
+        OF_SETF | OF_READ                       /* flags */
     },
     {   OP65_INA,                               /* opcode */
         "ina",                                  /* mnemonic */
         1,                                      /* size */
-        OF_REG_INCDEC | OF_SETF,                /* flags */
-        REG_A,                                  /* use */
-        REG_A | PSTATE_ZN                       /* chg */
+        OF_REG_INCDEC | OF_SETF                 /* flags */
     },
     {   OP65_INC,                               /* opcode */
         "inc",                                  /* mnemonic */
         0,                                      /* size */
-        OF_SETF | OF_NOIMP | OF_RMW,            /* flags */
-        REG_NONE,                               /* use */
-        PSTATE_ZN                               /* chg */
+        OF_SETF | OF_NOIMP | OF_RMW             /* flags */
     },
     {   OP65_INX,                               /* opcode */
         "inx",                                  /* mnemonic */
         1,                                      /* size */
-        OF_REG_INCDEC | OF_SETF,                /* flags */
-        REG_X,                                  /* use */
-        REG_X | PSTATE_ZN                       /* chg */
+        OF_REG_INCDEC | OF_SETF                 /* flags */
     },
     {   OP65_INY,                               /* opcode */
         "iny",                                  /* mnemonic */
         1,                                      /* size */
-        OF_REG_INCDEC | OF_SETF,                /* flags */
-        REG_Y,                                  /* use */
-        REG_Y | PSTATE_ZN                       /* chg */
+        OF_REG_INCDEC | OF_SETF                 /* flags */
     },
     {   OP65_JCC,                               /* opcode */
         "jcc",                                  /* mnemonic */
         5,                                      /* size */
-        OF_CBRA | OF_LBRA,                      /* flags */
-        PSTATE_C,                               /* use */
-        REG_NONE                                /* chg */
+        OF_CBRA | OF_LBRA                       /* flags */
     },
     {   OP65_JCS,                               /* opcode */
         "jcs",                                  /* mnemonic */
         5,                                      /* size */
-        OF_CBRA | OF_LBRA,                      /* flags */
-        PSTATE_C,                               /* use */
-        REG_NONE                                /* chg */
+        OF_CBRA | OF_LBRA                       /* flags */
     },
     {   OP65_JEQ,                               /* opcode */
         "jeq",                                  /* mnemonic */
         5,                                      /* size */
-        OF_CBRA | OF_LBRA | OF_ZBRA | OF_FBRA,  /* flags */
-        PSTATE_Z,                               /* use */
-        REG_NONE                                /* chg */
+        OF_CBRA | OF_LBRA | OF_ZBRA | OF_FBRA   /* flags */
     },
     {   OP65_JMI,                               /* opcode */
         "jmi",                                  /* mnemonic */
         5,                                      /* size */
-        OF_CBRA | OF_LBRA | OF_FBRA,            /* flags */
-        PSTATE_N,                               /* use */
-        REG_NONE                                /* chg */
+        OF_CBRA | OF_LBRA | OF_FBRA             /* flags */
     },
     {   OP65_JMP,                               /* opcode */
         "jmp",                                  /* mnemonic */
         3,                                      /* size */
-        OF_UBRA | OF_LBRA | OF_READ,            /* flags */
-        REG_NONE,                               /* use */
-        REG_NONE                                /* chg */
+        OF_UBRA | OF_LBRA | OF_READ             /* flags */
     },
     {   OP65_JNE,                               /* opcode */
         "jne",                                  /* mnemonic */
         5,                                      /* size */
-        OF_CBRA | OF_LBRA | OF_ZBRA | OF_FBRA,  /* flags */
-        PSTATE_Z,                               /* use */
-        REG_NONE                                /* chg */
+        OF_CBRA | OF_LBRA | OF_ZBRA | OF_FBRA   /* flags */
     },
     {   OP65_JPL,                               /* opcode */
         "jpl",                                  /* mnemonic */
         5,                                      /* size */
-        OF_CBRA | OF_LBRA | OF_FBRA,            /* flags */
-        PSTATE_N,                               /* use */
-        REG_NONE                                /* chg */
+        OF_CBRA | OF_LBRA | OF_FBRA             /* flags */
     },
     {   OP65_JSL,                               /* opcode */
         "jsl",                                  /* mnemonic */
         4,                                      /* size */
-        OF_CALL | OF_READ,                      /* flags */
-        REG_NONE,                               /* use */
-        REG_NONE                                /* chg */
+        OF_CALL | OF_READ                       /* flags */
     },
     {   OP65_JSR,                               /* opcode */
         "jsr",                                  /* mnemonic */
         3,                                      /* size */
-        OF_CALL | OF_READ,                      /* flags */
-        REG_NONE,                               /* use */
-        REG_NONE                                /* chg */
+        OF_CALL | OF_READ                       /* flags */
     },
     {   OP65_JVC,                               /* opcode */
         "jvc",                                  /* mnemonic */
         5,                                      /* size */
-        OF_CBRA | OF_LBRA,                      /* flags */
-        PSTATE_V,                               /* use */
-        REG_NONE                                /* chg */
+        OF_CBRA | OF_LBRA                       /* flags */
     },
     {   OP65_JVS,                               /* opcode */
         "jvs",                                  /* mnemonic */
         5,                                      /* size */
-        OF_CBRA | OF_LBRA,                      /* flags */
-        PSTATE_V,                               /* use */
-        REG_NONE                                /* chg */
+        OF_CBRA | OF_LBRA                       /* flags */
     },
     {   OP65_LDA,                               /* opcode */
         "lda",                                  /* mnemonic */
         0,                                      /* size */
-        OF_LOAD | OF_SETF | OF_READ,            /* flags */
-        REG_NONE,                               /* use */
-        REG_A | PSTATE_ZN                       /* chg */
+        OF_LOAD | OF_SETF | OF_READ             /* flags */
     },
     {   OP65_LDX,                               /* opcode */
         "ldx",                                  /* mnemonic */
         0,                                      /* size */
-        OF_LOAD | OF_SETF | OF_READ,            /* flags */
-        REG_NONE,                               /* use */
-        REG_X | PSTATE_ZN                       /* chg */
+        OF_LOAD | OF_SETF | OF_READ             /* flags */
     },
     {   OP65_LDY,                               /* opcode */
         "ldy",                                  /* mnemonic */
         0,                                      /* size */
-        OF_LOAD | OF_SETF | OF_READ,            /* flags */
-        REG_NONE,                               /* use */
-        REG_Y | PSTATE_ZN                       /* chg */
+        OF_LOAD | OF_SETF | OF_READ             /* flags */
     },
     {   OP65_LSR,                               /* opcode */
         "lsr",                                  /* mnemonic */
         0,                                      /* size */
-        OF_SETF | OF_NOIMP | OF_RMW,            /* flags */
-        REG_NONE,                               /* use */
-        PSTATE_CZN                              /* chg */
+        OF_SETF | OF_NOIMP | OF_RMW             /* flags */
     },
     {   OP65_NOP,                               /* opcode */
         "nop",                                  /* mnemonic */
         1,                                      /* size */
-        OF_NONE,                                /* flags */
-        REG_NONE,                               /* use */
-        REG_NONE                                /* chg */
+        OF_NONE                                 /* flags */
     },
     {   OP65_ORA,                               /* opcode */
         "ora",                                  /* mnemonic */
         0,                                      /* size */
-        OF_SETF | OF_READ,                      /* flags */
-        REG_A,                                  /* use */
-        REG_A | PSTATE_ZN                       /* chg */
+        OF_SETF | OF_READ                       /* flags */
     },
     {   OP65_PEA,                               /* opcode */
         "pea",                                  /* mnemonic */
         3,                                      /* size */
-        OF_NONE,                                /* flags */
-        REG_NONE,                               /* use */
-        REG_NONE                                /* chg */
+        OF_NONE                                 /* flags */
     },
     {   OP65_PHA,                               /* opcode */
         "pha",                                  /* mnemonic */
         1,                                      /* size */
-        OF_NONE,                                /* flags */
-        REG_A,                                  /* use */
-        REG_NONE                                /* chg */
+        OF_NONE                                 /* flags */
     },
     {   OP65_PHB,                               /* opcode */
         "phb",                                  /* mnemonic */
         1,                                      /* size */
-        OF_NONE,                                /* flags */
-        REG_NONE,                               /* use */
-        REG_NONE                                /* chg */
+        OF_NONE                                 /* flags */
     },
     {   OP65_PHD,                               /* opcode */
         "phd",                                  /* mnemonic */
         1,                                      /* size */
-        OF_NONE,                                /* flags */
-        REG_NONE,                               /* use */
-        REG_NONE                                /* chg */
+        OF_NONE                                 /* flags */
     },
     {   OP65_PHK,                               /* opcode */
         "phk",                                  /* mnemonic */
         1,                                      /* size */
-        OF_NONE,                                /* flags */
-        REG_NONE,                               /* use */
-        REG_NONE                                /* chg */
+        OF_NONE                                 /* flags */
     },
     {   OP65_PHP,                               /* opcode */
         "php",                                  /* mnemonic */
         1,                                      /* size */
-        OF_NONE,                                /* flags */
-        PSTATE_ALL,                             /* use */
-        REG_NONE                                /* chg */
+        OF_NONE                                 /* flags */
     },
     {   OP65_PHX,                               /* opcode */
         "phx",                                  /* mnemonic */
         1,                                      /* size */
-        OF_NONE,                                /* flags */
-        REG_X,                                  /* use */
-        REG_NONE                                /* chg */
+        OF_NONE                                 /* flags */
     },
     {   OP65_PHY,                               /* opcode */
         "phy",                                  /* mnemonic */
         1,                                      /* size */
-        OF_NONE,                                /* flags */
-        REG_Y,                                  /* use */
-        REG_NONE                                /* chg */
+        OF_NONE                                 /* flags */
     },
     {   OP65_PLA,                               /* opcode */
         "pla",                                  /* mnemonic */
         1,                                      /* size */
-        OF_SETF,                                /* flags */
-        REG_NONE,                               /* use */
-        REG_A | PSTATE_ZN                       /* chg */
+        OF_SETF                                 /* flags */
     },
     {   OP65_PLB,                               /* opcode */
         "plb",                                  /* mnemonic */
         1,                                      /* size */
-        OF_NONE,                                /* flags */
-        REG_NONE,                               /* use */
-        PSTATE_ZN                               /* chg */
+        OF_NONE                                 /* flags */
     },
     {   OP65_PLD,                               /* opcode */
         "pld",                                  /* mnemonic */
         1,                                      /* size */
-        OF_NONE,                                /* flags */
-        REG_NONE,                               /* use */
-        PSTATE_ZN                               /* chg */
+        OF_NONE                                 /* flags */
     },
     {   OP65_PLP,                               /* opcode */
         "plp",                                  /* mnemonic */
         1,                                      /* size */
-        OF_NONE,                                /* flags */
-        REG_NONE,                               /* use */
-        PSTATE_ALL                              /* chg */
+        OF_NONE                                 /* flags */
     },
     {   OP65_PLX,                               /* opcode */
         "plx",                                  /* mnemonic */
         1,                                      /* size */
-        OF_SETF,                                /* flags */
-        REG_NONE,                               /* use */
-        REG_X | PSTATE_ZN                       /* chg */
+        OF_SETF                                 /* flags */
     },
     {   OP65_PLY,                               /* opcode */
         "ply",                                  /* mnemonic */
         1,                                      /* size */
-        OF_SETF,                                /* flags */
-        REG_NONE,                               /* use */
-        REG_Y | PSTATE_ZN                       /* chg */
+        OF_SETF                                 /* flags */
     },
     {   OP65_REP,                               /* opcode */
         "rep",                                  /* mnemonic */
         2,                                      /* size */
-        OF_NONE,                                /* flags */
-        REG_NONE,                               /* use */
-        PSTATE_ALL                              /* chg */
+        OF_NONE                                 /* flags */
     },
     {   OP65_ROL,                               /* opcode */
         "rol",                                  /* mnemonic */
         0,                                      /* size */
-        OF_SETF | OF_NOIMP | OF_RMW,            /* flags */
-        PSTATE_C,                               /* use */
-        PSTATE_CZN                              /* chg */
+        OF_SETF | OF_NOIMP | OF_RMW             /* flags */
     },
     {   OP65_ROR,                               /* opcode */
         "ror",                                  /* mnemonic */
         0,                                      /* size */
-        OF_SETF | OF_NOIMP | OF_RMW,            /* flags */
-        PSTATE_C,                               /* use */
-        PSTATE_CZN                              /* chg */
+        OF_SETF | OF_NOIMP | OF_RMW             /* flags */
     },
     /* Mark RTI as "uses all registers but doesn't change them", so the
     ** optimizer won't remove preceeding loads.
@@ -518,205 +389,147 @@ const OPCDesc OPCTable[OP65_COUNT] = {
     {   OP65_RTI,                               /* opcode */
         "rti",                                  /* mnemonic */
         1,                                      /* size */
-        OF_RET,                                 /* flags */
-        REG_AXY,                                /* use */
-        PSTATE_ALL                              /* chg */
+        OF_RET                                  /* flags */
     },
     {   OP65_RTL,                               /* opcode */
         "rtl",                                  /* mnemonic */
         1,                                      /* size */
-        OF_RET,                                 /* flags */
-        REG_NONE,                               /* use */
-        REG_NONE                                /* chg */
+        OF_RET                                  /* flags */
     },
     {   OP65_RTS,                               /* opcode */
         "rts",                                  /* mnemonic */
         1,                                      /* size */
-        OF_RET,                                 /* flags */
-        REG_NONE,                               /* use */
-        REG_NONE                                /* chg */
+        OF_RET                                  /* flags */
     },
     {   OP65_SBC,                               /* opcode */
         "sbc",                                  /* mnemonic */
         0,                                      /* size */
-        OF_SETF | OF_READ,                      /* flags */
-        REG_A | PSTATE_C,                       /* use */
-        REG_A | PSTATE_CZVN                     /* chg */
+        OF_SETF | OF_READ                       /* flags */
     },
     {   OP65_SEC,                               /* opcode */
         "sec",                                  /* mnemonic */
         1,                                      /* size */
-        OF_NONE,                                /* flags */
-        REG_NONE,                               /* use */
-        PSTATE_C                                /* chg */
+        OF_NONE                                 /* flags */
     },
     {   OP65_SED,                               /* opcode */
         "sed",                                  /* mnemonic */
         1,                                      /* size */
-        OF_NONE,                                /* flags */
-        REG_NONE,                               /* use */
-        PSTATE_D                                /* chg */
+        OF_NONE                                 /* flags */
     },
     {   OP65_SEI,                               /* opcode */
         "sei",                                  /* mnemonic */
         1,                                      /* size */
-        OF_NONE,                                /* flags */
-        REG_NONE,                               /* use */
-        PSTATE_I                                /* chg */
+        OF_NONE                                 /* flags */
     },
     {   OP65_SEP,                               /* opcode */
         "sep",                                  /* mnemonic */
         2,                                      /* size */
-        OF_NONE,                                /* flags */
-        REG_NONE,                               /* use */
-        PSTATE_ALL                              /* chg */
+        OF_NONE                                 /* flags */
     },
     {   OP65_STA,                               /* opcode */
         "sta",                                  /* mnemonic */
         0,                                      /* size */
-        OF_STORE | OF_WRITE,                    /* flags */
-        REG_A,                                  /* use */
-        REG_NONE                                /* chg */
+        OF_STORE | OF_WRITE                     /* flags */
     },
     {   OP65_STP,                               /* opcode */
         "stp",                                  /* mnemonic */
         1,                                      /* size */
-        OF_NONE,                                /* flags */
-        REG_NONE,                               /* use */
-        REG_NONE                                /* chg */
+        OF_NONE                                 /* flags */
     },
     {   OP65_STX,                               /* opcode */
         "stx",                                  /* mnemonic */
         0,                                      /* size */
-        OF_STORE | OF_WRITE,                    /* flags */
-        REG_X,                                  /* use */
-        REG_NONE                                /* chg */
+        OF_STORE | OF_WRITE                     /* flags */
     },
     {   OP65_STY,                               /* opcode */
         "sty",                                  /* mnemonic */
         0,                                      /* size */
-        OF_STORE | OF_WRITE,                    /* flags */
-        REG_Y,                                  /* use */
-        REG_NONE                                /* chg */
+        OF_STORE | OF_WRITE                     /* flags */
     },
     {   OP65_STZ,                               /* opcode */
         "stz",                                  /* mnemonic */
         0,                                      /* size */
-        OF_STORE | OF_WRITE,                    /* flags */
-        REG_NONE,                               /* use */
-        REG_NONE                                /* chg */
+        OF_STORE | OF_WRITE                     /* flags */
     },
     {   OP65_TAX,                               /* opcode */
         "tax",                                  /* mnemonic */
         1,                                      /* size */
-        OF_XFR | OF_SETF,                       /* flags */
-        REG_A,                                  /* use */
-        REG_X | PSTATE_ZN                       /* chg */
+        OF_XFR | OF_SETF                        /* flags */
     },
     {   OP65_TAY,                               /* opcode */
         "tay",                                  /* mnemonic */
         1,                                      /* size */
-        OF_XFR | OF_SETF,                       /* flags */
-        REG_A,                                  /* use */
-        REG_Y | PSTATE_ZN                       /* chg */
+        OF_XFR | OF_SETF                        /* flags */
     },
     {   OP65_TCD,                               /* opcode */
         "tcd",                                  /* mnemonic */
         1,                                      /* size */
-        OF_XFR,                                 /* flags */
-        REG_A,                                  /* use */
-        PSTATE_ZN                               /* chg */
+        OF_XFR                                  /* flags */
     },
     {   OP65_TCS,                               /* opcode */
         "tcs",                                  /* mnemonic */
         1,                                      /* size */
-        OF_XFR,                                 /* flags */
-        REG_A,                                  /* use */
-        REG_NONE                                /* chg */
+        OF_XFR                                  /* flags */
     },
     {   OP65_TDC,                               /* opcode */
         "tdc",                                  /* mnemonic */
         1,                                      /* size */
-        OF_XFR | OF_SETF,                       /* flags */
-        REG_NONE,                               /* use */
-        REG_A | PSTATE_ZN                       /* chg */
+        OF_XFR | OF_SETF                        /* flags */
     },
     {   OP65_TRB,                               /* opcode */
         "trb",                                  /* mnemonic */
         0,                                      /* size */
-        OF_RMW,                                 /* flags */
-        REG_A,                                  /* use */
-        PSTATE_Z                                /* chg */
+        OF_RMW                                  /* flags */
     },
     {   OP65_TSB,                               /* opcode */
         "tsb",                                  /* mnemonic */
         0,                                      /* size */
-        OF_RMW,                                 /* flags */
-        REG_A,                                  /* use */
-        PSTATE_Z                                /* chg */
+        OF_RMW                                  /* flags */
     },
     {   OP65_TSC,                               /* opcode */
         "tsc",                                  /* mnemonic */
         1,                                      /* size */
-        OF_XFR | OF_SETF,                       /* flags */
-        REG_NONE,                               /* use */
-        REG_A | PSTATE_ZN                       /* chg */
+        OF_XFR | OF_SETF                        /* flags */
     },
     {   OP65_TSX,                               /* opcode */
         "tsx",                                  /* mnemonic */
         1,                                      /* size */
-        OF_XFR | OF_SETF,                       /* flags */
-        REG_NONE,                               /* use */
-        REG_X | PSTATE_ZN                       /* chg */
+        OF_XFR | OF_SETF                        /* flags */
     },
     {   OP65_TXA,                               /* opcode */
         "txa",                                  /* mnemonic */
         1,                                      /* size */
-        OF_XFR | OF_SETF,                       /* flags */
-        REG_X,                                  /* use */
-        REG_A | PSTATE_ZN                       /* chg */
+        OF_XFR | OF_SETF                        /* flags */
     },
     {   OP65_TXS,                               /* opcode */
         "txs",                                  /* mnemonic */
         1,                                      /* size */
-        OF_XFR,                                 /* flags */
-        REG_X,                                  /* use */
-        REG_NONE                                /* chg */
+        OF_XFR                                  /* flags */
     },
     {   OP65_TXY,                               /* opcode */
         "txy",                                  /* mnemonic */
         1,                                      /* size */
-        OF_XFR | OF_SETF,                       /* flags */
-        REG_X,                                  /* use */
-        REG_Y | PSTATE_ZN                       /* chg */
+        OF_XFR | OF_SETF                        /* flags */
     },
     {   OP65_TYA,                               /* opcode */
         "tya",                                  /* mnemonic */
         1,                                      /* size */
-        OF_XFR | OF_SETF,                       /* flags */
-        REG_Y,                                  /* use */
-        REG_A | PSTATE_ZN                       /* chg */
+        OF_XFR | OF_SETF                        /* flags */
     },
     {   OP65_TYX,                               /* opcode */
         "tyx",                                  /* mnemonic */
         1,                                      /* size */
-        OF_XFR | OF_SETF,                       /* flags */
-        REG_Y,                                  /* use */
-        REG_X | PSTATE_ZN                       /* chg */
+        OF_XFR | OF_SETF                        /* flags */
     },
     {   OP65_XBA,                               /* opcode */
         "xba",                                  /* mnemonic */
         1,                                      /* size */
-        OF_SETF,                                /* flags */
-        REG_A,                                  /* use */
-        REG_A | PSTATE_ZN                       /* chg */
+        OF_SETF                                 /* flags */
     },
     {   OP65_XCE,                               /* opcode */
         "xce",                                  /* mnemonic */
         1,                                      /* size */
-        OF_NONE,                                /* flags */
-        REG_NONE,                               /* use */
-        PSTATE_C                                /* chg */
+        OF_NONE                                 /* flags */
     },
 /* END SORTED_OPCODES.SH */
 };
@@ -766,25 +579,6 @@ const OPCDesc* FindOP65 (const char* M)
 
 
 
-int IsNative816Opcode (opc_t OPC)
-/* True for the instructions oocc added for the native 65816 back end, which
-** only native code (--native816) may use.
-*/
-{
-    switch (OPC) {
-        case OP65_JSL: case OP65_PEA: case OP65_PHB: case OP65_PHD:
-        case OP65_PHK: case OP65_PLB: case OP65_PLD: case OP65_REP:
-        case OP65_RTL: case OP65_SEP: case OP65_TCD: case OP65_TCS:
-        case OP65_TDC: case OP65_TSC: case OP65_TXY: case OP65_TYX:
-        case OP65_XBA: case OP65_XCE:
-            return 1;
-        default:
-            return 0;
-    }
-}
-
-
-
 unsigned GetInsnSize (opc_t OPC, am_t AM)
 /* Return the size of the given instruction */
 {
@@ -802,7 +596,7 @@ unsigned GetInsnSize (opc_t OPC, am_t AM)
         ** one in a SEP's 8-bit stretch is counted a byte long, which only
         ** keeps a branch over it long
         */
-        case AM65_IMM:     return Native816 && OPC != OP65_REP && OPC != OP65_SEP? 3 : 2;
+        case AM65_IMM:     return OPC != OP65_REP && OPC != OP65_SEP? 3 : 2;
         case AM65_ZP:      return 2;
         case AM65_ZPX:     return 2;
         case AM65_ZPY:     return 2;
@@ -821,28 +615,6 @@ unsigned GetInsnSize (opc_t OPC, am_t AM)
         default:
             Internal ("Invalid addressing mode");
             return 0;
-    }
-}
-
-
-
-unsigned char GetAMUseInfo (am_t AM)
-/* Get usage info for the given addressing mode (addressing modes that use
-** index registers return REG_r info for these registers).
-*/
-{
-    /* Check the addressing mode. */
-    switch (AM) {
-        case AM65_ACC:     return REG_A;
-        case AM65_ZPX:     return REG_X;
-        case AM65_ABSX:    return REG_X;
-        case AM65_ABSY:    return REG_Y;
-        case AM65_ZPX_IND: return REG_X;
-        case AM65_ZP_INDY: return REG_Y;
-        case AM65_SR_INDY: return REG_Y;
-        case AM65_ZP_INDLY:return REG_Y;
-        case AM65_ABSLX:   return REG_X;
-        default:           return REG_NONE;
     }
 }
 

@@ -80,11 +80,9 @@ struct CodeSeg {
     Collection      Entries;                    /* List of code entries */
     Collection      Labels;                     /* Labels for next insn */
     CodeLabel*      LabelHash[CS_LABEL_HASH_SIZE]; /* Label hash table */
-    unsigned short  ExitRegs;                   /* Register use on exit */
 
-    /* Optimization settings for this segment */
+    /* Optimization setting for this segment */
     unsigned char   Optimize;                   /* On/off switch */
-    unsigned        CodeSizeFactor;
 };
 
 
@@ -275,12 +273,6 @@ void CS_OutputEpilogue (const CodeSeg* S);
 
 void CS_Output (CodeSeg* S);
 /* Output the code segment data to a file */
-
-void CS_FreeRegInfo (CodeSeg* S);
-/* Free register infos for all instructions */
-
-void CS_GenRegInfo (CodeSeg* S);
-/* Generate register infos for all instructions */
 
 
 

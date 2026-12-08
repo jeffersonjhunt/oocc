@@ -41,7 +41,6 @@
 /* cc65 */
 #include "codeent.h"
 #include "coptjmp.h"
-#include "codeinfo.h"
 #include "codeopt.h"
 #include "error.h"
 

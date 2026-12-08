@@ -215,8 +215,6 @@ typedef struct {
     char            Mnemo[9];           /* Mnemonic */
     unsigned char   Size;               /* Size, 0 = check addressing mode */
     unsigned short  Info;               /* Additional information */
-    unsigned int    Use;                /* Registers used by this insn */
-    unsigned int    Chg;                /* Registers changed by this insn */
 } OPCDesc;
 
 /* Opcode description table */
@@ -238,11 +236,6 @@ const OPCDesc* FindOP65 (const char* OPC);
 unsigned GetInsnSize (opc_t OPC, am_t AM);
 /* Return the size of the given instruction */
 
-int IsNative816Opcode (opc_t OPC);
-/* True for the instructions oocc added for the native 65816 back end, which
-** only native code (--native816) may use.
-*/
-
 static inline const OPCDesc* GetOPCDesc (opc_t OPC)
 /* Get an opcode description */
 {
@@ -256,11 +249,6 @@ static inline unsigned GetOPCInfo (opc_t OPC)
     /* Return the info */
     return OPCTable[OPC].Info;
 }
-
-unsigned char GetAMUseInfo (am_t AM);
-/* Get usage info for the given addressing mode (addressing modes that use
-** index registers return REG_r info for these registers).
-*/
 
 opc_t GetInverseBranch (opc_t OPC);
 /* Return a branch that reverse the condition of the branch given in OPC */
