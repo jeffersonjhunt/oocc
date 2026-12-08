@@ -73,7 +73,6 @@ struct MemoryArea {
     struct ExprNode*    BankExpr;       /* Expression for bank */
     unsigned long       FillLevel;      /* Actual fill level of segment */
     unsigned char       FillVal;        /* Value used to fill rest of seg */
-    unsigned char       Relocatable;    /* Memory area is relocatable */
     Collection          SegList;        /* List of segments for this area */
     struct File*        F;              /* Output file for this area */
 };

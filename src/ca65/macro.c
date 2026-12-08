@@ -1224,7 +1224,6 @@ static char* GetTokenString (Token* T)
         case TOK_RBRACK:return "]";         /* ] */
         case TOK_LCURLY:return "{";         /* { */
         case TOK_RCURLY:return "}";         /* } */
-        case TOK_AT:return "@";             /* @ - in Sweet16 mode */
 
         case TOK_OVERRIDE_ZP:return "z:";    /* z: */
         case TOK_OVERRIDE_ABS:return "a:";   /* a: */

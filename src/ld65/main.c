@@ -174,7 +174,6 @@ static void Usage (void)
             "  --lib file\t\t\tLink this library\n"
             "  --lib-path path\t\tSpecify a library search path\n"
             "  --mapfile name\t\tCreate a map file\n"
-            "  --module-id id\t\tSpecify a module id\n"
             "  --no-utf8\t\t\tDisable use of UTF-8 in diagnostics\n"
             "  --obj file\t\t\tLink this object file\n"
             "  --obj-path path\t\tSpecify an object file search path\n"
@@ -492,18 +491,6 @@ static void OptMapFile (const char* Opt attribute ((unused)), const char* Arg)
 
 
 
-static void OptModuleId (const char* Opt, const char* Arg)
-/* Specify a module id */
-{
-    unsigned long Id = CvtNumber (Opt, Arg);
-    if (Id > 0xFFFFUL) {
-        Error ("Range error in module id");
-    }
-    ModuleId = (unsigned) Id;
-}
-
-
-
 static void OptNoUtf8 (const char* Opt attribute ((unused)),
                        const char* Arg attribute ((unused)))
 /* Handle the --no-utf8 option */
@@ -589,6 +576,12 @@ static void OptTarget (const char* Opt attribute ((unused)), const char* Arg)
         PathName = SearchFile (CfgDefaultPath, SB_GetBuf (&FileName));
     }
     if (PathName == 0) {
+        if (Target == TGT_NONE) {
+            /* oocc: none.cfg went with cc65's 6502 targets (plans/clean-fork.md,
+            ** unit 2)
+            */
+            Error ("Target 'none' has no linker config: link with -C <config> (or -t oodos)");
+        }
         Error ("Cannot find config file `%s'", SB_GetBuf (&FileName));
     }
 
@@ -696,7 +689,6 @@ static void ParseCommandLine (void)
         { "--lib",                       1,      OptLib                  },
         { "--lib-path",                  1,      OptLibPath              },
         { "--mapfile",                   1,      OptMapFile              },
-        { "--module-id",                 1,      OptModuleId             },
         { "--no-utf8",                   0,      OptNoUtf8               },
         { "--obj",                       1,      OptObj                  },
         { "--obj-path",                  1,      OptObjPath              },
@@ -879,7 +871,7 @@ int main (int argc, char* argv [])
 
     /* Check if we have a valid configuration */
     if (!CfgAvail ()) {
-        Error ("Memory configuration missing");
+        Error ("Memory configuration missing: link with -C <config> (or -t oodos)");
     }
 
     /* Check if we have open library groups */

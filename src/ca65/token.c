@@ -12,6 +12,8 @@
 /* EMail:         uz@cc65.org                                                */
 /*                                                                           */
 /*                                                                           */
+/* Altered for oocc by Jefferson J Hunt @ OOE, 2026.                         */
+/*                                                                           */
 /* This software is provided 'as-is', without any expressed or implied       */
 /* warranty.  In no event will the authors be held liable for any damages    */
 /* arising from the use of this software.                                    */
@@ -64,12 +66,9 @@ static const TokDescEntry TokDesc[] = {
     { "\"{s}\"",                        },
 
     { "A",                              },
-    { "Q",                              },
     { "S",                              },
     { "X",                              },
     { "Y",                              },
-    { "Z",                              },
-    { "R{i}",                           },
 
     { ":=",                             },
     { "unnamed label",                  },
@@ -110,7 +109,6 @@ static const TokDescEntry TokDesc[] = {
     { "]",                              },
     { "{",                              },
     { "}",                              },
-    { "@",                              },
 
     { "z:",                             },
     { "a:",                             },
@@ -192,17 +190,8 @@ static const TokDescEntry TokDesc[] = {
     { ".IFNDEF"                         },
     { ".IFNREF"                         },
     { ".IFP02"                          },
-    { ".IFP02X"                         },
-    { ".IFP4510"                        },
-    { ".IFP45GS02"                      },
-    { ".IFP6280"                        },
     { ".IFP816"                         },
     { ".IFPC02"                         },
-    { ".IFPCE02"                        },
-    { ".IFPDTV"                         },
-    { ".IFPM740"                        },
-    { ".IFPSC02"                        },
-    { ".IFPSWEET16"                     },
     { ".IFPWC02"                        },
     { ".IFREF"                          },
     { ".IMPORT"                         },
@@ -232,23 +221,14 @@ static const TokDescEntry TokDesc[] = {
     { ".ORG"                            },
     { ".OUT"                            },
     { ".P02"                            },
-    { ".P02X"                           },
-    { ".P4510"                          },
-    { ".P45GS02"                        },
-    { ".P6280"                          },
     { ".P816"                           },
     { ".PAGELENGTH"                     },
     { ".PARAMCOUNT"                     },
     { ".PC02"                           },
-    { ".PCE02"                          },
-    { ".PDTV"                           },
-    { ".PM740"                          },
     { ".POPCHARMAP"                     },
     { ".POPCPU"                         },
     { ".POPSEG"                         },
     { ".PROC"                           },
-    { ".PSC02"                          },
-    { ".PSWEET16"                       },
     { ".PUSHCHARMAP"                    },
     { ".PUSHCPU"                        },
     { ".PUSHSEG"                        },

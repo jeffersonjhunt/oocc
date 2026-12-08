@@ -97,7 +97,6 @@
     <ClInclude Include="ld65\error.h" />
     <ClInclude Include="ld65\exports.h" />
     <ClInclude Include="ld65\expr.h" />
-    <ClInclude Include="ld65\extsyms.h" />
     <ClInclude Include="ld65\fileinfo.h" />
     <ClInclude Include="ld65\fileio.h" />
     <ClInclude Include="ld65\filepath.h" />
@@ -107,7 +106,6 @@
     <ClInclude Include="ld65\lineinfo.h" />
     <ClInclude Include="ld65\mapfile.h" />
     <ClInclude Include="ld65\memarea.h" />
-    <ClInclude Include="ld65\o65.h" />
     <ClInclude Include="ld65\o816.h" />
     <ClInclude Include="ld65\objdata.h" />
     <ClInclude Include="ld65\objfile.h" />
@@ -117,7 +115,6 @@
     <ClInclude Include="ld65\span.h" />
     <ClInclude Include="ld65\spool.h" />
     <ClInclude Include="ld65\tpool.h" />
-    <ClInclude Include="ld65\xex.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="ld65\asserts.c" />
@@ -131,7 +128,6 @@
     <ClCompile Include="ld65\error.c" />
     <ClCompile Include="ld65\exports.c" />
     <ClCompile Include="ld65\expr.c" />
-    <ClCompile Include="ld65\extsyms.c" />
     <ClCompile Include="ld65\fileinfo.c" />
     <ClCompile Include="ld65\fileio.c" />
     <ClCompile Include="ld65\filepath.c" />
@@ -142,7 +138,6 @@
     <ClCompile Include="ld65\main.c" />
     <ClCompile Include="ld65\mapfile.c" />
     <ClCompile Include="ld65\memarea.c" />
-    <ClCompile Include="ld65\o65.c" />
     <ClCompile Include="ld65\o816.c" />
     <ClCompile Include="ld65\objdata.c" />
     <ClCompile Include="ld65\objfile.c" />
@@ -152,7 +147,6 @@
     <ClCompile Include="ld65\span.c" />
     <ClCompile Include="ld65\spool.c" />
     <ClCompile Include="ld65\tpool.c" />
-    <ClCompile Include="ld65\xex.c" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

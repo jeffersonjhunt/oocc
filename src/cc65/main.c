@@ -142,8 +142,8 @@ static void Usage (void)
 static void SetSys (const char* Sys)
 /* Define a target system. oocc: the compiler's targets are none and oodos
 ** (plans/clean-fork.md, unit 3, answer 2); cc65's 6502 targets went with the
-** 6502 back end. src/common/target.c's table, which ca65, ld65 and cl65 share,
-** still names them until unit 4.
+** 6502 back end, and from src/common/target.c's table, which ca65, ld65 and
+** cl65 share, in unit 4.
 */
 {
     switch (Target = FindTarget (Sys)) {
@@ -178,16 +178,10 @@ static void DefineCpuMacros (void)
     ** the available CPUs.
     */
     DefineNumericMacro ("__CPU_ISET_6502__", CPU_ISET_6502);
-    DefineNumericMacro ("__CPU_ISET_6502X__", CPU_ISET_6502X);
-    DefineNumericMacro ("__CPU_ISET_6502DTV__", CPU_ISET_6502DTV);
     DefineNumericMacro ("__CPU_ISET_65SC02__", CPU_ISET_65SC02);
     DefineNumericMacro ("__CPU_ISET_65C02__", CPU_ISET_65C02);
     DefineNumericMacro ("__CPU_ISET_W65C02__", CPU_ISET_W65C02);
-    DefineNumericMacro ("__CPU_ISET_65CE02__", CPU_ISET_65CE02);
     DefineNumericMacro ("__CPU_ISET_65816__", CPU_ISET_65816);
-    DefineNumericMacro ("__CPU_ISET_HUC6280__", CPU_ISET_HUC6280);
-    DefineNumericMacro ("__CPU_ISET_4510__", CPU_ISET_4510);
-    DefineNumericMacro ("__CPU_ISET_45GS02__", CPU_ISET_45GS02);
 
     /* Now define the macro that contains the bit set with the available
     ** cpu instructions.

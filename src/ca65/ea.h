@@ -12,6 +12,8 @@
 /* EMail:        uz@cc65.org                                                 */
 /*                                                                           */
 /*                                                                           */
+/* Altered for oocc by Jefferson J Hunt @ OOE, 2026.                         */
+/*                                                                           */
 /* This software is provided 'as-is', without any expressed or implied       */
 /* warranty.  In no event will the authors be held liable for any damages    */
 /* arising from the use of this software.                                    */
@@ -54,7 +56,6 @@ struct EffAddr {
     /* First three fields get filled when calling GetEA */
     unsigned long       AddrModeSet;    /* Possible addressing modes */
     struct ExprNode*    Expr;           /* Expression if any (NULL otherwise) */
-    unsigned            Reg;            /* Register number in sweet16 mode */
     unsigned long       Flags;          /* Other properties */
 
     /* The following fields are used inside instr.c */

@@ -39,7 +39,6 @@
 #include "target.h"
 
 /* ld65 */
-#include "error.h"
 #include "binfmt.h"
 
 
@@ -52,43 +51,3 @@
 
 /* Default format (depends on target system) */
 unsigned char DefaultBinFmt     = BINFMT_BINARY;
-
-
-
-/*****************************************************************************/
-/*                                   Code                                    */
-/*****************************************************************************/
-
-
-
-int RelocatableBinFmt (unsigned Format)
-/* Return true if this is a relocatable format, return false otherwise */
-{
-    int Reloc = 0;
-
-    /* Resolve the default format */
-    if (Format == BINFMT_DEFAULT) {
-        Format = DefaultBinFmt;
-    }
-
-    /* Check the type */
-    switch (Format) {
-
-        case BINFMT_BINARY:
-        case BINFMT_ATARIEXE:
-        case BINFMT_O816:       /* oocc: written as placed, relocations from each field (o816.c) */
-            Reloc = 0;
-            break;
-
-        case BINFMT_O65:
-            Reloc = 1;
-            break;
-
-        default:
-            Internal ("Invalid format specifier: %u", Format);
-
-    }
-
-    /* Return the flag */
-    return Reloc;
-}

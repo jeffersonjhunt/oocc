@@ -85,7 +85,6 @@ Long options:
   --lib file                    Link this library
   --lib-path path               Specify a library search path
   --mapfile name                Create a map file
-  --module-id id                Specify a module id
   --no-utf8                     Disable use of UTF-8 in diagnostics
   --obj file                    Link this object file
   --obj-path path               Specify an object file search path
@@ -162,40 +161,17 @@ Here is a description of all of the command-line options:
 
   The argument for the -t switch is the name of the target system. Since this
   switch will activate a default configuration, it may not be used together
-  with the <tt><ref id="option-C" name="-C"></tt> option. The following target
-  systems are currently supported:
+  with the <tt><ref id="option-C" name="-C"></tt> option. oocc's target
+  systems are:
 
   <itemize>
-  <item>none
-  <item>module
-  <item>apple2
-  <item>apple2enh
-  <item>atari2600
-  <item>atari7800
-  <item>atari
-  <item>atarixl
-  <item>atmos
-  <item>c16 (works also for the c116 with memory up to 32K)
-  <item>c64
-  <item>c128
-  <item>cbm510 (CBM-II series with 40-column video)
-  <item>cbm610 (all CBM series-II computers with 80-column video)
-  <item>geos-apple
-  <item>geos-cbm
-  <item>lunix
-  <item>lynx
-  <item>nes
-  <item>pet (all CBM PET systems except the 2001)
-  <item>plus4
-  <item>sim6502
-  <item>sim65c02
-  <item>supervision
-  <item>telestrat
-  <item>vic20
+  <item>none (no linker config: a link needs <tt/-C &lt;config&gt;/, and ld65
+        says so)
+  <item>oodos (OODOS 2.x's <tt/.816/ programs, by <tt/oodos.cfg/: doc/oodos.md)
   </itemize>
 
-  There are a few more targets defined but neither of them is actually
-  supported.
+  cc65's 6502 targets and its <tt/module/ target (o65) were removed (oocc's
+  plans/clean-fork.md, unit 4). Another name is an error.
 
 
   <tag><tt>-u sym[:addrsize], --force-import sym[:addrsize]</tt></tag>
@@ -274,9 +250,9 @@ Here is a description of all of the command-line options:
   <tag><tt>-S addr, --start-addr addr</tt></tag>
 
   Using -S you may define the default starting address. If and how this
-  address is used depends on the config file in use. For the default
-  configurations, only the "none", "apple2" and "apple2enh" systems honor an
-  explicit start address, all other default configs provide their own.
+  address is used depends on the config file in use (its
+  <tt/__STARTADDRESS__/); oodos.cfg gives its own addresses and doesn't use
+  it.
 
 
   <tag><tt>-V, --version</tt></tag>
@@ -822,9 +798,7 @@ imported using the <tt>.IMPORT</tt> directive:
                                 address that is not used by data. If we
                                 don't define any segments for this area,
                                 the value will be the same as START.
-        __STACK_FILEOFFS__      The binary offset in the output file. This
-                                is not defined for relocatable output file
-                                formats (o65).
+        __STACK_FILEOFFS__      The binary offset in the output file.
 </verb></tscreen>
 
 A memory section may also have a type. Valid types are
@@ -954,72 +928,31 @@ look like this:
         }
 </verb></tscreen>
 
-There are two other available formats, one is the o65 format specified by Andre
-Fachat (see the <url url="http://www.6502.org/users/andre/o65/fileformat.html"
-name="6502 binary relocation format specification">). It is defined like this:
+The other format is <tt/o816/, OODOS 2.x's <tt/.816/ program (oocc's): its
+attributes, in the <ref id="FORMAT" name="FORMAT"> section, are described in
+doc/oodos.md ("Layouts of your own: ld65's o816 format").
 
 <tscreen><verb>
         FILES {
-            %O: format = o65;
+            %O: format = o816;
         }
 </verb></tscreen>
 
-The other format available is the Atari segmented file format (xex), this is
-the standard format used by Atari DOS 2.0 and upwards, and it is defined like this:
-
-<tscreen><verb>
-        FILES {
-            %O: format = atari;
-        }
-</verb></tscreen>
-
-In the Atari segmented file format, the linker will write each <tt/MEMORY/ area
-as including a header with the start and end address. If two memory areas are
-contiguous, the headers will be joined if possible.
-
-The necessary o65 or Atari attributes are defined in a special section labeled
-<ref id="FORMAT" name="FORMAT">.
+cc65's o65 and Atari (xex) formats were removed (oocc's plans/clean-fork.md,
+unit 4).
 
 
 
 <sect1>The FORMAT section<label id="FORMAT"><p>
 
 The <tt/FORMAT/ section is used to describe file formats. The default (binary)
-format has currently no attributes, so, while it may be listed in this
-section, the attribute list is empty. The second supported format,
-<url url="http://www.6502.org/users/andre/o65/fileformat.html" name="o65">,
-has several attributes that may be defined here.
+format has no attributes, so, while it may be listed in this section, the
+attribute list is empty. The <tt/o816/ format's attributes are <tt/entry/,
+<tt/databank/, <tt/stack/ and <tt/directpage/ (doc/oodos.md).
 
 <tscreen><verb>
     FORMATS {
-        o65: os = lunix, version = 0, type = small,
-             import = LUNIXKERNEL,
-             export = _main;
-    }
-</verb></tscreen>
-
-The Atari file format has two attributes:
-
-<descrip>
-
-  <tag><tt>RUNAD = symbol</tt></tag>
-
-  Specify a symbol as the run address of the binary, the loader will call this
-  address after all the file is loaded in memory. If the attribute is omitted,
-  no run address is included in the file.
-
-  <tag><tt>INITAD = memory_area : symbol</tt></tag>
-
-  Specify a symbol as the initialization address for the given memory area.
-  The binary loader will call this address just after the memory area is loaded
-  into memory, before continuing loading the rest of the file.
-
-</descrip>
-
-
-<tscreen><verb>
-    FORMATS {
-        atari: runad = _start;
+        o816: entry = start, databank = M_PROG;
     }
 </verb></tscreen>
 

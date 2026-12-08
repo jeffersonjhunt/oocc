@@ -12,6 +12,8 @@
 /* EMail:         uz@cc65.org                                                */
 /*                                                                           */
 /*                                                                           */
+/* Altered for oocc by Jefferson J Hunt @ OOE, 2026.                         */
+/*                                                                           */
 /* This software is provided 'as-is', without any expressed or implied       */
 /* warranty.  In no event will the authors be held liable for any damages    */
 /* arising from the use of this software.                                    */
@@ -115,11 +117,6 @@ void GetEA (EffAddr* A)
         NextTok ();
         A->AddrModeSet = AM65_ACCU;
 
-    } else if (CurTok.Tok == TOK_Q) {
-
-        NextTok ();
-        A->AddrModeSet = AM65_Q;
-
     } else if (CurTok.Tok == IndirectEnter) {
 
         /* One of the indirect modes */
@@ -154,39 +151,18 @@ void GetEA (EffAddr* A)
 
         } else {
 
-            /* (adr), (adr),y or (adr),z */
+            /* (adr) or (adr),y */
             Consume (IndirectLeave, IndirectExpect);
             if (CurTok.Tok == TOK_COMMA) {
                 /* (adr),y */
                 NextTok ();
-                switch (CurTok.Tok) {
-                case TOK_Z:
-                    /* only set by scanner.c if in 4510-mode */
-                    NextTok ();
-                    A->AddrModeSet = AM65_DIR_IND;
-                    break;
-                default:
-                    if (!Consume (TOK_Y, "Expected `Y'")) {
-                        SkipUntilSep ();
-                    }
-                    A->AddrModeSet = AM65_DIR_IND_Y;
-                    break;
+                if (!Consume (TOK_Y, "Expected `Y'")) {
+                    SkipUntilSep ();
                 }
+                A->AddrModeSet = AM65_DIR_IND_Y;
             } else {
                 /* (adr) */
-                switch (CPU) {
-                    case CPU_4510:
-                        A->AddrModeSet = AM65_ABS_IND;
-                        break;
-
-                    case CPU_45GS02:
-                        A->AddrModeSet = AM65_ABS_IND | AM65_DIR_IND;
-                        break;
-
-                    default:
-                        A->AddrModeSet = AM65_ABS_IND | AM65_ABS_IND_LONG | AM65_DIR_IND;
-                        break;
-                }
+                A->AddrModeSet = AM65_ABS_IND | AM65_ABS_IND_LONG | AM65_DIR_IND;
             }
         }
 
@@ -202,18 +178,10 @@ void GetEA (EffAddr* A)
         if (CurTok.Tok == TOK_COMMA) {
             /* [dir],y */
             NextTok ();
-            if (GetCPU () == CPU_45GS02) {
-                if (!Consume (TOK_Z, "Expected `Z'")) {
-                    SkipUntilSep ();
-                }
-                A->AddrModeSet = AM65_32BIT_BASE_IND_Z;
+            if (!Consume (TOK_Y, "Expected `Y'")) {
+                SkipUntilSep ();
             }
-            else {
-                if (!Consume (TOK_Y, "Expected `Y'")) {
-                    SkipUntilSep ();
-                }
-                A->AddrModeSet = AM65_DIR_IND_LONG_Y;
-            }
+            A->AddrModeSet = AM65_DIR_IND_LONG_Y;
         } else {
             /* [dir] */
             A->AddrModeSet = AM65_DIR_IND_LONG | AM65_ABS_IND_LONG;
@@ -227,7 +195,6 @@ void GetEA (EffAddr* A)
         ** addr, x
         ** addr, y
         ** addr, s
-        ** addr, relative addr
         */
         A->Expr = Expression ();
 
@@ -252,8 +219,10 @@ void GetEA (EffAddr* A)
                     break;
 
                 default:
-                    /* FIXME: syntax error if not zp, ind */
-                    A->AddrModeSet = AM65_ZP_REL;
+                    /* No addressing mode of the kept CPUs: the caller's
+                    ** "Illegal addressing mode" (the token is left for it)
+                    */
+                    A->AddrModeSet = 0;
                     break;
 
             }

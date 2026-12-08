@@ -92,12 +92,7 @@ typedef enum {
     CFGTOK_FILLVAL,
     CFGTOK_EXPORT,
     CFGTOK_IMPORT,
-    CFGTOK_OS,
-    CFGTOK_ID,
-    CFGTOK_VERSION,
     CFGTOK_FORMAT,
-    CFGTOK_RUNAD,
-    CFGTOK_INITAD,
     CFGTOK_ENTRY,               /* oocc: the .816 format's (o816.c) */
     CFGTOK_DATABANK,
     CFGTOK_STACK,
@@ -116,21 +111,13 @@ typedef enum {
     CFGTOK_ZP,
     CFGTOK_OVERWRITE,
 
-    CFGTOK_ATARIEXE,
-    CFGTOK_O65,
     CFGTOK_BIN,
     CFGTOK_O816,                /* oocc */
 
-    CFGTOK_SMALL,
-    CFGTOK_LARGE,
 
     CFGTOK_TRUE,
     CFGTOK_FALSE,
 
-    CFGTOK_LUNIX,
-    CFGTOK_OSA65,
-    CFGTOK_CC65,
-    CFGTOK_OPENCBM,
 
     CFGTOK_CONDES,
     CFGTOK_STARTADDRESS,

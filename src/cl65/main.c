@@ -140,12 +140,6 @@ static const char* FirstInput = 0;
 static const char* DepName = 0;
 static const char* FullDepName = 0;
 
-/* Remember if we should link a module */
-static int Module = 0;
-
-/* Extension used for a module */
-#define MODULE_EXT      ".o65"
-
 /* Name of the target specific runtime library */
 static char* TargetLib   = 0;
 static int   NoTargetLib = 0;
@@ -487,7 +481,7 @@ static void Link (void)
     } else if (FirstInput && FindExt (FirstInput)) {  /* Only if ext present! */
 
         /* oocc: an OODOS program is NAME.816 */
-        const char* Extension = Module? MODULE_EXT : (Target == TGT_OODOS? ".816" : "");
+        const char* Extension = Target == TGT_OODOS? ".816" : "";
         char* Output = MakeFilename (FirstInput, Extension);
         CmdSetOutput (&LD65, Output);
         xfree (Output);
@@ -498,12 +492,12 @@ static void Link (void)
     ** Otherwise pass the target to the linker if we have one.
     */
     if (LinkerConfig) {
-        if (Module) {
-            Error ("Cannot use -C and --module together");
-        }
         CmdAddArg2 (&LD65, "-C", LinkerConfig);
-    } else if (Module) {
-        CmdSetTarget (&LD65, TGT_MODULE);
+    } else if (Target == TGT_NONE) {
+        /* oocc: target none has no linker config (none.cfg went with
+        ** cc65's 6502 targets, plans/clean-fork.md, unit 2)
+        */
+        Error ("Target 'none' has no linker config: link with -C <config> (or -t oodos)");
     } else {
         CmdSetTarget (&LD65, Target);
     }
@@ -783,13 +777,10 @@ static void Usage (void)
             "  --list-bytes n\t\tNumber of bytes per assembler listing line\n"
             "  --mapfile name\t\tCreate a map file\n"
             "  --memory-model model\t\tSet the memory model\n"
-            "  --module\t\t\tLink as a module\n"
-            "  --module-id id\t\tSpecify a module ID for the linker\n"
             "  --no-target-lib\t\tDon't link the target library\n"
             "  --no-utf8\t\t\tDisable use of UTF-8 in diagnostics\n"
             "  --obj file\t\t\tLink this object file\n"
             "  --obj-path path\t\tSpecify an object file search path\n"
-            "  --print-target-path\t\tPrint the target file path\n"
             "  --rodata-name seg\t\tSet the name of the RODATA segment\n"
             "  --signed-chars\t\tDefault characters are signed\n"
             "  --stack-size n\t\tSet the stack's bytes (__STACKSIZE__)\n"
@@ -1108,24 +1099,6 @@ static void OptMemoryModel (const char* Opt attribute ((unused)), const char* Ar
 
 
 
-static void OptModule (const char* Opt attribute ((unused)),
-                       const char* Arg attribute ((unused)))
-/* Link as a module */
-{
-    Module = 1;
-}
-
-
-
-static void OptModuleId (const char* Opt attribute ((unused)), const char* Arg)
-/* Specify a module if for the linker */
-{
-    /* Pass it straight to the linker */
-    CmdAddArg2 (&LD65, "--module-id", Arg);
-}
-
-
-
 static void OptNoTargetLib (const char* Opt attribute ((unused)),
                             const char* Arg attribute ((unused)))
 /* Disable the target library */
@@ -1157,42 +1130,6 @@ static void OptObjPath (const char* Opt attribute ((unused)), const char* Arg)
 /* Object file search path (linker) */
 {
     CmdAddArg2 (&LD65, "--obj-path", Arg);
-}
-
-
-
-static void OptPrintTargetPath (const char* Opt attribute ((unused)),
-                                const char* Arg attribute ((unused)))
-/* Print the target file path */
-{
-    char* TargetPath;
-    char* tmp;
-
-    SearchPaths* TargetPaths = NewSearchPath ();
-    AddSubSearchPathFromEnv (TargetPaths, "CC65_HOME", "target");
-#if defined(CL65_TGT) && !defined(_WIN32) && !defined(_AMIGA)
-    AddSearchPath (TargetPaths, CL65_TGT);
-#endif
-    AddSubSearchPathFromBin (TargetPaths, "target");
-
-    TargetPath = SearchFile (TargetPaths, ".");
-    if (!TargetPath) {
-        fprintf (stderr, "%s: error - could not determine target path\n", ProgName);
-        exit (EXIT_FAILURE);
-    }
-    tmp = strrchr(TargetPath, '.');
-    if (tmp) {
-        *(--tmp) = 0;
-    }
-    while (*TargetPath) {
-        if (*TargetPath == ' ') {
-            /* Escape spaces */
-            putchar ('\\');
-        }
-        putchar (*TargetPath++);
-    }
-    putchar ('\n');
-    exit (EXIT_SUCCESS);
 }
 
 
@@ -1262,8 +1199,6 @@ static void OptTarget (const char* Opt attribute ((unused)), const char* Arg)
     Target = FindTarget (Arg);
     if (Target == TGT_UNKNOWN) {
         Error ("No such target system: '%s'", Arg);
-    } else if (Target == TGT_MODULE) {
-        Error ("Cannot use 'module' as target, use --module instead");
     }
 }
 
@@ -1348,13 +1283,10 @@ int main (int argc, char* argv [])
         { "--list-bytes",          1, OptListBytes          },
         { "--mapfile",             1, OptMapFile            },
         { "--memory-model",        1, OptMemoryModel        },
-        { "--module",              0, OptModule             },
-        { "--module-id",           1, OptModuleId           },
         { "--no-target-lib",       0, OptNoTargetLib        },
         { "--no-utf8",             0, OptNoUtf8             },
         { "--obj",                 1, OptObj                },
         { "--obj-path",            1, OptObjPath            },
-        { "--print-target-path",   0, OptPrintTargetPath    },
         { "--rodata-name",         1, OptRodataName         },
         { "--signed-chars",        0, OptSignedChars        },
         { "--stack-size",          1, OptStackSize          },

@@ -12,6 +12,8 @@
 /* EMail:         uz@cc65.org                                                */
 /*                                                                           */
 /*                                                                           */
+/* Altered for oocc by Jefferson J Hunt @ OOE, 2026.                         */
+/*                                                                           */
 /* This software is provided 'as-is', without any expressed or implied       */
 /* warranty.  In no event will the authors be held liable for any damages    */
 /* arising from the use of this software.                                    */
@@ -126,21 +128,20 @@ int IsConstExpr (ExprNode* Root)
 
             case EXPR_SECTION:
                 /* A section expression is const if the segment it is in is
-                ** not relocatable and already placed.
+                ** already placed.
                 */
                 S = GetExprSection (Root);
                 M = S->Seg->MemArea;
-                return M != 0 && (M->Flags & MF_PLACED) != 0 && !M->Relocatable;
+                return M != 0 && (M->Flags & MF_PLACED) != 0;
 
             case EXPR_SEGMENT:
-                /* A segment is const if it is not relocatable and placed */
+                /* A segment is const if it is placed */
                 M = Root->V.Seg->MemArea;
-                return M != 0 && (M->Flags & MF_PLACED) != 0 && !M->Relocatable;
+                return M != 0 && (M->Flags & MF_PLACED) != 0;
 
             case EXPR_MEMAREA:
-                /* A memory area is const if it is not relocatable and placed */
-                return !Root->V.Mem->Relocatable &&
-                       (Root->V.Mem->Flags & MF_PLACED);
+                /* A memory area is const if it is placed */
+                return (Root->V.Mem->Flags & MF_PLACED) != 0;
 
             default:
                 /* Anything else is not const */
@@ -491,7 +492,7 @@ static void GetSegExprValInternal (ExprNode* Expr, SegExprDesc* D, int Sign)
 
         case EXPR_SECTION:
             if (D->Seg) {
-                /* We cannot handle more than one segment reference in o65 */
+                /* We cannot handle more than one segment reference */
                 D->TooComplex = 1;
             } else {
                 /* Get the section from the expression */
@@ -505,7 +506,7 @@ static void GetSegExprValInternal (ExprNode* Expr, SegExprDesc* D, int Sign)
 
         case EXPR_SEGMENT:
             if (D->Seg) {
-                /* We cannot handle more than one segment reference in o65 */
+                /* We cannot handle more than one segment reference */
                 D->TooComplex = 1;
             } else {
                 /* Remember the segment reference */

@@ -12,6 +12,8 @@
 /* EMail:         uz@cc65.org                                                */
 /*                                                                           */
 /*                                                                           */
+/* Altered for oocc by Jefferson J Hunt @ OOE, 2026.                         */
+/*                                                                           */
 /* This software is provided 'as-is', without any expressed or implied       */
 /* warranty.  In no event will the authors be held liable for any damages    */
 /* arising from the use of this software.                                    */
@@ -46,7 +48,6 @@
 const char* OutputName          = "a.out";  /* Name of output file */
 unsigned    OutputNameUsed      = 0;        /* Output name was used by %O */
 
-unsigned ModuleId               = 0;        /* Id for o65 module */
 
 /* Start address */
 unsigned char HaveStartAddr     = 0;        /* Start address not given */

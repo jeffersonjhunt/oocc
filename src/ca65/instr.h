@@ -12,6 +12,8 @@
 /* EMail:         uz@cc65.org                                                */
 /*                                                                           */
 /*                                                                           */
+/* Altered for oocc by Jefferson J Hunt @ OOE, 2026.                         */
+/*                                                                           */
 /* This software is provided 'as-is', without any expressed or implied       */
 /* warranty.  In no event will the authors be held liable for any damages    */
 /* arising from the use of this software.                                    */
@@ -68,11 +70,11 @@
 #define AM65_ABS_LONG_X         0x00000080UL /* adr,x */
 #define AM65_DIR_Y              0x00000100UL /* ZP, Y */
 #define AM65_ABS_Y              0x00000200UL /* ABS, Y */
-#define AM65_DIR_IND            0x00000400UL /* (ZP) or (ZP),z (4510 / 45GS02) */
+#define AM65_DIR_IND            0x00000400UL /* (ZP) */
 #define AM65_ABS_IND            0x00000800UL /* (ABS) */
-#define AM65_DIR_IND_LONG       0x00001000UL /* [dir] (65816 / 45GS02) */
+#define AM65_DIR_IND_LONG       0x00001000UL /* [dir] (65816) */
 #define AM65_DIR_IND_Y          0x00002000UL /* (ZP),y */
-#define AM65_DIR_IND_LONG_Y     0x00004000UL /* [adr],y (not 45GS02) */
+#define AM65_DIR_IND_LONG_Y     0x00004000UL /* [adr],y */
 #define AM65_DIR_X_IND          0x00008000UL /* (ZP,x) */
 #define AM65_ABS_X_IND          0x00010000UL /* (ABS,x) */
 #define AM65_REL                0x00020000UL /* REL */
@@ -83,13 +85,7 @@
 #define AM65_IMM_INDEX          0x00400000UL /* IMM (per .ISIZE on 65816) */
 #define AM65_IMM_IMPLICIT       0x00800000UL /* IMM */
 #define AM65_BLOCKMOVE          0x01000000UL
-#define AM65_BLOCKXFER          0x02000000UL
-#define AM65_ABS_IND_LONG       0x04000000UL /* [ABS] (adr @ ABS, 65816) */
-#define AM65_IMM_IMPLICIT_WORD  0x08000000UL /* PHW #$1234 (4510 only) */
-#define AM65_ZP_REL             0x10000000UL /* ZP, REL (m740) */
-#define AM65_SPECIAL_PAGE       0x20000000UL /* $FFxx (m740) */
-#define AM65_32BIT_BASE_IND_Z   0x40000000UL /* LDA [$nn],Z (45GS02 only) */
-#define AM65_Q                  0x80000000UL /* Q (45GS02 only) */
+#define AM65_ABS_IND_LONG       0x02000000UL /* [ABS] (adr @ ABS, 65816) */
 
 /* Bitmask for all ZP operations that have correspondent ABS ops */
 #define AM65_SET_ZP     (AM65_DIR | AM65_DIR_X | AM65_DIR_Y | AM65_DIR_IND | AM65_DIR_X_IND)
@@ -107,7 +103,7 @@
 #define AM65_ALL_FAR    (AM65_ABS_LONG | AM65_ABS_LONG_X)
 
 /* Bitmask for all immediate operations */
-#define AM65_ALL_IMM    (AM65_IMM_ACCU | AM65_IMM_INDEX | AM65_IMM_IMPLICIT | AM65_IMM_IMPLICIT_WORD)
+#define AM65_ALL_IMM    (AM65_IMM_ACCU | AM65_IMM_INDEX | AM65_IMM_IMPLICIT)
 
 /* Bit numbers and count */
 #define AM65I_IMPLICIT           0
@@ -135,14 +131,8 @@
 #define AM65I_IMM_INDEX          22
 #define AM65I_IMM_IMPLICIT       23
 #define AM65I_BLOCKMOVE          24
-#define AM65I_BLOCKXFER          25
-#define AM65I_ABS_IND_LONG       26
-#define AM65I_IMM_IMPLICIT_WORD  27
-#define AM65I_ZP_REL             28
-#define AM65I_SPECIAL_PAGE       29
-#define AM65I_32BIT_BASE_IND_Z   30
-#define AM65I_Q                  31
-#define AM65I_COUNT              32
+#define AM65I_ABS_IND_LONG       25
+#define AM65I_COUNT              26
 
 
 
@@ -168,23 +158,6 @@ extern const InsTable* InsTab;
 
 /* Table that encodes the additional bytes for each instruction */
 extern unsigned char ExtBytes[AM65I_COUNT];
-
-
-
-/*****************************************************************************/
-/*                      Data for the SWEET16 pseudo CPU                      */
-/*****************************************************************************/
-
-
-
-/* SWEET16 addressing modes */
-#define AMSW16_IMP      0x0001          /* Implicit */
-#define AMSW16_BRA      0x0002          /* A branch */
-#define AMSW16_IMM      0x0004          /* Immediate */
-#define AMSW16_IND      0x0008          /* Indirect */
-#define AMSW16_REG      0x0010          /* Register */
-
-#define AMSW16I_COUNT   5               /* Number of addressing modes */
 
 
 

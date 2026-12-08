@@ -1,4 +1,5 @@
 <!doctype linuxdoc system>
+<!-- Altered for oocc by Jefferson J Hunt @ OOE, 2026. -->
 
 <article>
 <title>cc65 Documentation Overview
@@ -52,10 +53,9 @@ these (oodos.md, style.md), and replace them in the clean fork's unit 5.
 
 <descrip>
 
-  <tag><url name="6502 Binary Relocation Format document"
-        url="http://www.6502.org/users/andre/o65/fileformat.html"></tag>
-  Describes the o65 file format that is used for dynamically loadable modules
-  and LUnix programs.
+  <tag><htmlurl url="oodos.md" name="oodos.md"></tag>
+  OODOS 2.x's programs: the oodos target and ld65's o816 format. (cc65's
+  o65 format was removed, oocc's plans/clean-fork.md, unit 4.)
 
 </descrip>
 

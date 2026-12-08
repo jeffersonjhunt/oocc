@@ -12,6 +12,8 @@
 /* EMail:         uz@cc65.org                                                */
 /*                                                                           */
 /*                                                                           */
+/* Altered for oocc by Jefferson J Hunt @ OOE, 2026.                         */
+/*                                                                           */
 /* This software is provided 'as-is', without any expressed or implied       */
 /* warranty.  In no event will the authors be held liable for any damages    */
 /* arising from the use of this software.                                    */
@@ -56,18 +58,9 @@ cpu_t CPU = CPU_UNKNOWN;
 const char* CPUNames[CPU_COUNT] = {
     "none",
     "6502",
-    "6502X",
-    "6502DTV",
-    "65SC02",   /* the original CMOS instruction set */
     "65C02",    /* CMOS with Rockwell extensions */
     "65816",
-    "sweet16",
-    "huc6280",
-    "m740",
-    "4510",
-    "45GS02",
     "W65C02",   /* CMOS with WDC extensions */
-    "65CE02",   /* CMOS with CSG extensions */
 };
 
 /* Tables with CPU instruction sets
@@ -78,30 +71,12 @@ const unsigned CPUIsets[CPU_COUNT] = {
     CPU_ISET_NONE,
     /* CPU_6502 */
     CPU_ISET_6502,
-    /* CPU_6502X */
-    CPU_ISET_6502X   | CPU_ISET_6502,
-    /* CPU_6502DTV */
-    CPU_ISET_6502DTV | CPU_ISET_6502,
-    /* CPU_65SC02 */
-    CPU_ISET_65SC02  | CPU_ISET_6502,
     /* CPU_65C02 */
     CPU_ISET_65C02   | CPU_ISET_6502 | CPU_ISET_65SC02,
     /* CPU_65816. 65816 has wai/stp and NO bit manipulation. */
     CPU_ISET_65816   | CPU_ISET_6502 | CPU_ISET_65SC02,
-    /* CPU_SWEET16 */
-    CPU_ISET_SWEET16,
-    /* CPU_HUC6280 */
-    CPU_ISET_HUC6280 | CPU_ISET_6502 | CPU_ISET_65SC02 | CPU_ISET_65C02,
-    /* CPU_M740 */
-    CPU_ISET_M740    | CPU_ISET_6502,
-    /* CPU_4510. 4510 does NOT have indirect-zp (without z), so we can not use 65SC02 */
-    CPU_ISET_4510    | CPU_ISET_6502                   | CPU_ISET_65C02 | CPU_ISET_65CE02,
-    /* CPU_45GS02 */
-    CPU_ISET_45GS02  | CPU_ISET_6502                   | CPU_ISET_65C02 | CPU_ISET_65CE02 | CPU_ISET_4510,
     /* CPU_W65C02 */
     CPU_ISET_W65C02  | CPU_ISET_6502 | CPU_ISET_65SC02 | CPU_ISET_65C02,
-    /* CPU_65CE02 */
-    CPU_ISET_65CE02  | CPU_ISET_6502                   | CPU_ISET_65C02,
 };
 
 /* Defines for capabilities. Currently the entries are uint32_ts but the table
@@ -111,15 +86,6 @@ const unsigned CPUIsets[CPU_COUNT] = {
 #define CAP_BIT(Cap)    (UINT32_C (1) << (Cap))
 #define CAP_NONE        UINT32_C (0)
 #define CAP_6502        CAP_NONE
-#define CAP_6502X       CAP_NONE
-#define CAP_6502DTV     CAP_NONE
-#define CAP_65SC02                              \
-    (CAP_BIT (CAP_CPU_HAS_BITIMM)       |       \
-     CAP_BIT (CAP_CPU_HAS_BRA8)         |       \
-     CAP_BIT (CAP_CPU_HAS_INA)          |       \
-     CAP_BIT (CAP_CPU_HAS_PUSHXY)       |       \
-     CAP_BIT (CAP_CPU_HAS_ZPIND)        |       \
-     CAP_BIT (CAP_CPU_HAS_STZ))
 #define CAP_65C02                               \
     (CAP_BIT (CAP_CPU_HAS_BITIMM)       |       \
      CAP_BIT (CAP_CPU_HAS_BRA8)         |       \
@@ -134,25 +100,6 @@ const unsigned CPUIsets[CPU_COUNT] = {
      CAP_BIT (CAP_CPU_HAS_PUSHXY)       |       \
      CAP_BIT (CAP_CPU_HAS_ZPIND)        |       \
      CAP_BIT (CAP_CPU_HAS_STZ))
-#define CAP_SWEET16     CAP_NONE
-#define CAP_HUC6280                             \
-    (CAP_BIT (CAP_CPU_HAS_BITIMM)       |       \
-     CAP_BIT (CAP_CPU_HAS_BRA8)         |       \
-     CAP_BIT (CAP_CPU_HAS_INA)          |       \
-     CAP_BIT (CAP_CPU_HAS_PUSHXY)       |       \
-     CAP_BIT (CAP_CPU_HAS_ZPIND)        |       \
-     CAP_BIT (CAP_CPU_HAS_STZ))
-#define CAP_M740                                \
-    (CAP_BIT (CAP_CPU_HAS_BRA8)         |       \
-     CAP_BIT (CAP_CPU_HAS_INA))
-#define CAP_4510                                \
-    (CAP_BIT (CAP_CPU_HAS_BRA8)         |       \
-     CAP_BIT (CAP_CPU_HAS_INA)          |       \
-     CAP_BIT (CAP_CPU_HAS_PUSHXY))
-#define CAP_45GS02                              \
-    (CAP_BIT (CAP_CPU_HAS_BRA8)         |       \
-     CAP_BIT (CAP_CPU_HAS_INA)          |       \
-     CAP_BIT (CAP_CPU_HAS_PUSHXY))
 #define CAP_W65C02                              \
     (CAP_BIT (CAP_CPU_HAS_BITIMM)       |       \
      CAP_BIT (CAP_CPU_HAS_BRA8)         |       \
@@ -160,28 +107,14 @@ const unsigned CPUIsets[CPU_COUNT] = {
      CAP_BIT (CAP_CPU_HAS_PUSHXY)       |       \
      CAP_BIT (CAP_CPU_HAS_ZPIND)        |       \
      CAP_BIT (CAP_CPU_HAS_STZ))
-#define CAP_65CE02                              \
-    (CAP_BIT (CAP_CPU_HAS_BRA8)         |       \
-     CAP_BIT (CAP_CPU_HAS_INA)          |       \
-     CAP_BIT (CAP_CPU_HAS_PUSHXY)       |       \
-     CAP_BIT (CAP_CPU_HAS_STZ))
 
 /* Table containing one capability entry per CPU */
 static const uint32_t CPUCaps[CPU_COUNT] = {
     CAP_NONE,                   /* CPU_NONE */
     CAP_6502,                   /* CPU_6502 */
-    CAP_6502X,                  /* CPU_6502X */
-    CAP_6502DTV,                /* CPU_6502DTV */
-    CAP_65SC02,                 /* CPU_65SC02 */
     CAP_65C02,                  /* CPU_65C02 */
     CAP_65816,                  /* CPU_65816 */
-    CAP_SWEET16,                /* CPU_SWEET16 */
-    CAP_HUC6280,                /* CPU_HUC6280 */
-    CAP_M740,                   /* CPU_M740 */
-    CAP_4510,                   /* CPU_4510 */
-    CAP_45GS02,                 /* CPU_45GS02 */
     CAP_W65C02,                 /* CPU_W65C02 */
-    CAP_65CE02,                 /* CPU_65CE02 */
 };
 
 
@@ -201,8 +134,8 @@ int ValidAddrSizeForCPU (unsigned char AddrSize)
             return 1;
 
         case ADDR_SIZE_ZP:
-            /* Not supported by Sweet16 */
-            return (CPU != CPU_SWEET16);
+            /* Always supported */
+            return 1;
 
         case ADDR_SIZE_ABS:
             /* Always supported */
