@@ -388,6 +388,22 @@ lines removed.
   answer 1, above).
 - **The check:** `ci/check.sh changed` on arm64: "oocc ci (changed: diff native oo2 oodos oodos-suites run val) PASSED: a1546ae8a on aarch64". Its differential: 2,000 agreed (seeds 1001-3000) and 500 in the large model
   (3001-3500), 0 failed. No remote gate.
+- **The review's fixes** (U3R-1 to U3R-3, the owner's "as recommended"):
+  - U3R-2 (f5010db8f, b19a4de96): 16 functions nothing called (with n816_cmp, which only g_cmp called), 5 unused
+    header items and locals.h's three declarations without a definition went; util.c/h with PowerOf2, their only
+    function. Each was checked unreferenced over src/.
+  - U3R-3 (e527eb715): & of an object declared register, or of a part of one, and its array (or an array in it)
+    used as a pointer, are "Cannot take the address of a register variable" again, line for line as gcc; a
+    subscript and sizeof aren't. A register auto keeps SC_REGDECL. test/oocc/err/regaddr.c (run.sh) requires the
+    error on its seven ERR lines and no other message; main compiles them all silently.
+  - U3R-1 (1b844b5cb): cl65.sgml's default target (none) and its -Oirs example; cc65.sgml's --native816
+    conditions, the 6502 split sentence and the register-bank exception; pdclib.sh's comment; the register docs
+    say the address rule.
+  - The guard at 1b844b5cb: 6,174 corpus files with and without --native816 and 369 library files, 0 differ (no
+    corpus file takes the address of a register object); oodos's OOFS.BIN, ECHO.816 and CTEST.816 the same as
+    main's.
+  - The check: "oocc ci (changed: diff native oo2 oodos oodos-suites pdclib run val) PASSED: 1b844b5cb on
+    aarch64"; native tests 73 passed, the differential 2,000 and 500 agreed, 0 failed.
 
 ### Unit 2: the owner's answers (2026-12-08)
 
