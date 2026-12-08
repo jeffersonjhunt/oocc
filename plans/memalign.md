@@ -63,3 +63,11 @@ narrow review.
   OODOS configuration (heap.c is only in oodos.lib), so it doesn't apply.
 - **The gates**, on 4e01800f2: `oocc ci PASSED: 4e01800f2 on aarch64` (local, 284 s) and `oocc ci PASSED: 4e01800f2
   on x86_64` (ren, 337 s).
+
+## The review
+
+The change is small (one function, `ArenaNeed`, through which `malloc` and `posix_memalign` now both decide), so it
+was read by the owner's agent instead of a separate reviewer; the owner's answer was to fix it as a small unit with
+its gates and merge. Left for the owner: `__heapmaxavail` can report a free arena block size that `malloc` then
+places as a block of its own (a 4084-byte free block reports 4082, which goes to Own): no corruption, but `malloc`
+may fail for a size `__heapmaxavail` said it could meet.
