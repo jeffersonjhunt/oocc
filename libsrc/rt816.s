@@ -1,7 +1,7 @@
 ; oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
 ; oocc C1(b)-(d): the native 65816 runtime: __callr0 (spec/abi-65816.md section 7), and the 16- and 32-bit
 ; multiply, divide and modulo (spec/abi-65816.md),
-; called by JSL from the code cc65 --native816 generates: the left operand in A (A/X for 32 bits: low word, high
+; called by JSL from the code cc65 generates: the left operand in A (A/X for 32 bits: low word, high
 ; word), the right in r0 (r0 and r0+2), the result in A (A/X). They use r0 to r2 (scratch at a call) and keep D,
 ; DBR, S and r3 (the code generator's hold register). Division by 0 gives a quotient of $FFFF and the dividend as
 ; the remainder; C leaves it undefined. This lives here, beside crt0, until C1(e) builds the library.

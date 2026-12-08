@@ -1,7 +1,7 @@
 #!/bin/sh
 # oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
 # oocc C1(e2): test/corpus/ref natively, as upstream ran it on the 6502 (cc65's test/ref/Makefile): each program is
-# built by the host's gcc with upstream's flags and run, giving the reference output, and built with cc65 --native816,
+# built by the host's gcc with upstream's flags and run, giving the reference output, and built with cc65,
 # linked with lib/oocc.lib and run in run816; the two standard outputs must be equal (test/corpus/isequal.c, as
 # upstream compares them) and the native run must exit 0. Each run is in a folder of its own holding copies of
 # test/corpus/ref's input files (*.in), with stdin from /dev/null, so nothing is written in the tree
@@ -37,7 +37,7 @@ run() {
         { echo "$n: gcc didn't build it: $(grep -m1 'error' "$d/gcc.log")"; return 1; }
     (cd "$d/host" && "../host.exe" </dev/null >"../ref.txt" 2>/dev/null) ||
         { echo "$n: gcc's reference exited $?, so its output can't be trusted"; return 1; }
-    "$BIN/cc65" --native816 $MODEL $OOCC_OPT -I "$R/include" -o "$d/$n.s" "$1" >"$d/cc.log" 2>&1 &&
+    "$BIN/cc65" $MODEL $OOCC_OPT -I "$R/include" -o "$d/$n.s" "$1" >"$d/cc.log" 2>&1 &&
     "$BIN/ca65" -o "$d/$n.o" "$d/$n.s" >>"$d/cc.log" 2>&1 &&
     "$BIN/ld65" -C "$R/lib/$CFGNAME.cfg" -o "$d/$n.bin" "$d/$n.o" "$R/lib/$LIBNAME.lib" >>"$d/cc.log" 2>&1 ||
         { echo "$n: didn't build natively: $(grep -i -m1 'error' "$d/cc.log")"; return 1; }

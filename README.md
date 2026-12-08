@@ -61,8 +61,7 @@ own code is under the zlib licence ([LICENSE](LICENSE)).
 
 cc65's 6502 platform libraries, its samples, configurations and headers for them, and the tools oocc doesn't ship
 (sim65, da65, grc65, sp65, co65, chrcvt65) are gone, and so are the compiler's 6502 code generator, optimizer and
-targets: it compiles for the 65816 alone, its targets none and oodos (`--native816` is accepted, and does nothing;
-a `none` link needs `-C <config>`, since cc65's none.cfg went with the 6502 targets).
+targets: it compiles for the 65816 alone, its targets none and oodos (a `none` link needs `-C <config>`, since cc65's none.cfg went with the 6502 targets).
 ca65 and ld65 assemble and link for the 6502, 65C02 and W65C02 as well as the 65816, in the bin and o816 formats;
 cc65's other CPUs, its o65 and xex formats and its 6502 targets went too.
 [plans/clean-fork.md](plans/clean-fork.md) says what goes next, and when.

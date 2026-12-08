@@ -93,7 +93,7 @@ static long args(int a, long b, int c)
     return x + a + b + c;
 }
 
-#ifdef __OOCC_NATIVE816__
+#ifdef __OOCC__
 /* An asm statement's offset of an argument (%o), past the temporaries */
 static int viaasm;
 static int asmarg(int a, int b)
@@ -155,7 +155,7 @@ int main(void)
     chk(sumv(2, (one ? C4a : C4b).a, fc4(10).a), 1 + 0xFE + 10 + 13, __LINE__);
     chk(rec(3, fc4(5).a), 8 + 10 + 20 + 30 + 4 + 3 + 2, __LINE__);
     chk(args(1000, 70000L, 2), 1000 + 70000L + 2 + 3, __LINE__);
-#ifdef __OOCC_NATIVE816__
+#ifdef __OOCC__
     chk(asmarg(10, 0x4321), 12, __LINE__); chk(viaasm, 0x4321, __LINE__);
 #endif
 

@@ -1,7 +1,7 @@
 #!/bin/sh
 # oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
 # oocc: a random differential test of the native 65816 back end (plans/handoff/differential-test.md). For each of a
-# fixed set of seeds, test/oocc/gen/gen.py writes a C program; it is compiled with cc65 --native816 without -O and
+# fixed set of seeds, test/oocc/gen/gen.py writes a C program; it is compiled with cc65 without -O and
 # with it, each build assembled, linked with lib/oocc.lib and run in run816. Both builds must build, finish
 # (exit below 128: run816 gives 254 for a hang, 255 for a crash) and agree: the same stdout, stderr and exit code.
 # The program prints its checksum and returns its low 7 bits, so each build's exit must also match its own output.
@@ -67,7 +67,7 @@ if [ "$1" = "--one" ]; then
     # build B: 0 if build B (plain or O) compiled, assembled and linked; else why not, in d/B.why
     build() {
         o=; [ "$1" = O ] && o=-O
-        if ! "$BIN/cc65" --native816 $MODEL $o -I "$R/include" -o "$d/$1.s" "$d/t.c" >"$d/$1.log" 2>&1; then
+        if ! "$BIN/cc65" $MODEL $o -I "$R/include" -o "$d/$1.s" "$d/t.c" >"$d/$1.log" 2>&1; then
             echo "didn't compile: $(grep -m1 -i 'error' "$d/$1.log")" >"$d/$1.why"
         elif ! "$BIN/ca65" -o "$d/$1.o" "$d/$1.s" >>"$d/$1.log" 2>&1; then
             echo "didn't assemble: $(grep -m1 -i 'error' "$d/$1.log")" >"$d/$1.why"

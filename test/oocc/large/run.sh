@@ -2,7 +2,7 @@
 # oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
 # oocc C4(b): the large data model (spec/abi-65816.md section 9, plans/c4-large-data.md) under run816. Every
 # library-free test in test/oocc/c (those with no #include: the large model's library is C4(c)'s) and every test in
-# test/oocc/large/ is compiled with cc65 --native816 --data-model large, linked with test/oocc/large/crt0.s (static
+# test/oocc/large/ is compiled with cc65 --data-model large, linked with test/oocc/large/crt0.s (static
 # data in bank 2, DBR set to it) and the runtime helpers (libsrc/rt816.s) by large.cfg, and run; its exit
 # code must be the one its "expect: N" comment gives. run816 turns a crash into 255 and a hang into 254. All 44 must
 # run (a test in test/oocc/large/ with #include is a failure, not skipped); volread.c's volatile reads must survive -O.
@@ -19,7 +19,7 @@ BIN=$2
 H=$(cd "$(dirname "$0")" && pwd)
 R=$(cd "$H/../../.." && pwd)
 W=$(mktemp -d "${TMPDIR:-/tmp}/oocc-large.XXXXXX")
-CC="--native816 --data-model large"
+CC="--data-model large"
 
 "$BIN/ca65" -o "$W/crt0.o" "$H/crt0.s"
 "$BIN/ca65" -o "$W/rt816.o" "$R/libsrc/rt816.s"
@@ -105,7 +105,7 @@ else
     fi
 fi
 # shellcheck disable=SC2086 # options are words
-"$BIN/cc65" --native816 $OOCC_OPT -o "$W/small.s" "$R/test/oocc/c/ret42.c"
+"$BIN/cc65" $OOCC_OPT -o "$W/small.s" "$R/test/oocc/c/ret42.c"
 "$BIN/ca65" -o "$W/small.o" "$W/small.s"
 if "$BIN/ld65" -C "$H/large.cfg" -o "$W/mix2.bin" "$W/crt0.o" "$W/small.o" "$W/rt816.o" >/dev/null 2>&1; then
     echo "FAIL: a small-model object linked with the large model's crt0"

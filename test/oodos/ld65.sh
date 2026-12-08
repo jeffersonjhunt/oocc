@@ -106,7 +106,7 @@ for t in two twice; do
 done
 
 # The small model's object
-"$BIN/cc65" --native816 -I "$R/include" -o "$W/small.s" "$H/runner.c"
+"$BIN/cc65" -I "$R/include" -o "$W/small.s" "$H/runner.c"
 "$BIN/ca65" -o "$W/small.o" "$W/small.s"
 if "$BIN/ld65" -t oodos -o "$W/small.816" "$W/small.o" "$R/lib/oodos.lib" >"$W/small.log" 2>&1; then
     bad "a small-model object linked for OODOS"

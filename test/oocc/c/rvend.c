@@ -141,7 +141,7 @@ static int tsizes(void)
            ((x, f1)(5) == 6) * 512 + (fp(6) == 7) * 1024 + (s[1] == 'e') * 2048 + ((x, loc) == loc) * 4096;
 }
 
-#ifdef __OOCC_NATIVE816__
+#ifdef __OOCC__
 /* J2: an asm statement's offset of an argument (%o) as a term of an expression, past the temporaries: b read from
 ** "%o-1+1", and its address made from S and "<(%o)"
 */
@@ -201,7 +201,7 @@ int main(void)
     chk(targ(3, 4), 1035, __LINE__);
     chk(targ0(3, 4), 35, __LINE__);
     chk(tsizes(), 8191, __LINE__);
-#ifdef __OOCC_NATIVE816__
+#ifdef __OOCC__
 #ifdef __OOCC_LARGE__
     chk(sizeof (x, ga) + sizeof (x, f1), 4 + 4, __LINE__);
 #else

@@ -1,7 +1,7 @@
 #!/bin/sh
 # oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
 # oocc C1(f): test/corpus/misc natively (plans/c1f-misc.md). Each file is checked as cc65's test/misc/Makefile
-# checked it on the 6502, with cc65 --native816: a program run and its output compared with its .ref; programs that
+# checked it on the 6502, natively: a program run and its output compared with its .ref; programs that
 # must exit 0; one that must never end; cc65's messages compared with a .ref; and files that must fail to compile,
 # whose messages are compared with a .ref of the native compiler's own (plans/clean-fork.md, unit 2: they were
 # compared with cc65 -t sim6502's first error, and the 6502 target is gone). The computed-goto files are listed, not
@@ -63,7 +63,7 @@ no() { echo "$1"; fail=$((fail + 1)); }
 # build NAME: the native image W/NAME.bin
 build() {
     # shellcheck disable=SC2046 # the options are words
-    "$BIN/cc65" --native816 $MODEL $OOCC_OPT -I "$R/include" $(opts "$1") -o "$W/$1.s" "$M/$1.c" >"$W/$1.log" 2>&1 &&
+    "$BIN/cc65" $MODEL $OOCC_OPT -I "$R/include" $(opts "$1") -o "$W/$1.s" "$M/$1.c" >"$W/$1.log" 2>&1 &&
     "$BIN/ca65" -o "$W/$1.o" "$W/$1.s" >>"$W/$1.log" 2>&1 &&
     "$BIN/ld65" -C "$R/lib/$CFGNAME.cfg" -o "$W/$1.bin" "$W/$1.o" "$R/lib/$LIBNAME.lib" >>"$W/$1.log" 2>&1
 }
@@ -111,7 +111,7 @@ messages() {
     # messages. Every other test keeps the warning, so a misfire there shows against its .ref (review M2)
     case "$n" in goto) unset_off="-W -unused-set-var" ;; *) unset_off= ;; esac
     set +e
-    (cd "$M" && "$BIN/cc65" --native816 $MODEL $OOCC_OPT -I "$R/include" $unset_off "$@" \
+    (cd "$M" && "$BIN/cc65" $MODEL $OOCC_OPT -I "$R/include" $unset_off "$@" \
         -o "$W/$n.s" "$n.c" >/dev/null 2>"$W/$n.msg")
     st=$?
     set -e
@@ -149,7 +149,7 @@ for n in $NOCOMPILE; do
 done
 for n in $GOTO; do
     skipped=$((skipped + 1))
-    if "$BIN/cc65" --native816 $MODEL $OOCC_OPT -I "$R/include" -o "$W/$n.s" "$M/$n.c" >"$W/$n.nat" 2>&1 ||
+    if "$BIN/cc65" $MODEL $OOCC_OPT -I "$R/include" -o "$W/$n.s" "$M/$n.c" >"$W/$n.nat" 2>&1 ||
         ! grep -q "Error: The native 65816 back end can't compile a computed goto yet" "$W/$n.nat"; then
         no "$n: listed for computed goto, but natively it isn't refused for that: $(grep -m1 'Error' "$W/$n.nat")"
     fi

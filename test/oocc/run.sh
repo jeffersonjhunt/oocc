@@ -1,6 +1,6 @@
 #!/bin/sh
 # oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
-# oocc's native 65816 tests: each test/oocc/c/*.c is compiled with cc65 --native816, assembled, linked with
+# oocc's native 65816 tests: each test/oocc/c/*.c is compiled with cc65, assembled, linked with
 # the native library (lib/oocc.lib: crt0, the runtime and the C library), and run in run816, in a work folder
 # of its own (files it writes go there) with the words of its "args: ..." comment, if it has one, after the image
 # and stdin from /dev/null; its exit code must be the one its "expect: N" comment gives. It has 10,000,000 cycles,
@@ -46,7 +46,7 @@ INC="-I $H/../../include"
 # one FILE EXPECT [ARG...]: 0 if FILE built and, given the ARGs, exited EXPECT
 one() {
     n=$(basename "$1" .c)
-    "$BIN/cc65" --native816 $MODEL $OOCC_OPT $INC -W -unused-param -o "$W/$n.s" "$1" &&
+    "$BIN/cc65" $MODEL $OOCC_OPT $INC -W -unused-param -o "$W/$n.s" "$1" &&
     "$BIN/ca65" -o "$W/$n.o" "$W/$n.s" &&
     "$BIN/ld65" -C "$L/$CFGNAME.cfg" -o "$W/$n.bin" "$W/$n.o" "$L/$LIBNAME.lib" || return 1
     e=$2
@@ -138,7 +138,7 @@ if [ "$rc" -eq 42 ]; then
 fi
 # test/oocc/err/fpcast.c must be refused, with the error on exactly the lines marked ERR
 want=$(grep -n 'ERR \*/' "$H/err/fpcast.c" | cut -d: -f1 | tr '\n' ' ')
-got=$("$BIN/cc65" --native816 $MODEL $OOCC_OPT -o "$W/fpcast.s" "$H/err/fpcast.c" 2>&1 |
+got=$("$BIN/cc65" $MODEL $OOCC_OPT -o "$W/fpcast.s" "$H/err/fpcast.c" 2>&1 |
     sed -n 's/.*fpcast\.c:\([0-9]*\): Error: Natively, a function pointer and a data pointer.*/\1/p' | tr '\n' ' ')
 if [ -n "$want" ] && [ "$want" = "$got" ]; then
     pass=$((pass + 1))
@@ -148,7 +148,7 @@ else
 fi
 # test/oocc/err/fpint.c must compile, warning on exactly the lines marked WARN (a function pointer narrowed)
 want=$(grep -n 'WARN \*/' "$H/err/fpint.c" | cut -d: -f1 | tr '\n' ' ')
-if got=$("$BIN/cc65" --native816 $MODEL $OOCC_OPT $INC -o "$W/fpint.s" "$H/err/fpint.c" 2>&1); then
+if got=$("$BIN/cc65" $MODEL $OOCC_OPT $INC -o "$W/fpint.s" "$H/err/fpint.c" 2>&1); then
     got=$(echo "$got" | sed -n 's/.*fpint\.c:\([0-9]*\): Warning: Natively, a function pointer is 24 bits.*/\1/p' |
         tr '\n' ' ')
     if [ -n "$want" ] && [ "$want" = "$got" ]; then
@@ -165,12 +165,12 @@ fi
 # bank limit named on the line marked ERR, counted in cc65's summary, and nothing written; with --code-bank-limit 0
 # (no split) it compiles
 want=$(grep -n 'ERR \*/' "$H/err/bigfunc.c" | cut -d: -f1 | tr '\n' ' ')
-msgs=$("$BIN/cc65" --native816 $MODEL $OOCC_OPT -o "$W/bigfunc.s" "$H/err/bigfunc.c" 2>&1 || true)
+msgs=$("$BIN/cc65" $MODEL $OOCC_OPT -o "$W/bigfunc.s" "$H/err/bigfunc.c" 2>&1 || true)
 got=$(echo "$msgs" | sed -n "s/.*bigfunc\.c:\([0-9]*\): Error: Function 'big' has up to [0-9]* bytes of code, more than the code bank limit.*/\1/p" |
     tr '\n' ' ')
 if [ -n "$want" ] && [ "$want" = "$got" ] && [ ! -e "$W/bigfunc.s" ] &&
     echo "$msgs" | grep -q '^1 errors and [0-9]* warnings generated' &&
-    "$BIN/cc65" --native816 $MODEL $OOCC_OPT --code-bank-limit 0 -o "$W/bigfunc0.s" "$H/err/bigfunc.c"; then
+    "$BIN/cc65" $MODEL $OOCC_OPT --code-bank-limit 0 -o "$W/bigfunc0.s" "$H/err/bigfunc.c"; then
     pass=$((pass + 1))
 else
     echo "err/bigfunc.c: errors on lines '$got', expected '$want'; or no summary; or it wrote output; or it didn't" \
@@ -181,12 +181,12 @@ fi
 # the address of, a member of a struct that is no lvalue) and none elsewhere, each one of cc65's messages for an
 # rvalue, counted in the summary; test/oocc/err/structrvok.c, the same members read, must compile with no message
 want=$(grep -n 'ERR \*/' "$H/err/structrv.c" | cut -d: -f1 | tr '\n' ' ')
-msgs=$("$BIN/cc65" --native816 $MODEL $OOCC_OPT -o "$W/err-structrv.s" "$H/err/structrv.c" 2>&1 || true)
+msgs=$("$BIN/cc65" $MODEL $OOCC_OPT -o "$W/err-structrv.s" "$H/err/structrv.c" 2>&1 || true)
 got=$(echo "$msgs" | sed -n 's/.*structrv\.c:\([0-9]*\): Error: \(Assignment to rvalue\|Invalid lvalue in assignment\|Invalid lvalue\|Illegal address\)$/\1/p' |
     tr '\n' ' ')
 if [ -n "$want" ] && [ "$want" = "$got" ] && [ ! -e "$W/err-structrv.s" ] &&
     echo "$msgs" | grep -q "^$(echo "$want" | wc -w | tr -d ' ') errors and 0 warnings generated" &&
-    ok=$("$BIN/cc65" --native816 $MODEL $OOCC_OPT -o "$W/err-structrvok.s" "$H/err/structrvok.c" 2>&1) && [ -z "$ok" ]; then
+    ok=$("$BIN/cc65" $MODEL $OOCC_OPT -o "$W/err-structrvok.s" "$H/err/structrvok.c" 2>&1) && [ -z "$ok" ]; then
     pass=$((pass + 1))
 else
     echo "err/structrv.c: errors on lines '$got', expected '$want'; or other messages; or it wrote output; or" \
@@ -197,13 +197,13 @@ fi
 # ERR (a struct that is no lvalue assigned to, sizeof of a bit-field of one, & of an array member of one, a comma's
 # result used as an lvalue) and no other message, no internal error among them; rvaddrok.c, read, must compile
 want=$(grep -n 'ERR \*/' "$H/err/rvaddr.c" | cut -d: -f1 | tr '\n' ' ')
-msgs=$("$BIN/cc65" --native816 $MODEL $OOCC_OPT -o "$W/err-rvaddr.s" "$H/err/rvaddr.c" 2>&1 || true)
+msgs=$("$BIN/cc65" $MODEL $OOCC_OPT -o "$W/err-rvaddr.s" "$H/err/rvaddr.c" 2>&1 || true)
 got=$(echo "$msgs" | sed -n "s/.*rvaddr\.c:\([0-9]*\): Error: \(Assignment to rvalue\|Invalid lvalue in assignment\|Invalid lvalue\|Illegal address\|Cannot apply 'sizeof' to bit-field\)\$/\1/p" |
     tr '\n' ' ')
 if [ -n "$want" ] && [ "$want" = "$got" ] && [ ! -e "$W/err-rvaddr.s" ] &&
     [ "$(echo "$msgs" | wc -l | tr -d ' ')" -eq "$(($(echo "$want" | wc -w) + 1))" ] &&
     echo "$msgs" | grep -q "^$(echo "$want" | wc -w | tr -d ' ') errors and 0 warnings generated" &&
-    ok=$("$BIN/cc65" --native816 $MODEL $OOCC_OPT -o "$W/err-rvaddrok.s" "$H/err/rvaddrok.c" 2>&1) && [ -z "$ok" ]; then
+    ok=$("$BIN/cc65" $MODEL $OOCC_OPT -o "$W/err-rvaddrok.s" "$H/err/rvaddrok.c" 2>&1) && [ -z "$ok" ]; then
     pass=$((pass + 1))
 else
     echo "err/rvaddr.c: errors on lines '$got', expected '$want'; or other messages; or it wrote output; or" \
@@ -234,11 +234,11 @@ eof=$(($(wc -l <"$f") + 1))
 want=$(awk -v eof="$eof" '{ n = split($0, w, " "); for (i = 1; i <= n; i++) {
         if (w[i] == "WARN" && w[i - 1] == "/*") { for (j = i + 1; j <= n && w[j] != "*/"; j++) print NR, w[j] }
         if (w[i] == "WARN-EOF" && w[i - 1] == "/*") { for (j = i + 1; j <= n && w[j] != "*/"; j++) print eof, w[j] } } }' "$f" | sort)
-if msgs=$("$BIN/cc65" --native816 $MODEL $OOCC_OPT -o "$W/unusedset.s" "$f" 2>&1); then
+if msgs=$("$BIN/cc65" $MODEL $OOCC_OPT -o "$W/unusedset.s" "$f" 2>&1); then
     got=$(echo "$msgs" | sed -n "s/^.*unusedset\.c:\([0-9]*\): Warning: Variable '\([^']*\)' is set but never read\$/\1 \2/p" |
         sort)
-    off=$("$BIN/cc65" --native816 $MODEL $OOCC_OPT -W -unused-set-var -o "$W/unusedset0.s" "$f" 2>&1) || off="failed: $off"
-    ok=$("$BIN/cc65" --native816 $MODEL $OOCC_OPT -o "$W/unusedsetok.s" "$H/err/unusedsetok.c" 2>&1) ||
+    off=$("$BIN/cc65" $MODEL $OOCC_OPT -W -unused-set-var -o "$W/unusedset0.s" "$f" 2>&1) || off="failed: $off"
+    ok=$("$BIN/cc65" $MODEL $OOCC_OPT -o "$W/unusedsetok.s" "$H/err/unusedsetok.c" 2>&1) ||
         ok="failed: $ok"
     if [ -n "$want" ] && [ "$want" = "$got" ] &&
         [ "$(echo "$msgs" | wc -l | tr -d ' ')" -eq "$(echo "$want" | wc -l | tr -d ' ')" ] &&

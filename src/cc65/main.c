@@ -124,7 +124,6 @@ static void Usage (void)
             "  --local-strings\t\tEmit string literals immediately\n"
             "  --memory-model model\t\tSet the memory model\n"
             "  --data-model model\t\tNatively, the data model: small or large (oocc)\n"
-            "  --native816\t\t\tAccepted, and does nothing: the code is native 65816 (oocc)\n"
             "  --rodata-name seg\t\tSet the name of the RODATA segment\n"
             "  --signed-chars\t\tDefault characters are signed\n"
             "  --standard std\t\tLanguage standard (c89, c99, cc65)\n"
@@ -461,17 +460,6 @@ static void OptLocalStrings (const char* Opt attribute ((unused)),
 
 
 
-static void OptNative816 (const char* Opt attribute ((unused)),
-                         const char* Arg attribute ((unused)))
-/* Handle the --native816 option (oocc): accepted, and does nothing. The
-** compiler generates native-mode 65816 code (spec/abi-65816.md) whether it is
-** given or not (plans/clean-fork.md, unit 3; unit 5 deprecates the option).
-*/
-{
-}
-
-
-
 static void OptDataModel (const char* Opt, const char* Arg)
 /* Handle the --data-model option (oocc): natively, small (16-bit data
 ** pointers, data in bank 0) or large (24-bit data pointers, static data in a
@@ -675,7 +663,6 @@ int main (int argc, char* argv[])
         { "--list-warnings",        0,      OptListWarnings         },
         { "--local-strings",        0,      OptLocalStrings         },
         { "--memory-model",         1,      OptMemoryModel          },
-        { "--native816",            0,      OptNative816            },
         { "--rodata-name",          1,      OptRodataName           },
         { "--signed-chars",         0,      OptSignedChars          },
         { "--standard",             1,      OptStandard             },
@@ -867,7 +854,6 @@ int main (int argc, char* argv[])
     ** to query the CPU.
     */
     CPU = CPU_65816;
-    DefineNumericMacro ("__OOCC_NATIVE816__", 1);
     if (DataModelLarge) {
         DefineNumericMacro ("__OOCC_LARGE__", 1);
     }

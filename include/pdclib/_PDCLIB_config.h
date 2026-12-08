@@ -1,6 +1,6 @@
 /* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
 /* Internal PDCLib configuration <_PDCLIB_config.h>
-   oocc: the native 65816 back end (cc65 --native816), spec/abi-65816.md.
+   oocc: the native 65816 back end (cc65), spec/abi-65816.md.
 
    Written for oocc from PDCLib's "example" platform configuration
    (platform/example/include/pdclib/_PDCLIB_config.h, PDCLib 38b588d), which

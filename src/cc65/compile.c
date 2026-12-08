@@ -415,8 +415,6 @@ void Compile (const char* FileName)
 
     /* Add macros that are always defined */
     DefineNumericMacro ("__OOCC__", GetVersionAsNumber ());
-    /* oocc: the native 65816 back end (spec/abi-65816.md) */
-    DefineNumericMacro ("__OOCC_NATIVE816__", 1);
     if (DataModelLarge) {
         /* oocc: the large data model (section 9.1) */
         DefineNumericMacro ("__OOCC_LARGE__", 1);

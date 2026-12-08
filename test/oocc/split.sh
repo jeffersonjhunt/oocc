@@ -128,7 +128,7 @@ gen >"$W/split.c"
 "$W/host" >"$W/host.txt"
 
 # shellcheck disable=SC2086 # MODEL and OOCC_OPT are words
-"$BIN/cc65" --native816 $MODEL $OOCC_OPT -I "$R/include" -o "$W/split.s" "$W/split.c"
+"$BIN/cc65" $MODEL $OOCC_OPT -I "$R/include" -o "$W/split.s" "$W/split.c"
 "$BIN/ca65" -o "$W/split.o" "$W/split.s"
 "$BIN/ld65" -C "$L/$CFGNAME.cfg" -m "$W/split.map" -o "$W/split.bin" "$W/split.o" "$L/$LIBNAME.lib"
 
@@ -165,7 +165,7 @@ fi
 bound() { # FILE: "NAME COUNT SIZE" a line in $W/bound.pairs for each of its functions; 1 if it didn't build
     b=$W/bound.$(basename "$1" .c)
     # shellcheck disable=SC2086 # MODEL and OOCC_OPT are words
-    "$BIN/cc65" --native816 $MODEL $OOCC_OPT -v -v -I "$R/include" -o "$b.s" "$1" 2>"$b.err" |
+    "$BIN/cc65" $MODEL $OOCC_OPT -v -v -I "$R/include" -o "$b.s" "$1" 2>"$b.err" |
         sed -n "s/^Code of '\(.*\)': at most \([0-9]*\) bytes$/\1 \2/p" | LC_ALL=C sort >"$b.count" || return 1
     awk '{ l[NR] = $0 }
         END {
@@ -195,7 +195,7 @@ nb=$(wc -l <"$W/bound.pairs")
 # small model, bank 3 in the large), not filled out past it (ld65's fillgap)
 printf 'int main (void) { return 0; }\n' >"$W/small.c"
 # shellcheck disable=SC2086 # MODEL and OOCC_OPT are words
-"$BIN/cc65" --native816 $MODEL $OOCC_OPT -o "$W/small.s" "$W/small.c"
+"$BIN/cc65" $MODEL $OOCC_OPT -o "$W/small.s" "$W/small.c"
 "$BIN/ca65" -o "$W/small.o" "$W/small.s"
 "$BIN/ld65" -C "$L/$CFGNAME.cfg" -o "$W/small.bin" "$W/small.o" "$L/$LIBNAME.lib"
 case $LIBNAME in oocc) end=131072 ;; *) end=196608 ;; esac

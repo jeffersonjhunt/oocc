@@ -2,7 +2,7 @@
 # oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
 # oocc C1(e1): PDCLib's own tests, natively. Each PDCLib source the native library builds
 # (libsrc/Makefile) carries a test driver, a main() built with -DTEST; each is compiled with cc65
-# --native816, linked with lib/oocc.lib, and run in run816 (C1(e2): in a folder of its own holding the
+# linked with lib/oocc.lib, and run in run816 (C1(e2): in a folder of its own holding the
 # test_support/ its files go in, stdin from /dev/null), and must exit 0. The drivers listed below are
 # not run, each for its reason, and the list must be exact: a listed driver that isn't built fails the run. An
 # empty run fails, and strlen's driver must fail against a strlen() that counts one too many.
@@ -53,7 +53,7 @@ run() {
     n=${2:-$(basename "$1" .c)}
     reg=
     case " $ASM " in *" $n "*) reg=-DREGTEST ;; esac
-    "$BIN/cc65" --native816 $MODEL $OOCC_OPT --standard c99 -DTEST $reg -I "$R/include" \
+    "$BIN/cc65" $MODEL $OOCC_OPT --standard c99 -DTEST $reg -I "$R/include" \
         -I "$P/sys" -I "$P/pdclib/test_support" -o "$W/$n.s" "$1" >"$W/$n.log" 2>&1 &&
     "$BIN/ca65" -o "$W/$n.o" "$W/$n.s" >>"$W/$n.log" 2>&1 &&
     "$BIN/ld65" -C "$L/$CFGNAME.cfg" -o "$W/$n.bin" "$W/$n.o" "$L/$LIBNAME.lib" >>"$W/$n.log" 2>&1 ||

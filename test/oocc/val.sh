@@ -1,6 +1,6 @@
 #!/bin/sh
 # oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
-# oocc C1(e1): test/corpus/val natively. Every program in test/corpus/val is compiled with cc65 --native816, linked with
+# oocc C1(e1): test/corpus/val natively. Every program in test/corpus/val is compiled with cc65, linked with
 # lib/oocc.lib, and run in run816, and must exit 0, as it does on the 6502; but for those listed below, each
 # for its reason (plans/c1e-libc.md: answer 3 allows three reasons; the owner ruled on the others). Each runs in a
 # folder of its own, stdin from /dev/null (C1(e2): files lead to the host's, plans/c1e2-hostio.md). The list must
@@ -22,7 +22,7 @@ esac
 # run FILE: 0 if FILE built natively and exited 0 in run816; otherwise 1, and the reason on stdout
 run() {
     n=$(basename "$1" .c)
-    "$BIN/cc65" --native816 $MODEL $OOCC_OPT -I "$R/include" -o "$W/$n.s" "$1" >"$W/$n.log" 2>&1 &&
+    "$BIN/cc65" $MODEL $OOCC_OPT -I "$R/include" -o "$W/$n.s" "$1" >"$W/$n.log" 2>&1 &&
     "$BIN/ca65" -o "$W/$n.o" "$W/$n.s" >>"$W/$n.log" 2>&1 &&
     "$BIN/ld65" -C "$R/lib/$CFGNAME.cfg" -o "$W/$n.bin" "$W/$n.o" "$R/lib/$LIBNAME.lib" >>"$W/$n.log" 2>&1 ||
         { echo "$n: didn't build: $(grep -i -m1 'error' "$W/$n.log")"; return 1; }

@@ -19,7 +19,7 @@
 #ifndef REGTEST
 
 /* oocc: PDCLib's time functions aren't built (libsrc/time is cc65's) */
-#ifndef __OOCC_NATIVE816__
+#ifndef __OOCC__
 #include "pdclib/_PDCLIB_tzcode.h"
 #endif
 
@@ -65,7 +65,7 @@ _PDCLIB_mtx_t _PDCLIB_time_mtx = _PDCLIB_MTX_PLAIN_INIT;
    _PDCLIB_lc_messages.c and _PDCLIB_lc_time.c.
 */
 
-#ifndef __OOCC_NATIVE816__ /* oocc */
+#ifndef __OOCC__ /* oocc */
 struct state _PDCLIB_lclmem;
 struct state _PDCLIB_gmtmem;
 

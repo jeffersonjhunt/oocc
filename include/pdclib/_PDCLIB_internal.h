@@ -27,7 +27,7 @@ extern "C" {
 /* oocc: cc65 defines neither (it isn't a conforming compiler: no long long, no
    floating point); oocc's native library is hosted.
 */
-#ifndef __OOCC_NATIVE816__
+#ifndef __OOCC__
 #if __STDC__ != 1
 #error Compiler does not define _ _STDC_ _ to 1 (not standard-compliant)!
 #endif
@@ -695,7 +695,7 @@ _PDCLIB_static_assert( ((long long) ~ (long long) 0 < 0), "Not two's complement 
 _PDCLIB_static_assert( sizeof( sizeof( int ) ) == sizeof( _PDCLIB_size_t ), "Compiler disagrees on size_t." );
 
 /* wchar_t as the type of wide character literals */
-#ifdef __OOCC_NATIVE816__
+#ifdef __OOCC__
 /* oocc: cc65 gives L'x' int's type, as it does 'x', but makes L"x" an array of char: wchar_t follows the array */
 _PDCLIB_static_assert( sizeof( _PDCLIB_wchar_t ) == sizeof( L"x"[0] ), "Compiler disagrees on wchar_t." );
 #else

@@ -2,7 +2,7 @@
 
 This is **an altered version of PDCLib**, the Public Domain C Library (CC0; see `COPYING.CC0`), taken from its
 repository at commit 38b588d (2026-08-19). It is oocc's C library for the native 65816 back end
-(`cc65 --native816`), compiled by oocc itself (plans/c1e-libc.md, the owner's answer 5). The commit that brought
+(`cc65`), compiled by oocc itself (plans/c1e-libc.md, the owner's answer 5). The commit that brought
 it in has it exactly as published; `git log --follow` on any of its files shows every change since.
 Each change in PDCLib's own files is marked `oocc` in a comment.
 
@@ -19,7 +19,7 @@ sets three switches of oocc's own, which leave PDCLib's parts out rather than de
 | `_PDCLIB_NO_FLOAT` | no floating point until stage CF (BRIEF.md) | `math.h`'s contents; `strtod` and its kin; `printf`'s `%f`, `%e`, `%g`, `%a`, which are taken as bad conversions |
 | `_PDCLIB_NO_BIG_STRUCT_VALUE` | cc65 passes and returns a struct by value only up to 4 bytes | `ldiv`, `imaxdiv` (as cc65's own library leaves out `ldiv`); `_PDCLIB_print_integer` takes the quotient and remainder separately |
 
-cc65 defines `__OOCC_NATIVE816__` when it compiles natively; `_PDCLIB_internal.h` skips its `__STDC__` checks
+cc65 defines `__OOCC__` (oocc's version); `_PDCLIB_internal.h` skips its `__STDC__` checks
 under it, since cc65 is not a conforming compiler (no `long long`, no floating point).
 
 ## Not built

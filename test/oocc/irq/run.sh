@@ -37,7 +37,7 @@ build() {
     shift 2
     [ -f "$R/lib/$lib.lib" ] || { echo "no lib/$lib.lib: build it with make lib" >&2; return 1; }
     # shellcheck disable=SC2086 # options are words
-    "$BIN/cc65" --native816 $model $OOCC_OPT -o "$W/$n.s" "$H/irqdp.c" &&
+    "$BIN/cc65" $model $OOCC_OPT -o "$W/$n.s" "$H/irqdp.c" &&
         "$BIN/ca65" -o "$W/$n.o" "$W/$n.s" &&
         "$BIN/ca65" $asm "$@" -o "$W/$n-stub.o" "$H/stub.s" &&
         "$BIN/ld65" -C "$R/lib/$cfg.cfg" -Ln "$W/$n.lbl" -o "$W/$n.bin" "$W/$n.o" "$W/$n-stub.o" "$R/lib/$lib.lib"

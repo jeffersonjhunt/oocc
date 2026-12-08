@@ -22,7 +22,7 @@ W=$(mktemp -d "${TMPDIR:-/tmp}/farmove.XXXXXX")
 # cycles VARIANT N CROSS REPS [OPTION]: run816's cycle count for the whole run
 cycles() {
     # shellcheck disable=SC2086 # the option is a word, or none
-    "$BIN/cc65" --native816 --data-model large -O -I "$R/include" $5 -DN="$2" -DCROSS="$3" -DREPS="$4" \
+    "$BIN/cc65" --data-model large -O -I "$R/include" $5 -DN="$2" -DCROSS="$3" -DREPS="$4" \
         -o "$W/t.s" "$H/farmove.c"
     "$BIN/ca65" -o "$W/t.o" "$W/t.s"
     if [ "$1" = lib ]; then
