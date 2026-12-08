@@ -1,4 +1,5 @@
 #!/bin/sh
+# oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
 # Build and run stack.s in each style and test; print exit code, cycles and sizes.
 # Usage: test/oocc/measure/measure.sh RUN816 BINDIR
 set -e

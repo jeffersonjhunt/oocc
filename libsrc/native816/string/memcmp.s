@@ -1,3 +1,4 @@
+; oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
 ; oocc C3(a): memcmp() for the native 65816 back end (plans/c3-optimiser.md), in place of PDCLib's C: a byte at a
 ; time with 8-bit A, about 20 cycles a byte; the result, as PDCLib's, the difference of the first bytes that
 ; differ, as unsigned chars.

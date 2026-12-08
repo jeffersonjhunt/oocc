@@ -1,3 +1,4 @@
+; oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
 ; oocc: setjmp() and longjmp() for the native 65816 back end (spec/abi-65816.md): the first argument in A, a
 ; second one stacked at 4,s above the 3-byte return address. Data is in bank 0 (DBR = 0), so a jmp_buf is
 ; reached through X.

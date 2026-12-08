@@ -1,3 +1,4 @@
+; oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
 ; oocc C1(e2): the native library's one way to the host: a request handed to run816 through its mailbox at
 ; $0F:FF00 (spec/run816-hostio.md). C's pointers reach only bank 0, so sys.c builds the request there and this
 ; copies it across, sets go last, spins until run816 clears it, and copies the result and the error back.

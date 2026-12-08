@@ -12,6 +12,8 @@
 /* EMail:         uz@cc65.org                                                */
 /*                                                                           */
 /*                                                                           */
+/* Altered for oocc by Jefferson J Hunt @ OOE, 2026.                         */
+/*                                                                           */
 /* This software is provided 'as-is', without any expressed or implied       */
 /* warranty.  In no event will the authors be held liable for any damages    */
 /* arising from the use of this software.                                    */
@@ -227,7 +229,7 @@ static void PrintPageHeader (FILE* F, const ListLine* L)
 
     /* Print the header on the new page */
     fprintf (F,
-             "ca65 V%s\n"
+             "ca65 (oocc) %s\n"
              "Main file   : %s\n"
              "Current file: %.*s\n"
              "\n",

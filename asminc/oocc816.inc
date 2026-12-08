@@ -1,3 +1,4 @@
+; oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
 ; oocc: the native 65816 calling convention's direct page (spec/abi-65816.md, section 5), for assembly that
 ; calls C or is called by it. Every name is an offset from D: reach them through the direct page only.
 

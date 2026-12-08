@@ -1,3 +1,4 @@
+/* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
 /*
 ** oocc: the lean start (plans/lean-start.md). Run after test/oocc/lean/
 ** unclosed.c, which wrote LEAN.TXT and never closed it: what the file holds

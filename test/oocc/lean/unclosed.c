@@ -1,3 +1,4 @@
+/* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
 /* oocc: the lean start (plans/lean-start.md). A file opened, written with no newline (a stream fopen() opens is
 ** line-buffered) and never closed: _Exit's hook flushes and closes it, so after the run LEAN.TXT holds "held after
 ** exit". Its output must be unclosed.out exactly. expect: 0 */

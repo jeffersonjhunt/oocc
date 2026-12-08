@@ -1,3 +1,4 @@
+/* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
 /* oocc C1(a): a long's two words, read through a union (review F3): in A and X as the first argument, in a
 ** 4-byte stack slot, and as a result in A and X through the caller's pops, passed on as a first argument.
 ** Swapping A and X, or losing X, gives another answer. 20 + 21 + 1. expect: 42 */

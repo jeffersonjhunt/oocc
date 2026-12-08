@@ -1,3 +1,4 @@
+/* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
 /* oocc, H1 (plans/rvalue-addr.md): a "?:" used as an address by the operator above it, in an expression statement
 ** or a for clause. Such a statement was parsed with its value unused, and that was passed down through *, ->, [],
 ** ++, -- and an assignment's left side to the "?:", which then left its arms unloaded: the store went through

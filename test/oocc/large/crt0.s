@@ -1,3 +1,4 @@
+; oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
 ; oocc C4(b): a test-only startup for large-data-model programs (spec/abi-65816.md section 9) run by run816, for
 ; test/oocc/large/run.sh. The large model's library is C4(c)'s, so this is all a library-free test links besides
 ; the runtime helpers (libsrc/native816/rt816.s, model-free assembly): no argv, no exit(), no heap.

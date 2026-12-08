@@ -1,3 +1,4 @@
+; oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
 ; oocc: argv for OODOS 2.x programs whose main() takes parameters (the lean start, plans/lean-start.md). crt0.s's
 ; start calls __oocc_main. The compiler exports a main() without parameters as __oocc_main itself (src/cc65/
 ; codegen.c, g_mainnoargs), so this module isn't linked for it; a main() that takes parameters imports initmainargs

@@ -1,3 +1,4 @@
+/* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
 /**
  * @file oo2run.cpp
  * @brief oocc C2: run an image on the emulated OO-2 as its ROM monitor runs a program (plans/c2-oo2.md), for

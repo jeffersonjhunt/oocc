@@ -1,4 +1,5 @@
 #!/bin/sh
+# oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
 # oocc C1(e1): PDCLib's own tests, natively. Each PDCLib source the native library builds
 # (libsrc/native816/Makefile) carries a test driver, a main() built with -DTEST; each is compiled with cc65
 # --native816, linked with lib/native816.lib, and run in run816 (C1(e2): in a folder of its own holding the

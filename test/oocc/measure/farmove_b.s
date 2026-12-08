@@ -1,3 +1,4 @@
+; oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
 ; oocc C4(c): the far memcpy measurement, built by farmove.sh: answer 4 (b), a word loop by [r0],y and [r1],y,
 ; no MVN.
         .setcpu "65816"

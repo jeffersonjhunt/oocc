@@ -1,4 +1,5 @@
 #!/bin/sh
+# oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
 # oocc C2: oodos's stage S1 trial built by oocc and run on the emulated OO-2 (plans/c2-oo2.md): the acceptance
 # test of BRIEF's stage C2. liboofs (oofs at util/run816/oofs.pin) and the trial's shared sources (oodos at
 # util/run816/oodos.pin: smoke.c, trial.c, print.c, s1.h) are built by cc65 --native816 with oocc's own main816.c

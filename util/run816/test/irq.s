@@ -1,3 +1,4 @@
+; oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
 ; run816's --irq self-test (ci/check-run816.sh, linked by hostio.cfg; plans/oodos-kernel-asks.md): IRQs counted
 ; by a handler at $010002, the image's second instruction. It enables interrupts, waits until three have come or
 ; about 650,000 cycles have passed, and exits with the count: 1 under --irq alone, 3 with --irq-every; and 0 with

@@ -1,3 +1,4 @@
+/* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
 /*
 ** oocc: the native 65816 library's system layer (libsrc/native816/sys), the
 ** one place the C library meets the machine. PDCLib's platform glue

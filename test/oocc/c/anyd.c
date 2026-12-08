@@ -1,3 +1,4 @@
+/* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
 /* oocc C1(d)'s done condition: calls through a pointer work with any D (S1's JMP [abs] lesson; spec section 7).
 ** via() calls through a pointer, so it uses r0 through D; crt0's test entry oocc_call_with_d runs it with D moved
 ** to two other places (one not page-aligned), through __callr0 itself, and via() records the D it ran with.

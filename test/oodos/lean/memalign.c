@@ -1,3 +1,4 @@
+/* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
 /*
 ** oocc: posix_memalign at an arena's edge (plans/memalign.md, L1). It asks
 ** malloc for more than Size, the alignment's slack and a free block's room,

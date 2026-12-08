@@ -1,3 +1,4 @@
+/* Altered for oocc by Jefferson J Hunt @ OOE, 2026. */
 /*
 ** gunzip65 - a gunzip utility for 6502-based machines.
 **
@@ -14,12 +15,12 @@
 #include <string.h>
 #include <zlib.h>
 
-#ifdef __CC65__
+#ifdef __OOCC__
 #include <stdlib.h>
 #include <cc65.h>
 #endif
 
-#ifndef __CC65__
+#ifndef __OOCC__
 /*
 ** Emulate inflatemem() if using original zlib.
 ** As you can see, this program is quite portable.
@@ -43,7 +44,7 @@ unsigned inflatemem(char* dest, const char* source)
 
         return stream.total_out;
 }
-#endif /* __CC65__ */
+#endif /* __OOCC__ */
 
 /*
 ** Structure of a GZIP file:
@@ -196,12 +197,12 @@ int main(void)
         FILE* fp;
         unsigned length;
 
-#ifdef __CC65__
+#ifdef __OOCC__
         /* allow user to read exit messages */
         if (doesclrscrafterexit()) {
                 atexit((void (*)) getchar);
         }
-#endif /* __CC65__ */
+#endif /* __OOCC__ */
 
         /* read GZIP file */
         puts("GZIP file name:");

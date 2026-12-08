@@ -1,4 +1,5 @@
 #!/bin/sh
+# oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
 # test/oodos/suites.sh in full, every test/val and test/ref program as an OODOS program (C6(b)), on another machine
 # over ssh, for the committed HEAD: what ci/check.sh samples on x86-64 (every fourth of test/val's), run whole when
 # wanted (the owner's answer 3 on C6(b): about 10 minutes on intel-nuc's 4 CPUs). As ci/remote.sh does, the remote

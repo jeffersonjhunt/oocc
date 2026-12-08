@@ -1,4 +1,5 @@
 #!/bin/sh
+# oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
 # oocc C2: lib/oo2.lib on the emulated OO-2 (plans/c2-oo2.md): each test/oo2/c/*.c is built with cc65 --native816,
 # linked with lib/oo2.lib by lib/oo2.cfg, run by the ROM monitor on kit oo2/0.9 (oo2run), and what it prints on
 # COM1 must be test/oo2/c/NAME.out, line ends as LF. An empty

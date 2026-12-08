@@ -1,3 +1,4 @@
+/* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
 /* oocc C3(c): the native optimizer's steps (src/cc65/codeopt816.c), by what the code computes; run.sh runs it
 ** without -O and, in the gate's second run, with it. Each step's pattern and a near miss beside it:
 ** - a comparison's 0 or 1 branched on (made into branches), and kept where it's used as a value (stored,

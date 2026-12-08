@@ -1,3 +1,4 @@
+; oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
 ; oocc C2: the OO-2 ROM's console calls for the native library (sys.c), through its jump table (oo-2 hw/bios.md):
 ; BIOS_PUTC and BIOS_GETC, which take and give A in 8 bits. C calls these with 16-bit registers (spec/abi-65816.md);
 ; each keeps the caller's P, D and DBR.

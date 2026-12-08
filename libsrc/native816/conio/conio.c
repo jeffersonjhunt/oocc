@@ -1,3 +1,4 @@
+/* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
 /*
 ** oocc: conio stubs for the native 65816 library under run816, which has no
 ** screen and no keyboard: the programs in test/val that clear the screen or

@@ -1,3 +1,4 @@
+/* Altered for oocc by Jefferson J Hunt @ OOE, 2026. */
 /* GEOS resource compiler
 
    by Maciej 'YTM/Elysium' Witkowiak
@@ -176,7 +177,7 @@ static void OptVersion (const char* Opt attribute ((unused)),
                         const char* Arg attribute ((unused)))
 /* Print the program version */
 {
-    fprintf (stderr, "%s V%s\n", ProgName, GetVersionAsString ());
+    fprintf (stderr, "%s (oocc) %s\n", ProgName, GetVersionAsString ());
     exit(EXIT_SUCCESS);
 }
 

@@ -1,3 +1,4 @@
+/* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
 /* oocc C1(c): bit-fields, signed and unsigned, within a byte and across byte boundaries, in int and long units:
 ** read, written, tested and used in compound assignments. Each check returns its own number; all pass: 42.
 ** expect: 42 */

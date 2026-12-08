@@ -1,4 +1,5 @@
 #!/bin/sh
+# oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
 # oocc: an interrupt handler whose callee keeps values in r4-r7 (-O's PromoteSlots, plans/r0-loop.md), interrupting
 # code that keeps its own there, under run816 --irq, in both data models (spec/abi-65816.md sections 5 and 8).
 # irqdp.c is linked with stub.s (section 8's stub, its address from the labels given to run816 --irq-handler) and the

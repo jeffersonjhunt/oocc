@@ -1,3 +1,4 @@
+/* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
 /* oocc, the r0 pointer stage (plans/r0-pointer.md, step 2), the large data model: p[k] and *(p + k) with a
 ** constant k not negative read and write through [r0],y with Y = k, which adds across all 24 bits; an object never
 ** crosses a bank nor includes a bank's last byte (spec/abi-65816.md 9.3), so it is the same byte as p + k. Objects

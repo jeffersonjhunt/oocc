@@ -1,7 +1,7 @@
 /*
 ** oocc: altered from cc65's libsrc/common/_is_leap_year.h (2024), for the native 65816 library
-** (libsrc/native816). cc65's licence, zlib, is at the top of LICENSE; this is
-** an altered version, plainly marked as such.
+** (libsrc/native816), by Jefferson J Hunt @ OOE, 2026. cc65's licence, zlib, is
+** licenses/cc65_LICENSE; this is an altered version, plainly marked as such.
 */
 
 #ifndef __IS_LEAP_YEAR_H

@@ -1,3 +1,4 @@
+/* Altered for oocc by Jefferson J Hunt @ OOE, 2026. */
 /*
 ** Test a function that formats and writes characters into a string buffer.
 ** This program does not test formatting.  It tests some behaviors that are
@@ -138,7 +139,7 @@ unsigned char main(void)
         printf("There were no");
     }
     printf(" failures.\nTap a key.\n");
-#if defined(__CC65__) && !defined(__SIM6502__) && !defined(__SIM65C02__)
+#if defined(__OOCC__) && !defined(__SIM6502__) && !defined(__SIM65C02__)
     cgetc();
 #endif
     return failures;

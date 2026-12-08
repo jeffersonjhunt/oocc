@@ -1,4 +1,5 @@
 #!/bin/sh
+# oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
 # oocc's CI: the committed HEAD, exported to local disk and checked as upstream's Linux CI checks it, plus oocc's
 # own checks. Exit 0 only if every step passed.
 #
@@ -17,9 +18,10 @@
 # Docker Desktop `fakeowner` mount, `test -x` is true for every file, and upstream's noexec style check then fails
 # on every source file.
 #
-# Steps are upstream's .github/workflows/build-on-pull-request.yml in its order, without `doc` (it needs linuxdoc
-# tools) and the mingw cross-build. Then oocc's: the altered-version banner (ci/check-banner.sh), and the 65816 runner
-# built (ci/run816.sh) and its self-test (ci/check-run816.sh).
+# Steps are those of cc65's CI workflow (its .github/workflows/build-on-pull-request.yml, which oocc no longer
+# carries) in its order, without `doc` (it needs linuxdoc tools) and the mingw cross-build; its style checks are
+# ci/style's (make checkstyle, sorted). Then oocc's: the banner (ci/check-banner.sh), and the 65816 runner built
+# (ci/run816.sh) and its self-test (ci/check-run816.sh).
 #
 # A step the changes can choose is `when GROUP SUITE COMMAND...`: it runs if everything does, or the changes chose
 # its group (upstream6502, native, diff, oo2, oodos, oodos-suites) or its suite (a test folder's own, in every model

@@ -12,6 +12,8 @@
 /* EMail:         uz@cc65.org                                                */
 /*                                                                           */
 /*                                                                           */
+/* Altered for oocc by Jefferson J Hunt @ OOE, 2026.                         */
+/*                                                                           */
 /* This software is provided 'as-is', without any expressed or implied       */
 /* warranty.  In no event will the authors be held liable for any damages    */
 /* arising from the use of this software.                                    */
@@ -412,7 +414,7 @@ void Compile (const char* FileName)
     };
 
     /* Add macros that are always defined */
-    DefineNumericMacro ("__CC65__", GetVersionAsNumber ());
+    DefineNumericMacro ("__OOCC__", GetVersionAsNumber ());
     if (Native816) {
         /* oocc: the native 65816 back end (spec/abi-65816.md) */
         DefineNumericMacro ("__OOCC_NATIVE816__", 1);

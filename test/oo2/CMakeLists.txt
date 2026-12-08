@@ -1,3 +1,4 @@
+# oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
 # oocc C2's runners for the emulated OO-2, against ooe-6502's test API at the pinned commit (plans/c2-oo2.md):
 #   oo2run     oocc's own: an image run by the ROM monitor, its COM1 output to stdout (oo2run.cpp)
 #   s1run816   oodos's stage S1 harness, test/s1/run816.cpp at the pinned oodos, unchanged (answer 3)

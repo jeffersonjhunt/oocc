@@ -4,6 +4,9 @@
 /*                                                                           */
 /*          oocc: the optimizer for the native 65816 back end (C3(c))        */
 /*                                                                           */
+/* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE,                          */
+/* under the zlib licence (LICENSE).                                         */
+/*                                                                           */
 /*****************************************************************************/
 
 

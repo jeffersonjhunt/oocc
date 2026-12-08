@@ -1,3 +1,4 @@
+/* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
 /* oocc, the upstream fixes (plans/upstream-three.md, review F3): a "?:" whose operands are structs of 3 bytes or more
 ** than 4, which no basic type replaces. cc65 loaded the chosen operand's first bytes as if they were its address, so
 ** (c ? s1 : s2).y read through them, and an assignment from it stopped the compiler: "Internal compiler error:

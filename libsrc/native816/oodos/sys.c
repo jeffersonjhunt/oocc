@@ -1,3 +1,4 @@
+/* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
 /*
 ** oocc C6(a): the native library's system layer under OODOS 2.x, for programs
 ** built with cl65 -t oodos (plans/c6-oodos-programs.md, part 3). Every call

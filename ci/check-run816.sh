@@ -1,4 +1,5 @@
 #!/bin/sh
+# oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
 # run816's self-test (oocc C0, U4): the hand-written 65816 program in util/run816/test must print its line and
 # exit 42, also when -x allows exactly the cycles it needs; the same program built with -D WRONG (exit 43) must be
 # rejected, so this check is seen to fail. Its -D TRAP build (a BRK) must exit 255 as a trap, and its -D SPIN

@@ -1,3 +1,4 @@
+; oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
 ; oocc: ca65's define-style macro with an empty parameter list, `.define X ()', which cc65 2.19 took and upstream
 ; later refused (UPSTREAM-BUGS.md; plans/o816-layouts.md, the owner's answer 4). oodos's GW-BASIC uses the form:
 ; `.define GXA () [GXP]' can't drop its `()', since `.define GXA (GXP)' would make GXP a parameter. test/oocc/run.sh

@@ -1,3 +1,4 @@
+/* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
 /*
 ** oocc: argv for OODOS 2.x programs whose main() takes parameters (the lean
 ** start, plans/lean-start.md): the command line split into words. It was in

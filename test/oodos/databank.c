@@ -1,3 +1,4 @@
+/* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
 /*
 ** oocc: a program whose data segment is bank-aligned (plans/o816-layouts.md),
 ** in place of oodos's TWO.816 `-databank' check. test/oodos/run.sh links it

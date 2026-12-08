@@ -1,3 +1,4 @@
+/* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
 /* oocc C1(b): 16-bit arithmetic, signed and unsigned, at the edges (0, 1, -1, 0x7FFF, 0x8000, 0xFFFF); operands
 ** come through globals so that the compiler can't fold them. Each check returns its own number; all pass: 42.
 ** expect: 42 */

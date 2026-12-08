@@ -1,4 +1,5 @@
 #!/bin/sh
+# oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
 # oocc: the freestanding library's link check (plans/oodos-kernel-asks.md, ask 1). lib/native816-free-large.lib
 # is for an image with no crt0, no system layer and no heap, so every symbol its modules import must be exported
 # by one of them: the model's mark (free/model.s) among them. A module that reaches outside (a crt0 variable, the

@@ -1,3 +1,4 @@
+/* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
 /* oocc, the upstream fixes (plans/upstream-three.md): strnlen_s(), C11 K.3.7.4.4, which PDCLib's string.h declares
 ** but PDCLib defined nowhere (UPSTREAM-BUGS.md), so a call didn't link. A null pointer gives 0; no null character
 ** among the first maxsize characters gives maxsize; else the length. Each check returns its own number; all

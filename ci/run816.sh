@@ -1,4 +1,5 @@
 #!/bin/sh
+# oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
 # Build run816 (util/run816) against ooe-6502 at the commit util/run816/ooe-6502.pin names, and print run816's
 # path. ooe-6502 is cloned and built once per pin, under $OOCC_CACHE (default ~/.cache/oocc); only its test API
 # target is built.

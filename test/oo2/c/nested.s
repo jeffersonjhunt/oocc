@@ -1,3 +1,4 @@
+; oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
 ; oocc C4(c): nested.c's interrupt hook on the OO-2 (plans/c4-large-data.md, C4(c) tests), assembled by lib.sh in
 ; the model nested.c is compiled in (__OOCC_LARGE__ for the large one). COM1's receive interrupt reaches the IRQ
 ; vector table's entry for the serial card (module 6, $00FF98: a JML into the BIOS, oo-2 hw/bios.md); nest_hook

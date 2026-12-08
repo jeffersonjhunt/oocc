@@ -1,3 +1,4 @@
+; oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
 ; oocc C3(a): memset() for the native 65816 back end (plans/c3-optimiser.md), in place of PDCLib's C: the first
 ; byte stored, then spread through the rest by a block move from each byte to the next, 7 cycles a byte; bank 0,
 ; DBR left 0.

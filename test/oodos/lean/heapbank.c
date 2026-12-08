@@ -1,3 +1,4 @@
+/* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
 /*
 ** oocc: the heap's first arena when the data bank has less than 16 pages free
 ** (plans/lean-start.md, the owner's answer 1 on the build). Under OODOS the

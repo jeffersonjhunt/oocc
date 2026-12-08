@@ -1,3 +1,4 @@
+/* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
 /* oocc C1(d): switch on char (signed and unsigned), int and long, natively a compare chain: case values at the
 ** edges, fall-through, default first, last and missing, a sparse and a dense set, nested switches, break and
 ** continue in a loop. Each check returns its own number; all pass: 42. expect: 42 */

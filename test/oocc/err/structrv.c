@@ -1,3 +1,4 @@
+/* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
 /* oocc, struct rvalues (plans/struct-rvalue.md, N4 (b)): a member of a struct that is no lvalue (a "?:"'s result, a
 ** function's, an assignment's value, a comma's result) is no lvalue either (C11 6.5.2.3), so an assignment, a
 ** compound assignment, ++, -- and & on it are errors. cc65 refused them for a struct carried as a basic type (4

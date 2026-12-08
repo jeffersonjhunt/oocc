@@ -1,3 +1,4 @@
+/* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
 /* oocc C1(b): 16-bit multiply, divide and modulo, signed and unsigned, by the runtime helpers and by constant
 ** powers of two. C's division rounds toward zero. Each check returns its own number; all pass: 42. expect: 42 */
 int a = 1000, b = -7, c = 7, m1 = -1, z = 0;

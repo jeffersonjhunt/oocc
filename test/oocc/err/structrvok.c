@@ -1,3 +1,4 @@
+/* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
 /* oocc, struct rvalues (plans/struct-rvalue.md, N4 (b)): structrv.c's members read, not stored to, which must
 ** compile (test/oocc/run.sh), with no warning; and an object reached through a member that is a pointer, which is
 ** an lvalue, stored to. */

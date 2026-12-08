@@ -1,3 +1,4 @@
+/* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
 /* oocc: structs used as values by the native back end. Structs of 1, 2, 3, 4, 5 and 7 bytes assigned (s = t),
 ** copied through pointers (*p = *q) and into an array element indexed by a variable, every field checked and the
 ** neighbouring element checked untouched (a copy one byte too long shows only there); structs of 1, 2 and 4 bytes

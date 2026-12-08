@@ -1,3 +1,4 @@
+; oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
 ; oocc C2: the startup code for native 65816 images the OO-2's ROM monitor calls (plans/c2-oo2.md, answer 1), as
 ; oodos's stage S1 trial is run: the image is written at $010000 and called by the monitor's C command ("10000 C"),
 ; by JSL, in native mode with 8-bit registers. Its first bytes are fixed (oo2.cfg's HEAD):

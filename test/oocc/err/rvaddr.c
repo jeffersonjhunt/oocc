@@ -1,3 +1,4 @@
+/* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
 /* oocc, H4-H6 (plans/rvalue-addr.md): what isn't an lvalue, refused. test/oocc/run.sh compiles this and requires one
 ** error on each line marked ERR, and no other message; rvaddrok.c reads the same expressions and must compile.
 ** - H4: a struct "?:" (or call, or assignment) assigned to. cc65 gave "Assignment to rvalue", then copied to it,

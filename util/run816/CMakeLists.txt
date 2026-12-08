@@ -1,3 +1,4 @@
+# oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
 # run816: oocc's 65816 test runner on ooe-6502's test API (plans/c0-fork-setup.md, U4).
 # Built by ci/run816.sh, which builds ooe-6502 at the commit in ooe-6502.pin and passes its build tree:
 #   cmake -S util/run816 -B build -Dooe-6502_DIR=<ooe-6502 build tree>

@@ -1,4 +1,5 @@
 <!doctype linuxdoc system>
+<!-- Altered for oocc by Jefferson J Hunt @ OOE, 2026. -->
 
 <article>
 <title>ca65 Users Guide
@@ -1616,25 +1617,14 @@ CPU added which instructions (look <htmlurl url="cpus.html" name="here"> for ref
 
 <sect1><tt>.VERSION</tt><label id=".VERSION"><p>
 
-  Reading this pseudo variable will give the assembler version according to
-  the following formula:
+  Reading this pseudo variable gives oocc's version as a number, as cc65's
+  <tt/__OOCC__/ macro does:
 
-        <tt>(VER_MAJOR * 0x100) + VER_MINOR</tt>
+        <tt>(VER_MAJOR * 0x1000) + (VER_MINOR * 0x100) + VER_PATCH</tt>
 
-  The upper 8 bits are the major-, the lower 8 bits are the  minor version.
+  four bits each for the major and minor, a byte for the patch. Version 0.9.0 gives <tt/0x0900/, and 1.0.0
+  <tt/0x1000/.
 
-  Example:
-
-  For example, version 47.11 of the assembler would have this macro defined as
-  <tt/0x2f0b/.
-
-  Note: until 2.19 this pseudo variable was defined as <tt>(VER_MAJOR * 0x100) + VER_MINOR * 0x10</tt> -
-  which resulted in broken values starting at version 2.16 of the assembler. For
-  this reason the value of this pseudo variable is considered purely informal - you should
-  not use it to check for a specific assembler version and use different code
-  according to the detected version - please update your code to work with the
-  recent version of the assembler instead (There is very little reason to not use
-  the most recent version - and even less to support older versions in your code).
 
 <sect>Pseudo functions<label id="pseudo-functions"><p>
 

@@ -1,3 +1,4 @@
+/* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
 /* oocc C1(c): long += and -= on locals, statics and through pointers; ++ and -- on longs; conversions between int
 ** and long both ways and on both sides of an operator; long arguments and results. Also C1(a)'s leftover: a char
 ** argument in a stacked slot is extended by the caller (the callee reads the whole slot: checks 17 and 18 test

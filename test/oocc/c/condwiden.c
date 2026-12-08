@@ -1,3 +1,4 @@
+/* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
 /* oocc C3(d): a "?:" whose true branch widens an int to a long, its false branch longer than a short branch
 ** reaches (plans/c3d-branch-range.md). cc65 makes the true branch's conversion after the false branch and moves it
 ** back; the sign extension's short branch then reaches over the whole false branch. Unoptimised, it failed to

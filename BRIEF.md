@@ -27,12 +27,19 @@ Until it does, OODOS carries on with vbcc at `-O0`.
 
 ## The fork
 
-- **Upstream:** cc65 `master` at **`02647328e`** (2026-12-04), cloned from `https://github.com/cc65/cc65`. Keep it
-  as the `upstream` remote; merge upstream (no rebase) when there is reason to.
-- **The licence:** zlib (`LICENSE`, unchanged). Its terms bind the fork: keep the notice, don't misrepresent the
-  origin, and **mark altered versions plainly as altered** (README's notice, and the tools' `--version` banner).
-- **The 6502 targets stay working.** The 65816 is an added target; upstream's targets build and upstream's tests
-  keep passing, so upstream can be merged in and, if the owner chooses, work offered back.
+- **Upstream:** cc65 `master` at **`02647328e`** (2026-12-04), cloned from `https://github.com/cc65/cc65`.
+  **Superseded 2026-12-08** (the owner; [plans/clean-fork.md](plans/clean-fork.md)): oocc is its own fork, not
+  upstream compatible, and takes nothing more from upstream. The `upstream` remote goes; the history stays, as part
+  of the attribution.
+- **The licence:** zlib. oocc's own code is under it too, "Copyright (c) 2026 Jefferson J Hunt @ OOE"
+  (`LICENSE`); cc65's licence and the other origins' are in `licenses/`, and README.md's "Origins" credits them.
+  Its terms bind the fork: keep cc65's notices, don't misrepresent the origin, and **mark altered source plainly as
+  altered** (each altered file's header says so). The tools' banner is oocc's own: `<tool> (oocc) 0.9.0 - Git
+  <sha>`.
+- **The 6502 targets:** superseded 2026-12-08. They no longer have to stay working, and the 6502 output no longer
+  has to stay byte-identical until a review after 1.0: what the native toolchain, the oo2 and oodos targets and
+  OODOS don't use goes, in plans/clean-fork.md's units. Until a unit removes them, the 6502 targets still build and
+  their suites still run.
 - **Repository:** Gitea, `jeffersonjhunt/oocc`, branch `main`. The owner's practice applies: branches, `--no-ff`
   merges on the owner's word, Gitea only (never GitHub), no force-push, no rebase.
 
@@ -66,7 +73,7 @@ The first target is the model OODOS needs most and changes cc65's front end leas
   65816 core (verified against the Harte 65816 test set) through ooe-6502's test API, as S1's `run816` did, rather
   than writing a second 65816 simulator. Its version is pinned (the test API is at 0.10.0 on ooe-6502 main).
 - **cc65's test suite** (`test/val`, `test/ref`, `test/misc`, and their error tests) compiled for the 65816 and
-  passing, beside the 6502 runs that must keep passing.
+  passing, beside the 6502 runs that must keep passing (until plans/clean-fork.md's units remove them).
 - **Regression tests for what S1 found** in other compilers: 32-bit `~` and negation; masking a 32-bit value to a
   byte; unsigned 32-bit constant compares at and above `0x80000000`; a loop mixing `int` with `uint16_t` when `int`
   is 16 bits (a real OOFS bug, fixed in oofs).

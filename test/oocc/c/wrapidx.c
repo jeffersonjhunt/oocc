@@ -1,3 +1,4 @@
+/* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
 /* oocc, the upstream fixes (plans/upstream-three.md): a constant index that wraps, folded into an object's
 ** address. Upstream folds it as it is, past 16 bits ($FFFE as an unsigned index, $FFFFFFFF as an unsigned long),
 ** and the operand doesn't assemble, or a local's is refused. Natively it is folded modulo 2^16 (expr.c's

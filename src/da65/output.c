@@ -12,6 +12,8 @@
 /* EMail:         uz@cc65.org                                                */
 /*                                                                           */
 /*                                                                           */
+/* Altered for oocc by Jefferson J Hunt @ OOE, 2026.                         */
+/*                                                                           */
 /* This software is provided 'as-is', without any expressed or implied       */
 /* warranty.  In no event will the authors be held liable for any damages    */
 /* arising from the use of this software.                                    */
@@ -78,7 +80,7 @@ static void PageHeader (void)
 /* Print a page header */
 {
     fprintf (F,
-             "; da65 V%s\n"
+             "; da65 (oocc) %s\n"
              "; Created:    %s\n"
              "; Input file: %s\n"
              "; Page:       %u\n\n",

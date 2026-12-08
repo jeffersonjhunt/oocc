@@ -1,3 +1,4 @@
+/* Altered for oocc by Jefferson J Hunt @ OOE, 2026. */
 /*
   !!DESCRIPTION!! gets test
   !!LICENCE!!     Public domain
@@ -15,7 +16,7 @@ char buf[512];
 
 #define INFILE   "cf.in"
 
-#ifndef __CC65__
+#ifndef __OOCC__
 /* Force declaration on host compiler, as gets() is deprecated for
  * being dangerous as hell */
 char *gets (char *__s);

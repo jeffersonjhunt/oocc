@@ -1,3 +1,4 @@
+/* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
 /* oocc C1(e1): variadic functions and calls, and calls without a prototype (spec/abi-65816.md section 3: a
 ** variadic call stacks every argument, the first nearest S, each in a 2-byte or 4-byte slot; a call without a
 ** prototype passes its promoted arguments as a prototyped call would). The calls are built in an argument frame

@@ -1,3 +1,4 @@
+; oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
 ; oocc C1(a), step 3: the stack measurement (plans/c1-codegen.md; intake answer 3).
 ; The same three C functions hand-compiled as a non-optimising code generator would, three ways:
 ;   STYLE=1  HW:  the hardware stack, stack-relative addressing, caller pops (spec/abi-65816.md)

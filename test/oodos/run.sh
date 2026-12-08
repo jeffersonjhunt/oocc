@@ -1,4 +1,5 @@
 #!/bin/sh
+# oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
 # oocc C6(a): programs built by cl65 -t oodos run under OODOS 2.x on the emulated OO-2 (plans/c6-oodos-programs.md,
 # part 6). The published OODOS 2.2 card (ci/fetch-card.sh), kit oo2/0.11 of ooe-6502 at util/run816/ooe-6502.pin,
 # and an OOFS volume made by mkfs.oofs and oofs (built from oofs at util/run816/oofs.pin, as oodos's own tests make

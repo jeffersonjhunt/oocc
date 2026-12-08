@@ -1,3 +1,4 @@
+/* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
 /*
 ** oocc: the lean start (plans/lean-start.md). clock() counts from the
 ** program's start: crt0 reads the start's milliseconds itself, before main,

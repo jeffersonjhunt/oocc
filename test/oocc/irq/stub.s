@@ -1,3 +1,4 @@
+; oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
 ; oocc: the interrupt test's handler stub (test/oocc/irq/run.sh; plans/r0-loop.md), spec/abi-65816.md section 8's
 ; (9.8 in the large model): run816 --irq-handler names irq_stub, the native IRQ vector's target. It keeps A, X, Y,
 ; DBR and D on the interrupted code's stack, gives the handler a direct page of its own (IRQPAGE: r0-r7 its own, not

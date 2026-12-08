@@ -1,3 +1,4 @@
+/* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
 /* oocc: the rest of cc65's library beyond C that the native library gives (plans/c1e-libc.md, answer 6):
 ** isascii(), cc65.h's mul20() and mul40(), arpa/inet.h's byte swaps, and unistd.h's close() and unlink() over
 ** the system layer.

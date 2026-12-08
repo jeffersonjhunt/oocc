@@ -1,3 +1,4 @@
+/* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
 /*
 ** oocc: malloc(), calloc(), realloc() and free() for the native 65816 library
 ** (libsrc/native816), in place of PDCLib's dlmalloc, which is written for

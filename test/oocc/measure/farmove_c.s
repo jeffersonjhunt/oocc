@@ -1,3 +1,4 @@
+; oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
 ; oocc C4(c): the far memcpy measurement, built by farmove.sh: answer 4 (c) tightened: the stub on the stack is
 ; MVN and then JML back (7 bytes), entered by RTL to its address less 1; no return frame for it, and it is taken
 ; off by one add to S. 6 cycles a call fewer than the library's (string/farmove.inc), the same per byte.

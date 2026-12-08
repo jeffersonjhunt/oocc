@@ -1,3 +1,4 @@
+/* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
 /* oocc, H3 (plans/rvalue-addr.md): a long bit-field past byte 0 of a struct that is no lvalue. The member's read
 ** checked that its offset plus its declared type's size (4, a long's) fit in the struct, so with
 ** struct { unsigned char c; unsigned long f : 21; }, 4 bytes, it stopped the compiler ("Check failed: Field.V.Offs +

@@ -12,6 +12,8 @@
 /* EMail:         uz@cc65.org                                                */
 /*                                                                           */
 /*                                                                           */
+/* Altered for oocc by Jefferson J Hunt @ OOE, 2026.                         */
+/*                                                                           */
 /* This software is provided 'as-is', without any expressed or implied       */
 /* warranty.  In no event will the authors be held liable for any damages    */
 /* arising from the use of this software.                                    */
@@ -46,49 +48,22 @@
 
 
 
-#define VER_MAJOR       2U
-#define VER_MINOR       19U
-
-/*
-** Note: until 2.19 the __CC65__ macro was defined as (VER_MAJOR * 0x100) + VER_MINOR * 0x10
-** which resulted in broken values starting at version 2.16 of the compiler:
+/* oocc: its own semantic version (plans/clean-fork.md, the owner's answer 4), 0.9.0 until the 1.0.0 release.
+** cc65's 2.x numbering, and its __CC65__ macro, are upstream's and no longer used.
 **
-** version  __CC65__    identifies as
+** As a number (cc65's __OOCC__ and ca65's .version), it is
 **
-** 2.0      0x0200      2.0
-** 2.1      0x0210      2.16
-** 2.2      0x0220      2.32
-** 2.3      0x0230      2.48
-** 2.4      0x0240      2.64
-** 2.5      0x0250      2.80
-** 2.6      0x0260      2.96
-** 2.7      0x0270      2.112
-** 2.8      0x0280      2.128
-** 2.9      0x0290      2.144
-** 2.10     0x02a0      2.160
-** 2.11     0x02b0      2.176
-** 2.12     0x02c0      2.192
-** 2.13     0x02d0      2.208
-** 2.14     0x02e0      2.224
-** 2.15     0x02f0      2.240
-** 2.16     0x0300      3.0
-** 2.17     0x0310      3.16
-** 2.18     0x0320      3.32
-** 2.19     0x0330      3.48
-** 2.19-git 0x0213      2.19
+**     VER_MAJOR * 0x1000 + VER_MINOR * 0x100 + VER_PATCH
 **
-** to keep damage low(er), we should do the following:
-**
-** - bump to 3.1 (skip 3.0) before 2.32
-** - bump to 4.0 before 3.16
-**
-** That way at least each value is unique, and checking compiler version(s) can
-** still work to some degree, should it really be necessary.
-**
-** Some preprocessor kludges can be used to still check for greater or lesser
-** versions - see the checkversion program in the samples directory.
-**
+** so that it fits the target's 16-bit int (the owner, 2026-12-08): 0.9.0 is 0x0900, 0.9.1 is 0x0901 and 1.0.0 is
+** 0x1000. A later version is always the larger number while the major and minor stay below 16, and the patch
+** below 256.
 */
+#define VER_MAJOR       0U
+#define VER_MINOR       9U
+#define VER_PATCH       0U
+
+
 
 /*****************************************************************************/
 /*                                   Code                                    */
@@ -99,15 +74,12 @@
 const char* GetVersionAsString (void)
 /* Returns the version number as a string in a static buffer */
 {
-    /* oocc: the zlib licence asks that an altered version be marked plainly as
-    ** one, so every banner, and every file the tools stamp with this string,
-    ** says so.
-    */
-    static char Buf[96];
+    /* oocc: "0.9.0 - Git <sha>". A tool's banner is "<tool> (oocc) " and this (the owner's answer 4). */
+    static char Buf[64];
 #if defined(BUILD_ID)
-    xsnprintf (Buf, sizeof (Buf), "%u.%u - %s (oocc, altered cc65)", VER_MAJOR, VER_MINOR, BUILD_ID);
+    xsnprintf (Buf, sizeof (Buf), "%u.%u.%u - %s", VER_MAJOR, VER_MINOR, VER_PATCH, BUILD_ID);
 #else
-    xsnprintf (Buf, sizeof (Buf), "%u.%u (oocc, altered cc65)", VER_MAJOR, VER_MINOR);
+    xsnprintf (Buf, sizeof (Buf), "%u.%u.%u", VER_MAJOR, VER_MINOR, VER_PATCH);
 #endif
     return Buf;
 }
@@ -117,8 +89,8 @@ const char* GetVersionAsString (void)
 unsigned GetVersionAsNumber (void)
 /* Returns the version number as a combined unsigned for use in a #define */
 {
-#if VER_MINOR >= 0x100
-#error "VER_MINOR must be smaller than 0x100 - time to bump the major version!"
+#if VER_MAJOR >= 0x10 || VER_MINOR >= 0x10 || VER_PATCH >= 0x100
+#error "VER_MAJOR and VER_MINOR must be smaller than 0x10, VER_PATCH than 0x100"
 #endif
-    return ((VER_MAJOR * 0x100) + VER_MINOR);
+    return ((VER_MAJOR * 0x1000) + (VER_MINOR * 0x100) + VER_PATCH);
 }

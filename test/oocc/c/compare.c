@@ -1,3 +1,4 @@
+/* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
 /* oocc C1(b): compares at the signed/unsigned boundary, char and int, and the statements built on them: if, while,
 ** do, for, &&, ||, ?:, break, continue, goto; loops that count down through 0. Each check returns its own
 ** number; all pass: 42. expect: 42 */

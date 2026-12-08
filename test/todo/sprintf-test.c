@@ -1,7 +1,8 @@
+/* Altered for oocc by Jefferson J Hunt @ OOE, 2026. */
 #include <stdio.h>
 #include <string.h>
 #include <stdarg.h>
-#if defined(__CC65__) && !defined(__SIM6502__) && !defined(__SIM65C02__)
+#if defined(__OOCC__) && !defined(__SIM6502__) && !defined(__SIM65C02__)
 #include <conio.h>
 #endif
 
@@ -570,7 +571,7 @@ int main (void)
     }
 
     /* Wait for a key so we can read the result */
-#if defined(__CC65__) && !defined(__SIM6502__) && !defined(__SIM65C02__)
+#if defined(__OOCC__) && !defined(__SIM6502__) && !defined(__SIM65C02__)
     cgetc ();
 #endif
     return Failures;

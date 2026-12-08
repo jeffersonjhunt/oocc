@@ -1,4 +1,5 @@
 #!/bin/sh
+# oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
 # oocc: a random differential test of the native 65816 back end (plans/handoff/differential-test.md). For each of a
 # fixed set of seeds, test/oocc/gen/gen.py writes a C program; it is compiled with cc65 --native816 without -O and
 # with it, each build assembled, linked with lib/native816.lib and run in run816. Both builds must build, finish

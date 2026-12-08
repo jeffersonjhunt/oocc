@@ -1,4 +1,5 @@
 #!/bin/sh
+# oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
 # Check out a sibling repository at the commit util/run816/NAME.pin names, once per pin, under $OOCC_CACHE (default
 # ~/.cache/oocc), and print its path (plans/c2-oo2.md, answer 2). The checkout is only read.
 #

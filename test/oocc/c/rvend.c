@@ -1,3 +1,4 @@
+/* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
 /* oocc, the review of H2 (plans/rvalue-addr.md), J1-J3.
 ** J1: the address one past the end of a function's first-declared local is cc65's offset 0, which is also the first
 ** argument's. In a function with a frame of temporaries (H2's: here a union's array member of a call's value,

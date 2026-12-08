@@ -4,6 +4,9 @@
 /*                                                                           */
 /*                          Get the time of a clock                          */
 /*                                                                           */
+/* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE,                          */
+/* under the zlib licence (LICENSE).                                         */
+/*                                                                           */
 /*****************************************************************************/
 
 /*

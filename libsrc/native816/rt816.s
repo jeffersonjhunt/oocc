@@ -1,3 +1,4 @@
+; oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
 ; oocc C1(b)-(d): the native 65816 runtime: __callr0 (spec/abi-65816.md section 7), and the 16- and 32-bit
 ; multiply, divide and modulo (spec/abi-65816.md),
 ; called by JSL from the code cc65 --native816 generates: the left operand in A (A/X for 32 bits: low word, high

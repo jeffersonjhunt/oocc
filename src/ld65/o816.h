@@ -6,9 +6,11 @@
 /*                                                                           */
 /*                                                                           */
 /*                                                                           */
-/* oocc: written for oocc (an altered version of cc65), stage C6(a)          */
+/* oocc: written for oocc, stage C6(a)                                       */
 /* (plans/c6-oodos-programs.md). The format is the OODOS 2.x Programmer's   */
 /* Guide's chapter 6.                                                        */
+/*                                                                           */
+/* (C) 2026, Jefferson J Hunt @ OOE                                          */
 /*                                                                           */
 /* This software is provided 'as-is', without any expressed or implied       */
 /* warranty.  In no event will the authors be held liable for any damages    */

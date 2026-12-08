@@ -1,3 +1,4 @@
+; oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
 ; oocc C3(a): memmove() for the native 65816 back end (plans/c3-optimiser.md), in place of PDCLib's C: a block
 ; move upward (MVN) when the destination is below the source, downward from the ends (MVP) when it is above, so
 ; an overlap is copied before it is overwritten. 7 cycles a byte; bank 0 to bank 0, DBR left 0.

@@ -1,3 +1,4 @@
+/* Altered for oocc by Jefferson J Hunt @ OOE, 2026. */
 
 #include <stddef.h>
 #include <stdlib.h>
@@ -5,7 +6,7 @@
 #include <stdint.h>
 #include <string.h>
 
-#ifdef __CC65__
+#ifdef __OOCC__
 #define testasm1(C) (__AX__ = (C),   \
                      asm("and #$3f"),\
                     __AX__)

@@ -2,6 +2,7 @@
 ** expr.h
 **
 ** Ullrich von Bassewitz, 21.06.1998
+** Altered for oocc by Jefferson J Hunt @ OOE, 2026.
 */
 
 

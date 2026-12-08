@@ -1,3 +1,4 @@
+; oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
 ; oocc C6(a): OODOS 2.x's system call from C (include/native816/oodos.h; the OODOS 2.x Programmer's Guide, chapter
 ; 1): the one place the library calls OODOS.
 ;

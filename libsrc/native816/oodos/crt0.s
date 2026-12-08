@@ -1,3 +1,4 @@
+; oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
 ; oocc C6(a): the startup code for OODOS 2.x programs (cl65 -t oodos; plans/c6-oodos-programs.md, part 2), the large
 ; data model's (spec/abi-65816.md section 9). OODOS's loader (the OODOS 2.x Programmer's Guide, chapters 2 and 6)
 ; has put the segments where it chose and made their relocations, loaded the data segment's bytes and zeroed the rest

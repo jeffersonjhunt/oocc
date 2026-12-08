@@ -1,3 +1,4 @@
+# oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
 # oocc C6(a): two .816 files compared field by field, by the pinned mk816.py's reader (test/oodos/ld65.sh):
 # the header (a stack of 0 as 4096, a direct page of 0 as 256), each segment's kind, alignment, sizes and bytes,
 # and the relocations as a set (their order may differ). The first file's data segment may be a byte bigger, its

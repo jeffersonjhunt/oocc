@@ -1,3 +1,4 @@
+/* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
 /* oocc C4(b): a frame past 255 bytes in the large data model (spec/abi-65816.md 9.4, plans/c4-large-data.md point
 ** 9). An array of 300 bytes on the stack is out of stack-relative reach, so it is reached through its address,
 ** which is in bank 0 while DBR is the data bank (bank 2): indexed, passed to functions that write and read it, and

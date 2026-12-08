@@ -1,3 +1,4 @@
+; oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
 ; oocc C2: oodos's stage S1 trial's assembly for oocc (ca65), as its crt0.s has them for vbcc (D9: assembly in the
 ; compiler's own assembler, called from C and calling back into it), to oocc's convention (spec/abi-65816.md):
 ; the first argument in A (a 32-bit one in A and X), the rest from 4,s; the result in A (and X); X, Y and r0-r3
