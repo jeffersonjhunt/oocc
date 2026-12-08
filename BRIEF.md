@@ -77,6 +77,18 @@ The first target is the model OODOS needs most and changes cc65's front end leas
   2,987,480 cycles; a 4 KB node insert 5,431,967 cycles (median of 120); a lookup 184,967; the stack 581 bytes.
   oocc should be correct first, then at least as small and as fast. (Calypsi's figures can't be published: its
   licence forbids it.)
+- **Testing in proportion to the change** (the owner, 2026-12-08; plans/testing-in-proportion.md):
+  - while building, run the suites the change touches, by name;
+  - a branch runs `ci/check.sh changed` once, at its end, on arm64 alone: the steps its committed changes choose by
+    `ci/test-map.txt`, and the quick ones always. Not per commit, and not again after a merge of main unless what
+    landed chooses the same steps or a conflict was settled by hand in code;
+  - shared compiler, assembler or linker code always runs the 6502 suites; the native code generator and optimiser
+    run the differential test at its full seed count;
+  - a release, or a commit offered to oodos as a pin, runs the full `ci/check.sh` on arm64 and on x86-64 (ren);
+  - main after a merge runs nothing if the branch's check ran on that main; content (docs, plans, comments) runs
+    nothing; one check per host at a time;
+  - a new test guards behaviour someone could plausibly break, and is seen to fail only where it guards something
+    that matters and it isn't plain from reading it that it can fail.
 
 ## Stages, proposed
 

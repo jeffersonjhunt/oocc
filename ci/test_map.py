@@ -1,0 +1,129 @@
+"""What a branch's changes choose to run, by ci/test-map.txt (`ci/check.sh changed` runs it).
+
+    python3 -I ci/test_map.py select [BASE] [--commit REV] [--map REV]
+    python3 -I ci/test_map.py check [--commit REV]
+
+select: the paths that differ from the merge base of BASE (default origin/main) choose the steps. Without --commit,
+the working tree is compared, untracked files too; with --commit REV, REV as committed is compared with the merge base
+of BASE and REV (ci/check.sh passes HEAD, since it checks the commit; a recorded branch's tip, to see what it chose).
+Each changed path and its choice go to stderr; stdout is one line, `steps NAME...` (`steps` alone: the quick steps
+only). A changed path with no rule exits 1: it never means "nothing to run".
+
+check: every tracked path and every untracked one not ignored (with --commit REV, REV's tree instead) matches a rule,
+and every name a rule gives is one of ci/check.sh's (its `when GROUP SUITE` lines name both), run816, or none.
+
+The map and check.sh are read from the working tree, or from REV with --map REV (select) or --commit REV (check).
+"""
+import fnmatch
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+MAP, CHECK = "ci/test-map.txt", "ci/check.sh"
+# check.sh's choosable steps: `when GROUP SUITE COMMAND...`
+WHEN = re.compile(r"^\s*when ([\w-]+) ([\w-]+) ", re.M)
+EXTRA = {"run816", "none"}
+
+
+def git(*args):
+    r = subprocess.run(["git", "-c", "safe.directory=*", "-C", str(ROOT), *args], capture_output=True, text=True)
+    if r.returncode:
+        sys.exit(f"test_map: git {' '.join(args)}: {r.stderr.strip()}")
+    return r.stdout
+
+
+def read(path, rev):
+    return git("show", f"{rev}:{path}") if rev else (ROOT / path).read_text(encoding="utf-8")
+
+
+def rules(rev):
+    table = []
+    for line in read(MAP, rev).splitlines():
+        if line.strip() and not line.lstrip().startswith("#"):
+            pat, *names = line.split()
+            table.append((pat, names))
+    return table
+
+
+def rule_for(path, table):
+    """The first rule whose pattern matches: a pattern ending in / is a folder, any other a glob over the whole path."""
+    for pat, names in table:
+        if path.startswith(pat) if pat.endswith("/") else fnmatch.fnmatchcase(path, pat):
+            return names
+    return None
+
+
+def known(rev):
+    names = set(EXTRA)
+    for group, suite in WHEN.findall(read(CHECK, rev)):
+        names |= {group, suite}
+    return names
+
+
+def select(base, rev, maprev):
+    table = rules(maprev)
+    mb = git("merge-base", base, rev or "HEAD").strip()
+    if rev:
+        paths = set(git("diff", "--name-only", "--no-renames", mb, rev).splitlines())
+        what = f"{rev} as committed"
+    else:
+        paths = set(git("diff", "--name-only", "--no-renames", mb).splitlines())
+        paths |= set(git("ls-files", "--others", "--exclude-standard").splitlines())
+        what = "the working tree"
+    print(f"test_map: {what}, against {base}'s merge base {mb[:9]}: {len(paths)} path(s) changed", file=sys.stderr)
+    chosen, bad = set(), []
+    for p in sorted(paths):
+        names = rule_for(p, table)
+        if names is None:
+            bad.append(p)
+            continue
+        print(f"  {p}: {' '.join(names)}", file=sys.stderr)
+        chosen |= set(names) - {"none"}
+    if bad:
+        sys.exit(f"test_map: no rule in {MAP} for: {' '.join(bad)}")
+    unknown = chosen - known(maprev)
+    if unknown:
+        sys.exit(f"test_map: {MAP} names no step of {CHECK}: {' '.join(sorted(unknown))}")
+    print("steps", *sorted(chosen))
+
+
+def check(rev):
+    table, names, bad = rules(rev), known(rev), []
+    if rev:
+        paths = git("ls-tree", "-r", "--name-only", rev).splitlines()
+    else:
+        paths = (git("ls-files") + git("ls-files", "--others", "--exclude-standard")).splitlines()
+    bad += [f"no rule for {p}" for p in paths if rule_for(p, table) is None]
+    bad += [f"{pat}: {n} is no step of {CHECK}" for pat, ns in table for n in ns if n not in names]
+    bad += [f"{pat}: chooses nothing (none, if nothing runs it)" for pat, ns in table if not ns]
+    for b in bad:
+        print(f"test_map: {b}")
+    if not bad:
+        print(f"test_map: {len(paths)} paths, {len(table)} rules: every path has a rule, every name a step")
+    sys.exit(1 if bad else 0)
+
+
+def option(argv, name):
+    if name not in argv:
+        return argv, None
+    k = argv.index(name)
+    if k + 1 >= len(argv):
+        sys.exit(__doc__)
+    return argv[:k] + argv[k + 2:], argv[k + 1]
+
+
+def main(argv):
+    argv, rev = option(argv, "--commit")
+    argv, maprev = option(argv, "--map")
+    if argv[:1] == ["select"] and len(argv) <= 2:
+        select(argv[1] if len(argv) == 2 else "origin/main", rev, maprev)
+    elif argv == ["check"] and maprev is None:
+        check(rev)
+    else:
+        sys.exit(__doc__)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])
