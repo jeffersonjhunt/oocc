@@ -91,3 +91,48 @@ Say "as recommended", or answer by number. The answers are recorded below, verba
    static, warns "Variable 'x' is set but never read". `w++`, compound assignment, `&v` and `sizeof v` count as
    reads.
 2. On by default, as cc65's existing unused-variable warning is, with `-W -unused-set-var` to turn it off.
+
+## Progress
+
+1. **The warning.** commit e805c283a
+   - Each symbol counts its reads (`SymEntry.Reads`), apart from `SC_REF`. Naming a variable in an expression
+     (`Primary`) counts one, and asm's `%v`/`%o` one. A plain `=` takes it back when its left side lies in a
+     variable named there and its own value is unused (an expression statement, a `for` clause): the expression
+     carries the variable (`ExprDesc.StoreSym`) through `x`, `x.m` and `x[i]` of an array `x`, and loses it at `*`,
+     `->`, a pointer's `[]`, `i[x]`, a call and every other operator. So `++`, `--`, `op=`, `&`, `sizeof`,
+     `(void) v`, a read in unreachable code, `p->m = ` (reads `p`) and `x = x + 1` read; so does a used assignment's
+     value, `if ((n = f ()) < 0)` and `c1 = c2 = g` (c2), as gcc. An initialiser and a plain assignment don't.
+   - At the end of a scope, natively, a variable defined, referenced and never read warns "Variable 'x' is set but
+     never read": a local, a block-scope `static`, or a file-scope `static` (the owner's answer 1; gcc warns the
+     last of these only when it is never named at all). Silent: parameters, `extern`, external linkage, `volatile`
+     and `const` (an array's element type too), anonymous names, and `__attribute__ ((unused))`. Upstream gives a
+     local's attributes to no symbol, so `locals.c` counts an unused-marked local read (natively); cc65's "is
+     defined but never used" stays upstream's for it.
+   - `-W -unused-set-var` turns it off (on by default; doc/cc65.sgml). The 6502 targets: the counting changes no
+     code and the warning is native only.
+2. **The checks.** commit c122855d4: `test/oocc/err/unusedset.c` (must warn: each line marked `WARN`, file-scope
+   statics `WARN-EOF`) and `unusedsetok.c` (must give no message), in `test/oocc/run.sh`; also none with
+   `-W -unused-set-var`, nor for the 6502. Against main dad8af851, both models, plain and `-O`, it fails: no
+   warning, and `-W -unused-set-var` refused. Every must-warn line matches gcc 13's `-Wall` but the file-scope
+   statics; gcc also warns, where this stays silent by the answers, `volatile`, `const`, a parameter set, and
+   `1[a] = 2` (counted a read here, as `i[x]` loses the variable).
+3. **What it finds.** Built natively with the branch's compiler against main's: the libraries (PDCLib, the
+   runtime, oodos, OO-2, both models: 369 compiles), test/val, ref, misc, oocc (both models, plain and `-O`,
+   large, free, irq, split, pdclib) and the S1 trial (liboofs, mkfs; both models).
+   - libsrc, test/oo2, the S1 programs: none. gcc's `-Wunused-variable -Wunused-but-set-variable` agrees on
+     libsrc/native816. No PDCLib change.
+   - test/oocc: `c/asmoff.c` (`y`, a slot so that `x` isn't the lowest) and `c/unreadpush.c` (`charloc`'s `a`, `b`
+     and `charsplit`'s `lo`, `hi`, pushed to test UnreadPush). Both are there on purpose, so kept.
+   - test/val, test/ref, test/misc (upstream's, unchanged): bug2461 (ret ×23), cq81 (r04–r34, three functions),
+     spill (r1–r11), cq4/cq26/cq626/cq72/cq757 (`s`, `s2`, `k`), decl-extern-shadow (`c`, `f`), incr, switch,
+     goto (ref), cc65091022, strptr, yacc, sitest, lib_common_memmove, and file-scope statics only written
+     (struct-anon2 `i2`, `l2`; bug1332-bitfield `v`; cc65150311 `n`). gcc flags all but those statics. The suites
+     pass as on main, but test/misc/goto.c, whose messages misc.sh compares with upstream's goto.ref: eight new
+     warnings. misc.sh compiles its message tests with `-W -unused-set-var` (commit 62dc7ba27).
+   - Warnings as errors: the 6502 library build (`-W error`, upstream's), test/oocc/free/run.sh, misc's bug1768
+     (`-Werror`) and test/oodos/osh.sh (`cl65 -t oodos -W error`). None meets the new warning.
+4. **No code changes.** Native: 2,824 compiles of the corpus and 369 of the libraries, main's compiler against the
+   branch's, are the same but for the banner and `__FILE__`'s path (544 corpus files, each the same recompiled
+   at one path, but four of pdclib.sh's generated `strlen_bad.c` in temporary folders, only their path strings
+   differing). 6502: test/val, ref and misc, plain and `-Osir`, for sim6502 (808 compiles), and the c64,
+   apple2enh and sim6502 libraries (486): the same output and messages.
