@@ -507,8 +507,11 @@ static void Link (void)
         CmdAddArg (&LD65, LD65.Files [I]);
     }
 
-    /* Add the target library if it is not disabled */
-    if (!NoTargetLib)
+    /* Add the target library if it is not disabled. oocc: target none has
+    ** none (none.lib went with cc65's 6502 targets); its program names its
+    ** library, e.g. oocc.lib for run816
+    */
+    if (!NoTargetLib && Target != TGT_NONE)
     {
         /* Determine which target library is needed */
         SetTargetFiles ();
@@ -763,6 +766,7 @@ static void Usage (void)
             "  --cpu type\t\t\tSet CPU type\n"
             "  --create-dep name\t\tCreate a make dependency file\n"
             "  --create-full-dep name\tCreate a full make dependency file\n"
+            "  --data-model model\t\tNatively, the data model: small or large (oocc)\n"
             "  --data-name seg\t\tSet the name of the DATA segment\n"
             "  --debug\t\t\tDebug mode\n"
             "  --debug-info\t\t\tAdd debug info\n"
@@ -893,6 +897,14 @@ static void OptCodeName (const char* Opt attribute ((unused)), const char* Arg)
 /* Handle the --code-name option */
 {
     CmdAddArg2 (&CC65, "--code-name", Arg);
+}
+
+
+
+static void OptDataModel (const char* Opt attribute ((unused)), const char* Arg)
+/* Handle the --data-model option (oocc): passed to the compiler */
+{
+    CmdAddArg2 (&CC65, "--data-model", Arg);
 }
 
 
@@ -1269,6 +1281,7 @@ int main (int argc, char* argv [])
         { "--cpu",                 1, OptCPU                },
         { "--create-dep",          1, OptCreateDep          },
         { "--create-full-dep",     1, OptCreateFullDep      },
+        { "--data-model",          1, OptDataModel          },
         { "--data-name",           1, OptDataName           },
         { "--debug",               0, OptDebug              },
         { "--debug-info",          0, OptDebugInfo          },

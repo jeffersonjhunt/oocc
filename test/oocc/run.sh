@@ -19,6 +19,8 @@
 # refused on each line it marks: the address of a register object (plans/clean-fork.md, unit 3's review U3R-3).
 # The lean start's exit and flush cases (plans/lean-start.md), test/oocc/lean/*.c: each is run as above, and what it
 # writes to stdout must be its NAME.out exactly; unclosed.c's file, never closed, must hold what it wrote.
+# cl65 builds ret42.c for run816 in one line, its config and library named alone (found in cfg/ and lib/ beside
+# bin/) and the model by --data-model, and it must exit 42 (plans/clean-fork.md, unit 5's answers 3 and 4).
 # Then the checks are shown to fail: ret42.c held to 43 must be reported as a failure, and ret42.c with a push
 # added after it loads its result (an unbalanced stack) must not pass.
 #
@@ -251,6 +253,19 @@ if msgs=$("$BIN/cc65" $MODEL $OOCC_OPT -o "$W/unusedset.s" "$f" 2>&1); then
     fi
 else
     echo "err/unusedset.c: didn't compile: $msgs"
+    fail=$((fail + 1))
+fi
+# cl65 for run816: target none adds no library, --data-model reaches the compiler (a small object doesn't link
+# with the large library), and ld65 finds the config and library by name
+set +e
+"$BIN/cl65" $MODEL $OOCC_OPT -C "$CFGNAME.cfg" -o "$W/cl65.bin" "$H/c/ret42.c" "$LIBNAME.lib" >"$W/cl65.log" 2>&1 &&
+    "$RUN816" -x 10000000 "$W/cl65.bin" >>"$W/cl65.log" 2>&1
+rc=$?
+set -e
+if [ "$rc" -eq 42 ]; then
+    pass=$((pass + 1))
+else
+    echo "cl65 -C $CFGNAME.cfg ret42.c $LIBNAME.lib: exit $rc, expected 42: $(cat "$W/cl65.log")"
     fail=$((fail + 1))
 fi
 rm -rf "$W"

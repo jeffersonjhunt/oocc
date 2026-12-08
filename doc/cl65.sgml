@@ -83,6 +83,7 @@ Long options:
   --cpu type                    Set CPU type
   --create-dep name             Create a make dependency file
   --create-full-dep name        Create a full make dependency file
+  --data-model model            Natively, the data model: small or large (oocc)
   --data-name seg               Set the name of the DATA segment
   --debug                       Debug mode
   --debug-info                  Add debug info
@@ -167,8 +168,17 @@ There are a few remaining options that control the behaviour of cl65:
   compiler, assembler and linker do. (oocc: cc65's cl65 defaulted to "c64";
   oocc's compiler has no such target, plans/clean-fork.md, unit 3.) OODOS
   programs are built with <tt/-t oodos/. The "none" target has no linker
-  config, so a link with it needs <tt/-C &lt;config&gt;/; without one, cl65
-  says so.
+  config and no library, so a link with it needs <tt/-C &lt;config&gt;/
+  (without one, cl65 says so) and names its library, as a run816 program
+  does: <tt>cl65 -O -C run816.cfg -o hello.bin hello.c oocc.lib</tt>.
+
+
+  <tag><tt>--data-model model</tt></tag>
+
+  oocc: passed to the compiler, which compiles in the small data model (the
+  default) or the large one (<tt/--data-model large/). The program links with
+  its model's library: <tt/oocc-large.lib/ by <tt/run816-large.cfg/ for
+  run816. <tt/-t oodos/ is always the large model.
 
 
   <tag><tt>--no-target-lib</tt></tag>
