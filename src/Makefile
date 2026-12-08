@@ -1,3 +1,4 @@
+# Altered for oocc by Jefferson J Hunt @ OOE, 2026.
 # ---- Display info during parsing phase ----
 SILENT:=$(findstring s,$(word 1, $(MAKEFLAGS)))
 ifneq ($(SILENT),s)
@@ -8,18 +9,12 @@ ifneq ($(shell echo),)
   CMD_EXE = 1
 endif
 
-PROGS = ar65     \
-        ca65     \
-        cc65     \
-        chrcvt65 \
-        cl65     \
-        co65     \
-        da65     \
-        grc65    \
-        ld65     \
-        od65     \
-        sim65    \
-        sp65
+PROGS = ar65 \
+        ca65 \
+        cc65 \
+        cl65 \
+        ld65 \
+        od65
 
 .PHONY: all mostlyclean clean install zip avail unavail bin $(PROGS)
 
@@ -193,21 +188,6 @@ $(eval $(call OBJS_template,common))
 	$(AR) r $@ $? $(CATERR)
 
 $(foreach prog,$(PROGS),$(eval $(call PROG_template,$(prog))))
-
-
-.PHONY: dbginfo dbgsh test
-
-test: dbginfo dbgsh
-
-$(eval $(call OBJS_template,dbginfo))
-
-dbginfo: $(dbginfo_OBJS)
-
-../wrk/dbgsh$(EXE_SUFFIX): $(dbginfo_OBJS) ../wrk/common/common.a
-	$(if $(QUIET),echo LINK:$@)
-	$(CC) $(LDFLAGS) -o $@ $^ $(LDLIBS)
-
-dbgsh: ../wrk/dbgsh$(EXE_SUFFIX)
 
 
 -include $(DEPS)
