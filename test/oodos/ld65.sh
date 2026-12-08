@@ -16,8 +16,10 @@
 #   RODATA segment's kind (byte 64: ld65's code, 1, where mk816.py's is rodata, 2; the loader treats them alike);
 #   (SPIN, which oodos builds the same way, is younger than the pin);
 # - alignments: a config's `align = $10000' on a memory area's first segment and a source's `.align $10000' make it
-#   bank-aligned (the segment entry's byte 2, 16); anything from $200 to $8000 is refused, from the config or the
-#   source, and so is a bank's alignment on a segment after the first.
+#   bank-aligned (the segment entry's byte 2, 16); anything from $200 to $8000, or 3, is refused, from the config or
+#   the source, and so is a bank's alignment on a segment after the first, and a segment not on its own alignment
+#   (DATA's `.align $100' after 3 bytes of RODATA);
+# - a whole bank of C's BSS is padded, and so refused (65,537 bytes), where BLKT's, assembly's, isn't.
 #
 # Usage: test/oodos/ld65.sh BINDIR
 set -e
@@ -163,7 +165,7 @@ for a in '$10000 1' '1 $10000'; do
     fi
 done
 # refused: $1000 from the config or the source
-for a in '$1000 1' '1 $1000' '$200 1' '$8000 1'; do
+for a in '$1000 1' '1 $1000' '$200 1' '$8000 1' '3 1' '1 3'; do
     set -- $a
     if align1 "$1" "$2"; then
         bad "align $1, .align $2: linked"
@@ -178,6 +180,26 @@ if "$BIN/ld65" -C "$H/kinds.cfg" -o "$W/al2.816" "$W/al2.o" >"$W/al2.log" 2>&1; 
     bad "a bank's alignment after RODATA: linked"
 elif grep -q "the loader keeps a bank's alignment only at a memory area's start" "$W/al2.log"; then ok
 else bad "a bank's alignment after RODATA: refused, but not for its alignment: $(cat "$W/al2.log")"
+fi
+# refused: a segment not on its own alignment (DATA's .align $100, 3 bytes into its area)
+printf '        .setcpu "65816"\n        .export start\n        .segment "CODE"\nstart:  rtl\n        .segment "RODATA"\n        .byte 1, 2, 3\n        .segment "DATA"\n        .align $100\n        .byte 1\n' >"$W/al3.s"
+"$BIN/ca65" -o "$W/al3.o" "$W/al3.s"
+if "$BIN/ld65" -C "$H/kinds.cfg" -o "$W/al3.816" "$W/al3.o" >"$W/al3.log" 2>&1; then
+    bad "DATA's .align \$100 after 3 bytes of RODATA: linked"
+elif grep -q "is aligned to \$100, but starts \$3 bytes into memory area .DATA., not on its alignment" "$W/al3.log"
+then ok
+else bad "DATA's .align \$100 after 3 bytes of RODATA: refused, but not for its alignment: $(cat "$W/al3.log")"
+fi
+
+# A whole bank of C's BSS (the review's L1): its last object's end would wrap, so it gets the pad and is refused
+sed 's/^\(    LIBCODE2: start = $070000, size = $10000, type = ro, file = %O;\)$/\1\n    BIG:     start = $080000, size = $10000, type = rw, file = %O;/
+     s/^\(    BSS: *load = DATA, *type = bss, define = yes;\)$/\1\n    BIGBSS:  load = BIG,     type = bss;/' "$R/lib/oodos.cfg" >"$W/big.cfg"
+[ "$(grep -c 'BIG' "$W/big.cfg")" -eq 2 ] || bad "oodos.cfg's LIBCODE2 or BSS line changed"
+printf '#pragma bss-name (push,"BIGBSS")\nchar a[32768];\nchar b[32768];\n#pragma bss-name (pop)\nint main (void) { return a[0] + b[32767]; }\n' >"$W/big.c"
+if "$BIN/cl65" -t oodos -C "$W/big.cfg" -o "$W/big.816" "$W/big.c" >"$W/big.log" 2>&1; then
+    bad "a whole bank of C's BSS: linked"
+elif grep -q "Memory area .BIG. holds 65537 bytes" "$W/big.log"; then ok
+else bad "a whole bank of C's BSS: refused, but not by its size: $(cat "$W/big.log")"
 fi
 
 rm -rf "$W"

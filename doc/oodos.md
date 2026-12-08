@@ -214,23 +214,29 @@ and relocates (`start` is only the link's address; it must be on a page). An emp
   ```
 
 - **Alignment.** A segment is placed on a page, anywhere in its bank, unless it is **bank-aligned**, at a bank's
-  start. A segment is bank-aligned when its area is a whole bank (65,536 bytes), or when the **first segment of its
-  area** has `align = $10000` in the config or `.align $10000` in the source. For a segment smaller than a bank
+  start. A segment is bank-aligned when its area is a whole bank (65,536 bytes), or when the **segment at its area's
+  offset 0** (its first, with bytes) has `align = $10000` in the config or `.align $10000` in the source. For a
+  segment smaller than a bank
   whose data must start a bank (code and data apart, say), put the alignment on its area's first segment:
 
   ```
       RODATA:  load = DATA, type = ro, define = yes, align = $10000;
   ```
 
-  The loader keeps only those: any alignment that divides a page (up to `$100`) is kept wherever the segment goes,
-  and a bank's at an area's start. Anything else is refused by ld65, from the config or the source alike: an
-  alignment from `$200` to `$8000`, which the loader wouldn't keep ("the loader keeps a page's alignment at most"),
-  and a bank's on a segment that isn't at its area's start. `align_load` doesn't apply: a `.816` segment is loaded
-  where it runs, so a segment with different `load` and `run` areas is refused.
+  The loader keeps only those: an alignment that divides a page (1, 2, 4 ... `$100`) is kept wherever the segment
+  goes, and a bank's at the area's offset 0. **Every other alignment is refused** by ld65, from the config or the
+  source alike: one from `$200` to `$8000`, or one that doesn't divide a page such as 3 ("the loader keeps a page's
+  alignment at most"); a bank's on a segment that isn't at its area's offset 0; and a segment that doesn't sit on
+  its own alignment within its area (a source's `.align $100` on a segment that the config leaves 3 bytes in, which
+  ld65 itself only warns of). `align_load` doesn't apply: a `.816` segment is loaded where it runs, so a segment
+  with different `load` and `run` areas is refused.
 
-- **Size.** An area holds at most a bank. A `rw` area whose bytes in memory are whole pages gets one byte of BSS
-  more (spec 9.3, above), so such an area is at most 65,535 bytes, but for an area of exactly 65,536 bytes of BSS
-  alone (none of it in the file), which isn't padded: a buffer of a whole bank, for hand-written code.
+- **Size and the pad.** An area holds at most a bank. **Every `rw` area whose bytes in memory are whole pages gets
+  one byte of BSS more** (spec 9.3, above), so such an area is at most 65,535 bytes. That includes an area holding
+  the entry, code and data together: its `.816` segment is then one byte bigger than oodos's `mk816.py` writes for
+  the same layout. The one exception is an area of exactly 65,536 bytes of BSS alone (none of it in the file) that
+  no C module has bytes in: a buffer of a whole bank, for hand-written assembly, isn't padded. A whole bank of C's
+  BSS is padded, and so refused ("holds 65537 bytes"), since its last object's end would wrap to the bank's start.
 
 `test/oodos/ld65.sh` builds oodos's own ca65 programs this way (`test/oodos/prog1-o816.cfg` and `prog816-o816.cfg`),
 and compares them with oodos's `mk816.py`'s.

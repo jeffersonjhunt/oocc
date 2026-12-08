@@ -68,7 +68,7 @@
 **
 ** A data segment (rw) whose bytes in memory are whole pages gets one byte of
 ** BSS more (spec/abi-65816.md 9.3: see SetupSegments), but for a BSS segment
-** of exactly a bank.
+** of exactly a bank that holds no C module's bytes (hand-written assembly's).
 */
 
 
@@ -92,6 +92,7 @@
 #include "global.h"
 #include "memarea.h"
 #include "o816.h"
+#include "objdata.h"
 #include "segments.h"
 #include "spool.h"
 
@@ -429,22 +430,61 @@ static void CheckAlign (const SegDesc* SD, const MemoryArea* M, unsigned long Re
 /* An alignment of a segment (the config's or its objects'), which the loader
 ** must keep wherever it puts the memory area: one that divides a page, kept
 ** by every placement, or a bank, at the area's first byte, which makes the
-** .816 segment bank-aligned. Anything else is refused.
+** .816 segment bank-aligned. Anything else is refused, and so is a segment
+** that isn't on its alignment in its area (a source's `.align' that the
+** config doesn't give: ld65 only warns).
 */
 {
-    if (A <= 1 || PAGE % A == 0) {
+    if (A <= 1) {
         return;
     }
-    if (A != BANK) {
+    if (PAGE % A != 0 && A != BANK) {
         Error ("Segment `%s' is aligned to $%lX: the loader keeps a page's alignment at most, "
                "or a bank's at a memory area's start", GetString (SD->Name), A);
     }
-    if (Rel != 0) {
+    if (A == BANK && Rel != 0) {
         Error ("Segment `%s' is aligned to a bank, $%lX bytes into memory area `%s': the loader keeps "
                "a bank's alignment only at a memory area's start", GetString (SD->Name), Rel,
                GetString (M->Name));
     }
-    *Align = ALIGN_BANK;
+    if (Rel % A != 0) {
+        Error ("Segment `%s' is aligned to $%lX, but starts $%lX bytes into memory area `%s', "
+               "not on its alignment", GetString (SD->Name), A, Rel, GetString (M->Name));
+    }
+    if (A == BANK) {
+        *Align = ALIGN_BANK;
+    }
+}
+
+
+
+static int HoldsC (const MemoryArea* M)
+/* Whether a module compiled from C has bytes in a memory area: cc65's native
+** output imports its data model's guard, __oocc_model_small or
+** __oocc_model_large (spec/abi-65816.md 9.1), in every module, whatever it
+** holds (a library's assembly may too, which only makes this stricter)
+*/
+{
+    unsigned Small = GetStringId ("__oocc_model_small");
+    unsigned Large = GetStringId ("__oocc_model_large");
+    unsigned J, K, L;
+
+    for (J = 0; J < CollCount (&M->SegList); ++J) {
+        const SegDesc* SD = CollConstAt (&M->SegList, J);
+        for (K = 0; K < CollCount (&SD->Seg->Sections); ++K) {
+            const Section* Sec = CollConstAt (&SD->Seg->Sections, K);
+            if (Sec->Obj == 0 || Sec->Size == 0) {
+                continue;
+            }
+            for (L = 0; L < CollCount (&Sec->Obj->Imports); ++L) {
+                const Import* I = CollConstAt (&Sec->Obj->Imports, L);
+                if (I->Name == Small || I->Name == Large) {
+                    return 1;
+                }
+            }
+        }
+    }
+    return 0;
 }
 
 
@@ -496,7 +536,8 @@ static void SetupSegments (O816Desc* D, File* F)
             }
             continue;
         }
-        if ((M->Flags & MF_RO) == 0 && (MemEnd & (PAGE - 1)) == 0 && !(MemEnd == BANK && FileEnd == 0)) {
+        if ((M->Flags & MF_RO) == 0 && (MemEnd & (PAGE - 1)) == 0 &&
+            !(MemEnd == BANK && FileEnd == 0 && !HoldsC (M))) {
             /* The loader may put a segment on any page of a bank, its last
             ** page too. A data segment of whole pages could then end on the
             ** bank's last byte, and its last C object with it, which
@@ -505,16 +546,17 @@ static void SetupSegments (O816Desc* D, File* F)
             ** object off that byte. A code segment (ro) isn't padded: oodos.cfg
             ** puts RODATA, like all C data, in the rw data area.
             **
-            ** A BSS segment of exactly a bank (nothing of it in the file) isn't
-            ** padded either: it can only be loaded as a whole bank, and a
-            ** byte more wouldn't fit (oodos's BLKT.816 has one, its BUF, for
-            ** hand-written assembly).
+            ** A BSS segment of exactly a bank (nothing of it in the file) of
+            ** hand-written assembly isn't padded: it can only be loaded as a
+            ** whole bank, and a byte more wouldn't fit (oodos's BLKT.816 has
+            ** one, its BUF). One with a C module's bytes is, and so refused
+            ** below: its last object's end would wrap.
             */
             ++MemEnd;
         }
         if (MemEnd > BANK) {
             Error ("Memory area `%s' holds %lu bytes: a .816 segment is at most 65,536, within a bank, "
-                   "and a data segment's last byte is kept free",
+                   "and a data segment's last byte is kept free (but for a whole bank of assembly's BSS)",
                    GetString (M->Name), MemEnd);
         }
         if (D->Count == SEGS_MAX) {
