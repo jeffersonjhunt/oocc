@@ -111,7 +111,7 @@ The first target is the model OODOS needs most and changes cc65's front end leas
 | **C3** | The optimiser for 65816 code: peephole passes for 16-bit idioms | measured gains, no regressions |
 | **C4** | Far data pointers (a `far` qualifier or a large data model) | tests for data across banks |
 | **C5** | Self-hosting on the OO-2 (OODOS's D14): oocc compiled by oocc, run under OODOS 2.x | after OODOS 2.x has a loader, files and a C library |
-| **C6** | oocc programs under OODOS 2.x (added 2026-12-06): the hosted C library, oocc's PDCLib-based library with an OODOS back end (oodos's `hw/future/oocc-programs.md`; plans/c6-oodos-programs.md) | `test/corpus/val` and `test/corpus/ref` pass as `.816` programs on the published OODOS card |
+| **C6** | oocc programs under OODOS 2.x (added 2026-12-06): the hosted C library, oocc's PDCLib-based library (OOCLib since the clean fork's unit 6) with an OODOS back end (oodos's `hw/future/oocc-programs.md`; plans/c6-oodos-programs.md) | `test/corpus/val` and `test/corpus/ref` pass as `.816` programs on the published OODOS card |
 | **CF** | Floating point (added 2026-12-04, after C2): `float` through the front end and the native code generator, the helpers, software floating point, the OOAP card's path, `math.h`, `printf`'s `%f`/`%e`/`%g` and `strtod` | C programs use the OOAP when it's fitted and run the same without it |
 
 When C2 passes, OODOS's D2 is reopened: the owner chooses whether oocc replaces vbcc. **C2 passed (2026-12-05), and

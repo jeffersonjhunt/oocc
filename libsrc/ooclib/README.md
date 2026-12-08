@@ -1,10 +1,31 @@
-# PDCLib in oocc — an altered version
+# OOCLib: oocc's C library
 
-This is **an altered version of PDCLib**, the Public Domain C Library (CC0; see `COPYING.CC0`), taken from its
-repository at commit 38b588d (2026-08-19). It is oocc's C library for the native 65816 back end
-(`cc65`), compiled by oocc itself (plans/c1e-libc.md, the owner's answer 5). The commit that brought
-it in has it exactly as published; `git log --follow` on any of its files shows every change since.
-Each change in PDCLib's own files is marked `oocc` in a comment.
+OOCLib is the C library of oocc's native 65816 toolchain, compiled by oocc itself (`cc65 -O`). It is the hosted
+library in every native library `make lib` builds (`lib/oocc.lib` and `oocc-large.lib` for run816, `oo2.lib` and
+`oo2-large.lib` for the OO-2, `oodos.lib` for OODOS 2.x programs) and string.h's part of the freestanding
+`oocc-free-large.lib`. Its sources are here, in `libsrc/ooclib` (`functions/`, and `platform/oocc/`, the glue over
+oocc's system layer); its headers are `include/`'s C headers and `include/ooclib/`. Its test drivers, one in each
+source under `#ifdef TEST`, run natively by `test/oocc/ooclib.sh`.
+
+## Origins
+
+OOCLib began as **PDCLib**, the Public Domain C Library, https://github.com/DevSolar/pdclib, released under CC0
+1.0 Universal (`COPYING.CC0` here; `licenses/PDCLib_LICENSE`), taken from its repository at **commit 38b588d
+(2026-08-19)**. The commit that brought it in (dd35bf073, plans/c1e-libc.md, the owner's answer 5) has it exactly
+as published; `git log --follow` on any of its files shows every change since. Each file derived from PDCLib says
+so in its header ("Derived from PDCLib (CC0) ...; part of OOCLib, oocc."), under PDCLib's own notice, which it
+keeps; PDCLib's `Readme.txt`, `Notes.txt` and `Internals.txt` are its own documents. oocc takes nothing more from
+PDCLib (plans/clean-fork.md, the owner's answer 7): stage CF takes what floating point needs by hand.
+
+## Its changes since
+
+- **The names** (the clean fork's unit 6, plans/clean-fork.md): PDCLib's internal names `_PDCLIB_*` are
+  `_OOCLIB_*` (identifiers, macros, include guards and files), `include/pdclib/` is `include/ooclib/`, its
+  `functions/_PDCLIB/` is `functions/_OOCLIB/`, and the folder is `libsrc/ooclib` (`libsrc/pdclib` before).
+- **What oocc doesn't build was removed** (unit 6), below.
+- **The configuration**, oocc's switches, **the bugs fixed**, **the large data model**, **the lean start**,
+  **cc65's choices** and **the platform**: the sections below. Each change in PDCLib's own files is marked `oocc` in
+  a comment.
 
 ## The configuration
 
@@ -24,7 +45,7 @@ under it, since cc65 is not a conforming compiler (no `long long`, no floating p
 
 ## Not built, and removed
 
-What PDCLib has that oocc doesn't build was removed in the clean fork's unit 6 (plans/clean-fork.md), 68 files:
+What PDCLib had that oocc doesn't build was removed in the clean fork's unit 6 (plans/clean-fork.md), 68 files:
 the floating-point ones (`functions/math`, `strtod` and its kin, the `bigint`, `fp` and `print_fp` helpers), the
 `long long` ones (`atoll`, `llabs`, `lldiv`, `strtoll`, `strtoull`), the 8-byte-struct ones (`ldiv`, `imaxdiv`),
 `_dlmalloc` (written for 32-bit and 64-bit machines: `libsrc/stdlib/heap.c` instead), PDCLib's time functions and
@@ -78,7 +99,7 @@ built either (the library has them in assembly, `libsrc/string`) but stay for th
 
 ## The large data model (oocc C4(c), spec/abi-65816.md section 9)
 
-PDCLib is compiled in both data models (`lib/oocc.lib` and `lib/oocc-large.lib`). Under
+OOCLib is compiled in both data models (`lib/oocc.lib` and `lib/oocc-large.lib`). Under
 `__OOCC_LARGE__`, which cc65 defines for `--data-model large`, data pointers are 24 bits in 4 bytes, and three
 things change; the small model's code is as before:
 
@@ -107,11 +128,11 @@ models):
   `_OOCLIB_lc_collate.c`, `_OOCLIB_lconv.c` (with `_OOCLIB_lc_numeric_monetary`), `_OOCLIB_lc_messages.c` (the
   `strerror()` messages) and `_OOCLIB_lc_time.c`. Each has a test driver, as `_OOCLIB_stdinit.c` has.
 
-## Two files tidied for cc65's style check
+## A file tidied for the style check
 
-cc65's checks (`.github/checks`, the gate's first step) reject trailing spaces and executable source files:
-`_OOCLIB_bigint_from_pow10.c` lost the trailing spaces in its table, and `_OOCLIB_load_lc_messages.c` its
-executable bit. Neither changes any code; neither carries an `oocc` comment, so they are listed here.
+The style checks (`ci/style`, doc/style.md) reject executable source files: `_OOCLIB_load_lc_messages.c` lost its
+executable bit. It changes no code and carries no `oocc` comment, so it is listed here. (`_PDCLIB_bigint_from_pow10.c`
+lost the trailing spaces in its table the same way; it went in unit 6.)
 
 ## cc65's choices, where C leaves one (plans/c1e-libc.md, answer 6)
 
@@ -126,7 +147,7 @@ executable bit. Neither changes any code; neither carries an `oocc` comment, so 
 
 ## Beside cc65's headers
 
-The native headers are PDCLib's, with the few of cc65's that oocc keeps beside them in `include/`, so a program may
+The native headers are OOCLib's (PDCLib's), with the few of cc65's that oocc keeps beside them in `include/`, so a program may
 include both; `time.h` is always cc65's. For that:
 
 - `NULL` is defined only where no cc65 header has defined it already.
