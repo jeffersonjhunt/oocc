@@ -38,8 +38,10 @@ Until it does, OODOS carries on with vbcc at `-O0`.
   <sha>`.
 - **The 6502 targets:** superseded 2026-12-08. They no longer have to stay working, and the 6502 output no longer
   has to stay byte-identical until a review after 1.0: what the native toolchain, the oo2 and oodos targets and
-  OODOS don't use goes, in plans/clean-fork.md's units. Until a unit removes them, the 6502 targets still build and
-  their suites still run.
+  OODOS don't use goes, in plans/clean-fork.md's units. Unit 2 removed the 6502 platform libraries, samples,
+  targettest, their configurations, include files and headers, the tools oocc doesn't ship (sim65, da65, grc65,
+  sp65, co65, chrcvt65, dbginfo), util's extras, the 6502 test folders, and with them the 6502 suites in ci; the
+  compiler's 6502 back end and targets stay until unit 3.
 - **Repository:** Gitea, `jeffersonjhunt/oocc`, branch `main`. The owner's practice applies: branches, `--no-ff`
   merges on the owner's word, Gitea only (never GitHub), no force-push, no rebase.
 
@@ -89,8 +91,9 @@ The first target is the model OODOS needs most and changes cc65's front end leas
   - a branch runs `ci/check.sh changed` once, at its end, on arm64 alone: the steps its committed changes choose by
     `ci/test-map.txt`, and the quick ones always. Not per commit, and not again after a merge of main unless what
     landed chooses the same steps or a conflict was settled by hand in code;
-  - shared compiler, assembler or linker code always runs the 6502 suites; the native code generator and optimiser
-    run the differential test at its full seed count;
+  - the native code generator and optimiser run the differential test at its full seed count (that shared compiler,
+    assembler or linker code always ran the 6502 suites lapsed with them, plans/clean-fork.md unit 2; the
+    assembler's and linker's code runs test/asm);
   - a release, or a commit offered to oodos as a pin, runs the full `ci/check.sh` on arm64 and on x86-64 (ren);
   - main after a merge runs nothing if the branch's check ran on that main; content (docs, plans, comments) runs
     nothing; one check per host at a time;
