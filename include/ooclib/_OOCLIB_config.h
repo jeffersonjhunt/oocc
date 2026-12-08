@@ -13,7 +13,7 @@
    is oocc's switch for that: the 64-bit and long long parts of PDCLib's
    headers and functions are left out under it, not removed. Floating point is
    for stage CF (BRIEF.md): its parts of the library aren't built.
-*/
+   Derived from PDCLib (CC0), https://github.com/DevSolar/pdclib; part of OOCLib, oocc. */
 
 #ifndef _OOCLIB_CONFIG_H
 #define _OOCLIB_CONFIG_H _OOCLIB_CONFIG_H

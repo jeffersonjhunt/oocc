@@ -8,7 +8,7 @@
    A temporary file is a host file through run816 (plans/c1e2-hostio.md), named
    "tmpNNNNN.ooc" in run816's working directory: the first such name not taken,
    opened "wb+" and removed when it is closed (fclose()'s _OOCLIB_DELONCLOSE).
-*/
+   Derived from PDCLib (CC0), https://github.com/DevSolar/pdclib; part of OOCLib, oocc. */
 
 #include <errno.h>
 #include <stdio.h>

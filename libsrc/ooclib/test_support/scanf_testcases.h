@@ -1,3 +1,4 @@
+/* Derived from PDCLib (CC0), https://github.com/DevSolar/pdclib; part of OOCLib, oocc. */
 /* SCANF_TEST( expected_rc, input, format, ... ) */
 {
     char buffer[100];

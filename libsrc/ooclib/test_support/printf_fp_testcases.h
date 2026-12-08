@@ -1,3 +1,4 @@
+/* Derived from PDCLib (CC0), https://github.com/DevSolar/pdclib; part of OOCLib, oocc. */
     {
 #if __GNUC__
 #pragma GCC diagnostic push

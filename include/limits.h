@@ -2,7 +2,7 @@
 
    This file is part of the Public Domain C Library (PDCLib).
    Permission is granted to use, modify, and / or redistribute at will.
-*/
+   Derived from PDCLib (CC0), https://github.com/DevSolar/pdclib; part of OOCLib, oocc. */
 
 #ifndef _OOCLIB_LIMITS_H
 #define _OOCLIB_LIMITS_H _OOCLIB_LIMITS_H

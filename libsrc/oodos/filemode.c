@@ -9,7 +9,7 @@
    OODOS's FSO_EXCL: refused if the file is there. x is a flag of oodos.lib's
    own, bit 14 of the stream's status (PDCLib's take bits 0-13), which sys.c's
    _oocc_open reads; the other libraries keep PDCLib's.
-*/
+   Derived from PDCLib (CC0), https://github.com/DevSolar/pdclib; part of OOCLib, oocc. */
 
 #include <stddef.h>
 #include <stdio.h>

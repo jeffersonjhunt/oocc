@@ -6,7 +6,7 @@
    oocc: the native 65816 platform (libsrc/), written for oocc after
    PDCLib's example platform; it calls oocc's system layer (libsrc/sys).
    There is no command processor: system( NULL ) gives 0, as C says it must.
-*/
+   Derived from PDCLib (CC0), https://github.com/DevSolar/pdclib; part of OOCLib, oocc. */
 
 #include <stdlib.h>
 

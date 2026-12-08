@@ -2,7 +2,7 @@
 
    This file is part of the Public Domain C Library (PDCLib).
    Permission is granted to use, modify, and / or redistribute at will.
-*/
+   Derived from PDCLib (CC0), https://github.com/DevSolar/pdclib; part of OOCLib, oocc. */
 
 /* oocc (plans/upstream-three.md): string.h declares strnlen_s(), but PDCLib
    defines it nowhere (UPSTREAM-BUGS.md). This is C11 K.3.7.4.4: 0 for a null
