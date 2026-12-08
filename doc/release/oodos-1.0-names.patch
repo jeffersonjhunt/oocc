@@ -1,5 +1,9 @@
+oodos's change for oocc 1.0's names (oocc's plans/clean-fork.md, units 5 and 6): tools/toolchain/oocc.sh,
+oodos2/fs/Makefile and oodos2/fs/head.s. Base: oodos 8ffe22c (origin/main, 2026-12-08); git apply -p1 from oodos's
+top. To be regenerated against oodos's main at the 1.0 pin move.
+
 diff --git a/oodos2/fs/Makefile b/oodos2/fs/Makefile
-index 16e5e52..057d0a1 100644
+index 333c915..7306af0 100644
 --- a/oodos2/fs/Makefile
 +++ b/oodos2/fs/Makefile
 @@ -8,7 +8,7 @@
@@ -9,9 +13,9 @@ index 16e5e52..057d0a1 100644
 -# (DS2b) oocc's freestanding large-model one, native816-free-large.lib (oocc's doc/oodos.md, spec/abi-65816.md 9.7),
 +# (DS2b) oocc's freestanding large-model one, oocc-free-large.lib (oocc's doc/oodos.md, spec/abi-65816.md 9.7),
  # of which string.h's functions, the runtime helpers and the model's mark are taken. A warning in fs.c, cpm.c or ld.c fails the build; liboofs's go to OUT/warnings.txt.
- #
- # (DS2) This is the OOFS.BIN the cards carry; vbcc's (Makefile.vbcc, head-vbcc.s, oofs.cmd: tools/toolchain/build.sh
-@@ -21,7 +21,7 @@ CC65 := $(OOCC)/bin/cc65
+ 
+ OOCC ?=
+@@ -18,7 +18,7 @@ CC65 := $(OOCC)/bin/cc65
  CA65 := $(OOCC)/bin/ca65
  LD65 := $(OOCC)/bin/ld65
  AR65 := $(OOCC)/bin/ar65
@@ -20,7 +24,7 @@ index 16e5e52..057d0a1 100644
            -I $(OOFS)/include -I $(OOFS)/lib
  AFLAGS := --cpu 65816 -D __OOCC_LARGE__=1
  
-@@ -59,7 +59,7 @@ $(OUT)/liboofs.lib: $(LOBJ)
+@@ -56,7 +56,7 @@ $(OUT)/liboofs.lib: $(LOBJ)
  
  $(OUT)/OOFS.BIN: $(OUT)/head.o $(OUT)/fs.o $(OUT)/cpm.o $(OUT)/ld.o $(OUT)/liboofs.lib oofs.cfg
  	$(LD65) -C oofs.cfg -m $(OUT)/OOFS.map -Ln $(OUT)/OOFS.lbl -o $@ \
@@ -30,10 +34,10 @@ index 16e5e52..057d0a1 100644
  
  .PHONY: all
 diff --git a/oodos2/fs/head.s b/oodos2/fs/head.s
-index 97986eb..9e3b386 100644
+index d9cc847..7de3c3e 100644
 --- a/oodos2/fs/head.s
 +++ b/oodos2/fs/head.s
-@@ -12,7 +12,7 @@
+@@ -11,7 +11,7 @@
  ; gives the image a pool page for D (ofs_dp).
  ;
  ; No crt0: the kernel is what enters OOFS.BIN (DS2b). The image links oocc's freestanding large-model library,
@@ -43,7 +47,7 @@ index 97986eb..9e3b386 100644
  ; memcpy, memmove, memset, memcmp, strcpy and strlen and the runtime helpers (rt816: the multiplies, divides and
  ; __callr0); the library also gives the large model's mark, __oocc_model_large (spec 9.1), so this head no longer
 diff --git a/tools/toolchain/oocc.sh b/tools/toolchain/oocc.sh
-index 718447d..f996eae 100755
+index 255d683..c0652fa 100755
 --- a/tools/toolchain/oocc.sh
 +++ b/tools/toolchain/oocc.sh
 @@ -5,7 +5,7 @@
@@ -55,7 +59,7 @@ index 718447d..f996eae 100755
  #                                the freestanding library OOFS.BIN links), cfg/, include/
  #   oocc.sh oofs OOFS OUT        (DS1) OOFS.BIN by oocc's large model at -O: liboofs from OOFS (a tree holding lib/
  #                                and include/: `git archive` of oofs at its pin, unpatched) with oodos2/fs's C, linked
-@@ -24,12 +24,13 @@
+@@ -23,12 +23,13 @@
  #
  # The pin is test/oo2/CMakeLists.txt's OOCC_PIN (or the environment's OOCC_PIN), a commit on oocc's main; oocc's
  # repository is OOCC_REPO (default ~/workspace/oocc), read by `git archive` only, never changed. The build is
@@ -73,7 +77,7 @@ index 718447d..f996eae 100755
  
  here=$(cd "$(dirname "$0")" && pwd)
  root=$(cd "$here/../.." && pwd)
-@@ -50,15 +51,15 @@ if [ ! -f "$dir/.built" ]; then
+@@ -49,15 +50,15 @@ if [ ! -f "$dir/.built" ]; then
          exit 1
      fi
      jobs=$(nproc 2>/dev/null || echo 4)
