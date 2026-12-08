@@ -525,3 +525,18 @@ removes 10,169 lines and adds 244 (84 files): src 5,587 removed, test 3,348, doc
 6. ca65's EATab comments still name removed CPUs' mnemonics among the kept ones (Table 0: seo, set, slw;
    Table 1: tst). Recommend: trim them in the follow-up of question 2 (comments only).
 7. The 65SC02: its CPU went, its instruction-set bit stayed (above). Recommend: keep it so.
+
+### Unit 4: the review, the questions, and the owner's answers (2026-12-08)
+
+One round by a fresh read-only reviewer at 7bfd7315a: no code defect (instruction tables match main's; 120,183
+sources assembled and linked by the real tools of both trees, 0 differences). The owner: "as recommended".
+- U4R-1 (docs present `-t none` as a link target; none.cfg went in unit 2, so it fails as on main): fixed. The
+  docs say a `none` link needs `-C <config>`, and ld65 and cl65 say so in their error.
+- U4R-2 (ld65 -S naming apple2, ca65's TASS `.prg` example, cl65 listing co65, the CMOS-set line): fixed.
+- U4R-3 (time.h's CLOCKS_PER_SEC branches for macros nothing defines): deferred to unit 5 (include/native816).
+- Questions: 1 the removed .macpack docs go; 2 Relocatable, RelocatableBinFmt and SF_ZP go (`type = zp` is still
+  accepted); 3 `cl65 --print-target-path` goes; 4 cl65's refusal of .grc/.o65/driver files by name stays;
+  5 `.setcpu`'s error names the CPU (new; main never named it); 6 the comments naming removed instructions go,
+  rrf too; 7 CPU_ISET_65SC02 stays (ca65's jmp (abs) check, cc65's coptjmp.c and opcodes.c use it).
+- The first gate's checkstyle failure (TABs in doc/cl65.sgml, written in this unit), which the builder fixed
+  without stopping: accepted.
