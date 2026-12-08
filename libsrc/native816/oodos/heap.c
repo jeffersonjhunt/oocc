@@ -55,6 +55,10 @@ struct Arena {
 #define MIN_BLOCK       6u      /* Room for a free block's next pointer, 4 bytes */
 #define OWN_HDR         6u      /* A block of its own's header: pages, distance, 1 */
 #define OWN_MARK        1u
+/* The largest arena block malloc() takes: a whole arena's, less 2 bytes for
+** one at a bank's end
+*/
+#define ARENA_MAX       (ARENA_BYTES - sizeof (Arena) - 2u)
 
 static Arena*   Arenas;         /* The arenas, oldest first */
 
@@ -88,7 +92,7 @@ static unsigned ArenaNeed (unsigned long Size)
         return 0;
     }
     Need = BlockSize ((size_t) Size);
-    return Need > ARENA_BYTES - sizeof (Arena) - 2u? 0 : Need;
+    return Need > ARENA_MAX? 0 : Need;
 }
 
 
@@ -458,7 +462,10 @@ int posix_memalign (void** MemPtr, size_t Align, size_t Size)
 
 
 size_t __heapmemavail (void)
-/* The bytes free in the arenas */
+/* The bytes free in the arenas, headers included, as cc65's counts its free
+** blocks: a total, not a request malloc() can meet (cc65's doc says as much),
+** and none of OODOS's memory, which malloc() has yet to ask for
+*/
 {
     size_t  Sum = 0;
     Arena*  A;
@@ -475,27 +482,28 @@ size_t __heapmemavail (void)
 
 
 size_t __heapmaxavail (void)
-/* The largest request malloc() can meet now: in an arena, or a block of its
-** own from the longest free run within a bank OODOS has
+/* The largest Size malloc() meets from the arenas' free blocks without
+** asking OODOS for more (cc65's "the largest block that may be allocated
+** from the heap"): the largest whose ArenaNeed is not 0 and fits a free
+** block, so a block no larger than an arena's largest (ArenaNeed's limit),
+** less its header; 0 if there is none
 */
 {
-    struct oodos_mem_info I;
-    size_t  Max = 0;
-    Arena*  A;
-    Block*  B;
+    size_t   Max = 0;
+    unsigned Room;
+    Arena*   A;
+    Block*   B;
 
     for (A = Arenas; A != 0; A = A->Next) {
         for (B = A->Free; B != 0; B = B->Next) {
-            if (B->Size - HDR > Max) {
-                Max = B->Size - HDR;
+            Room = B->Size;
+            if (Room > ARENA_MAX) {
+                Room = ARENA_MAX;
             }
-        }
-    }
-    I.len = sizeof (I);
-    if (oodos_callp (MEM_INFO, &I) == 0 && I.largest1 != 0) {
-        unsigned long Own = (unsigned long) I.largest1 * 256 - OWN_HDR - 1;
-        if (Own > Max) {
-            Max = (size_t) Own;
+            Room &= ~1u;
+            if (Room >= MIN_BLOCK && Room - HDR > Max) {
+                Max = Room - HDR;
+            }
         }
     }
     return Max;
