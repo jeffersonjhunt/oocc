@@ -236,3 +236,17 @@ around here.
 3. **argv on demand:** OODOS only. run816 and the OO-2 go on passing argv always.
 4. **The mechanism is confirmed:** the `__oocc_main` alias that a `main` without parameters exports, with the forced
    import of `initmainargs`.
+
+### After the owner's answers on the build
+
+- **The heap** (e764928c5): `NewArena` asks for 16, 8, 4, 2, then 1 page in the data bank, as long as the arena
+  still holds the block asked for, then for 16 pages anywhere. An arena's extent is its `End`. `HEAPBANK.816`
+  (`test/oodos/lean/heapbank.c`) makes the case itself: it leaves its data bank one free page and no run of 16, and
+  `malloc(10)` must land there, `malloc(300)` elsewhere. It fails against the old `heap.c` ("malloc(10) in the data
+  bank: no"), as FIRST's check did. Both pass now, and FIRST's check is unchanged.
+- **`bss-name-decl`** (bc8df5e1c) is on the large model's list (exit 1). Under OODOS it is not run: its address within
+  the bank depends on where the loader puts the data segment.
+- **diff.sh**, seeds 839001-840000, 500 of them promoted: small, 1000 agreed, 0 failed (488 promoted); large, the
+  same.
+- **The gates at bc8df5e1c:** arm64 "oocc ci PASSED: bc8df5e1c on aarch64", 264 s; x86-64 on ren "oocc ci PASSED:
+  bc8df5e1c on x86_64", 315 s.
