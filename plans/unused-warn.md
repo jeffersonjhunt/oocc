@@ -82,3 +82,12 @@ If their oocc build stops on warnings, the new switch turns it off.
    turn it off.
 
 Say "as recommended", or answer by number. The answers are recorded below, verbatim, before any code.
+
+## The owner's answers (2026-12-07)
+
+"as recommended"
+
+1. The same set as gcc `-Wall`: a variable initialised or assigned but never read, a local or an internal-linkage
+   static, warns "Variable 'x' is set but never read". `w++`, compound assignment, `&v` and `sizeof v` count as
+   reads.
+2. On by default, as cc65's existing unused-variable warning is, with `-W -unused-set-var` to turn it off.
