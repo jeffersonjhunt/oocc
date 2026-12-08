@@ -1859,8 +1859,14 @@ static void DoSetCPU (void)
         SB_Terminate (&CurTok.SVal);
         CPU = FindCPU (SB_GetConstBuf (&CurTok.SVal));
 
-        /* Switch to the new CPU */
-        SetCPU (CPU);
+        /* Switch to the new CPU; oocc: an unknown one is named, as --cpu
+        ** names it
+        */
+        if (CPU == CPU_UNKNOWN) {
+            Error ("Invalid CPU: '%s'", SB_GetConstBuf (&CurTok.SVal));
+        } else {
+            SetCPU (CPU);
+        }
 
         /* Skip the identifier. If the CPU switch was successful, the scanner
          * will treat the input now correctly for the new CPU.
