@@ -836,3 +836,19 @@ as `OOCLIB_`, `pdclib` as `ooclib`, `__CC65_STD` as `__OOCC_STD`):
    Recommend: as done.
 7. **The inert pragmas** (unit 3's B: register-vars, regvaraddr, inline-stdfuncs, allow-eager-inline, "unit 6 may
    decide") weren't in this unit's scope. Recommend: their own small change, or the post-1.0 internal-names unit.
+
+### Unit 6: the review, the questions, and the owner's answers (2026-12-08)
+
+One round by a fresh read-only reviewer at d112fb2a5: nothing critical or major (no live PDCLib name left; the 68
+removed files in no build; the 40 headers preprocessed under each standard, model and target match main's once
+mapped, #line numbers included; line numbers held; the README's history checked against git and upstream PDCLib).
+The owner: "as recommended".
+- U6R-1 (doc/release/oodos-1.0-names.patch does not apply to oodos origin/main 8ffe22c): fixed, regenerated against
+  8ffe22c with its base named, and oodos's byte identity redone there. It is regenerated once more at 1.0.
+- U6R-2 (BRIEF.md:148 says the floating-point parts are switched off, not removed): fixed.
+- U6R-3 (licenses/PDCLib_LICENSE says "three parts" and lists one): fixed.
+- U6R-4 (question 3's list overstated: only the bigint helpers and `_OOCLIB_seed` are unconditional): the plan's
+  text corrected; the recommendation stands.
+- Questions: 1 68 removed, the four mem*.c drivers kept; 2 the tzcode header, its include and its licence note
+  removed in this unit (no oocc compile reads them); 3 the declarations wait for stage CF; 4, 5, 6 as done;
+  7 the four inert pragmas go in the small unit after 1.0 with the internal "816" names.
