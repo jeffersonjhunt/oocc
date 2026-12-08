@@ -12,6 +12,8 @@
 /* EMail:         uz@cc65.org                                                */
 /*                                                                           */
 /*                                                                           */
+/* Altered for oocc by Jefferson J Hunt @ OOE, 2026.                         */
+/*                                                                           */
 /* This software is provided 'as-is', without any expressed or implied       */
 /* warranty.  In no event will the authors be held liable for any damages    */
 /* arising from the use of this software.                                    */
@@ -59,7 +61,6 @@ struct Function {
     int                 Reserved;         /* Reserved local space */
     unsigned            RetLab;           /* Return code label */
     int                 TopLevelSP;       /* SP at function top level */
-    unsigned            RegOffs;          /* Register variable space offset */
     funcflags_t         Flags;            /* Function flags */
     Collection          LocalsBlockStack; /* Stack of blocks with local vars */
 };
@@ -142,12 +143,6 @@ int F_GetStackPtr (const Function* F);
 void F_AllocLocalSpace (Function* F);
 /* Allocate any local space previously reserved. The function will do
 ** nothing if there is no reserved local space.
-*/
-
-int F_AllocRegVar (Function* F, const Type* Type);
-/* Allocate a register variable for the given variable type. If the allocation
-** was successful, return the offset of the register variable in the register
-** bank (zero page storage). If there is no register space left, return -1.
 */
 
 void NewFunc (struct SymEntry* Func, struct FuncDesc* D);

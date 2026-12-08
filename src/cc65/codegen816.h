@@ -10,10 +10,9 @@
 
 /* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
 **
-** Each g_* function in codegen.c calls the n816_* one of the same name when
-** Native816 is set.
-** What isn't built yet stops the compile with an error, through
-** n816_todo, rather than emitting 6502 code.
+** Each g_* function in codegen.c that generates code calls the n816_* one of
+** the same name. What isn't built yet stops the compile with an error, through
+** n816_todo.
 */
 
 

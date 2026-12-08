@@ -59,7 +59,7 @@ static unsigned PtrOffsLow (const ExprDesc* Expr)
 ** (spec/abi-65816.md 9.5): CF_PTRLOW, or 0
 */
 {
-    return Native816 && DataModelLarge && IsClassPtr (Expr->Type) && Expr->IVal > 0 &&
+    return DataModelLarge && IsClassPtr (Expr->Type) && Expr->IVal > 0 &&
            StepOn816 ("ConstIndex")? CF_PTRLOW : 0;
 }
 
@@ -286,7 +286,7 @@ void LoadExpr (unsigned Flags, struct ExprDesc* Expr)
         ** in the large data model every address is 24 bits (an address made
         ** an int has its bank in X, unused)
         */
-        if (Native816 && (DataModelLarge || (CG_TypeOf (Expr->Type) & CF_TYPEMASK) == CF_LONG)) {
+        if ((DataModelLarge || (CG_TypeOf (Expr->Type) & CF_TYPEMASK) == CF_LONG)) {
             Flags |= CF_LONG | CF_UNSIGNED;
         } else {
             Flags |= CF_INT | CF_UNSIGNED;
@@ -295,7 +295,7 @@ void LoadExpr (unsigned Flags, struct ExprDesc* Expr)
         ** offset pointer arithmetic folded outside its object takes its bank
         ** from the object
         */
-        if (Native816 && (Expr->Flags & E_OBJ_BANK) != 0) {
+        if ((Expr->Flags & E_OBJ_BANK) != 0) {
             Flags |= CF_OBJBANK;
         }
         /* Constant of some sort, load it into the primary */

@@ -100,126 +100,6 @@ static void AllocStorage (unsigned DataLabel, void (*UseSeg) (), unsigned Size)
 
 
 
-static void ParseRegisterDecl (Declarator* Decl, int Reg)
-/* Parse the declarator of a register variable. Reg is the offset of the
-** variable in the register bank.
-*/
-{
-    SymEntry* Sym;
-
-    /* Determine if this is a compound variable */
-    int IsCompound = IsClassStruct (Decl->Type) || IsTypeArray (Decl->Type);
-
-    /* Get the size of the variable */
-    unsigned Size = SizeOf (Decl->Type);
-
-    /* Check if this is the main function and we are in cc65 mode. If so, we
-    ** won't save the old contents of the register variables since in cc65
-    ** mode main() may not be called recursively.
-    */
-    int SaveRegVars = (IS_Get (&Standard) != STD_CC65) ||
-                      !F_IsMainFunc (CurrentFunc);
-
-    /* Check for an optional initialization */
-    if (CurTok.Tok == TOK_ASSIGN) {
-
-        /* Skip the '=' */
-        NextToken ();
-
-        /* If the register variable is initialized, the initialization code may
-        ** access other already declared variables. This means that we have to
-        ** allocate them now.
-        */
-        F_AllocLocalSpace (CurrentFunc);
-
-        /* Save the current contents of the register variable on stack. This is
-        ** not necessary for the main function.
-        */
-        if (SaveRegVars) {
-            g_save_regvars (Reg, Size);
-        }
-
-        /* Add the symbol to the symbol table. We do that now, because for
-        ** register variables the current stack pointer is implicitly used
-        ** as location for the save area (maybe unused in case of main()).
-        */
-        Sym = AddLocalSym (Decl->Ident, Decl->Type, Decl->StorageClass, Reg);
-
-        /* Special handling for compound types */
-        if (IsCompound) {
-
-            /* Switch to read only data and define a label for the
-            ** initialization data.
-            */
-            unsigned InitLabel = AllocLabel (g_userodata);
-
-            /* Parse the initialization generating a memory image of the
-            ** data in the RODATA segment. The function does return the size
-            ** of the initialization data, which may be greater than the
-            ** actual size of the type, if the type is a structure with a
-            ** flexible array member that has been initialized. Since we must
-            ** know the size of the data in advance for register variables,
-            ** we cannot allow that here.
-            */
-            if (ParseInit (Sym->Type) != Size) {
-                Error ("Cannot initialize flexible array members of storage class 'register'");
-            }
-
-            /* Generate code to copy this data into the variable space */
-            g_initregister (InitLabel, Reg, Size);
-
-        } else {
-
-            ExprDesc Expr;
-            ED_Init (&Expr);
-
-            /* Parse the expression */
-            hie1 (&Expr);
-
-            /* Convert it to the target type */
-            TypeConversion (&Expr, Sym->Type);
-
-            /* Load the value into the primary */
-            LoadExpr (CF_NONE, &Expr);
-
-            /* Store the value into the variable */
-            g_putstatic (CF_REGVAR | CG_TypeOf (Sym->Type), Reg, 0);
-
-            /* This has to be done at sequence point */
-            DoDeferred (SQP_KEEP_NONE, &Expr);
-        }
-
-        /* Mark the variable as referenced */
-        Sym->Flags |= SC_REF;
-    } else {
-
-        /* Save the current contents of the register variable on stack. This is
-        ** not necessary for the main function.
-        */
-        if (SaveRegVars) {
-            F_AllocLocalSpace (CurrentFunc);
-            g_save_regvars (Reg, Size);
-        }
-
-        /* Add the symbol to the symbol table. We do that now, because for
-        ** register variables the current stack pointer is implicitly used
-        ** as location for the save area (maybe unused in case of main()).
-        */
-        Sym = AddLocalSym (Decl->Ident, Decl->Type, Decl->StorageClass, Reg);
-    }
-
-    /* Cannot allocate a variable of unknown size */
-    if (HasUnknownSize (Sym->Type)) {
-        if (IsTypeArray (Decl->Type)) {
-            Error ("Array '%s' has unknown size", Decl->Ident);
-        } else {
-            Error ("Variable '%s' has unknown size", Decl->Ident);
-        }
-    }
-}
-
-
-
 static void ParseAutoDecl (Declarator* Decl)
 /* Parse the declarator of an auto variable. */
 {
@@ -535,21 +415,16 @@ static int ParseOneDecl (DeclSpec* Spec)
     if ((Decl.StorageClass & SC_DEF) == SC_DEF &&
         (Decl.StorageClass & SC_TYPEMASK) != SC_TYPEDEF) {
 
-        /* If we have a register variable, try to allocate a register and
-        ** convert the declaration to "auto" if this is not possible.
+        /* A register variable is an auto. oocc: natively there are no
+        ** register variables (cc65's 6502 register bank went with the 6502
+        ** back end, plans/clean-fork.md, unit 3).
         */
-        int Reg = 0;    /* Initialize to avoid gcc complains */
-        if ((Decl.StorageClass & SC_STORAGEMASK) == SC_REGISTER &&
-            (Reg = F_AllocRegVar (CurrentFunc, Decl.Type)) < 0) {
-            /* No space for this register variable, convert to auto */
+        if ((Decl.StorageClass & SC_STORAGEMASK) == SC_REGISTER) {
             Decl.StorageClass = (Decl.StorageClass & ~SC_STORAGEMASK) | SC_AUTO;
         }
 
         /* Check the variable type */
-        if ((Decl.StorageClass & SC_STORAGEMASK) == SC_REGISTER) {
-            /* Register variable */
-            ParseRegisterDecl (&Decl, Reg);
-        } else if ((Decl.StorageClass & SC_STORAGEMASK) == SC_AUTO) {
+        if ((Decl.StorageClass & SC_STORAGEMASK) == SC_AUTO) {
             /* Auto variable */
             ParseAutoDecl (&Decl);
         } else if ((Decl.StorageClass & SC_STORAGEMASK) == SC_STATIC) {
@@ -564,7 +439,7 @@ static int ParseOneDecl (DeclSpec* Spec)
         ** local's attributes to no symbol, so the warning that it is never
         ** used at all stays upstream's.
         */
-        if (Native816 && DeclIsUnused (&Decl)) {
+        if (DeclIsUnused (&Decl)) {
             SymEntry* Sym = FindLocalSym (Decl.Ident);
             if (Sym != 0) {
                 ++Sym->Reads;

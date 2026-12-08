@@ -214,7 +214,7 @@ static void CheckSymTable (SymTable* Tab)
                             Warning ("Variable '%s' is defined but never used", Entry->Name);
                         }
                     }
-                } else if (Native816 && IsSetNeverRead (Entry)) {
+                } else if (IsSetNeverRead (Entry)) {
                     /* oocc: natively, one stored to but never read, as gcc's
                     ** -Wall (plans/unused-warn.md)
                     */
@@ -1236,7 +1236,6 @@ SymEntry* AddLabelSym (const char* Name, unsigned Flags)
 
         /* Set a new label number */
         Entry->V.L.Label = GetLocalLabel ();
-        Entry->V.L.IndJumpFrom = NULL;
 
         /* Create Collection for label definition and references */
         Entry->V.L.DefsOrRefs = NewCollection ();

@@ -63,7 +63,6 @@
 #include "global.h"
 #include "segments.h"
 #include "stackptr.h"
-#include "stdfunc.h"
 #include "textseg.h"
 #include "util.h"
 #include "codegen.h"
@@ -442,42 +441,10 @@ void g_enter (unsigned flags, unsigned argsize)
 
 
 
-void g_leave (int DoCleanup attribute ((unused)))
+void g_leave (void)
 /* Function epilogue */
 {
     n816_leave ();
-}
-
-
-
-/*****************************************************************************/
-/*                            Register variables                             */
-/*****************************************************************************/
-
-
-
-void g_swap_regvars (int StackOffs attribute ((unused)), int RegOffs attribute ((unused)),
-                     unsigned Bytes attribute ((unused)))
-/* Swap a register variable with a location on the stack */
-{
-    n816_todo ("register variables");
-}
-
-
-
-void g_save_regvars (int RegOffs attribute ((unused)), unsigned Bytes attribute ((unused)))
-/* Save register variables */
-{
-    n816_todo ("register variables");
-}
-
-
-
-void g_restore_regvars (int StackOffs attribute ((unused)), int RegOffs attribute ((unused)),
-                        unsigned Bytes attribute ((unused)))
-/* Restore register variables */
-{
-    n816_todo ("register variables");
 }
 
 
@@ -526,16 +493,6 @@ void g_leasp (unsigned Flags attribute ((unused)), int Offs)
 /* Fetch the address of the specified symbol into the primary register */
 {
     n816_leasp (Flags, Offs);
-}
-
-
-
-void g_leavariadic (int Offs attribute ((unused)))
-/* Fetch the address of a parameter in a variadic function into the primary
-** register
-*/
-{
-    n816_todo ("a variadic function");
 }
 
 
@@ -1008,15 +965,6 @@ void g_call (unsigned Flags, const char* Label, unsigned ArgSize)
 
 
 
-void g_callind (unsigned Flags attribute ((unused)), unsigned ArgSize attribute ((unused)),
-               int Offs attribute ((unused)))
-/* Call subroutine indirect */
-{
-    n816_todo ("a call through a pointer");
-}
-
-
-
 void g_jump (unsigned Label)
 /* Jump to specified internal label number */
 {
@@ -1387,15 +1335,6 @@ void g_zerobytes (unsigned Count)
     if (Count > 0) {
         AddDataLine ("\t.res\t%u,$00", Count);
     }
-}
-
-
-
-void g_initregister (unsigned Label attribute ((unused)), unsigned Reg attribute ((unused)),
-                     unsigned Size attribute ((unused)))
-/* Initialize a register variable from static initialization data */
-{
-    n816_todo ("a register variable");
 }
 
 

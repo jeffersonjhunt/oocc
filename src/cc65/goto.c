@@ -81,11 +81,8 @@ int GotoStatement (void)
         NextToken ();
 
     } else if (CurTok.Tok == TOK_STAR && IS_Get (&Standard) >= STD_CC65) {
-        SymEntry *arr, *idx, *cur;
-        SymTable *tab;
+        SymEntry *arr, *idx;
         ExprDesc desc;
-        CodeEntry *E;
-        unsigned char val;
 
         ED_Init (&desc);
 
@@ -108,26 +105,18 @@ int GotoStatement (void)
 
             ConsumeLBrack ();
 
-            if (Native816) {
-                n816_todo ("a computed goto");
-            }
+            /* oocc: natively a computed goto is refused; its operand is
+            ** parsed as before, so that the messages after it are the same.
+            ** cc65's 6502 code for it went with the 6502 back end
+            ** (plans/clean-fork.md, unit 3).
+            */
+            n816_todo ("a computed goto");
 
             if (CurTok.Tok == TOK_ICONST) {
-                val = (unsigned char)CurTok.IVal;
                 NextToken ();
 
                 /* Append deferred inc/dec at sequence point */
                 DoDeferred (SQP_KEEP_NONE, &desc);
-
-                if (CPUIsets[CPU] & CPU_ISET_65SC02) {
-                    AddCodeLine ("ldx #$%02X", val * 2);
-                    AddCodeLine ("jmp (.loword(%s),x)", arr->AsmName);
-                } else {
-                    AddCodeLine ("ldy #$%02X", val * 2);
-                    AddCodeLine ("lda %s,y", arr->AsmName);
-                    AddCodeLine ("ldx %s+1,y", arr->AsmName);
-                    AddCodeLine ("jmp callax");
-                }
             } else if (CurTok.Tok == TOK_IDENT &&
                        (idx = FindSym (CurTok.Ident))) {
                 hie10 (&desc);
@@ -135,39 +124,11 @@ int GotoStatement (void)
 
                 /* Append deferred inc/dec at sequence point */
                 DoDeferred (SQP_KEEP_EAX, &desc);
-
-                AddCodeLine ("asl a");
-
-                if (CPUIsets[CPU] & CPU_ISET_65SC02) {
-                    AddCodeLine ("tax");
-                    AddCodeLine ("jmp (.loword(%s),x)", arr->AsmName);
-                } else {
-                    AddCodeLine ("tay");
-                    AddCodeLine ("lda %s,y", arr->AsmName);
-                    AddCodeLine ("ldx %s+1,y", arr->AsmName);
-                    AddCodeLine ("jmp callax");
-                }
             } else {
                 Error ("Only simple expressions are supported for computed goto");
             }
 
             ConsumeRBrack ();
-
-            /* Loop over all target labels, specifying this as a jump point.
-            ** It's not exact -- if there's multiple gotos, the last will be used;
-            ** but, it's needed only so the optimizer does not remove the labels.
-            */
-            E = CS_GetEntry (CS->Code, CS_GetEntryCount (CS->Code) - 1);
-            tab = GetLabelSymTab ();
-            if (tab) {
-                cur = tab->SymHead;
-                while (cur) {
-                    if ((cur->Flags & SC_GOTO_IND) != 0) {
-                        cur->V.L.IndJumpFrom = E;
-                    }
-                    cur = cur->NextSym;
-                }
-            }
         } else {
             /* It was not TOK_IDENT, or we couldn't find the symbol */
             Error ("Array name expected");
@@ -188,11 +149,7 @@ void DoLabel (void)
     SymEntry* Entry = AddLabelSym (CurTok.Ident, SC_DEF);
 
     /* Emit the jump label */
-    CodeLabel* L = CS_AddLabel (CS->Code, LocalLabelName (Entry->V.L.Label));
-
-    if (Entry->V.L.IndJumpFrom) {
-        CollAppend (&L->JumpFrom, Entry->V.L.IndJumpFrom);
-    }
+    CS_AddLabel (CS->Code, LocalLabelName (Entry->V.L.Label));
 
     /* Eat the ident and colon */
     NextToken ();

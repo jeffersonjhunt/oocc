@@ -47,7 +47,6 @@
 #include "loadexpr.h"
 #include "scanner.h"
 #include "stackptr.h"
-#include "stdnames.h"
 #include "symentry.h"
 #include "typecmp.h"
 #include "typeconv.h"
@@ -123,16 +122,8 @@ static void CopyStruct (ExprDesc* LExpr, ExprDesc* RExpr)
         /* Push the address of the rhs as the source of memcpy */
         g_push (CF_PTR | CF_UNSIGNED, 0);
 
-        if (Native816) {
-            /* oocc: copied inline; the destination's address is the result */
-            n816_copy (SizeOf (ltype));
-        } else {
-            /* Load the size of the struct or union into the primary */
-            g_getimmed (CF_INT | CF_UNSIGNED | CF_CONST, SizeOf (ltype), 0);
-
-            /* Call the memcpy function */
-            g_call (CF_FIXARGC, Func_memcpy, 4);
-        }
+        /* oocc: copied inline; the destination's address is the result */
+        n816_copy (SizeOf (ltype));
 
         /* The result is an rvalue referenced in the primary */
         ED_FinalizeRValLoad (LExpr);
@@ -144,9 +135,7 @@ static void CopyStruct (ExprDesc* LExpr, ExprDesc* RExpr)
         ** its loads as they were: (s = t).m = 1 is refused (upstream stores
         ** to s, UPSTREAM-BUGS.md)
         */
-        if (Native816) {
-            LExpr->Flags |= E_NOT_LVAL;
-        }
+        LExpr->Flags |= E_NOT_LVAL;
     }
 
     /* Clear the tested flag set during loading. This is not neccessary
@@ -588,7 +577,7 @@ static void OpAssignArithmetic (const GenDesc* Gen, ExprDesc* Expr, const char* 
                         }
                     }
                 }
-                if (Native816 && (Gen->Func == g_div || Gen->Func == g_mod) &&
+                if ((Gen->Func == g_div || Gen->Func == g_mod) &&
                     SizeOf (ArithmeticConvert (Expr->Type, Expr2.Type)) > SizeOf (Expr->Type)) {
                     /* oocc: C divides in the usual arithmetic conversions'
                     ** type, which here is wider than the target's (i /= 0x20000L,
@@ -693,7 +682,7 @@ void OpAssign (const GenDesc* Gen, ExprDesc* Expr, const char* Op)
     ** allow it here.
     ** Note: IsClassStruct() is also true for union types.
     */
-    if (IsClassStruct (ltype) && Native816 && NoLVal) {
+    if (IsClassStruct (ltype) && NoLVal) {
         /* oocc (H4): natively, after the error, the right side is parsed
         ** and no copy made: the left side may be a value in the primary
         ** that no address reaches, as (c ? s : t) = u's is (upstream copies

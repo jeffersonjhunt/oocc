@@ -249,7 +249,7 @@ unsigned SizeOf (const Type* T)
             /* oocc: natively a function pointer is 24 bits in 4 bytes
             ** (spec/abi-65816.md decision 2)
             */
-            if (Native816 && IsTypeFunc (T + 1)) {
+            if (IsTypeFunc (T + 1)) {
                 return SIZEOF_FUNCPTR816;
             }
             /* oocc: in the large data model a data pointer is 24 bits in 4

@@ -89,7 +89,6 @@ static Function* NewFunction (struct SymEntry* Sym, FuncDesc* D)
     F->Reserved   = 0;
     F->RetLab     = 0;
     F->TopLevelSP = 0;
-    F->RegOffs    = RegisterSpace;
     F->Flags      = IsTypeVoid (F->ReturnType) ? FF_VOID_RETURN : FF_NONE;
 
     InitCollection (&F->LocalsBlockStack);
@@ -162,7 +161,7 @@ int F_CheckParamList (FuncDesc* D, int RequireAll)
     ** bytes; then the stacked arguments, first to last, each in a slot of 2
     ** or 4 bytes. ParamSize is every argument's slot.
     */
-    if (Native816 && IncompleteCount == 0) {
+    if (IncompleteCount == 0) {
         unsigned N;
         Offs = 3;
         ParamSize = 0;
@@ -353,111 +352,6 @@ void F_AllocLocalSpace (Function* F)
 
 
 
-int F_AllocRegVar (Function* F, const Type* Type)
-/* Allocate a register variable for the given variable type. If the allocation
-** was successful, return the offset of the register variable in the register
-** bank (zero page storage). If there is no register space left, return -1.
-*/
-{
-    /* Allow register variables only on top level and if enabled; the native
-    ** 65816 back end has none yet (oocc), so they are autos.
-    */
-    if (IS_Get (&EnableRegVars) && !Native816 &&
-        GetLexicalLevel () == LEX_LEVEL_FUNCTION) {
-
-        /* Get the size of the variable */
-        unsigned Size = CheckedSizeOf (Type);
-
-        /* Do we have space left? */
-        if (F->RegOffs >= Size) {
-            /* Space left. We allocate the variables from high to low addresses,
-            ** so the addressing is compatible with the saved values on stack.
-            ** This allows shorter code when saving/restoring the variables.
-            */
-            F->RegOffs -= Size;
-            return F->RegOffs;
-        }
-    }
-
-    /* No space left or no allocation */
-    return -1;
-}
-
-
-
-static void F_RestoreRegVars (Function* F)
-/* Restore the register variables for the local function if there are any. */
-{
-    const SymEntry* Sym;
-
-    /* If we don't have register variables in this function, bail out early */
-    if (F->RegOffs == RegisterSpace) {
-        return;
-    }
-
-    /* Save the accumulator if needed */
-    if (!F_HasVoidReturn (F)) {
-        g_save (CF_CHAR | CF_FORCECHAR);
-    }
-
-    /* Get the first symbol from the function symbol table */
-    Sym = F->Desc->SymTab->SymHead;
-
-    /* Walk through all symbols checking for register variables */
-    while (Sym) {
-        if (SymIsRegVar (Sym)) {
-
-            /* Check for more than one variable */
-            int Offs       = Sym->V.R.SaveOffs;
-            unsigned Bytes = CheckedSizeOf (Sym->Type);
-
-            while (1) {
-
-                /* Find next register variable */
-                const SymEntry* NextSym = Sym->NextSym;
-                while (NextSym && !SymIsRegVar (NextSym)) {
-                    NextSym = NextSym->NextSym;
-                }
-
-                /* If we have a next one, compare the stack offsets */
-                if (NextSym) {
-
-                    /* We have a following register variable. Get the size */
-                    int Size = CheckedSizeOf (NextSym->Type);
-
-                    /* Adjacent variable? */
-                    if (NextSym->V.R.SaveOffs + Size != Offs) {
-                        /* No */
-                        break;
-                    }
-
-                    /* Adjacent variable */
-                    Bytes += Size;
-                    Offs  -= Size;
-                    Sym   = NextSym;
-
-                } else {
-                    break;
-                }
-            }
-
-            /* Restore the memory range */
-            g_restore_regvars (Offs, Sym->V.R.RegOffs, Bytes);
-
-        }
-
-        /* Check next symbol */
-        Sym = Sym->NextSym;
-    }
-
-    /* Restore the accumulator if needed */
-    if (!F_HasVoidReturn (F)) {
-        g_restore (CF_CHAR | CF_FORCECHAR);
-    }
-}
-
-
-
 static void F_EmitDebugInfo (void)
 /* Emit debug infos for the current function */
 {
@@ -530,15 +424,11 @@ void NewFunc (SymEntry* Func, FuncDesc* D)
     ** or not).
     */
     AddConstSym ("__fixargs__", type_uint, SC_DEF | SC_CONST, D->ParamSize);
-    if ((D->Flags & FD_VARIADIC) && Native816) {
+    if (D->Flags & FD_VARIADIC) {
         /* oocc: natively the callee isn't told the size of its arguments
         ** (spec/abi-65816.md section 3): stdarg.h's va_start needs only the
         ** last named one. No __argsize__.
         */
-    } else if (D->Flags & FD_VARIADIC) {
-        /* Variadic function. The variable must be const. */
-        static const Type T[] = { TYPE(T_UCHAR | T_QUAL_CONST), TYPE(T_END) };
-        AddLocalSym ("__argsize__", T, SC_DEF | SC_REF | SC_AUTO, 0);
     } else {
         /* Non variadic */
         AddConstSym ("__argsize__", type_uchar, SC_DEF | SC_CONST, D->ParamSize);
@@ -567,7 +457,7 @@ void NewFunc (SymEntry* Func, FuncDesc* D)
 
             /* The start-up code doesn't fast-call main(). */
             Func->Type->C |= T_QUAL_CDECL;
-        } else if (Native816) {
+        } else {
             /* oocc: the start-up calls it as it is, without argv */
             g_mainnoargs ();
         }
@@ -585,22 +475,6 @@ void NewFunc (SymEntry* Func, FuncDesc* D)
     /* Allocate a new literal pool */
     PushLiteralPool (Func);
 
-    /* If this is a fastcall function, push the last parameter onto the stack.
-    ** The native 65816 back end pushes the first instead, in g_enter (oocc).
-    */
-    if (D->ParamCount > 0 && IsFastcallFunc (Func->Type) && !Native816) {
-        unsigned Flags;
-
-        /* Generate the push */
-        /* Handle struct/union specially */
-        if (IsClassStruct (D->LastParam->Type)) {
-            Flags = CG_TypeOf (GetStructReplacementType (D->LastParam->Type)) | CF_FORCECHAR;
-        } else {
-            Flags = CG_TypeOf (D->LastParam->Type) | CF_FORCECHAR;
-        }
-        g_push (Flags, 0);
-    }
-
     /* Generate function entry code if needed */
     g_enter (CG_CallFlags (Func->Type), F_GetParamSize (CurrentFunc));
 
@@ -614,9 +488,10 @@ void NewFunc (SymEntry* Func, FuncDesc* D)
 
     /* Emit code to handle the parameters if all of them have complete types */
     if (ParamComplete) {
-        /* Walk through the parameter list and allocate register variable space
-        ** for parameters declared as register. Generate code to swap the contents
-        ** of the register bank with the save area on the stack.
+        /* Walk through the parameter list. oocc: natively there are no
+        ** register variables, so a parameter declared register is an auto
+        ** (cc65's 6502 register bank went with the 6502 back end,
+        ** plans/clean-fork.md, unit 3).
         */
         Param = D->SymTab->SymHead;
         while (Param && (Param->Flags & SC_PARAM) != 0) {
@@ -634,23 +509,9 @@ void NewFunc (SymEntry* Func, FuncDesc* D)
                 }
             }
 
-            /* Check for a register variable */
+            /* A register variable is an auto */
             if (SymIsRegVar (Param)) {
-
-                /* Allocate space */
-                int Reg = F_AllocRegVar (CurrentFunc, RType);
-
-                /* Could we allocate a register? */
-                if (Reg < 0) {
-                    /* No register available: Convert parameter to auto */
-                    SymCvtRegVarToAuto (Param);
-                } else {
-                    /* Remember the register offset */
-                    Param->V.R.RegOffs = Reg;
-
-                    /* Generate swap code */
-                    g_swap_regvars (Param->V.R.SaveOffs, Reg, CheckedSizeOf (RType));
-                }
+                SymCvtRegVarToAuto (Param);
             }
 
             /* Next parameter */
@@ -694,17 +555,8 @@ void NewFunc (SymEntry* Func, FuncDesc* D)
     /* Output the function exit code label */
     g_defcodelabel (F_GetRetLab (CurrentFunc));
 
-    /* Restore the register variables (not necessary for the main function in
-    ** cc65 mode)
-    */
-    int CleanupOnExit = (IS_Get (&Standard) != STD_CC65) ||
-                        !F_IsMainFunc (CurrentFunc);
-    if (CleanupOnExit) {
-        F_RestoreRegVars (CurrentFunc);
-    }
-
     /* Generate the exit code */
-    g_leave (CleanupOnExit);
+    g_leave ();
 
     /* Emit references to imports/exports */
     EmitExternals ();

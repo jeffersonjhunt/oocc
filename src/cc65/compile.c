@@ -415,13 +415,11 @@ void Compile (const char* FileName)
 
     /* Add macros that are always defined */
     DefineNumericMacro ("__OOCC__", GetVersionAsNumber ());
-    if (Native816) {
-        /* oocc: the native 65816 back end (spec/abi-65816.md) */
-        DefineNumericMacro ("__OOCC_NATIVE816__", 1);
-        if (DataModelLarge) {
-            /* oocc: the large data model (section 9.1) */
-            DefineNumericMacro ("__OOCC_LARGE__", 1);
-        }
+    /* oocc: the native 65816 back end (spec/abi-65816.md) */
+    DefineNumericMacro ("__OOCC_NATIVE816__", 1);
+    if (DataModelLarge) {
+        /* oocc: the large data model (section 9.1) */
+        DefineNumericMacro ("__OOCC_LARGE__", 1);
     }
 
     /* Language standard that is supported */
@@ -750,7 +748,7 @@ void FinishCompile (void)
     }
 
     /* oocc: natively, split the code between functions (plans/code-split.md) */
-    if (Native816 && CodeBankLimit > 0) {
+    if (CodeBankLimit > 0) {
         SplitCode ();
     }
 
