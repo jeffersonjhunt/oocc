@@ -575,3 +575,13 @@ compiler warning on an old spelling breaks oodos's unchanged build.
 2. The .sgml docs stay in this unit, updated for the new names; a markdown getting-started page is added.
    Converting the rest belongs to the 1.0 user guide.
 3. The owner tells oodos it is a clean cut.
+
+oodos's reply, through the owner (2026-12-08): oodos stays pinned at oocc 225b0ca4 and moves once, to 1.0, so it
+needs none of the old "native816" spellings. These stay exactly as they are, with no rename or alias: `cl65 -t
+oodos`, oodos.lib, oodos.cfg, `--data-model large` and `__OOCC_LARGE__`. Every user-visible rename is listed in
+the Progress section, for the 1.0 notes.
+
+The owner: "just drop the aliases, dont resend." This supersedes 1's aliases: `--native816` is an unknown option,
+`__OOCC_NATIVE816__` is not defined, and `make -C libsrc native816`, the old library names and include/native816
+are gone. The guard of oodos's unchanged build goes with them; its build with the new names (a patch to oocc.sh and
+oodos2/fs/Makefile, kept for the 1.0 notes) must give OOFS.BIN, ECHO.816 and CTEST.816 byte-identical to main's.
