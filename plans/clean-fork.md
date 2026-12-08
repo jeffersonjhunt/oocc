@@ -332,3 +332,16 @@ Built; not yet reviewed or merged. 3,005 files removed, 277,373 lines, against m
   assembly changes with the header (its imports and string labels), and both scripts pass, free/run.sh plain and -O.
 - **The check:** `ci/check.sh changed` on arm64, full (check.sh changed): "oocc ci (changed: asm free full large misc
   native oo2 oodos oodos-suites pdclib ref run split val) PASSED: 4911d7fc8 on aarch64". No remote gate.
+
+### Unit 2: the owner's answers (2026-12-08)
+
+"1,2,4,5 as recommended."
+1. test/oocc/free's two programs now compile with `-I include/native816`. Before, they silently used cc65's 6502
+   string.h. Accepted as a test fix.
+2. misc.sh's four must-not-compile tests compare their full error output with our own .ref files. Accepted.
+4. The test map's catch-all rules for removed folders, which choose nothing, are removed in unit 3.
+5. No separate review; merge. The guard showed identical library and test/oocc assembly, and oodos's OOFS.BIN,
+   ECHO.816 and CTEST.816, built by oodos's oocc.sh with main and with this branch, are byte-identical.
+
+3 (the five corpus programs that need cc65's 6502 decompressors, lz4, lzsa1, lzsa2, zx02 and zx02_fast): the owner
+asked whether porting the decompressors to the 65816 has future value. The answer is pending.
