@@ -43,7 +43,7 @@ int main(void)
 cl65 -t oodos -O -o HELLO.816 hello.c
 ```
 
-`-t oodos` compiles in the large data model, links `lib/oodos.lib` by `lib/oodos.cfg` and writes the `.816` that
+`-t oodos` compiles in the large data model, links `lib/oodos.lib` by `cfg/oodos.cfg` and writes the `.816` that
 OODOS 2.x loads. Put it on an OOFS volume and run it from the shell. [oodos.md](oodos.md) covers OODOS programs in
 full: `<oodos.h>`, what a program links, its stack and heap, and the freestanding library.
 
@@ -57,18 +57,23 @@ and prints its path:
 RUN816=$(sh ci/run816.sh build-run816)
 ```
 
-Compile, assemble, link with the library by its config, and run:
+Compile, assemble and link with the library by its config, in one line, and run:
+
+```
+cl65 -O -C run816.cfg -o hello.bin hello.c oocc.lib
+$RUN816 hello.bin
+```
+
+The default target, `none`, has no config or library of its own, so the link names both; ld65 finds them by name.
+The steps one by one:
 
 ```
 cc65 -O hello.c -o hello.s
 ca65 hello.s -o hello.o
-ld65 -C lib/run816.cfg -o hello.bin hello.o lib/oocc.lib
-$RUN816 hello.bin
+ld65 -C run816.cfg -o hello.bin hello.o oocc.lib
 ```
 
-`cl65 -O -c hello.c` does the first two steps. Link with ld65 itself, since cl65 adds a library of the target's own
-name, and the default target, `none`, has none. run816's exit code is the program's; a crash is 255 and a cycle
-limit (`-x`) 254.
+run816's exit code is the program's; a crash is 255 and a cycle limit (`-x`) 254.
 
 The headers are found without `-I`. cc65 searches `include/` beside its `bin/`. `-I` adds a folder of your own
 headers.
@@ -80,18 +85,16 @@ headers.
 | Data pointers | 16 bits; all data in bank 0 | 24 bits; static data in one data bank, the heap in any bank |
 | Code | any bank; every call is `JSL` | the same |
 | Predefines | | `__OOCC_LARGE__` (1) |
-| run816's library and config | `lib/oocc.lib`, `lib/run816.cfg` | `lib/oocc-large.lib`, `lib/run816-large.cfg` |
-| The OO-2's (an image its ROM monitor calls) | `lib/oo2.lib`, `lib/oo2.cfg` | `lib/oo2-large.lib`, `lib/oo2-large.cfg` |
-| OODOS 2.x's | | `lib/oodos.lib`, `lib/oodos.cfg` (`cl65 -t oodos`) |
-| Freestanding (no crt0, system layer or heap) | | `lib/oocc-free-large.lib`, with your own config |
+| run816's library and config | `oocc.lib`, `run816.cfg` | `oocc-large.lib`, `run816-large.cfg` |
+| The OO-2's (an image its ROM monitor calls) | `oo2.lib`, `oo2.cfg` | `oo2-large.lib`, `oo2-large.cfg` |
+| OODOS 2.x's | | `oodos.lib`, `oodos.cfg` (`cl65 -t oodos`) |
+| Freestanding (no crt0, system layer or heap) | | `oocc-free-large.lib`, with your own config |
 
 A program is one model throughout: an object of the other model doesn't link. Hand-written assembly for the large
 model is assembled with `ca65 -D __OOCC_LARGE__=1`. The large model, for run816:
 
 ```
-cc65 -O --data-model large hello.c -o hello.s
-ca65 hello.s -o hello.o
-ld65 -C lib/run816-large.cfg -o hello.bin hello.o lib/oocc-large.lib
+cl65 -O --data-model large -C run816-large.cfg -o hello.bin hello.c oocc-large.lib
 ```
 
 The calling convention, the memory layout and both models are in [spec/abi-65816.md](../spec/abi-65816.md).
@@ -103,12 +106,12 @@ The calling convention, the memory layout and both models are in [spec/abi-65816
 | `bin/` | `bin/` | the tools |
 | `include/` | `share/oocc/include/` | the C headers: the C library's (PDCLib's, altered for oocc) and cc65's few |
 | `asminc/` | `share/oocc/asminc/` | ca65's include files and macro packages (`oocc816.inc`, `longbranch.mac`) |
-| `lib/` | `share/oocc/lib/` | the libraries (`oocc.lib`, `oocc-large.lib`, `oocc-free-large.lib`, `oo2*.lib`, `oodos.lib`) and their configs (`run816*.cfg`, `oo2*.cfg`, `oodos.cfg`) |
-| `cfg/` | `share/oocc/cfg/` | `oodos.cfg`, which `ld65 -t oodos` finds by name |
+| `lib/` | `share/oocc/lib/` | the libraries (`oocc.lib`, `oocc-large.lib`, `oocc-free-large.lib`, `oo2*.lib`, `oodos.lib`), and copies of their configs |
+| `cfg/` | `share/oocc/cfg/` | the link configs (`run816*.cfg`, `oo2*.cfg`, `oodos.cfg`), found by name by `ld65 -C` and `-t oodos` |
 | `libsrc/` | | the libraries' sources; `make lib` builds them |
 
-ld65 finds a library named without a path (`oocc.lib`) in its library path, and a config named without a path in
-`cfg/`. The run816 and OO-2 configs are in `lib/`, so name them with their path.
+ld65 finds a library named without a path (`oocc.lib`) in `lib/`, and a config named without a path in `cfg/`,
+beside its `bin/` or installed.
 
 ## The environment
 

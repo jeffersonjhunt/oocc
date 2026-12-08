@@ -13,7 +13,7 @@ cl65 -t oodos -O -o HELLO.816 hello.c
 
 - it compiles native 65816 code in the large data model (`--data-model large`, defining `__OODOS__`);
 - it takes its headers from the native C library (`include/`);
-- it links with `lib/oodos.lib` by `lib/oodos.cfg`;
+- it links with `lib/oodos.lib` by `cfg/oodos.cfg`;
 - ld65 writes the `.816` itself.
 
 Without `-o`, the program is named after the first source file, with `.816`. An object compiled for the small data
