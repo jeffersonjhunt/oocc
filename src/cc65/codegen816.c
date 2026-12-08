@@ -1128,19 +1128,6 @@ void n816_ge (unsigned Flags, unsigned long Val) { Compare (Flags, Val, REL_GE);
 
 
 
-void n816_cmp (unsigned Flags, unsigned long Val)
-/* Compare the primary with Val, setting Z; the primary is kept */
-{
-    if (IsL (Flags)) {
-        n816_todo ("a long immediate compare");
-    } else {
-        Extend (Flags);
-        AddCodeLine ("cmp #$%04X", ConstWord (Flags, Val));
-    }
-}
-
-
-
 void n816_test (unsigned Flags)
 /* Set Z (and N) from the primary */
 {

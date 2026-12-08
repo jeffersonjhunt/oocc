@@ -214,7 +214,7 @@ static void CheckSymTable (SymTable* Tab)
                             Warning ("Variable '%s' is defined but never used", Entry->Name);
                         }
                     }
-                } else if (Native816 && IsSetNeverRead (Entry)) {
+                } else if (IsSetNeverRead (Entry)) {
                     /* oocc: natively, one stored to but never read, as gcc's
                     ** -Wall (plans/unused-warn.md)
                     */
@@ -1134,20 +1134,6 @@ DefOrRef* AddDefOrRef (SymEntry* E, unsigned Flags)
 
 
 
-unsigned short FindSPAdjustment (const char* Name)
-/* Search for an entry in the table of SP adjustments */
-{
-    SymEntry* Entry = FindSymInTable (SPAdjustTab, Name, HashStr (Name));
-
-    if (!Entry) {
-        Internal ("No SP adjustment label entry found");
-    }
-
-    return Entry->V.SPAdjustment;
-}
-
-
-
 SymEntry* AddLabelSym (const char* Name, unsigned Flags)
 /* Add a C goto label to the label table */
 {
@@ -1236,7 +1222,6 @@ SymEntry* AddLabelSym (const char* Name, unsigned Flags)
 
         /* Set a new label number */
         Entry->V.L.Label = GetLocalLabel ();
-        Entry->V.L.IndJumpFrom = NULL;
 
         /* Create Collection for label definition and references */
         Entry->V.L.DefsOrRefs = NewCollection ();
@@ -1330,11 +1315,12 @@ SymEntry* AddLocalSym (const char* Name, const Type* T, unsigned Flags, int Offs
             if ((Flags & SC_ALIAS) != SC_ALIAS) {
                 Entry->V.Offs = Offs;
             }
-        } else if ((Flags & SC_STORAGEMASK) == SC_AUTO) {
+        } else if ((Flags & SC_STORAGEMASK) == SC_AUTO ||
+                   (Flags & SC_STORAGEMASK) == SC_REGISTER) {
+            /* oocc: a register parameter is an auto (function.c), and its
+            ** offset is set with the other parameters' (ParseFuncDecl)
+            */
             Entry->V.Offs = Offs;
-        } else if ((Flags & SC_STORAGEMASK) == SC_REGISTER) {
-            Entry->V.R.RegOffs  = Offs;
-            Entry->V.R.SaveOffs = StackPtr;
         } else if ((Flags & SC_STORAGEMASK) == SC_EXTERN ||
                    (Flags & SC_TYPEMASK) == SC_FUNC) {
             Entry->V.L.Label = Offs;
@@ -1552,14 +1538,6 @@ SymTable* GetFieldSymTab (void)
 
 
 
-SymTable* GetLabelSymTab (void)
-/* Return the global symbol table */
-{
-    return LabelTab;
-}
-
-
-
 int SymIsLocal (const SymEntry* Sym)
 /* Return true if the symbol is declared in the highest lexical level */
 {
@@ -1675,10 +1653,6 @@ void EmitDebugInfo (void)
                 if ((Sym->Flags & SC_STORAGEMASK) == SC_AUTO) {
                     AddTextLine ("%s, \"%s\", \"00\", auto, %d",
                                  Head, Sym->Name, Sym->V.Offs);
-                } else if ((Sym->Flags & SC_STORAGEMASK) == SC_REGISTER) {
-                    AddTextLine ("%s, \"%s\", \"00\", register, \"regbank\", %d",
-                                 Head, Sym->Name, Sym->V.R.RegOffs);
-
                 } else if (SymIsRef (Sym) && !SymIsDef (Sym)) {
                     AddTextLine ("%s, \"%s\", \"00\", %s, \"%s\"",
                                  Head, Sym->Name,

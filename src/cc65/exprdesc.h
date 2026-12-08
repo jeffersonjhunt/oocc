@@ -100,7 +100,9 @@ enum {
     E_LOC_ABS           = 0x0001,       /* Absolute numeric addressed variable */
     E_LOC_GLOBAL        = 0x0002,       /* Global variable */
     E_LOC_STATIC        = 0x0004,       /* Local static variable */
-    E_LOC_REGISTER      = 0x0008,       /* Register variable */
+    /* 0x0008 was cc65's E_LOC_REGISTER, a register variable (oocc: gone,
+    ** plans/clean-fork.md, unit 3)
+    */
     E_LOC_STACK         = 0x0010,       /* Value on the stack */
     E_LOC_PRIMARY       = 0x0020,       /* Temporary in primary register */
     E_LOC_EXPR          = 0x0040,       /* A location that the primary register points to */
@@ -109,7 +111,7 @@ enum {
 
     /* Immutable location addresses (immutable bases and offsets) */
     E_LOC_CONST         = E_LOC_NONE | E_LOC_ABS | E_LOC_GLOBAL | E_LOC_STATIC |
-                          E_LOC_REGISTER | E_LOC_LITERAL | E_LOC_CODE,
+                          E_LOC_LITERAL | E_LOC_CODE,
 
     /* Not-so-immutable location addresses (stack offsets may change dynamically) */
     E_LOC_QUASICONST    = E_LOC_CONST | E_LOC_STACK,
@@ -297,13 +299,6 @@ const char* ED_GetLabelName (const ExprDesc* Expr, long Offs);
 ** call to the function.
 */
 
-int ED_GetStackOffs (const ExprDesc* Expr, int Offs);
-/* Get the stack offset of an address on the stack in Expr taking into account
-** an additional offset in Offs.
-*/
-
-
-
 /*****************************************************************************/
 /*                                Predicates                                 */
 /*****************************************************************************/
@@ -320,12 +315,6 @@ static inline int ED_IsLocAbs (const ExprDesc* Expr)
 /* Return true if the expression is referenced with an absolute address */
 {
     return (Expr->Flags & E_MASK_LOC) == E_LOC_ABS;
-}
-
-static inline int ED_IsLocRegister (const ExprDesc* Expr)
-/* Return true if the expression is located in a register */
-{
-    return (Expr->Flags & E_MASK_LOC) == E_LOC_REGISTER;
 }
 
 static inline int ED_IsLocStack (const ExprDesc* Expr)
@@ -352,12 +341,6 @@ static inline int ED_IsDataBankExpr (const ExprDesc* Expr)
 */
 {
     return (Expr->Flags & (E_MASK_LOC | E_DATA_BANK)) == (E_LOC_EXPR | E_DATA_BANK);
-}
-
-static inline int ED_IsLocLiteral (const ExprDesc* Expr)
-/* Return true if the expression is a string from the literal pool */
-{
-    return (Expr->Flags & E_MASK_LOC) == E_LOC_LITERAL;
 }
 
 static inline int ED_IsLocConst (const ExprDesc* Expr)
@@ -521,12 +504,6 @@ int ED_IsQuasiConstAddr (const ExprDesc* Expr);
 /* Return true if the expression denotes a quasi-constant address of some sort.
 ** This can be a constant address or a stack variable address.
 */
-
-int ED_IsStackAddr (const ExprDesc* Expr);
-/* Return true if the expression denotes a fixed address on stack */
-
-int ED_IsZPInd (const ExprDesc* Expr);
-/* Return true if the expression is located on the zeropage */
 
 int ED_IsNullPtr (const ExprDesc* Expr);
 /* Return true if the given expression is a null pointer.

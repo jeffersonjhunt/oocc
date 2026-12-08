@@ -4,7 +4,7 @@ oocc, the One Off C Compiler
 oocc is the C toolchain for the OO-2 and its operating system, OODOS 2.x. It compiles C to native 65816 code, and
 assembles and links it, with its own C library.
 
-- **A native 65816 code generator** (`cc65 --native816`): native mode with 16-bit registers, calls by `JSL`/`RTL`,
+- **A native 65816 code generator**, cc65's only one: native mode with 16-bit registers, calls by `JSL`/`RTL`,
   arguments and locals on the hardware stack, the compiler's registers on the direct page
   ([spec/abi-65816.md](spec/abi-65816.md)).
 - **Two data models:** small, data in one 64 KB bank with 16-bit pointers; and large (`--data-model large`), data
@@ -60,6 +60,7 @@ own code is under the zlib licence ([LICENSE](LICENSE)).
   ([licenses/LCC-tests_LICENSE](licenses/LCC-tests_LICENSE)). They are test inputs, not part of what oocc ships.
 
 cc65's 6502 platform libraries, its samples, configurations and headers for them, and the tools oocc doesn't ship
-(sim65, da65, grc65, sp65, co65, chrcvt65) are gone. The compiler's 6502 code generator and targets are still in
-the tree, and ca65 and ld65 assemble and link for the 6502, 65C02 and W65C02 as well as the 65816;
+(sim65, da65, grc65, sp65, co65, chrcvt65) are gone, and so are the compiler's 6502 code generator, optimizer and
+targets: it compiles for the 65816 alone, its targets none and oodos (`--native816` is accepted, and does nothing).
+ca65 and ld65 still assemble and link for the 6502, 65C02 and W65C02 as well as the 65816;
 [plans/clean-fork.md](plans/clean-fork.md) says what goes next, and when.

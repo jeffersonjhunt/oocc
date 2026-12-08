@@ -59,7 +59,7 @@ static unsigned PtrOffsLow (const ExprDesc* Expr)
 ** (spec/abi-65816.md 9.5): CF_PTRLOW, or 0
 */
 {
-    return Native816 && DataModelLarge && IsClassPtr (Expr->Type) && Expr->IVal > 0 &&
+    return DataModelLarge && IsClassPtr (Expr->Type) && Expr->IVal > 0 &&
            StepOn816 ("ConstIndex")? CF_PTRLOW : 0;
 }
 
@@ -88,16 +88,6 @@ static void LoadAddress (unsigned Flags, ExprDesc* Expr)
         case E_LOC_LITERAL:
             /* Literal, load address */
             g_getimmed ((Flags | CF_LITERAL) & ~CF_CONST, Expr->Name, Expr->IVal);
-            break;
-
-        case E_LOC_REGISTER:
-            /* Register variable. Taking the address is usually not
-            ** allowed.
-            */
-            if (IS_Get (&AllowRegVarAddr) == 0) {
-                Error ("Cannot take the address of a register variable");
-            }
-            g_getimmed ((Flags | CF_REGVAR) & ~CF_CONST, Expr->Name, Expr->IVal);
             break;
 
         case E_LOC_CODE:
@@ -214,11 +204,6 @@ void LoadExpr (unsigned Flags, struct ExprDesc* Expr)
                 g_getstatic (Flags | CF_LITERAL, Expr->Name, Expr->IVal);
                 break;
 
-            case E_LOC_REGISTER:
-                /* Register variable */
-                g_getstatic (Flags | CF_REGVAR, Expr->Name, Expr->IVal);
-                break;
-
             case E_LOC_CODE:
                 /* Code label location */
                 g_getstatic (Flags | CF_CODE, Expr->Name, Expr->IVal);
@@ -286,7 +271,7 @@ void LoadExpr (unsigned Flags, struct ExprDesc* Expr)
         ** in the large data model every address is 24 bits (an address made
         ** an int has its bank in X, unused)
         */
-        if (Native816 && (DataModelLarge || (CG_TypeOf (Expr->Type) & CF_TYPEMASK) == CF_LONG)) {
+        if ((DataModelLarge || (CG_TypeOf (Expr->Type) & CF_TYPEMASK) == CF_LONG)) {
             Flags |= CF_LONG | CF_UNSIGNED;
         } else {
             Flags |= CF_INT | CF_UNSIGNED;
@@ -295,7 +280,7 @@ void LoadExpr (unsigned Flags, struct ExprDesc* Expr)
         ** offset pointer arithmetic folded outside its object takes its bank
         ** from the object
         */
-        if (Native816 && (Expr->Flags & E_OBJ_BANK) != 0) {
+        if ((Expr->Flags & E_OBJ_BANK) != 0) {
             Flags |= CF_OBJBANK;
         }
         /* Constant of some sort, load it into the primary */

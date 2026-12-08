@@ -51,7 +51,6 @@
 
 /* cc65 */
 #include "codeent.h"
-#include "codeinfo.h"
 #include "codeopt.h"
 #include "codeopt816.h"
 #include "codeseg.h"

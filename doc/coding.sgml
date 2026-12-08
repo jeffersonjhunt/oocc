@@ -1,4 +1,5 @@
 <!doctype linuxdoc system>
+<!-- Altered for oocc by Jefferson J Hunt @ OOE, 2026. -->
 
 <article>
 <title>cc65 coding hints
@@ -247,24 +248,10 @@ instead.
 
 <sect>Use register variables with care<p>
 
-Register variables may give faster and shorter code, but they do also have an
-overhead. Register variables are actually zero page locations, so using them
-saves roughly one cycle per access. The calling routine may also use register
-variables, so the old values have to be saved on function entry and restored
-on exit. Saving and restoring has an overhead of about 70 cycles per 2 byte
-variable. It is easy to see, that - apart from the additional code that is
-needed to save and restore the values - you need to make heavy use of a
-variable to justify the overhead.
-
-As a general rule: Use register variables only for pointers that are
-dereferenced several times in your function, or for heavily used induction
-variables in a loop (with several 100 accesses).
-
-When declaring register variables, try to keep them together, because this
-will allow the compiler to save and restore the old values in one chunk, and
-not in several.
-
-And remember: Register variables must be enabled with <tt/-r/ or <tt/-Or/.
+oocc: natively there are no register variables: <tt/register/ is accepted, and
+the variable is stored as an ordinary local, but its address can't be taken (an
+error, as C requires). cc65's, in the 6502's zero page, and their
+options went with its 6502 back end (oocc's plans/clean-fork.md, unit 3).
 
 
 

@@ -12,6 +12,8 @@
 /* EMail:         uz@cc65.org                                                */
 /*                                                                           */
 /*                                                                           */
+/* Altered for oocc by Jefferson J Hunt @ OOE, 2026.                         */
+/*                                                                           */
 /* This software is provided 'as-is', without any expressed or implied       */
 /* warranty.  In no event will the authors be held liable for any damages    */
 /* arising from the use of this software.                                    */
@@ -105,24 +107,6 @@ void OpenOutputFile ()
         Fatal ("Cannot open output file '%s': %s", OutputFilename, strerror (errno));
     }
     Print (stdout, 1, "Opened output file '%s'\n", OutputFilename);
-}
-
-
-
-void OpenDebugOutputFile (const char* Name)
-/* Open an output file for debugging purposes. Will call Fatal() in case of
-** failures.
-*/
-{
-    /* Output file must not be open and we must have a name*/
-    PRECONDITION (OutputFile == 0);
-
-    /* Open the file */
-    OutputFile = fopen (Name, "w");
-    if (OutputFile == 0) {
-        Fatal ("Cannot open debug output file '%s': %s", Name, strerror (errno));
-    }
-    Print (stdout, 1, "Opened debug output file '%s'\n", Name);
 }
 
 

@@ -12,6 +12,8 @@
 /* EMail:         uz@cc65.org                                                */
 /*                                                                           */
 /*                                                                           */
+/* Altered for oocc by Jefferson J Hunt @ OOE, 2026.                         */
+/*                                                                           */
 /* This software is provided 'as-is', without any expressed or implied       */
 /* warranty.  In no event will the authors be held liable for any damages    */
 /* arising from the use of this software.                                    */
@@ -159,10 +161,6 @@ SymEntry FindStructField (const Type* TypeArray, const char* Name);
 ** value, or an empty entry struct if the field is not found.
 */
 
-unsigned short FindSPAdjustment (const char* Name);
-/* Search for an entry in the table of SP adjustments */
-
-
 /*****************************************************************************/
 /*                       Add stuff to the symbol table                       */
 /*****************************************************************************/
@@ -207,9 +205,6 @@ SymTable* GetGlobalSymTab (void);
 
 SymTable* GetFieldSymTab (void);
 /* Return the current field symbol table */
-
-SymTable* GetLabelSymTab (void);
-/* Return the label symbol table */
 
 int SymIsLocal (const SymEntry* Sym);
 /* Return true if the symbol is declared in the highest lexical level */

@@ -249,7 +249,7 @@ unsigned SizeOf (const Type* T)
             /* oocc: natively a function pointer is 24 bits in 4 bytes
             ** (spec/abi-65816.md decision 2)
             */
-            if (Native816 && IsTypeFunc (T + 1)) {
+            if (IsTypeFunc (T + 1)) {
                 return SIZEOF_FUNCPTR816;
             }
             /* oocc: in the large data model a data pointer is 24 bits in 4
@@ -1092,21 +1092,6 @@ int IsVariadicFunc (const Type* T)
 */
 {
     return (GetFuncDesc (T)->Flags & FD_VARIADIC) != 0;
-}
-
-
-
-int IsFastcallFunc (const Type* T)
-/* Return true if this is a function type or pointer to function type by
-** __fastcall__ calling convention.
-** Check fails if the type is not a function or a pointer to function.
-*/
-{
-    if (GetUnqualRawTypeCode (T) == T_PTR) {
-        /* Pointer to function */
-        ++T;
-    }
-    return !IsVariadicFunc (T) && (AutoCDecl ? IsQualFastcall (T) : !IsQualCDecl (T));
 }
 
 

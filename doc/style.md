@@ -16,8 +16,7 @@ the spaces check).
 - **No executable bit** on a source file (`noexec.sh`). The check is run on a local-disk export, since some host
   mounts report every file as executable.
 - **Sorted tables:** the tables the compiler and assembler search with `bsearch`, between `/* BEGIN SORTED.SH */`
-  and `/* END SORTED.SH */` and in the optimiser's and opcode tables, stay sorted (`sorted.sh`,
-  `sorted_codeopt.sh`, `sorted_opcodes.sh`).
+  and `/* END SORTED.SH */` and in the opcode table, stay sorted (`sorted.sh`, `sorted_opcodes.sh`).
 - **No 6502 module uses `sp`** (`make checksp`, `checksp.sh`, over the 6502 libraries' objects).
 
 ## The essentials

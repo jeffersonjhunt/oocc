@@ -12,6 +12,8 @@
 /* EMail:         uz@cc65.org                                                */
 /*                                                                           */
 /*                                                                           */
+/* Altered for oocc by Jefferson J Hunt @ OOE, 2026.                         */
+/*                                                                           */
 /* This software is provided 'as-is', without any expressed or implied       */
 /* warranty.  In no event will the authors be held liable for any damages    */
 /* arising from the use of this software.                                    */
@@ -146,15 +148,6 @@ Literal* UseLiteral (Literal* L)
 
     /* Return the literal */
     return L;
-}
-
-
-
-void ReleaseLiteral (Literal* L)
-/* Decrement the reference counter for the literal */
-{
-    --L->RefCount;
-    CHECK (L->RefCount >= 0);
 }
 
 

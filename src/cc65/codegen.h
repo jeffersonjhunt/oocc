@@ -122,7 +122,6 @@
 #define CF_IMM          0x0000  /* Value is pure rvalue and has no storage */
 #define CF_ABSOLUTE     0x1000  /* Numeric absolute address */
 #define CF_EXTERNAL     0x2000  /* External */
-#define CF_REGVAR       0x4000  /* Register variable */
 #define CF_LITERAL      0x7000  /* Literal */
 #define CF_PRIMARY      0x8000  /* Value is in primary register */
 #define CF_EXPR         0x9000  /* Value is addressed by primary register */
@@ -285,25 +284,8 @@ void g_scale (unsigned flags, long val);
 void g_enter (unsigned flags, unsigned argsize);
 /* Function prologue */
 
-void g_leave (int DoCleanup);
+void g_leave (void);
 /* Function epilogue */
-
-
-
-/*****************************************************************************/
-/*                            Register variables                             */
-/*****************************************************************************/
-
-
-
-void g_swap_regvars (int StackOffs, int RegOffs, unsigned Bytes);
-/* Swap a register variable with a location on the stack */
-
-void g_save_regvars (int RegOffs, unsigned Bytes);
-/* Save register variables */
-
-void g_restore_regvars (int StackOffs, int RegOffs, unsigned Bytes);
-/* Restore register variables */
 
 
 
@@ -329,11 +311,6 @@ void g_getind (unsigned Flags, unsigned Offs);
 
 void g_leasp (unsigned Flags, int Offs);
 /* Fetch the address of the specified symbol into the primary register */
-
-void g_leavariadic (int Offs);
-/* Fetch the address of a parameter in a variadic function into the primary
-** register
-*/
 
 
 
@@ -424,11 +401,6 @@ void g_save (unsigned flags);
 void g_restore (unsigned flags);
 /* Copy hold register to primary. */
 
-void g_cmp (unsigned flags, unsigned long val);
-/* Immediate compare. The primary register will not be changed, Z flag
-** will be set.
-*/
-
 void g_test (unsigned flags);
 /* Test the value in the primary and set the condition codes */
 
@@ -442,9 +414,6 @@ void g_swap (unsigned flags);
 
 void g_call (unsigned Flags, const char* Label, unsigned ArgSize);
 /* Call the specified subroutine name */
-
-void g_callind (unsigned Flags, unsigned ArgSize, int Offs);
-/* Call subroutine indirect */
 
 void g_jump (unsigned Label);
 /* Jump to specified internal label number */
@@ -511,9 +480,6 @@ void g_defbytes (const void* bytes, unsigned count);
 
 void g_zerobytes (unsigned Count);
 /* Output Count bytes of data initialized with zero */
-
-void g_initregister (unsigned Label, unsigned Reg, unsigned Size);
-/* Initialize a register variable from static initialization data */
 
 void g_initauto (unsigned Label, unsigned Size);
 /* Initialize a local variable at stack offset zero from static data */

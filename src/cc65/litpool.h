@@ -12,6 +12,8 @@
 /* EMail:         uz@cc65.org                                                */
 /*                                                                           */
 /*                                                                           */
+/* Altered for oocc by Jefferson J Hunt @ OOE, 2026.                         */
+/*                                                                           */
 /* This software is provided 'as-is', without any expressed or implied       */
 /* warranty.  In no event will the authors be held liable for any damages    */
 /* arising from the use of this software.                                    */
@@ -70,9 +72,6 @@ typedef struct LiteralPool LiteralPool;
 
 Literal* UseLiteral (Literal* L);
 /* Increase the reference counter for the literal and return it */
-
-void ReleaseLiteral (Literal* L);
-/* Decrement the reference counter for the literal */
 
 void TranslateLiteral (Literal* L);
 /* Translate a literal into the target charset */

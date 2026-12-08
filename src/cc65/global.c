@@ -52,20 +52,20 @@ unsigned char DebugInfo         = 0;    /* Add debug info to the obj */
 unsigned char DumpPredefMacros  = 0;    /* Output predefined macros */
 unsigned char DumpUserMacros    = 0;    /* Output user macros */
 unsigned char PreprocessOnly    = 0;    /* Just preprocess the input */
-unsigned char DebugOptOutput    = 0;    /* Output debug stuff */
-unsigned char Native816         = 0;    /* oocc: the native 65816 back end */
 unsigned char DataModelLarge    = 0;    /* oocc: natively, the large data model */
 unsigned      CodeBankLimit     = 61440;/* oocc: natively, the most code a segment gets before the next */
-unsigned      RegisterSpace     = 6;    /* Space available for register vars */
 
 /* Stackable options */
 IntStack WritableStrings    = INTSTACK(0);  /* Literal strings are r/w */
 IntStack LocalStrings       = INTSTACK(0);  /* Emit string literals immediately */
+/* oocc: InlineStdFuncs, EagerlyInlineFuncs, EnableRegVars and AllowRegVarAddr
+** are only their #pragmas' now, which are accepted and do nothing natively:
+** their options went with the 6502 back end (plans/clean-fork.md, unit 3)
+*/
 IntStack InlineStdFuncs     = INTSTACK(0);  /* Inline some standard functions */
 IntStack EagerlyInlineFuncs = INTSTACK(0);  /* Eagerly inline some known functions */
 IntStack EnableRegVars      = INTSTACK(0);  /* Enable register variables */
 IntStack AllowRegVarAddr    = INTSTACK(0);  /* Allow taking addresses of register vars */
-IntStack RegVarsToCallStack = INTSTACK(0);  /* Save reg variables on call stack */
 IntStack StaticLocals       = INTSTACK(0);  /* Make local variables static */
 IntStack SignedChars        = INTSTACK(0);  /* Make characters signed by default */
 IntStack CheckStack         = INTSTACK(0);  /* Generate stack overflow checks */

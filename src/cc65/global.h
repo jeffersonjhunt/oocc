@@ -60,11 +60,8 @@ extern unsigned char    DebugInfo;              /* Add debug info to the obj */
 extern unsigned char    DumpPredefMacros;       /* Output predefined macros */
 extern unsigned char    DumpUserMacros;         /* Output user macros */
 extern unsigned char    PreprocessOnly;         /* Just preprocess the input */
-extern unsigned char    DebugOptOutput;         /* Output debug stuff */
-extern unsigned char    Native816;              /* oocc: the native 65816 back end (spec/abi-65816.md) */
 extern unsigned char    DataModelLarge;         /* oocc: natively, the large data model (section 9) */
 extern unsigned         CodeBankLimit;          /* oocc: natively, a code segment's most bytes before the next; 0 is no split */
-extern unsigned         RegisterSpace;          /* Space available for register vars */
 
 /* Stackable options */
 extern IntStack         WritableStrings;        /* Literal strings are r/w */
@@ -73,7 +70,6 @@ extern IntStack         InlineStdFuncs;         /* Inline some standard function
 extern IntStack         EagerlyInlineFuncs;     /* Eagerly inline some known functions */
 extern IntStack         EnableRegVars;          /* Enable register variables */
 extern IntStack         AllowRegVarAddr;        /* Allow taking addresses of register vars */
-extern IntStack         RegVarsToCallStack;     /* Save reg variables on call stack */
 extern IntStack         StaticLocals;           /* Make local variables static */
 extern IntStack         SignedChars;            /* Use 'signed char' as the underlying type of 'char' */
 extern IntStack         CheckStack;             /* Generate stack overflow checks */

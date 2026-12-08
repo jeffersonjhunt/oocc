@@ -312,11 +312,8 @@ static CodeEntry* ParseInsn (CodeSeg* S, LineInfo* LI, const char* L)
     /* Try to find the opcode description for the mnemonic */
     OPC = FindOP65 (Mnemo);
 
-    /* If we didn't find the opcode, print an error and bail out. The 65816's
-    ** own instructions are only for native code (oocc), so upstream's CPUs
-    ** keep rejecting them, as they did.
-    */
-    if (OPC == 0 || (IsNative816Opcode (OPC->OPC) && !Native816)) {
+    /* If we didn't find the opcode, print an error and bail out */
+    if (OPC == 0) {
         Error ("ASM code error: %s is not a valid mnemonic", Mnemo);
         return 0;
     }
@@ -351,7 +348,7 @@ static CodeEntry* ParseInsn (CodeSeg* S, LineInfo* LI, const char* L)
             }
 
             /* Check the different indirect modes */
-            if (Native816 && *L == ',' && toupper (SkipSpace (L+1)[0]) == 'S') {
+            if (*L == ',' && toupper (SkipSpace (L+1)[0]) == 'S') {
                 /* 65816: (offset,s),y */
                 L = SkipSpace (SkipSpace (L+1) + 1);
                 if (*L != ')') {
@@ -412,10 +409,7 @@ static CodeEntry* ParseInsn (CodeSeg* S, LineInfo* LI, const char* L)
             break;
 
         case '[':
-            /* 65816: [direct] or [direct],y, in native code only */
-            if (!Native816) {
-                goto Absolute;
-            }
+            /* 65816: [direct] or [direct],y */
             L = ReadToken (L+1, "]", Arg, sizeof (Arg));
             if (*L != ']') {
                 Error ("ASM code error: ']' expected");
@@ -443,10 +437,9 @@ static CodeEntry* ParseInsn (CodeSeg* S, LineInfo* LI, const char* L)
             /* FALLTHROUGH */
 
         default:
-Absolute:
             /* Absolute, maybe indexed */
             L = ReadToken (L, ",", Arg, sizeof (Arg));
-            if (Native816 && (Arg[0] == 'f' || Arg[0] == 'F') && Arg[1] == ':') {
+            if ((Arg[0] == 'f' || Arg[0] == 'F') && Arg[1] == ':') {
                 /* 65816: f:long or f:long,x. The argument is kept without
                 ** its prefix, which the output puts back.
                 */
@@ -485,7 +478,7 @@ Absolute:
                 } else {
                     Reg = toupper (*L);
                     L = SkipSpace (L+1);
-                    if (Reg == 'S' && Native816) {
+                    if (Reg == 'S') {
                         /* 65816: offset,s */
                         AM = AM65_SR;
                     } else if (Reg == 'X') {
@@ -567,7 +560,6 @@ CodeSeg* NewCodeSeg (const char* SegName, SymEntry* Func)
 /* Create a new code segment, initialize and return it */
 {
     unsigned I;
-    const Type* RetType;
 
     /* Allocate memory */
     CodeSeg* S = xmalloc (sizeof (CodeSeg));
@@ -581,22 +573,8 @@ CodeSeg* NewCodeSeg (const char* SegName, SymEntry* Func)
         S->LabelHash[I] = 0;
     }
 
-    /* If we have a function given, get the return type of the function.
-    ** Assume ANY return type besides void will use the A and X registers.
-    */
-    if (S->Func && !IsTypeVoid ((RetType = GetFuncReturnType (Func->Type)))) {
-        if (SizeOf (RetType) == SizeOf (type_long)) {
-            S->ExitRegs = REG_EAX;
-        } else {
-            S->ExitRegs = REG_AX;
-        }
-    } else {
-        S->ExitRegs = REG_NONE;
-    }
-
-    /* Copy the global optimization settings */
+    /* Copy the global optimization setting */
     S->Optimize       = (unsigned char) IS_Get (&Optimize);
-    S->CodeSizeFactor = (unsigned) IS_Get (&CodeSizeFactor);
 
     /* Return the new struct */
     return S;
@@ -786,22 +764,6 @@ void CS_MoveEntries (CodeSeg* S, unsigned Start, unsigned Count, unsigned NewPos
 
 
 
-struct CodeEntry* CS_GetPrevEntry (CodeSeg* S, unsigned Index)
-/* Get the code entry preceeding the one with the index Index. If there is no
-** preceeding code entry, return NULL.
-*/
-{
-    if (Index == 0) {
-        /* This is the first entry */
-        return 0;
-    } else {
-        /* Previous entry available */
-        return CollAtUnchecked (&S->Entries, Index-1);
-    }
-}
-
-
-
 struct CodeEntry* CS_GetNextEntry (CodeSeg* S, unsigned Index)
 /* Get the code entry following the one with the index Index. If there is no
 ** following code entry, return NULL.
@@ -814,28 +776,6 @@ struct CodeEntry* CS_GetNextEntry (CodeSeg* S, unsigned Index)
         /* Code entries left */
         return CollAtUnchecked (&S->Entries, Index+1);
     }
-}
-
-
-
-int CS_GetEntries (CodeSeg* S, struct CodeEntry** List,
-                   unsigned Start, unsigned Count)
-/* Get Count code entries into List starting at index start. Return true if
-** we got the lines, return false if not enough lines were available.
-*/
-{
-    /* Check if enough entries are available */
-    if (Start + Count > CollCount (&S->Entries)) {
-        return 0;
-    }
-
-    /* Copy the entries */
-    while (Count--) {
-        *List++ = CollAtUnchecked (&S->Entries, Start++);
-    }
-
-    /* We have the entries */
-    return 1;
 }
 
 
@@ -1335,116 +1275,6 @@ void CS_ResetMarks (CodeSeg* S, unsigned First, unsigned Last)
 
 
 
-int CS_IsBasicBlock (CodeSeg* S, unsigned First, unsigned Last)
-/* Check if the given code segment range is a basic block. That is, check if
-** First is the only entrance and Last is the only exit. This means that no
-** jump/branch inside the block may jump to an insn below First or after(!)
-** Last, and that no insn may jump into this block from the outside.
-*/
-{
-    unsigned I;
-
-    /* Don't accept invalid ranges */
-    CHECK (First <= Last);
-
-    /* First pass: Walk over the range and remove all marks from the entries */
-    CS_ResetMarks (S, First, Last);
-
-    /* Second pass: Walk over the range checking all labels. Note: There may be
-    ** label on the first insn which is ok.
-    */
-    I = First + 1;
-    while (I <= Last) {
-
-        /* Get the next entry */
-        CodeEntry* E = CS_GetEntry (S, I);
-
-        /* Check if this entry has one or more labels, if so, check which
-        ** entries jump to this label.
-        */
-        unsigned LabelCount = CE_GetLabelCount (E);
-        unsigned LabelIndex;
-        for (LabelIndex = 0; LabelIndex < LabelCount; ++LabelIndex) {
-
-            /* Get this label */
-            CodeLabel* L = CE_GetLabel (E, LabelIndex);
-
-            /* Walk over all entries that jump to this label. Check for each
-            ** of the entries if it is out of the range.
-            */
-            unsigned RefCount = CL_GetRefCount (L);
-            unsigned RefIndex;
-            for (RefIndex = 0; RefIndex < RefCount; ++RefIndex) {
-
-                /* Get the code entry that jumps here */
-                CodeEntry* Ref = CL_GetRef (L, RefIndex);
-
-                /* Walk over out complete range and check if we find the
-                ** refering entry. This is cheaper than using CS_GetEntryIndex,
-                ** because CS_GetEntryIndex will search the complete code
-                ** segment and not just our range.
-                */
-                unsigned J;
-                for (J = First; J <= Last; ++J) {
-                    if (Ref == CS_GetEntry (S, J)) {
-                        break;
-                    }
-                }
-                if (J > Last) {
-                    /* We did not find the entry. This means that the jump to
-                    ** out code segment entry E came from outside the range,
-                    ** which in turn means that the given range is not a basic
-                    ** block.
-                    */
-                    CS_ResetMarks (S, First, Last);
-                    return 0;
-                }
-
-                /* If we come here, we found the entry. Mark it, so we know
-                ** that the branch to the label is in range.
-                */
-                CE_SetMark (Ref);
-            }
-        }
-
-        /* Next entry */
-        ++I;
-    }
-
-    /* Third pass: Walk again over the range and check all branches. If we
-    ** find a branch that is not marked, its target is not inside the range
-    ** (since we checked all the labels in the range before).
-    */
-    I = First;
-    while (I <= Last) {
-
-        /* Get the next entry */
-        CodeEntry* E = CS_GetEntry (S, I);
-
-        /* Check if this is a branch and if so, if it has a mark */
-        if (E->Info & (OF_UBRA | OF_CBRA)) {
-            if (!CE_HasMark (E)) {
-                /* No mark means not a basic block. Before bailing out, be sure
-                ** to remove the marks from the remaining entries.
-                */
-                CS_ResetMarks (S, I+1, Last);
-                return 0;
-            }
-
-            /* Remove the mark */
-            CE_ResetMark (E);
-        }
-
-        /* Next entry */
-        ++I;
-    }
-
-    /* Done - this is a basic block */
-    return 1;
-}
-
-
-
 unsigned long CS_SizeBound (CodeSeg* S)
 /* oocc: an upper bound of the bytes S assembles to as native 65816 code, for
 ** the code split (plans/code-split.md). Each instruction counts at the size
@@ -1527,9 +1357,6 @@ void CS_Output (CodeSeg* S)
         return;
     }
 
-    /* Generate register info */
-    CS_GenRegInfo (S);
-
     /* Output the segment directive */
     WriteOutput (".segment\t\"%s\"\n\n", S->SegName);
 
@@ -1584,264 +1411,4 @@ void CS_Output (CodeSeg* S)
     if (DebugInfo) {
         WriteOutput ("\t.dbg\tline\n");
     }
-
-    /* Free register info */
-    CS_FreeRegInfo (S);
-}
-
-
-
-void CS_FreeRegInfo (CodeSeg* S)
-/* Free register infos for all instructions */
-{
-    unsigned I;
-    for (I = 0; I < CS_GetEntryCount (S); ++I) {
-        CE_FreeRegInfo (CS_GetEntry(S, I));
-    }
-}
-
-
-
-void CS_GenRegInfo (CodeSeg* S)
-/* Generate register infos for all instructions */
-{
-    unsigned I;
-    RegContents Regs;           /* Initial register contents */
-    RegContents* CurrentRegs;   /* Current register contents */
-    int WasJump;                /* True if last insn was a jump */
-    int Done;                   /* All runs done flag */
-
-    /* Be sure to delete all register infos */
-    CS_FreeRegInfo (S);
-
-    /* We may need two runs to get back references right */
-    do {
-
-        /* Assume we're done after this run */
-        Done = 1;
-
-        /* On entry, the register contents are unknown */
-        RC_Invalidate (&Regs);
-        RC_InvalidatePS (&Regs);
-        CurrentRegs = &Regs;
-
-        /* Walk over all insns and note just the changes from one insn to the
-        ** next one.
-        */
-        WasJump = 0;
-        for (I = 0; I < CS_GetEntryCount (S); ++I) {
-
-            CodeEntry* P;
-
-            /* Get the next instruction */
-            CodeEntry* E = CollAtUnchecked (&S->Entries, I);
-
-            /* If the instruction has a label, we need some special handling */
-            unsigned LabelCount = CE_GetLabelCount (E);
-            if (LabelCount > 0) {
-
-                /* Loop over all entry points that jump here. If these entry
-                ** points already have register info, check if all values are
-                ** known and identical. If all values are identical, and the
-                ** preceeding instruction was not an unconditional branch, check
-                ** if the register value on exit of the preceeding instruction
-                ** is also identical. If all these values are identical, the
-                ** value of a register is known, otherwise it is unknown.
-                */
-                CodeLabel* Label = CE_GetLabel (E, 0);
-                unsigned Entry;
-                if (WasJump) {
-                    /* Preceeding insn was an unconditional branch */
-                    CodeEntry* J = CL_GetRef(Label, 0);
-                    if (J->RI) {
-                        Regs = J->RI->Out2;
-                    } else {
-                        RC_Invalidate (&Regs);
-                        RC_InvalidatePS (&Regs);
-                    }
-                    Entry = 1;
-                } else {
-                    Regs = *CurrentRegs;
-                    Entry = 0;
-                }
-
-                while (Entry < CL_GetRefCount (Label)) {
-                    /* Get this entry */
-                    CodeEntry* J = CL_GetRef (Label, Entry);
-                    if (J->RI == 0) {
-                        /* No register info for this entry. This means that the
-                        ** instruction that jumps here is at higher addresses and
-                        ** the jump is a backward jump. We need a second run to
-                        ** get the register info right in this case. Until then,
-                        ** assume unknown register contents.
-                        */
-                        Done = 0;
-                        RC_Invalidate (&Regs);
-                        RC_InvalidatePS (&Regs);
-                        break;
-                    }
-                    if (J->RI->Out2.RegA != Regs.RegA) {
-                        Regs.RegA = UNKNOWN_REGVAL;
-                    }
-                    if (J->RI->Out2.RegX != Regs.RegX) {
-                        Regs.RegX = UNKNOWN_REGVAL;
-                    }
-                    if (J->RI->Out2.RegY != Regs.RegY) {
-                        Regs.RegY = UNKNOWN_REGVAL;
-                    }
-                    if (J->RI->Out2.SRegLo != Regs.SRegLo) {
-                        Regs.SRegLo = UNKNOWN_REGVAL;
-                    }
-                    if (J->RI->Out2.SRegHi != Regs.SRegHi) {
-                        Regs.SRegHi = UNKNOWN_REGVAL;
-                    }
-                    if (J->RI->Out2.Tmp1 != Regs.Tmp1) {
-                        Regs.Tmp1 = UNKNOWN_REGVAL;
-                    }
-                    unsigned PF = J->RI->Out2.PFlags ^ Regs.PFlags;
-                    Regs.PFlags |= ((PF >> 8) | PF | (PF << 8)) & UNKNOWN_PFVAL_ALL;
-                    Regs.ZNRegs &= J->RI->Out2.ZNRegs;
-                    ++Entry;
-                }
-
-                /* Use this register info */
-                CurrentRegs = &Regs;
-
-            }
-
-            /* Generate register info for this instruction */
-            CE_GenRegInfo (E, CurrentRegs);
-
-            /* Remember for the next insn if this insn was an uncondition branch */
-            WasJump = (E->Info & OF_UBRA) != 0;
-
-            /* Output registers for this insn are input for the next */
-            CurrentRegs = &E->RI->Out;
-
-            /* If this insn is a branch on zero flag, we may have more info on
-            ** register contents for one of both flow directions, but only if
-            ** we've gone through a previous instruction.
-            */
-            if (LabelCount == 0 && (E->Info & OF_ZBRA) != 0 && (P = CS_GetPrevEntry (S, I)) != 0) {
-
-                /* Get the branch condition */
-                bc_t BC = GetBranchCond (E->OPC);
-
-                /* Check the previous instruction */
-                switch (P->OPC) {
-
-                    case OP65_ADC:
-                    case OP65_AND:
-                    case OP65_DEA:
-                    case OP65_EOR:
-                    case OP65_INA:
-                    case OP65_LDA:
-                    case OP65_ORA:
-                    case OP65_PLA:
-                    case OP65_SBC:
-                        /* A is zero in one execution flow direction */
-                        if (BC == BC_EQ) {
-                            E->RI->Out2.RegA = 0;
-                        } else {
-                            E->RI->Out.RegA = 0;
-                        }
-                        break;
-
-                    case OP65_CMP:
-                        /* If this is an immidiate compare, the A register has
-                        ** the value of the compare later.
-                        */
-                        if (CE_IsConstImm (P)) {
-                            if (BC == BC_EQ) {
-                                E->RI->Out2.RegA = (unsigned char)P->Num;
-                            } else {
-                                E->RI->Out.RegA = (unsigned char)P->Num;
-                            }
-                        }
-                        break;
-
-                    case OP65_CPX:
-                        /* If this is an immidiate compare, the X register has
-                        ** the value of the compare later.
-                        */
-                        if (CE_IsConstImm (P)) {
-                            if (BC == BC_EQ) {
-                                E->RI->Out2.RegX = (unsigned char)P->Num;
-                            } else {
-                                E->RI->Out.RegX = (unsigned char)P->Num;
-                            }
-                        }
-                        break;
-
-                    case OP65_CPY:
-                        /* If this is an immidiate compare, the Y register has
-                        ** the value of the compare later.
-                        */
-                        if (CE_IsConstImm (P)) {
-                            if (BC == BC_EQ) {
-                                E->RI->Out2.RegY = (unsigned char)P->Num;
-                            } else {
-                                E->RI->Out.RegY = (unsigned char)P->Num;
-                            }
-                        }
-                        break;
-
-                    case OP65_DEX:
-                    case OP65_INX:
-                    case OP65_LDX:
-                    case OP65_PLX:
-                        /* X is zero in one execution flow direction */
-                        if (BC == BC_EQ) {
-                            E->RI->Out2.RegX = 0;
-                        } else {
-                            E->RI->Out.RegX = 0;
-                        }
-                        break;
-
-                    case OP65_DEY:
-                    case OP65_INY:
-                    case OP65_LDY:
-                    case OP65_PLY:
-                        /* X is zero in one execution flow direction */
-                        if (BC == BC_EQ) {
-                            E->RI->Out2.RegY = 0;
-                        } else {
-                            E->RI->Out.RegY = 0;
-                        }
-                        break;
-
-                    case OP65_TAX:
-                    case OP65_TXA:
-                        /* If the branch is a beq, both A and X are zero at the
-                        ** branch target, otherwise they are zero at the next
-                        ** insn.
-                        */
-                        if (BC == BC_EQ) {
-                            E->RI->Out2.RegA = E->RI->Out2.RegX = 0;
-                        } else {
-                            E->RI->Out.RegA = E->RI->Out.RegX = 0;
-                        }
-                        break;
-
-                    case OP65_TAY:
-                    case OP65_TYA:
-                        /* If the branch is a beq, both A and Y are zero at the
-                        ** branch target, otherwise they are zero at the next
-                        ** insn.
-                        */
-                        if (BC == BC_EQ) {
-                            E->RI->Out2.RegA = E->RI->Out2.RegY = 0;
-                        } else {
-                            E->RI->Out.RegA = E->RI->Out.RegY = 0;
-                        }
-                        break;
-
-                    default:
-                        break;
-
-                }
-            }
-        }
-    } while (!Done);
-
 }

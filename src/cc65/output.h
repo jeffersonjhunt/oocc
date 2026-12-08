@@ -12,6 +12,8 @@
 /* EMail:         uz@cc65.org                                                */
 /*                                                                           */
 /*                                                                           */
+/* Altered for oocc by Jefferson J Hunt @ OOE, 2026.                         */
+/*                                                                           */
 /* This software is provided 'as-is', without any expressed or implied       */
 /* warranty.  In no event will the authors be held liable for any damages    */
 /* arising from the use of this software.                                    */
@@ -75,11 +77,6 @@ void MakeDefaultOutputName (const char* InputFilename);
 
 void OpenOutputFile ();
 /* Open the output file. Will call Fatal() in case of failures. */
-
-void OpenDebugOutputFile (const char* Name);
-/* Open an output file for debugging purposes. Will call Fatal() in case of
-** failures.
-*/
 
 void CloseOutputFile ();
 /* Close the output file. Will call Fatal() in case of failures. */

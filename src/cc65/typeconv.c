@@ -68,7 +68,7 @@ static int FuncDataPtrMix (const ExprDesc* Expr, const Type* NewType)
 {
     const Type* OldType = Expr->Type;
     int OldFunc, NewFunc;
-    if (!Native816 || ED_IsNullPtrConstant (Expr)) {
+    if (ED_IsNullPtrConstant (Expr)) {
         return 0;
     }
     OldFunc = IsTypeFunc (OldType) || IsTypeFuncPtr (OldType);

@@ -106,11 +106,6 @@ const char* ED_GetLabelName (const ExprDesc* Expr, long Offs)
             }
             break;
 
-        case E_LOC_REGISTER:
-            /* Register variable */
-            SB_Printf (&Buf, "regbank+%u", (unsigned)((Offs + Expr->Name) & 0xFFFFU));
-            break;
-
         case E_LOC_LITERAL:
             /* Literal in the literal pool */
             if (Offs) {
@@ -139,19 +134,6 @@ const char* ED_GetLabelName (const ExprDesc* Expr, long Offs)
 
 
 
-int ED_GetStackOffs (const ExprDesc* Expr, int Offs)
-/* Get the stack offset of an address on the stack in Expr taking into account
-** an additional offset in Offs.
-*/
-{
-    PRECONDITION (ED_IsLocStack (Expr));
-    Offs += ((int) Expr->IVal) - StackPtr;
-    CHECK (Offs >= 0);          /* Cannot handle negative stack offsets */
-    return Offs;
-}
-
-
-
 /*****************************************************************************/
 /*                                Predicates                                 */
 /*****************************************************************************/
@@ -161,10 +143,9 @@ int ED_GetStackOffs (const ExprDesc* Expr, int Offs)
 int ED_IsLocZP (const ExprDesc* Expr)
 /* Return true if the expression is in a location on a zeropage */
 {
-    return ED_IsLocRegister (Expr) ||
-           (ED_IsLocConst (Expr) &&
-            Expr->Sym != 0       &&
-            (Expr->Sym->Flags & SC_ZEROPAGE) != 0);
+    return ED_IsLocConst (Expr) &&
+           Expr->Sym != 0       &&
+           (Expr->Sym->Flags & SC_ZEROPAGE) != 0;
 }
 
 
@@ -258,22 +239,6 @@ int ED_IsQuasiConstAddr (const ExprDesc* Expr)
     return ED_IsAddrExpr (Expr) && ED_IsLocQuasiConst (Expr);
 }
 
-
-
-
-int ED_IsStackAddr (const ExprDesc* Expr)
-/* Return true if the expression denotes a fixed address on stack */
-{
-    return ED_IsAddrExpr (Expr) && ED_IsLocStack (Expr);
-}
-
-
-
-int ED_IsZPInd (const ExprDesc* Expr)
-/* Return true if the expression is located on the zeropage */
-{
-    return ED_IsIndExpr (Expr) && ED_IsLocZP (Expr);
-}
 
 
 
@@ -541,11 +506,6 @@ void PrintExprDesc (FILE* F, ExprDesc* E)
     if (Flags & E_LOC_STATIC) {
         fprintf (F, "%cE_LOC_STATIC", Sep);
         Flags &= ~E_LOC_STATIC;
-        Sep = ',';
-    }
-    if (Flags & E_LOC_REGISTER) {
-        fprintf (F, "%cE_LOC_REGISTER", Sep);
-        Flags &= ~E_LOC_REGISTER;
         Sep = ',';
     }
     if (Flags & E_LOC_STACK) {

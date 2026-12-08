@@ -80,11 +80,9 @@ struct CodeSeg {
     Collection      Entries;                    /* List of code entries */
     Collection      Labels;                     /* Labels for next insn */
     CodeLabel*      LabelHash[CS_LABEL_HASH_SIZE]; /* Label hash table */
-    unsigned short  ExitRegs;                   /* Register use on exit */
 
-    /* Optimization settings for this segment */
+    /* Optimization setting for this segment */
     unsigned char   Optimize;                   /* On/off switch */
-    unsigned        CodeSizeFactor;
 };
 
 
@@ -142,34 +140,15 @@ void CS_MoveEntries (CodeSeg* S, unsigned Start, unsigned Count, unsigned NewPos
 ** current code end)
 */
 
-static inline void CS_MoveEntry (CodeSeg* S, unsigned OldPos, unsigned NewPos)
-/* Move an entry from one position to another. OldPos is the current position
-** of the entry, NewPos is the new position of the entry.
-*/
-{
-    CollMove (&S->Entries, OldPos, NewPos);
-}
-
 static inline struct CodeEntry* CS_GetEntry (CodeSeg* S, unsigned Index)
 /* Get an entry from the given code segment */
 {
     return CollAt (&S->Entries, Index);
 }
 
-struct CodeEntry* CS_GetPrevEntry (CodeSeg* S, unsigned Index);
-/* Get the code entry preceeding the one with the index Index. If there is no
-** preceeding code entry, return NULL.
-*/
-
 struct CodeEntry* CS_GetNextEntry (CodeSeg* S, unsigned Index);
 /* Get the code entry following the one with the index Index. If there is no
 ** following code entry, return NULL.
-*/
-
-int CS_GetEntries (CodeSeg* S, struct CodeEntry** List,
-                   unsigned Start, unsigned Count);
-/* Get Count code entries into List starting at index start. Return true if
-** we got the lines, return false if not enough lines were available.
 */
 
 unsigned CS_GetEntryIndex (CodeSeg* S, struct CodeEntry* E);
@@ -251,13 +230,6 @@ static inline void CS_ResetAllMarks (CodeSeg* S)
     }
 }
 
-int CS_IsBasicBlock (CodeSeg* S, unsigned First, unsigned Last);
-/* Check if the given code segment range is a basic block. That is, check if
-** First is the only entrance and Last is the only exit. This means that no
-** jump/branch inside the block may jump to an insn below First or after(!)
-** Last, and that no insn may jump into this block from the outside.
-*/
-
 unsigned long CS_SizeBound (CodeSeg* S);
 /* oocc: an upper bound of the bytes S assembles to as native 65816 code */
 
@@ -275,12 +247,6 @@ void CS_OutputEpilogue (const CodeSeg* S);
 
 void CS_Output (CodeSeg* S);
 /* Output the code segment data to a file */
-
-void CS_FreeRegInfo (CodeSeg* S);
-/* Free register infos for all instructions */
-
-void CS_GenRegInfo (CodeSeg* S);
-/* Generate register infos for all instructions */
 
 
 

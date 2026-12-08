@@ -94,9 +94,9 @@ fi
 # The lists of programs not run, for the model (LIBNAME) and OOCC_OPT
 lists() {
     # Not run natively, by program:
-    # - answer 3 (i): inline 6502 assembly, or cc65's 6502 routines (the decompressors, callax):
-    ASM6502="booltrans bug2748 bug2811 bug897 optimizer-bug-pr2262 optshift pr2951 shift-test
-    lz4 lzsa1 lzsa2 zx02 zx02_fast jmp-callax"
+    # - answer 3 (i): inline 6502 assembly, or cc65's 6502 routines (callax). The decompressors' tests (lz4, lzsa1,
+    #   lzsa2, zx02, zx02_fast) were removed (plans/clean-fork.md, unit 3):
+    ASM6502="booltrans bug2748 bug2811 bug897 optimizer-bug-pr2262 optshift pr2951 shift-test jmp-callax"
     # - answer 3 (ii): computed goto; calls wrapped by #pragma wrapped-call:
     GOTO_WRAP="bug1209-ind-goto-rev bug1211-ice-move-refs-1 computedgoto trampoline trampoline-params
     trampoline-varargs"

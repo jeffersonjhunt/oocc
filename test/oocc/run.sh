@@ -15,7 +15,8 @@
 # the code bank limit (the code split), on the line it marks. test/oocc/err/structrv.c must be refused, an error on
 # each line it marks (a member of a struct rvalue stored to); test/oocc/err/structrvok.c, read, must compile; so must
 # test/oocc/err/rvaddr.c and rvaddrok.c (what isn't an lvalue: H4-H6). test/oocc/err/unusedset.c must warn each
-# variable it marks set but never read, and unusedsetok.c none (plans/unused-warn.md).
+# variable it marks set but never read, and unusedsetok.c none (plans/unused-warn.md). test/oocc/err/regaddr.c must be
+# refused on each line it marks: the address of a register object (plans/clean-fork.md, unit 3's review U3R-3).
 # The lean start's exit and flush cases (plans/lean-start.md), test/oocc/lean/*.c: each is run as above, and what it
 # writes to stdout must be its NAME.out exactly; unclosed.c's file, never closed, must hold what it wrote.
 # Then the checks are shown to fail: ret42.c held to 43 must be reported as a failure, and ret42.c with a push
@@ -209,9 +210,25 @@ else
         "rvaddrok.c didn't compile cleanly: $ok"
     fail=$((fail + 1))
 fi
+# test/oocc/err/regaddr.c (plans/clean-fork.md, unit 3's review U3R-3) must be refused: "Cannot take the address of
+# a register variable" on each line marked ERR (the address of an object declared register, or of a part of one, or
+# its array becoming a pointer), and no other message
+want=$(grep -n 'ERR \*/' "$H/err/regaddr.c" | cut -d: -f1 | tr '\n' ' ')
+msgs=$("$BIN/cc65" $MODEL $OOCC_OPT -o "$W/err-regaddr.s" "$H/err/regaddr.c" 2>&1 || true)
+got=$(echo "$msgs" | sed -n "s/.*regaddr\.c:\([0-9]*\): Error: Cannot take the address of a register variable\$/\1/p" |
+    tr '\n' ' ')
+if [ -n "$want" ] && [ "$want" = "$got" ] && [ ! -e "$W/err-regaddr.s" ] &&
+    [ "$(echo "$msgs" | wc -l | tr -d ' ')" -eq "$(($(echo "$want" | wc -w) + 1))" ] &&
+    echo "$msgs" | grep -q "^$(echo "$want" | wc -w | tr -d ' ') errors and 0 warnings generated"; then
+    pass=$((pass + 1))
+else
+    echo "err/regaddr.c: errors on lines '$got', expected '$want'; or other messages; or it wrote output: $msgs"
+    fail=$((fail + 1))
+fi
 # test/oocc/err/unusedset.c (plans/unused-warn.md) must compile, "Variable 'NAME' is set but never read" given for
 # exactly the names each line marks WARN, and WARN-EOF's at the end of the file, and no other message; with -W
-# -unused-set-var none, nor for a 6502 target; unusedsetok.c, what is read or stays silent, must compile with no message
+# -unused-set-var none; unusedsetok.c, what is read or stays silent, must compile with no message. (Its check that a
+# 6502 compile gave none went with the 6502 back end: plans/clean-fork.md, unit 3, the owner's answer 1)
 f=$H/err/unusedset.c
 eof=$(($(wc -l <"$f") + 1))
 want=$(awk -v eof="$eof" '{ n = split($0, w, " "); for (i = 1; i <= n; i++) {
@@ -221,16 +238,15 @@ if msgs=$("$BIN/cc65" --native816 $MODEL $OOCC_OPT -o "$W/unusedset.s" "$f" 2>&1
     got=$(echo "$msgs" | sed -n "s/^.*unusedset\.c:\([0-9]*\): Warning: Variable '\([^']*\)' is set but never read\$/\1 \2/p" |
         sort)
     off=$("$BIN/cc65" --native816 $MODEL $OOCC_OPT -W -unused-set-var -o "$W/unusedset0.s" "$f" 2>&1) || off="failed: $off"
-    six=$("$BIN/cc65" -o "$W/unusedset6.s" "$f" 2>&1) || six="failed: $six"
     ok=$("$BIN/cc65" --native816 $MODEL $OOCC_OPT -o "$W/unusedsetok.s" "$H/err/unusedsetok.c" 2>&1) ||
         ok="failed: $ok"
     if [ -n "$want" ] && [ "$want" = "$got" ] &&
         [ "$(echo "$msgs" | wc -l | tr -d ' ')" -eq "$(echo "$want" | wc -l | tr -d ' ')" ] &&
-        [ -z "$off" ] && [ -z "$six" ] && [ -z "$ok" ]; then
+        [ -z "$off" ] && [ -z "$ok" ]; then
         pass=$((pass + 1))
     else
         echo "err/unusedset.c: warned '$(echo "$got" | tr '\n' ',')', expected '$(echo "$want" | tr '\n' ',')';" \
-            "all its messages: $msgs; with -W -unused-set-var: $off; for the 6502: $six; unusedsetok.c: $ok"
+            "all its messages: $msgs; with -W -unused-set-var: $off; unusedsetok.c: $ok"
         fail=$((fail + 1))
     fi
 else

@@ -784,12 +784,6 @@ int IsVariadicFunc (const Type* T) attribute ((const));
 ** Check fails if the type is not a function or a pointer to function.
 */
 
-int IsFastcallFunc (const Type* T) attribute ((const));
-/* Return true if this is a function type or pointer to function type with
-** __fastcall__ calling convention.
-** Check fails if the type is not a function or a pointer to function.
-*/
-
 FuncDesc* GetFuncDesc (const Type* T) attribute ((const));
 /* Get the FuncDesc pointer from a function or pointer-to-function type */
 

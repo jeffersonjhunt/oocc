@@ -41,7 +41,6 @@
 #include "shiftexpr.h"
 #include "stackptr.h"
 #include "standard.h"
-#include "stdfunc.h"
 #include "symtab.h"
 #include "typecmp.h"
 #include "typeconv.h"
@@ -130,7 +129,6 @@ unsigned CG_AddrModeFlags (const ExprDesc* Expr)
         case E_LOC_ABS:         return CF_ABSOLUTE;
         case E_LOC_GLOBAL:      return CF_EXTERNAL;
         case E_LOC_STATIC:      return CF_STATIC;
-        case E_LOC_REGISTER:    return CF_REGVAR;
         case E_LOC_STACK:       return CF_STACK;
         case E_LOC_PRIMARY:     return CF_PRIMARY;
         case E_LOC_EXPR:        return ED_IsDataBankExpr (Expr)? (CF_EXPR | CF_DATABANK) : CF_EXPR;
@@ -199,7 +197,7 @@ unsigned CG_TypeOf (const Type* T)
             /* oocc: natively a function pointer is 24 bits in 4 bytes, and in
             ** the large data model a data pointer too
             */
-            if (Native816 && (IsTypeFunc (T + 1) || DataModelLarge)) {
+            if (IsTypeFunc (T + 1) || DataModelLarge) {
                 return CF_LONG | CF_UNSIGNED;
             }
             return CF_INT | CF_UNSIGNED;
@@ -228,7 +226,7 @@ unsigned CG_TypeOf (const Type* T)
 
         case T_FUNC:
             /* Treat this as a function pointer */
-            return Native816? (CF_LONG | CF_UNSIGNED) : (CF_INT | CF_UNSIGNED);
+            return CF_LONG | CF_UNSIGNED;
 
         case T_STRUCT:
         case T_UNION:
@@ -613,11 +611,10 @@ static void DoInc (ExprDesc* Expr, unsigned KeepResult)
 
             case E_LOC_GLOBAL:
             case E_LOC_STATIC:
-            case E_LOC_REGISTER:
             case E_LOC_LITERAL:
             case E_LOC_CODE:
-                /* Global variabl, static variable, register variable, pooled
-                ** literal or code label location.
+                /* Global variabl, static variable, pooled literal or code
+                ** label location.
                 */
                 g_addeqstatic (Flags, Expr->Name, Expr->IVal, Val);
                 break;
@@ -701,11 +698,10 @@ static void DoDec (ExprDesc* Expr, unsigned KeepResult)
 
             case E_LOC_GLOBAL:
             case E_LOC_STATIC:
-            case E_LOC_REGISTER:
             case E_LOC_LITERAL:
             case E_LOC_CODE:
-                /* Global variabl, static variable, register variable, pooled
-                ** literal or code label location.
+                /* Global variabl, static variable, pooled literal or code
+                ** label location.
                 */
                 g_subeqstatic (Flags, Expr->Name, Expr->IVal, Val);
                 break;
@@ -761,6 +757,7 @@ void DoDeferred (unsigned Flags, ExprDesc* Expr)
     unsigned    Size = 0;
     int         Count = GetDeferredOpCount ();
     unsigned    StmtFlags = GetSQPFlags ();
+    int         KeepTest;
 
     /* Nothing to be done */
     if (Count <= 0) {
@@ -771,326 +768,43 @@ void DoDeferred (unsigned Flags, ExprDesc* Expr)
     ** stack offsets stay right, and the primary is kept in the hold register
     ** r3 (no g_save is open at a sequence point).
     */
-    if (Native816) {
-        int KeepTest = (StmtFlags & SQP_KEEP_TEST) != 0 ||
-                       ((Flags & SQP_KEEP_TEST) != 0 && ED_NeedsTest (Expr));
-        if ((Flags & SQP_MASK_EAX) != 0 && ED_NeedsPrimary (Expr)) {
-            Size = SizeOf (Expr->Type);
-        }
-        if ((StmtFlags & SQP_MASK_EAX) == SQP_KEEP_EAX) {
-            Size = 4;
-        } else if ((StmtFlags & SQP_MASK_EAX) != 0 && Size < 2) {
-            Size = 2;
-        }
-        if (KeepTest) {
-            AddCodeLine ("php");
-            --StackPtr;
-        }
-        if (Size > 4) {
-            Error ("Unsupported deferred operand size: %u", Size);
-        } else if (Size > 0) {
-            g_save (Size > 2? CF_LONG : CF_INT);
-        }
-        for (I = 0; I < Count; ++I) {
-            DeferredOp* Op = CollAtUnchecked (&DeferredOps, I);
-            if (Op->OpType == DOT_INC) {
-                DoInc (&Op->Expr, OA_NEED_NONE);
-            } else {
-                DoDec (&Op->Expr, OA_NEED_NONE);
-            }
-            xfree (&Op->Expr);
-        }
-        CollDeleteAll (&DeferredOps);
-        if (Size > 0 && Size <= 4) {
-            g_restore (Size > 2? CF_LONG : CF_INT);
-        }
-        if (KeepTest) {
-            AddCodeLine ("plp");
-            ++StackPtr;
-        }
-        Expr->Flags |= E_SIDE_EFFECTS;
-        return;
-    }
-
-    /* Backup some regs/processor flags around the inc/dec */
-    if ((StmtFlags & SQP_KEEP_TEST) != 0 ||
-        ((Flags & SQP_KEEP_TEST) != 0 && ED_NeedsTest (Expr))) {
-        /* Sufficient to add a pair of PHP/PLP for all cases */
-        AddCodeLine ("php");
-    }
-
+    KeepTest = (StmtFlags & SQP_KEEP_TEST) != 0 ||
+               ((Flags & SQP_KEEP_TEST) != 0 && ED_NeedsTest (Expr));
     if ((Flags & SQP_MASK_EAX) != 0 && ED_NeedsPrimary (Expr)) {
         Size = SizeOf (Expr->Type);
     }
-
-    /* Get the size of the backup */
-    if ((StmtFlags & SQP_MASK_EAX) != 0) {
-        switch (StmtFlags & SQP_MASK_EAX) {
-            case SQP_KEEP_A:    if (Size < 1) Size = 1; break;
-            case SQP_KEEP_AX:   if (Size < 2) Size = 2; break;
-            case SQP_KEEP_EAX:  if (Size < 4) Size = 4; break;
-            default:            ;
-        }
+    if ((StmtFlags & SQP_MASK_EAX) == SQP_KEEP_EAX) {
+        Size = 4;
+    } else if ((StmtFlags & SQP_MASK_EAX) != 0 && Size < 2) {
+        Size = 2;
     }
-
-    /* Backup the content of EAX around the inc/dec */
-    if (Size == 1) {
-        AddCodeLine ("pha");
-    } else if (Size == 2) {
-        AddCodeLine ("sta regsave");
-        AddCodeLine ("stx regsave+1");
-    } else if (Size == 3 || Size == 4) {
-        AddCodeLine("jsr saveeax");
-    } else if (Size > 4) {
+    if (KeepTest) {
+        AddCodeLine ("php");
+        --StackPtr;
+    }
+    if (Size > 4) {
         Error ("Unsupported deferred operand size: %u", Size);
+    } else if (Size > 0) {
+        g_save (Size > 2? CF_LONG : CF_INT);
     }
-
     for (I = 0; I < Count; ++I) {
         DeferredOp* Op = CollAtUnchecked (&DeferredOps, I);
-        switch (Op->OpType) {
-
-            case DOT_INC:
-                DoInc (&Op->Expr, OA_NEED_NONE);
-                break;
-
-            case DOT_DEC:
-                DoDec (&Op->Expr, OA_NEED_NONE);
-                break;
+        if (Op->OpType == DOT_INC) {
+            DoInc (&Op->Expr, OA_NEED_NONE);
+        } else {
+            DoDec (&Op->Expr, OA_NEED_NONE);
         }
         xfree (&Op->Expr);
     }
     CollDeleteAll (&DeferredOps);
-
-    /* Restore the content of EAX around the inc/dec */
-    if (Size == 1) {
-        AddCodeLine ("pla");
-    } else if (Size == 2) {
-        AddCodeLine ("lda regsave");
-        AddCodeLine ("ldx regsave+1");
-    } else if (Size == 3 || Size == 4) {
-        AddCodeLine ("jsr resteax");
+    if (Size > 0 && Size <= 4) {
+        g_restore (Size > 2? CF_LONG : CF_INT);
     }
-
-    /* Restore the regs/processor flags around the inc/dec */
-    if ((StmtFlags & SQP_KEEP_TEST) != 0 ||
-        ((Flags & SQP_KEEP_TEST) != 0 && ED_NeedsTest (Expr))) {
-        /* Sufficient to pop the processor flags */
+    if (KeepTest) {
         AddCodeLine ("plp");
+        ++StackPtr;
     }
-
-    /* Expression has had side effects */
     Expr->Flags |= E_SIDE_EFFECTS;
-}
-
-
-
-static unsigned FunctionArgList (FuncDesc* Func, int IsFastcall, ExprDesc* ED)
-/* Parse the argument list of the called function and pass the arguments to it.
-** Depending on several criteria, this may be done by just pushing into each
-** parameter separately, or creating the parameter frame once and then storing
-** arguments into this frame one by one.
-** The function returns the size of the arguments pushed in bytes.
-*/
-{
-    ExprDesc  Expr;
-
-    /* Initialize variables */
-    SymEntry* Param       = 0;  /* Keep gcc silent */
-    unsigned  PushedSize  = 0;  /* Size of arguments pushed */
-    unsigned  PushedCount = 0;  /* Number of arguments pushed */
-    unsigned  FrameSize   = 0;  /* Size of parameter frame */
-    unsigned  FrameParams = 0;  /* Number of parameters in frame */
-    int       FrameOffs   = 0;  /* Offset into parameter frame */
-    int       Ellipsis    = 0;  /* Function is variadic */
-
-    /* Make sure the size of all parameters are known */
-    int ParamComplete = F_CheckParamList (Func, 1);
-
-    /* As an optimization, we may allocate the complete parameter frame at
-    ** once instead of pushing into each parameter as it comes. We may do that,
-    ** if...
-    **
-    **  - optimizations that increase code size are enabled (allocating the
-    **    stack frame at once gives usually larger code).
-    **  - we have more than one parameter to push into (don't count the last
-    **    parameter for __fastcall__ functions).
-    **
-    ** The FrameSize variable will contain a value > 0 if storing into a frame
-    ** (instead of pushing) is enabled.
-    **
-    */
-    if (ParamComplete && IS_Get (&CodeSizeFactor) >= 200) {
-        /* Calculate the number and size of the parameters */
-        FrameParams = Func->ParamCount;
-        FrameSize   = Func->ParamSize;
-        if (FrameParams > 0 && IsFastcall) {
-            /* Last parameter is not pushed into */
-            FrameSize -= CheckedSizeOf (Func->LastParam->Type);
-            --FrameParams;
-        }
-
-        /* Do we have more than one parameter in the frame? */
-        if (FrameParams > 1) {
-            /* Okeydokey, set up the frame */
-            FrameOffs = StackPtr;
-            g_space (FrameSize);
-            StackPtr -= FrameSize;
-        } else {
-            /* Don't use a preallocated frame */
-            FrameSize = 0;
-        }
-    }
-
-    /* Parse the actual argument list */
-    while (CurTok.Tok != TOK_RPAREN) {
-        unsigned Flags;     /* Code generator flags, not expression flags */
-
-        ED_Init (&Expr);
-
-        /* This way, the info of the last parameter won't be cleared */
-        Expr.Flags |= ED->Flags & E_MASK_KEEP_SUBEXPR;
-
-        /* Count arguments */
-        ++PushedCount;
-
-        /* Fetch the pointer to the next argument, check for too many args */
-        if (PushedCount <= Func->ParamCount) {
-            /* Beware: If there are parameters with identical names, they
-            ** cannot go into the same symbol table, which means that, in this
-            ** case of errorneous input, the number of nodes in the symbol
-            ** table and PushedCount are NOT equal. We have to handle this case
-            ** below to avoid segmentation violations. Since we know that this
-            ** problem can only occur if there is more than one parameter,
-            ** we will just use the last one.
-            */
-            if (PushedCount == 1) {
-                /* First argument */
-                Param = Func->SymTab->SymHead;
-            } else if (Param->NextSym != 0) {
-                /* Next argument */
-                Param = Param->NextSym;
-                CHECK ((Param->Flags & SC_PARAM) != 0);
-            }
-        } else if (!Ellipsis) {
-            /* Too many arguments. Do we have an open or empty param. list? */
-            if ((Func->Flags & (FD_VARIADIC | FD_EMPTY)) == 0) {
-                /* End of param list reached, no ellipsis */
-                Error ("Too many arguments in function call");
-            }
-            /* Assume an ellipsis even in case of errors, to avoid an error
-            ** message for each other argument.
-            */
-            Ellipsis = 1;
-        }
-
-        /* Evaluate the argument expression */
-        hie1 (&Expr);
-
-        /* Skip to the next parameter if there are any incomplete types */
-        if (ParamComplete) {
-            /* If we don't have an argument spec., accept anything; otherwise,
-            ** convert the actual argument to the type needed.
-            */
-            Flags = CF_NONE;
-            if (!Ellipsis) {
-
-                /* Convert the argument to the parameter type if needed */
-                TypeConversion (&Expr, Param->Type);
-
-                /* If we have a prototype, chars may be pushed as chars */
-                Flags |= CF_FORCECHAR;
-
-            } else {
-
-                /* No prototype available. Convert array to "pointer to first
-                ** element", function to "pointer to function" and do integral
-                ** promotion if necessary.
-                */
-                TypeConversion (&Expr, StdConversion (Expr.Type));
-
-            }
-
-            /* Handle struct/union specially */
-            if (IsClassStruct (Expr.Type)) {
-                /* Use the replacement type */
-                Flags |= CG_TypeOf (GetStructReplacementType (Expr.Type));
-
-                /* Load the value into the primary if it is not already there */
-                LoadExpr (Flags, &Expr);
-            } else {
-                /* Load the value into the primary if it is not already there */
-                LoadExpr (CF_NONE, &Expr);
-
-                /* Use the type of the argument for the push */
-                Flags |= CG_TypeOf (Expr.Type);
-            }
-
-            /* If this is a fastcall function, don't push the last argument */
-            if ((CurTok.Tok == TOK_COMMA && NextTok.Tok != TOK_RPAREN) || !IsFastcall) {
-                unsigned ArgSize = sizeofarg (Flags);
-
-                if (FrameSize > 0) {
-                    /* We have the space already allocated, store in the frame.
-                    ** Because of invalid type conversions (that have produced an
-                    ** error before), we can end up here with a non-aligned stack
-                    ** frame. Since no output will be generated anyway, handle
-                    ** these cases gracefully instead of doing a CHECK.
-                    */
-                    if (FrameSize >= ArgSize) {
-                        FrameSize -= ArgSize;
-                    } else {
-                        FrameSize = 0;
-                    }
-                    FrameOffs -= ArgSize;
-                    /* Store */
-                    g_putlocal (Flags | CF_NOKEEP, FrameOffs, Expr.IVal);
-                } else {
-                    /* Push the argument */
-                    g_push (Flags, Expr.IVal);
-                }
-
-                /* Calculate total parameter size */
-                PushedSize += ArgSize;
-            }
-        }
-
-        /* Propagate viral flags */
-        ED_PropagateFrom (ED, &Expr);
-
-        /* Check for end of argument list */
-        if (CurTok.Tok != TOK_COMMA) {
-            break;
-        }
-        NextToken ();
-
-        /* Check for stray comma */
-        if (CurTok.Tok == TOK_RPAREN) {
-            Error ("Argument expected after comma");
-            break;
-        }
-
-        DoDeferred (SQP_KEEP_NONE, &Expr);
-    }
-
-    /* Append last deferred inc/dec before the function is called.
-    ** The last parameter needs to be preserved if it is passed in AX/EAX Regs.
-    */
-    DoDeferred (IsFastcall && PushedCount > 0 ? SQP_KEEP_EAX : SQP_KEEP_NONE, &Expr);
-
-    /* Check if we had enough arguments */
-    if (PushedCount < Func->ParamCount) {
-        Error ("Too few arguments in function call");
-    }
-
-    /* The function returns the size of all arguments pushed onto the stack.
-    ** However, if there are parameters missed (which is an error, and was
-    ** flagged by the compiler), AND a stack frame was preallocated above,
-    ** we would lose track of the stackpointer, and generate an internal error
-    ** later. So we correct the value by the parameters that should have been
-    ** pushed into, to avoid an internal compiler error. Since an error was
-    ** generated before, no code will be output anyway.
-    */
-    return PushedSize + FrameSize;
 }
 
 
@@ -1320,9 +1034,7 @@ static void FunctionCall (ExprDesc* Expr)
     FuncDesc*     Func;           /* Function descriptor */
     int           IsFuncPtr;      /* Flag */
     unsigned      ArgSize;        /* Number of arguments bytes */
-    CodeMark      Mark;
     int           PtrOffs = 0;    /* Offset of function pointer on stack */
-    int           IsFastcall = 0; /* True if we are fast-calling the function */
     int           PtrOnStack = 0; /* True if a pointer copy is on stack */
     unsigned      PullSlot = 0;   /* oocc: the first argument's slot, to pull */
     const Type*   ReturnType;
@@ -1336,49 +1048,31 @@ static void FunctionCall (ExprDesc* Expr)
     /* Handle function pointers transparently */
     IsFuncPtr = IsTypeFuncPtr (Expr->Type);
     if (IsFuncPtr) {
-        /* Check whether it's a fastcall function that has parameters.
-        ** Note: if a function is forward-declared in the old K & R style, then
-        ** it may be called with any number of arguments, even though its
-        ** parameter count is zero.  Handle K & R functions as though there are
-        ** parameters.
-        */
-        IsFastcall = (Func->ParamCount > 0 || (Func->Flags & FD_EMPTY) != 0) &&
-                     IsFastcallFunc (Expr->Type + 1);
-
         /* Things may be difficult, depending on where the function pointer
         ** resides. If the function pointer is an expression of some sort
         ** (not a local or global variable), we have to evaluate this
         ** expression now and save the result for later. Since calls to
         ** function pointers may be nested, we must save it onto the stack.
-        ** For fastcall functions we do also need to place a copy of the
-        ** pointer on stack, since we cannot use a/x.
         */
         /* oocc: natively the pointer never travels in A/X (it goes to r0 after
         ** the arguments), and a pointer variable (global, static or local) is
         ** loaded from where it lives after them, so only an expression is
         ** kept on the stack.
         */
-        if (Native816) {
-            PtrOnStack = !ED_IsConstAddr (Expr) &&
-                         !(ED_IsLVal (Expr) && ED_IsLocQuasiConst (Expr));
-        } else {
-            PtrOnStack = IsFastcall || !ED_IsConstAddr (Expr);
-        }
+        PtrOnStack = !ED_IsConstAddr (Expr) &&
+                     !(ED_IsLVal (Expr) && ED_IsLocQuasiConst (Expr));
         if (PtrOnStack) {
 
-            /* Not a global or local variable, or a fastcall function. Load
-            ** the pointer into the primary and mark it as an expression.
+            /* Not a global or local variable. Load the pointer into the
+            ** primary and mark it as an expression.
             */
             LoadExpr (CF_NONE, Expr);
             ED_FinalizeRValLoad (Expr);
 
-            /* Remember the code position */
-            GetCodePos (&Mark);
-
             /* Push the pointer onto the stack and remember the offset
             ** (natively 4 bytes: a function pointer is a long's size)
             */
-            g_push (Native816? CG_TypeOf (Expr->Type) : CF_PTR, 0);
+            g_push (CG_TypeOf (Expr->Type), 0);
             PtrOffs = StackPtr;
         }
 
@@ -1388,31 +1082,13 @@ static void FunctionCall (ExprDesc* Expr)
             /* For now, handle as if a return statement was encountered */
             F_ReturnFound (CurrentFunc);
         }
-
-        /* Check for known standard functions and inline them */
-        if (Expr->Name != 0 && !ED_IsUneval (Expr)) {
-            int StdFunc = FindStdFunc ((const char*) Expr->Name);
-            if (StdFunc >= 0) {
-                /* Inline this function */
-                HandleStdFunc (StdFunc, Func, Expr);
-                return;
-            }
-        }
-
-        /* If we didn't inline the function, get fastcall info */
-        IsFastcall = (Func->ParamCount > 0 || (Func->Flags & FD_EMPTY) != 0) &&
-                     IsFastcallFunc (Expr->Type);
     }
 
     /* Parse the argument list and pass them to the called function */
-    if (Native816) {
-        if (!IsFuncPtr && Expr->Sym && Expr->Sym->V.F.WrappedCall) {
-            n816_todo ("a wrapped call");
-        }
-        ArgSize = FunctionArgList816 (Func, Expr, IsFuncPtr? &PullSlot : 0);
-    } else {
-        ArgSize = FunctionArgList (Func, IsFastcall, Expr);
+    if (!IsFuncPtr && Expr->Sym && Expr->Sym->V.F.WrappedCall) {
+        n816_todo ("a wrapped call");
     }
+    ArgSize = FunctionArgList816 (Func, Expr, IsFuncPtr? &PullSlot : 0);
 
     if (ArgSize > 0xFF && (Func->Flags & FD_VARIADIC) != 0) {
         Error ("Total size of all arguments passed to a variadic function cannot exceed 255 bytes");
@@ -1425,7 +1101,7 @@ static void FunctionCall (ExprDesc* Expr)
     ** the pointer (from its stack copy or where it lives) into r0, then the
     ** first argument into A (and X), so evaluating it can't overwrite r0.
     */
-    if (IsFuncPtr && Native816) {
+    if (IsFuncPtr) {
         if (PtrOnStack) {
             g_getlocal (CG_TypeOf (Expr->Type), PtrOffs);
         } else {
@@ -1438,105 +1114,14 @@ static void FunctionCall (ExprDesc* Expr)
         }
         ++Expr->Type;
 
-    /* Special handling for function pointers */
-    } else if (IsFuncPtr) {
-        /* If the function is not a fastcall function, load the pointer to
-        ** the function into the primary.
+    } else if (Expr->Sym && Expr->Sym->V.F.WrappedCall) {
+        /* Refused above (n816_todo): cc65's 6502 trampoline code went with
+        ** the 6502 back end (plans/clean-fork.md, unit 3)
         */
-        if (!IsFastcall) {
-
-            /* Not a fastcall function - we may use the primary */
-            if (PtrOnStack) {
-                /* If we have no arguments, the pointer is still in the
-                ** primary. Remove the code to push it and correct the
-                ** stack pointer.
-                */
-                if (ArgSize == 0) {
-                    RemoveCode (&Mark);
-                    PtrOnStack = 0;
-                } else {
-                    /* Load from the saved copy */
-                    g_getlocal (CF_PTR, PtrOffs);
-                }
-            } else {
-                /* Load from original location */
-                LoadExpr (CF_NONE, Expr);
-            }
-
-            /* Call the function */
-            g_callind (CG_CallFlags (Expr->Type+1), ArgSize, PtrOffs);
-
-        } else {
-
-            /* Fastcall function. We cannot use the primary for the function
-            ** pointer and must therefore use an offset to the stack location.
-            ** Since fastcall functions may never be variadic, we can use the
-            ** index register for this purpose.
-            */
-            g_callind (CF_STACK, ArgSize, PtrOffs);
-        }
-
-        /* If we have a pointer on stack, remove it */
-        if (PtrOnStack) {
-            g_drop (SIZEOF_PTR);
-            pop (CF_PTR);
-        }
-
-        /* Skip T_PTR */
-        ++Expr->Type;
-
+        g_call (CG_CallFlags (Expr->Type), Expr->Sym->V.F.WrappedCall->Name, ArgSize);
     } else {
-
         /* Normal function */
-        if (Expr->Sym && Expr->Sym->V.F.WrappedCall) {
-            char tmp[64];
-            StrBuf S = AUTO_STRBUF_INITIALIZER;
-
-            if (Expr->Sym->V.F.WrappedCallData == WRAPPED_CALL_USE_BANK) {
-                /* Store the bank attribute in tmp4 */
-                SB_AppendStr (&S, "ldy #<.bank(_");
-                SB_AppendStr (&S, (const char*) Expr->Name);
-                SB_AppendChar (&S, ')');
-            } else {
-                /* Store the WrappedCall data in tmp4 */
-                sprintf(tmp, "ldy #%u", Expr->Sym->V.F.WrappedCallData);
-                SB_AppendStr (&S, tmp);
-            }
-            g_asmcode (&S);
-            SB_Clear(&S);
-
-            SB_AppendStr (&S, "sty tmp4");
-            g_asmcode (&S);
-            SB_Clear(&S);
-
-            /* Store the original function address in ptr4 */
-            SB_AppendStr (&S, "ldy #<(_");
-            SB_AppendStr (&S, (const char*) Expr->Name);
-            SB_AppendChar (&S, ')');
-            g_asmcode (&S);
-            SB_Clear(&S);
-
-            SB_AppendStr (&S, "sty ptr4");
-            g_asmcode (&S);
-            SB_Clear(&S);
-
-            SB_AppendStr (&S, "ldy #>(_");
-            SB_AppendStr (&S, (const char*) Expr->Name);
-            SB_AppendChar (&S, ')');
-            g_asmcode (&S);
-            SB_Clear(&S);
-
-            SB_AppendStr (&S, "sty ptr4+1");
-            g_asmcode (&S);
-            SB_Clear(&S);
-
-            SB_Done (&S);
-
-            g_call (CG_CallFlags (Expr->Type), Expr->Sym->V.F.WrappedCall->Name, ArgSize);
-        } else {
-            g_call (CG_CallFlags (Expr->Type), (const char*) Expr->Name, ArgSize);
-        }
-
+        g_call (CG_CallFlags (Expr->Type), (const char*) Expr->Name, ArgSize);
     }
 
     /* The function result is an rvalue in the primary register */
@@ -1638,32 +1223,22 @@ static void Primary (ExprDesc* E)
                     /* Enum or some other numeric constant */
                     E->Flags = E_LOC_NONE | E_RTYPE_RVAL;
                     E->IVal  = Sym->V.ConstVal;
-                } else if ((Sym->Flags & SC_STORAGEMASK) == SC_AUTO) {
-                    /* Local variable. If this is a parameter for a variadic
-                    ** function, we have to add some address calculations, and the
-                    ** address is not const.
+                } else if ((Sym->Flags & SC_STORAGEMASK) == SC_AUTO ||
+                           (Sym->Flags & SC_STORAGEMASK) == SC_REGISTER) {
+                    /* Local variable. oocc: natively a variadic function's
+                    ** parameters are at fixed offsets, as any function's (spec
+                    ** section 3). A register parameter is an auto: one is
+                    ** seen here only in its prototype's scope, as a
+                    ** definition's are autos before its body (function.c);
+                    ** there are no register variables natively
+                    ** (plans/clean-fork.md, unit 3).
                     */
-                    /* oocc: natively a variadic function's parameters are at
-                    ** fixed offsets, as any function's (spec section 3).
-                    */
-                    if ((Sym->Flags & SC_PARAM) == SC_PARAM && F_IsVariadic (CurrentFunc) &&
-                        !Native816) {
-                        /* Variadic parameter */
-                        g_leavariadic (Sym->V.Offs - F_GetParamSize (CurrentFunc));
-                        E->Flags = E_LOC_EXPR | E_RTYPE_LVAL;
-                    } else {
-                        /* Normal parameter */
-                        E->Flags = E_LOC_STACK | E_RTYPE_LVAL;
-                        E->IVal  = Sym->V.Offs;
-                    }
+                    E->Flags = E_LOC_STACK | E_RTYPE_LVAL;
+                    E->IVal  = Sym->V.Offs;
                 } else if ((Sym->Flags & SC_TYPEMASK) == SC_FUNC) {
                     /* Function */
                     E->Flags = E_LOC_GLOBAL | E_RTYPE_LVAL;
                     E->Name  = (uintptr_t) Sym->Name;
-                } else if ((Sym->Flags & SC_STORAGEMASK) == SC_REGISTER) {
-                    /* Register variable, zero page based */
-                    E->Flags = E_LOC_REGISTER | E_RTYPE_LVAL;
-                    E->Name  = Sym->V.R.RegOffs;
                 } else if (SymIsGlobal (Sym)) {
                     /* Global variable */
                     E->Flags = E_LOC_GLOBAL | E_RTYPE_LVAL;
@@ -1685,6 +1260,16 @@ static void Primary (ExprDesc* E)
                 ** So fix the flags depending on the type.
                 */
                 if (IsTypeArray (E->Type)) {
+                    /* oocc: an array declared register may not become a
+                    ** pointer to its first element (C11 6.3.2.1), as gcc
+                    ** refuses it, unless it isn't evaluated (sizeof) or is
+                    ** subscripted (which gcc allows, as an extension)
+                    */
+                    if (SymIsRegDecl (Sym) &&
+                        (Flags & E_EVAL_UNEVAL) != E_EVAL_UNEVAL &&
+                        CurTok.Tok != TOK_LBRACK) {
+                        Error ("Cannot take the address of a register variable");
+                    }
                     ED_AddrExpr (E);
                 } else if (IsTypeFunc (E->Type)) {
                     /* In cc65 mode we cannot call or take the address of
@@ -1899,9 +1484,7 @@ static void StructRef (ExprDesc* Expr)
         ** unused, is refused (upstream stores through what the primary
         ** holds, UPSTREAM-BUGS.md)
         */
-        if (Native816) {
-            Expr->Flags |= E_NOT_LVAL;
-        }
+        Expr->Flags |= E_NOT_LVAL;
 
     } else if (!ED_IsLocQuasiConst (Expr) && !ED_IsLocPrimaryOrExpr (Expr)) {
         /* Load the base address into the primary (and use it as a reference
@@ -1926,8 +1509,7 @@ static void StructRef (ExprDesc* Expr)
         FinalType->C |= Q;
     }
 
-    if (Native816 &&
-        (IsTypeArray (Field.Type) ||
+    if ((IsTypeArray (Field.Type) ||
          (IsClassStruct (Field.Type) && GetStructReplacementType (Field.Type) == Field.Type)) &&
         ED_IsRVal (Expr) && ED_IsLocPrimary (Expr) && !IsTypePtr (Expr->Type) &&
         !ED_IsUneval (Expr)) {
@@ -1958,7 +1540,7 @@ static void StructRef (ExprDesc* Expr)
         ** its declared type's size: a long one may start past byte 0 of a
         ** 4-byte struct; upstream stops, UPSTREAM-BUGS.md)
         */
-        if (Native816 && SymIsBitField (&Field)) {
+        if (SymIsBitField (&Field)) {
             CHECK (Field.V.Offs * CHAR_BITS + Field.Type->A.B.Offs + Field.Type->A.B.Width <=
                    StructSize * CHAR_BITS);
         } else {
@@ -1987,7 +1569,7 @@ static void StructRef (ExprDesc* Expr)
         ** primary. For bit fields, mask the value.
         */
         BitOffs = Field.V.Offs * CHAR_BITS;
-        if (Native816 && SymIsBitField (&Field)) {
+        if (SymIsBitField (&Field)) {
             /* oocc (N4, plans/struct-rvalue.md): natively, the field is
             ** extracted as a load from memory extracts it (shifted down,
             ** masked at its promoted type's width, its sign extended), and
@@ -2009,16 +1591,6 @@ static void StructRef (ExprDesc* Expr)
                                BitOffs + FinalType->A.B.Offs, FinalType->A.B.Width);
             Expr->Type = PType;
             return;
-        } else if (SymIsBitField (&Field)) {
-            BitOffs += Field.Type->A.B.Offs;
-            g_asr (Flags, BitOffs);
-            /* Mask the value. This is unnecessary if the shift executed above
-            ** moved only zeroes into the value.
-            */
-            if (BitOffs + Field.Type->A.B.Width != FieldSize * CHAR_BITS) {
-                g_and (CF_INT | CF_UNSIGNED | CF_CONST,
-                       (0x0001U << Field.Type->A.B.Width) - 1U);
-            }
         } else {
             g_asr (Flags, BitOffs);
             /* oocc (N4): natively, the bytes above the member are cleared or
@@ -2029,7 +1601,7 @@ static void StructRef (ExprDesc* Expr)
             ** neighbours there: a char member of a 2-byte struct is read as
             ** 16 bits (UPSTREAM-BUGS.md).
             */
-            if (Native816 && IsClassInt (FinalType) &&
+            if (IsClassInt (FinalType) &&
                 (IsSignSigned (FinalType) || StructSize == 1 ||
                  Field.V.Offs + FieldSize < StructSize)) {
                 g_typecast (CG_TypeOf (FinalType), Flags & ~CF_CONST);
@@ -2059,7 +1631,7 @@ static void StructRef (ExprDesc* Expr)
             */
             int NotLVal = !ED_IsModifiable (Expr);
             ED_AddrExpr (Expr);
-            if (Native816 && NotLVal) {
+            if (NotLVal) {
                 Expr->Flags |= E_NOT_LVAL;
             }
         }
@@ -2145,6 +1717,15 @@ static void hie11 (ExprDesc *Expr)
 
         }
         Expr->StoreSym = KeepStore? StoreSym : 0;
+
+        /* oocc: an array member or element of an object declared register
+        ** may not become a pointer either (Primary), but may be subscripted
+        */
+        if (KeepStore && StoreSym != 0 && SymIsRegDecl (StoreSym) &&
+            IsTypeArray (Expr->Type) && CurTok.Tok != TOK_LBRACK &&
+            !ED_IsUneval (Expr)) {
+            Error ("Cannot take the address of a register variable");
+        }
     }
 }
 
@@ -2176,11 +1757,10 @@ void Store (ExprDesc* Expr, const Type* StoreType)
 
         case E_LOC_GLOBAL:
         case E_LOC_STATIC:
-        case E_LOC_REGISTER:
         case E_LOC_LITERAL:
         case E_LOC_CODE:
-            /* Global variabl, static variable, register variable, pooled
-            ** literal or code label location.
+            /* Global variabl, static variable, pooled literal or code label
+            ** location.
             */
             g_putstatic (Flags, Expr->Name, Expr->IVal);
             break;
@@ -2276,8 +1856,6 @@ static void PreDec (ExprDesc* Expr)
 static void PostInc (ExprDesc* Expr)
 /* Handle the postincrement operator */
 {
-    unsigned Flags;
-
     NextToken ();
 
     /* The expression to increment must be an lvalue */
@@ -2291,44 +1869,32 @@ static void PostInc (ExprDesc* Expr)
         Error ("Increment of read-only variable");
     }
 
-    /* Get the data type */
-    Flags = CG_TypeOf (Expr->Type);
+    /* The data type (reported if it has none) */
+    CG_TypeOf (Expr->Type);
 
     /* We are allowed by the C standard to defer the inc operation until after
     ** the expression is used, so that we don't need to save and reload
     ** the original value.
     */
 
-    /* Emit smaller code if a char variable is at a constant location */
-    if (!Native816 && (Flags & CF_TYPEMASK) == CF_CHAR && ED_IsLocConst (Expr) && !IsTypeBitField (Expr->Type)) {
+    if (ED_IsLocPrimaryOrExpr (Expr)) {
 
-        LoadExpr (CF_NONE, Expr);
-        AddCodeLine ("inc %s", ED_GetLabelName (Expr, 0));
+        /* Do the increment */
+        DoInc (Expr, OA_NEED_OLD);
 
         /* Expression has had side effects */
         Expr->Flags |= E_SIDE_EFFECTS;
 
     } else {
 
-        if (ED_IsLocPrimaryOrExpr (Expr)) {
+        /* Defer the increment until after the value of this expression is used */
+        DeferInc (Expr);
 
-            /* Do the increment */
-            DoInc (Expr, OA_NEED_OLD);
+        /* The result is always an rvalue */
+        ED_MarkExprAsRVal (Expr);
 
-            /* Expression has had side effects */
-            Expr->Flags |= E_SIDE_EFFECTS;
-
-        } else {
-
-            /* Defer the increment until after the value of this expression is used */
-            DeferInc (Expr);
-
-            /* The result is always an rvalue */
-            ED_MarkExprAsRVal (Expr);
-
-            /* Return the resulting expression otherwise unchanged */
-            return;
-        }
+        /* Return the resulting expression otherwise unchanged */
+        return;
     }
 
     /* The result is always an expression, no reference */
@@ -2340,8 +1906,6 @@ static void PostInc (ExprDesc* Expr)
 static void PostDec (ExprDesc* Expr)
 /* Handle the postdecrement operator */
 {
-    unsigned Flags;
-
     NextToken ();
 
     /* The expression to decrement must be an lvalue */
@@ -2355,39 +1919,27 @@ static void PostDec (ExprDesc* Expr)
         Error ("Decrement of read-only variable");
     }
 
-    /* Get the data type */
-    Flags = CG_TypeOf (Expr->Type);
+    /* The data type (reported if it has none) */
+    CG_TypeOf (Expr->Type);
 
-    /* Emit smaller code if a char variable is at a constant location */
-    if (!Native816 && (Flags & CF_TYPEMASK) == CF_CHAR && ED_IsLocConst (Expr) && !IsTypeBitField (Expr->Type)) {
+    if (ED_IsLocPrimaryOrExpr (Expr)) {
 
-        LoadExpr (CF_NONE, Expr);
-        AddCodeLine ("dec %s", ED_GetLabelName (Expr, 0));
+        /* Do the decrement */
+        DoDec (Expr, OA_NEED_OLD);
 
         /* Expression has had side effects */
         Expr->Flags |= E_SIDE_EFFECTS;
 
     } else {
 
-        if (ED_IsLocPrimaryOrExpr (Expr)) {
+        /* Defer the decrement until after the value of this expression is used */
+        DeferDec (Expr);
 
-            /* Do the decrement */
-            DoDec (Expr, OA_NEED_OLD);
+        /* The result is always an rvalue */
+        ED_MarkExprAsRVal (Expr);
 
-            /* Expression has had side effects */
-            Expr->Flags |= E_SIDE_EFFECTS;
-
-        } else {
-
-            /* Defer the decrement until after the value of this expression is used */
-            DeferDec (Expr);
-
-            /* The result is always an rvalue */
-            ED_MarkExprAsRVal (Expr);
-
-            /* Return the resulting expression otherwise unchanged */
-            return;
-        }
+        /* Return the resulting expression otherwise unchanged */
+        return;
     }
 
     /* The result is always an expression, no reference */
@@ -2529,7 +2081,7 @@ void hie10 (ExprDesc* Expr)
                 ED_MarkExprAsRVal (Expr);
             } else {
                 long Offs;
-                if (Native816 && IsClassPtr (Expr->Type) && !IsTypeArray (Indirect (Expr->Type)) &&
+                if (IsClassPtr (Expr->Type) && !IsTypeArray (Indirect (Expr->Type)) &&
                     ED_IsLocPrimary (Expr) && ED_IsRVal (Expr) && Expr->IVal == 0 &&
                     TakePtrAdd (&Offs)) {
                     /* oocc (step 2): *(p + k), the pointer in the primary
@@ -2565,13 +2117,22 @@ void hie10 (ExprDesc* Expr)
             /* The & operator may be applied to any lvalue, and it may be
             ** applied to functions and arrays, even if they're not lvalues.
             */
-            if (Native816 && IsTypeArray (Expr->Type) && (Expr->Flags & E_NOT_LVAL) != 0) {
+            if (IsTypeArray (Expr->Type) && (Expr->Flags & E_NOT_LVAL) != 0) {
                 /* oocc (H6): natively, nor an array member of a struct that
                 ** is no lvalue, or a comma's result (upstream takes it,
                 ** UPSTREAM-BUGS.md)
                 */
                 Error ("Illegal address");
             } else if (!IsTypeFunc (Expr->Type) && !IsTypeArray (Expr->Type)) {
+                /* oocc: nor of an object declared register, or a part of one
+                ** (C11 6.5.3.2); an array declared register is refused where
+                ** it becomes a pointer (Primary)
+                */
+                if (ED_IsLVal (Expr) && Expr->StoreSym != 0 &&
+                    SymIsRegDecl (Expr->StoreSym) &&
+                    !IsTypeArray (Expr->StoreSym->Type)) {
+                    Error ("Cannot take the address of a register variable");
+                }
                 if (!ED_IsModifiable (Expr)) {
                     /* oocc (N4): natively, nor a struct rvalue's member */
                     Error ("Illegal address");
@@ -2590,7 +2151,7 @@ void hie10 (ExprDesc* Expr)
                 ** compiler error: Unknown address type", on &f() or &(c ? x :
                 ** y) as on &f().m)
                 */
-                if (!(Native816 && ED_IsRVal (Expr) && ED_IsLocPrimary (Expr) && !ED_IsAddrExpr (Expr))) {
+                if (!(ED_IsRVal (Expr) && ED_IsLocPrimary (Expr) && !ED_IsAddrExpr (Expr))) {
                     ED_AddrExpr (Expr);
                 }
             }
@@ -2958,7 +2519,7 @@ static void hie_compare (const GenDesc* Ops,    /* List of generators */
                 }
             }
         } else if (IsClassPtr (Expr->Type)) {
-            if (Native816 && IsClassPtr (Expr2.Type) &&
+            if (IsClassPtr (Expr2.Type) &&
                 IsTypeFuncPtr (PtrConversion (Expr->Type)) != IsTypeFuncPtr (PtrConversion (Expr2.Type)) &&
                 !ED_IsNullPtr (Expr) && !ED_IsNullPtr (&Expr2)) {
                 /* oocc: answer 1, as in typeconv.c's FuncDataPtrMix */
@@ -3356,7 +2917,7 @@ static void WrapAddrOffs (ExprDesc* Expr)
 {
     unsigned long V;
 
-    if (!Native816 || !ED_IsAddrExpr (Expr)) {
+    if (!ED_IsAddrExpr (Expr)) {
         return;
     }
     switch (ED_GetLoc (Expr)) {
@@ -3394,7 +2955,6 @@ static void WrapAddrOffs (ExprDesc* Expr)
             }
             return;
         case E_LOC_STACK:
-        case E_LOC_REGISTER:
             if (Expr->IVal >= -0x8000L && Expr->IVal <= 0x7FFFL) {
                 return;
             }
@@ -3415,7 +2975,7 @@ static void IntOffs (ExprDesc* Expr)
 */
 {
     Expr->Flags &= ~E_OBJ_BANK;
-    if (Native816 && ED_IsAddrExpr (Expr)) {
+    if (ED_IsAddrExpr (Expr)) {
         switch (ED_GetLoc (Expr)) {
             case E_LOC_GLOBAL:
             case E_LOC_STATIC:
@@ -3435,7 +2995,7 @@ static unsigned ObjBank (const ExprDesc* Expr)
 ** offset pointer arithmetic folded outside its object (E_OBJ_BANK)
 */
 {
-    return (Native816 && (Expr->Flags & E_OBJ_BANK) != 0)? CF_OBJBANK : 0;
+    return ((Expr->Flags & E_OBJ_BANK) != 0)? CF_OBJBANK : 0;
 }
 
 
@@ -3708,7 +3268,7 @@ static void parseadd (ExprDesc* Expr, int DoArrayRef)
                     !IsTypeBitField (Expr2.Type) &&
                     rscale == 1                  &&
                     IsRankChar (Expr2.Type)      &&
-                    !(Native816 && (DataModelLarge || SizeOf (Expr->Type) > SIZEOF_INT))) {
+                    !(DataModelLarge || SizeOf (Expr->Type) > SIZEOF_INT)) {
                     /* Change the order back */
                     RemoveCode (&Mark);
                     /* Load lhs */
@@ -3786,7 +3346,7 @@ static void parseadd (ExprDesc* Expr, int DoArrayRef)
                 ** bank, so it is added as before; so is an element that is
                 ** an array, whose address is the result.
                 */
-                if (Native816 && DoArrayRef && Expr2.IVal >= 0 && Expr2.IVal <= 0x7FFF &&
+                if (DoArrayRef && Expr2.IVal >= 0 && Expr2.IVal <= 0x7FFF &&
                     !IsTypeArray (Indirect (lhst)) && StepOn816 ("ConstIndex")) {
                     KeepOffs = 1;
                     ConstOffs = Expr2.IVal;
@@ -3814,7 +3374,7 @@ static void parseadd (ExprDesc* Expr, int DoArrayRef)
                 g_inc (flags | CF_CONST, Expr2.IVal);
                 GetCodePos (&End);
                 LastPtrAdd.Last = 0;
-                if (Native816 && !DoArrayRef && (flags & CF_PTR) != 0 && IsClassPtr (lhst) &&
+                if (!DoArrayRef && (flags & CF_PTR) != 0 && IsClassPtr (lhst) &&
                     Expr2.IVal > 0 && Expr2.IVal <= 0x7FFF && End.Pos > Start.Pos &&
                     StepOn816 ("ConstIndex")) {
                     LastPtrAdd.Code  = CS->Code;
@@ -4732,11 +4292,11 @@ static void MoveTrueCvt (const CodeMark* Start, const CodeMark* End, const CodeM
 */
 {
     unsigned N = End->Pos - Start->Pos;
-    if (Native816 && N > 0) {
+    if (N > 0) {
         CS_PoolLabels (CS->Code, CS_GetEntry (CS->Code, Start->Pos));
     }
     MoveCode (Start, End, Target);
-    if (Native816 && N > 0) {
+    if (N > 0) {
         CodeEntry* First = CS_GetEntry (CS->Code, Target->Pos);
         CodeEntry* Jump  = CS_GetEntry (CS->Code, Target->Pos + N);
         if (CE_HasLabel (Jump)) {
@@ -4753,7 +4313,7 @@ static int IsStructByAddr (const Type* T)
 ** "?:" of it holds the chosen operand's address, not its value
 */
 {
-    return Native816 && IsClassStruct (T) && GetStructReplacementType (T) == T;
+    return IsClassStruct (T) && GetStructReplacementType (T) == T;
 }
 
 
@@ -4799,16 +4359,12 @@ static void hieQuest (ExprDesc* Expr)
     ** given back after it (upstream passes "unused" down, and stores
     ** through whatever the primary held, UPSTREAM-BUGS.md).
     */
-    if (Native816) {
-        Expr->Flags &= ~E_MASK_NEED;
-    }
+    Expr->Flags &= ~E_MASK_NEED;
 
     /* Call the lower level eval routine */
     ExprWithCheck (hieOr, Expr);
 
-    if (Native816) {
-        Expr->Flags = (Expr->Flags & ~E_MASK_NEED) | Need;
-    }
+    Expr->Flags = (Expr->Flags & ~E_MASK_NEED) | Need;
 
     /* Check if it's a ternary expression */
     if (CurTok.Tok == TOK_QUEST) {
@@ -4970,7 +4526,7 @@ static void hieQuest (ExprDesc* Expr)
         **     pointer type.
         **   - all other cases are flagged by an error.
         */
-        if (Native816 && (IsTypeFuncPtr (Expr2.Type) || IsTypeFuncPtr (Expr3.Type)) &&
+        if ((IsTypeFuncPtr (Expr2.Type) || IsTypeFuncPtr (Expr3.Type)) &&
             (IsClassPtr (Expr2.Type) || Expr2IsNULL) &&
             (IsClassPtr (Expr3.Type) || Expr3IsNULL) &&
             !(IsTypeFuncPtr (Expr2.Type) && IsTypeFuncPtr (Expr3.Type))) {
@@ -5270,14 +4826,12 @@ void hie0 (ExprDesc *Expr)
         ** a pointer's size, not the array's (upstream, UPSTREAM-BUGS.md). The
         ** address is as it was, an rvalue, as hieQuest's arms are.
         */
-        if (Native816) {
             Expr->Flags |= E_NOT_LVAL;
-            Expr->Type = PtrConversion (Expr->Type);
-        }
-
-        /* Propagate viral flags */
-        Expr->Flags |= Flags & E_MASK_VIRAL;
+        Expr->Type = PtrConversion (Expr->Type);
     }
+
+    /* Propagate viral flags */
+    Expr->Flags |= Flags & E_MASK_VIRAL;
 }
 
 

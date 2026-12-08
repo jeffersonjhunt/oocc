@@ -12,6 +12,8 @@
 /* EMail:        uz@cc65.org                                                 */
 /*                                                                           */
 /*                                                                           */
+/* Altered for oocc by Jefferson J Hunt @ OOE, 2026.                         */
+/*                                                                           */
 /* This software is provided 'as-is', without any expressed or implied       */
 /* warranty.  In no event will the authors be held liable for any damages    */
 /* arising from the use of this software.                                    */
@@ -44,20 +46,8 @@
 
 
 
-void InitRegVars (void);
-/* Initialize register variable control data */
-
-void DoneRegVars (void);
-/* Free the register variables */
-
 void DeclareLocals (void);
 /* Declare local variables and types. */
-
-void RestoreRegVars (int HaveResult);
-/* Restore the register variables for the local function if there are any.
-** The parameter tells us if there is a return value in ax, in that case,
-** the accumulator must be saved across the restore.
-*/
 
 
 

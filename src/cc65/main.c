@@ -38,7 +38,6 @@
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
-#include <errno.h>
 
 /* common */
 #include "abend.h"
@@ -89,8 +88,6 @@ static void Usage (void)
             "  -I dir\t\t\tSet an include directory search path\n"
             "  -O\t\t\t\tOptimize code\n"
             "  -Oi\t\t\t\tOptimize code, inline more code\n"
-            "  -Or\t\t\t\tEnable register variables\n"
-            "  -Os\t\t\t\tInline some standard functions\n"
             "  -T\t\t\t\tInclude source as comment\n"
             "  -V\t\t\t\tPrint the compiler version number\n"
             "  -W [-+]warning[,...]\t\tControl warnings ('-' disables, '+' enables)\n"
@@ -102,7 +99,6 @@ static void Usage (void)
             "  -j\t\t\t\tDefault characters are signed\n"
             "  -mm model\t\t\tSet the memory model\n"
             "  -o name\t\t\tName the output file\n"
-            "  -r\t\t\t\tEnable register variables\n"
             "  -t sys\t\t\tSet the target system\n"
             "  -v\t\t\t\tIncrease verbosity\n"
             "\n"
@@ -114,30 +110,21 @@ static void Usage (void)
             "  --code-bank-limit n\t\tNatively, split a file's code at n bytes a segment (oocc)\n"
             "  --code-name seg\t\tSet the name of the CODE segment\n"
             "  --codesize x\t\t\tAccept larger code by factor x\n"
-            "  --cpu type\t\t\tSet cpu type (6502, 65c02)\n"
+            "  --cpu type\t\t\tSet cpu type (65816 only)\n"
             "  --create-dep name\t\tCreate a make dependency file\n"
             "  --create-full-dep name\tCreate a full make dependency file\n"
             "  --data-name seg\t\tSet the name of the DATA segment\n"
             "  --debug\t\t\tDebug mode\n"
             "  --debug-tables name\t\tWrite symbol table debug info to a file\n"
             "  --debug-info\t\t\tAdd debug info to object file\n"
-            "  --debug-opt name\t\tDebug optimization steps\n"
-            "  --debug-opt-output\t\tDebug output of each optimization step\n"
             "  --dep-target target\t\tUse this dependency target\n"
-            "  --disable-opt name\t\tDisable an optimization step\n"
-            "  --eagerly-inline-funcs\tEagerly inline some known functions\n"
-            "  --enable-opt name\t\tEnable an optimization step\n"
             "  --help\t\t\tHelp (this text)\n"
             "  --include-dir dir\t\tSet an include directory search path\n"
-            "  --inline-stdfuncs\t\tInline some standard functions\n"
-            "  --list-opt-steps\t\tList all optimizer steps and exit\n"
             "  --list-warnings\t\tList available warning types for -W\n"
             "  --local-strings\t\tEmit string literals immediately\n"
             "  --memory-model model\t\tSet the memory model\n"
             "  --data-model model\t\tNatively, the data model: small or large (oocc)\n"
-            "  --native816\t\t\tNative 65816 code (oocc; spec/abi-65816.md)\n"
-            "  --register-space b\t\tSet space available for register variables\n"
-            "  --register-vars\t\tEnable register variables\n"
+            "  --native816\t\t\tAccepted, and does nothing: the code is native 65816 (oocc)\n"
             "  --rodata-name seg\t\tSet the name of the RODATA segment\n"
             "  --signed-chars\t\tDefault characters are signed\n"
             "  --standard std\t\tLanguage standard (c89, c99, cc65)\n"
@@ -152,187 +139,16 @@ static void Usage (void)
 
 
 
-static void cbmsys (const char* sys)
-/* Define a CBM system */
-{
-    DefineNumericMacro ("__CBM__", 1);
-    DefineNumericMacro (sys, 1);
-}
-
-
-
 static void SetSys (const char* Sys)
-/* Define a target system */
+/* Define a target system. oocc: the compiler's targets are none and oodos
+** (plans/clean-fork.md, unit 3, answer 2); cc65's 6502 targets went with the
+** 6502 back end. src/common/target.c's table, which ca65, ld65 and cl65 share,
+** still names them until unit 4.
+*/
 {
     switch (Target = FindTarget (Sys)) {
 
         case TGT_NONE:
-            break;
-
-        case TGT_MODULE:
-            AbEnd ("Cannot use 'module' as a target for the compiler");
-            break;
-
-        case TGT_ATARI2600:
-            DefineNumericMacro ("__ATARI2600__", 1);
-            break;
-
-        case TGT_ATARI5200:
-            DefineNumericMacro ("__ATARI5200__", 1);
-            break;
-
-        case TGT_ATARI7800:
-            DefineNumericMacro ("__ATARI7800__", 1);
-            break;
-
-        case TGT_ATARI:
-            DefineNumericMacro ("__ATARI__", 1);
-            break;
-
-        case TGT_ATARIXL:
-            DefineNumericMacro ("__ATARI__", 1);
-            DefineNumericMacro ("__ATARIXL__", 1);
-            break;
-
-        case TGT_C16:
-            cbmsys ("__C16__");
-            break;
-
-        case TGT_C64:
-            cbmsys ("__C64__");
-            break;
-
-        case TGT_VIC20:
-            cbmsys ("__VIC20__");
-            break;
-
-        case TGT_C128:
-            cbmsys ("__C128__");
-            break;
-
-        case TGT_PLUS4:
-            cbmsys ("__C16__");
-            DefineNumericMacro ("__PLUS4__", 1);
-            break;
-
-        case TGT_CBM510:
-            cbmsys ("__CBM510__");
-            break;
-
-        case TGT_CBM610:
-            cbmsys ("__CBM610__");
-            break;
-
-        case TGT_PET:
-            cbmsys ("__PET__");
-            break;
-
-        case TGT_BBC:
-            DefineNumericMacro ("__BBC__", 1);
-            break;
-
-        case TGT_APPLE2:
-            DefineNumericMacro ("__APPLE2__", 1);
-            break;
-
-        case TGT_APPLE2ENH:
-            DefineNumericMacro ("__APPLE2__", 1);
-            DefineNumericMacro ("__APPLE2ENH__", 1);
-            break;
-
-        case TGT_APPLE3:
-            DefineNumericMacro ("__APPLE3__", 1);
-            break;
-
-        case TGT_GAMATE:
-            DefineNumericMacro ("__GAMATE__", 1);
-            break;
-
-        case TGT_GEOS_CBM_DA:
-        case TGT_GEOS_CBM_PRINTER:
-        case TGT_GEOS_CBM_INPUT:
-        case TGT_GEOS_CBM_INPUT128:
-        case TGT_GEOS_CBM:
-            /* Do not handle as a CBM system */
-            DefineNumericMacro ("__GEOS__", 1);
-            DefineNumericMacro ("__GEOS_CBM__", 1);
-            break;
-
-        case TGT_CREATIVISION:
-            DefineNumericMacro ("__CREATIVISION__", 1);
-            break;
-
-        case TGT_GEOS_APPLE:
-            DefineNumericMacro ("__GEOS__", 1);
-            DefineNumericMacro ("__GEOS_APPLE__", 1);
-            break;
-
-        case TGT_LUNIX:
-            DefineNumericMacro ("__LUNIX__", 1);
-            break;
-
-        case TGT_ATMOS:
-            DefineNumericMacro ("__ATMOS__", 1);
-            break;
-
-        case TGT_TELESTRAT:
-            DefineNumericMacro ("__TELESTRAT__", 1);
-            break;
-
-        case TGT_NES:
-            DefineNumericMacro ("__NES__", 1);
-            break;
-
-        case TGT_SUPERVISION:
-            DefineNumericMacro ("__SUPERVISION__", 1);
-            break;
-
-        case TGT_LYNX:
-            DefineNumericMacro ("__LYNX__", 1);
-            break;
-
-        case TGT_SIM6502:
-            DefineNumericMacro ("__SIM6502__", 1);
-            break;
-
-        case TGT_SIM65C02:
-            DefineNumericMacro ("__SIM65C02__", 1);
-            break;
-
-        case TGT_OSIC1P:
-            DefineNumericMacro ("__OSIC1P__", 1);
-            break;
-
-        case TGT_PCENGINE:
-            DefineNumericMacro ("__PCE__", 1);
-            break;
-
-        case TGT_CX16:
-            cbmsys ("__CX16__");
-            break;
-
-        case TGT_SYM1:
-            DefineNumericMacro ("__SYM1__", 1);
-            break;
-
-        case TGT_C65:
-            cbmsys ("__C65__");
-            break;
-
-        case TGT_MEGA65:
-            cbmsys ("__MEGA65__");
-            break;
-
-        case TGT_KIM1:
-            DefineNumericMacro ("__KIM1__", 1);
-            break;
-
-        case TGT_RP6502:
-            DefineNumericMacro ("__RP6502__", 1);
-            break;
-
-        case TGT_AGAT:
-            DefineNumericMacro ("__AGAT__", 1);
             break;
 
         case TGT_OODOS:
@@ -340,7 +156,6 @@ static void SetSys (const char* Sys)
             ** model only (plans/c6-oodos-programs.md, answer 2)
             */
             DefineNumericMacro ("__OODOS__", 1);
-            Native816 = 1;
             DataModelLarge = 1;
             break;
 
@@ -355,75 +170,9 @@ static void SetSys (const char* Sys)
 
 
 static void DefineCpuMacros (void)
-/* Define macros for the target CPU */
+/* Define macros for the target CPU: oocc, the 65816's (OptCPU accepts no other) */
 {
-    const char* CPUName;
-
-    /* Note: The list of CPUs handled here must match the one checked in
-    ** OptCPU().
-    */
-    switch (CPU) {
-
-        /* The following ones are legal CPUs as far as the assembler is
-        ** concerned but are ruled out earlier in the compiler, so this
-        ** function should never see them.
-        */
-        case CPU_NONE:
-        case CPU_SWEET16:
-        case CPU_M740:
-        case CPU_UNKNOWN:
-            CPUName = (CPU == CPU_UNKNOWN)? "unknown" : CPUNames[CPU];
-            Internal ("Invalid CPU \"%s\"", CPUName);
-            break;
-
-        case CPU_6502:
-            DefineNumericMacro ("__CPU_6502__", 1);
-            break;
-
-        case CPU_6502X:
-            DefineNumericMacro ("__CPU_6502X__", 1);
-            break;
-
-        case CPU_6502DTV:
-            DefineNumericMacro ("__CPU_6502DTV__", 1);
-            break;
-
-        case CPU_65SC02:
-            DefineNumericMacro ("__CPU_65SC02__", 1);
-            break;
-
-        case CPU_65C02:
-            DefineNumericMacro ("__CPU_65C02__", 1);
-            break;
-
-        case CPU_65CE02:
-            DefineNumericMacro ("__CPU_65CE02__", 1);
-            break;
-
-        case CPU_65816:
-            DefineNumericMacro ("__CPU_65816__", 1);
-            break;
-
-        case CPU_W65C02:
-            DefineNumericMacro ("__CPU_W65C02__", 1);
-            break;
-
-        case CPU_HUC6280:
-            DefineNumericMacro ("__CPU_HUC6280__", 1);
-            break;
-
-        case CPU_4510:
-            DefineNumericMacro ("__CPU_4510__", 1);
-            break;
-
-        case CPU_45GS02:
-            DefineNumericMacro ("__CPU_45GS02__", 1);
-            break;
-
-        default:
-            FAIL ("Unexpected value in switch");
-            break;
-    }
+    DefineNumericMacro ("__CPU_65816__", 1);
 
     /* Define the macros for instruction sets. We only include the ones for
     ** the available CPUs.
@@ -624,14 +373,12 @@ static void OptCreateFullDep (const char* Opt attribute ((unused)),
 static void OptCPU (const char* Opt, const char* Arg)
 /* Handle the --cpu option */
 {
-    /* Find the CPU from the given name. We do only accept a certain number
-    ** of CPUs. If the list is changed, be sure to adjust SetCpuMacros().
+    /* Find the CPU from the given name. oocc: the compiler generates 65816
+    ** code only, so it accepts only the 65816 (plans/clean-fork.md, unit 3)
     */
     CPU = FindCPU (Arg);
-    if (CPU != CPU_6502 && CPU != CPU_6502X && CPU != CPU_65SC02 &&
-        CPU != CPU_65C02 && CPU != CPU_65816 && CPU != CPU_HUC6280 &&
-        CPU != CPU_6502DTV) {
-        AbEnd ("Invalid argument for %s: '%s'", Opt, Arg);
+    if (CPU != CPU_65816) {
+        AbEnd ("Invalid argument for %s: '%s' (the compiler is the 65816's)", Opt, Arg);
     }
 }
 
@@ -671,112 +418,10 @@ static void OptDebugInfo (const char* Opt attribute ((unused)),
 
 
 
-static void OptDebugOpt (const char* Opt attribute ((unused)), const char* Arg)
-/* Debug optimization steps */
-{
-    char Buf [128];
-    char* Line;
-
-    /* Open the file */
-    FILE* F = fopen (Arg, "r");
-    if (F == 0) {
-        AbEnd ("Cannot open '%s': %s", Arg, strerror (errno));
-    }
-
-    /* Read line by line, ignore empty lines and switch optimization
-    ** steps on/off.
-    */
-    while (fgets (Buf, sizeof (Buf), F) != 0) {
-
-        /* Remove trailing control chars. This will also remove the
-        ** trailing newline.
-        */
-        unsigned Len = strlen (Buf);
-        while (Len > 0 && IsControl (Buf[Len-1])) {
-            --Len;
-        }
-        Buf[Len] = '\0';
-
-        /* Get a pointer to the buffer and remove leading white space */
-        Line = Buf;
-        while (IsBlank (*Line)) {
-            ++Line;
-        }
-
-        /* Check the first character and enable/disable the step or
-        ** ignore the line
-        */
-        switch (*Line) {
-
-            case '\0':
-            case '#':
-            case ';':
-                /* Empty or comment line */
-                continue;
-
-            case '-':
-                DisableOpt (Line+1);
-                break;
-
-            case '+':
-                ++Line;
-                /* FALLTHROUGH */
-
-            default:
-                EnableOpt (Line);
-                break;
-
-        }
-
-    }
-
-    /* Close the file, no error check here since we were just reading and
-    ** this is only a debug function.
-    */
-    (void) fclose (F);
-}
-
-
-
-static void OptDebugOptOutput (const char* Opt attribute ((unused)),
-                               const char* Arg attribute ((unused)))
-/* Output optimization steps */
-{
-    DebugOptOutput = 1;
-}
-
-
-
 static void OptDepTarget (const char* Opt attribute ((unused)), const char* Arg)
 /* Handle the --dep-target option */
 {
     FileNameOption (Opt, Arg, &DepTarget);
-}
-
-
-
-static void OptDisableOpt (const char* Opt attribute ((unused)), const char* Arg)
-/* Disable an optimization step */
-{
-    DisableOpt (Arg);
-}
-
-
-
-static void OptEagerlyInlineFuncs (const char* Opt attribute((unused)),
-                                   const char* Arg attribute((unused)))
-/* Eagerly inline some known functions */
-{
-    IS_Set (&InlineStdFuncs, 1);
-    IS_Set (&EagerlyInlineFuncs, 1);
-}
-
-
-
-static void OptEnableOpt (const char* Opt attribute ((unused)), const char* Arg)
-/* Enable an optimization step */
-{
-    EnableOpt (Arg);
 }
 
 
@@ -796,28 +441,6 @@ static void OptIncludeDir (const char* Opt attribute ((unused)), const char* Arg
 {
     AddSearchPath (SysIncSearchPath, Arg);
     AddSearchPath (UsrIncSearchPath, Arg);
-}
-
-
-
-static void OptInlineStdFuncs (const char* Opt attribute((unused)),
-                               const char* Arg attribute((unused)))
-/* Inline some standard functions */
-{
-    IS_Set (&InlineStdFuncs, 1);
-}
-
-
-
-static void OptListOptSteps (const char* Opt attribute ((unused)),
-                             const char* Arg attribute ((unused)))
-/* List all optimizer steps */
-{
-    /* List the optimizer steps */
-    ListOptSteps (stdout);
-
-    /* Terminate */
-    exit (EXIT_SUCCESS);
 }
 
 
@@ -846,11 +469,11 @@ static void OptLocalStrings (const char* Opt attribute ((unused)),
 
 static void OptNative816 (const char* Opt attribute ((unused)),
                          const char* Arg attribute ((unused)))
-/* Handle the --native816 option (oocc): native-mode 65816 code, 16-bit
-** registers, by spec/abi-65816.md. Upstream's --cpu 65816 keeps its meaning.
+/* Handle the --native816 option (oocc): accepted, and does nothing. The
+** compiler generates native-mode 65816 code (spec/abi-65816.md) whether it is
+** given or not (plans/clean-fork.md, unit 3; unit 5 deprecates the option).
 */
 {
-    Native816 = 1;
 }
 
 
@@ -892,26 +515,6 @@ static void OptMemoryModel (const char* Opt, const char* Arg)
 
     /* Set the memory model */
     SetMemoryModel (M);
-}
-
-
-
-static void OptRegisterSpace (const char* Opt, const char* Arg)
-/* Handle the --register-space option */
-{
-    /* Numeric argument expected */
-    if (sscanf (Arg, "%u", &RegisterSpace) != 1 || RegisterSpace > 256) {
-        AbEnd ("Argument for option %s is invalid", Opt);
-    }
-}
-
-
-
-static void OptRegisterVars (const char* Opt attribute ((unused)),
-                             const char* Arg attribute ((unused)))
-/* Handle the --register-vars option */
-{
-    IS_Set (&EnableRegVars, 1);
 }
 
 
@@ -1071,23 +674,14 @@ int main (int argc, char* argv[])
         { "--debug",                0,      OptDebug                },
         { "--debug-tables",         1,      OptDebugTables          },
         { "--debug-info",           0,      OptDebugInfo            },
-        { "--debug-opt",            1,      OptDebugOpt             },
-        { "--debug-opt-output",     0,      OptDebugOptOutput       },
         { "--dep-target",           1,      OptDepTarget            },
         { "--data-model",           1,      OptDataModel            },
-        { "--disable-opt",          1,      OptDisableOpt           },
-        { "--eagerly-inline-funcs", 0,      OptEagerlyInlineFuncs   },
-        { "--enable-opt",           1,      OptEnableOpt            },
         { "--help",                 0,      OptHelp                 },
         { "--include-dir",          1,      OptIncludeDir           },
-        { "--inline-stdfuncs",      0,      OptInlineStdFuncs       },
-        { "--list-opt-steps",       0,      OptListOptSteps         },
         { "--list-warnings",        0,      OptListWarnings         },
         { "--local-strings",        0,      OptLocalStrings         },
         { "--memory-model",         1,      OptMemoryModel          },
         { "--native816",            0,      OptNative816            },
-        { "--register-space",       1,      OptRegisterSpace        },
-        { "--register-vars",        0,      OptRegisterVars         },
         { "--rodata-name",          1,      OptRodataName           },
         { "--signed-chars",         0,      OptSignedChars          },
         { "--standard",             1,      OptStandard             },
@@ -1182,10 +776,6 @@ int main (int argc, char* argv[])
                     SetOutputName (GetArg (&I, 2));
                     break;
 
-                case 'r':
-                    OptRegisterVars (Arg, 0);
-                    break;
-
                 case 't':
                     OptTarget (Arg, GetArg (&I, 2));
                     break;
@@ -1227,12 +817,6 @@ int main (int argc, char* argv[])
                         switch (*P++) {
                             case 'i':
                                 IS_Set (&CodeSizeFactor, 200);
-                                break;
-                            case 'r':
-                                IS_Set (&EnableRegVars, 1);
-                                break;
-                            case 's':
-                                IS_Set (&InlineStdFuncs, 1);
                                 break;
                             default:
                                 UnknownOption (Arg);
@@ -1285,29 +869,13 @@ int main (int argc, char* argv[])
     /* Create the output file name if it was not explicitly given */
     MakeDefaultOutputName (InputFile);
 
-    /* If no CPU given, use the default CPU for the target. Define macros that
-    ** allow to query the CPU.
+    /* The CPU is the 65816, the native back end's. Define macros that allow
+    ** to query the CPU.
     */
-    if (Native816) {
-        /* The native back end is the 65816's; the CPU macros say so */
-        if (CPU != CPU_UNKNOWN && CPU != CPU_65816) {
-            AbEnd ("--native816 is for the 65816: it can't be used with --cpu %s",
-                   CPUNames[CPU]);
-        }
-        CPU = CPU_65816;
-        DefineNumericMacro ("__OOCC_NATIVE816__", 1);
-        if (DataModelLarge) {
-            DefineNumericMacro ("__OOCC_LARGE__", 1);
-        }
-    } else if (DataModelLarge) {
-        AbEnd ("--data-model large is for the native back end: it needs --native816");
-    }
-    if (CPU == CPU_UNKNOWN) {
-        if (Target != TGT_UNKNOWN) {
-            CPU = GetTargetProperties (Target)->DefaultCPU;
-        } else {
-            CPU = CPU_6502;
-        }
+    CPU = CPU_65816;
+    DefineNumericMacro ("__OOCC_NATIVE816__", 1);
+    if (DataModelLarge) {
+        DefineNumericMacro ("__OOCC_LARGE__", 1);
     }
     DefineCpuMacros ();
 
@@ -1338,7 +906,7 @@ int main (int argc, char* argv[])
         unsigned Errors = GetTotalErrors ();
         FinishCompile ();
         Finished = 1;
-        if (Native816 && GetTotalErrors () > Errors) {
+        if (GetTotalErrors () > Errors) {
             ErrorReport ();
         }
     }
@@ -1346,7 +914,7 @@ int main (int argc, char* argv[])
     /* oocc: natively, FinishCompile may refuse a function larger than the code
     ** bank limit (the code split); then there is no output, as for any error
     */
-    if (Finished && (GetTotalErrors () == 0 || Debug || !Native816)) {
+    if (Finished && (GetTotalErrors () == 0 || Debug)) {
 
         /* Open the file */
         OpenOutputFile ();

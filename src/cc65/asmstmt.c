@@ -238,11 +238,6 @@ static void ParseGVarArg (StrBuf* T, unsigned Arg)
         /* External or internal linkage or a function */
         SB_AppendChar (T, '_');
         SB_AppendStr (T, Sym->Name);
-    } else if ((Sym->Flags & SC_STORAGEMASK) == SC_REGISTER) {
-        /* Register variable */
-        char Buf[32];
-        xsprintf (Buf, sizeof (Buf), "regbank+%d", Sym->V.R.RegOffs);
-        SB_AppendStr (T, Buf);
     } else {
         /* Local static variable */
         SB_AppendStr (T, LocalDataLabelName (Sym->V.L.Label));
@@ -277,10 +272,7 @@ static void ParseLVarArg (StrBuf* T, unsigned Arg)
     /* Calculate the current offset from SP. In native 65816 code it is the
     ** n of "n,s": S points below the last byte pushed (oocc).
     */
-    Offs = Sym->V.Offs - StackPtr;
-    if (Native816) {
-        ++Offs;
-    }
+    Offs = Sym->V.Offs - StackPtr + 1;
 
     /* Output the offset */
     xsprintf (Buf, sizeof (Buf), (Offs > 0xFF)? "$%04X" : "$%02X", Offs);
@@ -289,7 +281,7 @@ static void ParseLVarArg (StrBuf* T, unsigned Arg)
     /* oocc (H2): natively, an argument is past the function's frame of
     ** temporaries, whose size is known at its end (codegen816.c)
     */
-    if (Native816 && Sym->V.Offs >= 0) {
+    if (Sym->V.Offs >= 0) {
         SB_AppendChar (T, '+');
         SB_AppendStr (T, n816_tmpname ());
     }

@@ -172,9 +172,6 @@ static unsigned AddrType (const ExprDesc* Expr)
 ** fixes, the second review's N2).
 */
 {
-    if (!Native816) {
-        return 0;
-    }
     return (CG_TypeOf (Expr->Type) & CF_TYPEMASK) |
            (((Expr->Flags & E_OBJ_BANK) != 0)? CF_OBJBANK : 0);
 }
@@ -209,16 +206,6 @@ static void DefineData (ExprDesc* Expr)
         case E_LOC_LITERAL:
             /* Literal in the literal pool */
             g_defdata (CF_LITERAL | AddrType (Expr), Expr->Name, Expr->IVal);
-            break;
-
-        case E_LOC_REGISTER:
-            /* Register variable. Taking the address is usually not
-            ** allowed.
-            */
-            if (IS_Get (&AllowRegVarAddr) == 0) {
-                Error ("Cannot take the address of a register variable");
-            }
-            g_defdata (CF_REGVAR, Expr->Name, Expr->IVal);
             break;
 
         case E_LOC_CODE:
@@ -723,7 +710,7 @@ static unsigned ParseVoidInit (Type* T)
                 ** (AddrType): 4 bytes for a function pointer, and for any
                 ** address in the large data model. Counted as stored.
                 */
-                if (Native816 && (CG_TypeOf (Expr.Type) & CF_TYPEMASK) == CF_LONG) {
+                if ((CG_TypeOf (Expr.Type) & CF_TYPEMASK) == CF_LONG) {
                     DefineData (&Expr);
                     Size += SIZEOF_LONG;
                     break;
