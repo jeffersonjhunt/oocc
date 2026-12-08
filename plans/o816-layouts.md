@@ -122,3 +122,73 @@ Say "as recommended", or answer by number. The answers are recorded below, verba
 3. Ask 4: nothing now. oodos's hand table stays ("our hand table is fine for now").
 4. ca65 accepts `.define X ()` again, as 2.19 did, with oodos's one-line MacDef fix. It is recorded in
    UPSTREAM-BUGS.md, and checked against 2.19's bytes.
+
+## Progress
+
+**The commits** (branch `feat/o816-layouts`):
+
+1. `e7fcc280e` ld65 o816 (`src/ld65/o816.c`):
+   - (a) the memory area holding the entry is a code segment, whatever its type;
+   - (b) `align = $10000` in the config, or `.align $10000` in the source, on an area's first segment (offset 0 in
+     the area) makes the `.816` segment ALIGN_BANK, as a whole-bank area already was;
+   - the silent hole: each segment's config alignment (`SD->RunAlignment`) and source alignment
+     (`SD->Seg->Alignment`) must divide a page or be a bank's at the area's start. Anything else is refused,
+     `$200`-`$8000` (and a non-power of two above 1 that doesn't divide a page) with "the loader keeps a page's
+     alignment at most, or a bank's at a memory area's start", a bank's on a later segment with "the loader keeps a
+     bank's alignment only at a memory area's start". `align_load` needs nothing: ld65's config already drops it
+     (with a warning) when load = run, and o816 refuses load ≠ run. A `$1000` on a later segment of a bank-aligned
+     area would in fact be kept, but is refused too, as "The change" 3 says;
+   - the 9.3 pad: not for an area of exactly 65,536 bytes with no file bytes;
+   - `test/oodos/ld65.sh`: HELLO, KEYS, CLK, BLKT and ASM from the pinned oodos, by mk816.py from prog1.cfg and
+     prog816.cfg (oodos's CMakeLists.txt arguments) and by ld65 from `test/oodos/prog1-o816.cfg` and
+     `prog816-o816.cfg`, compared with `cmp`: identical, and ASM only at offset 64 (`cmp -l` exactly `65 1 2`). Then
+     the alignments: bank-aligned by the config and by the source (the entry's byte 2 is 16), `$1000` from the
+     config and from the source, `$200` and `$8000` from the config, and a bank's on DATA after RODATA, refused;
+   - `test/oodos/run.sh`: DATABANK.816 (`test/oodos/databank.c`), linked by `lib/oodos.cfg` with
+     `align = $10000` on RODATA (by sed, guarded), says from its own addresses whether its code and data are in
+     different banks, its data at its bank's start and its variables in the data's bank; compared with the host's
+     lines (21 runs now);
+   - `doc/oodos.md`: "Layouts of your own: ld65's o816 format" (the kinds, a code-and-data area, the alignment
+     rules, the size and the pad's exception). spec/ is unchanged: it doesn't state o816's rules (9.3 is C's rule,
+     which the whole-bank BSS exception, for hand-written code, doesn't touch). doc/ca65.sgml says nothing of empty
+     define lists, so it is unchanged too.
+2. `de2ba0002` ca65 (`src/ca65/macro.c` MacDef): oodos's one-line fix, an empty define-style list accepted;
+   UPSTREAM-BUGS.md's row; `test/oocc/asm/emptydef.s` in `test/oocc/run.sh`: `lda GXA`, `lda GXA ,y`,
+   `lda GXB`, `lda GXB ,y`, `lda #ADD(1, 2)` (a `.define` with parameters), `lda #K` (one without a list) and a
+   classic `.macro` must give `a7 10 b7 10 b2 10 b1 10 a9 03 a9 05 ea ea`. Main's ca65 gives the same bytes for
+   the last three (checked by hand: the file without its GXA/GXB lines, `cmp` of the two links equal).
+
+**Not done: SPIN.** The pin (`util/run816/oodos.pin`, 20d836ef3, which `ci/fetch-pin.sh` checks out) has no
+`test/oo2/progs/spin.s`; it is younger. The pin's mk816.py also differs from 7dd27d8's (one more header check, the
+reserved bytes), and so do hello.s and blkt.s. The prototype's SPIN match was with 7dd27d8. Moving the pin also
+moves test/oo2/s1.sh's sources and test/oodos/osh.sh's `os.h` (its PENDING list), so it was left for the owner.
+
+**Negative tests** (each guard seen to fail; "main" is the branch's base df0d6960c, built in a scratch export):
+
+- `test/oodos/ld65.sh` with main's ld65: 13 passed, 11 failed:
+  - HELLO, KEYS, CLK: "The entry, `M_PROG' + $0000, isn't in a code segment's bytes" (prog1's layout refused);
+  - BLKT: "Memory area `M_BUF' holds 65537 bytes" (the pad);
+  - ASM: `cmp -l` gave `51 10 20`, `65 1 2`, `83 10 20` (CODE2 and DATA written as a page);
+  - `align $10000`: "segment 1's alignment is 8, not a bank's (16)"; `.align $10000`: refused ("aligned to
+    $10000: the loader keeps a page's alignment at most");
+  - `align $1000`, `$200`, `$8000` from the config: linked (the silent hole);
+  - a bank's alignment after RODATA: refused, but by the old message.
+- The source `.align $1000` refusal was already main's, so it was shown with a mutant: ld65 with the source
+  alignment's `CheckAlign` line deleted gave 21 passed, 3 failed: `.align $1000` linked, `.align $10000` written as
+  a page, and the bank's alignment after RODATA linked.
+- `test/oodos/run.sh` with main's cl65/ld65: "FAIL: COM1 isn't the host's": `databank: the data NOT at its bank's
+  start`. (Its "code and data in different banks" line held on main too: the loader put the page-aligned data in
+  another bank anyway. The bank-start line is what tells.)
+- `test/oocc/run.sh` with main's ca65: 71 passed, 1 failed, "asm/emptydef.s: ... emptydef.s:7: Error: Expected a
+  parameter name but found ')'" (and line 8).
+
+**Suites** (before the gates, at de2ba0002):
+
+- `test/oodos/ld65.sh`: OODOS .816 by ld65: 24 passed, 0 failed
+- `test/oocc/run.sh`: native 65816 tests: 72 passed, 0 failed
+- `test/oodos/run.sh`: OODOS programs: 21 runs, COM1 the host's; SPLIT.816 4 code segments
+
+**Gates** (at de2ba0002):
+
+- arm64 (`ci/check.sh`, here): `=== oocc ci PASSED: de2ba0002 on aarch64 (22:11:24)`
+- x86-64 (`ci/remote.sh jhunt@ren.tworivers`): `=== oocc ci PASSED: de2ba0002 on x86_64 (22:17:07)`
