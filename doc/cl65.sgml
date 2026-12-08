@@ -179,11 +179,10 @@ There are a few remaining options that control the behaviour of cl65:
 
   <tag><tt>-t sys, --target sys</tt></tag>
 
-  The default for this option is different from the compiler and linker, in the
-  case that the option is missing:  While the other tools (compiler, assembler,
-  and linker) will use the "none" system settings by default, cl65 will use
-  "c64" as a target system by default. That was chosen because most people
-  seem to use cc65 to develop for the C64.
+  If the option is missing, cl65 uses the "none" system settings, as the
+  compiler, assembler and linker do. (oocc: cc65's cl65 defaulted to "c64";
+  oocc's compiler has no such target, plans/clean-fork.md, unit 3.) OODOS
+  programs are built with <tt/-t oodos/.
 
 
   <tag><tt>--no-target-lib</tt></tag>
@@ -237,7 +236,7 @@ package, it tries to be smart about several things.
 <itemize>
 
 <item>  If you don't give a target system on the command line, cl65
-        defaults to the C64.
+        uses "none".
 
 <item>  When linking, cl65 will supply the name of the library file for
         the target system to the linker; so, you don't have to do that.
@@ -256,14 +255,14 @@ this file is processed. It does also mean that you're able to specify
 different options for different files on the command line. As an example.
 
 <tscreen><verb>
-        cl65 -Oirs main.c -O -g module.c
+        cl65 -Oi main.c -O -g module.c
 </verb></tscreen>
 
 translates main.c with full optimization and module.c with less optimization
 and debug info enabled.
 
 Note that the target system (-t , --target) must be specified before any file
-unless using the default target of c64
+unless using the default target, none.
 
 The type of an input file is derived from its extension:
 

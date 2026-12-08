@@ -249,7 +249,8 @@ instead.
 <sect>Use register variables with care<p>
 
 oocc: natively there are no register variables: <tt/register/ is accepted, and
-the variable is an ordinary local. cc65's, in the 6502's zero page, and their
+the variable is stored as an ordinary local, but its address can't be taken (an
+error, as C requires). cc65's, in the 6502's zero page, and their
 options went with its 6502 back end (oocc's plans/clean-fork.md, unit 3).
 
 

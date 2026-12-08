@@ -140,8 +140,8 @@ Here is a description of all the command line options:
   <label id="option-code-bank-limit">
   <tag><tt>--code-bank-limit n</tt></tag>
 
-  oocc, an altered version of cc65: with <tt/--native816/, the most bytes of
-  code one code segment gets from a file, 61440 (60 KB) by default. The
+  oocc, an altered version of cc65: the most bytes of code one code segment
+  gets from a file, 61440 (60 KB) by default. The
   65816's program counter wraps within its bank, so a function must lie in one
   bank, but calls are <tt/JSL/ and function pointers are 24 bits, so a file's
   functions need not share one. The compiler counts each function's code, after
@@ -158,7 +158,7 @@ Here is a description of all the command line options:
   lower n, code past four times it would need segments those configs don't
   give. 0 turns the split off;
   n is at most 65536. With <tt/-v -v/, each function's count and segment are
-  printed. The 6502's code is never split.
+  printed.
 
   A single function larger than n bytes is an error that names it. The one
   limit applies to every segment, so a function between n and 65536 bytes is
@@ -719,8 +719,7 @@ Here is a description of all the command line options:
   <tag><tt/unused-param/</tag>
         Warn about unused function parameters.
   <tag><tt/unused-set-var/</tag>
-        oocc, with <tt/--native816/: warn about a variable that is set but
-        never read, a local or one with internal linkage, as gcc's -Wall.
+        oocc: warn about a variable that is set but never read, a local or one with internal linkage, as gcc's -Wall.
   <tag><tt/unused-var/</tag>
         Warn about unused variables.
   <tag><tt/const-overflow/</tag>
@@ -956,10 +955,6 @@ This cc65 version has some extensions to the ISO C standard.
                 members.
         <item>... if such a struct is a member field of another struct
                 which is not the last field.
-        <item>... if the struct which contains a flexible array member is
-                declared as <tt/register/, and the size and compiler settings
-                do allow the compiler actually to place the struct into the
-                register bank in the zero page.
         </itemize>
 
         Please note that -- as defined in the ISO C standard -- the <tt/sizeof/
@@ -1606,8 +1601,13 @@ void somefunc2(int, char *);
 <sect>Register variables<label id="register-vars"><p>
 
 oocc: natively there are no register variables. <tt/register/ is accepted, and
-the variable is an ordinary local; cc65's register variables in the 6502's zero
-page went with its 6502 back end (oocc's <tt>plans/clean-fork.md</tt>, unit 3).
+the variable is stored as an ordinary local; cc65's register variables in the
+6502's zero page went with its 6502 back end (oocc's
+<tt>plans/clean-fork.md</tt>, unit 3). As C requires, its address can't be
+taken: <tt/&amp;/ of an object declared <tt/register/, or of a part of one, is
+an error, "Cannot take the address of a register variable", and so is an array
+declared <tt/register/ (or an array in such an object) used as a pointer. It
+may be subscripted, and <tt/sizeof/ applied to it, as gcc allows.
 
 
 

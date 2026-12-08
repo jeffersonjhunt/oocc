@@ -36,7 +36,7 @@ ELSEWHERE="abort_handler_s ignore_handler_s _PDCLIB_init_file_t strerrorlen_s _P
 #   and with -O in the large model (C4(c)). A function lies in one bank (spec/abi-65816.md section 2), so the
 #   compiler's code split (plans/code-split.md) can't place it, and refuses it: "more than the code bank limit".
 #   The string drivers (sprintf and its kin) run the same cases. With -O in the small model (C3(c)) main() fits,
-#   and they run (only for the word -O itself: -Oi, -Or and -Os leave them out, as before). Each listed is still
+#   and they run (only for the word -O itself: -Oi leaves them out, as before). Each listed is still
 #   compiled, and must still be refused so: one that compiles fails the run, so a stale entry shows.
 STREAMS="fprintf printf vfprintf vprintf"
 case " $OOCC_OPT " in *" -O "*) [ "$LIBNAME" = native816-large ] || STREAMS= ;; esac
