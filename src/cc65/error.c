@@ -83,6 +83,7 @@ IntStack WarnUnreachableCode= INTSTACK(1);  /* - unreachable code */
 IntStack WarnUnusedLabel    = INTSTACK(1);  /* - unused labels */
 IntStack WarnUnusedParam    = INTSTACK(1);  /* - unused parameters */
 IntStack WarnUnusedVar      = INTSTACK(1);  /* - unused variables */
+IntStack WarnUnusedSetVar   = INTSTACK(1);  /* - oocc: variables set, never read */
 IntStack WarnUnusedFunc     = INTSTACK(1);  /* - unused functions */
 IntStack WarnConstOverflow  = INTSTACK(0);  /* - overflow conversion of numerical constants */
 
@@ -108,6 +109,7 @@ static WarnMapEntry WarnMap[] = {
     { &WarnUnusedFunc,          "unused-func"           },
     { &WarnUnusedLabel,         "unused-label"          },
     { &WarnUnusedParam,         "unused-param"          },
+    { &WarnUnusedSetVar,        "unused-set-var"        },
     { &WarnUnusedVar,           "unused-var"            },
 };
 

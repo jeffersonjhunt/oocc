@@ -86,6 +86,7 @@ extern IntStack WarnUnreachableCode;    /* - unreachable code */
 extern IntStack WarnUnusedLabel;        /* - unused labels */
 extern IntStack WarnUnusedParam;        /* - unused parameters */
 extern IntStack WarnUnusedVar;          /* - unused variables */
+extern IntStack WarnUnusedSetVar;       /* - oocc: variables set, never read */
 extern IntStack WarnUnusedFunc;         /* - unused functions */
 extern IntStack WarnConstOverflow;      /* - overflow conversion of numerical constants */
 

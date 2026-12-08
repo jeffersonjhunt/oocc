@@ -244,6 +244,9 @@ struct ExprDesc {
     unsigned            Flags;          /* Properties of the expression */
     uintptr_t           Name;           /* Name pointer or label number */
     struct SymEntry*    Sym;            /* Symbol table entry if any */
+    struct SymEntry*    StoreSym;       /* oocc: the variable this lvalue lies in, named directly (x, x.m,
+                                        ** or x[i] of an array x): a plain store to it takes back the read
+                                        ** that naming it counted (plans/unused-warn.md) */
     long                IVal;           /* Integer value if expression constant */
     union {
         Double          FVal;           /* Floating point value */

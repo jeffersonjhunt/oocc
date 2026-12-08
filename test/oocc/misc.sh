@@ -103,9 +103,13 @@ messages() {
     ref=$2
     want=$3
     shift 3
-    # from test/misc, as upstream runs it: the messages name the file as given
+    # from test/misc, as upstream runs it: the messages name the file as given. goto.c has variables set but never
+    # read, so it is compiled without oocc's native warning for them (plans/unused-warn.md): its .ref is upstream's
+    # messages. Every other test keeps the warning, so a misfire there shows against its .ref (review M2)
+    case "$n" in goto) unset_off="-W -unused-set-var" ;; *) unset_off= ;; esac
     set +e
-    (cd "$M" && "$BIN/cc65" --native816 $MODEL $OOCC_OPT -I "$R/include/native816" "$@" -o "$W/$n.s" "$n.c" >/dev/null 2>"$W/$n.msg")
+    (cd "$M" && "$BIN/cc65" --native816 $MODEL $OOCC_OPT -I "$R/include/native816" $unset_off "$@" \
+        -o "$W/$n.s" "$n.c" >/dev/null 2>"$W/$n.msg")
     st=$?
     set -e
     case "$want" in

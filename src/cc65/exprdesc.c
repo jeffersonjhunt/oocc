@@ -60,6 +60,7 @@ ExprDesc* ED_Init (ExprDesc* Expr)
     Expr->Flags     = E_NEED_EAX;
     Expr->Name      = 0;
     Expr->Sym       = 0;
+    Expr->StoreSym  = 0;
     Expr->IVal      = 0;
     memset (&Expr->V, 0, sizeof (Expr->V));
     return Expr;

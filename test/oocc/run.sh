@@ -11,7 +11,8 @@
 # compile, with its warnings on the lines it marks; test/oocc/err/bigfunc.c must be refused, a function larger than
 # the code bank limit (the code split), on the line it marks. test/oocc/err/structrv.c must be refused, an error on
 # each line it marks (a member of a struct rvalue stored to); test/oocc/err/structrvok.c, read, must compile; so must
-# test/oocc/err/rvaddr.c and rvaddrok.c (what isn't an lvalue: H4-H6).
+# test/oocc/err/rvaddr.c and rvaddrok.c (what isn't an lvalue: H4-H6). test/oocc/err/unusedset.c must warn each
+# variable it marks set but never read, and unusedsetok.c none (plans/unused-warn.md).
 # The lean start's exit and flush cases (plans/lean-start.md), test/oocc/lean/*.c: each is run as above, and what it
 # writes to stdout must be its NAME.out exactly; unclosed.c's file, never closed, must hold what it wrote.
 # Then the checks are shown to fail: ret42.c held to 43 must be reported as a failure, and ret42.c with a push
@@ -192,6 +193,34 @@ if [ -n "$want" ] && [ "$want" = "$got" ] && [ ! -e "$W/err-rvaddr.s" ] &&
 else
     echo "err/rvaddr.c: errors on lines '$got', expected '$want'; or other messages; or it wrote output; or" \
         "rvaddrok.c didn't compile cleanly: $ok"
+    fail=$((fail + 1))
+fi
+# test/oocc/err/unusedset.c (plans/unused-warn.md) must compile, "Variable 'NAME' is set but never read" given for
+# exactly the names each line marks WARN, and WARN-EOF's at the end of the file, and no other message; with -W
+# -unused-set-var none, nor for a 6502 target; unusedsetok.c, what is read or stays silent, must compile with no message
+f=$H/err/unusedset.c
+eof=$(($(wc -l <"$f") + 1))
+want=$(awk -v eof="$eof" '{ n = split($0, w, " "); for (i = 1; i <= n; i++) {
+        if (w[i] == "WARN" && w[i - 1] == "/*") { for (j = i + 1; j <= n && w[j] != "*/"; j++) print NR, w[j] }
+        if (w[i] == "WARN-EOF" && w[i - 1] == "/*") { for (j = i + 1; j <= n && w[j] != "*/"; j++) print eof, w[j] } } }' "$f" | sort)
+if msgs=$("$BIN/cc65" --native816 $MODEL $OOCC_OPT -o "$W/unusedset.s" "$f" 2>&1); then
+    got=$(echo "$msgs" | sed -n "s/^.*unusedset\.c:\([0-9]*\): Warning: Variable '\([^']*\)' is set but never read\$/\1 \2/p" |
+        sort)
+    off=$("$BIN/cc65" --native816 $MODEL $OOCC_OPT -W -unused-set-var -o "$W/unusedset0.s" "$f" 2>&1) || off="failed: $off"
+    six=$("$BIN/cc65" -o "$W/unusedset6.s" "$f" 2>&1) || six="failed: $six"
+    ok=$("$BIN/cc65" --native816 $MODEL $OOCC_OPT -o "$W/unusedsetok.s" "$H/err/unusedsetok.c" 2>&1) ||
+        ok="failed: $ok"
+    if [ -n "$want" ] && [ "$want" = "$got" ] &&
+        [ "$(echo "$msgs" | wc -l | tr -d ' ')" -eq "$(echo "$want" | wc -l | tr -d ' ')" ] &&
+        [ -z "$off" ] && [ -z "$six" ] && [ -z "$ok" ]; then
+        pass=$((pass + 1))
+    else
+        echo "err/unusedset.c: warned '$(echo "$got" | tr '\n' ',')', expected '$(echo "$want" | tr '\n' ',')';" \
+            "all its messages: $msgs; with -W -unused-set-var: $off; for the 6502: $six; unusedsetok.c: $ok"
+        fail=$((fail + 1))
+    fi
+else
+    echo "err/unusedset.c: didn't compile: $msgs"
     fail=$((fail + 1))
 fi
 rm -rf "$W"
