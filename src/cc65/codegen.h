@@ -122,7 +122,6 @@
 #define CF_IMM          0x0000  /* Value is pure rvalue and has no storage */
 #define CF_ABSOLUTE     0x1000  /* Numeric absolute address */
 #define CF_EXTERNAL     0x2000  /* External */
-#define CF_REGVAR       0x4000  /* Register variable */
 #define CF_LITERAL      0x7000  /* Literal */
 #define CF_PRIMARY      0x8000  /* Value is in primary register */
 #define CF_EXPR         0x9000  /* Value is addressed by primary register */

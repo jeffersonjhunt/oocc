@@ -129,7 +129,6 @@ unsigned CG_AddrModeFlags (const ExprDesc* Expr)
         case E_LOC_ABS:         return CF_ABSOLUTE;
         case E_LOC_GLOBAL:      return CF_EXTERNAL;
         case E_LOC_STATIC:      return CF_STATIC;
-        case E_LOC_REGISTER:    return CF_REGVAR;
         case E_LOC_STACK:       return CF_STACK;
         case E_LOC_PRIMARY:     return CF_PRIMARY;
         case E_LOC_EXPR:        return ED_IsDataBankExpr (Expr)? (CF_EXPR | CF_DATABANK) : CF_EXPR;
@@ -612,11 +611,10 @@ static void DoInc (ExprDesc* Expr, unsigned KeepResult)
 
             case E_LOC_GLOBAL:
             case E_LOC_STATIC:
-            case E_LOC_REGISTER:
             case E_LOC_LITERAL:
             case E_LOC_CODE:
-                /* Global variabl, static variable, register variable, pooled
-                ** literal or code label location.
+                /* Global variabl, static variable, pooled literal or code
+                ** label location.
                 */
                 g_addeqstatic (Flags, Expr->Name, Expr->IVal, Val);
                 break;
@@ -700,11 +698,10 @@ static void DoDec (ExprDesc* Expr, unsigned KeepResult)
 
             case E_LOC_GLOBAL:
             case E_LOC_STATIC:
-            case E_LOC_REGISTER:
             case E_LOC_LITERAL:
             case E_LOC_CODE:
-                /* Global variabl, static variable, register variable, pooled
-                ** literal or code label location.
+                /* Global variabl, static variable, pooled literal or code
+                ** label location.
                 */
                 g_subeqstatic (Flags, Expr->Name, Expr->IVal, Val);
                 break;
@@ -1226,10 +1223,15 @@ static void Primary (ExprDesc* E)
                     /* Enum or some other numeric constant */
                     E->Flags = E_LOC_NONE | E_RTYPE_RVAL;
                     E->IVal  = Sym->V.ConstVal;
-                } else if ((Sym->Flags & SC_STORAGEMASK) == SC_AUTO) {
+                } else if ((Sym->Flags & SC_STORAGEMASK) == SC_AUTO ||
+                           (Sym->Flags & SC_STORAGEMASK) == SC_REGISTER) {
                     /* Local variable. oocc: natively a variadic function's
                     ** parameters are at fixed offsets, as any function's (spec
-                    ** section 3).
+                    ** section 3). A register parameter is an auto: one is
+                    ** seen here only in its prototype's scope, as a
+                    ** definition's are autos before its body (function.c);
+                    ** there are no register variables natively
+                    ** (plans/clean-fork.md, unit 3).
                     */
                     E->Flags = E_LOC_STACK | E_RTYPE_LVAL;
                     E->IVal  = Sym->V.Offs;
@@ -1237,10 +1239,6 @@ static void Primary (ExprDesc* E)
                     /* Function */
                     E->Flags = E_LOC_GLOBAL | E_RTYPE_LVAL;
                     E->Name  = (uintptr_t) Sym->Name;
-                } else if ((Sym->Flags & SC_STORAGEMASK) == SC_REGISTER) {
-                    /* Register variable, zero page based */
-                    E->Flags = E_LOC_REGISTER | E_RTYPE_LVAL;
-                    E->Name  = Sym->V.R.RegOffs;
                 } else if (SymIsGlobal (Sym)) {
                     /* Global variable */
                     E->Flags = E_LOC_GLOBAL | E_RTYPE_LVAL;
@@ -1740,11 +1738,10 @@ void Store (ExprDesc* Expr, const Type* StoreType)
 
         case E_LOC_GLOBAL:
         case E_LOC_STATIC:
-        case E_LOC_REGISTER:
         case E_LOC_LITERAL:
         case E_LOC_CODE:
-            /* Global variabl, static variable, register variable, pooled
-            ** literal or code label location.
+            /* Global variabl, static variable, pooled literal or code label
+            ** location.
             */
             g_putstatic (Flags, Expr->Name, Expr->IVal);
             break;
@@ -2930,7 +2927,6 @@ static void WrapAddrOffs (ExprDesc* Expr)
             }
             return;
         case E_LOC_STACK:
-        case E_LOC_REGISTER:
             if (Expr->IVal >= -0x8000L && Expr->IVal <= 0x7FFFL) {
                 return;
             }

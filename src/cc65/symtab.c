@@ -1329,11 +1329,12 @@ SymEntry* AddLocalSym (const char* Name, const Type* T, unsigned Flags, int Offs
             if ((Flags & SC_ALIAS) != SC_ALIAS) {
                 Entry->V.Offs = Offs;
             }
-        } else if ((Flags & SC_STORAGEMASK) == SC_AUTO) {
+        } else if ((Flags & SC_STORAGEMASK) == SC_AUTO ||
+                   (Flags & SC_STORAGEMASK) == SC_REGISTER) {
+            /* oocc: a register parameter is an auto (function.c), and its
+            ** offset is set with the other parameters' (ParseFuncDecl)
+            */
             Entry->V.Offs = Offs;
-        } else if ((Flags & SC_STORAGEMASK) == SC_REGISTER) {
-            Entry->V.R.RegOffs  = Offs;
-            Entry->V.R.SaveOffs = StackPtr;
         } else if ((Flags & SC_STORAGEMASK) == SC_EXTERN ||
                    (Flags & SC_TYPEMASK) == SC_FUNC) {
             Entry->V.L.Label = Offs;
@@ -1674,10 +1675,6 @@ void EmitDebugInfo (void)
                 if ((Sym->Flags & SC_STORAGEMASK) == SC_AUTO) {
                     AddTextLine ("%s, \"%s\", \"00\", auto, %d",
                                  Head, Sym->Name, Sym->V.Offs);
-                } else if ((Sym->Flags & SC_STORAGEMASK) == SC_REGISTER) {
-                    AddTextLine ("%s, \"%s\", \"00\", register, \"regbank\", %d",
-                                 Head, Sym->Name, Sym->V.R.RegOffs);
-
                 } else if (SymIsRef (Sym) && !SymIsDef (Sym)) {
                     AddTextLine ("%s, \"%s\", \"00\", %s, \"%s\"",
                                  Head, Sym->Name,

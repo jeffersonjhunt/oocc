@@ -729,7 +729,6 @@ static void Usage (void)
             "  -m name\t\t\tCreate a map file\n"
             "  -mm model\t\t\tSet the memory model\n"
             "  -o name\t\t\tName the output file\n"
-            "  -r\t\t\t\tEnable register variables\n"
             "  -t sys\t\t\tSet the target system\n"
             "  -u sym\t\t\tForce an import of symbol 'sym'\n"
             "  -v\t\t\t\tVerbose mode\n"
@@ -743,8 +742,6 @@ static void Usage (void)
             "  -Ln name\t\t\tCreate a VICE label file\n"
             "  -O\t\t\t\tOptimize code\n"
             "  -Oi\t\t\t\tOptimize code, inline runtime functions\n"
-            "  -Or\t\t\t\tOptimize code, honour the register keyword\n"
-            "  -Os\t\t\t\tOptimize code, inline known C functions\n"
             "  -S\t\t\t\tCompile, but don't assemble and link\n"
             "  -T\t\t\t\tInclude source as comment\n"
             "  -V\t\t\t\tPrint the version number\n"
@@ -793,8 +790,6 @@ static void Usage (void)
             "  --obj file\t\t\tLink this object file\n"
             "  --obj-path path\t\tSpecify an object file search path\n"
             "  --print-target-path\t\tPrint the target file path\n"
-            "  --register-space b\t\tSet space available for register variables\n"
-            "  --register-vars\t\tEnable register variables\n"
             "  --rodata-name seg\t\tSet the name of the RODATA segment\n"
             "  --signed-chars\t\tDefault characters are signed\n"
             "  --stack-size n\t\tSet the stack's bytes (__STACKSIZE__)\n"
@@ -1202,23 +1197,6 @@ static void OptPrintTargetPath (const char* Opt attribute ((unused)),
 
 
 
-static void OptRegisterSpace (const char* Opt attribute ((unused)), const char* Arg)
-/* Handle the --register-space option */
-{
-    CmdAddArg2 (&CC65, "--register-space", Arg);
-}
-
-
-
-static void OptRegisterVars (const char* Opt attribute ((unused)),
-                             const char* Arg attribute ((unused)))
-/* Handle the --register-vars option */
-{
-    CmdAddArg (&CC65, "-r");
-}
-
-
-
 static void OptRodataName (const char* Opt attribute ((unused)), const char* Arg)
 /* Handle the --rodata-name option */
 {
@@ -1377,8 +1355,6 @@ int main (int argc, char* argv [])
         { "--obj",                 1, OptObj                },
         { "--obj-path",            1, OptObjPath            },
         { "--print-target-path",   0, OptPrintTargetPath    },
-        { "--register-space",      1, OptRegisterSpace      },
-        { "--register-vars",       0, OptRegisterVars       },
         { "--rodata-name",         1, OptRodataName         },
         { "--signed-chars",        0, OptSignedChars        },
         { "--stack-size",          1, OptStackSize          },
@@ -1554,11 +1530,6 @@ int main (int argc, char* argv [])
                     /* Name the output file */
                     OutputName = GetArg (&I, 2);
                     OutputDirectory = GetFileDirectory(OutputName);
-                    break;
-
-                case 'r':
-                    /* Enable register variables */
-                    OptRegisterVars (Arg, 0);
                     break;
 
                 case 't':

@@ -208,16 +208,6 @@ static void DefineData (ExprDesc* Expr)
             g_defdata (CF_LITERAL | AddrType (Expr), Expr->Name, Expr->IVal);
             break;
 
-        case E_LOC_REGISTER:
-            /* Register variable. Taking the address is usually not
-            ** allowed.
-            */
-            if (IS_Get (&AllowRegVarAddr) == 0) {
-                Error ("Cannot take the address of a register variable");
-            }
-            g_defdata (CF_REGVAR, Expr->Name, Expr->IVal);
-            break;
-
         case E_LOC_CODE:
             /* Code label location */
             g_defdata (CF_CODE, Expr->Name, Expr->IVal);

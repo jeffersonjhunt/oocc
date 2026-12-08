@@ -816,12 +816,10 @@ void OpAddSubAssign (const GenDesc* Gen, ExprDesc *Expr, const char* Op)
         case E_LOC_ABS:
         case E_LOC_GLOBAL:
         case E_LOC_STATIC:
-        case E_LOC_REGISTER:
         case E_LOC_LITERAL:
         case E_LOC_CODE:
             /* Absolute numeric addressed variable, global variable, local
-            ** static variable, register variable, pooled literal or code
-            ** label location.
+            ** static variable, pooled literal or code label location.
             */
             if (Gen->Tok == TOK_PLUS_ASSIGN) {
                 g_addeqstatic (lflags, Expr->Name, Expr->IVal, Expr2.IVal);

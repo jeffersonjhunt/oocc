@@ -238,11 +238,6 @@ static void ParseGVarArg (StrBuf* T, unsigned Arg)
         /* External or internal linkage or a function */
         SB_AppendChar (T, '_');
         SB_AppendStr (T, Sym->Name);
-    } else if ((Sym->Flags & SC_STORAGEMASK) == SC_REGISTER) {
-        /* Register variable */
-        char Buf[32];
-        xsprintf (Buf, sizeof (Buf), "regbank+%d", Sym->V.R.RegOffs);
-        SB_AppendStr (T, Buf);
     } else {
         /* Local static variable */
         SB_AppendStr (T, LocalDataLabelName (Sym->V.L.Label));

@@ -88,8 +88,6 @@ static void Usage (void)
             "  -I dir\t\t\tSet an include directory search path\n"
             "  -O\t\t\t\tOptimize code\n"
             "  -Oi\t\t\t\tOptimize code, inline more code\n"
-            "  -Or\t\t\t\tEnable register variables\n"
-            "  -Os\t\t\t\tInline some standard functions\n"
             "  -T\t\t\t\tInclude source as comment\n"
             "  -V\t\t\t\tPrint the compiler version number\n"
             "  -W [-+]warning[,...]\t\tControl warnings ('-' disables, '+' enables)\n"
@@ -101,7 +99,6 @@ static void Usage (void)
             "  -j\t\t\t\tDefault characters are signed\n"
             "  -mm model\t\t\tSet the memory model\n"
             "  -o name\t\t\tName the output file\n"
-            "  -r\t\t\t\tEnable register variables\n"
             "  -t sys\t\t\tSet the target system\n"
             "  -v\t\t\t\tIncrease verbosity\n"
             "\n"
@@ -121,17 +118,13 @@ static void Usage (void)
             "  --debug-tables name\t\tWrite symbol table debug info to a file\n"
             "  --debug-info\t\t\tAdd debug info to object file\n"
             "  --dep-target target\t\tUse this dependency target\n"
-            "  --eagerly-inline-funcs\tEagerly inline some known functions\n"
             "  --help\t\t\tHelp (this text)\n"
             "  --include-dir dir\t\tSet an include directory search path\n"
-            "  --inline-stdfuncs\t\tInline some standard functions\n"
             "  --list-warnings\t\tList available warning types for -W\n"
             "  --local-strings\t\tEmit string literals immediately\n"
             "  --memory-model model\t\tSet the memory model\n"
             "  --data-model model\t\tNatively, the data model: small or large (oocc)\n"
             "  --native816\t\t\tAccepted, and does nothing: the code is native 65816 (oocc)\n"
-            "  --register-space b\t\tSet space available for register variables\n"
-            "  --register-vars\t\tEnable register variables\n"
             "  --rodata-name seg\t\tSet the name of the RODATA segment\n"
             "  --signed-chars\t\tDefault characters are signed\n"
             "  --standard std\t\tLanguage standard (c89, c99, cc65)\n"
@@ -433,16 +426,6 @@ static void OptDepTarget (const char* Opt attribute ((unused)), const char* Arg)
 
 
 
-static void OptEagerlyInlineFuncs (const char* Opt attribute((unused)),
-                                   const char* Arg attribute((unused)))
-/* Eagerly inline some known functions */
-{
-    IS_Set (&InlineStdFuncs, 1);
-    IS_Set (&EagerlyInlineFuncs, 1);
-}
-
-
-
 static void OptHelp (const char* Opt attribute ((unused)),
                      const char* Arg attribute ((unused)))
 /* Print usage information and exit */
@@ -458,15 +441,6 @@ static void OptIncludeDir (const char* Opt attribute ((unused)), const char* Arg
 {
     AddSearchPath (SysIncSearchPath, Arg);
     AddSearchPath (UsrIncSearchPath, Arg);
-}
-
-
-
-static void OptInlineStdFuncs (const char* Opt attribute((unused)),
-                               const char* Arg attribute((unused)))
-/* Inline some standard functions */
-{
-    IS_Set (&InlineStdFuncs, 1);
 }
 
 
@@ -541,26 +515,6 @@ static void OptMemoryModel (const char* Opt, const char* Arg)
 
     /* Set the memory model */
     SetMemoryModel (M);
-}
-
-
-
-static void OptRegisterSpace (const char* Opt, const char* Arg)
-/* Handle the --register-space option */
-{
-    /* Numeric argument expected */
-    if (sscanf (Arg, "%u", &RegisterSpace) != 1 || RegisterSpace > 256) {
-        AbEnd ("Argument for option %s is invalid", Opt);
-    }
-}
-
-
-
-static void OptRegisterVars (const char* Opt attribute ((unused)),
-                             const char* Arg attribute ((unused)))
-/* Handle the --register-vars option */
-{
-    IS_Set (&EnableRegVars, 1);
 }
 
 
@@ -722,16 +676,12 @@ int main (int argc, char* argv[])
         { "--debug-info",           0,      OptDebugInfo            },
         { "--dep-target",           1,      OptDepTarget            },
         { "--data-model",           1,      OptDataModel            },
-        { "--eagerly-inline-funcs", 0,      OptEagerlyInlineFuncs   },
         { "--help",                 0,      OptHelp                 },
         { "--include-dir",          1,      OptIncludeDir           },
-        { "--inline-stdfuncs",      0,      OptInlineStdFuncs       },
         { "--list-warnings",        0,      OptListWarnings         },
         { "--local-strings",        0,      OptLocalStrings         },
         { "--memory-model",         1,      OptMemoryModel          },
         { "--native816",            0,      OptNative816            },
-        { "--register-space",       1,      OptRegisterSpace        },
-        { "--register-vars",        0,      OptRegisterVars         },
         { "--rodata-name",          1,      OptRodataName           },
         { "--signed-chars",         0,      OptSignedChars          },
         { "--standard",             1,      OptStandard             },
@@ -826,10 +776,6 @@ int main (int argc, char* argv[])
                     SetOutputName (GetArg (&I, 2));
                     break;
 
-                case 'r':
-                    OptRegisterVars (Arg, 0);
-                    break;
-
                 case 't':
                     OptTarget (Arg, GetArg (&I, 2));
                     break;
@@ -871,12 +817,6 @@ int main (int argc, char* argv[])
                         switch (*P++) {
                             case 'i':
                                 IS_Set (&CodeSizeFactor, 200);
-                                break;
-                            case 'r':
-                                IS_Set (&EnableRegVars, 1);
-                                break;
-                            case 's':
-                                IS_Set (&InlineStdFuncs, 1);
                                 break;
                             default:
                                 UnknownOption (Arg);

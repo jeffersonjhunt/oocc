@@ -188,14 +188,6 @@ struct SymEntry {
         /* Offset for locals */
         int                     Offs;
 
-        /* Register bank offset and offset of the saved copy on stack for
-        ** register variables.
-        */
-        struct {
-            int                 RegOffs;
-            int                 SaveOffs;
-        } R;
-
         /* Segment name for tentantive global definitions */
         const char*             BssName;
 

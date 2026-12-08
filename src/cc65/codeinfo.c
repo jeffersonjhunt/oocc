@@ -80,7 +80,6 @@ static const ZPInfo ZPInfoTable[] = {
     {   0, "ptr2+1",    1   },
     {   4, "ptr3",      2   },
     {   4, "ptr4",      2   },
-    {   7, "regbank",   6   },
     {   0, "regsave",   4   },
     {   0, "regsave+1", 3   },
     {   0, "sreg",      2   },

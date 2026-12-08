@@ -106,11 +106,6 @@ const char* ED_GetLabelName (const ExprDesc* Expr, long Offs)
             }
             break;
 
-        case E_LOC_REGISTER:
-            /* Register variable */
-            SB_Printf (&Buf, "regbank+%u", (unsigned)((Offs + Expr->Name) & 0xFFFFU));
-            break;
-
         case E_LOC_LITERAL:
             /* Literal in the literal pool */
             if (Offs) {
@@ -161,10 +156,9 @@ int ED_GetStackOffs (const ExprDesc* Expr, int Offs)
 int ED_IsLocZP (const ExprDesc* Expr)
 /* Return true if the expression is in a location on a zeropage */
 {
-    return ED_IsLocRegister (Expr) ||
-           (ED_IsLocConst (Expr) &&
-            Expr->Sym != 0       &&
-            (Expr->Sym->Flags & SC_ZEROPAGE) != 0);
+    return ED_IsLocConst (Expr) &&
+           Expr->Sym != 0       &&
+           (Expr->Sym->Flags & SC_ZEROPAGE) != 0;
 }
 
 
@@ -541,11 +535,6 @@ void PrintExprDesc (FILE* F, ExprDesc* E)
     if (Flags & E_LOC_STATIC) {
         fprintf (F, "%cE_LOC_STATIC", Sep);
         Flags &= ~E_LOC_STATIC;
-        Sep = ',';
-    }
-    if (Flags & E_LOC_REGISTER) {
-        fprintf (F, "%cE_LOC_REGISTER", Sep);
-        Flags &= ~E_LOC_REGISTER;
         Sep = ',';
     }
     if (Flags & E_LOC_STACK) {

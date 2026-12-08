@@ -441,15 +441,6 @@ void Compile (const char* FileName)
             DefineNumericMacro ("__OPT_i__", CodeSize);
         }
     }
-    if (IS_Get (&EnableRegVars)) {
-        DefineNumericMacro ("__OPT_r__", 1);
-    }
-    if (IS_Get (&InlineStdFuncs)) {
-        DefineNumericMacro ("__OPT_s__", 1);
-    }
-    if (IS_Get (&EagerlyInlineFuncs)) {
-        DefineNumericMacro ("__EAGERLY_INLINE_FUNCS__", 1);
-    }
 
     /* Placeholders for __FILE__, __LINE__ and __COUNTER__ macros */
     DefineTextMacro ("__FILE__", "");

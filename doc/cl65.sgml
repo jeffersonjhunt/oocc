@@ -43,7 +43,6 @@ Short options:
   -m name                       Create a map file
   -mm model                     Set the memory model
   -o name                       Name the output file
-  -r                            Enable register variables
   -t sys                        Set the target system
   -u sym                        Force an import of symbol 'sym'
   -v                            Verbose mode
@@ -57,8 +56,6 @@ Short options:
   -Ln name                      Create a VICE label file
   -O                            Optimize code
   -Oi                           Optimize code, inline runtime functions
-  -Or                           Optimize code, honour the register keyword
-  -Os                           Optimize code, inline known C functions
   -S                            Compile, but don't assemble and link
   -T                            Include source as comment
   -V                            Print the version number
@@ -111,8 +108,6 @@ Long options:
   --obj file                    Link this object file
   --obj-path path               Specify an object file search path
   --print-target-path           Print the target file path
-  --register-space b            Set space available for register variables
-  --register-vars               Enable register variables
   --rodata-name seg             Set the name of the RODATA segment
   --signed-chars                Default characters are signed
   --standard std                Language standard (c89, c99, cc65)

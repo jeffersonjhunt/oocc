@@ -58,8 +58,6 @@ Short options:
   -I dir                        Set an include directory search path
   -O                            Optimize code
   -Oi                           Optimize code, inline more code
-  -Or                           Enable register variables
-  -Os                           Inline some standard functions
   -T                            Include source as comment
   -V                            Print the compiler version number
   -W [-+]warning[,...]          Control warnings ('-' disables, '+' enables)
@@ -71,7 +69,6 @@ Short options:
   -j                            Default characters are signed
   -mm model                     Set the memory model
   -o name                       Name the output file
-  -r                            Enable register variables
   -t sys                        Set the target system
   -v                            Increase verbosity
 
@@ -91,17 +88,13 @@ Long options:
   --debug-tables name           Write symbol table debug info to a file
   --debug-info                  Add debug info to object file
   --dep-target target           Use this dependency target
-  --eagerly-inline-funcs        Eagerly inline some known functions
   --help                        Help (this text)
   --include-dir dir             Set an include directory search path
-  --inline-stdfuncs             Inline some standard functions
   --list-warnings               List available warning types for -W
   --local-strings               Emit string literals immediately
   --memory-model model          Set the memory model
   --data-model model            Natively, the data model: small or large (oocc)
   --native816                   Accepted, and does nothing: the code is native 65816 (oocc)
-  --register-space b            Set space available for register variables
-  --register-vars               Enable register variables
   --rodata-name seg             Set the name of the RODATA segment
   --signed-chars                Default characters are signed
   --standard std                Language standard (c89, c99, cc65)
@@ -459,54 +452,9 @@ Here is a description of all the command line options:
   symbols in a special section in the object file.
 
 
-  <label id="option-eagerly-inline-funcs">
-  <tag><tt>--eagerly-inline-funcs</tt></tag>
-
-  oocc: accepted, and does nothing (see <tt/--inline-stdfuncs/); it still
-  defines <tt/__EAGERLY_INLINE_FUNCS__/. Upstream's description follows.
-
-  Have the compiler eagerly inline these functions from the C library:
-  <itemize>
-  <item><tt/memcpy()/
-  <item><tt/memset()/
-  <item><tt/strcmp()/
-  <item><tt/strcpy()/
-  <item><tt/strlen()/
-  </itemize>
-
-  Note: This has two consequences:
-  <itemize>
-  <item>You may not use names of standard C functions for your own functions.
-        If you do that, your program is not standard-compliant anyway; but,
-        using <tt/--eagerly-inline-funcs/ actually will break things.
-        <p>
-  <item>The inlined string and memory functions will not handle strings or
-        memory areas larger than 255 bytes.
-        <p>
-  </itemize>
-
-  <tt/--eagerly-inline-funcs/ implies the <tt><ref id="option-inline-stdfuncs"
-  name="--inline-stdfuncs"></tt> command line option.
-
-  See also <tt><ref id="pragma-allow-eager-inline" name="#pragma&nbsp;allow-eager-inline"></tt>.
-
-
   <tag><tt>-h, --help</tt></tag>
 
   Print the short option summary shown above.
-
-
-  <label id="option-inline-stdfuncs">
-  <tag><tt>--inline-stdfuncs</tt></tag>
-
-  oocc: accepted, and does nothing; the native back end inlines no standard
-  function. Upstream's description follows.
-
-  Allow the compiler to inline some standard functions from the C library like
-  strlen.  This will not only remove the overhead for a function call, but will
-  make the code visible for the optimizer.  See also the <tt><ref id="option-O"
-  name="-Os"></tt> command line option and <tt><ref id="pragma-inline-stdfuncs"
-  name="#pragma&nbsp;inline-stdfuncs"></tt>.
 
 
   <label id="option-list-warnings">
@@ -566,43 +514,6 @@ Here is a description of all the command line options:
 
   Specify the name of the output file. If you don't specify a name, the
   name of the C input file is used, with the extension replaced by ".s".
-
-
-  <label id="option-register-vars">
-  <tag><tt>-r, --register-vars</tt></tag>
-
-  oocc: accepted, and does nothing; natively a <tt/register/ variable is an
-  ordinary local. Upstream's description follows.
-
-  <tt/-r/ will make the compiler honor the <tt/register/ keyword. Local
-  variables may be placed in registers (which are actually zero page
-  locations). There is some overhead involved with register variables, since
-  the old contents of the registers must be saved and restored. Since register
-  variables are of limited use without the optimizer, there is also a combined
-  switch: <tt/-Or/ will enable both, the optimizer and register variables.
-
-  For more information about register variables see <ref id="register-vars"
-  name="register variables">.
-
-  The compiler setting can also be changed within the source file by using
-  <tt/<ref id="pragma-register-vars" name="#pragma&nbsp;register-vars">/.
-
-
-  <label id="option-register-space">
-  <tag><tt>--register-space</tt></tag>
-
-  oocc: accepted, and does nothing (see <tt/-r/). Upstream's description
-  follows.
-
-  This option takes a numeric parameter and is used to specify, how much
-  zero page register space is available. Please note that just giving this
-  option will not increase or decrease by itself, it will just tell the
-  compiler about the available space. You will have to allocate that space
-  yourself using an assembler module with the necessary allocations, and a
-  linker configuration that matches the assembler module. The default value
-  for this option is 6 (bytes).
-
-  If you don't know what all this means, please don't use this option.
 
 
   <label id="option-rodata-name">
@@ -735,7 +646,7 @@ Here is a description of all the command line options:
 
 
   <label id="option-O">
-  <tag><tt>-O, -Oi, -Or, -Os</tt></tag>
+  <tag><tt>-O, -Oi</tt></tag>
 
   Enable an optimizer run over the produced code.
 
@@ -745,25 +656,11 @@ Here is a description of all the command line options:
   make the code visible for the optimizer. <tt/-Oi/ is an alias for
   <tt/-O --codesize&nbsp;200/.
 
-  <tt/-Or/ will make the compiler honor the <tt/register/ keyword. Local
-  variables may be placed in registers (which are actually zero page
-  locations). See also the <tt/<ref id="option-register-vars"
-  name="--register-vars">/ command line option, and the <ref
-  id="register-vars" name="discussion of register variables"> below.
-
-  Using <tt/-Os/ will allow the compiler to inline some standard functions
-  from the C library like strlen.  This will not only remove the overhead
-  for a function call, but will make the code visible for the optimizer.
-  See also the <tt/<ref id="option-inline-stdfuncs" name="--inline-stdfuncs">/
-  command line option.
-
-  oocc: natively <tt/-Or/ and <tt/-Os/ are <tt/-O/; the register variables
-  and inlining they ask for are not done (see <tt/-r/ and
-  <tt/--inline-stdfuncs/).
-
-  It is possible to concatenate the modifiers for <tt/-O/. For example, to
-  enable register variables and inlining of standard functions, you may use
-  <tt/-Ors/.
+  oocc: cc65's <tt/-Or/ and <tt/-Os/ (register variables and inlined standard
+  functions, with the 6502 back end) went in unit 3 of oocc's
+  <tt>plans/clean-fork.md</tt>, with <tt/-r/, <tt/--register-vars/,
+  <tt/--register-space/, <tt/--inline-stdfuncs/ and
+  <tt/--eagerly-inline-funcs/: each is an unknown option.
 
 
   <tag><tt>-T, --add-source</tt></tag>
@@ -1263,11 +1160,6 @@ The compiler defines several macros at startup:
   This macro expands to the date of translation of the preprocessing
   translation unit in the form "Mmm dd yyyy".
 
-  <tag><tt>__EAGERLY_INLINE_FUNCS__</tt></tag>
-
-  Is defined if the compiler was called with the <tt><ref id="option-eagerly-inline-funcs"
-  name="--eagerly-inline-funcs"></tt> command line option.
-
   <tag><tt>__FILE__</tt></tag>
 
   This macro expands to a string containing the name of the C source file.
@@ -1283,14 +1175,6 @@ The compiler defines several macros at startup:
   <tag><tt>__OPT_i__</tt></tag>
 
   Is defined if the compiler was called with the <tt/-Oi/ command line option.
-
-  <tag><tt>__OPT_r__</tt></tag>
-
-  Is defined if the compiler was called with the <tt/-Or/ command line option.
-
-  <tag><tt>__OPT_s__</tt></tag>
-
-  Is defined if the compiler was called with the <tt/-Os/ command line option.
 
   <tag><tt>__STDC_HOSTED__</tt></tag>
 
@@ -1338,12 +1222,8 @@ sequences of the input.
 
 <sect1><tt>#pragma allow-eager-inline ([push,] on|off)</tt><label id="pragma-allow-eager-inline"><p>
 
-  Allow eager inlining of known functions.  If the argument is "off", eager
-  inlining is disabled, otherwise it is enabled. Please note that (in contrast
-  to the <tt><ref id="option-eagerly-inline-funcs" name="--eagerly-inline-funcs"></tt>
-  command line option) this pragma does not imply the <tt><ref id="option-inline-stdfuncs"
-  name="--inline-stdfuncs"></tt> command line option.  Rather it marks code to be safe for
-  eager inlining of known functions if inlining of standard functions is enabled.
+  oocc: accepted, and does nothing natively: the option it went with, and
+  the 6502 back end, went in unit 3 of oocc's <tt>plans/clean-fork.md</tt>.
 
   The <tt/#pragma/ understands the push and pop parameters as explained above.
 
@@ -1510,11 +1390,8 @@ sequences of the input.
 
 <sect1><tt>#pragma inline-stdfuncs ([push,] on|off)</tt><label id="pragma-inline-stdfuncs"><p>
 
-  Allow the compiler to inline some standard functions from the C library like
-  strlen.  If the argument is "off", inlining is disabled, otherwise it is enabled.
-
-  See also the <tt/<ref id="option-inline-stdfuncs" name="--inline-stdfuncs">/
-  command line option.
+  oocc: accepted, and does nothing natively: the option it went with, and
+  the 6502 back end, went in unit 3 of oocc's <tt>plans/clean-fork.md</tt>.
 
   The <tt/#pragma/ understands the push and pop parameters as explained above.
 
@@ -1597,34 +1474,16 @@ sequences of the input.
 
 <sect1><tt>#pragma regvaraddr ([push,] on|off)</tt><label id="pragma-regvaraddr"><p>
 
-  The compiler does not allow to take the address of register variables.
-  The regvaraddr pragma changes this. Taking the address of a register
-  variable is allowed after using this pragma with "on" as argument.
-  Using "off" as an argument switches back to the default behaviour.
-
-  Beware: The C standard does not allow taking the address of a variable
-  declared as register. So your programs become non-portable if you use
-  this pragma. In addition, your program may not work. This is usually the
-  case if a subroutine is called with the address of a register variable,
-  and this subroutine (or a subroutine called from there) uses
-  register variables. So be careful with this #pragma.
+  oocc: accepted, and does nothing natively: the option it went with, and
+  the 6502 back end, went in unit 3 of oocc's <tt>plans/clean-fork.md</tt>.
 
   The <tt/#pragma/ understands the push and pop parameters as explained above.
-
-  Example:
-  <tscreen><verb>
-        #pragma regvaraddr(on)  /* Allow taking the address
-                                 * of register variables
-                                 */
-  </verb></tscreen>
 
 
 <sect1><tt>#pragma register-vars ([push,] on|off)</tt><label id="pragma-register-vars"><p>
 
-  Enables or disables use of register variables. If register variables are
-  disabled (the default), the <tt/register/ keyword is ignored. Register
-  variables are explained in more detail in <ref id="register-vars" name="a separate
-  chapter">.
+  oocc: accepted, and does nothing natively: the option it went with, and
+  the 6502 back end, went in unit 3 of oocc's <tt>plans/clean-fork.md</tt>.
 
   The <tt/#pragma/ understands the push and pop parameters as explained above.
 
@@ -1746,48 +1605,9 @@ void somefunc2(int, char *);
 
 <sect>Register variables<label id="register-vars"><p>
 
-oocc: natively there are no register variables: <tt/register/ is accepted, and
-the variable is an ordinary local. Upstream's description follows.
-
-The runtime for all supported platforms has 6 bytes of zero page space
-available for register variables (this could be increased, but I think it's a
-good value). So you can declare register variables up to a total size of 6 per
-function. The compiler will allocate register space on a "first come, first
-served" base and convert any <tt/register/ declarations that exceed the
-available register space silently to <tt/auto/. Parameters can also be
-declared as <tt/register/, this will in fact give slightly shorter code than
-using a register variable.
-
-Since a function must save the current values of the registers on entry and
-restore them on exit, there is an overhead associated with register variables,
-and this overhead is quite high (about 20 bytes per variable). This means that
-just declaring anything as <tt/register/ is not a good idea.
-
-The best use for register variables are pointers, especially those that point
-to structures. The magic number here is about 3 uses of a struct field: If the
-function contains this number or even more, the generated code will be usually
-shorter and faster when using a register variable for the struct pointer. The
-reason for this is that the register variable can in many cases be used as a
-pointer directly. Having a pointer in an auto variable means that this pointer
-must first be copied into a zero page location, before it can be dereferenced.
-
-Second best use for register variables are counters. However, there is not
-much difference in the code generated for counters, so you will need at least
-100 operations on this variable (for example in a loop) to make it worth the
-trouble. The only savings you get here are by the use of a zero page variable
-instead of one on the stack or in the data segment.
-
-Register variables must be explicitly enabled, either by using <tt/<ref
-name="-Or" id="option-O">/ or <tt/<ref name="--register-vars"
-id="option-register-vars">/ on the command line or by use of <tt/<ref
-name="#pragma register-vars" id="pragma-register-vars">/. Register variables
-are only accepted on function top level, register variables declared in
-interior blocks are silently converted to <tt/auto/. With register variables
-disabled, all variables declared as <tt/register/ are actually auto variables.
-
-Please take care when using register variables: While they are helpful and can
-lead to a tremendous speedup when used correctly, improper usage will cause
-bloated code and a slowdown.
+oocc: natively there are no register variables. <tt/register/ is accepted, and
+the variable is an ordinary local; cc65's register variables in the 6502's zero
+page went with its 6502 back end (oocc's <tt>plans/clean-fork.md</tt>, unit 3).
 
 
 

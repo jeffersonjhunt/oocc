@@ -149,11 +149,6 @@ const char* GetLabelName (unsigned Flags, uintptr_t Label, long Offs)
             xsprintf (Buf, sizeof (Buf), "$%04X", (unsigned)((Label+Offs) & 0xFFFF));
             break;
 
-        case CF_REGVAR:
-            /* Variable in register bank */
-            xsprintf (Buf, sizeof (Buf), "regbank+%u", (unsigned)((Label+Offs) & 0xFFFF));
-            break;
-
         case CF_CODE:
             /* Code label location */
             if (Offs) {

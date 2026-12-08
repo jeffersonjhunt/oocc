@@ -90,16 +90,6 @@ static void LoadAddress (unsigned Flags, ExprDesc* Expr)
             g_getimmed ((Flags | CF_LITERAL) & ~CF_CONST, Expr->Name, Expr->IVal);
             break;
 
-        case E_LOC_REGISTER:
-            /* Register variable. Taking the address is usually not
-            ** allowed.
-            */
-            if (IS_Get (&AllowRegVarAddr) == 0) {
-                Error ("Cannot take the address of a register variable");
-            }
-            g_getimmed ((Flags | CF_REGVAR) & ~CF_CONST, Expr->Name, Expr->IVal);
-            break;
-
         case E_LOC_CODE:
             /* Code label, load address */
             g_getimmed ((Flags | CF_CODE) & ~CF_CONST, Expr->Name, Expr->IVal);
@@ -212,11 +202,6 @@ void LoadExpr (unsigned Flags, struct ExprDesc* Expr)
             case E_LOC_LITERAL:
                 /* Literal in the literal pool */
                 g_getstatic (Flags | CF_LITERAL, Expr->Name, Expr->IVal);
-                break;
-
-            case E_LOC_REGISTER:
-                /* Register variable */
-                g_getstatic (Flags | CF_REGVAR, Expr->Name, Expr->IVal);
                 break;
 
             case E_LOC_CODE:

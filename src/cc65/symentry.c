@@ -301,11 +301,10 @@ void SymSetAsmName (SymEntry* Sym)
 void SymCvtRegVarToAuto (SymEntry* Sym)
 /* Convert a register variable to an auto variable */
 {
-    /* Change the storage class */
+    /* Change the storage class. oocc: its offset is already the auto's
+    ** (function.c); natively there are no register variables
+    */
     Sym->Flags = (Sym->Flags & ~SC_STORAGEMASK) | SC_AUTO;
-
-    /* Transfer the stack offset from register save area to actual offset */
-    Sym->V.Offs = Sym->V.R.SaveOffs;
 }
 
 

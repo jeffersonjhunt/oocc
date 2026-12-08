@@ -144,11 +144,7 @@ int F_CheckParamList (FuncDesc* D, int RequireAll)
             }
             ++IncompleteCount;
         }
-        if (SymIsRegVar (Param)) {
-            Param->V.R.SaveOffs = Offs;
-        } else {
-            Param->V.Offs = Offs;
-        }
+        Param->V.Offs = Offs;
         Offs += Size;
         ParamSize += Size;
         Param = Param->PrevSym;
@@ -175,11 +171,7 @@ int F_CheckParamList (FuncDesc* D, int RequireAll)
             } else {
                 Offs += Slot;
             }
-            if (SymIsRegVar (Param)) {
-                Param->V.R.SaveOffs = At;
-            } else {
-                Param->V.Offs = At;
-            }
+            Param->V.Offs = At;
             ParamSize += Slot;
         }
     }
