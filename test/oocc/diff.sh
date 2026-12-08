@@ -130,7 +130,7 @@ BIN=$(cd "$2" && pwd)
 H=$(cd "$(dirname "$0")" && pwd)
 R=$(cd "$H/../.." && pwd)
 [ -f "$R/lib/$LIBNAME.lib" ] && [ -f "$R/lib/$LIBNAME.cfg" ] ||
-    { echo "no lib/$LIBNAME.lib: build it with make -C libsrc native816" >&2; exit 2; }
+    { echo "no lib/$LIBNAME.lib: build it with make lib" >&2; exit 2; }
 command -v python3 >/dev/null || { echo "no python3: the generator needs it" >&2; exit 2; }
 FIRST=${OOCC_DIFF_SEED:-1001}
 COUNT=${OOCC_DIFF_COUNT:-2000}

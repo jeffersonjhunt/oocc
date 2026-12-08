@@ -16,7 +16,7 @@ BIN=$(cd "$1" && pwd)
 H=$(cd "$(dirname "$0")" && pwd)
 R=$(cd "$H/../../.." && pwd)
 LIB=${2:-$R/lib/native816-free-large.lib}
-[ -f "$LIB" ] || { echo "no $LIB: build it with make -C libsrc native816" >&2; exit 2; }
+[ -f "$LIB" ] || { echo "no $LIB: build it with make lib" >&2; exit 2; }
 LIB=$(cd "$(dirname "$LIB")" && pwd)/$(basename "$LIB")
 W=$(mktemp -d "${TMPDIR:-/tmp}/oocc-free-link.XXXXXX")
 trap 'rm -rf "$W"' EXIT

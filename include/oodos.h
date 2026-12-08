@@ -2,7 +2,7 @@
 /*
 ** oocc C6(a): OODOS 2.x's system call from C, for programs built with
 ** cl65 -t oodos (plans/c6-oodos-programs.md). The C library's own system
-** layer (libsrc/native816/oodos) uses it; a program may too, for what C's
+** layer (libsrc/oodos) uses it; a program may too, for what C's
 ** library doesn't give. The functions, their blocks and their errors are the
 ** OODOS 2.x Programmer's Guide's (chapter 1, the system call; chapter 3, the
 ** function reference): this header names the ones oocc's library uses.

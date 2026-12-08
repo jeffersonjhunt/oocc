@@ -37,7 +37,7 @@ BIN=$(cd "$1" && pwd)
 H=$(cd "$(dirname "$0")" && pwd)
 R=$(cd "$H/../.." && pwd)
 [ -f "$R/lib/oodos.lib" ] && [ -f "$R/lib/oodos.cfg" ] ||
-    { echo "no lib/oodos.lib: build it with make -C libsrc native816" >&2; exit 2; }
+    { echo "no lib/oodos.lib: build it with make lib" >&2; exit 2; }
 OOFS=$(sh "$R/ci/fetch-pin.sh" oofs)
 CARD=$(sh "$R/ci/fetch-card.sh")
 PIN=$(head -1 "$R/util/run816/ooe-6502.pin")

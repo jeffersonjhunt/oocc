@@ -2063,7 +2063,7 @@ static unsigned OptRegTrack (CodeSeg* S)
 ** know, TSC but in a move of S, TCS, TCD, TDC, PHB, PHD, PHK, PLB, PLD, XCE,
 ** RTI, RTS, JSR, or a jump that isn't to a label here; it calls setjmp (C
 ** wants its locals as last stored after a longjmp, which puts r4-r7 back as
-** they were at the setjmp: libsrc/native816/setjmp.s); a path reaches an insn
+** they were at the setjmp: libsrc/setjmp.s); a path reaches an insn
 ** with two depths, an RTL with S not as at the entry, or the end; or an n,s
 ** operand isn't a number, or an argument's would be past 255 with the saved
 ** words.

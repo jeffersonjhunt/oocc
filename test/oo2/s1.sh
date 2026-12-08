@@ -36,7 +36,7 @@ BIN=$(cd "$1" && pwd)
 R=$(cd "$(dirname "$0")/../.." && pwd)
 T=$R/test/oo2/s1
 [ -f "$R/lib/$LIBNAME.lib" ] && [ -f "$R/lib/$LIBNAME.cfg" ] ||
-    { echo "no lib/$LIBNAME.lib: build it with make -C libsrc native816" >&2; exit 2; }
+    { echo "no lib/$LIBNAME.lib: build it with make lib" >&2; exit 2; }
 OODOS=$(sh "$R/ci/fetch-pin.sh" oodos)
 OOFS=$(sh "$R/ci/fetch-pin.sh" oofs)
 S1=$OODOS/test/s1

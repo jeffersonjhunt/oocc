@@ -99,7 +99,7 @@ H=$(cd "$(dirname "$0")" && pwd)
 R=$(cd "$H/../.." && pwd)
 REF=$R/test/corpus/ref
 [ -f "$R/lib/$LIBNAME.lib" ] && [ -f "$R/lib/$LIBNAME.cfg" ] ||
-    { echo "no lib/$LIBNAME.lib: build it with make -C libsrc native816" >&2; exit 2; }
+    { echo "no lib/$LIBNAME.lib: build it with make lib" >&2; exit 2; }
 W=$(mktemp -d "${TMPDIR:-/tmp}/oocc-ref.XXXXXX")
 "${HOSTCC:-gcc}" -O2 -o "$W/isequal" "$R/test/corpus/isequal.c"
 

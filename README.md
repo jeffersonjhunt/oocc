@@ -21,7 +21,7 @@ Building and testing
 
 ```
 make bin                     # the tools, into bin/
-make -C libsrc native816     # the native libraries, into lib/
+make lib                     # the native libraries, into lib/
 ```
 
 `ci/check.sh` builds everything from the committed HEAD on local disk and runs every suite: oocc's own
@@ -53,7 +53,7 @@ own code is under the zlib licence ([LICENSE](LICENSE)).
   cc65's notice and say they are altered for oocc.
 - **[PDCLib](https://github.com/DevSolar/pdclib)**, the Public Domain C Library (CC0;
   [licenses/PDCLib_LICENSE](licenses/PDCLib_LICENSE)): the C library, from its commit 38b588d, configured and
-  altered for the 65816 ([libsrc/native816/pdclib/README-oocc.md](libsrc/native816/pdclib/README-oocc.md)).
+  altered for the 65816 ([libsrc/pdclib/README-oocc.md](libsrc/pdclib/README-oocc.md)).
 - **The test corpus**, test/corpus/val, test/corpus/ref and test/corpus/misc, came with cc65. Among its programs
   are tests from [SDCC](https://sdcc.sourceforge.net/)'s regression suite, under the GPL
   ([licenses/SDCC-tests_LICENSE](licenses/SDCC-tests_LICENSE)), and from [lcc](https://github.com/drh/lcc)'s

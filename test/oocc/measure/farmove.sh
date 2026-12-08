@@ -16,7 +16,7 @@ BIN=$2
 H=$(cd "$(dirname "$0")" && pwd)
 R=$(cd "$H/../../.." && pwd)
 L=$R/lib
-[ -f "$L/native816-large.lib" ] || { echo "no lib/native816-large.lib: make -C libsrc native816" >&2; exit 2; }
+[ -f "$L/native816-large.lib" ] || { echo "no lib/native816-large.lib: make lib" >&2; exit 2; }
 W=$(mktemp -d "${TMPDIR:-/tmp}/farmove.XXXXXX")
 
 # cycles VARIANT N CROSS REPS [OPTION]: run816's cycle count for the whole run

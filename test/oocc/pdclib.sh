@@ -1,7 +1,7 @@
 #!/bin/sh
 # oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
 # oocc C1(e1): PDCLib's own tests, natively. Each PDCLib source the native library builds
-# (libsrc/native816/Makefile) carries a test driver, a main() built with -DTEST; each is compiled with cc65
+# (libsrc/Makefile) carries a test driver, a main() built with -DTEST; each is compiled with cc65
 # --native816, linked with lib/native816.lib, and run in run816 (C1(e2): in a folder of its own holding the
 # test_support/ its files go in, stdin from /dev/null), and must exit 0. The drivers listed below are
 # not run, each for its reason, and the list must be exact: a listed driver that isn't built fails the run. An
@@ -24,9 +24,9 @@ BIN=$2
 H=$(cd "$(dirname "$0")" && pwd)
 R=$H/../..
 L=$R/lib
-P=$R/libsrc/native816
+P=$R/libsrc/
 [ -f "$L/$LIBNAME.lib" ] && [ -f "$L/$LIBNAME.cfg" ] ||
-    { echo "no lib/$LIBNAME.lib: build it with make -C libsrc native816" >&2; exit 2; }
+    { echo "no lib/$LIBNAME.lib: build it with make lib" >&2; exit 2; }
 W=$(mktemp -d "${TMPDIR:-/tmp}/oocc-pdclib.XXXXXX")
 
 # Not run, by driver name:
@@ -44,7 +44,7 @@ case " $OOCC_OPT " in *" -O "*) [ "$LIBNAME" = native816-large ] || STREAMS= ;; 
 INTMAX64="strtoimax strtoumax"
 SKIP=" $(echo $ELSEWHERE $STREAMS $INTMAX64) "
 
-# The functions the library has in assembly (libsrc/native816/string/, C3(a)): their drivers are built with
+# The functions the library has in assembly (libsrc/string/, C3(a)): their drivers are built with
 # -DREGTEST, which leaves out PDCLib's C copy of the function, so they test the library's.
 ASM="memcpy memmove memset memcmp"
 

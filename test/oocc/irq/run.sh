@@ -35,7 +35,7 @@ build() {
     esac
     n=$2
     shift 2
-    [ -f "$R/lib/$lib.lib" ] || { echo "no lib/$lib.lib: build it with make -C libsrc native816" >&2; return 1; }
+    [ -f "$R/lib/$lib.lib" ] || { echo "no lib/$lib.lib: build it with make lib" >&2; return 1; }
     # shellcheck disable=SC2086 # options are words
     "$BIN/cc65" --native816 $model $OOCC_OPT -o "$W/$n.s" "$H/irqdp.c" &&
         "$BIN/ca65" -o "$W/$n.o" "$W/$n.s" &&

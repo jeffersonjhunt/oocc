@@ -41,7 +41,7 @@ W=$(mktemp -d "${TMPDIR:-/tmp}/oocc-native.XXXXXX")
 L=$H/../../lib
 INC="-I $H/../../include"
 [ -f "$L/$LIBNAME.lib" ] && [ -f "$L/$LIBNAME.cfg" ] ||
-    { echo "no lib/$LIBNAME.lib: build it with make -C libsrc native816" >&2; exit 2; }
+    { echo "no lib/$LIBNAME.lib: build it with make lib" >&2; exit 2; }
 
 # one FILE EXPECT [ARG...]: 0 if FILE built and, given the ARGs, exited EXPECT
 one() {

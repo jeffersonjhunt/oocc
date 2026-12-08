@@ -230,7 +230,7 @@ struct _PDCLIB_imaxdiv_t
 #define _PDCLIB_clock_t long
 #define _PDCLIB_CLOCKS_PER_SEC 1000
 
-/* oocc: time.h and the time functions are cc65's (libsrc/native816/time), whose
+/* oocc: time.h and the time functions are cc65's (libsrc/time), whose
    time_t is unsigned long (1970 to 2106); PDCLib's time.h isn't used.
 */
 #define _PDCLIB_time_t unsigned long

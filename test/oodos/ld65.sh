@@ -28,7 +28,7 @@ set -e
 BIN=$(cd "$1" && pwd)
 H=$(cd "$(dirname "$0")" && pwd)
 R=$(cd "$H/../.." && pwd)
-[ -f "$R/lib/oodos.lib" ] || { echo "no lib/oodos.lib: build it with make -C libsrc native816" >&2; exit 2; }
+[ -f "$R/lib/oodos.lib" ] || { echo "no lib/oodos.lib: build it with make lib" >&2; exit 2; }
 OODOS=$(sh "$R/ci/fetch-pin.sh" oodos)
 MK=$OODOS/tools/mk816.py
 W=$(mktemp -d "${TMPDIR:-/tmp}/oocc-ld65-816.XXXXXX")
