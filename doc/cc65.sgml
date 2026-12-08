@@ -873,6 +873,9 @@ Here is a description of all the command line options:
         Warn about unused labels.
   <tag><tt/unused-param/</tag>
         Warn about unused function parameters.
+  <tag><tt/unused-set-var/</tag>
+        oocc, with <tt/--native816/: warn about a variable that is set but
+        never read, a local or one with internal linkage, as gcc's -Wall.
   <tag><tt/unused-var/</tag>
         Warn about unused variables.
   <tag><tt/const-overflow/</tag>

@@ -472,6 +472,23 @@ static void ParseStaticDecl (Declarator* Decl)
 
 
 
+static int DeclIsUnused (const Declarator* Decl)
+/* oocc: true if Decl has __attribute__ ((unused)) (plans/unused-warn.md) */
+{
+    unsigned I;
+    if (Decl->Attributes != 0) {
+        for (I = 0; I < CollCount (Decl->Attributes); ++I) {
+            const DeclAttr* A = CollConstAt (Decl->Attributes, I);
+            if (A->AttrType == atUnused) {
+                return 1;
+            }
+        }
+    }
+    return 0;
+}
+
+
+
 static int ParseOneDecl (DeclSpec* Spec)
 /* Parse one variable declarator. */
 {
@@ -538,6 +555,18 @@ static int ParseOneDecl (DeclSpec* Spec)
             ParseStaticDecl (&Decl);
         } else {
             Internal ("Invalid storage class in ParseOneDecl: %04X", Decl.StorageClass);
+        }
+
+        /* oocc: natively, one marked unused counts as read, so that it isn't
+        ** warned set but never read (plans/unused-warn.md). Upstream gives a
+        ** local's attributes to no symbol, so the warning that it is never
+        ** used at all stays upstream's.
+        */
+        if (Native816 && DeclIsUnused (&Decl)) {
+            SymEntry* Sym = FindLocalSym (Decl.Ident);
+            if (Sym != 0) {
+                ++Sym->Reads;
+            }
         }
 
     } else {

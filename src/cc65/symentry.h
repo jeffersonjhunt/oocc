@@ -178,6 +178,7 @@ struct SymEntry {
     Type*                       Type;     /* Symbol type */
     Collection*                 Attr;     /* Attribute list if any */
     char*                       AsmName;  /* Assembler name if any */
+    unsigned                    Reads;    /* oocc: times read, natively (plans/unused-warn.md) */
 
     /* Data that differs for the different symbol types */
     union {

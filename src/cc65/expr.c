@@ -1566,6 +1566,9 @@ static void Primary (ExprDesc* E)
     SymEntry* Sym;
     unsigned Flags = E->Flags & E_MASK_KEEP_MAKE;
 
+    /* oocc: no variable holds the result unless it is one named here */
+    E->StoreSym = 0;
+
     switch (CurTok.Tok) {
 
         case TOK_LPAREN:
@@ -1619,6 +1622,12 @@ static void Primary (ExprDesc* E)
 
                 /* Mark the symbol as referenced */
                 Sym->Flags |= SC_REF;
+
+                /* oocc: and count it read; a plain store to it takes that back
+                ** (hie1, plans/unused-warn.md)
+                */
+                ++Sym->Reads;
+                E->StoreSym = Sym;
 
                 /* The expression type is the symbol type */
                 E->Type = Sym->Type;
@@ -1722,6 +1731,8 @@ static void Primary (ExprDesc* E)
                     /* Undeclared Variable */
                     Error ("Undeclared identifier '%s'", Ident);
                     Sym = AddLocalSym (Ident, type_int, SC_AUTO | SC_REF, 0);
+                    /* oocc: read, so that the error isn't followed by a warning */
+                    ++Sym->Reads;
                     E->Flags = E_LOC_STACK | E_RTYPE_LVAL;
                     E->Type  = type_int;
                 }
@@ -2071,10 +2082,17 @@ static void hie11 (ExprDesc *Expr)
            CurTok.Tok == TOK_LBRACK || CurTok.Tok == TOK_LPAREN ||
            CurTok.Tok == TOK_DOT    || CurTok.Tok == TOK_PTR_REF) {
 
+        /* oocc: the variable that holds the result, kept only for a member
+        ** of it or an element of it, an array (plans/unused-warn.md)
+        */
+        SymEntry* StoreSym = Expr->StoreSym;
+        int KeepStore = 0;
+
         switch (CurTok.Tok) {
 
             case TOK_LBRACK:
                 /* Array reference */
+                KeepStore = IsTypeArray (Expr->Type);
                 parseadd (Expr, 1);
                 break;
 
@@ -2098,6 +2116,7 @@ static void hie11 (ExprDesc *Expr)
                 if (!IsClassStruct (Expr->Type)) {
                     Error ("Struct or union expected");
                 }
+                KeepStore = 1;
                 StructRef (Expr);
                 break;
 
@@ -2124,6 +2143,7 @@ static void hie11 (ExprDesc *Expr)
                 Internal ("Invalid token in hie11: %d", CurTok.Tok);
 
         }
+        Expr->StoreSym = KeepStore? StoreSym : 0;
     }
 }
 
@@ -2494,6 +2514,8 @@ void hie10 (ExprDesc* Expr)
         case TOK_STAR:
             NextToken ();
             ExprWithCheck (hie10, Expr);
+            /* oocc: what the pointer points to is in no variable named here */
+            Expr->StoreSym = 0;
 
             /* If the expression is already a pointer to function, the
             ** additional dereferencing operator must be ignored. A function
@@ -5128,10 +5150,21 @@ static void hieQuest (ExprDesc* Expr)
 void hie1 (ExprDesc* Expr)
 /* Parse first level of expression hierarchy. */
 {
+    /* oocc: whether the result is used (plans/unused-warn.md) */
+    int Unused = (Expr->Flags & E_MASK_NEED) == E_NEED_NONE;
+
     hieQuest (Expr);
     switch (CurTok.Tok) {
 
         case TOK_ASSIGN:
+            /* oocc: a plain store to a variable named here doesn't read it,
+            ** if the assignment's value isn't used either, as gcc
+            ** (plans/unused-warn.md)
+            */
+            if (Unused && Expr->StoreSym != 0 && ED_IsLVal (Expr) &&
+                Expr->StoreSym->Reads > 0) {
+                --Expr->StoreSym->Reads;
+            }
             OpAssign (0, Expr, "=");
             break;
 

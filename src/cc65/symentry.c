@@ -71,6 +71,7 @@ SymEntry* NewSymEntry (const char* Name, unsigned Flags)
     E->Type     = 0;
     E->Attr     = 0;
     E->AsmName  = 0;
+    E->Reads    = 0;
     memset (&E->V, 0, sizeof (E->V));
     memcpy (E->Name, Name, Len+1);
 
