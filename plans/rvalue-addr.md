@@ -237,3 +237,22 @@ The narrow review of 24b5ef682 found J1 and J3 sound, and two faults in J2's `Re
   operand (`lda #%o-%o`) had only one placeholder replaced with a temporary, and only the first taken out without.
 - The fix, one change in `ReplacePlaceholder` with no further review round: no summing; every `__vaN` bounded by
   characters no symbol has is replaced by its size, and with no temporaries every one is taken out.
+
+### Progress on K1, K2
+
+- **The fix** (8cd3fa83b, in `ReplacePlaceholder` and its no-temporaries branch in `TmpRegionClose`). The summing
+  loop is kept, but only for a sum of simple terms (decimal, a name, `$` and hex): the code generator's own stack
+  operands are such sums, and the optimizer reads them folded (`n,s`), so removing the fold would have changed every
+  function with a temporary or an argument frame; an asm statement's plain `%o` (`$08+__vaN`) is one too, and folds
+  as before. Every other operand is substituted textually: every placeholder bounded by non-symbol characters, and an
+  argument's `$08+__vaN` as the single number it is (`$0A`), so that `#%o-%o` subtracts the whole offset (the
+  substitution alone gave `$08+2-$03+2`). With no temporaries every `+__vaN` is taken out.
+- **Checks** (`test/oocc/c/rvend.c`, 4736c8b65): `%o+2-2`, `%o+1*2-2`, `<(%o+1)` and `#%o-%o`, beside J2's `%o-1+1`
+  and `<(%o)`, with and without a temporary, in all four builds. Against 24b5ef682, each form alone, both models,
+  plain and -O: `%o+2-2` and `%o+1*2-2` read the wrong word with a temporary (K1); `<(%o+1)` didn't assemble; `%o-%o`
+  didn't link (`__vaN` left unresolved, with and without a temporary). All right now.
+- **Output** against 24b5ef682 (469 files, 7 configurations; the 358 library compiles): identical, but for
+  rvend.c natively, and in it, beside the new checks, J2's own asm operands' text: `$08+2-1+1,s` is now `$0A-1+1,s`
+  and `<($08+2)` is `<($0A)`, the same values.
+- **Fuzzing:** rvgen.py, seeds 915001-915300, 300 agreed. **diff.sh:** small 836001-837000, 1,000 agreed, and 500
+  promote (485 promoted); large 837001-838000, 1,000 agreed, and 500 promote (490 promoted).
