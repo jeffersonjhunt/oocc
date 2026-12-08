@@ -28,7 +28,7 @@ serves the request if `go` is nonzero: it reads the fields, does the work, write
 `go`. A request therefore costs the program the rest of a slice, about 1,000 cycles on average, spent spinning
 (counted against `-x`). A request left waiting when the program stops is not served.
 
-A program must not otherwise use `$0F:FF00`-`$0F:FFFF`. The native layout (`libsrc/run816.cfg`) keeps
+A program must not otherwise use `$0F:FF00`-`$0F:FFFF`. The native layout (`cfg/run816.cfg`) keeps
 the image in banks 1 and 2.
 
 ## The operations

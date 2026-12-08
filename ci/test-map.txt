@@ -78,9 +78,9 @@ Makefile                         asm native oo2 oodos oodos-suites
 # all of them share
 libsrc/oodos/                    oodos oodos-suites
 libsrc/oo2/                      oo2 split
-libsrc/oo2*.cfg                  oo2 split
+cfg/oo2*.cfg                     oo2 split
 libsrc/free/                     free
-libsrc/run816*.cfg               native diff
+cfg/run816*.cfg                  native diff
 libsrc/                          native oo2 oodos oodos-suites
 # ca65's macro packages: every file the compiler generates says .macpack longbranch
 asminc/longbranch.mac            native diff oo2 oodos oodos-suites

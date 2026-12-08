@@ -16,7 +16,8 @@
 #   oo2/                    C2: the OO-2's startup and system layer, for images its ROM monitor calls
 #   oodos/                  C6(a): OODOS 2.x's startup, system layer, heap and fopen modes, for cl65 -t oodos
 #
-# run816.cfg, ld65's configuration for run816, is installed beside the library as lib/run816.cfg.
+# ../cfg/run816.cfg, ld65's configuration for run816, is copied beside the library as lib/run816.cfg; the OO-2's
+# configs are in ../cfg too. ld65 finds them by name in cfg/ (beside its bin/, or installed in share/oocc/cfg).
 #
 # lib/oo2.lib and lib/oo2.cfg (plans/c2-oo2.md, answer 5) are the same library for the OO-2 under its ROM's
 # monitor: every object but crt0 and the system layer (sys/sys.c, sys/host.s) is oocc.lib's, and oo2/'s
@@ -24,7 +25,7 @@
 #
 # lib/oodos.lib and lib/oodos.cfg (C6(a), plans/c6-oodos-programs.md) are the large model's library for OODOS 2.x
 # programs: every object of oocc-large.lib's but crt0, the system layer, the heap and PDCLib's fopen modes
-# (_PDCLIB_filemode), and oodos/'s in their place. oodos.cfg's source is ../../cfg/oodos.cfg, where ld65 -t oodos
+# (_PDCLIB_filemode), and oodos/'s in their place. oodos.cfg's source is ../cfg/oodos.cfg, where ld65 -t oodos
 # finds it.
 #
 # lib/oocc-free-large.lib (plans/oodos-kernel-asks.md, ask 1) is the large model's freestanding library, for an
@@ -193,8 +194,8 @@ $(1) $(2):
 	mkdir -p $$@
 endef
 
-$(eval $(call MODEL_RULES,$(WRK),$(WRK2),$(LIB),$(CFG),$(LIB2),$(CFG2),run816.cfg,oo2.cfg,,))
-$(eval $(call MODEL_RULES,$(WRKL),$(WRK2L),$(LIBL),$(CFGL),$(LIB2L),$(CFG2L),run816-large.cfg,oo2-large.cfg,--data-model large,-D __OOCC_LARGE__=1))
+$(eval $(call MODEL_RULES,$(WRK),$(WRK2),$(LIB),$(CFG),$(LIB2),$(CFG2),$(TOP)/cfg/run816.cfg,$(TOP)/cfg/oo2.cfg,,))
+$(eval $(call MODEL_RULES,$(WRKL),$(WRK2L),$(LIBL),$(CFGL),$(LIB2L),$(CFG2L),$(TOP)/cfg/run816-large.cfg,$(TOP)/cfg/oo2-large.cfg,--data-model large,-D __OOCC_LARGE__=1))
 
 # OODOS 2.x's (C6(a)): the large model's shared objects but its heap and PDCLib's fopen modes, and oodos/'s. argv is
 # mainargs.o and args.o, linked only for a main() that takes parameters (plans/lean-start.md)
@@ -268,7 +269,7 @@ install:
 
 define ZIP_recipe
 
-@cd $(TOP) && zip cc65 $(dir)/*.*
+@cd $(TOP) && zip oocc $(dir)/*.*
 
 endef # ZIP_recipe
 
