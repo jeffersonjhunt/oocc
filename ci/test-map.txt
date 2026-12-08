@@ -27,22 +27,17 @@ doc/                             none
 spec/                            none
 *.md                             none
 LICENSE                          none
+licenses/                        none
 .editorconfig                    none
 .gitattributes                   none
 .gitignore                       none
 */.gitignore                     none
-.travis.yml                      none
-Makefile.travis                  none
-.github/checks/checksp.sh        upstream6502
-.github/checks/                  none
-.github/                         none
 # the Windows build, which no check runs
 src/*.vcxproj                    none
 src/cc65.sln                     none
 src/cc65.props                   none
 src/msbuild.cmd                  none
 src/cc65/.lclintrc               none
-src/cc65/copyleft.jrd            none
 # the 65816 macros for hand-written code: installed, used by no test
 asminc/oocc816.inc               none
 
@@ -51,6 +46,9 @@ ci/check.sh                      full
 ci/test_map.py                   none
 ci/test-map.txt                  none
 ci/check-banner.sh               none
+# the style and table checks (checkstyle, sorted: quick steps); checksp is upstream6502's
+ci/style/checksp.sh              upstream6502
+ci/style/                        none
 ci/remote.sh                     none
 ci/oodos-suites.sh               none
 ci/check-run816.sh               run816

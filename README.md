@@ -1,117 +1,62 @@
-> **oocc, the One Off C Compiler, is an altered version of cc65.** It is a fork of
-> [cc65](https://github.com/cc65/cc65) (upstream `master` at `02647328e`, 2026-12-04) that adds a 65816 C back end
-> for the OO-2 and its operating system, OODOS 2.x. It is not the original cc65, and the cc65 project is not
-> responsible for it. cc65's licence (zlib, [LICENSE](LICENSE)) is unchanged and applies to the fork. The project's
-> brief is [BRIEF.md](BRIEF.md).
+oocc, the One Off C Compiler
+============================
 
-The cc65 cross-compiler suite
-=============================
+oocc is the C toolchain for the OO-2 and its operating system, OODOS 2.x. It compiles C to native 65816 code, and
+assembles and links it, with its own C library.
 
-cc65 is a complete cross-development package for 65(C)02 systems,
-including a powerful macro assembler, a C compiler, linker, archiver,
-simulator and several other tools.  cc65 has C and runtime library
-support for many of the old 6502 machines.  For details look at
-the [cc65 web site](https://cc65.github.io):
+- **A native 65816 code generator** (`cc65 --native816`): native mode with 16-bit registers, calls by `JSL`/`RTL`,
+  arguments and locals on the hardware stack, the compiler's registers on the direct page
+  ([spec/abi-65816.md](spec/abi-65816.md)).
+- **Two data models:** small, data in one 64 KB bank with 16-bit pointers; and large (`--data-model large`), data
+  anywhere with 24-bit pointers. Code spans banks in both.
+- **Two targets:** `oo2`, images the OO-2's ROM monitor calls; and `oodos`, programs for OODOS 2.x
+  (`cl65 -t oodos`), which ld65 writes as `.816` files, the format OODOS loads.
+- **A C library** for each, from PDCLib, and a freestanding one for an image with no startup code.
 
-| Company / People        | Machine / Environment               |
-|-------------------------|-------------------------------------|
-| Apple                   | Apple II                            |
-|                         | Apple IIe enhanced                  |
-|                         | Apple III                           |
-| Atari                   | Atari 400/800                       |
-|                         | Atari 2600                          |
-|                         | Atari 5200                          |
-|                         | Atari 7800                          |
-|                         | Atari XL                            |
-|                         | Lynx                                |
-| Tangerine               | Oric Atmos                          |
-| Eureka                  | Oric Telestrat                      |
-| Acorn                   | BBC series                          |
-| Commodore               | C128                                |
-|                         | C16                                 |
-|                         | C64                                 |
-|                         | CBM 510/610                         |
-|                         | PET                                 |
-|                         | Plus/4                              |
-|                         | VIC-20                              |
-| VTech                   | CreatiVision                        |
-| Commander X16 Community | Commander X16                       |
-| Bit Corporation         | Gamate                              |
-| Berkeley Softworks      | GEOS (Apple/CBM)                    |
-| LUnix Team              | LUnix (C64)                         |
-| MEGA                    | MEGA65                              |
-| Nintendo                | Nintendo Entertainment System (NES) |
-| Ohio Scientific         | OSI C1P                             |
-| MOS Technology, Inc.    | KIM-1                               |
-| NEC                     | PC Engine (PCE)                     |
-| Rumbledethumps          | Picocomputer 6502 (RP6502)          |
-| Watara                  | Watara/QuickShot Supervision        |
-| Synertek                | SYM-1                               |
-| USSR                    | Agat-7/9                            |
+The tools keep cc65's names: cc65, ca65, ld65, ar65, cl65 and od65. Each one's `--version` says
+`<tool> (oocc) 0.9.0 - Git <sha>`.
 
-A generic configuration to adapt cc65 to new targets is also around.
+Building and testing
+--------------------
 
-## People
+```
+make bin                     # the tools, into bin/
+make -C libsrc native816     # the native libraries, into lib/
+```
 
-cc65 is originally based on the "Small C" compiler by Ron Cain and
-enhanced by James E. Hendrix.
+`ci/check.sh` builds everything from the committed HEAD on local disk and runs every suite: oocc's own
+(test/oocc, test/oo2, test/oodos) on the run816 65816 runner, and the test corpus. `ci/check.sh changed` runs only
+the steps a branch's changes choose, by `ci/test-map.txt`.
 
-### Project founders
+Documentation
+-------------
 
-* John R. Dunning: [original implementation](https://public.websites.umich.edu/~archive/atari/8bit/Languages/Cc65/)
-  of the C compiler and runtime library, Atari hosted.
-* Ullrich von Bassewitz:
-  * moved Dunning's code to modern systems,
-  * rewrote most parts of the compiler,
-  * rewrote all of the runtime library.
+- [doc/oodos.md](doc/oodos.md): C programs for OODOS 2.x.
+- [spec/](spec): the native calling convention and data models (abi-65816.md), and run816's host I/O.
+- [doc/style.md](doc/style.md): how the sources are written.
+- [BRIEF.md](BRIEF.md): the project's brief; [plans/](plans): each stage's plan, its questions and the owner's
+  answers.
 
-### Core team members
+Origins
+-------
 
-* [Christian Groessler](https://github.com/groessler): Atari, Atari5200, and CreatiVision library Maintainer
-* [Colin Leroy-Mira](https://github.com/colinleroy): Apple II library Maintainer
-* [dqh](https://github.com/dqh-au): GHA help
-* [Greg King](https://github.com/greg-king5): all around hackery
-* [groepaz](https://github.com/mrdudz): CBM library, Project Maintainer
-* [Oliver Schmidt](https://github.com/oliverschmidt): Apple II library Maintainer
+oocc is its own project, derived from others. Their licences and notices are in [licenses/](licenses); oocc's
+own code is under the zlib licence ([LICENSE](LICENSE)).
 
-### External contributors
+- **[cc65](https://github.com/cc65/cc65)** (zlib; [licenses/cc65_LICENSE](licenses/cc65_LICENSE)): oocc is a
+  fork of cc65's master at commit 02647328e (2026-12-04), and keeps its history. From cc65 come the compiler's
+  front end, the assembler, the linker and the other tools; oocc adds the 65816 code generator and optimiser, the
+  `.816` output format and the targets. cc65 began as John R. Dunning's compiler
+  ([licenses/cc65-Dunning_NOTICE](licenses/cc65-Dunning_NOTICE)), which Ullrich von Bassewitz moved to modern
+  systems and largely rewrote, and which its team and contributors have kept up since. The files oocc changed keep
+  cc65's notice and say they are altered for oocc.
+- **[PDCLib](https://github.com/DevSolar/pdclib)**, the Public Domain C Library (CC0;
+  [licenses/PDCLib_LICENSE](licenses/PDCLib_LICENSE)): the C library, from its commit 38b588d, configured and
+  altered for the 65816 ([libsrc/native816/pdclib/README-oocc.md](libsrc/native816/pdclib/README-oocc.md)).
+- **The test corpus**, test/val, test/ref and test/misc, came with cc65. Among its programs are tests from
+  [SDCC](https://sdcc.sourceforge.net/)'s regression suite, under the GPL
+  ([licenses/SDCC-tests_LICENSE](licenses/SDCC-tests_LICENSE)), and from [lcc](https://github.com/drh/lcc)'s
+  ([licenses/LCC-tests_LICENSE](licenses/LCC-tests_LICENSE)). They are test inputs, not part of what oocc ships.
 
-* [acqn](https://github.com/acqn): various compiler fixes
-* [jedeoric](https://github.com/jedeoric): Telestrat target
-* [jmr](https://github.com/jmr): compiler fixes
-* [karrika](https://github.com/karrika): Atari 7800 target
-* [Stephan Mühlstrasser](https://github.com/smuehlst): osic1p target
-* [Wayne Parham](https://github.com/WayneParham): Sym-1 target
-* [Dave Plummer](https://github.com/davepl): KIM-1 target
-* [Rumbledethumps](https://github.com/rumbledethumps): RP6502 target
-
-*(The above list is incomplete, if you feel left out - please speak up or add yourself in a PR)*
-
-For a complete list look at the [full team list](https://github.com/orgs/cc65/teams)
-or the list of [all contributors](https://github.com/cc65/cc65/graphs/contributors).
-
-# Contact
-
-For general discussion, questions, etc subscribe to the
-[mailing list](https://cc65.github.io/mailing-lists.html)
-or use the [github discussions](https://github.com/cc65/cc65/discussions).
-
-Some of us may also be around on IRC [#cc65](https://web.libera.chat/#cc65) on libera.chat.
-
-# Documentation
-
-* The main [Documentation](https://cc65.github.io/doc) for users and
-  developers.
-* Info on [Contributing](Contributing.md) to the CC65 project. Please
-  read this before working on something you want to contribute, and
-  before reporting bugs.
-* The [Wiki](https://github.com/cc65/wiki/wiki) contains some extra info
-  that does not fit into the regular documentation.
-
-# Downloads
-
-* [Windows 64bit Snapshot](https://sourceforge.net/projects/cc65/files/cc65-snapshot-win64.zip)
-* [Windows 32bit Snapshot](https://sourceforge.net/projects/cc65/files/cc65-snapshot-win32.zip)
-* [Linux Snapshot DEB and RPM](https://software.opensuse.org/download.html?project=home%3Astrik&package=cc65)
-
-[![Snapshot Build](https://github.com/cc65/cc65/actions/workflows/snapshot-on-push-master.yml/badge.svg?branch=master)](https://github.com/cc65/cc65/actions/workflows/snapshot-on-push-master.yml)
+The 6502 targets, libraries and tools that came with cc65 are still in the tree;
+[plans/clean-fork.md](plans/clean-fork.md) says what goes, and when.
