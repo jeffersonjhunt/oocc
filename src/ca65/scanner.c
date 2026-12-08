@@ -12,6 +12,8 @@
 /* EMail:         uz@cc65.org                                                */
 /*                                                                           */
 /*                                                                           */
+/* Altered for oocc by Jefferson J Hunt @ OOE, 2026.                         */
+/*                                                                           */
 /* This software is provided 'as-is', without any expressed or implied       */
 /* warranty.  In no event will the authors be held liable for any damages    */
 /* arising from the use of this software.                                    */
@@ -224,17 +226,8 @@ struct DotKeyword {
     { ".IFNDEF",        TOK_IFNDEF              },
     { ".IFNREF",        TOK_IFNREF              },
     { ".IFP02",         TOK_IFP02               },
-    { ".IFP02X",        TOK_IFP02X              },
-    { ".IFP4510",       TOK_IFP4510             },
-    { ".IFP45GS02",     TOK_IFP45GS02           },
-    { ".IFP6280",       TOK_IFP6280             },
     { ".IFP816",        TOK_IFP816              },
     { ".IFPC02",        TOK_IFPC02              },
-    { ".IFPCE02",       TOK_IFPCE02             },
-    { ".IFPDTV",        TOK_IFPDTV              },
-    { ".IFPM740",       TOK_IFPM740             },
-    { ".IFPSC02",       TOK_IFPSC02             },
-    { ".IFPSWEET16",    TOK_IFPSWEET16          },
     { ".IFPWC02",       TOK_IFPWC02             },
     { ".IFREF",         TOK_IFREF               },
     { ".IMPORT",        TOK_IMPORT              },
@@ -269,24 +262,15 @@ struct DotKeyword {
     { ".ORG",           TOK_ORG                 },
     { ".OUT",           TOK_OUT                 },
     { ".P02",           TOK_P02                 },
-    { ".P02X",          TOK_P02X                },
-    { ".P4510",         TOK_P4510               },
-    { ".P45GS02",       TOK_P45GS02             },
-    { ".P6280",         TOK_P6280               },
     { ".P816",          TOK_P816                },
     { ".PAGELEN",       TOK_PAGELENGTH          },
     { ".PAGELENGTH",    TOK_PAGELENGTH          },
     { ".PARAMCOUNT",    TOK_PARAMCOUNT          },
     { ".PC02",          TOK_PC02                },
-    { ".PCE02",         TOK_PCE02               },
-    { ".PDTV",          TOK_PDTV                },
-    { ".PM740",         TOK_PM740               },
     { ".POPCHARMAP",    TOK_POPCHARMAP          },
     { ".POPCPU",        TOK_POPCPU              },
     { ".POPSEG",        TOK_POPSEG              },
     { ".PROC",          TOK_PROC                },
-    { ".PSC02",         TOK_PSC02               },
-    { ".PSWEET16",      TOK_PSWEET16            },
     { ".PUSHCHARMAP",   TOK_PUSHCHARMAP         },
     { ".PUSHCPU",       TOK_PUSHCPU             },
     { ".PUSHSEG",       TOK_PUSHSEG             },
@@ -972,35 +956,6 @@ static void ReadStringConst (int StringTerm)
 
 
 
-static int Sweet16Reg (const StrBuf* Id)
-/* Check if the given identifier is a sweet16 register. Return -1 if this is
-** not the case, return the register number otherwise.
-*/
-{
-    unsigned RegNum;
-    char Check;
-
-    if (SB_GetLen (Id) < 2) {
-        return -1;
-    }
-    if (toupper (SB_AtUnchecked (Id, 0)) != 'R') {
-        return -1;
-    }
-    if (!IsDigit (SB_AtUnchecked (Id, 1))) {
-        return -1;
-    }
-
-    if (sscanf (SB_GetConstBuf (Id)+1, "%u%c", &RegNum, &Check) != 1 || RegNum > 15) {
-        /* Invalid register */
-        return -1;
-    }
-
-    /* The register number is valid */
-    return (int) RegNum;
-}
-
-
-
 void NextRawTok (void)
 /* Read the next raw token from the input stream */
 {
@@ -1237,15 +1192,6 @@ Again:
         return;
     }
 
-    /* Indirect op for sweet16 cpu. Must check this before checking for local
-    ** symbols, because these may also use the '@' symbol.
-    */
-    if (CPU == CPU_SWEET16 && C == '@') {
-        NextChar ();
-        CurTok.Tok = TOK_AT;
-        return;
-    }
-
     /* Local symbol? */
     if (C == LocalStart) {
 
@@ -1311,15 +1257,8 @@ Again:
                         break;
 
                     case 'S':
-                        if ((CPU == CPU_65CE02) || (CPU == CPU_4510) || (CPU == CPU_45GS02) || (CPU == CPU_65816)) {
+                        if (CPU == CPU_65816) {
                             CurTok.Tok = TOK_S;
-                            return;
-                        }
-                        break;
-
-                    case 'Q':
-                        if (CPU == CPU_45GS02) {
-                            CurTok.Tok = TOK_Q;
                             return;
                         }
                         break;
@@ -1337,11 +1276,6 @@ Again:
                             NextChar ();
                             CurTok.Tok = TOK_OVERRIDE_ZP;
                            return;
-                        } else {
-                            if ((CPU == CPU_65CE02) || (CPU == CPU_4510) || (CPU == CPU_45GS02)) {
-                                CurTok.Tok = TOK_Z;
-                                return;
-                            }
                         }
                         break;
 
@@ -1349,24 +1283,8 @@ Again:
                         break;
                 }
                 break;
-            case 2:
-                /* FIXME: make sure we only alias "sp" to "s" when its really needed */
-                if (((CPU == CPU_65CE02) || (CPU == CPU_4510) || (CPU == CPU_45GS02)) &&
-                    (toupper (SB_AtUnchecked (&CurTok.SVal, 0)) == 'S') &&
-                    (toupper (SB_AtUnchecked (&CurTok.SVal, 1)) == 'P')) {
-
-                    CurTok.Tok = TOK_S;
-                    return;
-                }
-                /* FALL THROUGH */
             default:
-                if (CPU == CPU_SWEET16 &&
-                   (CurTok.IVal = Sweet16Reg (&CurTok.SVal)) >= 0) {
-
-                    /* A sweet16 register number in sweet16 mode */
-                    CurTok.Tok = TOK_REG;
-                    return;
-                }
+                break;
         }
 
         /* Check for define style macro */

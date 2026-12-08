@@ -12,6 +12,8 @@
 /* EMail:         uz@cc65.org                                                */
 /*                                                                           */
 /*                                                                           */
+/* Altered for oocc by Jefferson J Hunt @ OOE, 2026.                         */
+/*                                                                           */
 /* This software is provided 'as-is', without any expressed or implied       */
 /* warranty.  In no event will the authors be held liable for any damages    */
 /* arising from the use of this software.                                    */
@@ -64,13 +66,10 @@ typedef enum token_t {
 
     TOK_FIRSTREG,               /* First register name token */
     TOK_A = TOK_FIRSTREG,       /* A)ccumulator */
-    TOK_Q,                      /* Q pseudo register */
     TOK_S,                      /* S register */
     TOK_X,                      /* X register */
     TOK_Y,                      /* Y register */
-    TOK_Z,                      /* Z register */
-    TOK_REG,                    /* Sweet16 R.. register (in sweet16 mode) */
-    TOK_LASTREG = TOK_REG,      /* Last register name token */
+    TOK_LASTREG = TOK_Y,        /* Last register name token */
 
     TOK_ASSIGN,                 /* := */
     TOK_ULABEL,                 /* An unnamed label */
@@ -114,7 +113,6 @@ typedef enum token_t {
     TOK_RBRACK,                 /* ] */
     TOK_LCURLY,                 /* { */
     TOK_RCURLY,                 /* } */
-    TOK_AT,                     /* @ - in Sweet16 mode */
 
     TOK_OVERRIDE_ZP,            /* z: */
     TOK_OVERRIDE_ABS,           /* a: */
@@ -198,17 +196,8 @@ typedef enum token_t {
     TOK_IFNDEF,
     TOK_IFNREF,
     TOK_IFP02,
-    TOK_IFP02X,
-    TOK_IFP4510,
-    TOK_IFP45GS02,
-    TOK_IFP6280,
     TOK_IFP816,
     TOK_IFPC02,
-    TOK_IFPCE02,
-    TOK_IFPDTV,
-    TOK_IFPM740,
-    TOK_IFPSC02,
-    TOK_IFPSWEET16,
     TOK_IFPWC02,
     TOK_IFREF,
     TOK_IMPORT,
@@ -238,23 +227,14 @@ typedef enum token_t {
     TOK_ORG,
     TOK_OUT,
     TOK_P02,
-    TOK_P02X,
-    TOK_P4510,
-    TOK_P45GS02,
-    TOK_P6280,
     TOK_P816,
     TOK_PAGELENGTH,
     TOK_PARAMCOUNT,
     TOK_PC02,
-    TOK_PCE02,
-    TOK_PDTV,
-    TOK_PM740,
     TOK_POPCHARMAP,
     TOK_POPCPU,
     TOK_POPSEG,
     TOK_PROC,
-    TOK_PSC02,
-    TOK_PSWEET16,
     TOK_PUSHCHARMAP,
     TOK_PUSHCPU,
     TOK_PUSHSEG,
@@ -336,11 +316,11 @@ INLINE int TokHasSVal (token_t Tok)
 INLINE int TokHasIVal (token_t Tok)
 /* Return true if the given token has an attached IVal */
 {
-    return (Tok == TOK_INTCON || Tok == TOK_CHARCON || Tok == TOK_REG);
+    return (Tok == TOK_INTCON || Tok == TOK_CHARCON);
 }
 #else
 #  define TokHasIVal(T)   \
-    ((T) == TOK_INTCON || (T) == TOK_CHARCON || (T) == TOK_REG)
+    ((T) == TOK_INTCON || (T) == TOK_CHARCON)
 #endif
 
 static inline int TokIsSep (enum token_t T)

@@ -18,9 +18,9 @@ ff 00 EA 00
 The disassembly is then put in a better readable form by replacing the
 leftover dummy opcode parameters with something more recognizable.
 
-The testcases for 6502, 6502x, 65sc02, 65c02, 4510, and huc6280 have been
-put together by Sven Oliver ("SvOlli") Moll, as well as a template for the
-m740 instructions set. Later 6502dtv support was also added.
+The testcases for 6502 and 65c02 were put together by Sven Oliver ("SvOlli")
+Moll. oocc keeps the 6502, 65c02 and w65c02 ones: the other CPUs' went with
+the CPUs (plans/clean-fork.md, unit 4).
 
 Still to do is to find a way to implement an opcode testcase for the 65816
 processor, since it's capable of executing instructions with an 8-bit and

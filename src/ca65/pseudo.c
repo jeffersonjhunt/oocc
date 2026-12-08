@@ -12,6 +12,8 @@
 /* EMail:         uz@cc65.org                                                */
 /*                                                                           */
 /*                                                                           */
+/* Altered for oocc by Jefferson J Hunt @ OOE, 2026.                         */
+/*                                                                           */
 /* This software is provided 'as-is', without any expressed or implied       */
 /* warranty.  In no event will the authors be held liable for any damages    */
 /* arising from the use of this software.                                    */
@@ -1551,14 +1553,6 @@ static void DoP02 (void)
 
 
 
-static void DoP02X (void)
-/* Switch to 6502X CPU */
-{
-    SetCPU (CPU_6502X);
-}
-
-
-
 static void DoPC02 (void)
 /* Switch to 65C02 CPU */
 {
@@ -1575,58 +1569,10 @@ static void DoPWC02 (void)
 
 
 
-static void DoPCE02 (void)
-/* Switch to 65CE02 CPU */
-{
-    SetCPU (CPU_65CE02);
-}
-
-
-
-static void DoP4510 (void)
-/* Switch to 4510 CPU */
-{
-    SetCPU (CPU_4510);
-}
-
-
-
-static void DoP45GS02 (void)
-/* Switch to 45GS02 CPU */
-{
-    SetCPU (CPU_45GS02);
-}
-
-
-
-static void DoP6280 (void)
-/* Switch to HuC6280 CPU */
-{
-    SetCPU (CPU_HUC6280);
-}
-
-
-
 static void DoP816 (void)
 /* Switch to 65816 CPU */
 {
     SetCPU (CPU_65816);
-}
-
-
-
-static void DoPDTV (void)
-/* Switch to C64DTV CPU */
-{
-    SetCPU (CPU_6502DTV);
-}
-
-
-
-static void DoPM740 (void)
-/* Switch to M740 CPU */
-{
-    SetCPU (CPU_M740);
 }
 
 
@@ -1729,22 +1675,6 @@ static void DoProc (void)
 
     /* Free memory for Name */
     SB_Done (&Name);
-}
-
-
-
-static void DoPSC02 (void)
-/* Switch to 65SC02 CPU */
-{
-    SetCPU (CPU_65SC02);
-}
-
-
-
-static void DoPSweet16 (void)
-/* Switch to Sweet16 CPU */
-{
-    SetCPU (CPU_SWEET16);
 }
 
 
@@ -2172,17 +2102,8 @@ static CtrlDesc CtrlCmdTab [] = {
     { ccKeepToken,      DoConditionals  },      /* .IFNDEF */
     { ccKeepToken,      DoConditionals  },      /* .IFNREF */
     { ccKeepToken,      DoConditionals  },      /* .IFP02 */
-    { ccKeepToken,      DoConditionals  },      /* .IFP02X */
-    { ccKeepToken,      DoConditionals  },      /* .IFP4510 */
-    { ccKeepToken,      DoConditionals  },      /* .IFP45GS02 */
-    { ccKeepToken,      DoConditionals  },      /* .IFP6280 */
     { ccKeepToken,      DoConditionals  },      /* .IFP816 */
     { ccKeepToken,      DoConditionals  },      /* .IFPC02 */
-    { ccKeepToken,      DoConditionals  },      /* .IFPCE02 */
-    { ccKeepToken,      DoConditionals  },      /* .IFPDTV */
-    { ccKeepToken,      DoConditionals  },      /* .IFPM740 */
-    { ccKeepToken,      DoConditionals  },      /* .IFPSC02 */
-    { ccKeepToken,      DoConditionals  },      /* .IFPSWEET16 */
     { ccKeepToken,      DoConditionals  },      /* .IFPWC02 */
     { ccKeepToken,      DoConditionals  },      /* .IFREF */
     { ccNone,           DoImport        },      /* .IMPORT */
@@ -2212,23 +2133,14 @@ static CtrlDesc CtrlCmdTab [] = {
     { ccNone,           DoOrg           },      /* .ORG */
     { ccNone,           DoOut           },      /* .OUT */
     { ccNone,           DoP02           },      /* .P02 */
-    { ccNone,           DoP02X          },      /* .P02X */
-    { ccNone,           DoP4510         },      /* .P4510 */
-    { ccNone,           DoP45GS02       },      /* .P45GS02 */
-    { ccNone,           DoP6280         },      /* .P6280 */
     { ccNone,           DoP816          },      /* .P816 */
     { ccNone,           DoPageLength    },      /* .PAGELEN, .PAGELENGTH */
     { ccNone,           DoUnexpected    },      /* .PARAMCOUNT */
     { ccNone,           DoPC02          },      /* .PC02 */
-    { ccNone,           DoPCE02         },      /* .PCE02 */
-    { ccNone,           DoPDTV          },      /* .PDTV */
-    { ccNone,           DoPM740         },      /* .PM740 */
     { ccNone,           DoPopCharmap    },      /* .POPCHARMAP */
     { ccNone,           DoPopCPU        },      /* .POPCPU */
     { ccNone,           DoPopSeg        },      /* .POPSEG */
     { ccNone,           DoProc          },      /* .PROC */
-    { ccNone,           DoPSC02         },      /* .PSC02 */
-    { ccNone,           DoPSweet16      },      /* .PSWEET16 */
     { ccNone,           DoPushCharmap   },      /* .PUSHCHARMAP */
     { ccNone,           DoPushCPU       },      /* .PUSHCPU */
     { ccNone,           DoPushSeg       },      /* .PUSHSEG */

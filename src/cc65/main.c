@@ -178,16 +178,10 @@ static void DefineCpuMacros (void)
     ** the available CPUs.
     */
     DefineNumericMacro ("__CPU_ISET_6502__", CPU_ISET_6502);
-    DefineNumericMacro ("__CPU_ISET_6502X__", CPU_ISET_6502X);
-    DefineNumericMacro ("__CPU_ISET_6502DTV__", CPU_ISET_6502DTV);
     DefineNumericMacro ("__CPU_ISET_65SC02__", CPU_ISET_65SC02);
     DefineNumericMacro ("__CPU_ISET_65C02__", CPU_ISET_65C02);
     DefineNumericMacro ("__CPU_ISET_W65C02__", CPU_ISET_W65C02);
-    DefineNumericMacro ("__CPU_ISET_65CE02__", CPU_ISET_65CE02);
     DefineNumericMacro ("__CPU_ISET_65816__", CPU_ISET_65816);
-    DefineNumericMacro ("__CPU_ISET_HUC6280__", CPU_ISET_HUC6280);
-    DefineNumericMacro ("__CPU_ISET_4510__", CPU_ISET_4510);
-    DefineNumericMacro ("__CPU_ISET_45GS02__", CPU_ISET_45GS02);
 
     /* Now define the macro that contains the bit set with the available
     ** cpu instructions.

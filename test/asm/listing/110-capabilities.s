@@ -21,18 +21,18 @@
 .if .cap(cpu_has_bra8, CPU_HAS_PUSHXY, CPU_HAS_STZ, CPU_HAS_INA)
 .endif
 
-.setcpu "65SC02"
+.setcpu "65C02"
 .if !.cap(cpu_has_bra8)
-.error "Assembler says 65SC02 has no 8 bit bra"
+.error "Assembler says 65C02 has no 8 bit bra"
 .endif
 .if !.cap(cpu_has_PUSHXY)
-.error "Assembler says 65SC02 has no phx"
+.error "Assembler says 65C02 has no phx"
 .endif
 .if !.cap(cpu_has_STZ)
-.error "Assembler says 65SC02 has no stz"
+.error "Assembler says 65C02 has no stz"
 .endif
 .if !.cap(cpu_has_INA)
-.error "Assembler says 65SC02 has no ina"
+.error "Assembler says 65C02 has no ina"
 .endif
 
 

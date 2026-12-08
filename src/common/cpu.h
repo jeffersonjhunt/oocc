@@ -12,6 +12,8 @@
 /* EMail:         uz@cc65.org                                                */
 /*                                                                           */
 /*                                                                           */
+/* Altered for oocc by Jefferson J Hunt @ OOE, 2026.                         */
+/*                                                                           */
 /* This software is provided 'as-is', without any expressed or implied       */
 /* warranty.  In no event will the authors be held liable for any damages    */
 /* arising from the use of this software.                                    */
@@ -49,42 +51,29 @@
 
 
 
-/* CPUs */
+/* CPUs: oocc keeps the OO family's, the 6502, 65C02, W65C02 and 65816 */
 typedef enum {
     CPU_UNKNOWN = -1,           /* Not specified or invalid target */
     CPU_NONE = 0,               /* No CPU - for assembler */
     CPU_6502,
-    CPU_6502X,                  /* "Extended", that is: with illegal opcodes */
-    CPU_6502DTV,                /* CPU_6502 + DTV extra and illegal opcodes */
-    CPU_65SC02,                 /* the original CMOS instruction set */
     CPU_65C02,                  /* CMOS with Rockwell extensions */
     CPU_65816,
-    CPU_SWEET16,
-    CPU_HUC6280,                /* Used in PC engine */
-    CPU_M740,                   /* Mitsubishi 740 series MCUs */
-    CPU_4510,                   /* CPU of C65 */
-    CPU_45GS02,                 /* CPU of MEGA65 */
     CPU_W65C02,                 /* CMOS with WDC extensions */
-    CPU_65CE02,                 /* CMOS with CSG extensions */
     CPU_COUNT                   /* Number of different CPUs */
 } cpu_t;
 
-/* CPU instruction sets */
+/* CPU instruction sets. The bits are cc65's, so `.cpu`, the CPU_ISET_*
+** symbols and the compiler's __CPU__ keep their values: the CPUs oocc
+** removed left gaps. 65SC02 is the original CMOS set, which the 65C02,
+** W65C02 and 65816 include; it is no longer a CPU of its own.
+*/
 enum {
-    CPU_ISET_NONE       = 1 << CPU_NONE,
-    CPU_ISET_6502       = 1 << CPU_6502,
-    CPU_ISET_6502X      = 1 << CPU_6502X,
-    CPU_ISET_6502DTV    = 1 << CPU_6502DTV,
-    CPU_ISET_65SC02     = 1 << CPU_65SC02,
-    CPU_ISET_65C02      = 1 << CPU_65C02,
-    CPU_ISET_65816      = 1 << CPU_65816,
-    CPU_ISET_SWEET16    = 1 << CPU_SWEET16,
-    CPU_ISET_HUC6280    = 1 << CPU_HUC6280,
-    CPU_ISET_M740       = 1 << CPU_M740,
-    CPU_ISET_4510       = 1 << CPU_4510,
-    CPU_ISET_45GS02     = 1 << CPU_45GS02,
-    CPU_ISET_W65C02     = 1 << CPU_W65C02,
-    CPU_ISET_65CE02     = 1 << CPU_65CE02
+    CPU_ISET_NONE       = 1 << 0,
+    CPU_ISET_6502       = 1 << 1,
+    CPU_ISET_65SC02     = 1 << 4,
+    CPU_ISET_65C02      = 1 << 5,
+    CPU_ISET_65816      = 1 << 6,
+    CPU_ISET_W65C02     = 1 << 12
 };
 
 /* CPU used */
