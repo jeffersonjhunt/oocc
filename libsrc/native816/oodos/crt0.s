@@ -13,11 +13,11 @@
 ;   DBR the data segment's bank, the data bank C runs with (9.3).
 ; It keeps the milliseconds at the start (TM_MS) in _oodos_ms0, for clock() (clock.c).
 ;
-; The lean start (plans/lean-start.md): argv is set up only for a main() that takes parameters. The compiler then
-; force-imports initmainargs (cc65's g_importmainargs), which mainargs.s exports as a constructor, so it and the
-; parser (args.c) are linked only then, and oodos.cfg's CONDES puts it in __CONSTRUCTOR_TABLE__. start calls it if
-; the table has it: it gives argc in A and argv, a 4-byte pointer to the list in the data bank, in Y (its bank) and
-; X. Without it, main is called with argc 0 and argv a null pointer, which a main(void) doesn't read.
+; The lean start (plans/lean-start.md): argv is set up only for a main() that takes parameters. start calls
+; __oocc_main. The compiler exports a main() without parameters as __oocc_main too (g_mainnoargs), so it is called
+; as it is, with no arguments. A main() that takes parameters isn't, and imports initmainargs (g_importmainargs):
+; mainargs.s exports both, so it, and the parser (args.c), are linked then and only then. Its __oocc_main calls
+; main(argc, argv) with argv a 4-byte pointer to the list in the data bank (spec/abi-65816.md 9.7).
 ; main's result goes to exit(), which runs the atexit functions, flushes and closes the streams if any was opened
 ; or written (_Exit's hook), and ends in _oocc_exit here: OS_EXIT with the status as the exit code.
 
@@ -31,16 +31,11 @@
         .export __oocc_exit             ; void _oocc_exit(int status), ../sys/oocc_sys.h
         .export _oodos_pid, __oocc_cmdline
         .export __oodos_ms0             ; unsigned long _oodos_ms0, clock.c
-        .import _main, _exit
-        .import __CONSTRUCTOR_TABLE__, __CONSTRUCTOR_COUNT__    ; oodos.cfg's CONDES: initmainargs, if linked
+        .import __oocc_main, _exit      ; main itself, or mainargs.s's
 
 OS_CALL = $00F800
 OS_EXIT = $0001
 TM_MS   = $1302
-
-; initmainargs (mainargs.s) is the only constructor oodos.lib has: anything else in the table would be called as if
-; it gave argc and argv
-        .assert __CONSTRUCTOR_COUNT__ <= 1, lderror, "oodos.lib's crt0 calls one constructor, initmainargs"
 
         .segment "STARTUP"
 start:  sta     a:_oodos_pid    ; through DBR, the data bank
@@ -52,16 +47,7 @@ start:  sta     a:_oodos_pid    ; through DBR, the data bank
         jsl     f:OS_CALL
         sta     a:__oodos_ms0
         stx     a:__oodos_ms0+2
-        lda     #__CONSTRUCTOR_COUNT__
-        beq     noargs          ; argc 0, in A
-        ldx     #0
-        jsr     (__CONSTRUCTOR_TABLE__,x)       ; initmainargs: argc in A, argv in Y (its bank) and X
-        phy                     ; argv, stacked: its bank (and a 0)
-        phx
-        bra     call
-noargs: pea     $0000           ; argv, a null pointer
-        pea     $0000
-call:   jsl     f:_main
+        jsl     f:__oocc_main   ; main(), or main(argc, argv) through mainargs.s
         jsl     f:_exit         ; exit(main's result): no return
 
 ; void _oocc_exit(int status): the end of the program, from exit(), abort() and _Exit(): OS_EXIT, with the status

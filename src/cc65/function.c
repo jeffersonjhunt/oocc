@@ -565,6 +565,9 @@ void NewFunc (SymEntry* Func, FuncDesc* D)
 
             /* The start-up code doesn't fast-call main(). */
             Func->Type->C |= T_QUAL_CDECL;
+        } else if (Native816) {
+            /* oocc: the start-up calls it as it is, without argv */
+            g_mainnoargs ();
         }
     }
 
