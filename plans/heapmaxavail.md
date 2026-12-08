@@ -51,28 +51,35 @@ A Size malloc would send where it can't be held (the old 4,084-byte case) is nev
 ## Progress
 
 - **What each reports** (doc/funcref.sgml; libsrc/common/_heapmaxavail.s, _heapmemavail.s). `_heapmaxavail`: "the
-  size of the largest block that may be allocated from the heap using malloc" — cc65's takes the largest free block
-  or the heap's untouched top, less the 2-byte header: a request malloc can meet. `_heapmemavail`: "the total number
-  of bytes available on the heap", its free blocks' whole sizes (headers included) and the untouched top; its doc
-  says malloc may still fail for less, since the bytes needn't be in one block. It is a total, not a request.
-- **The fix** (libsrc/native816/oodos/heap.c). `_heapmaxavail` is now the largest Size whose `ArenaNeed` is not 0 and
-  fits a free arena block: each free block is capped at `ARENA_MAX` (ArenaNeed's limit, `ARENA_BYTES - sizeof
-  (Arena) - 2`, now named and used by both), less the header. It no longer adds a block of its own from OODOS's
-  longest free run (MEM_INFO's `largest1`): that is memory malloc has yet to ask OODOS for, so `malloc` of it grew
-  the program's blocks and could fail (by reading, not run: a longest run of 1 page outside the data bank reported
-  249, which `malloc` would put in a new 16-page arena). With no arena yet, or none with a free block, it reports 0.
-  `_heapmemavail` is unchanged, the arenas' free bytes with headers, as cc65's; its comment now says it is a total
-  and counts none of OODOS's memory. No other size is reported (`_heapblocksize` and `_heapadd` aren't in
-  oodos.lib).
-- **The check**: test/oodos/lean/heapmax.c, HEAPMAX.816 in test/oodos/run.sh's list (21 runs). Its first step,
-  `malloc (4000)` then `free`, leaves one 16-page arena whose free block is 4,084 bytes (it says so if not); then 48
-  steps of `malloc` (1 to 5,000 bytes, some blocks of their own) and `free`, and all freed at the end. After each,
-  `malloc (_heapmaxavail ())` must not grow MEM_INFO's `blocks`, and `malloc` of a byte more must (it is the
-  largest). The host's build prints the same line.
-- **Seen to fail**: against the old heap.c, `_heapmaxavail` was 65,529 (OODOS's run) and every step asked OODOS for a
-  block; with only the OODOS part taken out, step 0 reported 4,082 and `malloc` of it asked OODOS for a block (the
-  4,084-byte case), as did steps 4 and 6 on. With the fix less 2 bytes, step 0's "a byte more" was met from the free
-  blocks: not the largest.
-- **Results** (cff7463d5): test/oodos/run.sh, 21 runs, COM1 the host's; the full test/oodos/suites.sh, test/val 281
+  size of the largest block that may be allocated from the heap using malloc"; cc65's takes the largest free block
+  or the heap's untouched top, less the 2-byte header. `_heapmemavail`: "the total number of bytes available on the
+  heap", its free blocks' whole sizes (headers included) and the untouched top; its doc says malloc may still fail
+  for less. It is a total, not a request: ours, the arenas' free bytes with headers, is unchanged (its comment now
+  says so). oodos.lib reports no other size (`_heapblocksize` and `_heapadd` aren't in it).
+- **The first fix** (cff7463d5) followed the plan's wrong paraphrase: the arenas' free blocks only, capped at
+  `ARENA_MAX`. Both gates passed on it, but it was not cc65's meaning (above).
+- **The fix, by the owner's answer** (119b95053, libsrc/native816/oodos/heap.c). `_heapmaxavail` is the largest of:
+  - an arena's free block, capped at `ARENA_MAX` (ArenaNeed's limit, now named), less the header;
+  - a new arena: NewArena's choice of pages is `ArenaPages` now, and `_heapmaxavail` calls it as malloc would, for
+    `ARENA_MAX` (16 pages, in the data bank or anywhere) and if that fails for the smallest block (the data bank's
+    step-down), gives the pages back, and counts `ArenaRoom (pages) - HDR`;
+  - a block of its own: MEM_INFO's `largest1` pages less Own's header and last byte, only if `ArenaNeed` sends that
+    Size to a block of its own (a run of 15 pages gave 3,833, which malloc puts in an arena).
+- **The boundary.** An arena Size is even, and a byte more needs a block 2 bytes larger, which no free block, new
+  arena or (below 4,081) own block can give; 4,080 plus one is 4,081, a block of its own of 16 pages, which the Own
+  term would have reported (4,089) had OODOS a run of 16; and an own Size fills the run to its last byte, so a byte
+  more needs a page more. So at every check malloc of a byte more must fail, with no exception.
+- **The check**: test/oodos/lean/heapmax.c, HEAPMAX.816 in test/oodos/run.sh's list (21 runs). At each check,
+  `_heapmaxavail` must keep no OODOS block, malloc of a byte more must fail, then malloc of it must succeed. Checked
+  after `malloc (4000)` and `free` (one 16-page arena, its free block 4,084 bytes: the program says so if not), 48
+  steps of malloc (1 to 5,000 bytes) and free, all freed; then with all of OODOS's memory taken by MEM_ALLOC (4,080
+  expected: the 4,084-byte block), the arenas filled (0), up to 8 of the data bank's pages given back (a stepped-down
+  arena's), a free run of 16 pages (4,089, a block of its own) and of 15.
+- **Seen to fail**: with main's heap.c (761be085b), "OODOS's memory taken, _heapmaxavail 4082: malloc of it failed",
+  and so on through the 15-page run; with cff7463d5's, "malloc of a byte more succeeded: not the largest" (4,080
+  then 4,081 as a block of its own), and 0 and 240 where 240 and 4,089 were expected; with the Own term not limited
+  to Sizes ArenaNeed sends there, 1,785 at the data bank's pages and 3,833 at the 15-page run, malloc of each
+  failing.
+- **Results** (119b95053): test/oodos/run.sh, 21 runs, COM1 the host's; the full test/oodos/suites.sh, test/val 281
   passed, 0 failed, 30 not run (listed), 7 run as expected failures, test/ref 54 passed, 0 failed, 7 not run (listed).
-  Gates: ci/check.sh on aarch64 PASSED (4m38s); ci/remote.sh on ren, x86_64, PASSED (5m41s).
+  Gates: ci/check.sh on aarch64 PASSED (4m30s); ci/remote.sh on ren, x86_64, PASSED (5m37s).
