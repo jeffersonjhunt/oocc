@@ -1,0 +1,21 @@
+pptest2.c:48: Warning: Left-hand operand of comma expression has no effect
+pptest2.c:48: Warning: Left-hand operand of comma expression has no effect
+pptest2.c:48: Warning: Left-hand operand of comma expression has no effect
+pptest2.c:54: Error: Mixed declarations and code are not supported in cc65
+pptest2.c:55: Error: Undeclared identifier 'i'
+pptest2.c:55: Error: Subscripted value is neither array nor pointer
+pptest2.c:55: Error: Subscripted value is neither array nor pointer
+pptest2.c:55: Error: Subscripted value is neither array nor pointer
+pptest2.c:55: Error: Subscripted value is neither array nor pointer
+pptest2.c:57: Error: Subscripted value is neither array nor pointer
+pptest2.c:57: Error: Subscripted value is neither array nor pointer
+pptest2.c:57: Error: Subscripted value is neither array nor pointer
+pptest2.c:57: Error: Subscripted value is neither array nor pointer
+pptest2.c:61: Error: Mixed declarations and code are not supported in cc65
+pptest2.c:62: Error: Undeclared identifier 'c'
+pptest2.c:62: Error: Subscripted value is neither array nor pointer
+pptest2.c:63: Error: Subscripted value is neither array nor pointer
+pptest2.c:64: Error: Subscripted value is neither array nor pointer
+pptest2.c:64: Warning: Converting integer to pointer without a cast
+pptest2.c:67: Error: Subscripted value is neither array nor pointer
+pptest2.c:67: Warning: Converting integer to pointer without a cast

@@ -1,10 +1,10 @@
 #!/bin/sh
 # oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
-# oocc C1(e1): test/val natively. Every program in test/val is compiled with cc65 --native816, linked with
+# oocc C1(e1): test/corpus/val natively. Every program in test/corpus/val is compiled with cc65 --native816, linked with
 # lib/native816.lib, and run in run816, and must exit 0, as it does on the 6502; but for those listed below, each
 # for its reason (plans/c1e-libc.md: answer 3 allows three reasons; the owner ruled on the others). Each runs in a
 # folder of its own, stdin from /dev/null (C1(e2): files lead to the host's, plans/c1e2-hostio.md). The list must
-# be exact: a listed program not in test/val fails the run. Every program to run must report; an empty run
+# be exact: a listed program not in test/corpus/val fails the run. Every program to run must report; an empty run
 # fails; and the last check shows a nonzero exit is caught. The programs run in parallel.
 #
 # Usage: test/oocc/val.sh RUN816 BINDIR
@@ -128,8 +128,8 @@ lists() {
     fi
 }
 
-# The lists with their reasons, for test/oodos/suites.sh (C6(b)), which runs test/val under OODOS with these skips:
-# "val.sh --skips" prints a line a program for OOCC_MODEL and OOCC_OPT: its name, its kind, and why. The kind is
+# The lists with their reasons, for test/oodos/suites.sh (C6(b)), which runs test/corpus/val under OODOS with these
+# skips: "val.sh --skips" prints a line a program for OOCC_MODEL and OOCC_OPT: its name, its kind, and why. The kind is
 # "skip" (not built), or the stale check's "model" (it must still fail as model_fails says)
 if [ "$1" = "--skips" ]; then
     lists
@@ -157,7 +157,7 @@ RUN816=$1
 BIN=$2
 H=$(cd "$(dirname "$0")" && pwd)
 R=$(cd "$H/../.." && pwd)
-VAL=$R/test/val
+VAL=$R/test/corpus/val
 [ -f "$R/lib/$LIBNAME.lib" ] && [ -f "$R/lib/$LIBNAME.cfg" ] ||
     { echo "no lib/$LIBNAME.lib: build it with make -C libsrc native816" >&2; exit 2; }
 W=$(mktemp -d "${TMPDIR:-/tmp}/oocc-val.XXXXXX")
@@ -177,7 +177,7 @@ for f in "$VAL"/*.c; do
 done
 for n in $SKIP; do
     if [ ! -f "$VAL/$n.c" ]; then
-        echo "FAIL: $n is listed as not run, but isn't in test/val"
+        echo "FAIL: $n is listed as not run, but isn't in test/corpus/val"
         fail=$((fail + 1))
     fi
 done
@@ -199,7 +199,7 @@ if [ "$(wc -l <"$W/results")" -ne "$(wc -l <"$W/list")" ]; then
     fail=$((fail + 1))
 fi
 if [ "$pass" -eq 0 ]; then
-    echo "FAIL: no test/val program ran"
+    echo "FAIL: no test/corpus/val program ran"
     fail=$((fail + 1))
 fi
 printf 'int main(void) { return 3; }\n' > "$W/three.c"
@@ -208,5 +208,5 @@ if run "$W/three.c" >/dev/null; then
     fail=$((fail + 1))
 fi
 rm -rf "$W"
-echo "native 65816 test/val programs: $pass passed, $fail failed, $skipped not run (listed)"
+echo "native 65816 test/corpus/val programs: $pass passed, $fail failed, $skipped not run (listed)"
 [ "$fail" -eq 0 ]

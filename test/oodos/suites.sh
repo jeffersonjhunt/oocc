@@ -1,19 +1,20 @@
 #!/bin/sh
 # oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
-# oocc C6(b): cc65's test/val and test/ref as OODOS 2.x programs (plans/c6-oodos-programs.md, C6(b); oodos's
-# hw/future/oocc-programs.md, part 5). Every program the large model's native suites run optimised
+# oocc C6(b): cc65's test/corpus/val and test/corpus/ref as OODOS 2.x programs (plans/c6-oodos-programs.md, C6(b);
+# oodos's hw/future/oocc-programs.md, part 5). Every program the large model's native suites run optimised
 # (OOCC_MODEL=large OOCC_OPT=-O test/oocc/val.sh and ref.sh) is built by cl65 -t oodos -O and run under the pinned
 # OODOS card on the emulated OO-2, by RUNNER.816 (runner.c) and PROC_RUN, as test/oodos/run.sh runs FIRST.816:
 #
-# - test/val's must end by exit with 0; test/ref's too, and say what the same program built by the host's gcc with
-#   test/ref/Makefile's flags says (test/isequal.c compares them, as ref.sh does). Each runs with stdin the
-#   console (no program reads it) and its folder the volume's root, which holds test/ref's *.in.
+# - test/corpus/val's must end by exit with 0; test/corpus/ref's too, and say what the same program built by the
+#   host's gcc with cc65's test/ref/Makefile's flags (ref.sh's GCCFLAGS) says (test/corpus/isequal.c compares them, as
+#   ref.sh does). Each runs with stdin the console (no program reads it) and its folder the volume's root, which holds
+#   test/corpus/ref's *.in.
 # - The programs not run are the native suites' own (val.sh --skips, ref.sh --skips), each with its reason. The
 #   large model's stale checks are made here too: each program that assumes the small model must still fail as
 #   val.sh records (run816's cycle limit, exit 254, is a hang here).
 #   OODOS's own lists (OODOS_SKIP, OODOS_HEAP, below; the owner's answers on C6(b)) come after them.
 # - Each batch's volume, unmounted after its runs, must be clean to oofs's fsck.oofs.
-# - OOCC_OODOS_SAMPLE=N runs every Nth of test/val's judged programs (ci/check.sh: 4 on x86-64).
+# - OOCC_OODOS_SAMPLE=N runs every Nth of test/corpus/val's judged programs (ci/check.sh: 4 on x86-64).
 # - The programs are split into batches, a volume and a boot each, run at once (OOCC_OODOS_JOBS, default the CPU
 #   count, and one more for the guards). A run has 1,000,000,000 cycles (LIMIT, below, says why): past them it is
 #   reported as a hang, and the harness (harness.cpp) boots again and goes on after it. A run that ends by a fault,
@@ -86,8 +87,8 @@ JOBS=${OOCC_OODOS_JOBS:-$(nproc 2>/dev/null || echo 4)}
 # A run's cycles: run816's 400,000,000 for the native suites, and as much again and more for the console, which
 # run816 doesn't charge: COM1 takes about 7,400 cycles a byte, and lib_common_strndup says 77 KB (570,000,000)
 LIMIT=1000000000
-# OOCC_OODOS_SAMPLE=N runs every Nth of test/val's programs to be judged, all of test/ref and the guards; the stale
-# checks that run programs are left to the full run (ci/check.sh on arm64, or ci/oodos-suites.sh). ci/check.sh sets
+# OOCC_OODOS_SAMPLE=N runs every Nth of test/corpus/val's programs to be judged, all of test/corpus/ref and the
+# guards; the stale checks that run programs are left to the full run (ci/check.sh on arm64, or ci/oodos-suites.sh). ci/check.sh sets
 # 4 on x86-64 (the owner's answer 3 on C6(b)). 1, the default: every one.
 SAMPLE=${OOCC_OODOS_SAMPLE:-1}
 case $SAMPLE in '' | *[!0-9]* | 0) echo "$0: OOCC_OODOS_SAMPLE is a number from 1, not '$SAMPLE'" >&2; exit 2 ;; esac
@@ -105,7 +106,7 @@ cmake -S "$H" -B "$W/harness" -DCMAKE_BUILD_TYPE=Release -Dooe-6502_DIR="$OOE/bu
     "$OOFS"/lib/*.c "$OOFS"/host/*.c
 "$HOSTCC" -std=c99 -O1 -I "$OOFS/include" -I "$OOFS/lib" -I "$OOFS/host" -o "$W/fsck.oofs" \
     "$OOFS/cmd/fsck.c" "$OOFS"/lib/*.c "$OOFS"/host/*.c
-"$HOSTCC" -O2 -o "$W/isequal" "$R/test/isequal.c"
+"$HOSTCC" -O2 -o "$W/isequal" "$R/test/corpus/isequal.c"
 
 fail=0
 bad() { echo "FAIL: $*"; fail=$((fail + 1)); }
@@ -115,10 +116,10 @@ OOCC_MODEL=large OOCC_OPT=-O sh "$R/test/oocc/val.sh" --skips >"$W/val.skips"
 sh "$R/test/oocc/ref.sh" --skips >"$W/ref.skips"
 GCCFLAGS=$(sh "$R/test/oocc/ref.sh" --gccflags)
 while read -r n kind why; do
-    [ -f "$R/test/val/$n.c" ] || bad "$n is listed as not run, but isn't in test/val"
+    [ -f "$R/test/corpus/val/$n.c" ] || bad "$n is listed as not run, but isn't in test/corpus/val"
 done <"$W/val.skips"
 while read -r n kind why; do
-    [ -f "$R/test/ref/$n.c" ] || bad "$n is listed as not run, but isn't in test/ref"
+    [ -f "$R/test/corpus/ref/$n.c" ] || bad "$n is listed as not run, but isn't in test/corpus/ref"
 done <"$W/ref.skips"
 # OODOS's own, the owner's answers on C6(b) (plans/c6-oodos-programs.md, 2026-12-06):
 # - not run, and no stale check: pptest3 (one of the large model's, above, listed as failing with exit 254). It
@@ -144,7 +145,7 @@ oodos_fails() {
     esac
 }
 for n in $OODOS_SKIP $OODOS_PLACED $OODOS_HEAP; do
-    [ -f "$R/test/val/$n.c" ] || bad "$n is listed as not run under OODOS, but isn't in test/val"
+    [ -f "$R/test/corpus/val/$n.c" ] || bad "$n is listed as not run under OODOS, but isn't in test/corpus/val"
 done
 # Their kinds override the native lists': skip, or heap (checked as model is)
 for n in $OODOS_SKIP; do
@@ -164,7 +165,8 @@ for n in $OODOS_HEAP; do
 done
 kind() { awk -v n="$1" '$1 == n { print $2 }' "$2"; }
 
-# The programs, in V/ (test/val's), R/ (test/ref's) and G/ (the guards'); "SUITE NAME" a line in $W/programs
+# The programs, in V/ (test/corpus/val's), R/ (test/corpus/ref's) and G/ (the guards'); "SUITE NAME" a line in
+# $W/programs
 mkdir -p "$W/vol/V" "$W/vol/R" "$W/vol/G" "$W/gcc"
 : >"$W/programs"
 build() { # SUITE DIR NAME SOURCE: its .816, or a line in $W/notbuilt
@@ -177,14 +179,14 @@ build() { # SUITE DIR NAME SOURCE: its .816, or a line in $W/notbuilt
 : >"$W/notbuilt"
 vskipped=0
 vexpected=0
-for f in "$R"/test/val/*.c; do
+for f in "$R"/test/corpus/val/*.c; do
     n=$(basename "$f" .c)
     k=$(kind "$n" "$W/val.skips")
     case "$k" in
         skip) vskipped=$((vskipped + 1)); continue ;;
         model | heap)
             # Run as expected failures; their stale checks are the full run's: a sample is the owner's "all of
-            # test/ref, every fourth test/val program, and the guards", and they're among its not run
+            # test/corpus/ref, every fourth test/corpus/val program, and the guards", and they're among its not run
             [ "$SAMPLE" -eq 1 ] || { vskipped=$((vskipped + 1)); continue; }
             vexpected=$((vexpected + 1)) ;;
         *)
@@ -195,13 +197,13 @@ for f in "$R"/test/val/*.c; do
     build val V "$n" "$f" && echo "val $n" >>"$W/programs"
 done
 rskipped=0
-for f in "$R"/test/ref/*.c; do
+for f in "$R"/test/corpus/ref/*.c; do
     n=$(basename "$f" .c)
     [ -z "$(kind "$n" "$W/ref.skips")" ] || { rskipped=$((rskipped + 1)); continue; }
     build ref R "$n" "$f" && echo "ref $n" >>"$W/programs"
     # gcc's reference, run as ref.sh runs it: in a folder of its own with the *.in, stdin /dev/null
     mkdir -p "$W/gcc/$n"
-    cp "$R"/test/ref/*.in "$W/gcc/$n/"
+    cp "$R"/test/corpus/ref/*.in "$W/gcc/$n/"
     # shellcheck disable=SC2086 # GCCFLAGS are words
     if ! "$HOSTCC" $GCCFLAGS -o "$W/gcc/$n.exe" "$f" >"$W/gcc/$n.log" 2>&1; then
         echo "ref $n gcc didn't build it: $(grep -m1 'error' "$W/gcc/$n.log")" >>"$W/notbuilt"
@@ -232,7 +234,7 @@ printf 'G/hang.816\nG/three.816\nG/fault.816\n' >>"$W/LIST$JOBS.TXT"
 awk -v j="$JOBS" -v w="$W" '{ print ($1 == "val" ? "V" : "R") "/" $2 ".816" >> (w "/LIST" (NR - 1) % j ".TXT") }' \
     "$W/programs"
 
-# A volume a batch: its list, the runner, its programs, test/ref's *.in
+# A volume a batch: its list, the runner, its programs, test/corpus/ref's *.in
 i=0
 while [ "$i" -le "$JOBS" ]; do
     size=0
@@ -242,7 +244,7 @@ while [ "$i" -le "$JOBS" ]; do
     "$W/mkfs.oofs" -q -s "${kb}K" -b 1024 -n 2048 -L Tests -T 2026-12-04T12:00:00 "$img"
     "$W/oofs" "$img" cp "$W/RUNNER.816" :/RUNNER.816
     "$W/oofs" "$img" cp "$W/LIST$i.TXT" :/LIST.TXT
-    for f in "$R"/test/ref/*.in; do "$W/oofs" "$img" cp "$f" ":/$(basename "$f")"; done
+    for f in "$R"/test/corpus/ref/*.in; do "$W/oofs" "$img" cp "$f" ":/$(basename "$f")"; done
     for d in V R G; do
         grep -q "^$d/" "$W/LIST$i.TXT" && "$W/oofs" "$img" mkdir ":/$d"
     done
@@ -277,7 +279,7 @@ went='^oodosrun: (a hang|the runner ended|it never started), after [0-9]+ cycles
 grep -h -v -E "^(stack|cycles): |$went" "$OUT"/stack-*.txt | sed 's/^/FAIL: the harness: /' >"$W/harness.said" || true
 [ ! -s "$W/harness.said" ] || { head -20 "$W/harness.said"; fail=$((fail + 1)); }
 
-# verdict SUITE PATH NAME: 0 if the run passed (it ended by exit with 0, and for test/ref said what gcc's did);
+# verdict SUITE PATH NAME: 0 if the run passed (it ended by exit with 0, and for test/corpus/ref said what gcc's did);
 # otherwise 1, and why on stdout
 verdict() {
     e=$(exitof "$2")
@@ -345,7 +347,7 @@ done <"$W/programs"
         [ "$c" -eq 1 ] || echo "FAIL: $p has $c exit lines, not 1"
     done >"$W/exitcount"
 [ ! -s "$W/exitcount" ] || { head -20 "$W/exitcount"; fail=$((fail + $(wc -l <"$W/exitcount"))); }
-[ "$vpass" -gt 0 ] && [ "$rpass" -gt 0 ] || bad "no test/val or no test/ref program passed"
+[ "$vpass" -gt 0 ] && [ "$rpass" -gt 0 ] || bad "no test/corpus/val or no test/corpus/ref program passed"
 # A changed line must be caught: cf's run again, by the same verdict, its output's last line altered
 if [ -s "$W/runs/R_cf.816" ] && [ -s "$W/gcc/cf.ref" ] && [ "$(exitof R/cf.816)" = "code 0 how 0" ]; then
     sed '$ s/$/!/' "$W/runs/R_cf.816" >"$W/runs/R_cf-changed.816"
@@ -401,6 +403,6 @@ if [ "$SAMPLE" -eq 1 ]; then
 else
     of=", $sampled not run (a sample: every ${SAMPLE}th)"
 fi
-echo "OODOS test/val programs: $vpass passed, $vfail failed, $vskipped not run (listed)$of"
-echo "OODOS test/ref programs: $rpass passed, $rfail failed, $rskipped not run (listed)"
+echo "OODOS test/corpus/val programs: $vpass passed, $vfail failed, $vskipped not run (listed)$of"
+echo "OODOS test/corpus/ref programs: $rpass passed, $rfail failed, $rskipped not run (listed)"
 [ "$fail" -eq 0 ]

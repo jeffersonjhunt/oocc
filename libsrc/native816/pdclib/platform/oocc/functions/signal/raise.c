@@ -63,7 +63,7 @@ int raise( int sig )
     if ( sighandler == SIG_DFL )
     {
         /* oocc: by default only SIGABRT ends the program; the others are ignored, as cc65's raise() ignores
-           them (test/val/signal-test.c) */
+           them (test/corpus/val/signal-test.c) */
         if ( sig != SIGABRT )
         {
             return 0;

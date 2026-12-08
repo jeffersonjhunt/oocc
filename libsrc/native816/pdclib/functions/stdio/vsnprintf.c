@@ -15,7 +15,7 @@ int vsnprintf( char * _PDCLIB_restrict s, size_t n, const char * _PDCLIB_restric
 {
     /* TODO: This function should interpret format as multibyte characters.  */
     struct _PDCLIB_status_t status;
-    /* oocc: a size past INT_MAX is an error, as POSIX and cc65 have it (test/val/snprintf-test.c) */
+    /* oocc: a size past INT_MAX is an error, as POSIX and cc65 have it (test/corpus/val/snprintf-test.c) */
     if ( n > INT_MAX )
     {
         errno = EOVERFLOW;
