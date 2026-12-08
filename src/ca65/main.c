@@ -226,10 +226,6 @@ static void SetSys (const char* Sys)
         case TGT_NONE:
             break;
 
-        case TGT_MODULE:
-            AbEnd ("Cannot use 'module' as a target for the assembler");
-            break;
-
         case TGT_OODOS:
             /* oocc: OODOS 2.x's programs (the 65816, the target's CPU) */
             NewSymbol ("__OODOS__", 1);

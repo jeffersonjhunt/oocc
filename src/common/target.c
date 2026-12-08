@@ -85,7 +85,6 @@ struct TargetEntry {
 */
 static const TargetEntry TargetMap[] = {
 /* BEGIN SORTED.SH */
-    {   "module",       TGT_MODULE       },
     {   "none",         TGT_NONE         },
     {   "oodos",        TGT_OODOS        },
 /* END SORTED.SH */
@@ -96,7 +95,6 @@ static const TargetEntry TargetMap[] = {
 /* Table with target properties by target ID */
 static const TargetProperties PropertyTable[TGT_COUNT] = {
     { "none",           CPU_6502,       BINFMT_BINARY,      CTNone  },
-    { "module",         CPU_6502,       BINFMT_O65,         CTNone  },
     { "oodos",          CPU_65816,      BINFMT_O816,        CTNone  },  /* oocc */
 };
 

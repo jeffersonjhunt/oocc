@@ -140,12 +140,6 @@ static const char* FirstInput = 0;
 static const char* DepName = 0;
 static const char* FullDepName = 0;
 
-/* Remember if we should link a module */
-static int Module = 0;
-
-/* Extension used for a module */
-#define MODULE_EXT      ".o65"
-
 /* Name of the target specific runtime library */
 static char* TargetLib   = 0;
 static int   NoTargetLib = 0;
@@ -487,7 +481,7 @@ static void Link (void)
     } else if (FirstInput && FindExt (FirstInput)) {  /* Only if ext present! */
 
         /* oocc: an OODOS program is NAME.816 */
-        const char* Extension = Module? MODULE_EXT : (Target == TGT_OODOS? ".816" : "");
+        const char* Extension = Target == TGT_OODOS? ".816" : "";
         char* Output = MakeFilename (FirstInput, Extension);
         CmdSetOutput (&LD65, Output);
         xfree (Output);
@@ -498,12 +492,7 @@ static void Link (void)
     ** Otherwise pass the target to the linker if we have one.
     */
     if (LinkerConfig) {
-        if (Module) {
-            Error ("Cannot use -C and --module together");
-        }
         CmdAddArg2 (&LD65, "-C", LinkerConfig);
-    } else if (Module) {
-        CmdSetTarget (&LD65, TGT_MODULE);
     } else {
         CmdSetTarget (&LD65, Target);
     }
@@ -783,8 +772,6 @@ static void Usage (void)
             "  --list-bytes n\t\tNumber of bytes per assembler listing line\n"
             "  --mapfile name\t\tCreate a map file\n"
             "  --memory-model model\t\tSet the memory model\n"
-            "  --module\t\t\tLink as a module\n"
-            "  --module-id id\t\tSpecify a module ID for the linker\n"
             "  --no-target-lib\t\tDon't link the target library\n"
             "  --no-utf8\t\t\tDisable use of UTF-8 in diagnostics\n"
             "  --obj file\t\t\tLink this object file\n"
@@ -1108,24 +1095,6 @@ static void OptMemoryModel (const char* Opt attribute ((unused)), const char* Ar
 
 
 
-static void OptModule (const char* Opt attribute ((unused)),
-                       const char* Arg attribute ((unused)))
-/* Link as a module */
-{
-    Module = 1;
-}
-
-
-
-static void OptModuleId (const char* Opt attribute ((unused)), const char* Arg)
-/* Specify a module if for the linker */
-{
-    /* Pass it straight to the linker */
-    CmdAddArg2 (&LD65, "--module-id", Arg);
-}
-
-
-
 static void OptNoTargetLib (const char* Opt attribute ((unused)),
                             const char* Arg attribute ((unused)))
 /* Disable the target library */
@@ -1262,8 +1231,6 @@ static void OptTarget (const char* Opt attribute ((unused)), const char* Arg)
     Target = FindTarget (Arg);
     if (Target == TGT_UNKNOWN) {
         Error ("No such target system: '%s'", Arg);
-    } else if (Target == TGT_MODULE) {
-        Error ("Cannot use 'module' as target, use --module instead");
     }
 }
 
@@ -1348,8 +1315,6 @@ int main (int argc, char* argv [])
         { "--list-bytes",          1, OptListBytes          },
         { "--mapfile",             1, OptMapFile            },
         { "--memory-model",        1, OptMemoryModel        },
-        { "--module",              0, OptModule             },
-        { "--module-id",           1, OptModuleId           },
         { "--no-target-lib",       0, OptNoTargetLib        },
         { "--no-utf8",             0, OptNoUtf8             },
         { "--obj",                 1, OptObj                },

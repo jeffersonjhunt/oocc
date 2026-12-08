@@ -12,6 +12,8 @@
 /* EMail:         uz@cc65.org                                                */
 /*                                                                           */
 /*                                                                           */
+/* Altered for oocc by Jefferson J Hunt @ OOE, 2026.                         */
+/*                                                                           */
 /* This software is provided 'as-is', without any expressed or implied       */
 /* warranty.  In no event will the authors be held liable for any damages    */
 /* arising from the use of this software.                                    */
@@ -491,7 +493,7 @@ static void GetSegExprValInternal (ExprNode* Expr, SegExprDesc* D, int Sign)
 
         case EXPR_SECTION:
             if (D->Seg) {
-                /* We cannot handle more than one segment reference in o65 */
+                /* We cannot handle more than one segment reference */
                 D->TooComplex = 1;
             } else {
                 /* Get the section from the expression */
@@ -505,7 +507,7 @@ static void GetSegExprValInternal (ExprNode* Expr, SegExprDesc* D, int Sign)
 
         case EXPR_SEGMENT:
             if (D->Seg) {
-                /* We cannot handle more than one segment reference in o65 */
+                /* We cannot handle more than one segment reference */
                 D->TooComplex = 1;
             } else {
                 /* Remember the segment reference */
