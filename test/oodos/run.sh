@@ -143,7 +143,8 @@ elif ! "$W/fsck.oofs" -n "$W/AFTER.IMG" >"$OUT/fsck.txt" 2>&1; then
     cat "$OUT/fsck.txt"
     fail=1
 fi
-runs=$(grep -c '^exit: code' "$OUT/com1.txt" || true)
+# (an exit line ends a line: it starts one unless the program's output had no newline at its end)
+runs=$(grep -c 'exit: code [0-9]* how [0-9]*$' "$OUT/com1.txt" || true)
 [ "$runs" -eq 18 ] || { echo "FAIL: $runs runs ended, not 18"; fail=1; }
 rm -rf "$W"
 if [ "$fail" -eq 0 ]; then echo "OODOS programs: $runs runs, COM1 the host's; SPLIT.816 $ncode code segments"; else echo "OODOS programs: FAILED"; fi
