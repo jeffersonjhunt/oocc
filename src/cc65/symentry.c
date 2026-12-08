@@ -155,6 +155,7 @@ void DumpSymEntry (FILE* F, const SymEntry* E)
         { "SC_GOTO_IND",    SC_GOTO_IND         },
         { "SC_LOCALSCOPE",  SC_LOCALSCOPE       },
         { "SC_NOINLINEDEF", SC_NOINLINEDEF      },
+        { "SC_REGDECL",     SC_REGDECL          },
     };
 
     unsigned I;
@@ -304,7 +305,7 @@ void SymCvtRegVarToAuto (SymEntry* Sym)
     /* Change the storage class. oocc: its offset is already the auto's
     ** (function.c); natively there are no register variables
     */
-    Sym->Flags = (Sym->Flags & ~SC_STORAGEMASK) | SC_AUTO;
+    Sym->Flags = (Sym->Flags & ~SC_STORAGEMASK) | SC_AUTO | SC_REGDECL;
 }
 
 

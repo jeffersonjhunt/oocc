@@ -420,7 +420,7 @@ static int ParseOneDecl (DeclSpec* Spec)
         ** back end, plans/clean-fork.md, unit 3).
         */
         if ((Decl.StorageClass & SC_STORAGEMASK) == SC_REGISTER) {
-            Decl.StorageClass = (Decl.StorageClass & ~SC_STORAGEMASK) | SC_AUTO;
+            Decl.StorageClass = (Decl.StorageClass & ~SC_STORAGEMASK) | SC_AUTO | SC_REGDECL;
         }
 
         /* Check the variable type */

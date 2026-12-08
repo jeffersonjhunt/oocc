@@ -15,7 +15,8 @@
 # the code bank limit (the code split), on the line it marks. test/oocc/err/structrv.c must be refused, an error on
 # each line it marks (a member of a struct rvalue stored to); test/oocc/err/structrvok.c, read, must compile; so must
 # test/oocc/err/rvaddr.c and rvaddrok.c (what isn't an lvalue: H4-H6). test/oocc/err/unusedset.c must warn each
-# variable it marks set but never read, and unusedsetok.c none (plans/unused-warn.md).
+# variable it marks set but never read, and unusedsetok.c none (plans/unused-warn.md). test/oocc/err/regaddr.c must be
+# refused on each line it marks: the address of a register object (plans/clean-fork.md, unit 3's review U3R-3).
 # The lean start's exit and flush cases (plans/lean-start.md), test/oocc/lean/*.c: each is run as above, and what it
 # writes to stdout must be its NAME.out exactly; unclosed.c's file, never closed, must hold what it wrote.
 # Then the checks are shown to fail: ret42.c held to 43 must be reported as a failure, and ret42.c with a push
@@ -207,6 +208,21 @@ if [ -n "$want" ] && [ "$want" = "$got" ] && [ ! -e "$W/err-rvaddr.s" ] &&
 else
     echo "err/rvaddr.c: errors on lines '$got', expected '$want'; or other messages; or it wrote output; or" \
         "rvaddrok.c didn't compile cleanly: $ok"
+    fail=$((fail + 1))
+fi
+# test/oocc/err/regaddr.c (plans/clean-fork.md, unit 3's review U3R-3) must be refused: "Cannot take the address of
+# a register variable" on each line marked ERR (the address of an object declared register, or of a part of one, or
+# its array becoming a pointer), and no other message
+want=$(grep -n 'ERR \*/' "$H/err/regaddr.c" | cut -d: -f1 | tr '\n' ' ')
+msgs=$("$BIN/cc65" $MODEL $OOCC_OPT -o "$W/err-regaddr.s" "$H/err/regaddr.c" 2>&1 || true)
+got=$(echo "$msgs" | sed -n "s/.*regaddr\.c:\([0-9]*\): Error: Cannot take the address of a register variable\$/\1/p" |
+    tr '\n' ' ')
+if [ -n "$want" ] && [ "$want" = "$got" ] && [ ! -e "$W/err-regaddr.s" ] &&
+    [ "$(echo "$msgs" | wc -l | tr -d ' ')" -eq "$(($(echo "$want" | wc -w) + 1))" ] &&
+    echo "$msgs" | grep -q "^$(echo "$want" | wc -w | tr -d ' ') errors and 0 warnings generated"; then
+    pass=$((pass + 1))
+else
+    echo "err/regaddr.c: errors on lines '$got', expected '$want'; or other messages; or it wrote output: $msgs"
     fail=$((fail + 1))
 fi
 # test/oocc/err/unusedset.c (plans/unused-warn.md) must compile, "Variable 'NAME' is set but never read" given for

@@ -156,6 +156,11 @@ struct CodeEntry;
 #define SC_INLINE       0x10000000U     /* Inline function */
 #define SC_NORETURN     0x20000000U     /* Noreturn function */
 
+/* oocc: an object declared register, which natively is an auto: C forbids
+** taking its address (plans/clean-fork.md, unit 3)
+*/
+#define SC_REGDECL      0x40000000U     /* Declared register */
+
 
 
 /* Label definition or reference */
@@ -295,6 +300,14 @@ static inline int SymIsRegVar (const SymEntry* Sym)
 /* Return true if the given entry is a register variable */
 {
     return ((Sym->Flags & (SC_STORAGEMASK | SC_TYPEMASK)) == (SC_REGISTER | SC_NONE));
+}
+
+static inline int SymIsRegDecl (const SymEntry* Sym)
+/* oocc: return true if the given entry was declared register: a register
+** parameter before its function's body, or an auto that was one
+*/
+{
+    return (Sym->Flags & SC_REGDECL) != 0 || SymIsRegVar (Sym);
 }
 
 static inline int SymHasFlexibleArrayMember (const SymEntry* Sym)

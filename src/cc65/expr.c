@@ -1260,6 +1260,16 @@ static void Primary (ExprDesc* E)
                 ** So fix the flags depending on the type.
                 */
                 if (IsTypeArray (E->Type)) {
+                    /* oocc: an array declared register may not become a
+                    ** pointer to its first element (C11 6.3.2.1), as gcc
+                    ** refuses it, unless it isn't evaluated (sizeof) or is
+                    ** subscripted (which gcc allows, as an extension)
+                    */
+                    if (SymIsRegDecl (Sym) &&
+                        (Flags & E_EVAL_UNEVAL) != E_EVAL_UNEVAL &&
+                        CurTok.Tok != TOK_LBRACK) {
+                        Error ("Cannot take the address of a register variable");
+                    }
                     ED_AddrExpr (E);
                 } else if (IsTypeFunc (E->Type)) {
                     /* In cc65 mode we cannot call or take the address of
@@ -1707,6 +1717,15 @@ static void hie11 (ExprDesc *Expr)
 
         }
         Expr->StoreSym = KeepStore? StoreSym : 0;
+
+        /* oocc: an array member or element of an object declared register
+        ** may not become a pointer either (Primary), but may be subscripted
+        */
+        if (KeepStore && StoreSym != 0 && SymIsRegDecl (StoreSym) &&
+            IsTypeArray (Expr->Type) && CurTok.Tok != TOK_LBRACK &&
+            !ED_IsUneval (Expr)) {
+            Error ("Cannot take the address of a register variable");
+        }
     }
 }
 
@@ -2105,6 +2124,15 @@ void hie10 (ExprDesc* Expr)
                 */
                 Error ("Illegal address");
             } else if (!IsTypeFunc (Expr->Type) && !IsTypeArray (Expr->Type)) {
+                /* oocc: nor of an object declared register, or a part of one
+                ** (C11 6.5.3.2); an array declared register is refused where
+                ** it becomes a pointer (Primary)
+                */
+                if (ED_IsLVal (Expr) && Expr->StoreSym != 0 &&
+                    SymIsRegDecl (Expr->StoreSym) &&
+                    !IsTypeArray (Expr->StoreSym->Type)) {
+                    Error ("Cannot take the address of a register variable");
+                }
                 if (!ED_IsModifiable (Expr)) {
                     /* oocc (N4): natively, nor a struct rvalue's member */
                     Error ("Illegal address");
