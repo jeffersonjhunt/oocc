@@ -12,6 +12,8 @@
 /* EMail:       uz@musoftware.de                                             */
 /*                                                                           */
 /*                                                                           */
+/* Altered for oocc by Jefferson J Hunt @ OOE, 2026.                         */
+/*                                                                           */
 /* This software is provided 'as-is', without any expressed or implied       */
 /* warranty.  In no event will the authors be held liable for any damages    */
 /* arising from the use of this software.                                    */
@@ -46,17 +48,6 @@
 
 /* Default format (depends on target system) */
 extern unsigned char DefaultBinFmt;
-
-
-
-/*****************************************************************************/
-/*                                   Code                                    */
-/*****************************************************************************/
-
-
-
-int RelocatableBinFmt (unsigned Format);
-/* Return true if this is a relocatable format, return false otherwise */
 
 
 

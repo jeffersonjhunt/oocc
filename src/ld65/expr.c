@@ -128,21 +128,20 @@ int IsConstExpr (ExprNode* Root)
 
             case EXPR_SECTION:
                 /* A section expression is const if the segment it is in is
-                ** not relocatable and already placed.
+                ** already placed.
                 */
                 S = GetExprSection (Root);
                 M = S->Seg->MemArea;
-                return M != 0 && (M->Flags & MF_PLACED) != 0 && !M->Relocatable;
+                return M != 0 && (M->Flags & MF_PLACED) != 0;
 
             case EXPR_SEGMENT:
-                /* A segment is const if it is not relocatable and placed */
+                /* A segment is const if it is placed */
                 M = Root->V.Seg->MemArea;
-                return M != 0 && (M->Flags & MF_PLACED) != 0 && !M->Relocatable;
+                return M != 0 && (M->Flags & MF_PLACED) != 0;
 
             case EXPR_MEMAREA:
-                /* A memory area is const if it is not relocatable and placed */
-                return !Root->V.Mem->Relocatable &&
-                       (Root->V.Mem->Flags & MF_PLACED);
+                /* A memory area is const if it is placed */
+                return (Root->V.Mem->Flags & MF_PLACED) != 0;
 
             default:
                 /* Anything else is not const */

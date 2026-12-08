@@ -769,7 +769,7 @@ static void ParseSegments (void)
                         case CFGTOK_RO:        S->Flags |= SF_RO;                  break;
                         case CFGTOK_RW:        /* Default */                       break;
                         case CFGTOK_BSS:       S->Flags |= SF_BSS;                 break;
-                        case CFGTOK_ZP:        S->Flags |= (SF_BSS | SF_ZP);       break;
+                        case CFGTOK_ZP:        S->Flags |= SF_BSS;                 break;
                         case CFGTOK_OVERWRITE: S->Flags |= (SF_OVERWRITE | SF_RO); break;
                         default:               Internal ("Unexpected token: %d", CfgTok);
                     }
@@ -1739,9 +1739,6 @@ unsigned CfgProcess (void)
         /* Remember the offset in the output file */
         M->FileOffs = M->F->Size;
 
-        /* Remember if this is a relocatable memory area */
-        M->Relocatable = RelocatableBinFmt (M->F->Format);
-
         /* Resolve the start address expression, remember the start address,
         ** and mark the memory area as placed.
         */
@@ -2006,14 +2003,10 @@ unsigned CfgProcess (void)
             E = CreateMemoryExport (GetStrBufId (&Buf), M, M->FillLevel);
             CollAppend (&E->DefLines, M->LI);
 
-            /* Define the file offset of the memory area. This isn't of much
-            ** use for relocatable output files.
-            */
-            if (!M->Relocatable) {
-                SB_Printf (&Buf, "__%s_FILEOFFS__", GetString (M->Name));
-                E = CreateConstExport (GetStrBufId (&Buf), M->FileOffs);
-                CollAppend (&E->DefLines, M->LI);
-            }
+            /* Define the file offset of the memory area */
+            SB_Printf (&Buf, "__%s_FILEOFFS__", GetString (M->Name));
+            E = CreateConstExport (GetStrBufId (&Buf), M->FileOffs);
+            CollAppend (&E->DefLines, M->LI);
 
             /* Throw away the string buffer */
             SB_Done (&Buf);
