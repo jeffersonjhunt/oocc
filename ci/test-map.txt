@@ -33,11 +33,6 @@ licenses/                        none
 .gitattributes                   none
 .gitignore                       none
 */.gitignore                     none
-# removed in the clean fork's unit 1 (plans/clean-fork.md): kept so that a diff across their removal has a rule
-.travis.yml                      none
-Makefile.travis                  none
-.github/                         none
-src/cc65/copyleft.jrd            none
 # the Windows build, which no check runs
 src/*.vcxproj                    none
 src/cc65.sln                     none
@@ -63,10 +58,8 @@ ci/run816.sh                     run816 native diff
 ci/fetch-pin.sh                  oo2-s1 oodos oodos-suites
 ci/fetch-card.sh                 oodos-run oodos-suites
 
-# --- the compiler. The 65816 code generator and optimiser are their own files; the rest of src/cc65 (codegen.c's
-# dispatch, expr.c, codeopt.c, ...) is shared, its 6502 side until unit 3 of plans/clean-fork.md
-src/cc65/codegen816.*            native diff oo2 oodos oodos-suites
-src/cc65/codeopt816.*            native diff oo2 oodos oodos-suites
+# --- the compiler: native only since the clean fork's unit 3 (plans/clean-fork.md), so all of it is the native code
+# generator's and optimiser's, the front end included
 src/cc65/                        native diff oo2 oodos oodos-suites
 
 # --- the other tools. ld65's o816 format is OODOS's alone; cl65 -t oodos builds test/oodos's programs; od65 reads
@@ -155,33 +148,3 @@ test/corpus/misc/                misc
 test/corpus/isequal.c            ref misc oodos-suites asm
 test/corpus/CPYRIGHT.LCC         none
 test/asm/                        asm
-
-# --- removed in the clean fork's unit 2 (plans/clean-fork.md): kept so that a diff across their removal has a rule.
-# The corpus's old paths choose nothing: their new ones choose its suites
-libsrc/                          none
-asminc/                          none
-include/                         none
-cfg/                             none
-util/                            none
-src/sim65/                       none
-src/da65/                        none
-src/grc65/                       none
-src/chrcvt65/                    none
-src/sp65/                        none
-src/co65/                        none
-src/dbginfo/                     none
-ci/style/checksp.sh              none
-samples/                         none
-targettest/                      none
-test/err/                        none
-test/dasm/                       none
-test/standard/                   none
-test/standard_err/               none
-test/todo/                       none
-test/Makefile                    none
-test/readme.txt                  none
-test/val/                        none
-test/ref/                        none
-test/misc/                       none
-test/isequal.c                   none
-test/CPYRIGHT.LCC                none
