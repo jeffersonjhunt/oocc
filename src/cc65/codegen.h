@@ -531,7 +531,7 @@ void g_asmcode (struct StrBuf* B);
 
 
 
-/* oocc (codegen816.c; spec/abi-65816.md): each g_* function above that
+/* oocc (codegen.c; spec/abi-65816.md): each g_* function above that
 ** generates code calls the n816_* one of the same name. What isn't built yet
 ** stops the compile with an error, through n816_todo.
 */

@@ -1,6 +1,6 @@
 /*****************************************************************************/
 /*                                                                           */
-/*                               codegen816.c                                */
+/*                                 codegen.c                                 */
 /*                                                                           */
 /*          oocc: the native 65816 code generator (spec/abi-65816.md)        */
 /*                                                                           */
@@ -4085,7 +4085,7 @@ void g_defdata (unsigned flags, uintptr_t val, long offs)
             (flags & CF_OBJBANK) != 0 && offs != 0) {
             /* oocc (the upstream fixes, the second review's N2): an offset
             ** outside the object keeps the object's bank, as the address
-            ** loaded at run time does (codegen816.c's n816_getimmed)
+            ** loaded at run time does (codegen.c's n816_getimmed)
             */
             AddDataLine ("\t.word\t.loword(%s)", Label);
             AddDataLine ("\t.byte\t^(%s)", GetLabelName (flags, val, 0));

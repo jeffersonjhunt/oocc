@@ -149,7 +149,7 @@
     <ClCompile Include="cc65\assignment.c" />
     <ClCompile Include="cc65\casenode.c" />
     <ClCompile Include="cc65\codeent.c" />
-    <ClCompile Include="cc65\codegen816.c" />
+    <ClCompile Include="cc65\codegen.c" />
     <ClCompile Include="cc65\codeinfo.c" />
     <ClCompile Include="cc65\codelab.c" />
     <ClCompile Include="cc65\codeopt.c" />

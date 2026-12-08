@@ -278,7 +278,7 @@ static void ParseLVarArg (StrBuf* T, unsigned Arg)
     SB_AppendStr (T, Buf);
 
     /* oocc (H2): natively, an argument is past the function's frame of
-    ** temporaries, whose size is known at its end (codegen816.c)
+    ** temporaries, whose size is known at its end (codegen.c)
     */
     if (Sym->V.Offs >= 0) {
         SB_AppendChar (T, '+');

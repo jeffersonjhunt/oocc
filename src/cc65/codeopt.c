@@ -18,11 +18,11 @@
 ** end's code, run with -O in place of cc65's optimizer, whose steps assume the
 ** 6502's 8-bit registers. It runs cc65's steps that know nothing of register
 ** widths (jumps to the next insn, dead code, jump cascades, branch distance)
-** and steps of its own on what crosses codegen816.c's templates.
+** and steps of its own on what crosses codegen.c's templates.
 **
 ** The native steps change what a register or a flag holds only where a scan
 ** forward (RegsDead) shows nothing reads it first. Their assumptions, from
-** codegen816.c and spec/abi-65816.md: between templates A, X and Y are 16 bits
+** codegen.c and spec/abi-65816.md: between templates A, X and Y are 16 bits
 ** (M=0, X=0), so a SEP ends a scan unproven; C is set before any template
 ** reads it (CLC or SEC before ADC or SBC; a compare or a shift before a
 ** branch or a rotate), so C is dead at a template's start; and a call or a
@@ -312,7 +312,7 @@ static int RegsDead (CodeSeg* S, unsigned I, unsigned Regs)
 
 
 static unsigned OptBoolBranch (CodeSeg* S)
-/* A comparison made into 0 or 1 only to be branched on (codegen816.c's Compare
+/* A comparison made into 0 or 1 only to be branched on (codegen.c's Compare
 ** and Bool, then n816_falsejump or n816_truejump):
 **
 **      LF:     lda     #$0000          (LF optional)
@@ -587,7 +587,7 @@ static int OffsetBounded (CodeSeg* S, unsigned I)
 
 static unsigned OptTableIndex (CodeSeg* S)
 /* A table's address added to an offset, then loads indexed from it
-** (codegen816.c's n816_addstatic or add of an address, then n816_getind):
+** (codegen.c's n816_addstatic or add of an address, then n816_getind):
 **
 **              clc
 **              adc     #_table
@@ -889,7 +889,7 @@ static unsigned ShiftRun (CodeSeg* S, unsigned I, const char* Insn)
 
 static unsigned OptShiftEight (CodeSeg* S)
 /* The r0 pointer stage, step 4 (plans/r0-pointer.md): eight or more shifts of
-** A by one (codegen816.c's ShiftConst), the first eight made a byte swap and
+** A by one (codegen.c's ShiftConst), the first eight made a byte swap and
 ** a mask, the rest kept after them:
 **
 **      asl a (8 times)         xba; and #$FF00                 (16 cycles to 6)

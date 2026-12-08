@@ -67,7 +67,7 @@ int StepOn816 (const char* Name);
 */
 
 extern int N816HighRegs;
-/* True once the file's preamble has named r4-r7 (codegen816.c), so that
+/* True once the file's preamble has named r4-r7 (codegen.c), so that
 ** PromoteSlots may use them
 */
 
