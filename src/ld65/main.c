@@ -576,6 +576,12 @@ static void OptTarget (const char* Opt attribute ((unused)), const char* Arg)
         PathName = SearchFile (CfgDefaultPath, SB_GetBuf (&FileName));
     }
     if (PathName == 0) {
+        if (Target == TGT_NONE) {
+            /* oocc: none.cfg went with cc65's 6502 targets (plans/clean-fork.md,
+            ** unit 2)
+            */
+            Error ("Target 'none' has no linker config: link with -C <config> (or -t oodos)");
+        }
         Error ("Cannot find config file `%s'", SB_GetBuf (&FileName));
     }
 
@@ -865,7 +871,7 @@ int main (int argc, char* argv [])
 
     /* Check if we have a valid configuration */
     if (!CfgAvail ()) {
-        Error ("Memory configuration missing");
+        Error ("Memory configuration missing: link with -C <config> (or -t oodos)");
     }
 
     /* Check if we have open library groups */
