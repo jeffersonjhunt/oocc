@@ -34,7 +34,7 @@ mostlyclean clean:
 	@$(MAKE) -C src        --no-print-directory $@
 	@$(MAKE) -C libsrc     --no-print-directory $@
 	@$(MAKE) -C doc        --no-print-directory $@
-	@$(MAKE) -C test       --no-print-directory $@
+	@$(MAKE) -C test/asm   --no-print-directory clean
 
 avail unavail:
 # FIXME: actually not true, PREFIX is ignored?
@@ -74,17 +74,12 @@ checkstyle:
 sorted:
 	@$(MAKE) -C ci/style --no-print-directory $@
 
-# check that no modules use "sp", requires the binaries to be built first
-checksp:
-	@$(MAKE) -C ci/style --no-print-directory $@
-
-# runs regression tests, requires libtest target libraries
+# the assembler's and linker's tests (test/asm); oocc's own suites are ci/check.sh's
 test:
-	@$(MAKE) -C test                 --no-print-directory $@
+	@$(MAKE) -C test/asm             --no-print-directory
 
 # GNU "check" target, which runs all tests
 check:
 	@$(MAKE) -C ci/style checkstyle --no-print-directory
 	@$(MAKE) -C ci/style sorted     --no-print-directory
-	@$(MAKE) -C src test                  --no-print-directory
 	@$(MAKE) test

@@ -54,7 +54,7 @@ all: $(OPCODE_BINS)
 $(WORKDIR):
 	$(call MKDIR,$(WORKDIR))
 
-$(ISEQUAL): ../../isequal.c | $(WORKDIR)
+$(ISEQUAL): ../../corpus/isequal.c | $(WORKDIR)
 	$(CC) $(CFLAGS) -o $@ $<
 
 define OPCODE_template
@@ -62,7 +62,7 @@ define OPCODE_template
 $(WORKDIR)/$1-opcodes.bin: $1-opcodes.s $(ISEQUAL)
 	$(if $(QUIET),echo asm/$1-opcodes.bin)
 	$(CA65) --no-utf8 -t none --cpu $1 -l $$(@:.bin=.lst) -o $$(@:.bin=.o) $$<
-	$(LD65) --no-utf8 -t none -o $$@ $$(@:.bin=.o) none.lib
+	$(LD65) --no-utf8 -C ../asmtest.cfg -o $$@ $$(@:.bin=.o)
 	$(ISEQUAL) $1-opcodes.ref $$@
 
 endef # OPCODE_template
