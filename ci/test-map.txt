@@ -32,6 +32,11 @@ licenses/                        none
 .gitattributes                   none
 .gitignore                       none
 */.gitignore                     none
+# removed in the clean fork's unit 1 (plans/clean-fork.md): kept so that a diff across their removal has a rule
+.travis.yml                      none
+Makefile.travis                  none
+.github/                         none
+src/cc65/copyleft.jrd            none
 # the Windows build, which no check runs
 src/*.vcxproj                    none
 src/cc65.sln                     none
