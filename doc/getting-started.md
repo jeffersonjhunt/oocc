@@ -13,9 +13,9 @@ make bin        # the tools, into bin/: cc65, ca65, ld65, cl65, ar65 and od65
 make lib        # the libraries and their link configs, into lib/
 ```
 
-Build `bin` first: the libraries are compiled by the tools. A built tree is used in place. The tools look for their
-headers, assembler includes, libraries and configs beside their own `bin/` folder: `include/`, `asminc/`, `lib/` and
-`cfg/`.
+The libraries are compiled by the tools, so `make lib` builds `bin` first if it must; `make -j8 bin lib` works in a
+fresh tree. A built tree is used in place. The tools look for their headers, assembler includes, libraries and
+configs beside their own `bin/` folder: `include/`, `asminc/`, `lib/` and `cfg/`.
 
 To install, give the same `PREFIX` to the build and to the install. The tools have `PREFIX/share/oocc` compiled in:
 

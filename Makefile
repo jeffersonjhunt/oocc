@@ -45,7 +45,8 @@ bin:
 	@$(MAKE) -C src         --no-print-directory $@
 	@$(MAKE) checkprefix    --no-print-directory
 
-lib:
+# the libraries are compiled by the tools, so lib waits for bin (make -j8 bin lib in a fresh tree)
+lib: bin
 	@$(MAKE) -C libsrc     --no-print-directory $@
 
 %65:
