@@ -22,6 +22,8 @@
 # cl65 builds ret42.c for run816 in one line, its config and library named alone (found in cfg/ and lib/ beside
 # bin/) and the model by --data-model, and it must exit 42 (plans/clean-fork.md, unit 5's answers 3 and 4); and so
 # with --memory-model far, which cl65 gives the compiler alone (plans/release-1.0.md, R1's open point 1).
+# cc65 -t oodos with --data-model small, in either order, must stop at once, saying -t oodos is the large data model
+# (it compiled small, and the link then failed: plans/cleanup-after-1.0.md, item 4).
 # Then the checks are shown to fail: ret42.c held to 43 must be reported as a failure, and ret42.c with a push
 # added after it loads its result (an unbalanced stack) must not pass.
 #
@@ -283,6 +285,21 @@ else
     echo "cl65 --memory-model far -C $CFGNAME.cfg ret42.c $LIBNAME.lib: exit $rc, expected 42: $(cat "$W/cl65far.log")"
     fail=$((fail + 1))
 fi
+# -t oodos is the large data model: --data-model small with it, before or after, is refused, and nothing is written
+for a in "-t oodos --data-model small" "--data-model small -t oodos"; do
+    rm -f "$W/oodossmall.s"
+    # (a's words split here as sh splits them)
+    if msg=$("$BIN/cc65" $OOCC_OPT $a -o "$W/oodossmall.s" "$H/c/ret42.c" 2>&1); then
+        echo "cc65 $a: compiled, expected an error"
+        fail=$((fail + 1))
+    elif [ "$msg" != "cc65: -t oodos is the large data model: --data-model small can't be used with it" ] ||
+        [ -e "$W/oodossmall.s" ]; then
+        echo "cc65 $a: refused, but not as expected: $msg"
+        fail=$((fail + 1))
+    else
+        pass=$((pass + 1))
+    fi
+done
 rm -rf "$W"
 echo "native 65816 tests: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

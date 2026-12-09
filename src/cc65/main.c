@@ -450,6 +450,11 @@ static void OptLocalStrings (const char* Opt attribute ((unused)),
 
 
 
+/* oocc: the last --data-model given was small (refused with -t oodos) */
+static unsigned char DataModelSmallGiven = 0;
+
+
+
 static void OptDataModel (const char* Opt, const char* Arg)
 /* Handle the --data-model option (oocc): natively, small (16-bit data
 ** pointers, data in bank 0) or large (24-bit data pointers, static data in a
@@ -458,8 +463,10 @@ static void OptDataModel (const char* Opt, const char* Arg)
 {
     if (strcmp (Arg, "small") == 0) {
         DataModelLarge = 0;
+        DataModelSmallGiven = 1;
     } else if (strcmp (Arg, "large") == 0) {
         DataModelLarge = 1;
+        DataModelSmallGiven = 0;
     } else {
         AbEnd ("Invalid argument for %s: '%s' (small or large)", Opt, Arg);
     }
@@ -838,6 +845,14 @@ int main (int argc, char* argv[])
 
     /* Create the output file name if it was not explicitly given */
     MakeDefaultOutputName (InputFile);
+
+    /* oocc: OODOS's programs are the large data model only; a small one would
+    ** compile, then fail to link with oodos.lib (plans/cleanup-after-1.0.md,
+    ** item 4). -t oodos with --data-model small, in either order, stops here.
+    */
+    if (Target == TGT_OODOS && DataModelSmallGiven) {
+        AbEnd ("-t oodos is the large data model: --data-model small can't be used with it");
+    }
 
     /* The CPU is the 65816, the native back end's. Define macros that allow
     ** to query the CPU.
