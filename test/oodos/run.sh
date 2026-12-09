@@ -28,7 +28,9 @@
 #
 # DATABANK.816 (databank.c; plans/o816-layouts.md) is linked by lib/oodos.cfg with `align = $10000' on RODATA, so
 # that its data segment is bank-aligned: it says whether its code and data are in different banks and its data at
-# its bank's start, from its own addresses, and is compared with the host's in the same way.
+# its bank's start, from its own addresses, and is compared with the host's in the same way. BANKS.816 is the same
+# program linked by cl65 -t oodos --bank-align (cfg/oodos-bank.cfg; plans/o816-bank-relocs.md): every segment of it
+# must be bank-aligned, and it says the same.
 #
 # Usage: test/oodos/run.sh BINDIR [OUTDIR]     OUTDIR keeps COM1's text, the host's and the stack lines
 set -e
@@ -82,6 +84,9 @@ sed 's/^\(    RODATA: *load = DATA, *type = ro, define = yes\);$/\1, align = $10
 grep -q 'RODATA:.*align = \$10000;$' "$W/databank.cfg" || { echo "FAIL: oodos.cfg's RODATA line changed"; exit 1; }
 "$BIN/cl65" -t oodos -O -C "$W/databank.cfg" -o "$W/DATABANK.816" "$H/databank.c"
 "$HOSTCC" -std=c99 -O1 -o "$W/host/DATABANK.816" "$H/databank.c"
+# The same, every segment bank-aligned
+"$BIN/cl65" -t oodos -O --bank-align -o "$W/BANKS.816" "$H/databank.c"
+cp "$W/host/DATABANK.816" "$W/host/BANKS.816"
 STACK=$(od -An -tu2 -j16 -N2 "$W/FIRST.816" | tr -d ' ')
 
 # The list: what the program is run with, the echo run's input
@@ -109,12 +114,13 @@ LEAN/HEAPBANK.816
 LEAN/MEMALIGN.816
 LEAN/HEAPMAX.816
 DATABANK.816
+BANKS.816
 LIST
 echo in >"$W/IN.TXT"
 
 # The volume
 "$W/mkfs.oofs" -q -s 1024K -b 1024 -n 2048 -L Tests -T 2026-12-04T12:00:00 "$W/TESTS.IMG"
-for f in RUNNER.816 FIRST.816 SPLIT.816 DATABANK.816 LIST.TXT; do "$W/oofs" "$W/TESTS.IMG" cp "$W/$f" ":/$f"; done
+for f in RUNNER.816 FIRST.816 SPLIT.816 DATABANK.816 BANKS.816 LIST.TXT; do "$W/oofs" "$W/TESTS.IMG" cp "$W/$f" ":/$f"; done
 "$W/oofs" "$W/TESTS.IMG" mkdir :/DIR
 "$W/oofs" "$W/TESTS.IMG" cp "$W/IN.TXT" :/DIR/IN.TXT
 "$W/oofs" "$W/TESTS.IMG" mkdir :/LEAN
@@ -144,6 +150,14 @@ while [ "$i" -lt "$nseg" ]; do
     i=$((i + 1))
 done
 [ "$ncode" -gt 2 ] || { echo "FAIL: SPLIT.816 has $ncode code segments, not its own two or more and the library's"; fail=1; }
+# BANKS.816's segments all bank-aligned (each entry's byte 2, 16)
+nseg=$(od -An -tu1 -j11 -N1 "$W/BANKS.816" | tr -d ' ')
+i=0
+while [ "$i" -lt "$nseg" ]; do
+    a=$(od -An -tu1 -j$((32 + 16 * i + 2)) -N1 "$W/BANKS.816" | tr -d ' ')
+    [ "$a" -eq 16 ] || { echo "FAIL: BANKS.816's segment $i is aligned to 2^$a, not a bank"; fail=1; }
+    i=$((i + 1))
+done
 "$W/harness/oodosrun" -v "$W/AFTER.IMG" "$OOE/oo2/0.11" "$CARD" "$W/TESTS.IMG" "$STACK" "" "" "" "" 'abc def\r\d' "" "" \
     'ab\bc\r\bq\r\zde\zf\r\d' \
     >"$OUT/com1.txt" 2>"$OUT/stack.txt" || { echo "FAIL: the harness"; fail=1; }
@@ -164,7 +178,7 @@ elif ! "$W/fsck.oofs" -n "$W/AFTER.IMG" >"$OUT/fsck.txt" 2>&1; then
 fi
 # (an exit line ends a line: it starts one unless the program's output had no newline at its end)
 runs=$(grep -c 'exit: code [0-9]* how [0-9]*$' "$OUT/com1.txt" || true)
-[ "$runs" -eq 22 ] || { echo "FAIL: $runs runs ended, not 22"; fail=1; }
+[ "$runs" -eq 23 ] || { echo "FAIL: $runs runs ended, not 23"; fail=1; }
 rm -rf "$W"
 if [ "$fail" -eq 0 ]; then echo "OODOS programs: $runs runs, COM1 the host's; SPLIT.816 $ncode code segments"; else echo "OODOS programs: FAILED"; fi
 [ "$fail" -eq 0 ]

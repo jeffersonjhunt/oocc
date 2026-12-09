@@ -13,9 +13,15 @@
 # - an object of the small data model refused (spec/abi-65816.md 9.1: __oocc_model_small unresolved);
 # - oodos's ca65 programs from the pin's test/oo2/progs (plans/o816-layouts.md): HELLO, KEYS, CLK, SPIN and BLKT by
 #   mk816.py from links by prog1.cfg, and ASM from links by prog816.cfg, as oodos's test/oo2/CMakeLists.txt makes
-#   them, and by ld65 with the same layouts in o816 (prog1-o816.cfg, prog816-o816.cfg): byte for byte the same, but
-#   for ASM's RODATA segment's kind (byte 64: ld65's code, 1, where mk816.py's is rodata, 2; the loader treats them
-#   alike);
+#   them, and by ld65 with the same layouts in o816 (prog1-o816.cfg, prog816-o816.cfg): field by field the same
+#   (cmp816.py), but for mk816.py's high-byte relocations against a bank-aligned segment, which ld65 leaves out, and
+#   counts (cmp816.py --bank-high; plans/o816-bank-relocs.md), and ASM's RODATA segment's kind (ld65's code, 1, where
+#   mk816.py's is rodata, 2; the loader treats them alike);
+# - the bank-aligned programs loaded at two placements, as OODOS's loader would load them, against ld65's own links
+#   at the same addresses (banks.py): those five and ASM, DATABANK.816's layout (run.sh's), kinds.s with every area
+#   bank-aligned and as it is, and a program linked by cl65 -t oodos --bank-align (cfg/oodos-bank.cfg);
+# - between two bank-aligned segments, a BRL and a difference refused as moving with two segments, and `.loword' of a
+#   difference and of a page-aligned address plus a bank-aligned one linked, and right at two placements;
 # - alignments: a config's `align = $10000' on a memory area's first segment and a source's `.align $10000' make it
 #   bank-aligned (the segment entry's byte 2, 16); anything from $200 to $8000, or 3, is refused, from the config or
 #   the source, and so is a bank's alignment on a segment after the first, and a segment not on its own alignment
@@ -128,10 +134,10 @@ for n in hello keys clk spin blkt; do
         --link "$BIN/ld65 -C $PROGS/prog1.cfg -D B_prog={prog} -D B_buf=$buf $W/$n.o -o {dir}/p -Ln {dir}/p.lbl" \
         --file '{dir}/p.{seg}' --syms '{dir}/p.lbl' >"$W/$n-mk.log" 2>&1 || cat "$W/$n-mk.log"
     if "$BIN/ld65" -C "$H/prog1-o816.cfg" -o "$W/$n.816" "$W/$n.o" >"$W/$n.log" 2>&1 &&
-        cmp -s "$W/$n.816" "$W/$n-mk.816"; then
+        python3 -I "$H/cmp816.py" --bank-high "$OODOS/tools" "$W/$n.816" "$W/$n-mk.816"; then
         ok
     else
-        bad "$n: ld65's .816 isn't mk816.py's: $(cat "$W/$n.log"; cmp "$W/$n.816" "$W/$n-mk.816" 2>&1)"
+        bad "$n: ld65's .816 isn't mk816.py's: $(cat "$W/$n.log")"
     fi
 done
 "$BIN/ca65" --cpu 65816 -g -I "$OODOS/oodos2/include" "$PROGS/asm816.s" -o "$W/asm816.o"
@@ -139,12 +145,64 @@ python3 -I "$MK" -o "$W/asm-mk.816" --seg code=code --seg code2=code,align=bank 
     --seg data=data,align=bank,bss=__BSS_SIZE__ --entry start --dbr data \
     --link "$BIN/ld65 -C $PROGS/prog816.cfg -D B_code={code} -D B_code2={code2} -D B_rodata={rodata} -D B_data={data} $W/asm816.o -o {dir}/p -Ln {dir}/p.lbl" \
     --file '{dir}/p.{seg}' --syms '{dir}/p.lbl' >"$W/asm-mk.log" 2>&1 || cat "$W/asm-mk.log"
-# The one byte allowed to differ: offset 64 (cmp -l counts from 1), ld65's 1 and mk816.py's 2
 if "$BIN/ld65" -C "$H/prog816-o816.cfg" -o "$W/asm.816" "$W/asm816.o" >"$W/asm.log" 2>&1 &&
-    [ "$(cmp -l "$W/asm.816" "$W/asm-mk.816" 2>&1 | tr -s ' ' | sed 's/^ //')" = "65 1 2" ]; then
+    python3 -I "$H/cmp816.py" --bank-high --rodata-code "$OODOS/tools" "$W/asm.816" "$W/asm-mk.816"; then
     ok
 else
-    bad "asm816: ld65's .816 isn't mk816.py's but for RODATA's kind: $(cat "$W/asm.log"; cmp -l "$W/asm.816" "$W/asm-mk.816" 2>&1 | head -5)"
+    bad "asm816: ld65's .816 isn't mk816.py's but for RODATA's kind: $(cat "$W/asm.log")"
+fi
+
+# The bank-aligned programs at two placements (banks.py): banks NAME CONFIG FILE.816 OBJECT...
+banks() {
+    n=$1 cfg=$2 f=$3
+    shift 3
+    mkdir -p "$W/banks-$n"
+    if python3 -I "$H/banks.py" "$BIN/ld65" "$cfg" "$f" "$W/banks-$n" "$@"; then ok; else bad "$n: not as linked at two placements"; fi
+}
+for n in hello keys clk spin blkt; do
+    banks "$n" "$H/prog1-o816.cfg" "$W/$n.816" "$W/$n.o"
+done
+banks asm "$H/prog816-o816.cfg" "$W/asm.816" "$W/asm816.o"
+sed 's/^\(    CODE:   load = CODE,  type = ro\);/\1, align = $10000;/
+     s/^\(    CODE2:  load = CODE2, type = ro\);/\1, align = $10000;/
+     s/^\(    RODATA: load = DATA,  type = ro\);/\1, align = $10000;/' "$H/kinds.cfg" >"$W/kinds-bank.cfg"
+[ "$(grep -c 'align = \$10000;$' "$W/kinds-bank.cfg")" -eq 3 ] || bad "kinds.cfg's CODE, CODE2 or RODATA line changed"
+"$BIN/ld65" -C "$W/kinds-bank.cfg" -o "$W/kinds-bank.816" "$W/kinds.o"
+banks kinds-bank "$W/kinds-bank.cfg" "$W/kinds-bank.816" "$W/kinds.o"
+banks kinds "$H/kinds.cfg" "$W/kinds.816" "$W/kinds.o"
+sed 's/^\(    RODATA: *load = DATA, *type = ro, define = yes\);$/\1, align = $10000;/' "$R/lib/oodos.cfg" >"$W/databank.cfg"
+grep -q 'RODATA:.*align = \$10000;$' "$W/databank.cfg" || bad "oodos.cfg's RODATA line changed"
+"$BIN/cl65" -t oodos -O -c -o "$W/databank.o" "$H/databank.c"
+"$BIN/cl65" -t oodos -C "$W/databank.cfg" -o "$W/databank.816" "$W/databank.o"
+banks databank "$W/databank.cfg" "$W/databank.816" "$W/databank.o" "$R/lib/oodos.lib"
+"$BIN/cl65" -t oodos --bank-align -o "$W/first-bank.816" "$W/first.o"
+banks first-bank "$R/lib/oodos-bank.cfg" "$W/first-bank.816" "$W/first.o" "$R/lib/oodos.lib"
+
+# Between two bank-aligned segments (CODE and CODE2 here): a relative branch, and a difference, change with either
+# only above the field, and are refused as moving with two segments (the review's R0R-1), where `.loword' of a
+# difference is constant, and `.loword' of a page-aligned address plus a bank-aligned one moves with the first alone
+sed 's/^\(    CODE:   load = CODE,  type = ro\);/\1, align = $10000;/
+     s/^\(    CODE2:  load = CODE2, type = ro\);/\1, align = $10000;/' "$H/kinds.cfg" >"$W/codes.cfg"
+[ "$(grep -c 'align = \$10000;$' "$W/codes.cfg")" -eq 2 ] || bad "kinds.cfg's CODE or CODE2 line changed"
+printf '        .setcpu "65816"\n        .export start\n        .segment "CODE"\nstart:  brl     far\n        rtl\n        .segment "CODE2"\n        nop\nfar:    rtl\n        .segment "DATA"\n        .byte   1\n' >"$W/brl.s"
+printf '        .setcpu "65816"\n        .export start\n        .segment "CODE"\nstart:  rtl\n        .segment "RODATA"\n        .word   far - start\n        .segment "CODE2"\nfar:    rtl\n' >"$W/diff.s"
+for t in 'brl 4' 'diff 6'; do
+    set -- $t
+    t=$1
+    "$BIN/ca65" -o "$W/$t.o" "$W/$t.s"
+    if "$BIN/ld65" -C "$W/codes.cfg" -o "$W/$t.816" "$W/$t.o" >"$W/$t.log" 2>&1; then
+        bad "$t.s, between two bank-aligned segments: linked"
+    elif grep -q "can't relocate in module.*$t\.s.*, line $2: it moves with the addresses of two segments, CODE and CODE2" "$W/$t.log"
+    then ok
+    else bad "$t.s: refused, but not as expected: $(cat "$W/$t.log")"
+    fi
+done
+printf '        .setcpu "65816"\n        .export start\n        .segment "CODE"\nstart:  rtl\n        .segment "RODATA"\n        .word   .loword(far - start)\n        .word   .loword(var + far)\n        .segment "CODE2"\n        nop\nfar:    rtl\n        .segment "DATA"\n        .byte   1\nvar:    .byte   2\n' >"$W/loword.s"
+"$BIN/ca65" -o "$W/loword.o" "$W/loword.s"
+if "$BIN/ld65" -C "$W/codes.cfg" -o "$W/loword.816" "$W/loword.o" >"$W/loword.log" 2>&1; then
+    banks loword "$W/codes.cfg" "$W/loword.816" "$W/loword.o"
+else
+    bad "loword.s: refused: $(cat "$W/loword.log")"
 fi
 
 # Alignments. align1 CFGALIGN SRCALIGN: code at the area's start, data in DATA with the alignments given; the

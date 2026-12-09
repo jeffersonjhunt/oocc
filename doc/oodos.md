@@ -175,9 +175,27 @@ ld65 gives a data segment that is a whole number of pages one byte more, so that
 byte wherever OODOS loads it (spec 9.3); a segment of exactly a bank of BSS is the one exception (below).
 
 **In hand-written assembly**, ld65 finds what to relocate by linking each field again with every segment moved a
-page, a bank and to the last page of its bank. A field that uses an address other than as a high byte, a bank byte or
-a 24-bit address can look constant at all of those, and be written unrelocated: `^sym >> 1` is one. Compiler output
-never does this, and mk816.py has the same limit.
+page, a bank and to the last page of its bank (a bank-aligned segment only a bank and two banks, the only places the
+loader puts it). A field that uses an address other than as a high byte, a bank byte or a 24-bit address can look
+constant at all of those, and be written unrelocated: `^sym >> 1` is one, for a page-aligned `sym` (for a
+bank-aligned one, moved two banks, it changes and is refused). Compiler output never does this, and mk816.py has the
+same limit.
+
+## Bank-aligned programs: --bank-align
+
+```
+cl65 -t oodos -O --bank-align -o HELLO.816 hello.c
+```
+
+links by `cfg/oodos-bank.cfg` in place of `oodos.cfg`: the same layout with every segment **bank-aligned**, at a
+bank's start wherever OODOS loads it. An address within a bank-aligned segment then has the same low 16 bits wherever
+it is, so ld65 writes no relocation for a 16-bit address into it, or for its high byte; only bank bytes and 24-bit
+addresses are relocated. The program has fewer relocations, and loads faster.
+
+**The cost:** each segment takes a bank's start. A program of three segments (its code, the library's and its data)
+needs three banks whose first pages are free, where a page-aligned segment fits in any free pages of any bank. So
+it is off by default: use it for a program loaded often whose memory is not tight. Its layout is otherwise
+`oodos.cfg`'s, and a layout of your own can do the same (below, **Alignment**).
 
 ## Layouts of your own: ld65's o816 format
 
@@ -222,6 +240,8 @@ and relocates (`start` is only the link's address; it must be on a page). An emp
   ```
       RODATA:  load = DATA, type = ro, define = yes, align = $10000;
   ```
+
+  A 16-bit address into a bank-aligned segment, and its high byte, get no relocation: the loader can't change them.
 
   The loader keeps only those: an alignment that divides a page (1, 2, 4 ... `$100`) is kept wherever the segment
   goes, and a bank's at the area's offset 0. **Every other alignment is refused** by ld65, from the config or the

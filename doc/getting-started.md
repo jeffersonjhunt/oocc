@@ -47,6 +47,10 @@ cl65 -t oodos -O -o HELLO.816 hello.c
 OODOS 2.x loads. Put it on an OOFS volume and run it from the shell. [oodos.md](oodos.md) covers OODOS programs in
 full: `<oodos.h>`, what a program links, its stack and heap, and the freestanding library.
 
+`cl65 -t oodos --bank-align` links by `cfg/oodos-bank.cfg` instead: every segment starts a bank, so the `.816` has
+fewer relocations and loads faster, but each segment takes a bank's start. It is off by default
+([oodos.md](oodos.md#bank-aligned-programs---bank-align)).
+
 ## Hello, run816
 
 run816 runs a 65816 image on ooe-6502's 65816 core and gives the program's standard streams and files to the host.
@@ -87,7 +91,7 @@ headers.
 | Predefines | | `__OOCC_LARGE__` (1) |
 | run816's library and config | `oocc.lib`, `run816.cfg` | `oocc-large.lib`, `run816-large.cfg` |
 | The OO-2's (an image its ROM monitor calls) | `oo2.lib`, `oo2.cfg` | `oo2-large.lib`, `oo2-large.cfg` |
-| OODOS 2.x's | | `oodos.lib`, `oodos.cfg` (`cl65 -t oodos`) |
+| OODOS 2.x's | | `oodos.lib`, `oodos.cfg` (`cl65 -t oodos`), `oodos-bank.cfg` (`--bank-align`) |
 | Freestanding (no crt0, system layer or heap) | | `oocc-free-large.lib`, with your own config |
 
 A program is one model throughout: an object of the other model doesn't link. Hand-written assembly for the large
@@ -107,7 +111,7 @@ The calling convention, the memory layout and both models are in [spec/abi-65816
 | `include/` | `share/oocc/include/` | the C headers: the C library's (OOCLib's, from PDCLib) and cc65's few |
 | `asminc/` | `share/oocc/asminc/` | ca65's include files and macro packages (`oocc816.inc`, `longbranch.mac`) |
 | `lib/` | `share/oocc/lib/` | the libraries (`oocc.lib`, `oocc-large.lib`, `oocc-free-large.lib`, `oo2*.lib`, `oodos.lib`), and copies of their configs |
-| `cfg/` | `share/oocc/cfg/` | the link configs (`run816*.cfg`, `oo2*.cfg`, `oodos.cfg`), found by name by `ld65 -C` and `-t oodos` |
+| `cfg/` | `share/oocc/cfg/` | the link configs (`run816*.cfg`, `oo2*.cfg`, `oodos*.cfg`), found by name by `ld65 -C` and `-t oodos` |
 | `libsrc/` | | the libraries' sources; `make lib` builds them |
 
 ld65 finds a library named without a path (`oocc.lib`) in `lib/`, and a config named without a path in `cfg/`,
