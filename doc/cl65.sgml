@@ -70,6 +70,7 @@ Long options:
   --asm-args options            Pass options to the assembler
   --asm-define sym[=v]          Define an assembler symbol
   --asm-include-dir dir         Set an assembler include directory
+  --bank-align                  OODOS: each segment starts a bank (fewer relocations)
   --bin-include-dir dir         Set an assembler binary include directory
   --bss-name seg                Set the name of the BSS segment
   --cc-args options             Pass options to the compiler
@@ -179,6 +180,17 @@ There are a few remaining options that control the behaviour of cl65:
   default) or the large one (<tt/--data-model large/). The program links with
   its model's library: <tt/oocc-large.lib/ by <tt/run816-large.cfg/ for
   run816. <tt/-t oodos/ is always the large model.
+
+
+  <tag><tt>--bank-align</tt></tag>
+
+  oocc: with <tt/-t oodos/, links by <tt/oodos-bank.cfg/ in place of
+  <tt/oodos.cfg/, so that every segment of the <tt/.816/ starts a bank. ld65
+  then writes no relocation for a 16-bit address into a segment, and the
+  program loads faster. The cost: each segment takes a bank's start, so a
+  program of three segments needs three banks whose first pages are free,
+  where a page-aligned segment fits in any free pages. Off by default; refused
+  without <tt/-t oodos/ or with <tt/-C/.
 
 
   <tag><tt>--no-target-lib</tt></tag>
