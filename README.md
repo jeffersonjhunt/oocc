@@ -29,8 +29,8 @@ make lib                     # the native libraries, into lib/
 (test/oocc, test/oo2, test/oodos) on the run816 65816 runner, the test corpus, and the assembler's and linker's
 tests (test/asm, which `make test` runs too), and ends with each step's seconds. `ci/check.sh changed` runs only
 the steps a branch's changes choose, by `ci/test-map.txt`. `ci/identity.sh <base>`, for a refactor, builds the base
-and this tree and compares their libraries and the corpus's assembly, messages and exit codes (its usage is at its
-top).
+and this tree and compares their libraries and the corpus compiled, assembled and linked, and says which changed paths
+it doesn't cover (its usage is at its top).
 
 Documentation
 -------------

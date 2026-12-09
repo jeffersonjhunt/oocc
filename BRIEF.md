@@ -104,10 +104,11 @@ most and changes cc65's front end least:
   - a new test guards behaviour someone could plausibly break, and is seen to fail only where it guards something
     that matters and it isn't plain from reading it that it can fail;
   - a refactor shows it changes no output with `ci/identity.sh <base>` (a developer's tool, not a check step): the
-    libraries, the corpus in four modes and, with `--oodos`, oodos's three programs against the base's
-    (plans/testing-after-1.0.md, answer 2);
+    libraries, the corpus in four modes, compiled, assembled and linked, and with `--oodos` oodos's three programs,
+    against the base's; it lists each changed path it doesn't cover (plans/testing-after-1.0.md, answer 2);
   - reviews (the owner, 2026-12-09; plans/testing-after-1.0.md, answers 3, 4 and 6): a unit whose only claim is "no
-    output change", shown by `ci/identity.sh` with no unexplained difference, gets no adversarial review; a change to
+    output change", shown by `ci/identity.sh` reporting SAME (no difference, and no changed path it doesn't cover:
+    NOT COVERED is not SAME), gets no adversarial review; a change to
     behaviour, an interface or what a user sees keeps its one round, and docs about to become the authority keep
     theirs, against the code;
   - review findings that are doc or comment fixes, or nits, are fixed without asking and listed in the report; those

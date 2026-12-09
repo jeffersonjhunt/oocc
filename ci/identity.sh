@@ -7,12 +7,14 @@
 #                       [--cache DIR] [-j N] [--keep]
 #   BASE         the commit to compare with (main, a sha, ...)
 #   --head       compare the committed HEAD (default: the working tree, tracked and untracked files, not ignored)
-#   --map O=N    read O as N in the base's output and file names, for a rename (repeatable, applied in order)
+#   --map O=N    read the identifier O as N in the base's text, strings and file names, for a rename; O*=N* maps
+#                every identifier starting O (repeatable, applied in order; each prints what it replaced)
 #   --oodos PATH also oodos's OOFS.BIN, ECHO.816 and CTEST.816, built by its tools/toolchain/oocc.sh with each
 #                build: XDG_CACHE_HOME in the work folder, where OOCC_PIN=identity is a link to the base's build,
-#                then to this tree's. PATH is copied first (`git archive` of REF, default HEAD, if it is a git
+#                then to this tree's. PATH is copied first (`git archive` of REF, default origin/main, if it is a git
 #                checkout) and never written; oofs comes from --oofs (default ~/workspace/oofs) at the copy's OOFS_PIN.
-#   --cache DIR  where the base is built, in DIR/<full sha>, and kept for later runs (default:
+#                For example: --oodos ~/workspace/oodos
+#   --cache DIR  where the base is built, in DIR/<full sha>-<this script's hash>, and kept for later runs (default:
 #                ${TMPDIR:-/tmp}/oocc-identity; or OOCC_IDENTITY_CACHE)
 #   -j N         parallel jobs (default: the CPU count)
 #   --keep       keep the work folder (the current tree's build and the oodos copies) afterwards
@@ -20,40 +22,68 @@
 # Both trees are built (make bin, make lib) outside this checkout, which it never writes. Compared: the libraries
 # (libwrk's .s and .o, lib/'s .cfg, each .lib's members and their objects, the library build's warnings); test/corpus
 # val, ref and misc and test/oocc's C sources, each tree's own, by `cc65 [--data-model large] [-O] -I include` in four
-# modes (small, small -O, large, large -O): assembly, messages and exit codes; with --oodos, the three programs and
-# OOFS's warnings.txt. An object's build metadata is not compared: its assembly time, its files' times and sizes, and
-# the tree's path in its strings (two builds of one tree differ in these alone).
+# modes (small, small -O, large, large -O): assembly, messages and exit codes; each then assembled by ca65 and linked
+# by ld65 with run816's config and library for its model, and in the large model by `cl65 -t oodos` (-O: plain;
+# otherwise --bank-align): the images, messages and exit codes; with --oodos, the three programs and OOFS's
+# warnings.txt. An object's build metadata is not compared: its assembly time, its files' times and sizes, and the
+# tree's path in its strings (two builds of one tree differ in these alone). Its line numbers (line infos, spans and
+# the references to them) are compared apart: an object differing in them alone is a note, not a difference.
 #
-# It prints one line per class of difference, with a count and an example, then `identity: SAME` (exit 0) or
-# `identity: DIFFERENT (<n> classes)` (exit 1). A usage or build error, or nothing compared, exits 2.
+# What a SAME covers: each path that differs between BASE and the tree compared is covered (this run read it: a C
+# or assembly source or header compiled or assembled here, by the dependencies cc65 and ca65 report; the sources of
+# cc65, ca65, ld65, ar65, cl65 and their common code, and the Makefiles; a cfg/ file copied into lib/), content
+# (doc/, plans/, spec/, licenses/, LICENSE, *.md: listed, not blocking), or not covered (anything else: od65,
+# asminc/ files nothing assembled, test scripts, ci/ ...).
+#
+# It prints the changed paths' count, one line per class of difference (a count and an example), each map's
+# replacements, then the verdict: `identity: SAME` (exit 0), `identity: DIFFERENT (<n> classes)` (exit 1),
+# `identity: NOT COVERED (<n> paths)`, no difference but a changed path not covered, never SAME (exit 3), or
+# `identity: nothing changed` (exit 2). A usage or build error, or nothing compared, exits 2.
 
 set -e
 SELF=$(cd "$(dirname "$0")" && pwd)/$(basename "$0")
 MODES="small small-O large large-O"
-# the cache's form: a cached base made by another form is built again
-FORM=identity-2
 
-# Internal: --compile TREE OUT FILE...: each FILE (relative to TREE) compiled in each mode, into OUT/MODE/FILE.s,
-# .msg (stdout and stderr) and .rc (the exit code)
+# Internal: --compile TREE OUT FILE...: each FILE (relative to TREE) in each mode, into OUT/MODE/FILE: .s, .msg
+# (stdout and stderr), .rc (exit code) and .d (its dependencies) by cc65; then .amsg, .arc and .ad by ca65; .lmsg,
+# .lrc and .bin (the image's sha256) by ld65; in the large model .cmsg, .crc and .816 (sha256) by cl65 -t oodos
 if [ "${1:-}" = --compile ]; then
     tree=$2 out=$3
     shift 3
     cd "$tree"
+    # run NAME COMMAND...: its output to $o.NAMEmsg, its exit code to $o.NAMErc; 0 if it passed
+    run() {
+        n=$1
+        shift
+        set +e
+        "$@" >"$o.${n}msg" 2>&1
+        r=$?
+        set -e
+        echo $r >"$o.${n}rc"
+        return $r
+    }
+    sum() { if [ -f "$1" ]; then sha256sum <"$1" | cut -c1-64 >"$2"; rm -f "$1"; fi; }
     for f in "$@"; do
         for m in $MODES; do
             case $m in
-                small) a= ;;
-                small-O) a=-O ;;
-                large) a="--data-model large" ;;
-                large-O) a="--data-model large -O" ;;
+                small) a= cfg=run816 lib=oocc ;;
+                small-O) a=-O cfg=run816 lib=oocc ;;
+                large) a="--data-model large" cfg=run816-large lib=oocc-large ;;
+                large-O) a="--data-model large -O" cfg=run816-large lib=oocc-large ;;
             esac
             o=$out/$m/$f
             mkdir -p "${o%/*}"
-            set +e
             # shellcheck disable=SC2086 # a is words
-            bin/cc65 $a -I include -o "$o.s" "$f" >"$o.msg" 2>&1
-            echo $? >"$o.rc"
-            set -e
+            run "" bin/cc65 $a -I include --create-dep "$o.d" -o "$o.s" "$f" || continue
+            run a bin/ca65 --create-dep "$o.ad" -o "$o.o" "$o.s" || continue
+            run l bin/ld65 -C "lib/$cfg.cfg" -o "$o.image" "$o.o" "lib/$lib.lib" || true
+            sum "$o.image" "$o.bin"
+            case $m in
+                large) run c bin/cl65 -t oodos --bank-align -o "$o.image" "$o.o" || true ;;
+                large-O) run c bin/cl65 -t oodos -o "$o.image" "$o.o" || true ;;
+            esac
+            sum "$o.image" "$o.816"
+            rm -f "$o.o"
         done
     done
     exit 0
@@ -101,16 +131,52 @@ ROOT=$(git -C "$(dirname "$0")" rev-parse --show-toplevel)
 SHA=$(git -C "$ROOT" rev-parse --verify --quiet "$BASE^{commit}") || die "no commit '$BASE'"
 T0=$(date +%s)
 
-# build TREE LOGDIR: make bin, make lib (its own log: its warnings are compared, so each command's output is kept
-# whole, not interleaved with another's). A failed build is kept.
+# The work folder: the current tree's build, the oodos copies
+mkdir -p "$CACHE"
+W=$(mktemp -d "$CACHE/current.XXXXXX")
+cleanup() {
+    [ -d "$W" ] || return 0
+    if [ "$KEEP" = 1 ]; then echo "kept: $W"; else chmod -R u+w "$W" 2>/dev/null; rm -rf "$W"; fi
+}
+trap cleanup EXIT
+trap 'exit 2' INT TERM
+
+# The paths that differ between BASE and the tree compared (both sides of a rename)
+if [ "$HEAD" = 1 ]; then
+    WHAT="HEAD ($(git -C "$ROOT" rev-parse --short HEAD))"
+    git -C "$ROOT" diff --name-only --no-renames "$SHA" HEAD >"$W/changed"
+else
+    WHAT="the working tree (HEAD $(git -C "$ROOT" rev-parse --short HEAD), its tracked and untracked files)"
+    { git -C "$ROOT" diff --name-only --no-renames "$SHA" && git -C "$ROOT" ls-files -o --exclude-standard; } |
+        LC_ALL=C sort -u >"$W/changed"
+fi
+echo "ci/identity.sh: $WHAT against $SHA: $(wc -l <"$W/changed" | tr -d ' ') paths changed"
+if [ ! -s "$W/changed" ]; then
+    echo "identity: nothing changed"
+    exit 2
+fi
+
+# build SIDE: SIDE/tree's make bin, then its libraries (make -C libsrc, as make lib does) with cc65 and ca65 through
+# wrappers that keep their dependencies in SIDE/deps; each log whole per command (its warnings are compared, so not
+# interleaved with another's). A failed build is kept.
 build() {
-    for g in bin lib; do
-        make -C "$1" -j"$J" --output-sync=target $g QUIET=1 "BUILD_ID=Git identity" >"$2/$g.log" 2>&1 && continue
-        tail -20 "$2/$g.log" >&2
-        KEEP=1
-        trap - EXIT
-        die "make $g failed (the log, kept: $2/$g.log)"
+    t=$1/tree
+    mkdir -p "$1/wrap" "$1/deps"
+    for x in cc65 ca65; do
+        printf '#!/bin/sh\nd=$(mktemp "%s/XXXXXXXX")\npwd >"$d.cwd"\nexec "%s" --create-dep "$d" "$@"\n' \
+            "$1/deps" "$t/bin/$x" >"$1/wrap/$x"
+        chmod +x "$1/wrap/$x"
     done
+    make -j"$J" --output-sync=target QUIET=1 "BUILD_ID=Git identity" -C "$t" bin >"$1/bin.log" 2>&1 ||
+        failed "$1/bin.log"
+    make -j"$J" --output-sync=target QUIET=1 -C "$t/libsrc" all CC65="$1/wrap/cc65" CA65="$1/wrap/ca65" \
+        >"$1/lib.log" 2>&1 || failed "$1/lib.log"
+}
+failed() {
+    tail -20 "$1" >&2
+    KEEP=1
+    trap - EXIT
+    die "the build failed (the log, kept: $1)"
 }
 # outputs SIDE: SIDE/tree built, into SIDE/out: the corpus's compiles, each library's member list and members
 outputs() {
@@ -124,7 +190,7 @@ outputs() {
     # shellcheck disable=SC2086 # dirs is words
     (cd "$t" && find $dirs -name '*.c' -type f | LC_ALL=C sort) >"$o/sources"
     [ -s "$o/sources" ] || die "$t: no C sources in$dirs"
-    xargs -P "$J" -n 16 sh "$SELF" --compile "$t" "$o/corpus" <"$o/sources" || die "$t: the compiles didn't run"
+    xargs -P "$J" -n 8 sh "$SELF" --compile "$t" "$o/corpus" <"$o/sources" || die "$t: the compiles didn't run"
     for l in "$t"/lib/*.lib; do
         [ -f "$l" ] || continue
         n=$(basename "$l" .lib)
@@ -135,48 +201,38 @@ outputs() {
     done
 }
 
-# The base: built once per sha, beside its final place, then moved there (two runs at once never share a half-built one)
-B=$CACHE/$SHA
-if [ "$(cat "$B/.identity" 2>/dev/null)" = "$FORM" ]; then
+# The base: built once per sha and form of this script, beside its final place, then moved there (two runs at once
+# never share a half-built one)
+B=$CACHE/$SHA-$(sha256sum <"$SELF" | cut -c1-12)
+if [ -f "$B/.done" ]; then
     BASE_HOW=cached
 else
-    mkdir -p "$CACHE"
     rm -rf "$B"
-    nb=$(mktemp -d "$CACHE/$SHA.XXXXXX")
-    trap 'rm -rf "$nb"' EXIT
+    nb=$(mktemp -d "$B.XXXXXX")
+    trap 'rm -rf "$nb"; cleanup' EXIT
     mkdir "$nb/tree"
-    # (built here, then moved: its objects' strings name this folder)
+    # (built here, then moved: its objects' strings and its dependencies name this folder)
     echo "$nb" >"$nb/.builtat"
     git -C "$ROOT" archive "$SHA" | tar -x -C "$nb/tree"
-    echo "ci/identity.sh: building the base, $SHA, in $B"
-    build "$nb/tree" "$nb"
+    echo "ci/identity.sh: building the base in $B"
+    build "$nb"
     outputs "$nb"
-    echo "$FORM" >"$nb/.identity"
+    : >"$nb/.done"
     if ! mv -T "$nb" "$B" 2>/dev/null; then
-        [ "$(cat "$B/.identity" 2>/dev/null)" = "$FORM" ] || die "can't put the base at $B"
+        [ -f "$B/.done" ] || die "can't put the base at $B"
         rm -rf "$nb"
     fi
-    trap - EXIT
+    trap cleanup EXIT
     BASE_HOW=built
 fi
 T1=$(date +%s)
 
-# The current tree, in a work folder
-mkdir -p "$CACHE"
-W=$(mktemp -d "$CACHE/current.XXXXXX")
-cleanup() {
-    [ -d "$W" ] || return 0
-    if [ "$KEEP" = 1 ]; then echo "kept: $W"; else chmod -R u+w "$W" 2>/dev/null; rm -rf "$W"; fi
-}
-trap cleanup EXIT
-trap 'exit 2' INT TERM
+# The current tree
 C=$W/current
 mkdir -p "$C/tree"
 if [ "$HEAD" = 1 ]; then
-    WHAT="HEAD ($(git -C "$ROOT" rev-parse --short HEAD))"
     git -C "$ROOT" archive HEAD | tar -x -C "$C/tree"
 else
-    WHAT="the working tree (HEAD $(git -C "$ROOT" rev-parse --short HEAD), its tracked and untracked files)"
     # what git would see, but for tracked files deleted here
     git -C "$ROOT" ls-files -z -co --exclude-standard |
         python3 -I -c 'import os, sys
@@ -186,8 +242,7 @@ for p in sys.stdin.buffer.read().split(b"\0"):
         sys.stdout.buffer.write(p + b"\0")' "$ROOT" |
         tar -C "$ROOT" --null -T - -cf - | tar -x -C "$C/tree"
 fi
-echo "ci/identity.sh: $WHAT against $SHA (base $BASE_HOW)"
-build "$C/tree" "$C"
+build "$C"
 outputs "$C"
 T2=$(date +%s)
 
@@ -197,8 +252,8 @@ if [ -n "$OODOS" ]; then
     OD=$W/oodos
     mkdir -p "$OD/src" "$OD/oofs" "$OD/xdg/oodos"
     if [ -n "$OODOS_REF" ] || [ -d "$OODOS/.git" ] || [ -f "$OODOS/.git" ]; then
-        git -c safe.directory='*' -C "$OODOS" archive "${OODOS_REF:-HEAD}" | tar -x -C "$OD/src" ||
-            die "no ${OODOS_REF:-HEAD} in $OODOS"
+        git -c safe.directory='*' -C "$OODOS" archive "${OODOS_REF:=origin/main}" | tar -x -C "$OD/src" ||
+            die "no $OODOS_REF in $OODOS"
     else
         cp -R "$OODOS/." "$OD/src"
     fi
@@ -207,6 +262,7 @@ if [ -n "$OODOS" ]; then
     [ -n "$pin" ] || die "$OODOS: no OOFS_PIN in test/oo2/CMakeLists.txt"
     git -c safe.directory='*' -C "$OOFS_REPO" archive "$pin" | tar -x -C "$OD/oofs" || die "no oofs $pin in $OOFS_REPO"
     chmod -R a-w "$OD/src" "$OD/oofs"
+    echo "ci/identity.sh: oodos ${OODOS_REF:-(a copy)} from $OODOS, oofs $pin"
     # OOCC_PIN=identity names the base's build, then the current tree's: one path, so that no path differs
     p=identity
     for s in base current; do
@@ -224,8 +280,7 @@ if [ -n "$OODOS" ]; then
         oc oslib "$o/oslib" || { tail -20 "$o/log" >&2; die "oodos's os.lib by the $s didn't build"; }
         for n in ECHO CTEST; do
             f=$OD/src/test/oo2/progs/$(echo $n | tr A-Z a-z).c
-            oc prog816 "$o/$n" $n "$f" ||
-                { tail -20 "$o/log" >&2; die "oodos's $n.816 by the $s didn't build"; }
+            oc prog816 "$o/$n" $n "$f" || { tail -20 "$o/log" >&2; die "oodos's $n.816 by the $s didn't build"; }
         done
     done
 fi
@@ -234,15 +289,42 @@ T3=$(date +%s)
 # The comparison
 printf '%s' "$MAPS" >"$W/maps"
 set +e
-python3 -I - "$B" "$C" "$W/maps" "$OD" <<'EOF'
-import os, sys
+python3 -I - "$B" "$C" "$W/maps" "$W/changed" "$OD" <<'EOF'
+import os, re, sys
 
-B, C, mapfile, OD = sys.argv[1:5]
-MAPS = [l.split("=", 1) for l in open(mapfile).read().splitlines() if l]
+B, C, mapfile, changedfile, OD = sys.argv[1:6]
 MODES = ["small", "small-O", "large", "large-O"]
+ID = "A-Za-z0-9_"
 
 # where the base was built (it was moved to B afterwards)
 BUILT = open(B + "/.builtat").read().strip() if os.path.exists(B + "/.builtat") else B
+
+# the maps: whole identifiers (O*=N*: every identifier starting O), each counting its replacements and the names it
+# touched
+MAPS = []
+for line in open(mapfile).read().splitlines():
+    if not line:
+        continue
+    o, n = line.split("=", 1)
+    pre = f"(?<![{ID}])" if re.match(f"[{ID}]", o) else ""
+    if o.endswith("*"):
+        o, n = o[:-1], n[:-1] if n.endswith("*") else n
+        rx = re.compile(pre + re.escape(o) + f"([{ID}]*)")
+        sub = (lambda n: lambda m: n + m.group(1))(n)
+    else:
+        post = f"(?![{ID}])" if re.search(f"[{ID}]$", o) else ""
+        rx = re.compile(pre + re.escape(o) + post)
+        sub = (lambda n: lambda m: n)(n)
+    MAPS.append({"text": line, "rx": rx, "sub": sub, "count": 0, "names": set()})
+
+def mapped_text(s):
+    for m in MAPS:
+        def one(x, m=m):
+            m["count"] += 1
+            m["names"].add(x.group(0))
+            return m["sub"](x)
+        s = m["rx"].sub(one, s)
+    return s
 
 def norm(data, side, mapped):
     """text, with the side's folders as <tree> and <side>, and the maps applied to the base's"""
@@ -252,13 +334,6 @@ def norm(data, side, mapped):
     if mapped:
         s = mapped_text(s)
     return s
-
-def mapped_text(s):
-    for o, n in MAPS:
-        s = s.replace(o, n)
-    return s
-
-mapname = mapped_text
 
 def var(b, i):
     v = sh = 0
@@ -270,8 +345,80 @@ def var(b, i):
         if not c & 0x80:
             return v, i
 
+# An object, as ca65 writes it (src/ca65/objfile.c and the writers it calls)
 SECTIONS = ["options", "files", "segments", "imports", "exports", "debug symbols", "line infos", "strings",
             "assertions", "scopes", "spans"]
+# what holds line numbers alone: an object differing only there is a note
+LINES = {"line infos", "spans", "line references"}
+
+def lis(b, i):
+    """past a list of line info references, and the list"""
+    n, j = var(b, i)
+    for _ in range(n):
+        _, j = var(b, j)
+    return j, b[i:j]
+
+def expr(b, i):
+    op = b[i]
+    i += 1
+    if op == 0:                                         # EXPR_NULL
+        return i
+    if op == 0x81:                                      # EXPR_LITERAL
+        return i + 4
+    if op & 0x80:                                       # EXPR_SYMBOL, EXPR_SECTION
+        return var(b, i)[1]
+    return expr(b, expr(b, i))                          # an operator: its left, then its right
+
+def strip(name, b):
+    """a section with its line info references taken out: (the rest, the references)"""
+    if name not in ("segments", "imports", "exports", "assertions") or not b:
+        return b, b""
+    out, refs = bytearray(), bytearray()
+    cnt, i = var(b, 0)
+    out += b[:i]
+    for _ in range(cnt):
+        s = i
+        if name == "segments":
+            i += 4                                      # its size, which counts the references
+            for _ in range(4):                          # name, flags, size, alignment
+                _, i = var(b, i)
+            i += 1                                      # address size
+            frags, i = var(b, i)
+            out += b[s + 4:i]
+            for _ in range(frags):
+                f = i
+                t = b[i] & 0x38
+                i += 1
+                if t == 0x00:                           # FRAG_LITERAL
+                    ln, i = var(b, i)
+                    i += ln
+                elif t in (0x08, 0x10):                 # FRAG_EXPR, FRAG_SEXPR
+                    i = expr(b, i)
+                else:                                   # FRAG_FILL
+                    _, i = var(b, i)
+                out += b[f:i]
+                i, r = lis(b, i)
+                refs += r + b"|"
+            continue
+        if name == "imports":
+            i += 1
+            _, i = var(b, i)
+        elif name == "exports":
+            flags, i = var(b, i)
+            i += 1 + (flags & 7)                        # its address size, its constructor/destructor bytes
+            _, i = var(b, i)
+            i = expr(b, i) if flags & 0x10 else i + 4
+            if flags & 0x08:
+                _, i = var(b, i)
+        else:
+            i = expr(b, i)
+            _, i = var(b, i)
+            _, i = var(b, i)
+        out += b[s:i]
+        for _ in range(1 if name == "assertions" else 2):
+            i, r = lis(b, i)
+            refs += r + b"|"
+    return bytes(out + b[i:]), bytes(refs)
 
 def obj(data, side, mapped):
     """an object, its build metadata set aside: each section, by name. None if it isn't one"""
@@ -279,9 +426,10 @@ def obj(data, side, mapped):
         return None
     w = [int.from_bytes(data[8 + 4 * k:12 + 4 * k], "little") for k in range(22)]
     sec = {n: data[w[2 * k]:w[2 * k] + w[2 * k + 1]] for k, n in enumerate(SECTIONS)}
-    out = {"header": data[4:8]}
+    out = {"header": data[4:8], "line references": b""}
     for n, b in sec.items():
-        out[n] = b
+        out[n], r = strip(n, b)
+        out["line references"] += r
     o = sec["options"]
     cnt, i = var(o, 0)
     opts = []
@@ -309,12 +457,11 @@ def obj(data, side, mapped):
     return out
 
 classes = {}
-compared = {"library": 0, "corpus": 0, "oodos": 0}
 notes = {}
+compared = {"library": 0, "corpus": 0, "oodos": 0}
 
-def differ(cls, example):
-    c = classes.setdefault(cls, [0, example])
-    c[0] += 1
+def differ(cls, example, into=classes):
+    into.setdefault(cls, [0, example])[0] += 1
 
 def walk(top, exts):
     got = {}
@@ -328,7 +475,7 @@ def walk(top, exts):
 
 def compare(area, label, btop, ctop, exts, kind):
     """every file under btop (its names mapped) against ctop's"""
-    bs = {mapname(p): f for p, f in walk(btop, exts).items()}
+    bs = {mapped_text(p): f for p, f in walk(btop, exts).items()}
     cs = walk(ctop, exts)
     for p in sorted(set(bs) | set(cs)):
         if p not in cs:
@@ -338,15 +485,16 @@ def compare(area, label, btop, ctop, exts, kind):
             differ(f"{label}: only in the current tree", p)
             continue
         compared[area] += 1
-        b = open(bs[p], "rb").read()
-        c = open(cs[p], "rb").read()
-        kind(label, p, b, c)
+        kind(label, p, open(bs[p], "rb").read(), open(cs[p], "rb").read())
+
+WHAT = {".s": "assembly", ".msg": "messages", ".rc": "exit codes", ".cfg": "configurations", ".txt": "member lists",
+        ".amsg": "ca65 messages", ".arc": "ca65 exit codes", ".lmsg": "ld65 messages", ".lrc": "ld65 exit codes",
+        ".bin": "ld65 images (run816)", ".cmsg": "cl65 -t oodos messages", ".crc": "cl65 -t oodos exit codes",
+        ".816": "cl65 -t oodos images"}
 
 def text(label, p, b, c):
     if norm(b, B, True) != norm(c, C, False):
-        what = {".s": "assembly", ".msg": "messages", ".rc": "exit codes", ".cfg": "configurations",
-                ".txt": "member lists"}.get(os.path.splitext(p)[1], "text")
-        differ(f"{label}: {what}", p)
+        differ(f"{label}: {WHAT.get(os.path.splitext(p)[1], 'text')}", p)
 
 def objects(label, p, b, c):
     if not p.endswith(".o"):
@@ -356,13 +504,11 @@ def objects(label, p, b, c):
         if b != c:
             differ(f"{label}: objects (not ca65's)", p)
         return
-    diff = [n for n in ["header"] + SECTIONS if ob[n] != oc[n]]
-    seg = [x["segments"].decode("latin-1") for x in (ob, oc)]
-    if diff == ["segments"] and MAPS and mapped_text(seg[0]) == seg[1]:
-        notes.setdefault(f"{label}: objects whose code or data is the same only once mapped", [0, p])[0] += 1
-        return
-    if diff:
-        differ(f"{label}: objects, in {', '.join(diff)}", p)
+    diff = [n for n in ["header"] + SECTIONS + ["line references"] if ob[n] != oc[n]]
+    if diff and set(diff) <= LINES:
+        differ(f"{label}: objects whose line numbers alone differ", p, notes)
+    elif diff:
+        differ(f"{label}: objects, in {', '.join(n for n in diff if n not in LINES)}", p)
 
 def warnings(log):
     try:
@@ -381,7 +527,7 @@ if sorted(norm(l, B, True) for l in warnings(B + "/lib.log")) != \
     differ("library build: warnings", "lib.log")
 # the corpus
 for m in MODES:
-    compare("corpus", f"corpus {m}", f"{B}/out/corpus/{m}", f"{C}/out/corpus/{m}", (".s", ".msg", ".rc"), text)
+    compare("corpus", f"corpus {m}", f"{B}/out/corpus/{m}", f"{C}/out/corpus/{m}", tuple(WHAT), text)
 # oodos
 if OD:
     for p in ["oofsbin/OOFS.BIN", "ECHO/ECHO.816", "CTEST/CTEST.816", "oofsbin/warnings.txt"]:
@@ -395,7 +541,61 @@ if OD:
                 open(c, "rb").read().replace(f"{OD}/current".encode(), b"<out>"):
             differ(f"oodos: {os.path.basename(p)}", p)
 
-print("compared: " + ", ".join(f"{n} {v}" for n, v in compared.items() if v or n != "oodos") + " files")
+# What this run read of each tree: the dependencies cc65 and ca65 reported (the libraries' builds, the corpus), the
+# sources compiled, the tools' own sources and the Makefiles (built), and cfg/'s files copied into lib/
+def read_by(side, built):
+    tree = side + "/tree"
+    roots = [d + "/tree/" for d in built]
+    got = set()
+    def add(p, cwd):
+        p = os.path.normpath(os.path.join(cwd, p))
+        for r in roots:
+            if p.startswith(r):
+                got.add(p[len(r):])
+                return
+    def deps(f, cwd):
+        line = open(f, encoding="latin-1").read().replace("\\\n", " ").split("\n", 1)[0]
+        if ":" in line:
+            for p in line.split(":", 1)[1].split():
+                add(p, cwd)
+    for d, _, fs in os.walk(side + "/deps"):
+        for f in fs:
+            if not f.endswith(".cwd") and os.path.exists(os.path.join(d, f + ".cwd")):
+                deps(os.path.join(d, f), open(os.path.join(d, f + ".cwd")).read().strip())
+    for d, _, fs in os.walk(side + "/out/corpus"):
+        for f in fs:
+            if f.endswith((".d", ".ad")):
+                deps(os.path.join(d, f), roots[0])
+    got.update(open(side + "/out/sources").read().split())
+    for d, _, fs in os.walk(tree):
+        rel = os.path.relpath(d, tree)
+        for f in fs:
+            p = os.path.normpath(os.path.join(rel, f))
+            if f == "Makefile" and rel in (".", "src", "libsrc"):
+                got.add(p)
+            elif re.match(r"src/(cc65|ca65|ld65|ar65|cl65|common)/[^/]*\.[ch]$", p):
+                got.add(p)
+            elif rel == "lib" and f.endswith(".cfg"):
+                got.add("cfg/" + f)
+    return got
+
+read = read_by(B, [BUILT, B]) | read_by(C, [C])
+changed = open(changedfile).read().split()
+CONTENT = re.compile(r"(doc|plans|spec|licenses)/|LICENSE$|.*\.md$")
+content = [p for p in changed if p not in read and CONTENT.match(p)]
+uncovered = [p for p in changed if p not in read and not CONTENT.match(p)]
+
+print(", ".join(f"{n} {v}" for n, v in compared.items() if v or n != "oodos") + " files compared; changed: "
+      f"{len(changed)} paths, {len(changed) - len(content) - len(uncovered)} covered, {len(content)} content, "
+      f"{len(uncovered)} not covered")
+for m in MAPS:
+    names = sorted(m["names"])
+    print(f"  map {m['text']}: {m['count']} replacements, {len(names)} names: " + " ".join(names[:12]) +
+          (" ..." if len(names) > 12 else ""))
+for p in content:
+    print(f"  not read, content: {p}")
+for p in uncovered:
+    print(f"  not covered: {p}")
 for cls, (n, ex) in sorted(notes.items()):
     print(f"  note: {cls}: {n} (e.g. {ex})")
 for cls, (n, ex) in sorted(classes.items()):
@@ -406,6 +606,9 @@ if compared["library"] <= 1 or compared["corpus"] == 0 or (OD and compared["oodo
 if classes:
     print(f"identity: DIFFERENT ({len(classes)} classes)")
     sys.exit(1)
+if uncovered:
+    print(f"identity: NOT COVERED ({len(uncovered)} paths)")
+    sys.exit(3)
 print("identity: SAME")
 EOF
 rc=$?
