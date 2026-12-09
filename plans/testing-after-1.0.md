@@ -178,3 +178,41 @@ The owner: "as recommended".
 - TR2-2 (minor): content is only *.md, licenses/ and LICENSE (doc/Makefile is not content).
 - TR2-3 (nit): strip() checks it read each section exactly, else the raw section is compared.
 - TR2-4 (nit): the script unsets OOCC_HOME, OOCC_LIB, OOCC_OBJ, OOCC_CFG, OOCC_INC, OOCC_ASMINC, PREFIX, DESTDIR.
+
+**The second review's fixes (66ce1ac36, 66220cf8a, a3af5e24b), 2026-12-09:**
+- TR2-1: a tool's source (src/**/*.c, .h) is covered only where its changed lines ran. The current tree's tools are
+  built by gcc `--coverage -O0` and used for every output (the base's are built as usual, so any effect of the
+  instrumentation would be a difference: none, below); gcov reads what ran. The base's tools are compiled a second
+  time with `--coverage` (never run) for which of its lines hold code. A hunk (`git diff -U0`) is covered if a new
+  line of it ran; if no line of it holds code on either side (a declaration, a brace) and the function around it ran;
+  or if it differs only in comments and white space (each side with its comments blanked and white space collapsed).
+  Otherwise not covered, listed by file:line: code that didn't run, lines that held code and now hold none (a
+  deletion, `if (DebugInfo && 0)`), anything at file scope (a table, macro, type), a new file nothing ran.
+  src/Makefile and libsrc/Makefile: the build is now `make -C src bin` and `make -C libsrc all` (what make bin and
+  make lib run) with `--trace`; a hunk is covered in a rule whose recipe ran, or in a define an `$(eval $(call ...))`
+  of which ran (followed into the defines it calls), or comments only. The top Makefile is never covered. Each
+  covered path prints its reason (`ran: hunks n/n (ran, in a function that ran, comments only)`, `read as input`).
+- TR2-2: content is *.md, licenses/ and LICENSE only.
+- TR2-3: a stripped object section must be read to its exact end; if not (or the parse runs past it), the whole
+  section is compared, line numbers and all.
+- TR2-4: OOCC_HOME, OOCC_LIB, OOCC_OBJ, OOCC_CFG, OOCC_INC, OOCC_ASMINC, PREFIX and DESTDIR are unset at the top.
+- BRIEF.md: a tool's source is covered only where its changed lines ran.
+
+**Proofs** (scratch clones of 66220cf8a, whose identity.sh is the final one; base its HEAD; working-tree changes):
+- no change: nothing changed, exit 2;
+- the g_leave `nop`: DIFFERENT (23 classes), codegen.c "ran: hunks 1/1";
+- o816.c line 843: DIFFERENT (2 classes, cl65 -t oodos images), "ran: hunks 1/1";
+- ld65 mapfile.c "Modules list:" to "Module list:": NOT COVERED, src/ld65/mapfile.c:74;
+- function.c `if (DebugInfo && 0)`: NOT COVERED, src/cc65/function.c:349 (the line held code in the base, none now);
+- doc/Makefile's INSTALL: NOT COVERED ("not read");
+- two comments added around a line in codegen.c: SAME, "comments only 1": the coverage-built tools' 19,112 outputs
+  equal the normally built base's;
+- a comment line at the top of libsrc/rt816.s: SAME, read as input, the line-number notes (libwrk 1, members 6);
+- the `_OOCLIB_print_integer` rename with --map: SAME (five paths read as input, README.md content, 49
+  replacements); with --oodos too: SAME, oodos 4 files;
+- also: libsrc/Makefile's `mkdir -p` recipe changed, SAME, "ran"; src/Makefile -O3 to -O2, NOT COVERED
+  (src/Makefile:81, a variable); an untracked header nothing includes, NOT COVERED.
+- Timings: cold 12.2 s (base 5, current 6), warm 7.5-8 s, with --oodos 9.4 s; before the coverage, 9.6 s cold and
+  5-8 s warm: gcov adds about 2-3 s.
+- **The check:** `ci/check.sh changed` on arm64 at a3af5e24b (full): "=== oocc ci (changed: full) PASSED: a3af5e24b
+  on aarch64 (09:52:35)", step times total 226 s.
