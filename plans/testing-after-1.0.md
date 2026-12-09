@@ -123,3 +123,44 @@ check.sh, the test map and BRIEF's wording against answers 3, 4 and 6 were clean
 - TR-5 (nit): the cache key includes a hash of the script.
 - TR-6 (nit): --oodos-ref defaults to origin/main.
 TR-1's fix is to code found wrong, so the fixes get one short second review.
+
+**The fixes (bafa0b55a, 97b0079c0), 2026-12-09:**
+- TR-1: identity.sh lists the paths that differ between BASE and the tree compared (`git diff --no-renames`, plus
+  untracked files for the working tree) and classes each: covered (read by this run: the dependencies cc65 and ca65
+  report, in the libraries' build through wrappers given to `make -C libsrc` as CC65 and CA65, and in the corpus's;
+  the corpus sources; src/{cc65,ca65,ld65,ar65,cl65,common}'s .c and .h and the top, src and libsrc Makefiles, all
+  built and run; cfg/ files copied into lib/), content (doc/, plans/, spec/, licenses/, LICENSE, *.md: listed as
+  "not read, content", not blocking), or not covered (everything else: od65, asminc/ files nothing assembled, test
+  scripts, test/oo2 and test/oodos, ci/, the Windows build files). No difference but a path not covered ends
+  `identity: NOT COVERED (<n> paths)`, exit 3; a difference is still DIFFERENT, exit 1. Each corpus file in each
+  mode is now also assembled (ca65) and linked: ld65 with run816.cfg and oocc.lib (small) or run816-large.cfg and
+  oocc-large.lib (large), and in the large model `cl65 -t oodos` (large -O plain, large `--bank-align`), so ld65's
+  bin and o816 formats, cl65 and the cfgs are read without --oodos; the images (sha256), messages and exit codes are
+  compared (17,368 corpus files compared, from 5,650). BRIEF.md: the no-review rule needs SAME, and NOT COVERED is
+  not SAME.
+- TR-2: objects are compared with the line info references taken out of segments, imports, exports and assertions
+  (ca65's formats parsed); line infos, spans and those references alone differing is a `note:`.
+- TR-3: `--map` matches whole identifiers, allowing leading underscores (cc65's assembler name for a C name has one
+  more: whole-identifier matching missed `__OOCLIB_print_integer` at first); `O*=N*` maps a prefix. It never maps
+  segment bytes, and each map prints its replacements and the names it touched.
+- TR-4: the changed-path count is printed first; none is `identity: nothing changed`, exit 2.
+- TR-5: the base's cache folder is `<sha>-<12 hex of identity.sh's sha256>` (the manual form stamp went).
+- TR-6: `--oodos-ref` defaults to origin/main, and the run prints the ref it took.
+
+**The proofs** (scratch clones of 97b0079c0, base its HEAD, each change in the working tree):
+- no change: `identity: nothing changed`, exit 2;
+- the `nop` in g_leave: DIFFERENT (23 classes: assembly, messages, ld65 and cl65 images and messages, the library);
+- o816.c's `Write16 (D->F, HDR_SIZE + 1)` (the review's case): DIFFERENT (2 classes: cl65 -t oodos images, 435 and
+  436), without --oodos;
+- cl65's --bank-align config oodos-bank.cfg to oodos.cfg: DIFFERENT (3 classes: cl65 images, messages and an exit
+  code, large model);
+- asminc/oocc816.inc's r0 value: `NOT COVERED (1 paths)`, exit 3;
+- a comment line at the top of libsrc/rt816.s: SAME, with notes "line numbers alone differ" (libwrk 1, members 6);
+  a `nop` before its first `rtl`: DIFFERENT (objects in segments, exports; the linked images);
+- the `_OOCLIB_print_integer` rename: without --map DIFFERENT (8 classes); with it SAME, "49 replacements, 2 names:
+  _OOCLIB_print_integer __OOCLIB_print_integer", README.md listed as content; with `--oodos ~/workspace/oodos` (now
+  origin/main by default) SAME, oodos 4 files.
+- Timings: cold 9.6 s (base 4, current 4, compare 1), warm 5-8 s (with --oodos 6.7 s); the corpus's assembly and
+  links added about 2-4 s a tree (cold 4.9 s and warm 2.5 s before).
+- **The check:** `ci/check.sh changed` on arm64 at 97b0079c0 (full): "=== oocc ci (changed: full) PASSED: 97b0079c0
+  on aarch64 (09:14:25)", step times total 229 s.
