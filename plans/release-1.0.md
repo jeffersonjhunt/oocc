@@ -99,3 +99,35 @@ oodos's main moves. Revised: no binaries; the patch leaves the repository.
   stays at 1.0.0 until the next release commit, no -dev suffix; 7 doc/release/PROCEDURE.md, the steps as a
   checklist, without binaries or S3; 8 the fresh-tree build fixed in R2; 9 the order R0 (plans/o816-bank-relocs.md),
   R1 (the guide), then R2, the release check on both architectures, the merge and the tag.
+
+## Progress, R1
+
+The user guide (branch docs/user-guide), as answer 4 has it. `doc/guide/` holds:
+
+- `README.md`, the index: it links doc/getting-started.md and doc/oodos.md (unchanged) and spec/, and lists the pages;
+- `cc65.md`: every option, the target and data models, `--code-bank-limit`, the warnings, the predefined macros,
+  the pragmas (the inert and the refused ones named), the extensions, inline assembly and the compiler's limits;
+- `ca65.md`: every option, the CPUs it keeps (6502, 65C02, W65C02, 65816, from cpus.sgml), syntax, expressions,
+  symbols, scopes, every directive (with `.IFNCONST`, which was missing), the two macro packages oocc ships, and
+  the predefined symbols;
+- `ld65.md`: every option, the search paths, the config syntax (MEMORY, SEGMENTS, FILES, FORMATS with bin and o816,
+  FEATURES, SYMBOLS), bank-aligned o816 segments (from R0), and the configs oocc ships;
+- `cl65.md` (with R0's `--bank-align`) and `ar65-od65.md`;
+- `abi.md`, a summary of spec/abi-65816.md, and `ooclib.md`, the libraries, pointing at OOCLib's README.
+
+Dropped: the 6502 compiler and its options and register variables, the removed targets, CPUs and tools, o65 and
+xex, the TASS port and the 6502-machine examples, `.FORCEWORD` (unsupported by ca65) and cc65-intern's 6502
+internals; coding.sgml's advice that still holds went into cc65.md's "Writing C for the 65816". The ten .sgml
+files, header.html, doc.css and doc.png are removed, with doc/Makefile's linuxdoc rules, the top Makefile's
+`doc`, `html` and `info` targets, the /html/ and /info/ ignores and ci/style's .sgml patterns. `make install` now
+copies getting-started.md, oodos.md and guide/ to `share/doc/oocc` (doc/'s layout kept); `make zip` adds them.
+
+Verified: a checklist of 553 items, each found in the built tool or its source table: 226 options (225 by the
+tools' `--help` or main.c, `--bank-align` on R0's branch), 6 ar65 operations, 166 ca65 directives and pseudo
+functions (scanner.c's table), 19 features, 6 CPU names and 18 symbols (assembled), 31 config attributes, 1 value
+and 8 blocks (config.c's tables), 6 configs (`oodos-bank.cfg` on R0's branch), 26 macros (cc65 `-E -dP`) and
+`__STDC__`'s absence, 21 pragmas (7 inert), 16 warnings (`--list-warnings`) and 2 targets. It found two errors in
+the drafts, fixed: ld65 has no `--verbose`, and the upstream `.CAP` example named a CPU_HAS_BRA that doesn't exist.
+Every command example was run (20 commands, all exit 0; the step-by-step build is byte for byte cl65's).
+
+=== oocc ci (changed: asm native oo2 oodos oodos-suites) PASSED: 071ba004a on aarch64 (18:52:25)
