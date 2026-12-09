@@ -35,10 +35,11 @@
 #     report), or a cfg/ file copied into lib/;
 #   - ran: a .c or .h under src/ each of whose changed hunks ran. The current tree's tools are built with gcc
 #     --coverage -O0 (their outputs are compared with the base's, built as usual, so any effect of that is a
-#     difference) and gcov says which lines ran. A hunk is covered if one of its changed lines ran; with no
-#     executable line among them (a declaration, a brace, a deletion), if it is inside a function that ran; or if
-#     it differs from the base only in comments and white space. Anything else (a table, a macro, a type at file
-#     scope) is not covered;
+#     difference) and gcov says which lines ran; the base's are compiled so too, for which of its lines hold code.
+#     A hunk is covered if one of its new lines ran; if no line of it holds code on either side (a declaration, a
+#     brace), if it is inside a function that ran; or if it differs from the base only in comments and white
+#     space. Anything else is not covered: lines that held code and now hold none (a deletion, `if (x && 0)`), code
+#     that didn't run, and a table, macro or type at file scope;
 #   - ran, for src/Makefile and libsrc/Makefile (built as `make -C src bin`, `make -C libsrc all`): each hunk in a
 #     rule make ran (make --trace; a define's body, if an $(eval $(call ...)) of it ran), or comments only;
 #   - content (*.md, licenses/, LICENSE: listed, not blocking);
@@ -239,6 +240,11 @@ else
     git -C "$ROOT" archive "$SHA" | tar -x -C "$nb/tree"
     echo "ci/identity.sh: building the base in $B"
     build "$nb"
+    # its tools compiled again by gcc --coverage, for their line tables alone (which lines hold code)
+    mkdir "$nb/cov"
+    cp -R "$nb/tree/src" "$nb/cov/src"
+    make -j"$J" QUIET=1 "BUILD_ID=Git identity" -C "$nb/cov/src" bin "USER_CFLAGS=--coverage -O0" \
+        LDFLAGS=--coverage >"$nb/cov.log" 2>&1 || failed "$nb/cov.log"
     outputs "$nb"
     : >"$nb/.done"
     if ! mv -T "$nb" "$B" 2>/dev/null; then
@@ -607,26 +613,31 @@ def read_by(side, built):
 
 read = read_by(B, [BUILT, B]) | read_by(C, [C])
 
-# What ran, of the current tree's tools: gcov's lines and functions, by file
+# gcov's lines and functions, by file: what ran, of the current tree's tools (its .gcda), and which lines hold code,
+# of the base's (their .gcno, never run)
 CT = C + "/tree"
-ran_lines, ran_funcs = {}, {}
-for d, _, fs in os.walk(CT + "/wrk"):
-    gcda = sorted(os.path.join(d, f) for f in fs if f.endswith(".gcda"))
-    if not gcda:
-        continue
-    out = subprocess.run(["gcov", "-t", "--json-format", "-o", d] + gcda, cwd=CT + "/src", capture_output=True,
-                         text=True).stdout
-    for doc in out.splitlines():
-        doc = doc.strip()
-        if not doc.startswith("{"):
+def gcov(top, ext):
+    lines, funcs = {}, {}
+    for d, _, fs in os.walk(top + "/wrk"):
+        data = sorted(os.path.join(d, f) for f in fs if f.endswith(ext))
+        if not data:
             continue
-        for f in json.loads(doc)["files"]:
-            p = os.path.relpath(os.path.normpath(os.path.join(CT, "src", f["file"])), CT)
-            lines = ran_lines.setdefault(p, {})
-            for l in f["lines"]:
-                lines[l["line_number"]] = lines.get(l["line_number"], 0) + l["count"]
-            ran_funcs.setdefault(p, []).extend((g["start_line"], g["end_line"], g["execution_count"])
-                                                for g in f["functions"])
+        out = subprocess.run(["gcov", "-t", "--json-format", "-o", d] + data, cwd=top + "/src",
+                             capture_output=True, text=True).stdout
+        for doc in out.splitlines():
+            doc = doc.strip()
+            if not doc.startswith("{"):
+                continue
+            for f in json.loads(doc)["files"]:
+                p = os.path.relpath(os.path.normpath(os.path.join(top, "src", f["file"])), top)
+                got = lines.setdefault(p, {})
+                for l in f["lines"]:
+                    got[l["line_number"]] = got.get(l["line_number"], 0) + l["count"]
+                funcs.setdefault(p, []).extend((g["start_line"], g["end_line"], g["execution_count"])
+                                               for g in f["functions"])
+    return lines, funcs
+ran_lines, ran_funcs = gcov(CT, ".gcda")
+base_lines, _ = gcov(B + "/cov", ".gcno")
 
 # What make ran (--trace), of src/Makefile and libsrc/Makefile: the lines of its rules, and of the defines whose
 # $(eval $(call ...)) ran
@@ -716,6 +727,7 @@ def tool_ran(p, make):
     nu, bu = uncommented(cur, make), uncommented(base, make)
     lines = ran_lines.get(p, {})
     funcs = ran_funcs.get(p, [])
+    old_code = base_lines.get(p, {})
     missed = []
     how = {"ran": 0, "in a function that ran": 0, "comments only": 0}
     for os_, oc, ns, nc in hs:
@@ -733,7 +745,8 @@ def tool_ran(p, make):
             if any(lines[x] > 0 for x in ex):
                 how["ran"] += 1
                 continue
-            if not ex:
+            # no code among its lines, here or in the base (a declaration, a brace): the function around it ran
+            if not ex and not any(x in old_code for x in range(os_, os_ + oc)):
                 inside = [f for f in funcs if any(f[0] <= x <= f[1] for x in new)]
                 if inside and any(f[2] > 0 for f in inside):
                     how["in a function that ran"] += 1
