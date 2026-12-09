@@ -135,3 +135,11 @@ after each code commit):
   oodos-suites run split val) PASSED: 8fe07bbf7 on aarch64"; native tests 76 passed in each run, the differential
   2,000 agreed (seeds 1001-3000) and 500 in the large model (3001-3500), 0 failed. No remote gate.
 - **Left:** the 58 clashing names and RunOpt816 (above), and answer 7's adversarial review.
+
+### The renames' clashes: the owner's answers (2026-12-08)
+
+"as recommended"
+1. Each of the 58 `n816_x` with a `g_x` wrapper is folded into one `g_x`, the body moving into the wrapper's place;
+   where signatures differ, the internal callers pass the extra argument. Guarded by identical assembly.
+2. `RunOpt816`'s body is folded into `RunOpt`, its only caller.
+3. The runtime helpers `n816_mul16` … `n816_smod32` keep their names: they are rt816.s symbols in every output.
