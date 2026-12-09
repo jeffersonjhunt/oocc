@@ -131,6 +131,11 @@ static char *OutputDirectory = 0;
 /* The name of the linker configuration file if given */
 static const char* LinkerConfig = 0;
 
+/* oocc: link an OODOS program by oodos-bank.cfg, every segment bank-aligned
+** (--bank-align; plans/o816-bank-relocs.md)
+*/
+static int BankAlign = 0;
+
 /* The name of the first input file. This will be used to construct the
 ** executable file name if no explicit name is given.
 */
@@ -491,8 +496,16 @@ static void Link (void)
     /* If we have a linker config file given, add it to the command line.
     ** Otherwise pass the target to the linker if we have one.
     */
+    if (BankAlign && (Target != TGT_OODOS || LinkerConfig)) {
+        Error ("--bank-align is for -t oodos without -C: it links by oodos-bank.cfg");
+    }
     if (LinkerConfig) {
         CmdAddArg2 (&LD65, "-C", LinkerConfig);
+    } else if (BankAlign) {
+        /* oocc: oodos.cfg with every memory area bank-aligned: no
+        ** relocation for a 16-bit address, a bank's start per segment
+        */
+        CmdAddArg2 (&LD65, "-C", "oodos-bank.cfg");
     } else if (Target == TGT_NONE) {
         /* oocc: target none has no linker config (none.cfg went with
         ** cc65's 6502 targets, plans/clean-fork.md, unit 2)
@@ -753,6 +766,7 @@ static void Usage (void)
             "  --asm-args options\t\tPass options to the assembler\n"
             "  --asm-define sym[=v]\t\tDefine an assembler symbol\n"
             "  --asm-include-dir dir\t\tSet an assembler include directory\n"
+            "  --bank-align\t\t\tOODOS: each segment starts a bank (fewer relocations)\n"
             "  --bin-include-dir dir\t\tSet an assembler binary include directory\n"
             "  --bss-name seg\t\tSet the name of the BSS segment\n"
             "  --cc-args options\t\tPass options to the compiler\n"
@@ -807,6 +821,15 @@ static void OptAddSource (const char* Opt attribute ((unused)),
 {
     CmdAddArg (&CC65, "-T");
 }
+
+
+static void OptBankAlign (const char* Opt attribute ((unused)),
+                          const char* Arg attribute ((unused)))
+/* oocc: link an OODOS program with every segment bank-aligned */
+{
+    BankAlign = 1;
+}
+
 
 
 static void OptAllCDecl  (const char* Opt attribute ((unused)),
@@ -1268,6 +1291,7 @@ int main (int argc, char* argv [])
         { "--asm-args",            1, OptAsmArgs            },
         { "--asm-define",          1, OptAsmDefine          },
         { "--asm-include-dir",     1, OptAsmIncludeDir      },
+        { "--bank-align",          0, OptBankAlign          },
         { "--bin-include-dir",     1, OptBinIncludeDir      },
         { "--bss-name",            1, OptBssName            },
         { "--cc-args",             1, OptCCArgs             },
