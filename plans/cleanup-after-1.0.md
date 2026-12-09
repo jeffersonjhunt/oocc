@@ -104,7 +104,7 @@ Built on cleanup/after-1.0 from c728300ac, a commit an item (2026-12-08):
 | `SIZEOF_FUNCPTR816`, `SIZEOF_DATAPTR816L` | `SIZEOF_FUNCPTR`, `SIZEOF_DATAPTRL` |
 | `OOCC_OPT816_OFF` (the environment) | `OOCC_OPT_OFF` |
 
-**Not renamed, for the owner:** the 58 `n816_x` whose `g_x` exists (each `g_x` is codegen.c's wrapper calling it;
+**Not renamed, for the owner** (folded since, by the owner's answers: "The fold: progress", below): the 58 `n816_x` whose `g_x` exists (each `g_x` is codegen.c's wrapper calling it;
 17 of them have other callers too): n816_add, addaddr_local, addaddr_static, addeqind, addeqlocal, addeqstatic,
 addlocal, addstatic, and, asl, asr, bneg, branch, call, com, dec, div, drop, enter, eq, falsejump, ge, getimmed,
 getind, getlocal, getstatic, gt, inc, initauto, initstatic, lateadjustSP, le, leasp, leave, lt, mod, mul, ne, neg,
@@ -143,3 +143,49 @@ after each code commit):
    where signatures differ, the internal callers pass the extra argument. Guarded by identical assembly.
 2. `RunOpt816`'s body is folded into `RunOpt`, its only caller.
 3. The runtime helpers `n816_mul16` … `n816_smod32` keep their names: they are rt816.s symbols in every output.
+
+### The fold: progress
+
+Built on 6d47f0370, the owner's answers above (2026-12-08):
+
+- 0a0d9ace7, 5624fbe12: the 53 `g_x` that only forwarded to `n816_x` are gone, and `n816_x` takes the name in
+  place in codegen.c's native section, keeping its own comment (the wrapper's where it had none). By group: entry,
+  exit, loads, stores, conversions and the add-variable ones (19); then the stack, call, operator, compare, jump,
+  storage and switch ones (34). Internal callers and comments follow; codegen.h's n816_ declarations go, and the
+  shared part's five sections they emptied. g_branch's comment, cc65's, no longer speaks of a CPU without BRA.
+- 439532421: the five whose wrapper's signature differed. `n816_truejump` and `n816_falsejump` took the wrappers'
+  signature (the flags unused, as before; nothing else called them, so no caller needed an extra argument).
+  `n816_addeqlocal`, `n816_addeqstatic` and `n816_addeqind` each served two wrappers, `g_addeqx` and `g_subeqx`
+  (Sub 0 or 1): they are now the static helpers `AddEqLocal`, `AddEqStatic` and `AddEqInd` (as `Logic`, `Shift` and
+  `Compare` serve the operators), with `g_addeqx` and `g_subeqx` defined beside each. One definition per name; no
+  wrapper is left that only forwards.
+- 255d8af41: `RunOpt816`'s body is `RunOpt`'s; without -O, `RunOpt` calls `FitBranches` and returns first.
+  codeopt.h loses `RunOpt816`.
+- 6b5dec5a0: UPSTREAM-BUGS.md, two tests' comments and doc/release/next.md follow.
+
+**The fold's renames:**
+
+| Was | Is |
+|---|---|
+| `n816_x` for the 53 forwarding wrappers: preamble, enter, leave, getimmed, getstatic, getlocal, getind, leasp, putstatic, putlocal, putind, toslong, tosint, regint, reglong, addlocal, addstatic, addaddr_local, addaddr_static; push, call, space, drop, add, sub, and, or, xor, asl, asr, mul, div, mod, neg, com, bneg, eq, ne, lt, le, gt, ge, test, branch, inc, dec, save, restore, swap, initauto, initstatic, lateadjustSP, switch | `g_x` (the wrapper removed) |
+| `n816_truejump (Label)`, `n816_falsejump (Label)` | `g_truejump (Flags, Label)`, `g_falsejump (Flags, Label)` (the wrappers' signature) |
+| `n816_addeqlocal`, `n816_addeqstatic`, `n816_addeqind` (with Sub) | static `AddEqLocal`, `AddEqStatic`, `AddEqInd`; `g_addeqx`/`g_subeqx` call them |
+| `RunOpt816` | `RunOpt` (folded) |
+
+**What stays n816_:** the ten runtime helpers `n816_mul16`, `n816_udiv16`, `n816_umod16`, `n816_sdiv16`,
+`n816_smod16` and `n816_mul32`, `n816_udiv32`, `n816_umod32`, `n816_sdiv32`, `n816_smod32` (answer 3): rt816.s's
+symbols, named in the generated code (codegen.c's six Helper/LongHelper calls), so renaming them would change
+every output. No other `n816_` identifier is left outside plans/ (the names remain in docs only as history:
+doc/release/1.0.0.md, next.md).
+
+**The guard** (oocc-1.0.0, 9cd17a761, as before; the corpus after each commit against the previous output, and
+at 6b5dec5a0 against 1.0.0):
+- The libraries: 369 .s, 391 .o and lib/'s 12 files, 0 differ; the build's warnings at the same 13 places.
+- The corpus, four modes: 6,130 files with `-I include` and 6,140 with `-t oodos`, the same as 1.0.0's but the
+  known differences (1.0.0's pragmas.c, its messages and its `.importzp _func`; the three trampoline tests).
+- oodos (origin/main 6f2701a, oofs 2e75c899a, the same scratch copy): OOFS.BIN, ECHO.816 and CTEST.816
+  byte-identical between OOCC_PIN=9cd17a761 and 6b5dec5a0; warnings.txt empty; oocc's build warnings the same.
+- **The check:** `ci/check.sh changed` on arm64 at 6b5dec5a0: "oocc ci (changed: diff large native oo2 oodos
+  oodos-suites run split val) PASSED: 6b5dec5a0 on aarch64"; native tests 76 passed in each run, the differential
+  2,000 agreed (seeds 1001-3000) and 500 in the large model (3001-3500), 0 failed. No remote gate.
+- **Left:** answer 7's adversarial review.
