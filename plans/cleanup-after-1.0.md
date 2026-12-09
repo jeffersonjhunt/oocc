@@ -49,3 +49,19 @@ same as 1.0.0's, and that is the guard.
    options are removed; or 2.0.0 if you treat removals as breaking). Decided at that release.
 
 Say "as recommended", or answer by number. The answers are recorded below, verbatim, before any code.
+
+## The owner's answers (2026-12-08)
+
+"as recommended"
+1. `n816_x` becomes `g_x` (a clash reported, not guessed); the `...816`/`N816...` names lose the 816;
+   `OOCC_OPT816_OFF` becomes `OOCC_OPT_OFF`, with test/oocc/diff.sh and the docs.
+2. The six pragmas that do nothing are removed (the ordinary "Unknown pragma" warning); test/corpus/val/pragmas.c
+   loses the lines that use them; the guide's list goes.
+3. `--check-stack`, `#pragma check-stack` and `#pragma wrapped-call` are removed, with their code paths.
+4. `cc65 -t oodos` with the small data model is an error at once, with one must-fail check.
+5. `--memory-model` and `-mm` are removed from cc65 and cl65; ca65's `-mm` stays (cl65 passes it with
+   `--asm-args`); `__near__`/`__far__` are left as they are.
+6. `.md` joins the tab and trailing-space style checks, and what they find is fixed.
+7. Every compile's assembly identical to 1.0.0's; the guide and notes updated; one `ci/check.sh changed`; one
+   adversarial review.
+8. No version change in this unit; the next release commit decides.
