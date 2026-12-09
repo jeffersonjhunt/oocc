@@ -2,8 +2,13 @@
 
 The owner started oocc on 2026-12-04: a fork of [cc65](https://github.com/cc65/cc65) that adds a real **65816
 C back end**, so the OO-2's operating system, OODOS 2.x, and its programs have an open C compiler of their own.
-This brief is the starting point for the project's own planning; the agent and the owner working on oocc refine
-it into stages. Nothing here is built yet.
+This brief was the starting point for the project's own planning; the agent and the owner working on oocc refined
+it into stages.
+
+**Status (2026-12-08): oocc 1.0.0**, the native 65816 toolchain for the OO platforms: the compiler, assembler,
+linker and tools, the small and large data models, targets `none` and `oodos`, OOCLib and run816
+([doc/release/1.0.0.md](doc/release/1.0.0.md); plans/release-1.0.md). The stage table below says which stages are
+done.
 
 ## Why
 
@@ -36,19 +41,17 @@ Until it does, OODOS carries on with vbcc at `-O0`.
   Its terms bind the fork: keep cc65's notices, don't misrepresent the origin, and **mark altered source plainly as
   altered** (each altered file's header says so). The tools' banner is oocc's own: `<tool> (oocc) 1.0.0 - Git
   <sha>`.
-- **The 6502 targets:** superseded 2026-12-08. They no longer have to stay working, and the 6502 output no longer
-  has to stay byte-identical until a review after 1.0: what the native toolchain, the oo2 and oodos targets and
-  OODOS don't use goes, in plans/clean-fork.md's units. Unit 2 removed the 6502 platform libraries, samples,
-  targettest, their configurations, include files and headers, the tools oocc doesn't ship (sim65, da65, grc65,
-  sp65, co65, chrcvt65, dbginfo), util's extras, the 6502 test folders, and with them the 6502 suites in ci. Unit 3
-  made the compiler native only: its 6502 code generator, optimizer and inlining went, its targets are none and
-  oodos, its CPU the 65816. Unit 5 removed `--native816` and `__OOCC_NATIVE816__`: the compiler is always native.
+- **The 6502 side:** gone (plans/clean-fork.md, 2026-12-08). The compiler is native only: its CPU is the 65816
+  and its targets `none` and `oodos`. cc65's 6502 code generator, targets, platform libraries, samples, the other
+  CPUs, o65 and xex, and the tools oocc doesn't ship are removed. ca65 and ld65 keep the 6502, 65C02, W65C02 and
+  65816, in the `bin` and `o816` formats. The 1.0 notes list what went.
 - **Repository:** Gitea, `jeffersonjhunt/oocc`, branch `main`. The owner's practice applies: branches, `--no-ff`
   merges on the owner's word, Gitea only (never GitHub), no force-push, no rebase.
 
 ## Version 1's scope: large code, small data
 
-The first target is the model OODOS needs most and changes cc65's front end least:
+As planned at the start (1.0 has this, and the large data model of C4): the first target is the model OODOS needs
+most and changes cc65's front end least:
 
 - **Native mode**, with 16-bit A and index registers as the normal state (`REP #$30`); `int` 16 bits, `long` 32,
   `char` 8.
@@ -103,16 +106,16 @@ The first target is the model OODOS needs most and changes cc65's front end leas
 
 ## Stages, proposed
 
-| Stage | What | Done when |
-|---|---|---|
-| **C0** | The fork set up: builds on Linux (arm64 and x86-64), upstream's tests pass unchanged, the altered-version notices, a CI script; the 65816 runner on ooe-6502's test API | upstream's suite green; a hand-written 65816 program runs in the runner |
-| **C1** | The 65816 code generator for v1's model: expressions, 16- and 32-bit arithmetic, calls by JSL/RTL, locals and arguments by stack-relative addressing, function pointers, switch | cc65's `test/corpus/val` and `test/corpus/ref` pass for the 65816 |
-| **C2** | The `oo2` target: crt0, runtime, a first libc, the ld65 config; the OOFS trial | OOFS's trial byte-identical to the host's; sizes and cycles against vbcc's |
-| **C3** | The optimiser for 65816 code: peephole passes for 16-bit idioms | measured gains, no regressions |
-| **C4** | Far data pointers (a `far` qualifier or a large data model) | tests for data across banks |
-| **C5** | Self-hosting on the OO-2 (OODOS's D14): oocc compiled by oocc, run under OODOS 2.x | after OODOS 2.x has a loader, files and a C library |
-| **C6** | oocc programs under OODOS 2.x (added 2026-12-06): the hosted C library, oocc's PDCLib-based library (OOCLib since the clean fork's unit 6) with an OODOS back end (oodos's `hw/future/oocc-programs.md`; plans/c6-oodos-programs.md) | `test/corpus/val` and `test/corpus/ref` pass as `.816` programs on the published OODOS card |
-| **CF** | Floating point (added 2026-12-04, after C2): `float` through the front end and the native code generator, the helpers, software floating point, the OOAP card's path, `math.h`, `printf`'s `%f`/`%e`/`%g` and `strtod` | C programs use the OOAP when it's fitted and run the same without it |
+| Stage | What | Done when | Status (1.0) |
+|---|---|---|---|
+| **C0** | The fork set up: builds on Linux (arm64 and x86-64), upstream's tests pass unchanged, the altered-version notices, a CI script; the 65816 runner on ooe-6502's test API | upstream's suite green; a hand-written 65816 program runs in the runner | done (2026-12-04) |
+| **C1** | The 65816 code generator for v1's model: expressions, 16- and 32-bit arithmetic, calls by JSL/RTL, locals and arguments by stack-relative addressing, function pointers, switch | cc65's `test/corpus/val` and `test/corpus/ref` pass for the 65816 | done |
+| **C2** | The `oo2` target: crt0, runtime, a first libc, the ld65 config; the OOFS trial | OOFS's trial byte-identical to the host's; sizes and cycles against vbcc's | done (2026-12-05) |
+| **C3** | The optimiser for 65816 code: peephole passes for 16-bit idioms | measured gains, no regressions | done |
+| **C4** | Far data pointers (a `far` qualifier or a large data model) | tests for data across banks | done, as the large data model (`--data-model large`); no `far` qualifier |
+| **C5** | Self-hosting on the OO-2 (OODOS's D14): oocc compiled by oocc, run under OODOS 2.x | after OODOS 2.x has a loader, files and a C library | not started |
+| **C6** | oocc programs under OODOS 2.x (added 2026-12-06): the hosted C library, oocc's PDCLib-based library (OOCLib since the clean fork's unit 6) with an OODOS back end (oodos's `hw/future/oocc-programs.md`; plans/c6-oodos-programs.md) | `test/corpus/val` and `test/corpus/ref` pass as `.816` programs on the published OODOS card | done: test/oodos's suites in ci (programs OODOS can't run listed) |
+| **CF** | Floating point (added 2026-12-04, after C2): `float` through the front end and the native code generator, the helpers, software floating point, the OOAP card's path, `math.h`, `printf`'s `%f`/`%e`/`%g` and `strtod` | C programs use the OOAP when it's fitted and run the same without it | not started (after 1.0) |
 
 When C2 passes, OODOS's D2 is reopened: the owner chooses whether oocc replaces vbcc. **C2 passed (2026-12-05), and
 the owner kept vbcc: "Keep vbcc for now and revisit"**, after C3 (plans/c2-oo2.md; oodos `hw/future/oodos2.md`, D2).
