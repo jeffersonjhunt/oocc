@@ -26,7 +26,8 @@
 # lib/oodos.lib and lib/oodos.cfg (C6(a), plans/c6-oodos-programs.md) are the large model's library for OODOS 2.x
 # programs: every object of oocc-large.lib's but crt0, the system layer, the heap and OOCLib's fopen modes
 # (_OOCLIB_filemode), and oodos/'s in their place. oodos.cfg's source is ../cfg/oodos.cfg, where ld65 -t oodos
-# finds it.
+# finds it; lib/oodos-bank.cfg, ../cfg/oodos-bank.cfg's copy, is the same with every segment bank-aligned
+# (cl65 -t oodos --bank-align, plans/o816-bank-relocs.md).
 #
 # lib/oocc-free-large.lib (plans/oodos-kernel-asks.md, ask 1) is the large model's freestanding library, for an
 # image with no crt0 (OODOS's OOFS.BIN): string.h's freestanding functions, the runtime helpers and free/model.s,
@@ -61,6 +62,7 @@ WRK2L   := $(TOP)/libwrk/oo2-large
 WRKD    := $(TOP)/libwrk/oodos
 LIBD    := $(TOP)/lib/oodos.lib
 CFGD    := $(TOP)/lib/oodos.cfg
+CFGDB   := $(TOP)/lib/oodos-bank.cfg
 LIB2L   := $(TOP)/lib/oo2-large.lib
 CFG2L   := $(TOP)/lib/oo2-large.cfg
 # The freestanding large model's (plans/oodos-kernel-asks.md)
@@ -114,7 +116,7 @@ vpath %.s . sys string
 
 lib: all
 
-all: $(LIB) $(CFG) $(LIB2) $(CFG2) $(LIBL) $(CFGL) $(LIB2L) $(CFG2L) $(LIBD) $(CFGD) $(LIBF)
+all: $(LIB) $(CFG) $(LIB2) $(CFG2) $(LIBL) $(CFGL) $(LIB2L) $(CFG2L) $(LIBD) $(CFGD) $(CFGDB) $(LIBF)
 
 # The model-free objects
 $(RT_OBJ): rt816.s Makefile | $(WRK)
@@ -188,6 +190,9 @@ $(LIBD): $(OODOS_SHARED) $(OODOS_OBJS) | $(TOP)/lib
 	$(AR65) a $@ $^
 
 $(CFGD): $(TOP)/cfg/oodos.cfg | $(TOP)/lib
+	cp $< $@
+
+$(CFGDB): $(TOP)/cfg/oodos-bank.cfg | $(TOP)/lib
 	cp $< $@
 
 $(WRKD)/%.o: oodos/%.c sys/oocc_sys.h $(wildcard $(TOP)/include/*.h $(TOP)/include/*/*.h) \

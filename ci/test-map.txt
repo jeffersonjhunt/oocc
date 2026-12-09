@@ -90,6 +90,7 @@ asminc/generic.mac               none
 include/oodos.h                  oodos oodos-suites
 include/                         native oo2 oodos oodos-suites
 cfg/oodos.cfg                    oodos oodos-suites
+cfg/oodos-bank.cfg               oodos
 
 # --- run816 and the pins
 util/run816/test/                run816
@@ -136,6 +137,7 @@ test/oodos/lean/                 oodos-run
 test/oodos/ld65.sh               oodos-ld65
 test/oodos/kinds*                oodos-ld65
 test/oodos/cmp816.py             oodos-ld65
+test/oodos/banks.py              oodos-ld65
 test/oodos/oodos-mk.cfg          oodos-ld65
 test/oodos/*-o816.cfg            oodos-ld65
 test/oodos/                      oodos oodos-suites
