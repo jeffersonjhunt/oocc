@@ -337,7 +337,7 @@ static int RegsDead (CodeSeg* S, unsigned I, unsigned Regs)
 
 static unsigned OptBoolBranch (CodeSeg* S)
 /* A comparison made into 0 or 1 only to be branched on (codegen.c's Compare
-** and Bool, then n816_falsejump or n816_truejump):
+** and Bool, then g_falsejump or g_truejump):
 **
 **      LF:     lda     #$0000          (LF optional)
 **              bra     Ldone
@@ -739,7 +739,7 @@ static int RunKeepsX (const CodeEntry* E)
 static unsigned OptFarPointer (CodeSeg* S)
 /* C4(e), the large data model: a pointer's high word stored to a
 ** pseudo-register's bank through X (g_getlocal's or g_getstatic's long
-** load, then FarGetind's or n816_addeqind's STA, STX):
+** load, then FarGetind's or g_addeqind's STA, STX):
 **
 **              tax                     sta     r0+2
 **              (insns on A)            (the same)

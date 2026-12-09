@@ -525,9 +525,9 @@ void g_asmcode (struct StrBuf* B);
 
 
 
-/* oocc (codegen.c; spec/abi-65816.md): each g_* function above that
-** generates code calls the n816_* one of the same name. What isn't built yet
-** stops the compile with an error, through g_todo.
+/* oocc (codegen.c; spec/abi-65816.md): the g_* functions above generate
+** native 65816 code; those below are the native generator's own. What isn't
+** built yet stops the compile with an error, through g_todo.
 */
 
 void g_todo (const char* What);
@@ -540,17 +540,7 @@ int FirstInRegister (const FuncDesc* D);
 /* True if D's first argument comes in A (and X) rather than on the stack */
 
 void g_pullfirst (unsigned Slot);
-
-/* C1(b) */
-void n816_truejump (unsigned Label);
-void n816_falsejump (unsigned Label);
-void n816_addeqlocal (unsigned Flags, int Offs, unsigned long Val, int Sub);
-void n816_addeqstatic (unsigned Flags, uintptr_t Label, long Offs,
-                       unsigned long Val, int Sub);
-void n816_addeqind (unsigned Flags, unsigned Offs, unsigned long Val, int Sub);
 void g_copy (unsigned Size);
-
-/* C1(c) */
 
 /* C1(d) */
 void g_callind (unsigned PullSlot, unsigned ArgSize);
@@ -561,7 +551,6 @@ void g_argframe_end (unsigned Size);
 /* H2 */
 void g_tmpaddr (unsigned Flags);
 const char* g_tmpname (void);
-
 
 
 

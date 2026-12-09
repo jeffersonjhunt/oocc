@@ -1189,12 +1189,14 @@ void g_test (unsigned Flags)
 
 
 
-void n816_truejump (unsigned Label)
+void g_truejump (unsigned Flags attribute ((unused)), unsigned Label)
+/* Jump to Label if the zero flag is clear */
 {
     AddCodeLine ("jne %s", LocalLabelName (Label));
 }
 
-void n816_falsejump (unsigned Label)
+void g_falsejump (unsigned Flags attribute ((unused)), unsigned Label)
+/* Jump to Label if the zero flag is set */
 {
     AddCodeLine ("jeq %s", LocalLabelName (Label));
 }
@@ -1872,7 +1874,7 @@ static int PtrLowOpEq (unsigned Flags, unsigned long Val, int Sub,
 
 
 
-void n816_addeqlocal (unsigned Flags, int Offs, unsigned long Val, int Sub)
+static void AddEqLocal (unsigned Flags, int Offs, unsigned long Val, int Sub)
 /* A local += (or -=) the primary or Val; the result in the primary */
 {
     if (IsL (Flags)) {
@@ -1901,8 +1903,24 @@ void n816_addeqlocal (unsigned Flags, int Offs, unsigned long Val, int Sub)
 
 
 
-void n816_addeqstatic (unsigned Flags, uintptr_t Label, long Offs,
-                       unsigned long Val, int Sub)
+void g_addeqlocal (unsigned Flags, int Offs, unsigned long Val)
+/* Emit += for a local variable */
+{
+    AddEqLocal (Flags, Offs, Val, 0);
+}
+
+
+
+void g_subeqlocal (unsigned Flags, int Offs, unsigned long Val)
+/* Emit -= for a local variable */
+{
+    AddEqLocal (Flags, Offs, Val, 1);
+}
+
+
+
+static void AddEqStatic (unsigned Flags, uintptr_t Label, long Offs,
+                         unsigned long Val, int Sub)
 /* A global or static += (or -=) the primary or Val; the result in the primary */
 {
     char Lo[300], Hi[304];
@@ -1932,7 +1950,25 @@ void n816_addeqstatic (unsigned Flags, uintptr_t Label, long Offs,
 
 
 
-void n816_addeqind (unsigned Flags, unsigned Offs, unsigned long Val, int Sub)
+void g_addeqstatic (unsigned Flags, uintptr_t Label, long Offs,
+                    unsigned long Val)
+/* Emit += for a static variable */
+{
+    AddEqStatic (Flags, Label, Offs, Val, 0);
+}
+
+
+
+void g_subeqstatic (unsigned Flags, uintptr_t Label, long Offs,
+                    unsigned long Val)
+/* Emit -= for a static variable */
+{
+    AddEqStatic (Flags, Label, Offs, Val, 1);
+}
+
+
+
+static void AddEqInd (unsigned Flags, unsigned Offs, unsigned long Val, int Sub)
 /* The object at the address in the primary, plus Offs, += (or -=) Val; the
 ** result in the primary.
 */
@@ -1991,6 +2027,22 @@ void n816_addeqind (unsigned Flags, unsigned Offs, unsigned long Val, int Sub)
     } else {
         AddCodeLine ("sta %s", R);
     }
+}
+
+
+
+void g_addeqind (unsigned Flags, unsigned Offs, unsigned long Val)
+/* Emit += for the location with address in the primary */
+{
+    AddEqInd (Flags, Offs, Val, 0);
+}
+
+
+
+void g_subeqind (unsigned Flags, unsigned Offs, unsigned long Val)
+/* Emit -= for the location with address in the primary */
+{
+    AddEqInd (Flags, Offs, Val, 1);
 }
 
 
@@ -3481,62 +3533,6 @@ void g_scale (unsigned flags, long val)
 
 
 /*****************************************************************************/
-/*                           Special op= functions                           */
-/*****************************************************************************/
-
-
-
-void g_addeqstatic (unsigned flags, uintptr_t label, long offs,
-                    unsigned long val)
-/* Emit += for a static variable */
-{
-    n816_addeqstatic (flags, label, offs, val, 0);
-}
-
-
-
-void g_addeqlocal (unsigned flags, int Offs, unsigned long val)
-/* Emit += for a local variable */
-{
-    n816_addeqlocal (flags, Offs, val, 0);
-}
-
-
-
-void g_addeqind (unsigned flags, unsigned offs, unsigned long val)
-/* Emit += for the location with address in ax */
-{
-    n816_addeqind (flags, offs, val, 0);
-}
-
-
-
-void g_subeqstatic (unsigned flags, uintptr_t label, long offs,
-                    unsigned long val)
-/* Emit -= for a static variable */
-{
-    n816_addeqstatic (flags, label, offs, val, 1);
-}
-
-
-
-void g_subeqlocal (unsigned flags, int Offs, unsigned long val)
-/* Emit -= for a local variable */
-{
-    n816_addeqlocal (flags, Offs, val, 1);
-}
-
-
-
-void g_subeqind (unsigned flags, unsigned offs, unsigned long val)
-/* Emit -= for the location with address in ax */
-{
-    n816_addeqind (flags, offs, val, 1);
-}
-
-
-
-/*****************************************************************************/
 /*                                                                           */
 /*****************************************************************************/
 
@@ -3546,22 +3542,6 @@ void g_jump (unsigned Label)
 /* Jump to specified internal label number */
 {
     AddCodeLine ("jmp %s", LocalLabelName (Label));
-}
-
-
-
-void g_truejump (unsigned flags attribute ((unused)), unsigned label)
-/* Jump to label if zero flag clear */
-{
-    n816_truejump (label);
-}
-
-
-
-void g_falsejump (unsigned flags attribute ((unused)), unsigned label)
-/* Jump to label if zero flag set */
-{
-    n816_falsejump (label);
 }
 
 
