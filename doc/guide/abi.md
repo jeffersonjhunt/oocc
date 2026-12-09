@@ -7,7 +7,7 @@ The contract between compiled C, the runtime, crt0 and hand-written assembly is
 
 Native mode, with A, X and Y 16 bits (M and X clear) and the decimal flag clear, at every call and return. A
 function keeps D, DBR and S as it was called with them, and puts back the direct page's callee-saved registers. A, X,
-Y and the flags are scratch.
+Y and the C, Z, N and V flags are scratch; the I flag is left as the caller had it.
 
 ## Sizes
 

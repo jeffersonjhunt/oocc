@@ -2,7 +2,7 @@
 
 oocc is the C toolchain for the OO-2 and OODOS 2.x: a C compiler, an assembler, a linker and their tools, for the
 W65C816S in native mode, with its own C library. The tools keep cc65's names. Each one's `--version` says
-`<tool> (oocc) <version> - Git <sha>`.
+`<tool> (oocc) <version> - Git <sha>`, or `- N/A` when built outside a git checkout.
 
 ## Start here
 
