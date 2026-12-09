@@ -69,3 +69,39 @@ Tier `undeployed`, class `behaviour` (CI and developer tooling, plus the working
 - 1: nothing.
 
 ## Progress
+
+**Built (624747206), 2026-12-09:**
+- `ci/identity.sh BASE [--head] [--map OLD=NEW]... [--oodos PATH [--oodos-ref REF]] [--oofs PATH] [--cache DIR]`:
+  the base built from `git archive` in `${TMPDIR:-/tmp}/oocc-identity/<full sha>` (reused; its form is stamped, so a
+  change to what it stores builds it again), the working tree (or HEAD) built in a work folder beside it; the checkout
+  is never written. Compared: libwrk's .s and .o, lib/'s .cfg, each .lib's member list and members, the library
+  build's warnings (sorted, and built with `--output-sync`: under `-j` they interleaved mid-line, a false difference
+  seen once in eight runs); the corpus (test/corpus val, ref, misc and test/oocc, 479 sources, each tree's own) in
+  small, small -O, large and large -O: assembly, messages, exit codes. Two builds of one tree differ, in objects only,
+  in the assembly time (OPT_DATETIME), the files' times and the tree's path in the string pool; the objects are parsed
+  and those set aside (with the files' sizes); a .o difference is reported by section. `--map` applies to the base's
+  text, strings and file names. `--oodos`: oodos copied by `git archive` (or cp), oofs at its OOFS_PIN, both made
+  read-only; oodos's own oocc.sh builds OOFS.BIN, os.lib, ECHO.816 and CTEST.816 with XDG_CACHE_HOME in the work
+  folder, where `oocc-identity` (OOCC_PIN=identity) is a link to the base's build, then to this tree's: one path both
+  ways, and no third build. ci/test-map.txt: `none`.
+- `ci/check.sh`: an EXIT trap prints `=== step times, seconds: <label> <s>, ...; total <s>` (wrapped at 120) before the
+  PASSED line, or after a failure with the failing step marked `(failed)`; the runner's build is timed too. The steps,
+  their order and the PASSED line are unchanged.
+- BRIEF.md's "Testing in proportion" list: identity.sh, and answers 3, 4 and 6; README.md mentions the step times and
+  identity.sh.
+
+**Proofs** (arm64, 16 CPUs; base origin/main 0a2af8e64):
+- No change: `identity: SAME` (library 1,744 files, corpus 5,650), six runs in a row; `--head` SAME.
+- A scratch clone with one line added to g_leave (`AddCodeLine ("nop")`): `DIFFERENT (13 classes)`, e.g. corpus small
+  assembly 454 (test/corpus/misc/bug1768.c.s), messages 1 (test/oocc/err/bigfunc.c.msg), libwrk assembly 351,
+  objects by section; with `--oodos`, 16 classes plus OOFS.BIN, ECHO.816 and CTEST.816 named.
+- A rename in the clone (`_OOCLIB_print_integer` to `_OOCLIB_print_int`, the file too): DIFFERENT (8 classes:
+  assembly, strings, member lists, only-in) without `--map`, SAME with it.
+- `--oodos ~/workspace/oodos --oodos-ref origin/main` (926ce20; oofs 60b4ca5): SAME, OOFS.BIN 228,407 bytes,
+  ECHO.816 8,390, CTEST.816 10,393, warnings.txt empty.
+- Errors exit 2: no argument, an unknown ref, `--map` without `=`, a build that fails (its work folder kept).
+- Timings: cold (base built) 4.9 s wall (base 2 s, current 2 s); warm 2.5 s; warm with `--oodos` 3.9 s (oodos 1 s).
+- `ci/test_map.py check`: 1,668 paths, 102 rules.
+- **The check:** `ci/check.sh changed` on arm64 at 624747206 (check.sh changed, so full): "=== oocc ci (changed:
+  full) PASSED: 624747206 on aarch64 (08:49:13)", its step times total 248 s (the largest: OODOS suites 66, oodos/run
+  50, oo2/s1 large 24, oo2/s1 20, the differential 14).
