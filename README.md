@@ -37,7 +37,8 @@ Documentation
 - [doc/oodos.md](doc/oodos.md): C programs for OODOS 2.x.
 - [doc/guide/](doc/guide/README.md): the user guide, a page for each tool (cc65, ca65, ld65, cl65, ar65 and
   od65) with every option, and the memory models, calling convention and libraries. `make install` puts it, with
-  the two pages above, in `share/doc/oocc`.
+  the two pages above and the files they link (this README, spec/, OOCLib's README and licenses/), in
+  `share/doc/oocc`, laid out as in the source tree.
 - [spec/](spec): the native calling convention and data models (abi-65816.md), and run816's host I/O.
 - [doc/style.md](doc/style.md): how the sources are written.
 - [BRIEF.md](BRIEF.md): the project's brief; [plans/](plans): each stage's plan, its questions and the owner's
