@@ -220,3 +220,14 @@ doc/style.md, plans/ and plans/clean-fork.md, the accepted four. `make -C doc zi
 === oocc ci PASSED: 7640d8ba8 on aarch64 (19:52:30)
 
 === oocc ci PASSED: 7640d8ba8 on x86_64 (19:57:32)
+
+### R2: the owner's answers (2026-12-08)
+
+"merge and tag, as recommended"
+1. cl65's `-mm` help line stays removed; fixing `-mm` is in the small unit after 1.0.
+2. No `util` target: left as it is.
+3. README's targets line fixed (`none` and `oodos`; OO-2 images link `oo2.lib` by `oo2.cfg`).
+4. src/Makefile's zip no longer writes cc65's GitHub commit URL into oocc.zip.
+5. The notes describe J4 (each struct-rvalue temporary keeps its slot for the whole function).
+3-5 are content-only edits after the release check (7640d8ba8, both architectures), read before the merge; no new
+check, as the testing rule has it. R2 is merged and the merge commit tagged `oocc-1.0.0`.

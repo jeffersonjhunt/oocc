@@ -9,8 +9,9 @@ assembles and links it, with its own C library.
   ([spec/abi-65816.md](spec/abi-65816.md)).
 - **Two data models:** small, data in one 64 KB bank with 16-bit pointers; and large (`--data-model large`), data
   anywhere with 24-bit pointers. Code spans banks in both.
-- **Two targets:** `oo2`, images the OO-2's ROM monitor calls; and `oodos`, programs for OODOS 2.x
-  (`cl65 -t oodos`), which ld65 writes as `.816` files, the format OODOS loads.
+- **Two targets:** `none`, programs linked by a config you name (run816's, or the OO-2's `oo2.cfg` with
+  `oo2.lib` for images the ROM monitor calls); and `oodos`, programs for OODOS 2.x (`cl65 -t oodos`), which ld65
+  writes as `.816` files, the format OODOS loads.
 - **A C library**, OOCLib, for each, from PDCLib, and a freestanding one for an image with no startup code.
 
 The tools keep cc65's names: cc65, ca65, ld65, ar65, cl65 and od65. Each one's `--version` says
