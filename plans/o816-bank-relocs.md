@@ -150,3 +150,16 @@ By `--bank-align`, against oodos.cfg: FIRST 1,506 to 814, RUNNER 699 to 305, DAT
 6,577 (its code split's calls are long).
 
 **The gate:** `=== oocc ci (changed: native oo2 oodos oodos-ld65 oodos-run oodos-suites) PASSED: 35ccd1187 on aarch64 (18:47:20)` (`flock ... sh ci/check.sh changed`, once, at the branch's last code commit; this Progress is content).
+
+### The review (2026-12-08), for the owner's disposition
+
+One round by a fresh read-only reviewer at 44ef23fba. The premise holds in the loader's code: oodos2/fs/ld.c asks
+the kernel for a bank's start (KP_BANK, MF_BANK in kernel/mem.s) exactly when a segment's alignment byte is 16,
+with no fallback, in every OODOS 2.x tag; ld65 writes that byte from the same value BasesOf reads.
+- R0R-1 (major, real): a relative branch (`brl`, `per`) or an unmasked difference between two bank-aligned
+  segments is written as a constant, silently wrong (`brl far2` from CODE to CODE2, both `align = $10000`: rc 0,
+  bytes 82 fe ff, a BRL into its own instruction), where main refuses it ("it moves with the addresses of two
+  segments"). Moving either segment by a bank changes the value only above the field's bits, and the mask hides
+  that. Reproduced by the owner's session.
+- R0R-2 (nit): doc/oodos.md's "`^sym >> 1` is one" holds only for page-aligned targets now; the two-bank test
+  refuses it for a bank-aligned one.
