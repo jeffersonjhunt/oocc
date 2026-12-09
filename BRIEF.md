@@ -105,7 +105,8 @@ most and changes cc65's front end least:
     that matters and it isn't plain from reading it that it can fail;
   - a refactor shows it changes no output with `ci/identity.sh <base>` (a developer's tool, not a check step): the
     libraries, the corpus in four modes, compiled, assembled and linked, and with `--oodos` oodos's three programs,
-    against the base's; it lists each changed path it doesn't cover (plans/testing-after-1.0.md, answer 2);
+    against the base's; it lists each changed path it doesn't cover (a tool's source is covered only where its
+    changed lines ran, by gcov) (plans/testing-after-1.0.md, answer 2);
   - reviews (the owner, 2026-12-09; plans/testing-after-1.0.md, answers 3, 4 and 6): a unit whose only claim is "no
     output change", shown by `ci/identity.sh` reporting SAME (no difference, and no changed path it doesn't cover:
     NOT COVERED is not SAME), gets no adversarial review; a change to
