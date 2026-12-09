@@ -189,3 +189,14 @@ at 6b5dec5a0 against 1.0.0):
   oodos-suites run split val) PASSED: 6b5dec5a0 on aarch64"; native tests 76 passed in each run, the differential
   2,000 agreed (seeds 1001-3000) and 500 in the large model (3001-3500), 0 failed. No remote gate.
 - **Left:** answer 7's adversarial review.
+
+### The review (2026-12-08) and the owner's dispositions
+
+One round by a fresh read-only reviewer at 7938606fd: no bug. The fold only removed forwarding wrappers; 2,700
+fresh-seed compiles in six modes and 413 of 1.0.0's sources match 1.0.0 (but for pragmas.c and the trampoline
+tests); every remaining pragma, with push/pop, matches 1.0.0. The owner: "as recommended".
+- CU-1 (minor, guard): nothing checks that the remaining pragmas are still known (an unknown pragma only warns,
+  so test/corpus/val/pragmas.c passes with one gone; shown by deleting zpsym and static-locals from the table), and
+  its zpsym names a symbol nothing uses since wrapped-call went. Fixed: val fails if pragmas.c gives "Unknown
+  pragma", and its zpsym names a symbol the file uses.
+- CU-2 (nit): FitBranches made static; the unprefixed globals (HighRegs, ArgSlot, FirstInRegister) accepted.
