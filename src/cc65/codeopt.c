@@ -7,7 +7,7 @@
 /* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE,                          */
 /* under the zlib licence (LICENSE).                                         */
 /*                                                                           */
-/* oocc's own, but for RunOpt, at its end, which was cc65's codeopt.c:       */
+/* oocc's own; RunOpt, at its end, keeps the name and place of cc65's:       */
 /*                                                                           */
 /* (C) 2001-2012, Ullrich von Bassewitz                                      */
 /*                Roemerstrasse 52                                           */
@@ -3183,11 +3183,20 @@ static unsigned RunSteps (CodeSeg* S, int Promoted)
 
 
 
-void RunOpt816 (CodeSeg* S)
-/* Run the native 65816 optimizer over S, until nothing changes */
+void RunOpt (CodeSeg* S)
+/* Run the optimizer: oocc's native one, over S until nothing changes (cc65's
+** 6502 steps went with the 6502 back end: plans/clean-fork.md, unit 3).
+** Without -O, branches out of reach are still made long (C3(d)): ca65 doesn't
+** choose a branch's size.
+*/
 {
     unsigned Pass = 0;
     unsigned Changes;
+
+    if (!S->Optimize) {
+        FitBranches (S);
+        return;
+    }
 
     do {
         Changes = RunSteps (S, 0);
@@ -3222,21 +3231,5 @@ void RunOpt816 (CodeSeg* S)
             OptBranchDist (S);
             Size = CodeSize (S);
         } while (Size < Before);
-    }
-}
-
-
-
-void RunOpt (CodeSeg* S)
-/* Run the optimizer. oocc: the optimizer is the native one, RunOpt816;
-** cc65's 6502 steps went with the 6502 back end (plans/clean-fork.md, unit 3).
-** Without -O, branches out of reach are still made long (C3(d)): ca65 doesn't
-** choose a branch's size.
-*/
-{
-    if (S->Optimize) {
-        RunOpt816 (S);
-    } else {
-        FitBranches (S);
     }
 }

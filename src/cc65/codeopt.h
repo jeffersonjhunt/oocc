@@ -56,9 +56,6 @@ void RunOpt (CodeSeg* S);
 
 /* oocc: the native 65816 optimizer (C3(c)), codeopt.c */
 
-void RunOpt816 (CodeSeg* S);
-/* Run the native 65816 optimizer over S, until nothing changes */
-
 int StepOn (const char* Name);
 /* A native step is on unless OOCC_OPT_OFF names it (a list, any
 ** separator): the -O steps, and codegen's own that the r0 pointer stage
