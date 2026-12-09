@@ -81,3 +81,72 @@ Say "as recommended", or answer by number. The answers are recorded below, verba
    bank-aligned test programs; the parity check allows only the dropped R_HIGHs; the OODOS runs pass, one program
    built with --bank-align; the relocation counts reported as a record.
 5. Plan reviewed by the owner; one adversarial review of the change.
+
+## Progress
+
+**The commits** (branch `fix/o816-bank-relocs`, off `plan/release-1.0` 7212c9998):
+
+1. `89e2067b1` ld65 o816 (`src/ld65/o816.c`): `BasesOf` gives the bases a segment is tried at. A bank-aligned one
+   only a bank and two banks up (the second so that a carry can't hide), both to find whether a field moves with it
+   and to find how; a page-aligned one keeps today's (a page, a bank and its last page to find; a page, its last
+   page, a bank and both to fit). So a 16-bit address into a bank-aligned segment, and its high byte, are written as
+   constants; R_BANK, R_LONG and the `PEA ^x * $100 + >x` case (one R_LONG at the byte before) are as before. The one
+   extra: that PEA case at a segment's first byte, which has no byte before and so was an R_HIGH and an R_BANK, now
+   drops the R_HIGH for a bank-aligned target. The header comment states the rule. The format doesn't change.
+2. `a875cb9d2` `cl65 -t oodos --bank-align`: links by `cfg/oodos-bank.cfg`, oodos.cfg with `align = $10000` on each
+   memory area's first segment (STARTUP, LIBCODE, CODE2-4, LIBCODE2, RODATA); off by default; refused without
+   `-t oodos` or with `-C`. `make lib` copies it to `lib/oodos-bank.cfg`; install takes it from `cfg/` with the rest.
+   cl65 --help lists it.
+3. `9fb406866` the guard in `test/oodos/ld65.sh` (below), `test/oodos/banks.py`, `cmp816.py --bank-high` and
+   `--rodata-code`, and the test map's rules for the two new paths (`cfg/oodos-bank.cfg`: oodos;
+   `test/oodos/banks.py`: oodos-ld65).
+4. `13d11379d` `test/oodos/run.sh`: BANKS.816, databank.c linked by `--bank-align`, every segment checked
+   bank-aligned, run under OODOS and compared with the host's lines (23 runs).
+5. `0641b8b0b`, `35ccd1187` the docs: cl65.sgml's option list and entry, doc/oodos.md's "Bank-aligned programs:
+   --bank-align" (what it does, its cost: a bank's start per segment) and the rule in its Alignment and
+   hand-written-assembly paragraphs, getting-started.md's paragraph and config lists.
+
+**The guard's figures:**
+
+- **Page-aligned programs, the same bytes as main** (origin/main 6c443de53, built from `git archive` in scratch):
+  377 `.816` files linked by both trees from the same sources: every `cl65 -t oodos -O` program of test/oodos's
+  (RUNNER, FIRST, SPLIT, the 11 lean ones, DATABANK.816 by oodos.cfg), KINDS, and the 354 of test/corpus/val and
+  ref that build for OODOS. The 370 without a bank-aligned segment are byte for byte main's; the 7 that differ are
+  exactly the bank-aligned ones (HELLO, KEYS, CLK, SPIN, BLKT, ASM, DATABANK.816's layout), each by its R_HIGHs into
+  bank-aligned segments and nothing else (the counts below). The libraries: their objects are built by cc65, ca65
+  and ar65, which this branch doesn't touch, and differ from the archive build's only in build metadata (the
+  banner's `Git <sha>` against `N/A`, the include files' absolute paths, the times); what they link is the same in
+  all 370.
+- **Two placements** (`banks.py`, in ld65.sh): each `.816` loaded as the loader would (each relocation applied at
+  its target's base) at a rising and a falling placement, page-aligned segments a page in and on their last page,
+  against ld65's own plain link at the same addresses: 10 checks, all agree: HELLO, KEYS, CLK, SPIN, BLKT, ASM,
+  kinds.s with every area bank-aligned (`kinds-bank`: 8 relocations, 15 as it is) and as it is, DATABANK.816's
+  layout, and FIRST by `--bank-align`.
+- **The deliberate break** (not committed): `AddReloc` made to drop R_BANK against a bank-aligned target, ld65 rebuilt.
+  ld65.sh: 26 passed, 13 failed: the two-placement check failed for HELLO, KEYS, CLK, SPIN, BLKT, kinds-bank,
+  databank and first-bank (both placements, e.g. HELLO 6 bytes differing from offset $0031, first-bank's CODE 196 and
+  LIBCODE 34), and the mk816.py parity for the five prog1 programs. ASM and kinds (page-aligned) passed, as they
+  should: ASM's bank bytes are of page-aligned segments. Restored from the commit, rebuilt: 39 passed.
+- **mk816.py's parity** (cmp816.py `--bank-high`, field by field, where it was `cmp`): only mk816.py's R_HIGHs against
+  a bank-aligned segment may be missing, and ld65 may write none: HELLO 38, KEYS 29, CLK 26, SPIN 1, BLKT 61, ASM 8
+  left out; ASM's RODATA kind as before.
+- **The OODOS runs** (`test/oodos/run.sh`): 23 runs, COM1 the host's, BANKS.816 included (5,627,112 cycles against
+  DATABANK.816's 7,502,570, a record).
+
+**Relocations before and after** (a record, not a check):
+
+| Program | Before | After | R_HIGH dropped |
+|---|---|---|---|
+| HELLO.816 | 45 | 7 | 38 |
+| KEYS.816 | 31 | 2 | 29 |
+| CLK.816 | 33 | 7 | 26 |
+| SPIN.816 | 2 | 1 | 1 |
+| BLKT.816 | 80 | 19 | 61 |
+| ASM.816 | 27 | 19 | 8 |
+| DATABANK.816 (RODATA bank-aligned) | 593 | 463 | 130 |
+| all page-aligned programs | | unchanged | 0 |
+
+By `--bank-align`, against oodos.cfg: FIRST 1,506 to 814, RUNNER 699 to 305, DATABANK 593 to 253, SPLIT 6,915 to
+6,577 (its code split's calls are long).
+
+**The gate:** `=== oocc ci (changed: native oo2 oodos oodos-ld65 oodos-run oodos-suites) PASSED: 35ccd1187 on aarch64 (18:47:20)` (`flock ... sh ci/check.sh changed`, once, at the branch's last code commit; this Progress is content).
