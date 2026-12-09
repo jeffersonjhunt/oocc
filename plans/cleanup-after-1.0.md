@@ -65,3 +65,73 @@ Say "as recommended", or answer by number. The answers are recorded below, verba
 7. Every compile's assembly identical to 1.0.0's; the guide and notes updated; one `ci/check.sh changed`; one
    adversarial review.
 8. No version change in this unit; the next release commit decides.
+
+## Progress
+
+Built on cleanup/after-1.0 from c728300ac, a commit an item (2026-12-08):
+
+- be6de371f, answer 1: the internal names (table below) and `OOCC_OPT816_OFF` → `OOCC_OPT_OFF` (codeopt.c,
+  test/oocc/diff.sh; no doc named it).
+- be77a3660, answer 2: the pragmas `align`, `allow-eager-inline`, `inline-stdfuncs`, `register-vars`, `regvaraddr`
+  and `codesize` removed, with the IntStacks only they set (InlineStdFuncs, EagerlyInlineFuncs, EnableRegVars,
+  AllowRegVarAddr, DataAlignment) and IntPragma. `--codesize` (and `-Oi`) stays: it sets CodeSizeFactor, which
+  defines `__OPT_i__`. test/corpus/val/pragmas.c lost the lines; it still names every remaining pragma.
+- 6803eb10e, answer 3: `--check-stack` (cc65 and cl65), `#pragma check-stack` and `#pragma wrapped-call` removed,
+  with CheckStack, g_stackcheck/g_cstackcheck, wrappedcall.c/h, the WrappedCall symbol fields, FD_CALL_WRAPPER and
+  WRAPPED_CALL_USE_BANK. trampoline.c, trampoline-params.c and trampoline-varargs.c, wrapped-call's own tests and
+  skipped natively, were removed with val.sh's list entry (now GOTO).
+- 240ab6425, answer 4: `cc65 -t oodos` with `--data-model small`, in either order, stops: "-t oodos is the large
+  data model: --data-model small can't be used with it" (the last --data-model given counts). One check in
+  test/oocc/run.sh, both orders, the message and no output. `cl65 -t oodos` gives no --data-model, so is unchanged;
+  `cl65 -t oodos --data-model small` now stops at the compiler.
+- faabbe0f4, answer 5: `--memory-model` and `-mm` removed from cc65, `--memory-model` from cl65 (cl65 had no `-mm`:
+  it reads `-mm` as `-m m` and still does); the compiler is always near. Nothing in libsrc/, test/, ci/ or oodos's
+  build used them but run.sh's `cl65 --memory-model far` check (R2's), which went; no "Unknown option" check
+  replaced it (the option table's ordinary refusal; nothing particular to guard).
+- 7efec8eba, answer 6: ci/style's tabs.sh and spaces.sh read `.md` (not test/'s, like the other types). The 52
+  tracked .md files had none; none relies on a two-space line break.
+- 8fe07bbf7, answer 7's docs: doc/guide/cc65.md and cl65.md; doc/release/1.0.0.md's settled known limits each
+  point, in a parenthesis, at **doc/release/next.md**, new: every user-visible change since 1.0.0, for the next
+  release commit's notes (README links it).
+
+**The renames** (src/cc65, and comments in four test/oocc tests):
+
+| Was | Is |
+|---|---|
+| `n816_argframe_begin`, `_end`, `_put`; `n816_callind`, `n816_copy`, `n816_pullfirst`, `n816_tmpaddr`, `n816_tmpname`, `n816_todo` | `g_argframe_begin`, `_end`, `_put`; `g_callind`, `g_copy`, `g_pullfirst`, `g_tmpaddr`, `g_tmpname`, `g_todo` |
+| `StepOn816`, `N816HighRegs`, `N816_ArgSlot`, `N816_FirstInRegister` | `StepOn`, `HighRegs`, `ArgSlot`, `FirstInRegister` |
+| `RunSteps816`, `FitBranches816`, `FunctionArgList816`, `FunctionArgList816Open` | `RunSteps`, `FitBranches`, `FunctionArgList`, `FunctionArgListOpen` |
+| `SIZEOF_FUNCPTR816`, `SIZEOF_DATAPTR816L` | `SIZEOF_FUNCPTR`, `SIZEOF_DATAPTRL` |
+| `OOCC_OPT816_OFF` (the environment) | `OOCC_OPT_OFF` |
+
+**Not renamed, for the owner:** the 58 `n816_x` whose `g_x` exists (each `g_x` is codegen.c's wrapper calling it;
+17 of them have other callers too): n816_add, addaddr_local, addaddr_static, addeqind, addeqlocal, addeqstatic,
+addlocal, addstatic, and, asl, asr, bneg, branch, call, com, dec, div, drop, enter, eq, falsejump, ge, getimmed,
+getind, getlocal, getstatic, gt, inc, initauto, initstatic, lateadjustSP, le, leasp, leave, lt, mod, mul, ne, neg,
+or, preamble, push, putind, putlocal, putstatic, regint, reglong, restore, save, space, sub, swap, switch, test,
+tosint, toslong, truejump, xor; and `RunOpt816` (`RunOpt` exists, its only caller). The runtime helpers
+`n816_mul16`, `udiv16`, `umod16`, `sdiv16`, `smod16` and their 32-bit kin are rt816.s's symbols, in the generated
+code: they keep their names (renaming them would change every output).
+
+**The guard** (oocc-1.0.0, 9cd17a761, built from `git archive` in scratch; against HEAD 8fe07bbf7, and the corpus
+after each code commit):
+- The libraries: libwrk's 369 .s and 391 .o and lib/'s 12 files, 0 differ (version lines filtered; objects
+  compared section by section). The library builds' warnings the same (13 lines).
+- The corpus: 1.0.0's 496 sources of test/oocc, oo2, oodos and corpus val, ref and misc, and S1's 25, in four modes
+  (small, small -O, large, large -O; assembly, messages, exit codes): with `-I include` 6,130 files, with `-t
+  oodos` 6,140. All the same but 1.0.0's pragmas.c and its three trampoline tests, in every mode, as the removals
+  mean: pragmas.c's messages gain "Unknown pragma" for each removed pragma's 14 lines, and its assembly loses
+  `.importzp _func` (the wrapped-call pragma had marked `func` referenced, and `#pragma zpsym ("func")` then
+  imported it); trampoline*.c give "Unknown pragma 'wrapped-call'" warnings where they were errors, so exit 0 and
+  write assembly (the tests are removed). The branch's own pragmas.c compiles silently but its note, and the four
+  tests whose comments changed give 1.0.0's assembly.
+- oodos origin/main 6f2701a with oofs 2e75c899a, built by its oocc.sh in a scratch copy with the 1.0 names (R2's
+  patch; its fs/Makefile link-line hunk by hand, since that line now also links ldrel.o), XDG_CACHE_HOME in scratch:
+  OOFS.BIN (226,387 bytes), ECHO.816 (8,292) and CTEST.816 (10,295) byte-identical between OOCC_PIN=9cd17a761 and
+  8fe07bbf7; warnings.txt empty both ways; oocc's build warnings the same.
+- Run while building: test/oocc/run.sh 77 (then 76, once the --memory-model check went) in small and large -O,
+  val.sh 290 passed (20 listed not run), large/run.sh 45, all passing.
+- **The check:** `ci/check.sh changed` on arm64 at 8fe07bbf7: "oocc ci (changed: diff large native oo2 oodos
+  oodos-suites run split val) PASSED: 8fe07bbf7 on aarch64"; native tests 76 passed in each run, the differential
+  2,000 agreed (seeds 1001-3000) and 500 in the large model (3001-3500), 0 failed. No remote gate.
+- **Left:** the 58 clashing names and RunOpt816 (above), and answer 7's adversarial review.
