@@ -34,7 +34,7 @@ Until it does, OODOS carries on with vbcc at `-O0`.
 - **The licence:** zlib. oocc's own code is under it too, "Copyright (c) 2026 Jefferson J Hunt @ OOE"
   (`LICENSE`); cc65's licence and the other origins' are in `licenses/`, and README.md's "Origins" credits them.
   Its terms bind the fork: keep cc65's notices, don't misrepresent the origin, and **mark altered source plainly as
-  altered** (each altered file's header says so). The tools' banner is oocc's own: `<tool> (oocc) 0.9.0 - Git
+  altered** (each altered file's header says so). The tools' banner is oocc's own: `<tool> (oocc) 1.0.0 - Git
   <sha>`.
 - **The 6502 targets:** superseded 2026-12-08. They no longer have to stay working, and the 6502 output no longer
   has to stay byte-identical until a review after 1.0: what the native toolchain, the oo2 and oodos targets and

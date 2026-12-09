@@ -14,7 +14,7 @@ assembles and links it, with its own C library.
 - **A C library**, OOCLib, for each, from PDCLib, and a freestanding one for an image with no startup code.
 
 The tools keep cc65's names: cc65, ca65, ld65, ar65, cl65 and od65. Each one's `--version` says
-`<tool> (oocc) 0.9.0 - Git <sha>`.
+`<tool> (oocc) 1.0.0 - Git <sha>`.
 
 Building and testing
 --------------------
