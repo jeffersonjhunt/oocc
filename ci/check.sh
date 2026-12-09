@@ -93,7 +93,47 @@ git -C "$ROOT" archive HEAD | tar -x -C "$DIR"
 cd "$DIR"
 
 echo "oocc ci: $SHA on $(uname -m) ($(hostname)), $(cc --version | head -1), -j$J, in $DIR"
-step() { echo "=== $* ($(date +%T))"; "$@"; }
+# Each step's seconds, printed at the end, pass or fail (plans/testing-after-1.0.md, answer 5): "label seconds, ...",
+# the label the command less its plumbing (env, sh, python3, a last bin, test/, .sh, the runner), the model and -O
+# after it, and the total since the export. NOW is the step running, ST when it started.
+T0=$(date +%s)
+TIMES=
+NOW=
+step() {
+    echo "=== $* ($(date +%T))"
+    step_label "$@"
+    ST=$(date +%s)
+    "$@"
+    step_done
+}
+step_label() {
+    NOW=
+    m=
+    i=0
+    for a in "$@"; do
+        i=$((i + 1))
+        [ "$i.$a" != "$#.bin" ] || continue
+        case $a in
+            env | sh | python3 | -I | QUIET=1 | -j* | USER_CFLAGS=* | BUILD_ID=* | OOCC_OPT= | "$RUN816") continue ;;
+            OOCC_MODEL=* | OOCC_OPT=*) m="$m ${a#*=}"; continue ;;
+            "$ROOT"/*) a=${a#"$ROOT"/} ;;
+        esac
+        a=${a#test/}
+        NOW="$NOW ${a%.sh}"
+    done
+    NOW=${NOW# }$m
+}
+step_done() {
+    TIMES="$TIMES, $NOW $(($(date +%s) - ST))"
+    NOW=
+}
+step_times() {
+    l=${TIMES#, }
+    [ -z "$NOW" ] || l="${l:+$l, }$NOW $(($(date +%s) - ST)) (failed)"
+    echo "=== step times, seconds: ${l:-none}; total $(($(date +%s) - T0))" | fold -s -w 120
+}
+TIMED=0
+trap '[ "$TIMED" = 1 ] || step_times' EXIT
 # The first run of the native suites is unoptimised whatever the caller has set; the second sets -O. Either way
 # they link the library as built above, with -O (libsrc/Makefile): no unoptimised library is built
 unset OOCC_OPT
@@ -111,7 +151,10 @@ when asm asm make -C test/asm QUIET=1
 # run816, for the steps that run programs on it (and for a change to run816 itself)
 if any run816 native diff run val ooclib ref misc large free irq split; then
     echo "=== the 65816 runner ($(date +%T))"
+    NOW=ci/run816
+    ST=$(date +%s)
     RUN816=$(sh ci/run816.sh "$DIR/build-run816")
+    step_done
     step sh ci/check-run816.sh "$RUN816" bin
 fi
 # the native libraries, for every step but test/asm's and run816's
@@ -181,6 +224,8 @@ when oo2 oo2-s1 env OOCC_MODEL=large sh test/oo2/s1.sh bin
 # 500 seeds past the small model's, about a quarter of its time
 when diff diff env OOCC_MODEL=large OOCC_DIFF_SEED=3001 OOCC_DIFF_COUNT=500 sh test/oocc/diff.sh "$RUN816" bin
 
+TIMED=1
+step_times
 if [ "$MODE" = all ]; then
     echo "=== oocc ci PASSED: $SHA on $(uname -m) ($(date +%T))"
 else

@@ -51,6 +51,8 @@ ci/check-banner.sh               none
 ci/style/                        none
 ci/remote.sh                     none
 ci/oodos-suites.sh               none
+# a developer's tool (identity against a base), which no check runs
+ci/identity.sh                   none
 ci/check-run816.sh               run816
 # ci/run816.sh also builds ooe-6502 for oo2 and oodos, but only on a cold cache (keyed by ooe-6502.pin, which
 # chooses them itself), so a change to it chooses run816's users alone
