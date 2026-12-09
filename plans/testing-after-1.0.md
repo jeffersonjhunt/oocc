@@ -105,3 +105,21 @@ Tier `undeployed`, class `behaviour` (CI and developer tooling, plus the working
 - **The check:** `ci/check.sh changed` on arm64 at 624747206 (check.sh changed, so full): "=== oocc ci (changed:
   full) PASSED: 624747206 on aarch64 (08:49:13)", its step times total 248 s (the largest: OODOS suites 66, oodos/run
   50, oo2/s1 large 24, oo2/s1 20, the differential 14).
+
+### The review (2026-12-09) and the owner's dispositions
+
+One round by a fresh read-only reviewer at 91d79e526 (findings: scratchpad/testing-review-rv/findings.json).
+check.sh, the test map and BRIEF's wording against answers 3, 4 and 6 were clean. The owner: "as recommended".
+- TR-1 (major, real): a SAME covers only cc65 on the corpus and ca65/ar65 on the libraries; ld65 (without
+  --oodos), cl65, od65, asminc and other cc65 options are never run, so a change there gives SAME (reproduced: an
+  ld65 header-size change, SAME, exit 0). Fix: list the paths changed since BASE and exit 3, "not covered", for
+  any outside what was exercised; assemble and link the corpus with each tree's ca65 and ld65; BRIEF says the
+  no-review rule needs identity to cover every changed path.
+- TR-2 (minor): objects differing only in line numbers read as code changes. Fix: strip line infos, note them.
+- TR-3 (minor): --map is substring-wide, maps segment bytes, reports nothing. Fix: whole identifiers, counts and
+  names printed, no segment-byte mapping.
+- TR-4 (minor): BASE equal to the compared tree gives a hollow SAME. Fix: print the changed-path count; zero is
+  "nothing changed", exit 2.
+- TR-5 (nit): the cache key includes a hash of the script.
+- TR-6 (nit): --oodos-ref defaults to origin/main.
+TR-1's fix is to code found wrong, so the fixes get one short second review.
