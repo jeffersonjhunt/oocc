@@ -3,9 +3,6 @@
 */
 
 void func(void);
-#pragma align(push, 1024)
-#pragma allow-eager-inline(push, on)
-#pragma allow_eager_inline(pop)
 #pragma bss-name(push, "BSS")
 #pragma bss_name(pop)
 #pragma charmap(1, 1)
@@ -13,18 +10,12 @@ void func(void);
 #pragma check_stack(off)
 #pragma code-name(push, "CODE")
 #pragma code_name("CODE")
-#pragma codesize(200)
 #pragma data-name("DATA")
 #pragma data_name("DATA")
-#pragma inline-stdfuncs(off)
-#pragma inline_stdfuncs(on)
 #pragma local-strings(off)
 #pragma local_strings(off)
 #pragma message("in a bottle")
 #pragma optimize(off)
-#pragma register-vars(off)
-#pragma register_vars(on)
-#pragma regvaraddr(on)
 #pragma rodata-name("RODATA")
 #pragma rodata_name("RODATA")
 #pragma signed-chars(off)
