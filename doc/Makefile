@@ -9,64 +9,33 @@ ifneq ($(shell echo),)
   CMD_EXE = 1
 endif
 
-.PHONY: all mostlyclean clean install zip doc html info
+.PHONY: all mostlyclean clean install zip
 
 .SUFFIXES:
 
-htmldir = $(PREFIX)/share/doc/oocc$(DESTPACKAGE_SUFFIX)/html
-infodir = $(PREFIX)/share/info
+# The user guide is markdown, read as it is: nothing to build. install and zip
+# copy it, keeping doc/'s layout so that its links between pages still work.
+docdir = $(PREFIX)/share/doc/oocc$(DESTPACKAGE_SUFFIX)
+
+DOCS  = getting-started.md oodos.md
+GUIDE = $(wildcard guide/*.md)
 
 ifdef CMD_EXE
 
-doc clean install zip:
+install zip:
 
 else # CMD_EXE
 
-SGMLS := $(wildcard *.sgml)
-
-../html/coding.html ../html/index.html: \
-TOC_LEVEL = 0
-
-TOC_LEVEL = 2
-
 INSTALL = install
 
-doc: html info
-
-html: $(addprefix ../html/,$(SGMLS:.sgml=.html) doc.css doc.png)
-
-info: $(addprefix ../info/,$(SGMLS:.sgml=.info))
-
-../html ../info:
-	@mkdir $@
-
-../html/%.html: %.sgml header.html | ../html
-	@cd ../html && linuxdoc -B html -s 0 -T $(TOC_LEVEL) -H ../doc/header.html ../doc/$<
-
-../html/doc.%: doc.% | ../html
-	cp $< ../html
-
-../info/%.info: %.sgml | ../info
-	@cd ../info && linuxdoc -B info ../doc/$<
-
-clean:
-	$(RM) -r ../html ../info
-
 install:
-ifeq ($(wildcard ../html),../html)
-	$(INSTALL) -d $(DESTDIR)$(htmldir)
-	$(INSTALL) -m0644 ../html/*.* $(DESTDIR)$(htmldir)
-endif
-ifeq ($(wildcard ../info),../info)
-	$(INSTALL) -d $(DESTDIR)$(infodir)
-	$(INSTALL) -m0644 ../info/*.* $(DESTDIR)$(infodir)
-endif
+	$(INSTALL) -d $(DESTDIR)$(docdir) $(DESTDIR)$(docdir)/guide
+	$(INSTALL) -m0644 $(DOCS) $(DESTDIR)$(docdir)
+	$(INSTALL) -m0644 $(GUIDE) $(DESTDIR)$(docdir)/guide
 
 zip:
-ifneq "$(wildcard ../html)" ""
-	@cd .. && zip oocc html/*.*
-endif
+	@cd .. && zip oocc $(addprefix doc/,$(DOCS) $(GUIDE))
 
 endif # CMD_EXE
 
-all mostlyclean:
+all mostlyclean clean:

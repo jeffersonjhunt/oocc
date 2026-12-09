@@ -5,14 +5,13 @@ ifneq ($(SILENT),s)
     $(info Using Makefile: $(realpath $(firstword $(MAKEFILE_LIST))) $(MAKECMDGOALS))
 endif
 
-.PHONY: all mostlyclean clean install zip avail unavail bin lib doc html info test checkstyle check checkprefix
+.PHONY: all mostlyclean clean install zip avail unavail bin lib test checkstyle check checkprefix
 
 .SUFFIXES:
 
 all:
 	@$(MAKE) -C src         --no-print-directory $@
 	@$(MAKE) -C libsrc      --no-print-directory $@
-	@$(MAKE) -C doc         --no-print-directory $@
 	@$(MAKE) checkprefix    --no-print-directory
 
 zip:
@@ -33,7 +32,6 @@ endif
 mostlyclean clean:
 	@$(MAKE) -C src        --no-print-directory $@
 	@$(MAKE) -C libsrc     --no-print-directory $@
-	@$(MAKE) -C doc        --no-print-directory $@
 	@$(MAKE) -C test/asm   --no-print-directory clean
 
 avail unavail:
@@ -49,9 +47,6 @@ bin:
 
 lib:
 	@$(MAKE) -C libsrc     --no-print-directory $@
-
-doc html info:
-	@$(MAKE) -C doc        --no-print-directory $@
 
 %65:
 	@$(MAKE) -C src        --no-print-directory $@
