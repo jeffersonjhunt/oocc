@@ -3215,7 +3215,7 @@ static void parseadd (ExprDesc* Expr, int DoArrayRef)
                     flags |= CF_DATABANK;
                 } else if (DataModelLarge && ED_IsLocStack (Expr) && ED_IsAddrExpr (Expr)) {
                     /* oocc C4(e): a local object's address, in bank 0: the
-                    ** same, by n816_addaddr_local's CF_PTRLOW form
+                    ** same, by g_addaddr_local's CF_PTRLOW form
                     */
                     g_scale (CF_INT, rscale);
                     flags |= CF_PTRLOW;
@@ -3481,7 +3481,7 @@ static void parseadd (ExprDesc* Expr, int DoArrayRef)
         Expr->Type = Indirect (Expr->Type);
 
         /* oocc C4(e): a static object's element, its address made by
-        ** n816_addaddr_static's data bank form above, is in the data bank
+        ** g_addaddr_static's data bank form above, is in the data bank
         */
         if (flags & CF_DATABANK) {
             Expr->Flags |= E_DATA_BANK;

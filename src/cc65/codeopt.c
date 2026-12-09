@@ -58,8 +58,8 @@
 **
 ** C4(e): TableIndex runs in the large model too (C4(b) kept it off there).
 ** Its pattern, an address of 16 bits in Y read by a:$n,y, is made there only
-** for a static object's element (n816_addaddr_static's data bank form, then
-** n816_getind with CF_DATABANK): "adc #.loword(sym)", and sym is in the data
+** for a static object's element (g_addaddr_static's data bank form, then
+** g_getind with CF_DATABANK): "adc #.loword(sym)", and sym is in the data
 ** bank, which is DBR (9.3). The step changes no bank: before and after, the
 ** load is through DBR. What it changes is where 16 bits wrap (ADC at $FFFF,
 ** an index into the next bank), the same as in the small model, and the same
@@ -483,7 +483,7 @@ static unsigned OptStoreLoad (CodeSeg* S)
 ** (the load set them; whatever came before the store may not have). The
 ** load must have no label: nothing else reaches it.
 **
-** A long, stored by n816_putlocal and loaded back by n816_getlocal:
+** A long, stored by g_putlocal and loaded back by g_getlocal:
 **
 **              sta     lo,s
 **              tay
@@ -611,7 +611,7 @@ static int OffsetBounded (CodeSeg* S, unsigned I)
 
 static unsigned OptTableIndex (CodeSeg* S)
 /* A table's address added to an offset, then loads indexed from it
-** (codegen.c's n816_addstatic or add of an address, then n816_getind):
+** (codegen.c's g_addstatic or add of an address, then g_getind):
 **
 **              clc
 **              adc     #_table
@@ -738,7 +738,7 @@ static int RunKeepsX (const CodeEntry* E)
 
 static unsigned OptFarPointer (CodeSeg* S)
 /* C4(e), the large data model: a pointer's high word stored to a
-** pseudo-register's bank through X (n816_getlocal's or n816_getstatic's long
+** pseudo-register's bank through X (g_getlocal's or g_getstatic's long
 ** load, then FarGetind's or n816_addeqind's STA, STX):
 **
 **              tax                     sta     r0+2

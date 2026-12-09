@@ -179,7 +179,7 @@ static unsigned ArgFrameNextId;
 /* oocc (H2, plans/rvalue-addr.md): the function's temporaries, a frame of
 ** this kind opened at its entry, always ArgFrames[0] in a function: made
 ** below the first argument's slot with its size a placeholder, and that size
-** put in at its exit (n816_leave), when every temporary is known. With none,
+** put in at its exit (g_leave), when every temporary is known. With none,
 ** the frame's code is taken out again, and the function is as it was.
 */
 static unsigned TmpSize;        /* The bytes of temporaries made so far */
@@ -291,7 +291,7 @@ static void MoveS (int Bytes)
 
 
 
-void n816_preamble (void)
+void g_preamble (void)
 /* The assembler file's preamble */
 {
     AddTextLine (";");
@@ -333,8 +333,8 @@ void n816_preamble (void)
 
 
 
-void n816_enter (unsigned Flags attribute ((unused)),
-                 unsigned ArgSize attribute ((unused)))
+void g_enter (unsigned Flags attribute ((unused)),
+              unsigned ArgSize attribute ((unused)))
 /* The function's entry: the first argument, if it came in A (and X), is
 ** pushed, so that it has a slot at cc65's offset 0 (function.c's offsets).
 */
@@ -351,7 +351,7 @@ void n816_enter (unsigned Flags attribute ((unused)),
 
 
 
-void n816_leave (void)
+void g_leave (void)
 /* The function's exit: drop the locals and the first argument's slot, keeping
 ** the result in A (and X), and return.
 */
@@ -367,7 +367,7 @@ void n816_leave (void)
 
 
 
-void n816_getimmed (unsigned Flags, uintptr_t Val, long Offs)
+void g_getimmed (unsigned Flags, uintptr_t Val, long Offs)
 /* Load a constant into the primary register */
 {
     if ((Flags & CF_CONST) != 0) {
@@ -428,7 +428,7 @@ void n816_getimmed (unsigned Flags, uintptr_t Val, long Offs)
 
 
 
-void n816_getlocal (unsigned Flags, int Offs)
+void g_getlocal (unsigned Flags, int Offs)
 /* Load a local (an auto variable or an argument) into the primary */
 {
     switch (Flags & CF_TYPEMASK) {
@@ -455,11 +455,11 @@ void n816_getlocal (unsigned Flags, int Offs)
 
 
 
-void n816_putlocal (unsigned Flags, int Offs, long Val)
+void g_putlocal (unsigned Flags, int Offs, long Val)
 /* Store the primary (or a constant) into a local, keeping the primary */
 {
     if ((Flags & CF_CONST) != 0) {
-        n816_getimmed (Flags, (uintptr_t) Val, 0);
+        g_getimmed (Flags, (uintptr_t) Val, 0);
     }
     switch (Flags & CF_TYPEMASK) {
         case CF_CHAR:
@@ -497,7 +497,7 @@ void n816_push (unsigned Flags, unsigned long Val)
         AddCodeLine ("pea $%04X", (unsigned) (Val & 0xFFFF));
     } else {
         if ((Flags & CF_CONST) != 0) {
-            n816_getimmed (Flags, Val, 0);
+            g_getimmed (Flags, Val, 0);
         }
         switch (Size) {
             case 1:
@@ -725,7 +725,7 @@ static const char* Operands (unsigned Flags, unsigned long Val)
 
 static int HighWordZero (void)
 /* True if X is known to be 0 here: the last insn emitted is LDX #$0000 (as
-** n816_reglong makes an unsigned value long) and no label waits for the next
+** g_reglong makes an unsigned value long) and no label waits for the next
 ** one, so no other path reaches here.
 */
 {
@@ -1246,7 +1246,7 @@ void n816_dec (unsigned Flags, unsigned long Val)
 
 
 
-void n816_regint (unsigned From)
+void g_regint (unsigned From)
 /* Make the primary an int: a forced char is extended; a long's low word is
 ** already in A.
 */
@@ -1256,7 +1256,7 @@ void n816_regint (unsigned From)
 
 
 
-void n816_tosint (unsigned Flags)
+void g_tosint (unsigned Flags)
 /* Make the top of the stack an int */
 {
     if (IsL (Flags)) {
@@ -1326,7 +1326,7 @@ void n816_swap (unsigned Flags)
 
 
 
-void n816_getstatic (unsigned Flags, uintptr_t Label, long Offs)
+void g_getstatic (unsigned Flags, uintptr_t Label, long Offs)
 /* Load a global or static into the primary (absolute: DBR is 0) */
 {
     const char* L = AbsName (Flags, Label, Offs);
@@ -1358,7 +1358,7 @@ void n816_getstatic (unsigned Flags, uintptr_t Label, long Offs)
 
 
 
-void n816_putstatic (unsigned Flags, uintptr_t Label, long Offs)
+void g_putstatic (unsigned Flags, uintptr_t Label, long Offs)
 /* Store the primary into a global or static, keeping the primary */
 {
     const char* L = AbsName (Flags, Label, Offs);
@@ -1407,7 +1407,7 @@ static void FarLoad (unsigned Offs)
 
 
 static void FarGetind (unsigned Flags, unsigned Offs)
-/* n816_getind in the large data model: the pointer (A/X) into r0, the object
+/* g_getind in the large data model: the pointer (A/X) into r0, the object
 ** read by [r0],y ([r0] at offset 0)
 */
 {
@@ -1438,7 +1438,7 @@ static void FarGetind (unsigned Flags, unsigned Offs)
 
 
 
-void n816_getind (unsigned Flags, unsigned Offs)
+void g_getind (unsigned Flags, unsigned Offs)
 /* Load the object at the address in the primary, plus Offs: indexed by Y
 ** from Offs (C3(b)), as the data is in bank 0 with DBR 0 (it was stored to
 ** r0 and read by (r0),y, twice the cycles)
@@ -1477,7 +1477,7 @@ void n816_getind (unsigned Flags, unsigned Offs)
 
 
 static void FarPutind (unsigned Flags, unsigned Offs)
-/* n816_putind in the large data model: the address (4 bytes) pulled into r0,
+/* g_putind in the large data model: the address (4 bytes) pulled into r0,
 ** the primary stored by [r0],y ([r0] at offset 0) and kept
 */
 {
@@ -1518,7 +1518,7 @@ static void FarPutind (unsigned Flags, unsigned Offs)
 
 
 
-void n816_putind (unsigned Flags, unsigned Offs)
+void g_putind (unsigned Flags, unsigned Offs)
 /* Store the primary at the address on the top of the stack, plus Offs; pop
 ** the address. The primary is kept.
 */
@@ -1604,7 +1604,7 @@ static int InFrame (int Offs)
 
 
 
-void n816_leasp (unsigned Flags, int Offs)
+void g_leasp (unsigned Flags, int Offs)
 /* The primary = the address of a local (the stack is in bank 0; in the large
 ** data model the bank, 0, is in X, or what a constant folded into Offs makes
 ** of it)
@@ -1632,7 +1632,7 @@ void n816_leasp (unsigned Flags, int Offs)
 
 
 
-void n816_addaddr_local (unsigned Flags, int Offs)
+void g_addaddr_local (unsigned Flags, int Offs)
 /* Primary += the address of a local (in the large data model the primary is
 ** a long, and the address is S plus Offs as a long: AddrOffsHigh)
 */
@@ -1678,7 +1678,7 @@ void n816_addaddr_local (unsigned Flags, int Offs)
 
 
 
-void n816_addaddr_static (unsigned Flags, uintptr_t Label, long Offs)
+void g_addaddr_static (unsigned Flags, uintptr_t Label, long Offs)
 /* Primary += the address of a global or static (in the large data model the
 ** primary is a long, and the address's bank is the data bank, ^sym)
 */
@@ -1708,13 +1708,13 @@ void n816_addaddr_static (unsigned Flags, uintptr_t Label, long Offs)
         return;
     }
     AddCodeLine ("clc");
-    /* an offset outside the object: its low 16 bits, as n816_getimmed */
+    /* an offset outside the object: its low 16 bits, as g_getimmed */
     AddCodeLine (Offs < 0 || (Flags & CF_OBJBANK) != 0? "adc #.loword(%s)" : "adc #%s", L);
 }
 
 
 
-void n816_addlocal (unsigned Flags, int Offs)
+void g_addlocal (unsigned Flags, int Offs)
 /* Primary += a local's value */
 {
     if (IsL (Flags)) {
@@ -1724,7 +1724,7 @@ void n816_addlocal (unsigned Flags, int Offs)
     }
     if ((Flags & CF_TYPEMASK) == CF_CHAR) {
         AddCodeLine ("sta r0");
-        n816_getlocal (Flags & ~CF_TEST, Offs);
+        g_getlocal (Flags & ~CF_TEST, Offs);
         AddCodeLine ("clc");
         AddCodeLine ("adc r0");
     } else {
@@ -1735,7 +1735,7 @@ void n816_addlocal (unsigned Flags, int Offs)
 
 
 
-void n816_addstatic (unsigned Flags, uintptr_t Label, long Offs)
+void g_addstatic (unsigned Flags, uintptr_t Label, long Offs)
 /* Primary += a global's or static's value */
 {
     if (IsL (Flags)) {
@@ -1745,7 +1745,7 @@ void n816_addstatic (unsigned Flags, uintptr_t Label, long Offs)
     }
     if ((Flags & CF_TYPEMASK) == CF_CHAR) {
         AddCodeLine ("sta r0");
-        n816_getstatic (Flags & ~CF_TEST, Label, Offs);
+        g_getstatic (Flags & ~CF_TEST, Label, Offs);
         AddCodeLine ("clc");
         AddCodeLine ("adc r0");
     } else {
@@ -1889,9 +1889,9 @@ void n816_addeqlocal (unsigned Flags, int Offs, unsigned long Val, int Sub)
             AddCodeLine ("stx r0+2");
         }
     }
-    n816_getlocal ((Flags & ~(CF_TEST | CF_CONST)), Offs);
+    g_getlocal ((Flags & ~(CF_TEST | CF_CONST)), Offs);
     OpEq (Flags, Val, Sub);
-    n816_putlocal (Flags & ~CF_CONST, Offs, 0);
+    g_putlocal (Flags & ~CF_CONST, Offs, 0);
     Extend (Flags | CF_FORCECHAR);
 }
 
@@ -1920,9 +1920,9 @@ void n816_addeqstatic (unsigned Flags, uintptr_t Label, long Offs,
             AddCodeLine ("stx r0+2");
         }
     }
-    n816_getstatic ((Flags & ~(CF_TEST | CF_CONST)), Label, Offs);
+    g_getstatic ((Flags & ~(CF_TEST | CF_CONST)), Label, Offs);
     OpEq (Flags, Val, Sub);
-    n816_putstatic (Flags & ~CF_CONST, Label, Offs);
+    g_putstatic (Flags & ~CF_CONST, Label, Offs);
     Extend (Flags | CF_FORCECHAR);
 }
 
@@ -2437,7 +2437,7 @@ static void LongOpEq (unsigned Flags, unsigned long Val, int Sub)
 
 
 
-void n816_reglong (unsigned From)
+void g_reglong (unsigned From)
 /* Make the primary a long: X = 0, or the sign of A */
 {
     if (IsL (From)) {
@@ -2456,7 +2456,7 @@ void n816_reglong (unsigned From)
 
 
 
-void n816_toslong (unsigned Flags)
+void g_toslong (unsigned Flags)
 /* Make the int at the top of the stack a long, keeping the primary */
 {
     if (IsL (Flags)) {
@@ -3002,14 +3002,6 @@ const char* GetLabelName (unsigned Flags, uintptr_t Label, long Offs)
 
 
 
-void g_preamble (void)
-/* Generate the assembler code preamble */
-{
-    n816_preamble ();
-}
-
-
-
 void g_fileinfo (const char* Name, unsigned long Size, unsigned long MTime)
 /* If debug info is enabled, place a file info into the source */
 {
@@ -3251,126 +3243,8 @@ void g_mainnoargs (void)
 
 
 /*****************************************************************************/
-/*                          Function entry and exit                          */
-/*****************************************************************************/
-
-
-
-void g_enter (unsigned flags, unsigned argsize)
-/* Function prologue */
-{
-    n816_enter (flags, argsize);
-}
-
-
-
-void g_leave (void)
-/* Function epilogue */
-{
-    n816_leave ();
-}
-
-
-
-/*****************************************************************************/
-/*                           Fetching memory cells                           */
-/*****************************************************************************/
-
-
-
-void g_getimmed (unsigned Flags, uintptr_t Val, long Offs)
-/* Load a constant into the primary register */
-{
-    n816_getimmed (Flags, Val, Offs);
-}
-
-
-
-void g_getstatic (unsigned flags, uintptr_t label, long offs)
-/* Fetch an static memory cell into the primary register */
-{
-    n816_getstatic (flags, label, offs);
-}
-
-
-
-void g_getlocal (unsigned Flags, int Offs)
-/* Fetch specified local object (local var). */
-{
-    n816_getlocal (Flags, Offs);
-}
-
-
-
-void g_getind (unsigned Flags, unsigned Offs)
-/* Fetch the specified object type indirect through the primary register
-** into the primary register
-*/
-{
-    n816_getind (Flags, Offs);
-}
-
-
-
-void g_leasp (unsigned Flags attribute ((unused)), int Offs)
-/* Fetch the address of the specified symbol into the primary register */
-{
-    n816_leasp (Flags, Offs);
-}
-
-
-
-/*****************************************************************************/
-/*                             Store into memory                             */
-/*****************************************************************************/
-
-
-
-void g_putstatic (unsigned flags, uintptr_t label, long offs)
-/* Store the primary register into the specified static memory cell */
-{
-    n816_putstatic (flags, label, offs);
-}
-
-
-
-void g_putlocal (unsigned Flags, int Offs, long Val)
-/* Put data into local object. */
-{
-    n816_putlocal (Flags, Offs, Val);
-}
-
-
-
-void g_putind (unsigned Flags, unsigned Offs)
-/* Store the specified object type in the primary register at the address
-** on the top of the stack
-*/
-{
-    n816_putind (Flags, Offs);
-}
-
-
-
-/*****************************************************************************/
 /*                    type conversion and similiar stuff                     */
 /*****************************************************************************/
-
-
-
-void g_toslong (unsigned flags)
-/* Make sure, the value on TOS is a long. Convert if necessary */
-{
-    n816_toslong (flags);
-}
-
-
-
-void g_tosint (unsigned flags)
-/* Make sure, the value on TOS is an int. Convert if necessary */
-{
-    n816_tosint (flags);
-}
 
 
 
@@ -3389,26 +3263,6 @@ static void g_regchar (unsigned to)
     ** to int.
     */
     g_regint (to | CF_FORCECHAR);
-}
-
-
-
-void g_regint (unsigned from)
-/* Convert the value in the primary register to an int (whose representation
-** is irrelevent of signedness).
-*/
-{
-    n816_regint (from);
-}
-
-
-
-void g_reglong (unsigned from)
-/* Convert the value in the primary register to a long (whose representation
-** is irrelevent of signedness).
-*/
-{
-    n816_reglong (from);
 }
 
 
@@ -3623,28 +3477,6 @@ void g_scale (unsigned flags, long val)
 
 
 /*****************************************************************************/
-/*              Adds and subs of variables fix a fixed address               */
-/*****************************************************************************/
-
-
-
-void g_addlocal (unsigned flags, int offs)
-/* Add a local variable to ax */
-{
-    n816_addlocal (flags, offs);
-}
-
-
-
-void g_addstatic (unsigned flags, uintptr_t label, long offs)
-/* Add a static variable to ax */
-{
-    n816_addstatic (flags, label, offs);
-}
-
-
-
-/*****************************************************************************/
 /*                           Special op= functions                           */
 /*****************************************************************************/
 
@@ -3696,28 +3528,6 @@ void g_subeqind (unsigned flags, unsigned offs, unsigned long val)
 /* Emit -= for the location with address in ax */
 {
     n816_addeqind (flags, offs, val, 1);
-}
-
-
-
-/*****************************************************************************/
-/*                 Add a variable address to the value in ax                 */
-/*****************************************************************************/
-
-
-
-void g_addaddr_local (unsigned flags attribute ((unused)), int offs)
-/* Add the address of a local variable to ax */
-{
-    n816_addaddr_local (flags, offs);
-}
-
-
-
-void g_addaddr_static (unsigned flags, uintptr_t label, long offs)
-/* Add the address of a static variable to ax */
-{
-    n816_addaddr_static (flags, label, offs);
 }
 
 
@@ -4069,7 +3879,7 @@ void g_defdata (unsigned flags, uintptr_t val, long offs)
             (flags & CF_OBJBANK) != 0 && offs != 0) {
             /* oocc (the upstream fixes, the second review's N2): an offset
             ** outside the object keeps the object's bank, as the address
-            ** loaded at run time does (codegen.c's n816_getimmed)
+            ** loaded at run time does (codegen.c's g_getimmed)
             */
             AddDataLine ("\t.word\t.loword(%s)", Label);
             AddDataLine ("\t.byte\t^(%s)", GetLabelName (flags, val, 0));
