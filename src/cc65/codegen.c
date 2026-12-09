@@ -50,7 +50,7 @@
 ** the 16-bit operators, compares, pointers, globals and statics; C1(c) the
 ** 32-bit ones (the "Long" functions at the end). A char with CF_FORCECHAR may
 ** have junk in A's high byte, as the 6502's X is undefined then: every
-** operation extends it first. What isn't built stops with n816_todo.
+** operation extends it first. What isn't built stops with g_todo.
 **
 ** The pseudo-registers: r0 and r1 are each operation's scratch (a binary
 ** operation's right operand is in r0), r2 the runtime helpers', and r3 the
@@ -118,7 +118,7 @@ const char* GetLabelName (unsigned Flags, uintptr_t Label, long Offs);
 
 
 
-void n816_todo (const char* What)
+void g_todo (const char* What)
 /* Report that the native back end can't compile What yet (an error) */
 {
     Error ("The native 65816 back end can't compile %s yet (oocc C1)", What);
@@ -126,7 +126,7 @@ void n816_todo (const char* What)
 
 
 
-unsigned N816_ArgSlot (const Type* T)
+unsigned ArgSlot (const Type* T)
 /* The bytes an argument of type T takes on the stack: 2 or 4 (section 3) */
 {
     unsigned Size = SizeOf (T);
@@ -135,13 +135,13 @@ unsigned N816_ArgSlot (const Type* T)
     } else if (Size <= 4) {
         return 4;
     }
-    n816_todo ("an argument of more than 4 bytes");
+    g_todo ("an argument of more than 4 bytes");
     return 4;
 }
 
 
 
-int N816_FirstInRegister (const FuncDesc* D)
+int FirstInRegister (const FuncDesc* D)
 /* True if D's first argument comes in A (and X) rather than on the stack */
 {
     return D->ParamCount > 0 && (D->Flags & FD_VARIADIC) == 0;
@@ -158,7 +158,7 @@ static unsigned PushSize (unsigned Flags)
         case CF_CHAR:   return (Flags & CF_FORCECHAR)? 1 : 2;
         case CF_INT:    return 2;
         case CF_LONG:   return 4;
-        default:        n816_todo ("this type"); return 2;
+        default:        g_todo ("this type"); return 2;
     }
 }
 
@@ -167,7 +167,7 @@ static unsigned PushSize (unsigned Flags)
 /* Argument frames whose size isn't known yet (a variadic call, a call without
 ** a prototype): made before the arguments are parsed, with the size a
 ** placeholder, __va<Id>, in every operand that reaches past the frame (cc65's
-** offsets at or above Base); n816_argframe_end puts the size in once the
+** offsets at or above Base); g_argframe_end puts the size in once the
 ** arguments are known. Nested calls nest frames.
 */
 typedef struct ArgFrame { int Base; unsigned Id; } ArgFrame;
@@ -223,7 +223,7 @@ static const char* SROffs (int Offs, unsigned Extra)
 {
     int D = Offs - StackPtr + 1 + (int) Extra;
     if (D < 1 || D > 255) {
-        n816_todo ("a local more than 255 bytes from the stack pointer");
+        g_todo ("a local more than 255 bytes from the stack pointer");
         D = 1;
     }
     return StackOperand ((unsigned) D, Offs);
@@ -318,12 +318,12 @@ void n816_preamble (void)
     /* The callee-saved ones, for -O's PromoteSlots (plans/r0-loop.md): only
     ** where it may run, so that other output is as it was
     */
-    if (IS_Get (&Optimize) && StepOn816 ("PromoteSlots")) {
+    if (IS_Get (&Optimize) && StepOn ("PromoteSlots")) {
         AddTextLine ("r4\t= $10");
         AddTextLine ("r5\t= $14");
         AddTextLine ("r6\t= $18");
         AddTextLine ("r7\t= $1C");
-        N816HighRegs = 1;
+        HighRegs = 1;
     }
     /* The model guard (section 9.1): only the model's crt0 exports this, so a
     ** mix of models fails to link. Forced: ca65 drops an import nothing uses.
@@ -340,8 +340,8 @@ void n816_enter (unsigned Flags attribute ((unused)),
 */
 {
     const FuncDesc* D = CurrentFunc->Desc;
-    if (N816_FirstInRegister (D)) {
-        if (N816_ArgSlot (D->SymTab->SymHead->Type) == 4) {
+    if (FirstInRegister (D)) {
+        if (ArgSlot (D->SymTab->SymHead->Type) == 4) {
             AddCodeLine ("phx");
         }
         AddCodeLine ("pha");
@@ -358,8 +358,8 @@ void n816_leave (void)
 {
     const FuncDesc* D = CurrentFunc->Desc;
     unsigned ToDrop = (unsigned) -StackPtr + TmpRegionClose ();
-    if (N816_FirstInRegister (D)) {
-        ToDrop += N816_ArgSlot (D->SymTab->SymHead->Type);
+    if (FirstInRegister (D)) {
+        ToDrop += ArgSlot (D->SymTab->SymHead->Type);
     }
     MoveS ((int) ToDrop);
     AddCodeLine ("rtl");
@@ -389,7 +389,7 @@ void n816_getimmed (unsigned Flags, uintptr_t Val, long Offs)
                 AddCodeLine ("lda #$%04X", (unsigned) (Val & 0xFFFF));
                 break;
             default:
-                n816_todo ("a constant of this type");
+                g_todo ("a constant of this type");
                 break;
         }
     } else {
@@ -448,7 +448,7 @@ void n816_getlocal (unsigned Flags, int Offs)
             }
             break;
         default:
-            n816_todo ("a local of this type");
+            g_todo ("a local of this type");
             break;
     }
 }
@@ -479,7 +479,7 @@ void n816_putlocal (unsigned Flags, int Offs, long Val)
             AddCodeLine ("tya");
             break;
         default:
-            n816_todo ("a local of this type");
+            g_todo ("a local of this type");
             break;
     }
 }
@@ -518,9 +518,9 @@ void n816_push (unsigned Flags, unsigned long Val)
 
 
 
-void n816_pullfirst (unsigned Slot)
+void g_pullfirst (unsigned Slot)
 /* Pull a call's first argument, stored at the top of its argument frame, into
-** A (and X) before the JSL (expr.c's FunctionArgList816).
+** A (and X) before the JSL (expr.c's FunctionArgList).
 */
 {
     AddCodeLine ("pla");
@@ -1182,7 +1182,7 @@ void n816_test (unsigned Flags)
             AddCodeLine ("ora r0");
             break;
         default:
-            n816_todo ("a test of this type");
+            g_todo ("a test of this type");
             break;
     }
 }
@@ -1313,7 +1313,7 @@ void n816_swap (unsigned Flags)
             AddCodeLine ("phy");
             break;
         default:
-            n816_todo ("a swap of chars pushed as chars");
+            g_todo ("a swap of chars pushed as chars");
             break;
     }
 }
@@ -1351,7 +1351,7 @@ void n816_getstatic (unsigned Flags, uintptr_t Label, long Offs)
             }
             break;
         default:
-            n816_todo ("a global of this type");
+            g_todo ("a global of this type");
             break;
     }
 }
@@ -1384,7 +1384,7 @@ void n816_putstatic (unsigned Flags, uintptr_t Label, long Offs)
             }
             break;
         default:
-            n816_todo ("a global of this type");
+            g_todo ("a global of this type");
             break;
     }
 }
@@ -1431,7 +1431,7 @@ static void FarGetind (unsigned Flags, unsigned Offs)
             }
             break;
         default:
-            n816_todo ("an access of this type through a pointer");
+            g_todo ("an access of this type through a pointer");
             break;
     }
 }
@@ -1469,7 +1469,7 @@ void n816_getind (unsigned Flags, unsigned Offs)
             }
             break;
         default:
-            n816_todo ("an access of this type through a pointer");
+            g_todo ("an access of this type through a pointer");
             break;
     }
 }
@@ -1510,7 +1510,7 @@ static void FarPutind (unsigned Flags, unsigned Offs)
             AddCodeLine ("pla");
             break;
         default:
-            n816_todo ("a store of this type through a pointer");
+            g_todo ("a store of this type through a pointer");
             break;
     }
     StackPtr += 4;
@@ -1553,7 +1553,7 @@ void n816_putind (unsigned Flags, unsigned Offs)
             AddCodeLine ("pla");
             break;
         default:
-            n816_todo ("a store of this type through a pointer");
+            g_todo ("a store of this type through a pointer");
             break;
     }
     AddCodeLine ("ply");
@@ -1719,7 +1719,7 @@ void n816_addlocal (unsigned Flags, int Offs)
 {
     if (IsL (Flags)) {
         /* expr.c adds only a char variable this way */
-        n816_todo ("a long variable added in place");
+        g_todo ("a long variable added in place");
         return;
     }
     if ((Flags & CF_TYPEMASK) == CF_CHAR) {
@@ -1740,7 +1740,7 @@ void n816_addstatic (unsigned Flags, uintptr_t Label, long Offs)
 {
     if (IsL (Flags)) {
         /* expr.c adds only a char variable this way */
-        n816_todo ("a long variable added in place");
+        g_todo ("a long variable added in place");
         return;
     }
     if ((Flags & CF_TYPEMASK) == CF_CHAR) {
@@ -1999,7 +1999,7 @@ static void CopyBytes (const char* Src, const char* Dst, unsigned Size)
         return;
     }
     if (Size > 0x8000) {
-        n816_todo ("an initialised object of more than 32 KB");
+        g_todo ("an initialised object of more than 32 KB");
         return;
     }
     AddCodeLine ("ldy #$%04X", Size - 1);
@@ -2058,7 +2058,7 @@ void n816_lateadjustSP (unsigned Label)
 
 
 
-void n816_copy (unsigned Size)
+void g_copy (unsigned Size)
 /* Copy Size bytes to the address under the top of the stack from the one at
 ** the top, popping both; the destination's address is left in the primary
 ** (as memcpy's result).
@@ -2086,7 +2086,7 @@ void n816_copy (unsigned Size)
         return;
     }
     if (Size > 0x8000) {
-        n816_todo ("a copy of more than 32 KB");
+        g_todo ("a copy of more than 32 KB");
         return;
     }
     AddCodeLine ("ldy #$%04X", Size - 1);
@@ -2495,7 +2495,7 @@ void n816_toslong (unsigned Flags)
 
 
 
-void n816_callind (unsigned PullSlot, unsigned ArgSize)
+void g_callind (unsigned PullSlot, unsigned ArgSize)
 /* Call the function whose address is in A/X through r0 and __callr0 (section
 ** 7): the address into r0, then the first argument, PullSlot bytes at the
 ** top of the stack (0: none), into A (and X); ArgSize bytes of the others stay
@@ -2505,7 +2505,7 @@ void n816_callind (unsigned PullSlot, unsigned ArgSize)
     AddCodeLine ("sta r0");
     AddCodeLine ("stx r0+2");
     if (PullSlot) {
-        n816_pullfirst (PullSlot);
+        g_pullfirst (PullSlot);
     }
     AddCodeLine ("jsl f:__callr0");
     MoveS ((int) ArgSize);
@@ -2555,7 +2555,7 @@ void n816_switch (Collection* Nodes, unsigned DefaultLabel, unsigned Depth)
 */
 {
     if (Depth != 1 && Depth != 2 && Depth != 4) {
-        n816_todo ("a switch on this type");
+        g_todo ("a switch on this type");
         return;
     }
     if (Depth == 1) {
@@ -2573,7 +2573,7 @@ void n816_switch (Collection* Nodes, unsigned DefaultLabel, unsigned Depth)
 
 
 
-unsigned n816_argframe_begin (void)
+unsigned g_argframe_begin (void)
 /* Make a frame whose size is a placeholder; returns its Id */
 {
     ArgFrame* F;
@@ -2592,7 +2592,7 @@ unsigned n816_argframe_begin (void)
 
 
 
-void n816_argframe_put (unsigned Flags, unsigned At)
+void g_argframe_put (unsigned Flags, unsigned At)
 /* Store the primary (an int or a long) into the innermost frame's slot At
 ** bytes from its bottom; the primary isn't kept.
 */
@@ -2600,7 +2600,7 @@ void n816_argframe_put (unsigned Flags, unsigned At)
     const ArgFrame* F = &ArgFrames[ArgFrameCount - 1];
     int D = F->Base - StackPtr + 1 + (int) At;
     if (D < 1 || D + ((Flags & CF_TYPEMASK) == CF_LONG? 2 : 0) > 255) {
-        n816_todo ("an argument more than 255 bytes from the stack pointer");
+        g_todo ("an argument more than 255 bytes from the stack pointer");
         return;
     }
     AddCodeLine ("sta %d,s", D);
@@ -2738,7 +2738,7 @@ static int ReplacePlaceholder (CodeEntry* E, const char* Name, unsigned Size)
         return 0;
     }
     if (E->AM == AM65_SR && Rest[0] == '\0' && N > 255) {
-        n816_todo ("a local more than 255 bytes from the stack pointer");
+        g_todo ("a local more than 255 bytes from the stack pointer");
     }
     snprintf (Buf, sizeof (Buf), "%lu%s", N, Rest);
     CE_SetArg (E, Buf);
@@ -2747,7 +2747,7 @@ static int ReplacePlaceholder (CodeEntry* E, const char* Name, unsigned Size)
 
 
 
-void n816_argframe_end (unsigned Size)
+void g_argframe_end (unsigned Size)
 /* The innermost frame's size is now known: put it into every operand that has
 ** its placeholder, and count the frame in StackPtr from here on, as a frame of
 ** known size is.
@@ -2839,7 +2839,7 @@ static unsigned TmpRegionClose (void)
 
 
 
-const char* n816_tmpname (void)
+const char* g_tmpname (void)
 /* The placeholder of the function's frame of temporaries, for an asm
 ** statement's offset of a local past it (asmstmt.c's %o)
 */
@@ -2851,7 +2851,7 @@ const char* n816_tmpname (void)
 
 
 
-void n816_tmpaddr (unsigned Flags)
+void g_tmpaddr (unsigned Flags)
 /* oocc (H2): the primary, a struct of 1, 2 or 4 bytes carried in A (and X)
 ** as a value of the type Flags gives, is put into a new temporary in the
 ** function's frame of them; the primary is then its address (the stack is in
@@ -2870,7 +2870,7 @@ void n816_tmpaddr (unsigned Flags)
         Internal ("No frame of temporaries");
     }
     if (D < 1 || D + (int) Size - 2 > 255) {
-        n816_todo ("a temporary more than 255 bytes from the stack pointer");
+        g_todo ("a temporary more than 255 bytes from the stack pointer");
         return;
     }
     /* Past every argument frame made since: their placeholders */
@@ -3839,7 +3839,7 @@ void g_space (int Space)
 void g_cstackcheck (void)
 /* Check for a C stack overflow */
 {
-    n816_todo ("stack checking");
+    g_todo ("stack checking");
 }
 
 
@@ -3847,7 +3847,7 @@ void g_cstackcheck (void)
 void g_stackcheck (void)
 /* Check for a stack overflow */
 {
-    n816_todo ("stack checking");
+    g_todo ("stack checking");
 }
 
 
@@ -3871,7 +3871,7 @@ void g_sub (unsigned flags, unsigned long val)
 void g_rsub (unsigned flags attribute ((unused)), unsigned long val attribute ((unused)))
 /* Primary = Primary - TOS */
 {
-    n816_todo ("a subtraction");
+    g_todo ("a subtraction");
 }
 
 

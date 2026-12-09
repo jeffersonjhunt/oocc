@@ -122,7 +122,7 @@ static void CopyStruct (ExprDesc* LExpr, ExprDesc* RExpr)
         g_push (CF_PTR | CF_UNSIGNED, 0);
 
         /* oocc: copied inline; the destination's address is the result */
-        n816_copy (SizeOf (ltype));
+        g_copy (SizeOf (ltype));
 
         /* The result is an rvalue referenced in the primary */
         ED_FinalizeRValLoad (LExpr);

@@ -1,6 +1,6 @@
 /* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
 /* oocc C3(b): a call to a function of one parameter, by name, passes its argument in A with no frame
-** (src/cc65/expr.c's FunctionArgList816): the argument's value, not what a deferred increment or decrement
+** (src/cc65/expr.c's FunctionArgList): the argument's value, not what a deferred increment or decrement
 ** leaves after it (f(i++), f(*p++), f(l--), f(c++) for a char), X kept as well as A for a 4-byte argument (a long
 ** whose increment carries into its high word, a function pointer picked by l++); an argument that is itself such
 ** a call; and the stack the same after each (a call through a pointer keeps its frame, and is checked beside them).

@@ -2,7 +2,7 @@
 /* oocc C3(d): a "?:" whose true branch widens an int to a long, its false branch longer than a short branch
 ** reaches (plans/c3d-branch-range.md). cc65 makes the true branch's conversion after the false branch and moves it
 ** back; the sign extension's short branch then reaches over the whole false branch. Unoptimised, it failed to
-** assemble ("Range error"); now FitBranches816 makes it long. Both signs, both branches.
+** assemble ("Range error"); now FitBranches makes it long. Both signs, both branches.
 ** expect: 42 */
 static long pick(int c, int i, long a, long b)
 {

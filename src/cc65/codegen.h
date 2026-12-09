@@ -533,16 +533,16 @@ void g_asmcode (struct StrBuf* B);
 
 /* oocc (codegen.c; spec/abi-65816.md): each g_* function above that
 ** generates code calls the n816_* one of the same name. What isn't built yet
-** stops the compile with an error, through n816_todo.
+** stops the compile with an error, through g_todo.
 */
 
-void n816_todo (const char* What);
+void g_todo (const char* What);
 /* Report that the native back end can't compile What yet (an error) */
 
-unsigned N816_ArgSlot (const Type* T);
+unsigned ArgSlot (const Type* T);
 /* The bytes an argument of type T takes on the stack: 2 or 4 (section 3) */
 
-int N816_FirstInRegister (const FuncDesc* D);
+int FirstInRegister (const FuncDesc* D);
 /* True if D's first argument comes in A (and X) rather than on the stack */
 
 void n816_preamble (void);
@@ -552,7 +552,7 @@ void n816_getimmed (unsigned Flags, uintptr_t Val, long Offs);
 void n816_getlocal (unsigned Flags, int Offs);
 void n816_putlocal (unsigned Flags, int Offs, long Val);
 void n816_push (unsigned Flags, unsigned long Val);
-void n816_pullfirst (unsigned Slot);
+void g_pullfirst (unsigned Slot);
 void n816_add (unsigned Flags, unsigned long Val);
 void n816_call (unsigned Flags, const char* Label, unsigned ArgSize);
 void n816_space (int Space);
@@ -604,21 +604,21 @@ void n816_addeqind (unsigned Flags, unsigned Offs, unsigned long Val, int Sub);
 void n816_initauto (unsigned Label, unsigned Size);
 void n816_initstatic (unsigned InitLabel, unsigned VarLabel, unsigned Size);
 void n816_lateadjustSP (unsigned Label);
-void n816_copy (unsigned Size);
+void g_copy (unsigned Size);
 
 /* C1(c) */
 void n816_reglong (unsigned From);
 void n816_toslong (unsigned Flags);
 
 /* C1(d) */
-void n816_callind (unsigned PullSlot, unsigned ArgSize);
+void g_callind (unsigned PullSlot, unsigned ArgSize);
 /* C1(e) */
-unsigned n816_argframe_begin (void);
-void n816_argframe_put (unsigned Flags, unsigned At);
-void n816_argframe_end (unsigned Size);
+unsigned g_argframe_begin (void);
+void g_argframe_put (unsigned Flags, unsigned At);
+void g_argframe_end (unsigned Size);
 /* H2 */
-void n816_tmpaddr (unsigned Flags);
-const char* n816_tmpname (void);
+void g_tmpaddr (unsigned Flags);
+const char* g_tmpname (void);
 
 void n816_switch (struct Collection* Nodes, unsigned DefaultLabel, unsigned Depth);
 
