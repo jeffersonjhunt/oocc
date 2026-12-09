@@ -1,7 +1,7 @@
 # oocc 1.0.0: the release
 
 Plan, 2026-12-08. The clean fork's six units are merged (main 6c443de53). This plan takes main to oocc 1.0.0: a
-version, notes, a tag, binaries in S3 and a user guide. Nothing new goes into the compiler for 1.0.
+version, notes, a tag and a user guide. The release is the tag and the source: no binaries (the owner, below). Nothing new goes into the compiler for 1.0.
 
 ## What 1.0 is
 
@@ -18,15 +18,13 @@ version, notes, a tag, binaries in S3 and a user guide. Nothing new goes into th
      samples/checkversion.c follow, as in unit 1);
    - `doc/release/1.0.0.md`, the release notes (question 5);
    - `doc/release/PROCEDURE.md`, how a release is made (question 7), replacing upstream's dropped HOWTO-Release.md;
-   - doc/release/oodos-1.0-names.patch regenerated against oodos's main of the day;
+   - doc/release/oodos-1.0-names.patch removed from the repository (the owner, below): the notes carry the renames;
    - the fresh-tree `make -j8 bin lib util` failure fixed (question 8);
    - BRIEF.md brought up to date for 1.0 (its stage table and the superseded 6502 paragraph).
 3. **The release check** on R2's final commit: the full `ci/check.sh` on arm64 here and `ci/remote.sh` on ren
    (x86-64), one host at a time each, under the gate locks. This is the one place the testing rule asks for both.
 4. **Merge R2** on the owner's word, then **tag** the merge commit (question 3) and push the tag to Gitea.
-5. **Binaries** (questions 1 and 2): built from the tag on each architecture, packed, checksummed, and uploaded to
-   S3 on the owner's word; each fetched back over HTTPS and its sha256 checked.
-6. **oodos is told** through the owner: the tag, the notes, and the patch for its one pin move.
+5. **oodos is told** through the owner: the tag and the notes, for its one pin move.
 
 ## The facts
 
@@ -81,3 +79,18 @@ version, notes, a tag, binaries in S3 and a user guide. Nothing new goes into th
    binaries. If question 4 is answered "after", R1 shrinks to nothing and R2 starts now.
 
 Say "as recommended", or answer by number. The answers are recorded below, verbatim, before any work.
+
+## The owner's answers (2026-12-08)
+
+The owner asked: "why would you upload binaries to s3? what is the oodos patch?" The corrected facts: the S3 rule
+(2026-12-05) was made for the OO platform's binaries (cards, images, OODOS); oodos builds oocc from source at its
+pinned commit (oocc.sh), and no one is known to wait on a prebuilt toolchain. The patch is oodos's own build change
+for the new names, which oodos did not ask for (it asked for the renames in the 1.0 notes) and which goes stale as
+oodos's main moves. Revised: no binaries; the patch leaves the repository.
+
+"as revised"
+- Questions 1 and 2: no binaries and no S3 upload for 1.0. The release is the tag, the notes and the source; the
+  getting-started page says how to build. Binaries can be added later if someone needs them.
+- doc/release/oodos-1.0-names.patch is removed from the repository in R2. The release notes carry the rename
+  tables. The patch is kept outside the repository, for the owner to pass on if oodos wants it.
+- Questions 3-9: not yet answered.
