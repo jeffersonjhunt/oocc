@@ -164,3 +164,17 @@ TR-1's fix is to code found wrong, so the fixes get one short second review.
   links added about 2-4 s a tree (cold 4.9 s and warm 2.5 s before).
 - **The check:** `ci/check.sh changed` on arm64 at 97b0079c0 (full): "=== oocc ci (changed: full) PASSED: 97b0079c0
   on aarch64 (09:14:25)", step times total 229 s.
+
+### The second review (2026-12-09) and the owner's dispositions
+
+A short second round at a4bc76766 (findings: scratchpad/testing-review-rv2/findings.json), on the fixes alone.
+The owner: "as recommended".
+- TR2-1 (major, real, revision of TR-1): a tool's source or a Makefile counts as covered because the tool was
+  built and run, not because the changed code ran (reproduced: ld65's map-file heading "Modules list:" to "Module
+  list:" gives SAME, exit 0; map and label files are read by three suites). Fix: build the current tree's tools
+  with `gcc --coverage`; a changed hunk is covered only if its lines ran, and hunks that did not make the result
+  NOT COVERED; print each covered path with how it was covered. If coverage adds more than about a minute, back to
+  the owner first.
+- TR2-2 (minor): content is only *.md, licenses/ and LICENSE (doc/Makefile is not content).
+- TR2-3 (nit): strip() checks it read each section exactly, else the raw section is compared.
+- TR2-4 (nit): the script unsets OOCC_HOME, OOCC_LIB, OOCC_OBJ, OOCC_CFG, OOCC_INC, OOCC_ASMINC, PREFIX, DESTDIR.
