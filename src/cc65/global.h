@@ -68,7 +68,6 @@ extern IntStack         WritableStrings;        /* Literal strings are r/w */
 extern IntStack         LocalStrings;           /* Emit string literals immediately */
 extern IntStack         StaticLocals;           /* Make local variables static */
 extern IntStack         SignedChars;            /* Use 'signed char' as the underlying type of 'char' */
-extern IntStack         CheckStack;             /* Generate stack overflow checks */
 extern IntStack         Optimize;               /* Optimize flag */
 extern IntStack         CodeSizeFactor;         /* Size factor for generated code */
 

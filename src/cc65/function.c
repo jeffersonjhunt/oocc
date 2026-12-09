@@ -469,11 +469,6 @@ void NewFunc (SymEntry* Func, FuncDesc* D)
     /* Generate function entry code if needed */
     g_enter (CG_CallFlags (Func->Type), F_GetParamSize (CurrentFunc));
 
-    /* If stack checking code is requested, emit a call to the helper routine */
-    if (IS_Get (&CheckStack)) {
-        g_stackcheck ();
-    }
-
     /* Setup the stack */
     StackPtr = 0;
 

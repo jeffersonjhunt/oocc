@@ -55,7 +55,6 @@
 #include "scanstrbuf.h"
 #include "symtab.h"
 #include "pragma.h"
-#include "wrappedcall.h"
 
 
 
@@ -70,7 +69,6 @@ typedef enum {
     PRAGMA_ILLEGAL = -1,
     PRAGMA_BSS_NAME,
     PRAGMA_CHARMAP,
-    PRAGMA_CHECK_STACK,
     PRAGMA_CODE_NAME,
     PRAGMA_DATA_NAME,
     PRAGMA_LOCAL_STRINGS,
@@ -80,7 +78,6 @@ typedef enum {
     PRAGMA_SIGNED_CHARS,
     PRAGMA_STATIC_LOCALS,
     PRAGMA_WARN,
-    PRAGMA_WRAPPED_CALL,
     PRAGMA_WRITABLE_STRINGS,
     PRAGMA_ZPSYM,
 } pragma_t;
@@ -95,8 +92,6 @@ static const struct Pragma {
     { "bss-name",               PRAGMA_BSS_NAME           },
     { "bss_name",               PRAGMA_BSS_NAME           },
     { "charmap",                PRAGMA_CHARMAP            },
-    { "check-stack",            PRAGMA_CHECK_STACK        },
-    { "check_stack",            PRAGMA_CHECK_STACK        },
     { "code-name",              PRAGMA_CODE_NAME          },
     { "code_name",              PRAGMA_CODE_NAME          },
     { "data-name",              PRAGMA_DATA_NAME          },
@@ -112,8 +107,6 @@ static const struct Pragma {
     { "static-locals",          PRAGMA_STATIC_LOCALS      },
     { "static_locals",          PRAGMA_STATIC_LOCALS      },
     { "warn",                   PRAGMA_WARN               },
-    { "wrapped-call",           PRAGMA_WRAPPED_CALL       },
-    { "wrapped_call",           PRAGMA_WRAPPED_CALL       },
     { "writable-strings",       PRAGMA_WRITABLE_STRINGS   },
     { "writable_strings",       PRAGMA_WRITABLE_STRINGS   },
     { "zpsym",                  PRAGMA_ZPSYM              },
@@ -543,92 +536,6 @@ ExitPoint:
 
 
 
-static void WrappedCallPragma (pragma_scope_t Scope, StrBuf* B)
-/* Handle the wrapped-call pragma */
-{
-    StrBuf      S = AUTO_STRBUF_INITIALIZER;
-    const char *Name;
-    long Val;
-    SymEntry *Entry;
-
-    /* Only PES_IMM is supported */
-    CHECK (Scope == PES_IMM);
-
-    /* Check for the "push" or "pop" keywords */
-    switch (ParsePushPop (B)) {
-
-        case PP_NONE:
-            Error ("Push or pop required");
-            break;
-
-        case PP_PUSH:
-            break;
-
-        case PP_POP:
-            PopWrappedCall();
-
-            /* Done */
-            goto ExitPoint;
-
-        case PP_ERROR:
-            /* Bail out */
-            goto ExitPoint;
-
-        default:
-            Internal ("Invalid result from ParsePushPop");
-
-    }
-
-    /* A symbol argument must follow */
-    if (!SB_GetSym (B, &S, NULL)) {
-        goto ExitPoint;
-    }
-
-    /* Skip the following comma */
-    if (!GetComma (B)) {
-        /* Error already flagged by GetComma */
-        Error ("Value or the word 'bank' required for wrapped-call identifier");
-        goto ExitPoint;
-    }
-
-    /* Next must be either a numeric value, or "bank" */
-    if (HasStr (B, "bank")) {
-        Val = WRAPPED_CALL_USE_BANK;
-    } else if (!GetNumber (B, &Val)) {
-        Error ("Value required for wrapped-call identifier");
-        goto ExitPoint;
-    }
-
-    if (!(Val == WRAPPED_CALL_USE_BANK) && (Val < 0 || Val > 255)) {
-        Error ("Identifier must be between 0-255");
-        goto ExitPoint;
-    }
-
-    /* Get the string */
-    Name = SB_GetConstBuf (&S);
-    Entry = FindSym(Name);
-
-    /* Check if the name is valid */
-    if (Entry && (Entry->Flags & SC_TYPEMASK) == SC_FUNC) {
-
-        PushWrappedCall(Entry, (unsigned int) Val);
-        Entry->Flags |= SC_REF;
-        GetFuncDesc (Entry->Type)->Flags |= FD_CALL_WRAPPER;
-
-    } else {
-
-        /* Segment name is invalid */
-        Error ("Wrapped-call target does not exist or is not a function");
-
-    }
-
-ExitPoint:
-    /* Call the string buf destructor */
-    SB_Done (&S);
-}
-
-
-
 static void CharMapPragma (pragma_scope_t Scope, StrBuf* B)
 /* Change the character map */
 {
@@ -854,11 +761,6 @@ static void ParsePragmaString (StrBuf* B)
             CharMapPragma (PES_IMM, B);
             break;
 
-        case PRAGMA_CHECK_STACK:
-            /* TODO: PES_SCOPE maybe? */
-            FlagPragma (PES_FUNC, Pragma, B, &CheckStack);
-            break;
-
         case PRAGMA_CODE_NAME:
             /* PES_FUNC is the only sensible option so far */
             SegNamePragma (PES_FUNC, PRAGMA_CODE_NAME, B);
@@ -897,11 +799,6 @@ static void ParsePragmaString (StrBuf* B)
         case PRAGMA_STATIC_LOCALS:
             /* TODO: PES_STMT or even PES_EXPR (PES_DECL) maybe? */
             FlagPragma (PES_FUNC, Pragma, B, &StaticLocals);
-            break;
-
-        case PRAGMA_WRAPPED_CALL:
-            /* PES_IMM is the only sensible option */
-            WrappedCallPragma (PES_IMM, B);
             break;
 
         case PRAGMA_WARN:

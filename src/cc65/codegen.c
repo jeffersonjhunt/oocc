@@ -3836,22 +3836,6 @@ void g_space (int Space)
 
 
 
-void g_cstackcheck (void)
-/* Check for a C stack overflow */
-{
-    g_todo ("stack checking");
-}
-
-
-
-void g_stackcheck (void)
-/* Check for a stack overflow */
-{
-    g_todo ("stack checking");
-}
-
-
-
 void g_add (unsigned flags, unsigned long val)
 /* Primary = TOS + Primary */
 {

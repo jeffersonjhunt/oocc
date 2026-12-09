@@ -106,7 +106,6 @@ static void Usage (void)
             "  --add-source\t\t\tInclude source as comment\n"
             "  --all-cdecl\t\t\tMake functions default to __cdecl__\n"
             "  --bss-name seg\t\tSet the name of the BSS segment\n"
-            "  --check-stack\t\t\tGenerate stack overflow checks\n"
             "  --code-bank-limit n\t\tNatively, split a file's code at n bytes a segment (oocc)\n"
             "  --code-name seg\t\tSet the name of the CODE segment\n"
             "  --codesize x\t\t\tAccept larger code by factor x\n"
@@ -289,15 +288,6 @@ static void OptBssName (const char* Opt attribute ((unused)), const char* Arg)
 
     /* Set the name */
     SetSegName (SEG_BSS, Arg);
-}
-
-
-
-static void OptCheckStack (const char* Opt attribute ((unused)),
-                           const char* Arg attribute ((unused)))
-/* Handle the --check-stack option */
-{
-    IS_Set (&CheckStack, 1);
 }
 
 
@@ -645,7 +635,6 @@ int main (int argc, char* argv[])
         { "--add-source",           0,      OptAddSource            },
         { "--all-cdecl",            0,      OptAllCDecl             },
         { "--bss-name",             1,      OptBssName              },
-        { "--check-stack",          0,      OptCheckStack           },
         { "--code-bank-limit",      1,      OptCodeBankLimit        },
         { "--code-name",            1,      OptCodeName             },
         { "--codesize",             1,      OptCodeSize             },

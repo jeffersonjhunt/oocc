@@ -6,8 +6,6 @@ void func(void);
 #pragma bss-name(push, "BSS")
 #pragma bss_name(pop)
 #pragma charmap(1, 1)
-#pragma check-stack(on)
-#pragma check_stack(off)
 #pragma code-name(push, "CODE")
 #pragma code_name("CODE")
 #pragma data-name("DATA")
@@ -23,8 +21,6 @@ void func(void);
 #pragma static-locals(off)
 #pragma static_locals(on)
 #pragma warn(unused-param, on)
-#pragma wrapped-call(push, func, 0)     // push is required for this #pragma
-#pragma wrapped_call(push, func, 1)
 #pragma writable-strings(on)
 #pragma writable_strings(off)
 #pragma zpsym("func")

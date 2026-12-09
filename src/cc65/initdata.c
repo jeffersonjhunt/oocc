@@ -64,7 +64,6 @@
 #include "shift.h"
 #include "standard.h"
 #include "symtab.h"
-#include "wrappedcall.h"
 #include "typeconv.h"
 #include "initdata.h"
 

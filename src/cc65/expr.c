@@ -1084,9 +1084,6 @@ static void FunctionCall (ExprDesc* Expr)
     }
 
     /* Parse the argument list and pass them to the called function */
-    if (!IsFuncPtr && Expr->Sym && Expr->Sym->V.F.WrappedCall) {
-        g_todo ("a wrapped call");
-    }
     ArgSize = FunctionArgList (Func, Expr, IsFuncPtr? &PullSlot : 0);
 
     if (ArgSize > 0xFF && (Func->Flags & FD_VARIADIC) != 0) {
@@ -1113,11 +1110,6 @@ static void FunctionCall (ExprDesc* Expr)
         }
         ++Expr->Type;
 
-    } else if (Expr->Sym && Expr->Sym->V.F.WrappedCall) {
-        /* Refused above (g_todo): cc65's 6502 trampoline code went with
-        ** the 6502 back end (plans/clean-fork.md, unit 3)
-        */
-        g_call (CG_CallFlags (Expr->Type), Expr->Sym->V.F.WrappedCall->Name, ArgSize);
     } else {
         /* Normal function */
         g_call (CG_CallFlags (Expr->Type), (const char*) Expr->Name, ArgSize);

@@ -771,7 +771,6 @@ static void Usage (void)
             "  --bss-name seg\t\tSet the name of the BSS segment\n"
             "  --cc-args options\t\tPass options to the compiler\n"
             "  --cfg-path path\t\tSpecify a config file search path\n"
-            "  --check-stack\t\t\tGenerate stack overflow checks\n"
             "  --code-bank-limit n\t\tNatively, split a file's code at n bytes a segment (oocc)\n"
             "  --code-name seg\t\tSet the name of the CODE segment\n"
             "  --codesize x\t\t\tAccept larger code by factor x\n"
@@ -893,15 +892,6 @@ static void OptCfgPath (const char* Opt attribute ((unused)), const char* Arg)
 /* Config file search path (linker) */
 {
     CmdAddArg2 (&LD65, "--cfg-path", Arg);
-}
-
-
-
-static void OptCheckStack (const char* Opt attribute ((unused)),
-                           const char* Arg attribute ((unused)))
-/* Handle the --check-stack option */
-{
-    CmdAddArg (&CC65, "--check-stack");
 }
 
 
@@ -1299,7 +1289,6 @@ int main (int argc, char* argv [])
         { "--bss-name",            1, OptBssName            },
         { "--cc-args",             1, OptCCArgs             },
         { "--cfg-path",            1, OptCfgPath            },
-        { "--check-stack",         0, OptCheckStack         },
         { "--code-bank-limit",     1, OptCodeBankLimit      },
         { "--code-name",           1, OptCodeName           },
         { "--codesize",            1, OptCodeSize           },

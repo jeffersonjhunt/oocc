@@ -97,9 +97,9 @@ lists() {
     # - answer 3 (i): inline 6502 assembly, or cc65's 6502 routines (callax). The decompressors' tests (lz4, lzsa1,
     #   lzsa2, zx02, zx02_fast) were removed (plans/clean-fork.md, unit 3):
     ASM6502="booltrans bug2748 bug2811 bug897 optimizer-bug-pr2262 optshift pr2951 shift-test jmp-callax"
-    # - answer 3 (ii): computed goto; calls wrapped by #pragma wrapped-call:
-    GOTO_WRAP="bug1209-ind-goto-rev bug1211-ice-move-refs-1 computedgoto trampoline trampoline-params
-    trampoline-varargs"
+    # - answer 3 (ii): computed goto. (The tests of #pragma wrapped-call, trampoline, trampoline-params and
+    #   trampoline-varargs, went with the pragma: plans/cleanup-after-1.0.md):
+    GOTO="bug1209-ind-goto-rev bug1211-ice-move-refs-1 computedgoto"
     # - answer 3 (iii): conversions between function and data pointers:
     FNPTR="nullptr"
     # - answer 7: the test is wrong (UPSTREAM-BUGS.md): lib_common_strrchr expects cc65's strrchr(s, 0) to give
@@ -134,7 +134,7 @@ lists() {
 if [ "$1" = "--skips" ]; then
     lists
     for n in $ASM6502; do echo "$n skip answer 3 (i): inline 6502 assembly, or cc65's 6502 routines"; done
-    for n in $GOTO_WRAP; do echo "$n skip answer 3 (ii): computed goto, or a call wrapped by #pragma wrapped-call"; done
+    for n in $GOTO; do echo "$n skip answer 3 (ii): computed goto"; done
     for n in $FNPTR; do echo "$n skip answer 3 (iii): a conversion between function and data pointers"; done
     for n in $WRONG; do echo "$n skip answer 7: the test is wrong (UPSTREAM-BUGS.md)"; done
     for n in $ZP; do echo "$n skip answer 8: data in the 6502's zero page"; done
@@ -163,7 +163,7 @@ VAL=$R/test/corpus/val
 W=$(mktemp -d "${TMPDIR:-/tmp}/oocc-val.XXXXXX")
 
 lists
-SKIP=" $(echo $ASM6502 $GOTO_WRAP $FNPTR $WRONG $ZP $CTYPE $LARGE_MODEL) "
+SKIP=" $(echo $ASM6502 $GOTO $FNPTR $WRONG $ZP $CTYPE $LARGE_MODEL) "
 
 fail=0
 skipped=0

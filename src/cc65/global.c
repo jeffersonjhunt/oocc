@@ -60,7 +60,6 @@ IntStack WritableStrings    = INTSTACK(0);  /* Literal strings are r/w */
 IntStack LocalStrings       = INTSTACK(0);  /* Emit string literals immediately */
 IntStack StaticLocals       = INTSTACK(0);  /* Make local variables static */
 IntStack SignedChars        = INTSTACK(0);  /* Make characters signed by default */
-IntStack CheckStack         = INTSTACK(0);  /* Generate stack overflow checks */
 IntStack Optimize           = INTSTACK(0);  /* Optimize flag */
 IntStack CodeSizeFactor     = INTSTACK(100);/* Size factor for generated code */
 

@@ -443,12 +443,6 @@ void g_drop (unsigned Space);
 void g_space (int space);
 /* Create or drop space on the stack */
 
-void g_cstackcheck (void);
-/* Check for a C stack overflow */
-
-void g_stackcheck (void);
-/* Check for a stack overflow */
-
 void g_add (unsigned flags, unsigned long val);
 void g_sub (unsigned flags, unsigned long val);
 void g_rsub (unsigned flags, unsigned long val);
