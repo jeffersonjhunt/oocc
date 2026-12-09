@@ -132,7 +132,8 @@ searched before the compiled-in one:
 | `OOCC_CFG` | ld65 | link configs |
 
 cc65's own names (`CC65_HOME`, `CC65_INC`, `CA65_INC`, `LD65_LIB`, `LD65_OBJ`, `LD65_CFG`) are not read. Each tool's
-search order is in its manual: `doc/cc65.sgml`, `doc/ca65.sgml` and `doc/ld65.sgml`.
+search order is on its page of the guide: [cc65](guide/cc65.md#include-files), [ca65](guide/ca65.md#where-include-files-are-found)
+and [ld65](guide/ld65.md#where-files-are-found).
 
 ## More
 
@@ -140,4 +141,4 @@ search order is in its manual: `doc/cc65.sgml`, `doc/ca65.sgml` and `doc/ld65.sg
 - [oodos.md](oodos.md): OODOS 2.x programs.
 - [spec/abi-65816.md](../spec/abi-65816.md): the calling convention and the data models.
 - [spec/run816-hostio.md](../spec/run816-hostio.md): run816's host input and output.
-- The tools' manuals, `doc/*.sgml`: every option.
+- [The user guide](guide/README.md): every tool's options, the configs, the libraries.
