@@ -69,7 +69,11 @@
 ** constants, written with no relocation: wherever the loader puts the segment
 ** they hold the same (plans/o816-bank-relocs.md, oodos's ask). Its bank byte
 ** is still relocated (bank), and so is a 24-bit address into it (long). A
-** page-aligned segment's fields are relocated as they always were.
+** page-aligned segment's fields are relocated as they always were. A value
+** that a bank-aligned segment changes only above its field (a branch to
+** another segment, an unmasked difference) is constant for that segment
+** alone, but with a second segment it is refused, as a field that moves with
+** two is.
 **
 ** That is a test at those few bases, not a proof: a field that uses an
 ** address other than linearly can look constant at all of them and be
@@ -380,33 +384,53 @@ static unsigned O816WriteExpr (ExprNode* E, int Signed, unsigned Size,
     O816Desc*       D = Data;
     unsigned long   Mask = (Size == 4)? 0xFFFFFFFFUL : ((1UL << (8 * Size)) - 1);
     unsigned long   F0;
+    unsigned long   V0;
     unsigned        Target = SEGS_MAX;
+    unsigned        Moves = SEGS_MAX;
     unsigned        I;
     unsigned        K;
 
     CHECK (Size >= 1 && Size <= 4);
 
     /* Which segments it moves with: each moved to the bases the loader may
-    ** give it
+    ** give it. A bank-aligned segment moved a bank may change the value only
+    ** above the field (a branch or a difference to another segment, where
+    ** the field holds the low bits of a value that also moves with it): the
+    ** field stays as it is for that segment alone, but not with another
+    ** that moves too, so the value as a whole is compared for it, and a
+    ** value that moves with two segments, in its field or above, is refused
     */
     F0 = (unsigned long) GetExprVal (E) & Mask;
+    V0 = (unsigned long) GetExprVal (E) & 0xFFFFFFFFUL;
     for (I = 0; I < D->Count; ++I) {
         long     Bases[4];
         unsigned N = BasesOf (D->Segs + I, 1, Bases);
         unsigned B;
+        int      InField;
         for (B = 0; B < N; ++B) {
             if (FieldAt (D, I, Bases[B], E, Mask) != F0) {
                 break;
             }
         }
+        InField = (B < N);
+        if (!InField && D->Segs[I].Align == ALIGN_BANK) {
+            for (B = 0; B < N; ++B) {
+                if (FieldAt (D, I, Bases[B], E, 0xFFFFFFFFUL) != V0) {
+                    break;
+                }
+            }
+        }
         if (B < N) {
-            if (Target != SEGS_MAX) {
+            if (Moves != SEGS_MAX) {
                 xsprintf (Why, sizeof (Why), "it moves with the addresses of two segments, %s and %s",
-                          GetString (D->Segs[Target].M->Name), GetString (D->Segs[I].M->Name));
+                          GetString (D->Segs[Moves].M->Name), GetString (D->Segs[I].M->Name));
                 SegExprWhy = Why;
                 return SEG_EXPR_NOT_RELOCATABLE;
             }
-            Target = I;
+            Moves = I;
+            if (InField) {
+                Target = I;
+            }
         }
     }
 
