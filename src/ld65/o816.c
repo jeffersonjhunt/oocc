@@ -54,13 +54,22 @@
 ** The relocations come from the expressions themselves, in the way mk816.py
 ** finds them from whole links, but one field at a time and in one link: every
 ** expression a segment holds is evaluated with every segment at base 0, then
-** again with one segment moved a page, a bank, and to the last page it may
-** start on in its bank. A field that doesn't change is a constant. One that
-** changes with exactly one segment, as an address's high byte (1, high), its
-** bank byte (2, bank) or a 24-bit address (3, long) does, is relocated against
-** that segment, and holds its value at base 0: the address less the segment's
-** base, as the format has it. Anything else is refused, with the reason and
-** the module and line it comes from.
+** again with one segment moved to the bases the loader may give it (BasesOf).
+** A page-aligned segment is moved a page, a bank, and to the last page it may
+** start on in its bank. A bank-aligned one is moved only a bank and two banks
+** (the second so that a carry can't hide a change), since the loader puts it
+** at a bank's start and nowhere else. A field that doesn't change is a
+** constant. One that changes with exactly one segment, as an address's high
+** byte (1, high), its bank byte (2, bank) or a 24-bit address (3, long) does,
+** is relocated against that segment, and holds its value at base 0: the
+** address less the segment's base, as the format has it. Anything else is
+** refused, with the reason and the module and line it comes from.
+**
+** So a 16-bit address into a bank-aligned segment, and its high byte, are
+** constants, written with no relocation: wherever the loader puts the segment
+** they hold the same (plans/o816-bank-relocs.md, oodos's ask). Its bank byte
+** is still relocated (bank), and so is a 24-bit address into it (long). A
+** page-aligned segment's fields are relocated as they always were.
 **
 ** That is a test at those few bases, not a proof: a field that uses an
 ** address other than linearly can look constant at all of them and be
@@ -269,6 +278,36 @@ static long LastPage (const O816Seg* S)
 
 
 
+static unsigned BasesOf (const O816Seg* S, int Find, long* Bases)
+/* The bases besides 0 at which a segment is tried, in Bases; returns their
+** count. A bank-aligned segment, which the loader puts only at a bank's
+** start: a bank up, and two (so that a carry into a byte can't hide). A
+** page-aligned one, to find whether a field moves with it (Find): a page up,
+** a bank up and its last page; to find how: a page up, its last page, a bank
+** up, and both.
+*/
+{
+    long Last = LastPage (S);
+    if (S->Align == ALIGN_BANK) {
+        Bases[0] = (long) BANK;
+        Bases[1] = 2 * (long) BANK;
+        return 2;
+    }
+    if (Find) {
+        Bases[0] = (long) PAGE;
+        Bases[1] = (long) BANK;
+        Bases[2] = Last;
+        return 3;
+    }
+    Bases[0] = (long) PAGE;
+    Bases[1] = Last;
+    Bases[2] = (long) BANK;
+    Bases[3] = (long) BANK + Last;
+    return 4;
+}
+
+
+
 static unsigned long Predict (unsigned long F0, unsigned Size, unsigned Kind, unsigned Byte, long Base)
 /* The field a relocation of Kind at Byte gives, from F0 at base 0, with its
 ** target at Base
@@ -347,14 +386,20 @@ static unsigned O816WriteExpr (ExprNode* E, int Signed, unsigned Size,
 
     CHECK (Size >= 1 && Size <= 4);
 
-    /* Which segments it moves with: each moved a page, a bank, and to its
-    ** last page
+    /* Which segments it moves with: each moved to the bases the loader may
+    ** give it
     */
     F0 = (unsigned long) GetExprVal (E) & Mask;
     for (I = 0; I < D->Count; ++I) {
-        if (FieldAt (D, I, (long) PAGE, E, Mask) != F0 ||
-            FieldAt (D, I, (long) BANK, E, Mask) != F0 ||
-            FieldAt (D, I, LastPage (D->Segs + I), E, Mask) != F0) {
+        long     Bases[4];
+        unsigned N = BasesOf (D->Segs + I, 1, Bases);
+        unsigned B;
+        for (B = 0; B < N; ++B) {
+            if (FieldAt (D, I, Bases[B], E, Mask) != F0) {
+                break;
+            }
+        }
+        if (B < N) {
             if (Target != SEGS_MAX) {
                 xsprintf (Why, sizeof (Why), "it moves with the addresses of two segments, %s and %s",
                           GetString (D->Segs[Target].M->Name), GetString (D->Segs[I].M->Name));
@@ -371,18 +416,14 @@ static unsigned O816WriteExpr (ExprNode* E, int Signed, unsigned Size,
     }
 
     /* The first kind that gives the field at every base the loader may choose
-    ** for its segment: a page up, its last page, a bank up, and both
+    ** for its segment (BasesOf)
     */
     for (K = 0; K < 4 && Kinds[Size-1][K][0][0] != 0; ++K) {
         const unsigned char (*R)[2] = Kinds[Size-1][K];
-        long     Last = LastPage (D->Segs + Target);
         long     Bases[4];
+        unsigned N = BasesOf (D->Segs + Target, 0, Bases);
         unsigned B;
-        Bases[0] = (long) PAGE;
-        Bases[1] = Last;
-        Bases[2] = (long) BANK;
-        Bases[3] = (long) BANK + Last;
-        for (B = 0; B < 4; ++B) {
+        for (B = 0; B < N; ++B) {
             unsigned long P = Predict (F0, Size, R[0][0], R[0][1], Bases[B]);
             if (R[1][0] != 0) {
                 P = Predict (P, Size, R[1][0], R[1][1], Bases[B]);
@@ -391,7 +432,7 @@ static unsigned O816WriteExpr (ExprNode* E, int Signed, unsigned Size,
                 break;
             }
         }
-        if (B == 4) {
+        if (B == N) {
             WriteVal (D->F, F0, Size);
             if (R[1][0] != 0 && D->SegOffs + Offs > 0) {
                 /* A high byte with the bank above it is a 24-bit address
@@ -402,7 +443,13 @@ static unsigned O816WriteExpr (ExprNode* E, int Signed, unsigned Size,
                 */
                 AddReloc (D, D->SegOffs + Offs - 1, R_LONG, Target);
             } else {
-                AddReloc (D, D->SegOffs + Offs + R[0][1], R[0][0], Target);
+                /* A high byte with the bank above it at a segment's first
+                ** byte: both, but for a bank-aligned target, whose high
+                ** byte the loader can't change
+                */
+                if (R[0][0] != R_HIGH || D->Segs[Target].Align != ALIGN_BANK) {
+                    AddReloc (D, D->SegOffs + Offs + R[0][1], R[0][0], Target);
+                }
                 if (R[1][0] != 0) {
                     AddReloc (D, D->SegOffs + Offs + R[1][1], R[1][0], Target);
                 }
