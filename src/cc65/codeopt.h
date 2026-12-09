@@ -68,12 +68,6 @@ extern int HighRegs;
 ** PromoteSlots may use them
 */
 
-void FitBranches (CodeSeg* S);
-/* Without -O: each branch out of a short branch's reach made long (BRA to
-** JMP, a conditional branch to its long form), until none grows; nothing
-** else changes
-*/
-
 
 
 /* End of codeopt.h */

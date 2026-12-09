@@ -3115,7 +3115,7 @@ static int BranchDist (CodeSeg* S, unsigned From, CodeEntry* To)
 
 
 
-void FitBranches (CodeSeg* S)
+static void FitBranches (CodeSeg* S)
 /* Without -O: each branch out of a short branch's reach made long (BRA to
 ** JMP, a conditional branch to its long form), until none grows; nothing
 ** else changes. A template's short branch may be moved out of reach by the
