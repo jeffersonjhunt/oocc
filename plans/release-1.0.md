@@ -175,3 +175,13 @@ After the fixes: the checklist holds 553 items, 0 failing (225 options, cl65 `-m
 checked against this build; 8 inert pragmas); every command example was run again (23, all exit 0).
 
 === oocc ci (changed: asm native oo2 oodos oodos-suites) PASSED: f38a8d4a0 on aarch64 (19:38:46)
+
+### R1's open points (the owner, 2026-12-08)
+
+"merge R1, 1 and 2 as recommended". R1 merged (d5ef9c8cc).
+1. `--memory-model far` fails (cl65 passes it to ca65 too, and `ca65 -mm far` refuses the compiler's own
+   `jmp` to a local label: "Range error (Address size 3 does not match fragment size 2)"; reproduced). In R2, cl65
+   passes `--memory-model` to the compiler only, with one test that a `far` build links. Whether the option should
+   exist at all goes to the small unit after 1.0.
+2. The installed README.md's dead links: R2 installs the top-level LICENSE as well; the other four (BRIEF.md,
+   doc/style.md, two plans) are developer material and accepted.
