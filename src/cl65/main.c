@@ -1127,7 +1127,10 @@ static void OptMemoryModel (const char* Opt attribute ((unused)), const char* Ar
     } else if (MemoryModel == MMODEL_HUGE) {
         Error ("Unsupported memory model: %s", Arg);
     } else {
-        CmdAddArg2 (&CA65, "-mm", Arg);
+        /* oocc: the compiler's alone. Its far model only marks each function far for the assembler (the code is
+        ** the same), and ca65 -mm far refuses the compiler's own jmp to a local label (plans/release-1.0.md, R1's
+        ** open point 1).
+        */
         CmdAddArg2 (&CC65, "-mm", Arg);
     }
 }
