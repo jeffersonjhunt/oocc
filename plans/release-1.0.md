@@ -93,4 +93,9 @@ oodos's main moves. Revised: no binaries; the patch leaves the repository.
   getting-started page says how to build. Binaries can be added later if someone needs them.
 - doc/release/oodos-1.0-names.patch is removed from the repository in R2. The release notes carry the rename
   tables. The patch is kept outside the repository, for the owner to pass on if oodos wants it.
-- Questions 3-9: not yet answered.
+- Questions 3-9, then: "as recommended" (with plans/o816-bank-relocs.md's questions). 3 the tag is `oocc-1.0.0`,
+  annotated, on R2's merge commit; 4 the manuals become markdown for 1.0, cut to what oocc supports, every option
+  checked against the tools, and the .sgml and its linuxdoc build go (R1); 5 the release notes as listed; 6 main
+  stays at 1.0.0 until the next release commit, no -dev suffix; 7 doc/release/PROCEDURE.md, the steps as a
+  checklist, without binaries or S3; 8 the fresh-tree build fixed in R2; 9 the order R0 (plans/o816-bank-relocs.md),
+  R1 (the guide), then R2, the release check on both architectures, the merge and the tag.

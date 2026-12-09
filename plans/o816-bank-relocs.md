@@ -67,3 +67,17 @@ OOBASIC with oocc's ld65 at 1.0 instead of fixing mk816.py.
    one adversarial review of the change. **Recommended:** as stated; oodos's loader and format don't change.
 
 Say "as recommended", or answer by number. The answers are recorded below, verbatim, before any code.
+
+## The owner's answers (2026-12-08)
+
+"as recommended"
+1. The fix goes in for 1.0, as unit R0, before the release commit (R2).
+2. Its scope is the loader's rule: a bank-aligned target is tested only at bank bases, so every field into it that
+   the loader can't change is written without a relocation (in practice the R_HIGHs). R_BANK and R_LONG stay;
+   page-aligned segments are untouched.
+3. `cl65 -t oodos --bank-align` links by cfg/oodos-bank.cfg (every memory area bank-aligned), off by default; the
+   docs say it costs a bank start per segment.
+4. The guard as listed: page-aligned programs and libraries identical to main; a two-bank-base check for the
+   bank-aligned test programs; the parity check allows only the dropped R_HIGHs; the OODOS runs pass, one program
+   built with --bank-align; the relocation counts reported as a record.
+5. Plan reviewed by the owner; one adversarial review of the change.
