@@ -105,11 +105,10 @@ most and changes cc65's front end least:
     that matters and it isn't plain from reading it that it can fail;
   - a refactor shows it changes no output with `ci/identity.sh <base>` (a developer's tool, not a check step): the
     libraries, the corpus in four modes, compiled, assembled and linked, and with `--oodos` oodos's three programs,
-    against the base's; it lists each changed path it doesn't cover (a tool's source is covered only where its
-    changed lines ran, by gcov) (plans/testing-after-1.0.md, answer 2);
-  - reviews (the owner, 2026-12-09; plans/testing-after-1.0.md, answers 3, 4 and 6): a unit whose only claim is "no
-    output change", shown by `ci/identity.sh` reporting SAME (no difference, and no changed path it doesn't cover:
-    NOT COVERED is not SAME), gets no adversarial review; a change to
+    against the base's, and lists the files changed (plans/testing-after-1.0.md, answer 2);
+  - reviews (the owner, 2026-12-09; plans/testing-after-1.0.md, answers 3, 4 and 6, and "Simplified"): a refactor
+    skips adversarial review when `ci/identity.sh` says SAME and every changed file it lists is under src/cc65,
+    src/ca65, src/ar65, libsrc or include; any other changed file keeps the one review round. A change to
     behaviour, an interface or what a user sees keeps its one round, and docs about to become the authority keep
     theirs, against the code;
   - review findings that are doc or comment fixes, or nits, are fixed without asking and listed in the report; those

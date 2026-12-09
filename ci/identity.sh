@@ -30,25 +30,10 @@
 # tree's path in its strings (two builds of one tree differ in these alone). Its line numbers (line infos, spans and
 # the references to them) are compared apart: an object differing in them alone is a note, not a difference.
 #
-# What a SAME covers: each path that differs between BASE and the tree compared is
-#   - read as input: a C or assembly source or header compiled or assembled here (the dependencies cc65 and ca65
-#     report), or a cfg/ file copied into lib/;
-#   - ran: a .c or .h under src/ each of whose changed hunks ran. The current tree's tools are built with gcc
-#     --coverage -O0 (their outputs are compared with the base's, built as usual, so any effect of that is a
-#     difference) and gcov says which lines ran; the base's are compiled so too, for which of its lines hold code.
-#     A hunk is covered if one of its new lines ran; if no line of it holds code on either side (a declaration, a
-#     brace), if it is inside a function that ran; or if it differs from the base only in comments and white
-#     space. Anything else is not covered: lines that held code and now hold none (a deletion, `if (x && 0)`), code
-#     that didn't run, and a table, macro or type at file scope;
-#   - ran, for src/Makefile and libsrc/Makefile (built as `make -C src bin`, `make -C libsrc all`): each hunk in a
-#     rule make ran (make --trace; a define's body, if an $(eval $(call ...)) of it ran), or comments only;
-#   - content (*.md, licenses/, LICENSE: listed, not blocking);
-#   - or not covered: anything else (the top Makefile, od65, asminc/ files nothing assembled, test scripts, ci/ ...).
-#
-# It prints the changed paths' count, one line per class of difference (a count and an example), each map's
-# replacements, then the verdict: `identity: SAME` (exit 0), `identity: DIFFERENT (<n> classes)` (exit 1),
-# `identity: NOT COVERED (<n> paths)`, no difference but a changed path not covered, never SAME (exit 3), or
-# `identity: nothing changed` (exit 2). A usage or build error, or nothing compared, exits 2.
+# It prints the files changed between BASE and the tree compared (git diff --name-only --no-renames, and untracked
+# files), each map's replacements, one line per class of difference (a count and an example), then the verdict:
+# `identity: SAME` (exit 0) or `identity: DIFFERENT (<n> classes)` (exit 1). Nothing changed, a usage or build
+# error, or nothing compared exits 2. What a SAME lets a unit skip is BRIEF.md's rule, by the files listed.
 
 set -e
 # (an installed oocc's or another tree's: each tree's tools must find their own)
@@ -57,7 +42,7 @@ SELF=$(cd "$(dirname "$0")" && pwd)/$(basename "$0")
 MODES="small small-O large large-O"
 
 # Internal: --compile TREE OUT FILE...: each FILE (relative to TREE) in each mode, into OUT/MODE/FILE: .s, .msg
-# (stdout and stderr), .rc (exit code) and .d (its dependencies) by cc65; then .amsg, .arc and .ad by ca65; .lmsg,
+# (stdout and stderr) and .rc (exit code) by cc65; then .amsg and .arc by ca65; .lmsg,
 # .lrc and .bin (the image's sha256) by ld65; in the large model .cmsg, .crc and .816 (sha256) by cl65 -t oodos
 if [ "${1:-}" = --compile ]; then
     tree=$2 out=$3
@@ -86,8 +71,8 @@ if [ "${1:-}" = --compile ]; then
             o=$out/$m/$f
             mkdir -p "${o%/*}"
             # shellcheck disable=SC2086 # a is words
-            run "" bin/cc65 $a -I include --create-dep "$o.d" -o "$o.s" "$f" || continue
-            run a bin/ca65 --create-dep "$o.ad" -o "$o.o" "$o.s" || continue
+            run "" bin/cc65 $a -I include -o "$o.s" "$f" || continue
+            run a bin/ca65 -o "$o.o" "$o.s" || continue
             run l bin/ld65 -C "lib/$cfg.cfg" -o "$o.image" "$o.o" "lib/$lib.lib" || true
             sum "$o.image" "$o.bin"
             case $m in
@@ -153,7 +138,7 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 2' INT TERM
 
-# The paths that differ between BASE and the tree compared (both sides of a rename)
+# The files that differ between BASE and the tree compared (both sides of a rename)
 if [ "$HEAD" = 1 ]; then
     WHAT="HEAD ($(git -C "$ROOT" rev-parse --short HEAD))"
     git -C "$ROOT" diff --name-only --no-renames "$SHA" HEAD >"$W/changed"
@@ -162,39 +147,19 @@ else
     { git -C "$ROOT" diff --name-only --no-renames "$SHA" && git -C "$ROOT" ls-files -o --exclude-standard; } |
         LC_ALL=C sort -u >"$W/changed"
 fi
-# and their hunks (-U0), for what ran
-if [ "$HEAD" = 1 ]; then
-    git -C "$ROOT" diff -U0 --no-renames "$SHA" HEAD >"$W/hunks"
-else
-    git -C "$ROOT" diff -U0 --no-renames "$SHA" >"$W/hunks"
-fi
-echo "ci/identity.sh: $WHAT against $SHA: $(wc -l <"$W/changed" | tr -d ' ') paths changed"
+echo "ci/identity.sh: $WHAT against $SHA: $(wc -l <"$W/changed" | tr -d ' ') files changed"
 if [ ! -s "$W/changed" ]; then
     echo "identity: nothing changed"
     exit 2
 fi
 
-# build SIDE [COVERAGE]: SIDE/tree's tools (make -C src bin, as make bin does), then its libraries (make -C libsrc,
-# as make lib does) with cc65 and ca65 through wrappers that keep their dependencies in SIDE/deps; each log whole per
-# command (its warnings are compared, so not interleaved with another's), and make's --trace. With COVERAGE, the
-# tools by gcc --coverage -O0. A failed build is kept.
+# build SIDE: SIDE/tree's make bin and make lib, each log whole per command (the library's warnings are compared, so
+# not interleaved with another's). A failed build is kept.
 build() {
-    t=$1/tree
-    mkdir -p "$1/wrap" "$1/deps"
-    for x in cc65 ca65; do
-        printf '#!/bin/sh\nd=$(mktemp "%s/XXXXXXXX")\npwd >"$d.cwd"\nexec "%s" --create-dep "$d" "$@"\n' \
-            "$1/deps" "$t/bin/$x" >"$1/wrap/$x"
-        chmod +x "$1/wrap/$x"
-    done
-    if [ -n "${2:-}" ]; then
-        set -- "$1" "USER_CFLAGS=--coverage -O0" LDFLAGS=--coverage
-    else
-        set -- "$1"
-    fi
-    make -j"$J" --output-sync=target --trace QUIET=1 "BUILD_ID=Git identity" -C "$t/src" bin "$@" \
-        >"$1/bin.log" 2>&1 || failed "$1/bin.log"
-    make -j"$J" --output-sync=target --trace QUIET=1 -C "$t/libsrc" all CC65="$1/wrap/cc65" CA65="$1/wrap/ca65" \
-        >"$1/lib.log" 2>&1 || failed "$1/lib.log"
+    make -j"$J" --output-sync=target QUIET=1 "BUILD_ID=Git identity" -C "$1/tree" bin >"$1/bin.log" 2>&1 ||
+        failed "$1/bin.log"
+    make -j"$J" --output-sync=target QUIET=1 "BUILD_ID=Git identity" -C "$1/tree" lib >"$1/lib.log" 2>&1 ||
+        failed "$1/lib.log"
 }
 failed() {
     tail -20 "$1" >&2
@@ -235,16 +200,11 @@ else
     nb=$(mktemp -d "$B.XXXXXX")
     trap 'rm -rf "$nb"; cleanup' EXIT
     mkdir "$nb/tree"
-    # (built here, then moved: its objects' strings and its dependencies name this folder)
+    # (built here, then moved: its objects' strings name this folder)
     echo "$nb" >"$nb/.builtat"
     git -C "$ROOT" archive "$SHA" | tar -x -C "$nb/tree"
     echo "ci/identity.sh: building the base in $B"
     build "$nb"
-    # its tools compiled again by gcc --coverage, for their line tables alone (which lines hold code)
-    mkdir "$nb/cov"
-    cp -R "$nb/tree/src" "$nb/cov/src"
-    make -j"$J" QUIET=1 "BUILD_ID=Git identity" -C "$nb/cov/src" bin "USER_CFLAGS=--coverage -O0" \
-        LDFLAGS=--coverage >"$nb/cov.log" 2>&1 || failed "$nb/cov.log"
     outputs "$nb"
     : >"$nb/.done"
     if ! mv -T "$nb" "$B" 2>/dev/null; then
@@ -271,7 +231,7 @@ for p in sys.stdin.buffer.read().split(b"\0"):
         sys.stdout.buffer.write(p + b"\0")' "$ROOT" |
         tar -C "$ROOT" --null -T - -cf - | tar -x -C "$C/tree"
 fi
-build "$C" coverage
+build "$C"
 outputs "$C"
 T2=$(date +%s)
 
@@ -319,10 +279,10 @@ T3=$(date +%s)
 # The comparison
 printf '%s' "$MAPS" >"$W/maps"
 set +e
-python3 -I - "$B" "$C" "$W/maps" "$W/changed" "$W/hunks" "$OD" <<'EOF'
-import json, os, re, subprocess, sys
+python3 -I - "$B" "$C" "$W/maps" "$W/changed" "$OD" <<'EOF'
+import os, re, sys
 
-B, C, mapfile, changedfile, hunkfile, OD = sys.argv[1:7]
+B, C, mapfile, changedfile, OD = sys.argv[1:6]
 MODES = ["small", "small-O", "large", "large-O"]
 ID = "A-Za-z0-9_"
 
@@ -577,211 +537,15 @@ if OD:
                 open(c, "rb").read().replace(f"{OD}/current".encode(), b"<out>"):
             differ(f"oodos: {os.path.basename(p)}", p)
 
-# What this run read of each tree: the dependencies cc65 and ca65 reported (the libraries' builds, the corpus), the
-# sources compiled, and cfg/'s files copied into lib/
-def read_by(side, built):
-    tree = side + "/tree"
-    roots = [d + "/tree/" for d in built]
-    got = set()
-    def add(p, cwd):
-        p = os.path.normpath(os.path.join(cwd, p))
-        for r in roots:
-            if p.startswith(r):
-                got.add(p[len(r):])
-                return
-    def deps(f, cwd):
-        line = open(f, encoding="latin-1").read().replace("\\\n", " ").split("\n", 1)[0]
-        if ":" in line:
-            for p in line.split(":", 1)[1].split():
-                add(p, cwd)
-    for d, _, fs in os.walk(side + "/deps"):
-        for f in fs:
-            if not f.endswith(".cwd") and os.path.exists(os.path.join(d, f + ".cwd")):
-                deps(os.path.join(d, f), open(os.path.join(d, f + ".cwd")).read().strip())
-    for d, _, fs in os.walk(side + "/out/corpus"):
-        for f in fs:
-            if f.endswith((".d", ".ad")):
-                deps(os.path.join(d, f), roots[0])
-    got.update(open(side + "/out/sources").read().split())
-    for d, _, fs in os.walk(tree):
-        rel = os.path.relpath(d, tree)
-        for f in fs:
-            p = os.path.normpath(os.path.join(rel, f))
-            if rel == "lib" and f.endswith(".cfg"):
-                got.add("cfg/" + f)
-    return got
-
-read = read_by(B, [BUILT, B]) | read_by(C, [C])
-
-# gcov's lines and functions, by file: what ran, of the current tree's tools (its .gcda), and which lines hold code,
-# of the base's (their .gcno, never run)
-CT = C + "/tree"
-def gcov(top, ext):
-    lines, funcs = {}, {}
-    for d, _, fs in os.walk(top + "/wrk"):
-        data = sorted(os.path.join(d, f) for f in fs if f.endswith(ext))
-        if not data:
-            continue
-        out = subprocess.run(["gcov", "-t", "--json-format", "-o", d] + data, cwd=top + "/src",
-                             capture_output=True, text=True).stdout
-        for doc in out.splitlines():
-            doc = doc.strip()
-            if not doc.startswith("{"):
-                continue
-            for f in json.loads(doc)["files"]:
-                p = os.path.relpath(os.path.normpath(os.path.join(top, "src", f["file"])), top)
-                got = lines.setdefault(p, {})
-                for l in f["lines"]:
-                    got[l["line_number"]] = got.get(l["line_number"], 0) + l["count"]
-                funcs.setdefault(p, []).extend((g["start_line"], g["end_line"], g["execution_count"])
-                                               for g in f["functions"])
-    return lines, funcs
-ran_lines, ran_funcs = gcov(CT, ".gcda")
-base_lines, _ = gcov(B + "/cov", ".gcno")
-
-# What make ran (--trace), of src/Makefile and libsrc/Makefile: the lines of its rules, and of the defines whose
-# $(eval $(call ...)) ran
-def make_ran(mk, log):
-    try:
-        text = open(CT + "/" + mk, encoding="latin-1").read().splitlines()
-    except FileNotFoundError:
-        return set()
-    defines = {}
-    for i, l in enumerate(text):
-        m = re.match(r"define\s+(\S+)", l)
-        if m:
-            j = i
-            while j < len(text) and not text[j].startswith("endef"):
-                j += 1
-            defines[m.group(1)] = (i + 1, j + 1)
-    used = set()
-    def define(name):
-        if name in defines and defines[name][0] not in used:
-            a, z = defines[name]
-            used.update(range(a, z + 1))
-            for l in text[a - 1:z]:
-                for n in re.findall(r"call\s+([A-Za-z_0-9]+)", l):
-                    define(n)
-    for n in set(int(x) for x in re.findall(r"^Makefile:(\d+): ", open(C + "/" + log, encoding="latin-1").read(),
-                                               re.M)):
-        if n > len(text):
-            continue
-        if "$(eval" in text[n - 1]:
-            for name in re.findall(r"call\s+([A-Za-z_0-9]+)", text[n - 1]):
-                define(name)
-            continue
-        a = n
-        while a > 1 and text[a - 1].startswith("\t"):
-            a -= 1
-        z = n
-        while z < len(text) and text[z].startswith("\t"):
-            z += 1
-        used.update(range(a, z + 1))
-    return used
-
-MAKE_RAN = {"src/Makefile": make_ran("src/Makefile", "bin.log"),
-            "libsrc/Makefile": make_ran("libsrc/Makefile", "lib.log")}
-
-def uncommented(path, make):
-    """the file's lines with comments blanked (newlines kept), white space collapsed"""
-    try:
-        s = open(path, encoding="latin-1").read()
-    except FileNotFoundError:
-        return None
-    if make:
-        s = re.sub(r"#[^\n]*", "", s)
-    else:
-        s = re.sub(r'//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\'',
-                   lambda m: m.group(0) if m.group(0)[0] in "\"'" else re.sub(r"[^\n]", " ", m.group(0)), s,
-                   flags=re.S)
-    return [" ".join(l.split()) for l in s.split("\n")]
-
-# the hunks, by path: (old start, old count, new start, new count)
-hunks = {}
-path = None
-for l in open(hunkfile, encoding="latin-1"):
-    if l.startswith("+++ "):
-        path = l[4:].strip()
-        path = path[2:] if path.startswith("b/") else None
-    elif l.startswith("--- ") and path is None:
-        pass
-    elif l.startswith("@@") and path:
-        m = re.match(r"@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@", l)
-        os_, oc, ns, nc = (int(x) if x is not None else 1 for x in m.groups())
-        hunks.setdefault(path, []).append((os_, oc, ns, nc))
-    elif l.startswith("diff --git"):
-        m = re.match(r"diff --git a/(\S+) b/(\S+)", l)
-        path = m.group(2) if m else None
-        if path:
-            hunks.setdefault(path, [])
-
-def tool_ran(p, make):
-    """(covered, reason): each of a tool source's or Makefile's hunks ran, or changed only comments"""
-    cur, base = CT + "/" + p, B + "/tree/" + p
-    hs = hunks.get(p)
-    if hs is None or not hs:                            # new (untracked) or deleted, or no hunks
-        if not os.path.exists(cur):
-            return False, "deleted"
-        n = len(open(cur, encoding="latin-1").read().splitlines())
-        hs = [(0, 0, 1, n)]
-    nu, bu = uncommented(cur, make), uncommented(base, make)
-    lines = ran_lines.get(p, {})
-    funcs = ran_funcs.get(p, [])
-    old_code = base_lines.get(p, {})
-    missed = []
-    how = {"ran": 0, "in a function that ran": 0, "comments only": 0}
-    for os_, oc, ns, nc in hs:
-        new = list(range(ns, ns + nc)) if nc else [ns, ns + 1]
-        if nu is not None and bu is not None and \
-                [x for x in nu[ns - 1:ns - 1 + nc] if x] == [x for x in bu[os_ - 1:os_ - 1 + oc] if x]:
-            how["comments only"] += 1
-            continue
-        if make:
-            if any(x in MAKE_RAN.get(p, ()) for x in new):
-                how["ran"] += 1
-                continue
-        else:
-            ex = [x for x in new[:nc] if x in lines] if nc else []
-            if any(lines[x] > 0 for x in ex):
-                how["ran"] += 1
-                continue
-            # no code among its lines, here or in the base (a declaration, a brace): the function around it ran
-            if not ex and not any(x in old_code for x in range(os_, os_ + oc)):
-                inside = [f for f in funcs if any(f[0] <= x <= f[1] for x in new)]
-                if inside and any(f[2] > 0 for f in inside):
-                    how["in a function that ran"] += 1
-                    continue
-        missed.append(f"{p}:{ns}" + (f"-{ns + nc - 1}" if nc > 1 else "" if nc else " (deleted lines)"))
-    if missed:
-        return False, ", ".join(missed)
-    return True, f"ran: hunks {len(hs)}/{len(hs)} (" + ", ".join(f"{k} {v}" for k, v in how.items() if v) + ")"
-
 changed = open(changedfile).read().split()
-CONTENT = re.compile(r"licenses/|LICENSE$|.*\.md$")
-covered, content, uncovered = [], [], []
+print(", ".join(f"{n} {v}" for n, v in compared.items() if v or n != "oodos") + f" files compared; {len(changed)} "
+      "files changed:")
 for p in changed:
-    if CONTENT.match(p):
-        content.append(p)
-    elif re.match(r"src/.*\.[ch]$", p) or p in MAKE_RAN:
-        ok, why = tool_ran(p, p in MAKE_RAN)
-        (covered if ok else uncovered).append((p, why))
-    elif p in read:
-        covered.append((p, "read as input"))
-    else:
-        uncovered.append((p, "not read"))
-
-print(", ".join(f"{n} {v}" for n, v in compared.items() if v or n != "oodos") + " files compared; changed: "
-      f"{len(changed)} paths, {len(covered)} covered, {len(content)} content, {len(uncovered)} not covered")
-for p, why in covered:
-    print(f"  covered: {p}: {why}")
+    print(f"  changed: {p}")
 for m in MAPS:
     names = sorted(m["names"])
     print(f"  map {m['text']}: {m['count']} replacements, {len(names)} names: " + " ".join(names[:12]) +
           (" ..." if len(names) > 12 else ""))
-for p in content:
-    print(f"  content: {p}")
-for p, why in uncovered:
-    print(f"  not covered: {p}: {why}")
 for cls, (n, ex) in sorted(notes.items()):
     print(f"  note: {cls}: {n} (e.g. {ex})")
 for cls, (n, ex) in sorted(classes.items()):
@@ -792,9 +556,6 @@ if compared["library"] <= 1 or compared["corpus"] == 0 or (OD and compared["oodo
 if classes:
     print(f"identity: DIFFERENT ({len(classes)} classes)")
     sys.exit(1)
-if uncovered:
-    print(f"identity: NOT COVERED ({len(uncovered)} paths)")
-    sys.exit(3)
 print("identity: SAME")
 EOF
 rc=$?
