@@ -56,3 +56,16 @@ had to correct their own comparison (unit 6's tmpfile_s path, R0's library metad
    R0R-1's was), not for doc or test fixes.
 
 Say "as recommended", or answer by number. The answers are recorded below, verbatim, before any change.
+
+## Answers
+
+The owner, 2026-12-09: "as recommended" (questions 1-6).
+
+Tier `undeployed`, class `behaviour` (CI and developer tooling, plus the working rules). One branch
+(plan/testing-review). The work:
+- 2: `ci/identity.sh` (new);
+- 5: `ci/check.sh` prints each step's seconds and the total at its end;
+- 3, 4, 6: BRIEF.md's testing section records the review and round-trip rules;
+- 1: nothing.
+
+## Progress
