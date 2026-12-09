@@ -6,7 +6,7 @@ Contributing.md, which oocc no longer carries; the code from cc65 is written thi
 ## What the checks enforce
 
 `make checkstyle` and `make sorted` run the scripts in `ci/style/`; `ci/check.sh` runs both on every check. They
-look at `.c`, `.h`, `.s`, `.inc`, `.cfg`, `.mac`, `.asm`, `.sgml` and `Makefile` sources (test/ is left out of
+look at `.c`, `.h`, `.s`, `.inc`, `.cfg`, `.mac`, `.asm` and `Makefile` sources (test/ is left out of
 the spaces check).
 
 - **Line endings:** LF only (`lineendings.sh`).
