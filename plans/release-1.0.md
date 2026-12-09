@@ -185,3 +185,38 @@ checked against this build; 8 inert pragmas); every command example was run agai
    exist at all goes to the small unit after 1.0.
 2. The installed README.md's dead links: R2 installs the top-level LICENSE as well; the other four (BRIEF.md,
    doc/style.md, two plans) are developer material and accepted.
+
+## Progress, R2
+
+The release commit (branch release/1.0.0, off main d5ef9c8cc and the plan's 2d37ddbf6). Each step its own commit:
+
+- `da875cc09` **the version 1.0.0**: src/common/version.c (1, 0, 0; `__OOCC__` and `.VERSION` 0x1000, checked:
+  `cc65 -E` gives 4096), ci/check-banner.sh, README, BRIEF, and the guide's cc65 and ca65 pages. No test pinned the
+  number; samples/ is gone. The grep for 0.9.0, 0x0900 and 2304 outside plans/ finds only version.c's comment that
+  explains the encoding, and unrelated corpus values.
+- `32a24046a` **R1's open point 1**: cl65 gives `--memory-model` to the compiler alone (`-mm` isn't cl65's spelling:
+  it reads as `-m`, R1R-3). test/oocc/run.sh builds ret42.c by `cl65 --memory-model far` and runs it (exit 42): 75
+  tests; with the old cl65 it fails with ca65's range error. cl65.md and cc65.md say so.
+- `62666ab36` **R1's question 6**: od65 `--help` lists `--dump-scopes`, cl65's `-j`. cl65's help also lost its
+  `-mm model` line, which was wrong (R1R-3: a map file named "m"); question 1 below.
+- `e6f374c4c` **R1's open point 2**: `make install` and `make zip` take the top-level LICENSE.
+- `14a9b3ab4` **question 8**: the top-level `lib` depends on `bin`; getting-started says `make lib` builds bin first.
+- `e10253237` doc/release/oodos-1.0-names.patch removed (`git rm`); nothing outside plans/ linked it.
+- `392bca83e` **doc/release/1.0.0.md**, the notes, linked from README; `e403bdc5c` **doc/release/PROCEDURE.md**.
+- `387ba5f72` install and zip take doc/release/*.md too (README links the notes); the notes don't link
+  doc/style.md, which isn't installed.
+- `7640d8ba8` **BRIEF.md**: a status paragraph, a Status column in the stage table, the 6502 paragraph as it is now.
+
+**The fresh tree:** before the fix, `make -j8 bin lib util` in a `git archive` tree failed ("No rule to make target
+'../bin/cc65'"). At 7640d8ba8, from `git archive HEAD`: `make -j8 bin lib util` and `make -j1 bin lib util` exit 0,
+6 tools and lib/'s 12 files each (the six libraries' member lists the same at -j8 and -j1; their bytes differ only
+in build times); `make -j8 lib` alone builds the tools first. `util` is a no-op target: util/ holds only run816.
+
+**The installed links:** a scratch DESTDIR install's markdown, 81 relative links, 4 dead: README's BRIEF.md,
+doc/style.md, plans/ and plans/clean-fork.md, the accepted four. `make -C doc zip` holds LICENSE and the notes.
+
+**The release check** on 7640d8ba8, one host at a time, under the gate locks:
+
+=== oocc ci PASSED: 7640d8ba8 on aarch64 (19:52:30)
+
+=== oocc ci PASSED: 7640d8ba8 on x86_64 (19:57:32)
