@@ -539,48 +539,15 @@ unsigned ArgSlot (const Type* T);
 int FirstInRegister (const FuncDesc* D);
 /* True if D's first argument comes in A (and X) rather than on the stack */
 
-void n816_push (unsigned Flags, unsigned long Val);
 void g_pullfirst (unsigned Slot);
-void n816_add (unsigned Flags, unsigned long Val);
-void n816_call (unsigned Flags, const char* Label, unsigned ArgSize);
-void n816_space (int Space);
-void n816_drop (unsigned Space);
 
 /* C1(b) */
-void n816_sub (unsigned Flags, unsigned long Val);
-void n816_and (unsigned Flags, unsigned long Val);
-void n816_or (unsigned Flags, unsigned long Val);
-void n816_xor (unsigned Flags, unsigned long Val);
-void n816_asl (unsigned Flags, unsigned long Val);
-void n816_asr (unsigned Flags, unsigned long Val);
-void n816_mul (unsigned Flags, unsigned long Val);
-void n816_div (unsigned Flags, unsigned long Val);
-void n816_mod (unsigned Flags, unsigned long Val);
-void n816_neg (unsigned Flags);
-void n816_com (unsigned Flags);
-void n816_bneg (unsigned Flags);
-void n816_eq (unsigned Flags, unsigned long Val);
-void n816_ne (unsigned Flags, unsigned long Val);
-void n816_lt (unsigned Flags, unsigned long Val);
-void n816_le (unsigned Flags, unsigned long Val);
-void n816_gt (unsigned Flags, unsigned long Val);
-void n816_ge (unsigned Flags, unsigned long Val);
-void n816_test (unsigned Flags);
 void n816_truejump (unsigned Label);
 void n816_falsejump (unsigned Label);
-void n816_branch (unsigned Label);
-void n816_inc (unsigned Flags, unsigned long Val);
-void n816_dec (unsigned Flags, unsigned long Val);
-void n816_save (unsigned Flags);
-void n816_restore (unsigned Flags);
-void n816_swap (unsigned Flags);
 void n816_addeqlocal (unsigned Flags, int Offs, unsigned long Val, int Sub);
 void n816_addeqstatic (unsigned Flags, uintptr_t Label, long Offs,
                        unsigned long Val, int Sub);
 void n816_addeqind (unsigned Flags, unsigned Offs, unsigned long Val, int Sub);
-void n816_initauto (unsigned Label, unsigned Size);
-void n816_initstatic (unsigned InitLabel, unsigned VarLabel, unsigned Size);
-void n816_lateadjustSP (unsigned Label);
 void g_copy (unsigned Size);
 
 /* C1(c) */
@@ -595,7 +562,6 @@ void g_argframe_end (unsigned Size);
 void g_tmpaddr (unsigned Flags);
 const char* g_tmpname (void);
 
-void n816_switch (struct Collection* Nodes, unsigned DefaultLabel, unsigned Depth);
 
 
 

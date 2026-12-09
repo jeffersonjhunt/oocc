@@ -486,7 +486,7 @@ void g_putlocal (unsigned Flags, int Offs, long Val)
 
 
 
-void n816_push (unsigned Flags, unsigned long Val)
+void g_push (unsigned Flags, unsigned long Val)
 /* Push the primary, or a constant, and count it in StackPtr */
 {
     unsigned Size = PushSize (Flags);
@@ -532,8 +532,8 @@ void g_pullfirst (unsigned Slot)
 
 
 
-void n816_call (unsigned Flags attribute ((unused)), const char* Label,
-                unsigned ArgSize)
+void g_call (unsigned Flags attribute ((unused)), const char* Label,
+             unsigned ArgSize)
 /* Call a function by JSL; the first argument is in A (and X), ArgSize bytes of
 ** the others on the stack, which the caller pops after the call (section 3).
 */
@@ -545,7 +545,7 @@ void n816_call (unsigned Flags attribute ((unused)), const char* Label,
 
 
 
-void n816_space (int Space)
+void g_space (int Space)
 /* Make (or drop, if negative) space on the stack, keeping A and X */
 {
     MoveS (-Space);
@@ -553,7 +553,7 @@ void n816_space (int Space)
 
 
 
-void n816_drop (unsigned Space)
+void g_drop (unsigned Space)
 /* Drop space on the stack, keeping A and X */
 {
     MoveS ((int) Space);
@@ -793,7 +793,7 @@ static int OnStack (unsigned Flags, const char* First, const char* Insn)
 
 
 
-void n816_add (unsigned Flags, unsigned long Val)
+void g_add (unsigned Flags, unsigned long Val)
 /* Primary = TOS + Primary, or Primary + Val for a constant */
 {
     if (PtrLow (Flags)) {
@@ -825,7 +825,7 @@ void n816_add (unsigned Flags, unsigned long Val)
 
 
 
-void n816_sub (unsigned Flags, unsigned long Val)
+void g_sub (unsigned Flags, unsigned long Val)
 /* Primary = TOS - Primary, or Primary - Val for a constant */
 {
     if (PtrLow (Flags)) {
@@ -902,9 +902,9 @@ static void Logic (unsigned Flags, unsigned long Val, const char* Insn)
     }
 }
 
-void n816_and (unsigned Flags, unsigned long Val) { Logic (Flags, Val, "and"); }
-void n816_or  (unsigned Flags, unsigned long Val) { Logic (Flags, Val, "ora"); }
-void n816_xor (unsigned Flags, unsigned long Val) { Logic (Flags, Val, "eor"); }
+void g_and (unsigned Flags, unsigned long Val) { Logic (Flags, Val, "and"); }
+void g_or  (unsigned Flags, unsigned long Val) { Logic (Flags, Val, "ora"); }
+void g_xor (unsigned Flags, unsigned long Val) { Logic (Flags, Val, "eor"); }
 
 
 
@@ -967,8 +967,8 @@ static void Shift (unsigned Flags, unsigned long Val, int Left)
     }
 }
 
-void n816_asl (unsigned Flags, unsigned long Val) { Shift (Flags, Val, 1); }
-void n816_asr (unsigned Flags, unsigned long Val) { Shift (Flags, Val, 0); }
+void g_asl (unsigned Flags, unsigned long Val) { Shift (Flags, Val, 1); }
+void g_asr (unsigned Flags, unsigned long Val) { Shift (Flags, Val, 0); }
 
 
 
@@ -989,7 +989,7 @@ static void Helper (unsigned Flags, unsigned long Val, const char* Name)
 
 
 
-void n816_mul (unsigned Flags, unsigned long Val)
+void g_mul (unsigned Flags, unsigned long Val)
 /* Primary = TOS * Primary, or Primary * Val */
 {
     int K = Log2 (Val, Flags);
@@ -1011,7 +1011,7 @@ void n816_mul (unsigned Flags, unsigned long Val)
 
 
 
-void n816_div (unsigned Flags, unsigned long Val)
+void g_div (unsigned Flags, unsigned long Val)
 /* Primary = TOS / Primary, or Primary / Val; C's division, toward zero */
 {
     int K = Log2 (Val, Flags);
@@ -1042,7 +1042,7 @@ void n816_div (unsigned Flags, unsigned long Val)
 
 
 
-void n816_mod (unsigned Flags, unsigned long Val)
+void g_mod (unsigned Flags, unsigned long Val)
 /* Primary = TOS % Primary, or Primary % Val */
 {
     if (IsL (Flags)) {
@@ -1054,7 +1054,7 @@ void n816_mod (unsigned Flags, unsigned long Val)
 
 
 
-void n816_neg (unsigned Flags)
+void g_neg (unsigned Flags)
 /* Primary = -Primary */
 {
     if (IsL (Flags)) {
@@ -1068,7 +1068,7 @@ void n816_neg (unsigned Flags)
 
 
 
-void n816_com (unsigned Flags)
+void g_com (unsigned Flags)
 /* Primary = ~Primary */
 {
     if (IsL (Flags)) {
@@ -1094,7 +1094,7 @@ static void Bool (unsigned LTrue)
 
 
 
-void n816_bneg (unsigned Flags)
+void g_bneg (unsigned Flags)
 /* Primary = !Primary */
 {
     unsigned LTrue = GetLocalLabel ();
@@ -1157,16 +1157,16 @@ static void Compare (unsigned Flags, unsigned long Val, rel_t Rel)
     Bool (LTrue);
 }
 
-void n816_eq (unsigned Flags, unsigned long Val) { Compare (Flags, Val, REL_EQ); }
-void n816_ne (unsigned Flags, unsigned long Val) { Compare (Flags, Val, REL_NE); }
-void n816_lt (unsigned Flags, unsigned long Val) { Compare (Flags, Val, REL_LT); }
-void n816_le (unsigned Flags, unsigned long Val) { Compare (Flags, Val, REL_LE); }
-void n816_gt (unsigned Flags, unsigned long Val) { Compare (Flags, Val, REL_GT); }
-void n816_ge (unsigned Flags, unsigned long Val) { Compare (Flags, Val, REL_GE); }
+void g_eq (unsigned Flags, unsigned long Val) { Compare (Flags, Val, REL_EQ); }
+void g_ne (unsigned Flags, unsigned long Val) { Compare (Flags, Val, REL_NE); }
+void g_lt (unsigned Flags, unsigned long Val) { Compare (Flags, Val, REL_LT); }
+void g_le (unsigned Flags, unsigned long Val) { Compare (Flags, Val, REL_LE); }
+void g_gt (unsigned Flags, unsigned long Val) { Compare (Flags, Val, REL_GT); }
+void g_ge (unsigned Flags, unsigned long Val) { Compare (Flags, Val, REL_GE); }
 
 
 
-void n816_test (unsigned Flags)
+void g_test (unsigned Flags)
 /* Set Z (and N) from the primary */
 {
     switch (Flags & CF_TYPEMASK) {
@@ -1199,14 +1199,18 @@ void n816_falsejump (unsigned Label)
     AddCodeLine ("jeq %s", LocalLabelName (Label));
 }
 
-void n816_branch (unsigned Label)
+void g_branch (unsigned Label)
+/* Branch unconditionally to Label by BRA. Use this function, instead of
+** g_jump(), only where it is certain that the label cannot be farther away
+** from the branch than -128/+127 bytes.
+*/
 {
     AddCodeLine ("bra %s", LocalLabelName (Label));
 }
 
 
 
-void n816_inc (unsigned Flags, unsigned long Val)
+void g_inc (unsigned Flags, unsigned long Val)
 /* Primary += Val */
 {
     if (PtrLow (Flags)) {
@@ -1226,7 +1230,7 @@ void n816_inc (unsigned Flags, unsigned long Val)
 
 
 
-void n816_dec (unsigned Flags, unsigned long Val)
+void g_dec (unsigned Flags, unsigned long Val)
 /* Primary -= Val */
 {
     if (PtrLow (Flags)) {
@@ -1271,7 +1275,7 @@ void g_tosint (unsigned Flags)
 
 
 
-void n816_save (unsigned Flags)
+void g_save (unsigned Flags)
 /* Copy the primary to the hold register, r3 */
 {
     AddCodeLine ("sta r3");
@@ -1282,7 +1286,7 @@ void n816_save (unsigned Flags)
 
 
 
-void n816_restore (unsigned Flags)
+void g_restore (unsigned Flags)
 /* Copy the hold register, r3, to the primary */
 {
     if ((Flags & CF_TYPEMASK) == CF_LONG) {
@@ -1293,7 +1297,7 @@ void n816_restore (unsigned Flags)
 
 
 
-void n816_swap (unsigned Flags)
+void g_swap (unsigned Flags)
 /* Swap the primary and the top of the stack (both of these flags) */
 {
     switch (PushSize (Flags)) {
@@ -2018,7 +2022,7 @@ static void CopyBytes (const char* Src, const char* Dst, unsigned Size)
 
 
 
-void n816_initauto (unsigned Label, unsigned Size)
+void g_initauto (unsigned Label, unsigned Size)
 /* Copy a local's initial value, at the top of the stack, from static data */
 {
     AddCodeLine ("tsc");
@@ -2035,7 +2039,7 @@ void n816_initauto (unsigned Label, unsigned Size)
 
 
 
-void n816_initstatic (unsigned InitLabel, unsigned VarLabel, unsigned Size)
+void g_initstatic (unsigned InitLabel, unsigned VarLabel, unsigned Size)
 /* Copy a static's initial value from static data */
 {
     char Src[64];
@@ -2045,7 +2049,7 @@ void n816_initstatic (unsigned InitLabel, unsigned VarLabel, unsigned Size)
 
 
 
-void n816_lateadjustSP (unsigned Label)
+void g_lateadjustSP (unsigned Label)
 /* S += the word at a data label (a goto forward out of a block), keeping A */
 {
     AddCodeLine ("tay");
@@ -2548,7 +2552,7 @@ static void SwitchCases (Collection* Nodes, unsigned Depth, unsigned Size,
 
 
 
-void n816_switch (Collection* Nodes, unsigned DefaultLabel, unsigned Depth)
+void g_switch (Collection* Nodes, unsigned DefaultLabel, unsigned Depth)
 /* A switch: the selector in A (and X), Depth its size in bytes; each case
 ** compared in turn, then the default. A char's high byte is masked off, as
 ** its cases are byte values.
@@ -3538,56 +3542,6 @@ void g_subeqind (unsigned flags, unsigned offs, unsigned long val)
 
 
 
-void g_save (unsigned flags)
-/* Copy primary register to hold register. */
-{
-    n816_save (flags);
-}
-
-
-
-void g_restore (unsigned flags)
-/* Copy hold register to primary. */
-{
-    n816_restore (flags);
-}
-
-
-
-void g_test (unsigned flags)
-/* Test the value in the primary and set the condition codes */
-{
-    n816_test (flags);
-}
-
-
-
-void g_push (unsigned flags, unsigned long val)
-/* Push the primary register or a constant value onto the stack */
-{
-    n816_push (flags, val);
-}
-
-
-
-void g_swap (unsigned flags)
-/* Swap the primary register and the top of the stack. flags give the type
-** of *both* values (must have same size).
-*/
-{
-    n816_swap (flags);
-}
-
-
-
-void g_call (unsigned Flags, const char* Label, unsigned ArgSize)
-/* Call the specified subroutine name */
-{
-    n816_call (Flags, Label, ArgSize);
-}
-
-
-
 void g_jump (unsigned Label)
 /* Jump to specified internal label number */
 {
@@ -3612,164 +3566,10 @@ void g_falsejump (unsigned flags attribute ((unused)), unsigned label)
 
 
 
-void g_branch (unsigned Label)
-/* Branch unconditionally to Label if the CPU has the BRA instruction.
-** Otherwise, jump to Label.
-** Use this function, instead of g_jump(), only where it is certain that
-** the label cannot be farther away from the branch than -128/+127 bytes.
-*/
-{
-    n816_branch (Label);
-}
-
-
-
-void g_lateadjustSP (unsigned label)
-/* Adjust stack based on non-immediate data */
-{
-    n816_lateadjustSP (label);
-}
-
-void g_drop (unsigned Space)
-/* Drop space allocated on the stack */
-{
-    n816_drop (Space);
-}
-
-
-
-void g_space (int Space)
-/* Create or drop space on the stack */
-{
-    n816_space (Space);
-}
-
-
-
-void g_add (unsigned flags, unsigned long val)
-/* Primary = TOS + Primary */
-{
-    n816_add (flags, val);
-}
-
-
-
-void g_sub (unsigned flags, unsigned long val)
-/* Primary = TOS - Primary */
-{
-    n816_sub (flags, val);
-}
-
-
-
 void g_rsub (unsigned flags attribute ((unused)), unsigned long val attribute ((unused)))
 /* Primary = Primary - TOS */
 {
     g_todo ("a subtraction");
-}
-
-
-
-void g_mul (unsigned flags, unsigned long val)
-/* Primary = TOS * Primary */
-{
-    n816_mul (flags, val);
-}
-
-
-
-void g_div (unsigned flags, unsigned long val)
-/* Primary = TOS / Primary */
-{
-    n816_div (flags, val);
-}
-
-
-
-void g_mod (unsigned flags, unsigned long val)
-/* Primary = TOS % Primary */
-{
-    n816_mod (flags, val);
-}
-
-
-
-void g_or (unsigned flags, unsigned long val)
-/* Primary = TOS | Primary */
-{
-    n816_or (flags, val);
-}
-
-
-
-void g_xor (unsigned flags, unsigned long val)
-/* Primary = TOS ^ Primary */
-{
-    n816_xor (flags, val);
-}
-
-
-
-void g_and (unsigned Flags, unsigned long Val)
-/* Primary = TOS & Primary */
-{
-    n816_and (Flags, Val);
-}
-
-
-
-void g_asr (unsigned flags, unsigned long val)
-/* Primary = TOS >> Primary */
-{
-    n816_asr (flags, val);
-}
-
-
-
-void g_asl (unsigned flags, unsigned long val)
-/* Primary = TOS << Primary */
-{
-    n816_asl (flags, val);
-}
-
-
-
-void g_neg (unsigned Flags)
-/* Primary = -Primary */
-{
-    n816_neg (Flags);
-}
-
-
-
-void g_bneg (unsigned flags)
-/* Primary = !Primary */
-{
-    n816_bneg (flags);
-}
-
-
-
-void g_com (unsigned Flags)
-/* Primary = ~Primary */
-{
-    n816_com (Flags);
-}
-
-
-
-void g_inc (unsigned flags, unsigned long val)
-/* Increment the primary register by a given number */
-{
-    n816_inc (flags, val);
-}
-
-
-
-void g_dec (unsigned flags, unsigned long val)
-/* Decrement the primary register by a given number */
-{
-    n816_dec (flags, val);
 }
 
 
@@ -3779,54 +3579,6 @@ void g_dec (unsigned flags, unsigned long val)
 ** the primary and put a literal 1 in the primary if the condition is
 ** true, otherwise they clear the primary register
 */
-
-
-
-void g_eq (unsigned flags, unsigned long val)
-/* Test for equal */
-{
-    n816_eq (flags, val);
-}
-
-
-
-void g_ne (unsigned flags, unsigned long val)
-/* Test for not equal */
-{
-    n816_ne (flags, val);
-}
-
-
-
-void g_lt (unsigned flags, unsigned long val)
-/* Test for less than */
-{
-    n816_lt (flags, val);
-}
-
-
-
-void g_le (unsigned flags, unsigned long val)
-/* Test for less than or equal to */
-{
-    n816_le (flags, val);
-}
-
-
-
-void g_gt (unsigned flags, unsigned long val)
-/* Test for greater than */
-{
-    n816_gt (flags, val);
-}
-
-
-
-void g_ge (unsigned flags, unsigned long val)
-/* Test for greater than or equal to */
-{
-    n816_ge (flags, val);
-}
 
 
 
@@ -3946,22 +3698,6 @@ void g_zerobytes (unsigned Count)
 
 
 
-void g_initauto (unsigned Label, unsigned Size)
-/* Initialize a local variable at stack offset zero from static data */
-{
-    n816_initauto (Label, Size);
-}
-
-
-
-void g_initstatic (unsigned InitLabel, unsigned VarLabel, unsigned Size)
-/* Initialize a static local variable from static initialization data */
-{
-    n816_initstatic (InitLabel, VarLabel, Size);
-}
-
-
-
 /*****************************************************************************/
 /*                                Bit-fields                                 */
 /*****************************************************************************/
@@ -4007,20 +3743,6 @@ void g_extractbitfield (unsigned Flags, unsigned FullWidthFlags, int IsSigned,
             g_dec (FullWidthFlags | CF_CONST, 1UL << (BitWidth - 1U));
         }
     }
-}
-
-
-
-/*****************************************************************************/
-/*                             Switch statement                              */
-/*****************************************************************************/
-
-
-
-void g_switch (Collection* Nodes, unsigned DefaultLabel, unsigned Depth)
-/* Generate code for a switch statement */
-{
-    n816_switch (Nodes, DefaultLabel, Depth);
 }
 
 
