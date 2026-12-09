@@ -102,7 +102,19 @@ most and changes cc65's front end least:
   - main after a merge runs nothing if the branch's check ran on that main; content (docs, plans, comments) runs
     nothing; one check per host at a time;
   - a new test guards behaviour someone could plausibly break, and is seen to fail only where it guards something
-    that matters and it isn't plain from reading it that it can fail.
+    that matters and it isn't plain from reading it that it can fail;
+  - a refactor shows it changes no output with `ci/identity.sh <base>` (a developer's tool, not a check step): the
+    libraries, the corpus in four modes, compiled, assembled and linked, and with `--oodos` oodos's three programs,
+    against the base's, and lists the files changed (plans/testing-after-1.0.md, answer 2);
+  - reviews (the owner, 2026-12-09; plans/testing-after-1.0.md, answers 3, 4 and 6, and "Simplified"): a refactor
+    skips adversarial review when `ci/identity.sh` says SAME and every changed file it lists is under src/cc65,
+    src/ca65, src/ar65, libsrc or include; any other changed file keeps the one review round. A change to
+    behaviour, an interface or what a user sees keeps its one round, and docs about to become the authority keep
+    theirs, against the code;
+  - review findings that are doc or comment fixes, or nits, are fixed without asking and listed in the report; those
+    that change behaviour, a test's meaning or what a user sees, and anything disputed, go to the owner first; a
+    builder's questions whose recommendation is "as planned" are reported, not asked;
+  - a fix gets a second review only when it is to code the review found wrong.
 
 ## Stages, proposed
 
