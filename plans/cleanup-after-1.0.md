@@ -200,3 +200,17 @@ tests); every remaining pragma, with push/pop, matches 1.0.0. The owner: "as rec
   its zpsym names a symbol nothing uses since wrapped-call went. Fixed: val fails if pragmas.c gives "Unknown
   pragma", and its zpsym names a symbol the file uses.
 - CU-2 (nit): FitBranches made static; the unprefixed globals (HighRegs, ArgSlot, FirstInRegister) accepted.
+
+### The review's fixes: progress
+
+- 315b06a67, CU-1: test/oocc/val.sh fails a program whose build log says "Unknown pragma" (none in
+  test/corpus/val uses one), so pragmas.c fails if any pragma it names leaves pragma.c's table. Its `#pragma
+  zpsym` names `zz`, a variable main returns, so it has an effect again (`.exportzp _zz` for `.export`; ca65 warns
+  the symbol is absolute, as natively it is). **Seen to fail:** a scratch build of HEAD with "zpsym" and
+  "static_locals" removed from the table: val.sh gave "288 passed, 2 failed" (pragmas, at static_locals, and
+  bug2151, at zpsym). Not committed.
+- dfe923701, CU-2: FitBranches is static (RunOpt, in codeopt.c, is its only caller), out of codeopt.h.
+- The corpus guard after both (1.0.0's sources, four modes): the same as before, the known differences only.
+- **The check:** `ci/check.sh changed` on arm64 at dfe923701: "oocc ci (changed: diff large native oo2 oodos
+  oodos-suites run split val) PASSED: dfe923701 on aarch64"; val 290 small and 285 large -O (and their other two
+  runs), OODOS's val 281 passed, native tests 76 in each run, the differential 2,000 and 500 agreed, 0 failed.
