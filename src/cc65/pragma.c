@@ -12,6 +12,8 @@
 /* EMail:         uz@cc65.org                                                */
 /*                                                                           */
 /*                                                                           */
+/* Altered for oocc by Jefferson J Hunt @ OOE, 2026.                         */
+/*                                                                           */
 /* This software is provided 'as-is', without any expressed or implied       */
 /* warranty.  In no event will the authors be held liable for any damages    */
 /* arising from the use of this software.                                    */
@@ -53,7 +55,6 @@
 #include "scanstrbuf.h"
 #include "symtab.h"
 #include "pragma.h"
-#include "wrappedcall.h"
 
 
 
@@ -66,25 +67,17 @@
 /* Tokens for the #pragmas */
 typedef enum {
     PRAGMA_ILLEGAL = -1,
-    PRAGMA_ALIGN,
-    PRAGMA_ALLOW_EAGER_INLINE,
     PRAGMA_BSS_NAME,
     PRAGMA_CHARMAP,
-    PRAGMA_CHECK_STACK,
     PRAGMA_CODE_NAME,
-    PRAGMA_CODESIZE,
     PRAGMA_DATA_NAME,
-    PRAGMA_INLINE_STDFUNCS,
     PRAGMA_LOCAL_STRINGS,
     PRAGMA_MESSAGE,
     PRAGMA_OPTIMIZE,
-    PRAGMA_REGISTER_VARS,
-    PRAGMA_REGVARADDR,
     PRAGMA_RODATA_NAME,
     PRAGMA_SIGNED_CHARS,
     PRAGMA_STATIC_LOCALS,
     PRAGMA_WARN,
-    PRAGMA_WRAPPED_CALL,
     PRAGMA_WRITABLE_STRINGS,
     PRAGMA_ZPSYM,
 } pragma_t;
@@ -96,28 +89,17 @@ static const struct Pragma {
     pragma_t    Tok;            /* Token */
 } Pragmas[] = {
 /* BEGIN SORTED.SH */
-    { "align",                  PRAGMA_ALIGN              },
-    { "allow-eager-inline",     PRAGMA_ALLOW_EAGER_INLINE },
-    { "allow_eager_inline",     PRAGMA_ALLOW_EAGER_INLINE },
     { "bss-name",               PRAGMA_BSS_NAME           },
     { "bss_name",               PRAGMA_BSS_NAME           },
     { "charmap",                PRAGMA_CHARMAP            },
-    { "check-stack",            PRAGMA_CHECK_STACK        },
-    { "check_stack",            PRAGMA_CHECK_STACK        },
     { "code-name",              PRAGMA_CODE_NAME          },
     { "code_name",              PRAGMA_CODE_NAME          },
-    { "codesize",               PRAGMA_CODESIZE           },
     { "data-name",              PRAGMA_DATA_NAME          },
     { "data_name",              PRAGMA_DATA_NAME          },
-    { "inline-stdfuncs",        PRAGMA_INLINE_STDFUNCS    },
-    { "inline_stdfuncs",        PRAGMA_INLINE_STDFUNCS    },
     { "local-strings",          PRAGMA_LOCAL_STRINGS      },
     { "local_strings",          PRAGMA_LOCAL_STRINGS      },
     { "message",                PRAGMA_MESSAGE            },
     { "optimize",               PRAGMA_OPTIMIZE           },
-    { "register-vars",          PRAGMA_REGISTER_VARS      },
-    { "register_vars",          PRAGMA_REGISTER_VARS      },
-    { "regvaraddr",             PRAGMA_REGVARADDR         },
     { "rodata-name",            PRAGMA_RODATA_NAME        },
     { "rodata_name",            PRAGMA_RODATA_NAME        },
     { "signed-chars",           PRAGMA_SIGNED_CHARS       },
@@ -125,8 +107,6 @@ static const struct Pragma {
     { "static-locals",          PRAGMA_STATIC_LOCALS      },
     { "static_locals",          PRAGMA_STATIC_LOCALS      },
     { "warn",                   PRAGMA_WARN               },
-    { "wrapped-call",           PRAGMA_WRAPPED_CALL       },
-    { "wrapped_call",           PRAGMA_WRAPPED_CALL       },
     { "writable-strings",       PRAGMA_WRITABLE_STRINGS   },
     { "writable_strings",       PRAGMA_WRITABLE_STRINGS   },
     { "zpsym",                  PRAGMA_ZPSYM              },
@@ -556,92 +536,6 @@ ExitPoint:
 
 
 
-static void WrappedCallPragma (pragma_scope_t Scope, StrBuf* B)
-/* Handle the wrapped-call pragma */
-{
-    StrBuf      S = AUTO_STRBUF_INITIALIZER;
-    const char *Name;
-    long Val;
-    SymEntry *Entry;
-
-    /* Only PES_IMM is supported */
-    CHECK (Scope == PES_IMM);
-
-    /* Check for the "push" or "pop" keywords */
-    switch (ParsePushPop (B)) {
-
-        case PP_NONE:
-            Error ("Push or pop required");
-            break;
-
-        case PP_PUSH:
-            break;
-
-        case PP_POP:
-            PopWrappedCall();
-
-            /* Done */
-            goto ExitPoint;
-
-        case PP_ERROR:
-            /* Bail out */
-            goto ExitPoint;
-
-        default:
-            Internal ("Invalid result from ParsePushPop");
-
-    }
-
-    /* A symbol argument must follow */
-    if (!SB_GetSym (B, &S, NULL)) {
-        goto ExitPoint;
-    }
-
-    /* Skip the following comma */
-    if (!GetComma (B)) {
-        /* Error already flagged by GetComma */
-        Error ("Value or the word 'bank' required for wrapped-call identifier");
-        goto ExitPoint;
-    }
-
-    /* Next must be either a numeric value, or "bank" */
-    if (HasStr (B, "bank")) {
-        Val = WRAPPED_CALL_USE_BANK;
-    } else if (!GetNumber (B, &Val)) {
-        Error ("Value required for wrapped-call identifier");
-        goto ExitPoint;
-    }
-
-    if (!(Val == WRAPPED_CALL_USE_BANK) && (Val < 0 || Val > 255)) {
-        Error ("Identifier must be between 0-255");
-        goto ExitPoint;
-    }
-
-    /* Get the string */
-    Name = SB_GetConstBuf (&S);
-    Entry = FindSym(Name);
-
-    /* Check if the name is valid */
-    if (Entry && (Entry->Flags & SC_TYPEMASK) == SC_FUNC) {
-
-        PushWrappedCall(Entry, (unsigned int) Val);
-        Entry->Flags |= SC_REF;
-        GetFuncDesc (Entry->Type)->Flags |= FD_CALL_WRAPPER;
-
-    } else {
-
-        /* Segment name is invalid */
-        Error ("Wrapped-call target does not exist or is not a function");
-
-    }
-
-ExitPoint:
-    /* Call the string buf destructor */
-    SB_Done (&S);
-}
-
-
-
 static void CharMapPragma (pragma_scope_t Scope, StrBuf* B)
 /* Change the character map */
 {
@@ -805,58 +699,6 @@ ExitPoint:
 
 
 
-static void IntPragma (pragma_scope_t Scope, pragma_t Token, StrBuf* B, IntStack* Stack, long Low, long High)
-/* Handle a pragma that expects an int parameter */
-{
-    long  Val;
-    int   Push;
-
-    /* Unused at the moment */
-    (void)Scope;
-    (void)Token;
-
-    /* Check for the "push" or "pop" keywords */
-    switch (ParsePushPop (B)) {
-
-        case PP_NONE:
-            Push = 0;
-            break;
-
-        case PP_PUSH:
-            Push = 1;
-            break;
-
-        case PP_POP:
-            /* Pop the old value and bail out */
-            ApplyPragma (-1, Stack, 0);
-            return;
-
-        case PP_ERROR:
-            /* Bail out */
-            return;
-
-        default:
-            Internal ("Invalid result from ParsePushPop");
-
-    }
-
-    /* Integer argument follows */
-    if (!GetNumber (B, &Val)) {
-        return;
-    }
-
-    /* Check the argument */
-    if (Val < Low || Val > High) {
-        Error ("Pragma argument out of bounds (%ld-%ld)", Low, High);
-        return;
-    }
-
-    /* Add this pragma and apply it whenever appropriately */
-    ApplyPragma (Push, Stack, Val);
-}
-
-
-
 static void NoteMessagePragma (const char* Message)
 /* Wrapper for printf-like Note() function protected from user-provided format
 ** specifiers.
@@ -910,15 +752,6 @@ static void ParsePragmaString (StrBuf* B)
     /* Switch for the different pragmas */
     switch (Pragma) {
 
-        case PRAGMA_ALIGN:
-            /* TODO: PES_EXPR (PES_DECL) */
-            IntPragma (PES_STMT, Pragma, B, &DataAlignment, 1, 4096);
-            break;
-
-        case PRAGMA_ALLOW_EAGER_INLINE:
-            FlagPragma (PES_STMT, Pragma, B, &EagerlyInlineFuncs);
-            break;
-
         case PRAGMA_BSS_NAME:
             /* TODO: PES_STMT or even PES_EXPR (PES_DECL) maybe? */
             SegNamePragma (PES_FUNC, PRAGMA_BSS_NAME, B);
@@ -928,29 +761,14 @@ static void ParsePragmaString (StrBuf* B)
             CharMapPragma (PES_IMM, B);
             break;
 
-        case PRAGMA_CHECK_STACK:
-            /* TODO: PES_SCOPE maybe? */
-            FlagPragma (PES_FUNC, Pragma, B, &CheckStack);
-            break;
-
         case PRAGMA_CODE_NAME:
             /* PES_FUNC is the only sensible option so far */
             SegNamePragma (PES_FUNC, PRAGMA_CODE_NAME, B);
             break;
 
-        case PRAGMA_CODESIZE:
-            /* PES_EXPR would be optimization nightmare */
-            IntPragma (PES_STMT, Pragma, B, &CodeSizeFactor, 10, 1000);
-            break;
-
         case PRAGMA_DATA_NAME:
             /* TODO: PES_STMT or even PES_EXPR (PES_DECL) maybe? */
             SegNamePragma (PES_FUNC, PRAGMA_DATA_NAME, B);
-            break;
-
-        case PRAGMA_INLINE_STDFUNCS:
-            /* TODO: PES_EXPR maybe? */
-            FlagPragma (PES_STMT, Pragma, B, &InlineStdFuncs);
             break;
 
         case PRAGMA_LOCAL_STRINGS:
@@ -968,16 +786,6 @@ static void ParsePragmaString (StrBuf* B)
             FlagPragma (PES_STMT, Pragma, B, &Optimize);
             break;
 
-        case PRAGMA_REGVARADDR:
-            /* TODO: PES_STMT or even PES_EXPR maybe? */
-            FlagPragma (PES_FUNC, Pragma, B, &AllowRegVarAddr);
-            break;
-
-        case PRAGMA_REGISTER_VARS:
-            /* TODO: PES_STMT or even PES_EXPR (PES_DECL) maybe? */
-            FlagPragma (PES_FUNC, Pragma, B, &EnableRegVars);
-            break;
-
         case PRAGMA_RODATA_NAME:
             /* TODO: PES_STMT or even PES_EXPR maybe? */
             SegNamePragma (PES_FUNC, PRAGMA_RODATA_NAME, B);
@@ -991,11 +799,6 @@ static void ParsePragmaString (StrBuf* B)
         case PRAGMA_STATIC_LOCALS:
             /* TODO: PES_STMT or even PES_EXPR (PES_DECL) maybe? */
             FlagPragma (PES_FUNC, Pragma, B, &StaticLocals);
-            break;
-
-        case PRAGMA_WRAPPED_CALL:
-            /* PES_IMM is the only sensible option */
-            WrappedCallPragma (PES_IMM, B);
             break;
 
         case PRAGMA_WARN:

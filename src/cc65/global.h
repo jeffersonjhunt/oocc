@@ -66,16 +66,10 @@ extern unsigned         CodeBankLimit;          /* oocc: natively, a code segmen
 /* Stackable options */
 extern IntStack         WritableStrings;        /* Literal strings are r/w */
 extern IntStack         LocalStrings;           /* Emit string literals immediately */
-extern IntStack         InlineStdFuncs;         /* Inline some standard functions */
-extern IntStack         EagerlyInlineFuncs;     /* Eagerly inline some known functions */
-extern IntStack         EnableRegVars;          /* Enable register variables */
-extern IntStack         AllowRegVarAddr;        /* Allow taking addresses of register vars */
 extern IntStack         StaticLocals;           /* Make local variables static */
 extern IntStack         SignedChars;            /* Use 'signed char' as the underlying type of 'char' */
-extern IntStack         CheckStack;             /* Generate stack overflow checks */
 extern IntStack         Optimize;               /* Optimize flag */
 extern IntStack         CodeSizeFactor;         /* Size factor for generated code */
-extern IntStack         DataAlignment;          /* Alignment for data */
 
 /* File names */
 extern StrBuf           DepName;                /* Name of dependencies file */

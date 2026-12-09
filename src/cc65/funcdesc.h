@@ -12,6 +12,8 @@
 /* EMail:        uz@cc65.org                                                 */
 /*                                                                           */
 /*                                                                           */
+/* Altered for oocc by Jefferson J Hunt @ OOE, 2026.                         */
+/*                                                                           */
 /* This software is provided 'as-is', without any expressed or implied       */
 /* warranty.  In no event will the authors be held liable for any damages    */
 /* arising from the use of this software.                                    */
@@ -53,12 +55,9 @@
 #define FD_OLDSTYLE             0x0010U /* Old style (K&R) function            */
 #define FD_OLDSTYLE_INTRET      0x0020U /* K&R func has implicit int return    */
 #define FD_UNNAMED_PARAMS       0x0040U /* Function has unnamed params         */
-#define FD_CALL_WRAPPER         0x0080U /* This function is used as a wrapper  */
 
 /* Bits that must be ignored when comparing funcs */
-#define FD_IGNORE   (FD_INCOMPLETE_PARAM | FD_OLDSTYLE | FD_OLDSTYLE_INTRET | FD_UNNAMED_PARAMS | FD_CALL_WRAPPER)
-
-#define WRAPPED_CALL_USE_BANK   0x0100U /* WrappedCall uses .bank() */
+#define FD_IGNORE   (FD_INCOMPLETE_PARAM | FD_OLDSTYLE | FD_OLDSTYLE_INTRET | FD_UNNAMED_PARAMS)
 
 /* Function descriptor */
 typedef struct FuncDesc FuncDesc;

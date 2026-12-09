@@ -26,7 +26,7 @@
 # arrays and no char types, so that -O's PromoteSlots and the steps after it (and RegTrack, step 1 of the r0 stage)
 # act on them, which they mostly can't on the default's. Each is checked the same way, and at least half of them
 # must have a function whose -O build keeps values in r4-r7 (a STY to one, as the restore makes), or the suite fails:
-# the mode no longer reaches the pass. (Not checked when OOCC_OPT816_OFF turns PromoteSlots off.)
+# the mode no longer reaches the pass. (Not checked when OOCC_OPT_OFF turns PromoteSlots off.)
 #
 # Then the suite is shown to fail: a program whose output depends on __OPT__ (as if the two builds differed) and one
 # whose stderr alone does must be reported as differing, and one with a branch out of reach as not assembling.
@@ -217,7 +217,7 @@ while [ "$i" -lt "$PCOUNT" ]; do
         *) no "seed $s (promote): $r (kept: $W/$s; python3 -I $H/gen/gen.py ${s#p} promote)" ;;
     esac
 done
-case "${OOCC_OPT816_OFF:-}" in
+case "${OOCC_OPT_OFF:-}" in
     *PromoteSlots*) ;;
     *) [ $((promoted * 2)) -ge "$PCOUNT" ] ||
            no "only $promoted of $PCOUNT promote programs kept values in r4-r7 with -O: the mode doesn't reach the pass" ;;

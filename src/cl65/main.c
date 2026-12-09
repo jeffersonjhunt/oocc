@@ -75,7 +75,6 @@
 #include "consprop.h"
 #include "filetype.h"
 #include "fname.h"
-#include "mmodel.h"
 #include "searchpath.h"
 #include "strbuf.h"
 #include "target.h"
@@ -771,7 +770,6 @@ static void Usage (void)
             "  --bss-name seg\t\tSet the name of the BSS segment\n"
             "  --cc-args options\t\tPass options to the compiler\n"
             "  --cfg-path path\t\tSpecify a config file search path\n"
-            "  --check-stack\t\t\tGenerate stack overflow checks\n"
             "  --code-bank-limit n\t\tNatively, split a file's code at n bytes a segment (oocc)\n"
             "  --code-name seg\t\tSet the name of the CODE segment\n"
             "  --codesize x\t\t\tAccept larger code by factor x\n"
@@ -794,7 +792,6 @@ static void Usage (void)
             "  --listing name\t\tCreate an assembler listing file\n"
             "  --list-bytes n\t\tNumber of bytes per assembler listing line\n"
             "  --mapfile name\t\tCreate a map file\n"
-            "  --memory-model model\t\tSet the memory model\n"
             "  --no-target-lib\t\tDon't link the target library\n"
             "  --no-utf8\t\t\tDisable use of UTF-8 in diagnostics\n"
             "  --obj file\t\t\tLink this object file\n"
@@ -893,15 +890,6 @@ static void OptCfgPath (const char* Opt attribute ((unused)), const char* Arg)
 /* Config file search path (linker) */
 {
     CmdAddArg2 (&LD65, "--cfg-path", Arg);
-}
-
-
-
-static void OptCheckStack (const char* Opt attribute ((unused)),
-                           const char* Arg attribute ((unused)))
-/* Handle the --check-stack option */
-{
-    CmdAddArg (&CC65, "--check-stack");
 }
 
 
@@ -1118,25 +1106,6 @@ static void OptMapFile (const char* Opt attribute ((unused)), const char* Arg)
 
 
 
-static void OptMemoryModel (const char* Opt attribute ((unused)), const char* Arg)
-/* Set the memory model */
-{
-    mmodel_t MemoryModel = FindMemoryModel (Arg);
-    if (MemoryModel == MMODEL_UNKNOWN) {
-        Error ("Unknown memory model: %s", Arg);
-    } else if (MemoryModel == MMODEL_HUGE) {
-        Error ("Unsupported memory model: %s", Arg);
-    } else {
-        /* oocc: the compiler's alone. Its far model only marks each function far for the assembler (the code is
-        ** the same), and ca65 -mm far refuses the compiler's own jmp to a local label (plans/release-1.0.md, R1's
-        ** open point 1).
-        */
-        CmdAddArg2 (&CC65, "-mm", Arg);
-    }
-}
-
-
-
 static void OptNoTargetLib (const char* Opt attribute ((unused)),
                             const char* Arg attribute ((unused)))
 /* Disable the target library */
@@ -1299,7 +1268,6 @@ int main (int argc, char* argv [])
         { "--bss-name",            1, OptBssName            },
         { "--cc-args",             1, OptCCArgs             },
         { "--cfg-path",            1, OptCfgPath            },
-        { "--check-stack",         0, OptCheckStack         },
         { "--code-bank-limit",     1, OptCodeBankLimit      },
         { "--code-name",           1, OptCodeName           },
         { "--codesize",            1, OptCodeSize           },
@@ -1322,7 +1290,6 @@ int main (int argc, char* argv [])
         { "--listing",             1, OptListing            },
         { "--list-bytes",          1, OptListBytes          },
         { "--mapfile",             1, OptMapFile            },
-        { "--memory-model",        1, OptMemoryModel        },
         { "--no-target-lib",       0, OptNoTargetLib        },
         { "--no-utf8",             0, OptNoUtf8             },
         { "--obj",                 1, OptObj                },

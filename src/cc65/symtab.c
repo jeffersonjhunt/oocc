@@ -63,7 +63,6 @@
 #include "symentry.h"
 #include "typecmp.h"
 #include "typeconv.h"
-#include "wrappedcall.h"
 #include "symtab.h"
 
 
@@ -1473,16 +1472,6 @@ SymEntry* AddGlobalSym (const char* Name, const Type* T, unsigned Flags)
 
     /* If this is a function, do we wrap calls to it? */
     if (IsTypeFunc (Entry->Type)) {
-        SymEntry* WrappedCall;
-        unsigned int WrappedCallData;
-
-        /* Always use the latest wrapper data for it */
-        GetWrappedCall ((void**)&WrappedCall, &WrappedCallData);
-        if (WrappedCall) {
-            Entry->V.F.WrappedCall = WrappedCall;
-            Entry->V.F.WrappedCallData = WrappedCallData;
-        }
-
         /* A files cope function declaration with the 'extern' storage
         ** class or without the 'inline' specifier ensures that the
         ** function definition (if any) is a non-inline definition.

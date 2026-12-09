@@ -3,7 +3,7 @@
 ** 9). An array of 300 bytes on the stack is out of stack-relative reach, so it is reached through its address,
 ** which is in bank 0 while DBR is the data bank (bank 2): indexed, passed to functions that write and read it, and
 ** reached through pointers to its far end. Its elements are indexed by variables: a constant index past 255 bytes
-** from S is an operand out of reach, which the code generator refuses in either model (n816_todo). Each check
+** from S is an operand out of reach, which the code generator refuses in either model (g_todo). Each check
 ** returns its own number; all pass: 42.
 ** Seen to fail (plans/c4-large-data.md): a local's address given the data bank, as if DBR's. expect: 42 */
 

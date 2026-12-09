@@ -808,16 +808,16 @@ void DoDeferred (unsigned Flags, ExprDesc* Expr)
 
 
 
-static unsigned FunctionArgList816Open (FuncDesc* Func, ExprDesc* ED, unsigned* PullSlot)
+static unsigned FunctionArgListOpen (FuncDesc* Func, ExprDesc* ED, unsigned* PullSlot)
 /* oocc: the arguments of a call to a variadic function, or one without a
 ** prototype (spec/abi-65816.md section 3), whose sizes are known only once
 ** they are parsed: the frame is made first with its size a placeholder
-** (n816_argframe_begin), each argument stored into it in turn, the first
+** (g_argframe_begin), each argument stored into it in turn, the first
 ** nearest S, and the size put in afterwards. Named parameters convert to their
 ** types; the others are promoted (char to int, arrays and functions to
 ** pointers). Without a prototype the first argument then goes into A (and X)
 ** as a prototyped call's does; a variadic function takes every argument on the
-** stack. Returns, and pulls or not, as FunctionArgList816 does.
+** stack. Returns, and pulls or not, as FunctionArgList does.
 */
 {
     ExprDesc  Expr;
@@ -828,7 +828,7 @@ static unsigned FunctionArgList816Open (FuncDesc* Func, ExprDesc* ED, unsigned* 
     int       Prototyped = F_CheckParamList (Func, 1) && (Func->Flags & FD_EMPTY) == 0;
     int       Variadic = (Func->Flags & FD_VARIADIC) != 0;
 
-    n816_argframe_begin ();
+    g_argframe_begin ();
 
     while (CurTok.Tok != TOK_RPAREN) {
         unsigned Flags;
@@ -853,16 +853,16 @@ static unsigned FunctionArgList816Open (FuncDesc* Func, ExprDesc* ED, unsigned* 
             TypeConversion (&Expr, StdConversion (Expr.Type));
         }
         if (IsClassStruct (Expr.Type) || SizeOf (Expr.Type) > 4 || SizeOf (Expr.Type) == 3) {
-            n816_todo ("an argument of this type");
+            g_todo ("an argument of this type");
         }
-        Slot = N816_ArgSlot (Expr.Type);
+        Slot = ArgSlot (Expr.Type);
         LoadExpr (CF_NONE, &Expr);
         /* A char goes in a 2-byte slot, held extended as in A */
         Flags = CG_TypeOf (Expr.Type);
         if ((Flags & CF_TYPEMASK) == CF_CHAR) {
             Flags = (Flags & ~CF_TYPEMASK) | CF_INT;
         }
-        n816_argframe_put (Flags, FrameSize);
+        g_argframe_put (Flags, FrameSize);
         if (Count == 1) {
             FirstSlot = Slot;
         }
@@ -886,7 +886,7 @@ static unsigned FunctionArgList816Open (FuncDesc* Func, ExprDesc* ED, unsigned* 
     }
 
     /* The frame's size is known now; from here it is an ordinary frame */
-    n816_argframe_end (FrameSize);
+    g_argframe_end (FrameSize);
 
     /* The first argument into A (and X), unless the function is variadic */
     if (PullSlot) {
@@ -896,7 +896,7 @@ static unsigned FunctionArgList816Open (FuncDesc* Func, ExprDesc* ED, unsigned* 
         if (PullSlot) {
             *PullSlot = FirstSlot;
         } else {
-            n816_pullfirst (FirstSlot);
+            g_pullfirst (FirstSlot);
         }
         FrameSize -= FirstSlot;
     }
@@ -905,7 +905,7 @@ static unsigned FunctionArgList816Open (FuncDesc* Func, ExprDesc* ED, unsigned* 
 
 
 
-static unsigned FunctionArgList816 (FuncDesc* Func, ExprDesc* ED, unsigned* PullSlot)
+static unsigned FunctionArgList (FuncDesc* Func, ExprDesc* ED, unsigned* PullSlot)
 /* oocc: the native 65816 back end's arguments (spec/abi-65816.md section 3).
 ** With a prototype, the frame for every argument is made at once and each
 ** argument stored into its slot, left to right, the first nearest S; then the
@@ -926,7 +926,7 @@ static unsigned FunctionArgList816 (FuncDesc* Func, ExprDesc* ED, unsigned* Pull
     int       InA;
 
     if (!F_CheckParamList (Func, 1) || (Func->Flags & (FD_EMPTY | FD_VARIADIC)) != 0) {
-        return FunctionArgList816Open (Func, ED, PullSlot);
+        return FunctionArgListOpen (Func, ED, PullSlot);
     }
 
     /* C3(b): one parameter, in A, and a call by name: no frame, the argument
@@ -934,12 +934,12 @@ static unsigned FunctionArgList816 (FuncDesc* Func, ExprDesc* ED, unsigned* Pull
     ** pulled back). A call through a pointer keeps it, as the pointer is
     ** loaded after the argument.
     */
-    InA = PullSlot == 0 && Func->ParamCount == 1 && N816_FirstInRegister (Func);
+    InA = PullSlot == 0 && Func->ParamCount == 1 && FirstInRegister (Func);
 
     /* The frame: every argument's slot */
     for (N = 0, Param = Func->SymTab->SymHead; N < Func->ParamCount && Param;
          ++N, Param = Param->NextSym) {
-        FrameSize += N816_ArgSlot (Param->Type);
+        FrameSize += ArgSlot (Param->Type);
     }
     if (InA) {
         FrameSize = 0;
@@ -970,7 +970,7 @@ static unsigned FunctionArgList816 (FuncDesc* Func, ExprDesc* ED, unsigned* Pull
         hie1 (&Expr);
         if (Param) {
             TypeConversion (&Expr, Param->Type);
-            Slot = N816_ArgSlot (Param->Type);
+            Slot = ArgSlot (Param->Type);
             LoadExpr (CF_NONE, &Expr);
             /* A char goes in a 2-byte slot, held extended as in A */
             Flags = CG_TypeOf (Expr.Type);
@@ -1010,11 +1010,11 @@ static unsigned FunctionArgList816 (FuncDesc* Func, ExprDesc* ED, unsigned* Pull
     }
     if (InA) {
         /* in A already: nothing to pull, nothing left on the stack */
-    } else if (N816_FirstInRegister (Func) && Count > 0) {
+    } else if (FirstInRegister (Func) && Count > 0) {
         if (PullSlot) {
             *PullSlot = FirstSlot;
         } else {
-            n816_pullfirst (FirstSlot);
+            g_pullfirst (FirstSlot);
         }
         FrameSize -= FirstSlot;
     }
@@ -1084,10 +1084,7 @@ static void FunctionCall (ExprDesc* Expr)
     }
 
     /* Parse the argument list and pass them to the called function */
-    if (!IsFuncPtr && Expr->Sym && Expr->Sym->V.F.WrappedCall) {
-        n816_todo ("a wrapped call");
-    }
-    ArgSize = FunctionArgList816 (Func, Expr, IsFuncPtr? &PullSlot : 0);
+    ArgSize = FunctionArgList (Func, Expr, IsFuncPtr? &PullSlot : 0);
 
     if (ArgSize > 0xFF && (Func->Flags & FD_VARIADIC) != 0) {
         Error ("Total size of all arguments passed to a variadic function cannot exceed 255 bytes");
@@ -1106,18 +1103,13 @@ static void FunctionCall (ExprDesc* Expr)
         } else {
             LoadExpr (CF_NONE, Expr);
         }
-        n816_callind (PullSlot, ArgSize);
+        g_callind (PullSlot, ArgSize);
         if (PtrOnStack) {
-            g_drop (SIZEOF_FUNCPTR816);
+            g_drop (SIZEOF_FUNCPTR);
             pop (CG_TypeOf (Expr->Type));
         }
         ++Expr->Type;
 
-    } else if (Expr->Sym && Expr->Sym->V.F.WrappedCall) {
-        /* Refused above (n816_todo): cc65's 6502 trampoline code went with
-        ** the 6502 back end (plans/clean-fork.md, unit 3)
-        */
-        g_call (CG_CallFlags (Expr->Type), Expr->Sym->V.F.WrappedCall->Name, ArgSize);
     } else {
         /* Normal function */
         g_call (CG_CallFlags (Expr->Type), (const char*) Expr->Name, ArgSize);
@@ -1521,7 +1513,7 @@ static void StructRef (ExprDesc* Expr)
         ** Unevaluated (sizeof's operand, a dead arm) no code is kept, and no
         ** temporary is made.
         */
-        n816_tmpaddr (CG_TypeOf (GetStructReplacementType (Expr->Type)));
+        g_tmpaddr (CG_TypeOf (GetStructReplacementType (Expr->Type)));
         ED_IndExpr (Expr);
         Expr->Flags |= E_NOT_LVAL;
     }
@@ -3223,7 +3215,7 @@ static void parseadd (ExprDesc* Expr, int DoArrayRef)
                     flags |= CF_DATABANK;
                 } else if (DataModelLarge && ED_IsLocStack (Expr) && ED_IsAddrExpr (Expr)) {
                     /* oocc C4(e): a local object's address, in bank 0: the
-                    ** same, by n816_addaddr_local's CF_PTRLOW form
+                    ** same, by g_addaddr_local's CF_PTRLOW form
                     */
                     g_scale (CF_INT, rscale);
                     flags |= CF_PTRLOW;
@@ -3346,7 +3338,7 @@ static void parseadd (ExprDesc* Expr, int DoArrayRef)
                 ** an array, whose address is the result.
                 */
                 if (DoArrayRef && Expr2.IVal >= 0 && Expr2.IVal <= 0x7FFF &&
-                    !IsTypeArray (Indirect (lhst)) && StepOn816 ("ConstIndex")) {
+                    !IsTypeArray (Indirect (lhst)) && StepOn ("ConstIndex")) {
                     KeepOffs = 1;
                     ConstOffs = Expr2.IVal;
                 }
@@ -3375,7 +3367,7 @@ static void parseadd (ExprDesc* Expr, int DoArrayRef)
                 LastPtrAdd.Last = 0;
                 if (!DoArrayRef && (flags & CF_PTR) != 0 && IsClassPtr (lhst) &&
                     Expr2.IVal > 0 && Expr2.IVal <= 0x7FFF && End.Pos > Start.Pos &&
-                    StepOn816 ("ConstIndex")) {
+                    StepOn ("ConstIndex")) {
                     LastPtrAdd.Code  = CS->Code;
                     LastPtrAdd.Start = Start;
                     LastPtrAdd.End   = End.Pos;
@@ -3489,7 +3481,7 @@ static void parseadd (ExprDesc* Expr, int DoArrayRef)
         Expr->Type = Indirect (Expr->Type);
 
         /* oocc C4(e): a static object's element, its address made by
-        ** n816_addaddr_static's data bank form above, is in the data bank
+        ** g_addaddr_static's data bank form above, is in the data bank
         */
         if (flags & CF_DATABANK) {
             Expr->Flags |= E_DATA_BANK;

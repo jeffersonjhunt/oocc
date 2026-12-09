@@ -162,9 +162,9 @@ int F_CheckParamList (FuncDesc* D, int RequireAll)
         ParamSize = 0;
         Param = D->SymTab->SymHead;
         for (N = 0; N < D->ParamCount && Param; ++N, Param = Param->NextSym) {
-            unsigned Slot = N816_ArgSlot (Param->Type);
+            unsigned Slot = ArgSlot (Param->Type);
             unsigned At = Offs;
-            if (N == 0 && N816_FirstInRegister (D)) {
+            if (N == 0 && FirstInRegister (D)) {
                 At = 0;
                 Offs = Slot + 3;
             } else {
@@ -468,11 +468,6 @@ void NewFunc (SymEntry* Func, FuncDesc* D)
 
     /* Generate function entry code if needed */
     g_enter (CG_CallFlags (Func->Type), F_GetParamSize (CurrentFunc));
-
-    /* If stack checking code is requested, emit a call to the helper routine */
-    if (IS_Get (&CheckStack)) {
-        g_stackcheck ();
-    }
 
     /* Setup the stack */
     StackPtr = 0;

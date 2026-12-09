@@ -282,7 +282,7 @@ static void ParseLVarArg (StrBuf* T, unsigned Arg)
     */
     if (Sym->V.Offs >= 0) {
         SB_AppendChar (T, '+');
-        SB_AppendStr (T, n816_tmpname ());
+        SB_AppendStr (T, g_tmpname ());
     }
 }
 

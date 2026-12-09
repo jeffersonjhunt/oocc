@@ -109,7 +109,7 @@ int GotoStatement (void)
             ** cc65's 6502 code for it went with the 6502 back end
             ** (plans/clean-fork.md, unit 3).
             */
-            n816_todo ("a computed goto");
+            g_todo ("a computed goto");
 
             if (CurTok.Tok == TOK_ICONST) {
                 NextToken ();

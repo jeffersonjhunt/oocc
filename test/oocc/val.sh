@@ -4,8 +4,9 @@
 # lib/oocc.lib, and run in run816, and must exit 0, as it does on the 6502; but for those listed below, each
 # for its reason (plans/c1e-libc.md: answer 3 allows three reasons; the owner ruled on the others). Each runs in a
 # folder of its own, stdin from /dev/null (C1(e2): files lead to the host's, plans/c1e2-hostio.md). The list must
-# be exact: a listed program not in test/corpus/val fails the run. Every program to run must report; an empty run
-# fails; and the last check shows a nonzero exit is caught. The programs run in parallel.
+# be exact: a listed program not in test/corpus/val fails the run. A compile that warns "Unknown pragma" fails
+# too. Every program to run must report; an empty run fails; and the last check shows a nonzero exit is caught.
+# The programs run in parallel.
 #
 # Usage: test/oocc/val.sh RUN816 BINDIR
 # OOCC_OPT: options given to every native compile here, "-O" for the optimizer's run (C3(c), plans/c3-optimiser.md
@@ -26,6 +27,12 @@ run() {
     "$BIN/ca65" -o "$W/$n.o" "$W/$n.s" >>"$W/$n.log" 2>&1 &&
     "$BIN/ld65" -C "$R/lib/$CFGNAME.cfg" -o "$W/$n.bin" "$W/$n.o" "$R/lib/$LIBNAME.lib" >>"$W/$n.log" 2>&1 ||
         { echo "$n: didn't build: $(grep -i -m1 'error' "$W/$n.log")"; return 1; }
+    # No program here uses a pragma the compiler doesn't know: one is only a warning, so pragmas.c, the test of
+    # them all, would pass with one gone from pragma.c's table (plans/cleanup-after-1.0.md, the review's CU-1)
+    if grep -q 'Unknown pragma' "$W/$n.log"; then
+        echo "$n: $(grep -m1 'Unknown pragma' "$W/$n.log")"
+        return 1
+    fi
     # In a folder of its own (a program's files go there), stdin from /dev/null
     rm -rf "$W/run.$n"
     mkdir "$W/run.$n"
@@ -97,9 +104,9 @@ lists() {
     # - answer 3 (i): inline 6502 assembly, or cc65's 6502 routines (callax). The decompressors' tests (lz4, lzsa1,
     #   lzsa2, zx02, zx02_fast) were removed (plans/clean-fork.md, unit 3):
     ASM6502="booltrans bug2748 bug2811 bug897 optimizer-bug-pr2262 optshift pr2951 shift-test jmp-callax"
-    # - answer 3 (ii): computed goto; calls wrapped by #pragma wrapped-call:
-    GOTO_WRAP="bug1209-ind-goto-rev bug1211-ice-move-refs-1 computedgoto trampoline trampoline-params
-    trampoline-varargs"
+    # - answer 3 (ii): computed goto. (The tests of #pragma wrapped-call, trampoline, trampoline-params and
+    #   trampoline-varargs, went with the pragma: plans/cleanup-after-1.0.md):
+    GOTO="bug1209-ind-goto-rev bug1211-ice-move-refs-1 computedgoto"
     # - answer 3 (iii): conversions between function and data pointers:
     FNPTR="nullptr"
     # - answer 7: the test is wrong (UPSTREAM-BUGS.md): lib_common_strrchr expects cc65's strrchr(s, 0) to give
@@ -134,7 +141,7 @@ lists() {
 if [ "$1" = "--skips" ]; then
     lists
     for n in $ASM6502; do echo "$n skip answer 3 (i): inline 6502 assembly, or cc65's 6502 routines"; done
-    for n in $GOTO_WRAP; do echo "$n skip answer 3 (ii): computed goto, or a call wrapped by #pragma wrapped-call"; done
+    for n in $GOTO; do echo "$n skip answer 3 (ii): computed goto"; done
     for n in $FNPTR; do echo "$n skip answer 3 (iii): a conversion between function and data pointers"; done
     for n in $WRONG; do echo "$n skip answer 7: the test is wrong (UPSTREAM-BUGS.md)"; done
     for n in $ZP; do echo "$n skip answer 8: data in the 6502's zero page"; done
@@ -163,7 +170,7 @@ VAL=$R/test/corpus/val
 W=$(mktemp -d "${TMPDIR:-/tmp}/oocc-val.XXXXXX")
 
 lists
-SKIP=" $(echo $ASM6502 $GOTO_WRAP $FNPTR $WRONG $ZP $CTYPE $LARGE_MODEL) "
+SKIP=" $(echo $ASM6502 $GOTO $FNPTR $WRONG $ZP $CTYPE $LARGE_MODEL) "
 
 fail=0
 skipped=0

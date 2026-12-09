@@ -91,7 +91,7 @@
 #define CF_FORCECHAR    0x0200  /* Handle chars as chars, not ints */
 #define CF_NOKEEP       0x0400  /* Value may get destroyed when storing */
 /* oocc C4(e): natively in the large data model, the address in the primary
-** (an indirect access's, or an address added to by n816_addaddr_static) is in
+** (an indirect access's, or an address added to by g_addaddr_static) is in
 ** the data bank, so reached by its low 16 bits through DBR
 ** (spec/abi-65816.md 9.3, 9.4): exprdesc.h's E_DATA_BANK
 */
@@ -106,12 +106,12 @@
 #define CF_PTRLOW       0x20000
 /* oocc, the upstream fixes (review F1): natively, an object's address with
 ** an offset outside the object (exprdesc.h's E_OBJ_BANK): loaded as 24 bits
-** (n816_getimmed) its bank is the object's, ^sym, not ^(sym+offs); as an
-** immediate word (n816_getimmed, n816_addaddr_static) it is .loword's
+** (g_getimmed) its bank is the object's, ^sym, not ^(sym+offs); as an
+** immediate word (g_getimmed, g_addaddr_static) it is .loword's
 */
 #define CF_OBJBANK      0x40000
 /* oocc (J1, plans/rvalue-addr.md): natively, the address of a stack object
-** (n816_leasp, n816_addaddr_local) is an argument's or a local's, as its
+** (g_leasp, g_addaddr_local) is an argument's or a local's, as its
 ** symbol says. The function's frame of temporaries is between the two, and
 ** cc65's offset alone can't tell them apart: the end of the first local
 ** declared is offset 0, as the first argument is. With neither, offset 0 and
@@ -443,12 +443,6 @@ void g_drop (unsigned Space);
 void g_space (int space);
 /* Create or drop space on the stack */
 
-void g_cstackcheck (void);
-/* Check for a C stack overflow */
-
-void g_stackcheck (void);
-/* Check for a stack overflow */
-
 void g_add (unsigned flags, unsigned long val);
 void g_sub (unsigned flags, unsigned long val);
 void g_rsub (unsigned flags, unsigned long val);
@@ -531,96 +525,32 @@ void g_asmcode (struct StrBuf* B);
 
 
 
-/* oocc (codegen.c; spec/abi-65816.md): each g_* function above that
-** generates code calls the n816_* one of the same name. What isn't built yet
-** stops the compile with an error, through n816_todo.
+/* oocc (codegen.c; spec/abi-65816.md): the g_* functions above generate
+** native 65816 code; those below are the native generator's own. What isn't
+** built yet stops the compile with an error, through g_todo.
 */
 
-void n816_todo (const char* What);
+void g_todo (const char* What);
 /* Report that the native back end can't compile What yet (an error) */
 
-unsigned N816_ArgSlot (const Type* T);
+unsigned ArgSlot (const Type* T);
 /* The bytes an argument of type T takes on the stack: 2 or 4 (section 3) */
 
-int N816_FirstInRegister (const FuncDesc* D);
+int FirstInRegister (const FuncDesc* D);
 /* True if D's first argument comes in A (and X) rather than on the stack */
 
-void n816_preamble (void);
-void n816_enter (unsigned Flags, unsigned ArgSize);
-void n816_leave (void);
-void n816_getimmed (unsigned Flags, uintptr_t Val, long Offs);
-void n816_getlocal (unsigned Flags, int Offs);
-void n816_putlocal (unsigned Flags, int Offs, long Val);
-void n816_push (unsigned Flags, unsigned long Val);
-void n816_pullfirst (unsigned Slot);
-void n816_add (unsigned Flags, unsigned long Val);
-void n816_call (unsigned Flags, const char* Label, unsigned ArgSize);
-void n816_space (int Space);
-void n816_drop (unsigned Space);
-
-/* C1(b) */
-void n816_sub (unsigned Flags, unsigned long Val);
-void n816_and (unsigned Flags, unsigned long Val);
-void n816_or (unsigned Flags, unsigned long Val);
-void n816_xor (unsigned Flags, unsigned long Val);
-void n816_asl (unsigned Flags, unsigned long Val);
-void n816_asr (unsigned Flags, unsigned long Val);
-void n816_mul (unsigned Flags, unsigned long Val);
-void n816_div (unsigned Flags, unsigned long Val);
-void n816_mod (unsigned Flags, unsigned long Val);
-void n816_neg (unsigned Flags);
-void n816_com (unsigned Flags);
-void n816_bneg (unsigned Flags);
-void n816_eq (unsigned Flags, unsigned long Val);
-void n816_ne (unsigned Flags, unsigned long Val);
-void n816_lt (unsigned Flags, unsigned long Val);
-void n816_le (unsigned Flags, unsigned long Val);
-void n816_gt (unsigned Flags, unsigned long Val);
-void n816_ge (unsigned Flags, unsigned long Val);
-void n816_test (unsigned Flags);
-void n816_truejump (unsigned Label);
-void n816_falsejump (unsigned Label);
-void n816_branch (unsigned Label);
-void n816_inc (unsigned Flags, unsigned long Val);
-void n816_dec (unsigned Flags, unsigned long Val);
-void n816_regint (unsigned From);
-void n816_tosint (unsigned Flags);
-void n816_save (unsigned Flags);
-void n816_restore (unsigned Flags);
-void n816_swap (unsigned Flags);
-void n816_getstatic (unsigned Flags, uintptr_t Label, long Offs);
-void n816_putstatic (unsigned Flags, uintptr_t Label, long Offs);
-void n816_getind (unsigned Flags, unsigned Offs);
-void n816_putind (unsigned Flags, unsigned Offs);
-void n816_leasp (unsigned Flags, int Offs);
-void n816_addaddr_local (unsigned Flags, int Offs);
-void n816_addaddr_static (unsigned Flags, uintptr_t Label, long Offs);
-void n816_addlocal (unsigned Flags, int Offs);
-void n816_addstatic (unsigned Flags, uintptr_t Label, long Offs);
-void n816_addeqlocal (unsigned Flags, int Offs, unsigned long Val, int Sub);
-void n816_addeqstatic (unsigned Flags, uintptr_t Label, long Offs,
-                       unsigned long Val, int Sub);
-void n816_addeqind (unsigned Flags, unsigned Offs, unsigned long Val, int Sub);
-void n816_initauto (unsigned Label, unsigned Size);
-void n816_initstatic (unsigned InitLabel, unsigned VarLabel, unsigned Size);
-void n816_lateadjustSP (unsigned Label);
-void n816_copy (unsigned Size);
-
-/* C1(c) */
-void n816_reglong (unsigned From);
-void n816_toslong (unsigned Flags);
+void g_pullfirst (unsigned Slot);
+void g_copy (unsigned Size);
 
 /* C1(d) */
-void n816_callind (unsigned PullSlot, unsigned ArgSize);
+void g_callind (unsigned PullSlot, unsigned ArgSize);
 /* C1(e) */
-unsigned n816_argframe_begin (void);
-void n816_argframe_put (unsigned Flags, unsigned At);
-void n816_argframe_end (unsigned Size);
+unsigned g_argframe_begin (void);
+void g_argframe_put (unsigned Flags, unsigned At);
+void g_argframe_end (unsigned Size);
 /* H2 */
-void n816_tmpaddr (unsigned Flags);
-const char* n816_tmpname (void);
-
-void n816_switch (struct Collection* Nodes, unsigned DefaultLabel, unsigned Depth);
+void g_tmpaddr (unsigned Flags);
+const char* g_tmpname (void);
 
 
 

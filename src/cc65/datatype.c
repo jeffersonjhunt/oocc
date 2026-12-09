@@ -250,13 +250,13 @@ unsigned SizeOf (const Type* T)
             ** (spec/abi-65816.md decision 2)
             */
             if (IsTypeFunc (T + 1)) {
-                return SIZEOF_FUNCPTR816;
+                return SIZEOF_FUNCPTR;
             }
             /* oocc: in the large data model a data pointer is 24 bits in 4
             ** bytes too (spec/abi-65816.md 9.2)
             */
             if (DataModelLarge) {
-                return SIZEOF_DATAPTR816L;
+                return SIZEOF_DATAPTRL;
             }
             return SIZEOF_PTR;
 

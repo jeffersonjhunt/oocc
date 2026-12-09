@@ -97,7 +97,6 @@ static void Usage (void)
             "  -g\t\t\t\tAdd debug info to object file\n"
             "  -h\t\t\t\tHelp (this text)\n"
             "  -j\t\t\t\tDefault characters are signed\n"
-            "  -mm model\t\t\tSet the memory model\n"
             "  -o name\t\t\tName the output file\n"
             "  -t sys\t\t\tSet the target system\n"
             "  -v\t\t\t\tIncrease verbosity\n"
@@ -106,7 +105,6 @@ static void Usage (void)
             "  --add-source\t\t\tInclude source as comment\n"
             "  --all-cdecl\t\t\tMake functions default to __cdecl__\n"
             "  --bss-name seg\t\tSet the name of the BSS segment\n"
-            "  --check-stack\t\t\tGenerate stack overflow checks\n"
             "  --code-bank-limit n\t\tNatively, split a file's code at n bytes a segment (oocc)\n"
             "  --code-name seg\t\tSet the name of the CODE segment\n"
             "  --codesize x\t\t\tAccept larger code by factor x\n"
@@ -122,7 +120,6 @@ static void Usage (void)
             "  --include-dir dir\t\tSet an include directory search path\n"
             "  --list-warnings\t\tList available warning types for -W\n"
             "  --local-strings\t\tEmit string literals immediately\n"
-            "  --memory-model model\t\tSet the memory model\n"
             "  --data-model model\t\tNatively, the data model: small or large (oocc)\n"
             "  --rodata-name seg\t\tSet the name of the RODATA segment\n"
             "  --signed-chars\t\tDefault characters are signed\n"
@@ -293,15 +290,6 @@ static void OptBssName (const char* Opt attribute ((unused)), const char* Arg)
 
 
 
-static void OptCheckStack (const char* Opt attribute ((unused)),
-                           const char* Arg attribute ((unused)))
-/* Handle the --check-stack option */
-{
-    IS_Set (&CheckStack, 1);
-}
-
-
-
 static void OptCodeBankLimit (const char* Opt, const char* Arg)
 /* Handle the --code-bank-limit option (oocc): natively, the most bytes of code
 ** a code segment gets before the functions after it go in the next segment
@@ -460,6 +448,11 @@ static void OptLocalStrings (const char* Opt attribute ((unused)),
 
 
 
+/* oocc: the last --data-model given was small (refused with -t oodos) */
+static unsigned char DataModelSmallGiven = 0;
+
+
+
 static void OptDataModel (const char* Opt, const char* Arg)
 /* Handle the --data-model option (oocc): natively, small (16-bit data
 ** pointers, data in bank 0) or large (24-bit data pointers, static data in a
@@ -468,35 +461,13 @@ static void OptDataModel (const char* Opt, const char* Arg)
 {
     if (strcmp (Arg, "small") == 0) {
         DataModelLarge = 0;
+        DataModelSmallGiven = 1;
     } else if (strcmp (Arg, "large") == 0) {
         DataModelLarge = 1;
+        DataModelSmallGiven = 0;
     } else {
         AbEnd ("Invalid argument for %s: '%s' (small or large)", Opt, Arg);
     }
-}
-
-
-
-static void OptMemoryModel (const char* Opt, const char* Arg)
-/* Set the memory model */
-{
-    mmodel_t M;
-
-    /* Check the current memory model */
-    if (MemoryModel != MMODEL_UNKNOWN) {
-        AbEnd ("Cannot use option '%s' twice", Opt);
-    }
-
-    /* Translate the memory model name and check it */
-    M = FindMemoryModel (Arg);
-    if (M == MMODEL_UNKNOWN) {
-        AbEnd ("Unknown memory model: %s", Arg);
-    } else if (M == MMODEL_HUGE) {
-        AbEnd ("Unsupported memory model: %s", Arg);
-    }
-
-    /* Set the memory model */
-    SetMemoryModel (M);
 }
 
 
@@ -645,7 +616,6 @@ int main (int argc, char* argv[])
         { "--add-source",           0,      OptAddSource            },
         { "--all-cdecl",            0,      OptAllCDecl             },
         { "--bss-name",             1,      OptBssName              },
-        { "--check-stack",          0,      OptCheckStack           },
         { "--code-bank-limit",      1,      OptCodeBankLimit        },
         { "--code-name",            1,      OptCodeName             },
         { "--codesize",             1,      OptCodeSize             },
@@ -662,7 +632,6 @@ int main (int argc, char* argv[])
         { "--include-dir",          1,      OptIncludeDir           },
         { "--list-warnings",        0,      OptListWarnings         },
         { "--local-strings",        0,      OptLocalStrings         },
-        { "--memory-model",         1,      OptMemoryModel          },
         { "--rodata-name",          1,      OptRodataName           },
         { "--signed-chars",         0,      OptSignedChars          },
         { "--standard",             1,      OptStandard             },
@@ -743,14 +712,6 @@ int main (int argc, char* argv[])
 
                 case 'j':
                     OptSignedChars (Arg, 0);
-                    break;
-
-                case 'm':
-                    if (Arg[2] == 'm') {
-                        OptMemoryModel (Arg, GetArg (&I, 3));
-                    } else {
-                        UnknownOption (Arg);
-                    }
                     break;
 
                 case 'o':
@@ -850,6 +811,14 @@ int main (int argc, char* argv[])
     /* Create the output file name if it was not explicitly given */
     MakeDefaultOutputName (InputFile);
 
+    /* oocc: OODOS's programs are the large data model only; a small one would
+    ** compile, then fail to link with oodos.lib (plans/cleanup-after-1.0.md,
+    ** item 4). -t oodos with --data-model small, in either order, stops here.
+    */
+    if (Target == TGT_OODOS && DataModelSmallGiven) {
+        AbEnd ("-t oodos is the large data model: --data-model small can't be used with it");
+    }
+
     /* The CPU is the 65816, the native back end's. Define macros that allow
     ** to query the CPU.
     */
@@ -859,10 +828,10 @@ int main (int argc, char* argv[])
     }
     DefineCpuMacros ();
 
-    /* If no memory model was given, use the default */
-    if (MemoryModel == MMODEL_UNKNOWN) {
-        SetMemoryModel (MMODEL_NEAR);
-    }
+    /* The memory model is near: natively, every call is JSL whatever it is,
+    ** and -mm went (plans/cleanup-after-1.0.md, item 5)
+    */
+    SetMemoryModel (MMODEL_NEAR);
 
     /* If no language standard was given, use the default one */
     if (IS_Get (&Standard) == STD_UNKNOWN) {

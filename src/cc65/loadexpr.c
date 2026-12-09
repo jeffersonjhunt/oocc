@@ -60,7 +60,7 @@ static unsigned PtrOffsLow (const ExprDesc* Expr)
 */
 {
     return DataModelLarge && IsClassPtr (Expr->Type) && Expr->IVal > 0 &&
-           StepOn816 ("ConstIndex")? CF_PTRLOW : 0;
+           StepOn ("ConstIndex")? CF_PTRLOW : 0;
 }
 
 

@@ -7,7 +7,7 @@
 /* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE,                          */
 /* under the zlib licence (LICENSE).                                         */
 /*                                                                           */
-/* oocc's own, but for RunOpt, at its end, which was cc65's codeopt.c:       */
+/* oocc's own; RunOpt, at its end, keeps the name and place of cc65's:       */
 /*                                                                           */
 /* (C) 2001-2012, Ullrich von Bassewitz                                      */
 /*                Roemerstrasse 52                                           */
@@ -58,8 +58,8 @@
 **
 ** C4(e): TableIndex runs in the large model too (C4(b) kept it off there).
 ** Its pattern, an address of 16 bits in Y read by a:$n,y, is made there only
-** for a static object's element (n816_addaddr_static's data bank form, then
-** n816_getind with CF_DATABANK): "adc #.loword(sym)", and sym is in the data
+** for a static object's element (g_addaddr_static's data bank form, then
+** g_getind with CF_DATABANK): "adc #.loword(sym)", and sym is in the data
 ** bank, which is DBR (9.3). The step changes no bank: before and after, the
 ** load is through DBR. What it changes is where 16 bits wrap (ADC at $FFFF,
 ** an index into the next bank), the same as in the small model, and the same
@@ -337,7 +337,7 @@ static int RegsDead (CodeSeg* S, unsigned I, unsigned Regs)
 
 static unsigned OptBoolBranch (CodeSeg* S)
 /* A comparison made into 0 or 1 only to be branched on (codegen.c's Compare
-** and Bool, then n816_falsejump or n816_truejump):
+** and Bool, then g_falsejump or g_truejump):
 **
 **      LF:     lda     #$0000          (LF optional)
 **              bra     Ldone
@@ -483,7 +483,7 @@ static unsigned OptStoreLoad (CodeSeg* S)
 ** (the load set them; whatever came before the store may not have). The
 ** load must have no label: nothing else reaches it.
 **
-** A long, stored by n816_putlocal and loaded back by n816_getlocal:
+** A long, stored by g_putlocal and loaded back by g_getlocal:
 **
 **              sta     lo,s
 **              tay
@@ -611,7 +611,7 @@ static int OffsetBounded (CodeSeg* S, unsigned I)
 
 static unsigned OptTableIndex (CodeSeg* S)
 /* A table's address added to an offset, then loads indexed from it
-** (codegen.c's n816_addstatic or add of an address, then n816_getind):
+** (codegen.c's g_addstatic or add of an address, then g_getind):
 **
 **              clc
 **              adc     #_table
@@ -738,8 +738,8 @@ static int RunKeepsX (const CodeEntry* E)
 
 static unsigned OptFarPointer (CodeSeg* S)
 /* C4(e), the large data model: a pointer's high word stored to a
-** pseudo-register's bank through X (n816_getlocal's or n816_getstatic's long
-** load, then FarGetind's or n816_addeqind's STA, STX):
+** pseudo-register's bank through X (g_getlocal's or g_getstatic's long
+** load, then FarGetind's or g_addeqind's STA, STX):
 **
 **              tax                     sta     r0+2
 **              (insns on A)            (the same)
@@ -1790,9 +1790,9 @@ static unsigned OptRegTrack (CodeSeg* S)
         ** what one of r4-r7 holds (PromoteSlots's, copied) is used there;
         ** DeadScratch then removes the copy
         */
-        if (N816HighRegs && (E->AM == AM65_ZP_IND || E->AM == AM65_ZP_INDY ||
+        if (HighRegs && (E->AM == AM65_ZP_IND || E->AM == AM65_ZP_INDY ||
                              E->AM == AM65_ZP_INDL || E->AM == AM65_ZP_INDLY) &&
-            StepOn816 ("InPlace")) {
+            StepOn ("InPlace")) {
             int B = RegByte (E->Arg);
             int Long = E->AM == AM65_ZP_INDL || E->AM == AM65_ZP_INDLY;
             int Rb;
@@ -1814,11 +1814,11 @@ static unsigned OptRegTrack (CodeSeg* S)
         ** reads them there; with "and #$00FF" after a 16-bit LDA, only its
         ** low byte must be. DeadScratch then removes the copy.
         */
-        if (N816HighRegs && (E->AM == AM65_ZP || E->AM == AM65_ABS) &&
+        if (HighRegs && (E->AM == AM65_ZP || E->AM == AM65_ABS) &&
             (Is (E, "lda") || Is (E, "ldx") || Is (E, "ldy") || Is (E, "adc") ||
              Is (E, "sbc") || Is (E, "and") || Is (E, "ora") || Is (E, "eor") ||
              Is (E, "cmp") || Is (E, "cpx") || Is (E, "cpy")) &&
-            StepOn816 ("DPBytes")) {
+            StepOn ("DPBytes")) {
             int B = RegByte (E->Arg);
             int Wd = 2;
             int Rb, K2;
@@ -1848,8 +1848,8 @@ static unsigned OptRegTrack (CodeSeg* S)
         ** what a word of r4-r7 holds (a promoted value pushed) reads it
         ** there; UnreadPush may then remove the push
         */
-        if (N816HighRegs && (E->AM == AM65_SR || E->AM == AM65_SR_INDY) &&
-            !Is (E, "sta") && StepOn816 ("SlotForward") &&
+        if (HighRegs && (E->AM == AM65_SR || E->AM == AM65_SR_INDY) &&
+            !Is (E, "sta") && StepOn ("SlotForward") &&
             RTWhere (E, &IsDP, &Key, &T)) {
             unsigned VN = RTPeek (&T, 0, Key);
             int Rb;
@@ -2095,7 +2095,7 @@ static unsigned OptRegTrack (CodeSeg* S)
 ** words.
 */
 
-int N816HighRegs = 0;
+int HighRegs = 0;
 
 #define SP_UNK          (-100000)       /* a depth not known */
 #define SP_MAXWORDS     64
@@ -2320,7 +2320,7 @@ static unsigned OptPromoteSlots (CodeSeg* S)
     unsigned Values = 0;
     int Ok = 1;
 
-    if (!N816HighRegs || S->Func == 0 || Count == 0 ||
+    if (!HighRegs || S->Func == 0 || Count == 0 ||
         (GetFuncDesc (S->Func->Type)->Flags & FD_VARIADIC) != 0 ||
         !RTFollows (S) || (M8 = AWidths (S)) == 0) {
         return 0;
@@ -2845,7 +2845,7 @@ static unsigned OptDeadScratch (CodeSeg* S)
     unsigned I = 0;
     unsigned char* M8;
 
-    if (!N816HighRegs || (M8 = AWidths (S)) == 0) {
+    if (!HighRegs || (M8 = AWidths (S)) == 0) {
         return 0;
     }
     while (I < CS_GetEntryCount (S)) {
@@ -2906,7 +2906,7 @@ static unsigned OptDecLong (CodeSeg* S)
     unsigned I = 0;
     unsigned char* M8;
 
-    if (!N816HighRegs || (M8 = AWidths (S)) == 0) {
+    if (!HighRegs || (M8 = AWidths (S)) == 0) {
         return 0;
     }
     while (I + 13 <= CS_GetEntryCount (S)) {
@@ -2999,7 +2999,7 @@ static unsigned OptIncDP (CodeSeg* S)
     unsigned I = 0;
     unsigned char* M8;
 
-    if (!N816HighRegs || (M8 = AWidths (S)) == 0) {
+    if (!HighRegs || (M8 = AWidths (S)) == 0) {
         return 0;
     }
     while (I + 4 <= CS_GetEntryCount (S)) {
@@ -3081,13 +3081,13 @@ static unsigned CodeSize (CodeSeg* S)
 
 
 
-int StepOn816 (const char* Name)
-/* A step is on unless OOCC_OPT816_OFF names it (a list, any separator), for
+int StepOn (const char* Name)
+/* A step is on unless OOCC_OPT_OFF names it (a list, any separator), for
 ** finding which one a wrong result comes from. No step's name is part of
 ** another's.
 */
 {
-    const char* Off = getenv ("OOCC_OPT816_OFF");
+    const char* Off = getenv ("OOCC_OPT_OFF");
     return Off == 0 || strstr (Off, Name) == 0;
 }
 
@@ -3115,7 +3115,7 @@ static int BranchDist (CodeSeg* S, unsigned From, CodeEntry* To)
 
 
 
-void FitBranches816 (CodeSeg* S)
+static void FitBranches (CodeSeg* S)
 /* Without -O: each branch out of a short branch's reach made long (BRA to
 ** JMP, a conditional branch to its long form), until none grows; nothing
 ** else changes. A template's short branch may be moved out of reach by the
@@ -3154,43 +3154,52 @@ void FitBranches816 (CodeSeg* S)
 
 
 
-static unsigned RunSteps816 (CodeSeg* S, int Promoted)
+static unsigned RunSteps (CodeSeg* S, int Promoted)
 /* Each step once over S; Promoted: after PromoteSlots, which DeadScratch
 ** follows. The number of changes.
 */
 {
     unsigned Changes = 0;
-    if (StepOn816 ("BoolBranch"))     Changes += OptBoolBranch (S);
-    if (StepOn816 ("BranchOverJump")) Changes += OptBranchOverJump (S);
-    if (StepOn816 ("JumpCascades"))   Changes += OptJumpCascades (S);
-    if (StepOn816 ("DeadJumps"))      Changes += OptDeadJumps (S);
-    if (StepOn816 ("DeadCode"))       Changes += OptDeadCode (S);
-    if (StepOn816 ("StoreLoad"))      Changes += OptStoreLoad (S);
-    if (StepOn816 ("LoadStore"))      Changes += OptLoadStore (S);
-    if (StepOn816 ("TableIndex"))     Changes += OptTableIndex (S);
-    if (StepOn816 ("CmpZero"))        Changes += OptCmpZero (S);
-    if (StepOn816 ("FarPointer"))     Changes += OptFarPointer (S);
-    if (StepOn816 ("RegTrack"))       Changes += OptRegTrack (S);
-    if (StepOn816 ("ShiftEight"))     Changes += OptShiftEight (S);
-    if (StepOn816 ("KeepTest"))       Changes += OptKeepTest (S);
-    if (StepOn816 ("UnreadPush"))     Changes += OptUnreadPush (S);
-    if (Promoted && StepOn816 ("IncDP"))       Changes += OptIncDP (S);
-    if (Promoted && StepOn816 ("DecLong"))     Changes += OptDecLong (S);
-    if (Promoted && StepOn816 ("DeadScratch")) Changes += OptDeadScratch (S);
-    if (StepOn816 ("UnusedWrites"))   Changes += OptUnusedWrites (S);
+    if (StepOn ("BoolBranch"))     Changes += OptBoolBranch (S);
+    if (StepOn ("BranchOverJump")) Changes += OptBranchOverJump (S);
+    if (StepOn ("JumpCascades"))   Changes += OptJumpCascades (S);
+    if (StepOn ("DeadJumps"))      Changes += OptDeadJumps (S);
+    if (StepOn ("DeadCode"))       Changes += OptDeadCode (S);
+    if (StepOn ("StoreLoad"))      Changes += OptStoreLoad (S);
+    if (StepOn ("LoadStore"))      Changes += OptLoadStore (S);
+    if (StepOn ("TableIndex"))     Changes += OptTableIndex (S);
+    if (StepOn ("CmpZero"))        Changes += OptCmpZero (S);
+    if (StepOn ("FarPointer"))     Changes += OptFarPointer (S);
+    if (StepOn ("RegTrack"))       Changes += OptRegTrack (S);
+    if (StepOn ("ShiftEight"))     Changes += OptShiftEight (S);
+    if (StepOn ("KeepTest"))       Changes += OptKeepTest (S);
+    if (StepOn ("UnreadPush"))     Changes += OptUnreadPush (S);
+    if (Promoted && StepOn ("IncDP"))       Changes += OptIncDP (S);
+    if (Promoted && StepOn ("DecLong"))     Changes += OptDecLong (S);
+    if (Promoted && StepOn ("DeadScratch")) Changes += OptDeadScratch (S);
+    if (StepOn ("UnusedWrites"))   Changes += OptUnusedWrites (S);
     return Changes;
 }
 
 
 
-void RunOpt816 (CodeSeg* S)
-/* Run the native 65816 optimizer over S, until nothing changes */
+void RunOpt (CodeSeg* S)
+/* Run the optimizer: oocc's native one, over S until nothing changes (cc65's
+** 6502 steps went with the 6502 back end: plans/clean-fork.md, unit 3).
+** Without -O, branches out of reach are still made long (C3(d)): ca65 doesn't
+** choose a branch's size.
+*/
 {
     unsigned Pass = 0;
     unsigned Changes;
 
+    if (!S->Optimize) {
+        FitBranches (S);
+        return;
+    }
+
     do {
-        Changes = RunSteps816 (S, 0);
+        Changes = RunSteps (S, 0);
         if (++Pass > 50) {
             Internal ("The native optimizer doesn't settle");
         }
@@ -3199,10 +3208,10 @@ void RunOpt816 (CodeSeg* S)
     /* Then, once, words of the stack moved into r4-r7, and the steps again
     ** (plans/r0-loop.md)
     */
-    if (StepOn816 ("PromoteSlots") && OptPromoteSlots (S)) {
+    if (StepOn ("PromoteSlots") && OptPromoteSlots (S)) {
         Pass = 0;
         do {
-            Changes = RunSteps816 (S, 1);
+            Changes = RunSteps (S, 1);
             if (++Pass > 50) {
                 Internal ("The native optimizer doesn't settle");
             }
@@ -3222,21 +3231,5 @@ void RunOpt816 (CodeSeg* S)
             OptBranchDist (S);
             Size = CodeSize (S);
         } while (Size < Before);
-    }
-}
-
-
-
-void RunOpt (CodeSeg* S)
-/* Run the optimizer. oocc: the optimizer is the native one, RunOpt816;
-** cc65's 6502 steps went with the 6502 back end (plans/clean-fork.md, unit 3).
-** Without -O, branches out of reach are still made long (C3(d)): ca65 doesn't
-** choose a branch's size.
-*/
-{
-    if (S->Optimize) {
-        RunOpt816 (S);
-    } else {
-        FitBranches816 (S);
     }
 }
