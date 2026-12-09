@@ -163,3 +163,13 @@ with no fallback, in every OODOS 2.x tag; ld65 writes that byte from the same va
   that. Reproduced by the owner's session.
 - R0R-2 (nit): doc/oodos.md's "`^sym >> 1` is one" holds only for page-aligned targets now; the two-bank test
   refuses it for a bank-aligned one.
+
+The owner: "as recommended".
+- R0R-1: fixed. Finding the segments a field moves with also compares the full (unmasked) value for a
+  bank-aligned segment, used only for the two-segment refusal, so a branch or difference between two bank-aligned
+  segments is refused as on main. A must-fail test links that case; the 377-program comparison is re-run. The
+  reviewer checks the fix.
+- R0R-2: fixed (doc/oodos.md's `^sym >> 1` sentence).
+- The builder's questions: 1 the libraries compared through the programs that link them, accepted; 2 the six
+  prog programs' mk816 parity compared field by field, accepted; 3 the first-byte PEA case drops its R_HIGH, kept
+  (the review checked it); 4 cfg/oodos-bank.cfg's map rule selects oodos only, kept.
