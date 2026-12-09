@@ -175,10 +175,10 @@ ld65 gives a data segment that is a whole number of pages one byte more, so that
 byte wherever OODOS loads it (spec 9.3); a segment of exactly a bank of BSS is the one exception (below).
 
 **In hand-written assembly**, ld65 finds what to relocate by linking each field again with every segment moved a
-page, a bank and to the last page of its bank (a bank-aligned segment only a bank and two banks, the only places the loader
-puts it). A field that uses an address other than as a high byte, a bank byte or
-a 24-bit address can look constant at all of those, and be written unrelocated: `^sym >> 1` is one. Compiler output
-never does this, and mk816.py has the same limit.
+page, a bank and to the last page of its bank (a bank-aligned segment only a bank and two banks, the only places the
+loader puts it). A field that uses an address other than as a high byte, a bank byte or a 24-bit address can look
+constant at all of those, and be written unrelocated: `^sym >> 1` is one. Compiler output never does this, and
+mk816.py has the same limit.
 
 ## Bank-aligned programs: --bank-align
 
