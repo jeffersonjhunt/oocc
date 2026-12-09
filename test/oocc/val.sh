@@ -4,8 +4,9 @@
 # lib/oocc.lib, and run in run816, and must exit 0, as it does on the 6502; but for those listed below, each
 # for its reason (plans/c1e-libc.md: answer 3 allows three reasons; the owner ruled on the others). Each runs in a
 # folder of its own, stdin from /dev/null (C1(e2): files lead to the host's, plans/c1e2-hostio.md). The list must
-# be exact: a listed program not in test/corpus/val fails the run. Every program to run must report; an empty run
-# fails; and the last check shows a nonzero exit is caught. The programs run in parallel.
+# be exact: a listed program not in test/corpus/val fails the run. A compile that warns "Unknown pragma" fails
+# too. Every program to run must report; an empty run fails; and the last check shows a nonzero exit is caught.
+# The programs run in parallel.
 #
 # Usage: test/oocc/val.sh RUN816 BINDIR
 # OOCC_OPT: options given to every native compile here, "-O" for the optimizer's run (C3(c), plans/c3-optimiser.md
@@ -26,6 +27,12 @@ run() {
     "$BIN/ca65" -o "$W/$n.o" "$W/$n.s" >>"$W/$n.log" 2>&1 &&
     "$BIN/ld65" -C "$R/lib/$CFGNAME.cfg" -o "$W/$n.bin" "$W/$n.o" "$R/lib/$LIBNAME.lib" >>"$W/$n.log" 2>&1 ||
         { echo "$n: didn't build: $(grep -i -m1 'error' "$W/$n.log")"; return 1; }
+    # No program here uses a pragma the compiler doesn't know: one is only a warning, so pragmas.c, the test of
+    # them all, would pass with one gone from pragma.c's table (plans/cleanup-after-1.0.md, the review's CU-1)
+    if grep -q 'Unknown pragma' "$W/$n.log"; then
+        echo "$n: $(grep -m1 'Unknown pragma' "$W/$n.log")"
+        return 1
+    fi
     # In a folder of its own (a program's files go there), stdin from /dev/null
     rm -rf "$W/run.$n"
     mkdir "$W/run.$n"

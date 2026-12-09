@@ -1,8 +1,11 @@
 /* Note: This tests just if the #pragmas are understood. It doesn't test if
-** they do really work. This would require much more work.
+** they do really work. This would require much more work. (oocc: each must
+** be known, since test/oocc/val.sh fails a compile that warns "Unknown
+** pragma"; and zpsym names a variable main reads, so it has an effect, an
+** .exportzp in place of an .export.)
 */
 
-void func(void);
+int zz;
 #pragma bss-name(push, "BSS")
 #pragma bss_name(pop)
 #pragma charmap(1, 1)
@@ -23,9 +26,9 @@ void func(void);
 #pragma warn(unused-param, on)
 #pragma writable-strings(on)
 #pragma writable_strings(off)
-#pragma zpsym("func")
+#pragma zpsym("zz")
 
 int main ()
 {
-    return 0;
+    return zz;
 }
