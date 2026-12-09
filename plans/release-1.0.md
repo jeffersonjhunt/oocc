@@ -173,3 +173,5 @@ The builder's questions, as recommended:
 
 After the fixes: the checklist holds 553 items, 0 failing (225 options, cl65 `-mm` dropped and `--bank-align` now
 checked against this build; 8 inert pragmas); every command example was run again (23, all exit 0).
+
+=== oocc ci (changed: asm native oo2 oodos oodos-suites) PASSED: f38a8d4a0 on aarch64 (19:38:46)
