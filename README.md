@@ -32,6 +32,8 @@ the steps a branch's changes choose, by `ci/test-map.txt`.
 Documentation
 -------------
 
+- [doc/release/1.0.0.md](doc/release/1.0.0.md): the 1.0.0 release notes: what oocc supports, what is gone from
+  cc65, the renames, and what a user of the earlier names (oodos) changes.
 - [doc/getting-started.md](doc/getting-started.md): building oocc, a first program for OODOS and for run816, the
   data models, where the libraries and configs are, and the environment variables.
 - [doc/oodos.md](doc/oodos.md): C programs for OODOS 2.x.
