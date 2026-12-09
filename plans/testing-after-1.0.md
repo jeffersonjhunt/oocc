@@ -216,3 +216,19 @@ The owner: "as recommended".
   5-8 s warm: gcov adds about 2-3 s.
 - **The check:** `ci/check.sh changed` on arm64 at a3af5e24b (full): "=== oocc ci (changed: full) PASSED: a3af5e24b
   on aarch64 (09:52:35)", step times total 226 s.
+
+### Simplified (the owner, 2026-12-09)
+
+After the second round's fixes my own check found one more false SAME (TR3-1: white space inside a string
+literal passed as a comment-only change). The owner: "Why is this even an issue. You have git just ask it for a
+list of changed files an assume those changed files are in scope for testing. You are overcomplicating this whole
+process." Then, to the proposal below: "do that".
+
+- identity.sh compares outputs and reports: it prints `git diff --name-only` (plus untracked files) and SAME or
+  DIFFERENT. Removed: gcov, hunk and comment analysis, Makefile tracing, the covered/content/not-covered classes and
+  exit 3. Kept: the corpus link, line-number stripping, whole-name --map with counts, "nothing changed", the
+  cache key, the environment cleared.
+- The review rule works from git's list: a refactor skips review when identity says SAME and every changed file is
+  under src/cc65, src/ca65, src/ar65, libsrc or include; any other changed file keeps the one round.
+- The step times and the other BRIEF rules stay. No further review round; one `ci/check.sh changed`, then merge on
+  the owner's word.
