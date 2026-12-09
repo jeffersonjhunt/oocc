@@ -173,3 +173,20 @@ The owner: "as recommended".
 - The builder's questions: 1 the libraries compared through the programs that link them, accepted; 2 the six
   prog programs' mk816 parity compared field by field, accepted; 3 the first-byte PEA case drops its R_HIGH, kept
   (the review checked it); 4 cfg/oodos-bank.cfg's map rule selects oodos only, kept.
+
+**After the review** (R0R-1, R0R-2; the owner: "as recommended"):
+
+- `cf78a6ca0` the fix: finding the segments a field moves with also compares the whole value for a bank-aligned
+  segment, counted only toward the two-segment refusal. A BRL, PER or unmasked difference between two bank-aligned
+  segments is refused as on main ("it moves with the addresses of two segments"); alone, a value that a bank-aligned
+  segment changes only above its field is still a constant. The header comment says so.
+- `c41bd8912` the test (ld65.sh): brl.s and diff.s, between CODE and CODE2 both bank-aligned, must be refused with
+  that message; loword.s (`.loword(far - start)`, `.loword(var + far)`) must link and agree at two placements
+  (banks.py: 1 relocation, an R_HIGH against DATA). Against ld65 at 44ef23fba it fails 2 (both linked); now 42
+  passed, 0 failed. The review's repro (t5) is refused, as main refuses it.
+- `28f63e99d` doc/oodos.md: `^sym >> 1` passes unrelocated only for a page-aligned `sym`; for a bank-aligned one it
+  is refused (checked).
+- The 377 programs link the same as before the fix, so still: 370 byte for byte main's, the 7 bank-aligned ones
+  differing only by their dropped R_HIGHs. banks.py: 11 checks, all agree.
+- The gate, once: `=== oocc ci (changed: native oo2 oodos oodos-ld65 oodos-run oodos-suites) PASSED: 28f63e99d on
+  aarch64 (19:07:06)`.
