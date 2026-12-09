@@ -1,12 +1,12 @@
 #!/bin/sh
 # oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
 # oocc C0 (U2), its own version since the clean fork (plans/clean-fork.md, the owner's answer 4): every built tool's
-# --version must be "<tool> (oocc) 0.9.0 - Git <sha>", as src/common/version.c makes it: the tool's own name, then
+# --version must be "<tool> (oocc) 1.0.0 - Git <sha>", as src/common/version.c makes it: the tool's own name, then
 # "(oocc)" and the version, and no "V2.19" or "altered cc65".
 # Usage: ci/check-banner.sh [BINDIR]   (default: bin, beside this script's parent)
 # Fails if any tool's banner isn't that, and if no tool was found at all: zero examined is not a pass.
 
-VERSION=0.9.0
+VERSION=1.0.0
 BIN=${1:-$(dirname "$0")/../bin}
 n=0
 bad=0

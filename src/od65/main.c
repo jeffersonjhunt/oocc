@@ -88,6 +88,7 @@ static void Usage (void)
             "  --dump-imports\tDump imported symbols\n"
             "  --dump-lineinfo\tDump line information\n"
             "  --dump-options\tDump object file options\n"
+            "  --dump-scopes\t\tDump the scopes\n"
             "  --dump-segments\tDump the segments in the file\n"
             "  --dump-segsize\tDump segments sizes\n"
             "  --help\t\tHelp (this text)\n"

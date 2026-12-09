@@ -735,9 +735,9 @@ static void Usage (void)
             "  -d\t\t\t\tDebug mode\n"
             "  -g\t\t\t\tAdd debug info\n"
             "  -h\t\t\t\tHelp (this text)\n"
+            "  -j\t\t\t\tDefault characters are signed\n"
             "  -l name\t\t\tCreate an assembler listing file\n"
             "  -m name\t\t\tCreate a map file\n"
-            "  -mm model\t\t\tSet the memory model\n"
             "  -o name\t\t\tName the output file\n"
             "  -t sys\t\t\tSet the target system\n"
             "  -u sym\t\t\tForce an import of symbol 'sym'\n"
@@ -1127,7 +1127,10 @@ static void OptMemoryModel (const char* Opt attribute ((unused)), const char* Ar
     } else if (MemoryModel == MMODEL_HUGE) {
         Error ("Unsupported memory model: %s", Arg);
     } else {
-        CmdAddArg2 (&CA65, "-mm", Arg);
+        /* oocc: the compiler's alone. Its far model only marks each function far for the assembler (the code is
+        ** the same), and ca65 -mm far refuses the compiler's own jmp to a local label (plans/release-1.0.md, R1's
+        ** open point 1).
+        */
         CmdAddArg2 (&CC65, "-mm", Arg);
     }
 }

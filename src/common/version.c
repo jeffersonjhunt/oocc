@@ -48,7 +48,8 @@
 
 
 
-/* oocc: its own semantic version (plans/clean-fork.md, the owner's answer 4), 0.9.0 until the 1.0.0 release.
+/* oocc: its own semantic version (plans/clean-fork.md, the owner's answer 4): 1.0.0 since the release
+** (plans/release-1.0.md), and until the next release commit sets the next.
 ** cc65's 2.x numbering, and its __CC65__ macro, are upstream's and no longer used.
 **
 ** As a number (cc65's __OOCC__ and ca65's .version), it is
@@ -59,8 +60,8 @@
 ** 0x1000. A later version is always the larger number while the major and minor stay below 16, and the patch
 ** below 256.
 */
-#define VER_MAJOR       0U
-#define VER_MINOR       9U
+#define VER_MAJOR       1U
+#define VER_MINOR       0U
 #define VER_PATCH       0U
 
 
@@ -74,7 +75,7 @@
 const char* GetVersionAsString (void)
 /* Returns the version number as a string in a static buffer */
 {
-    /* oocc: "0.9.0 - Git <sha>". A tool's banner is "<tool> (oocc) " and this (the owner's answer 4). */
+    /* oocc: "1.0.0 - Git <sha>". A tool's banner is "<tool> (oocc) " and this (the owner's answer 4). */
     static char Buf[64];
 #if defined(BUILD_ID)
     xsnprintf (Buf, sizeof (Buf), "%u.%u.%u - %s", VER_MAJOR, VER_MINOR, VER_PATCH, BUILD_ID);
