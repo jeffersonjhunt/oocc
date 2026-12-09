@@ -99,3 +99,79 @@ oodos's main moves. Revised: no binaries; the patch leaves the repository.
   stays at 1.0.0 until the next release commit, no -dev suffix; 7 doc/release/PROCEDURE.md, the steps as a
   checklist, without binaries or S3; 8 the fresh-tree build fixed in R2; 9 the order R0 (plans/o816-bank-relocs.md),
   R1 (the guide), then R2, the release check on both architectures, the merge and the tag.
+
+## Progress, R1
+
+The user guide (branch docs/user-guide), as answer 4 has it. `doc/guide/` holds:
+
+- `README.md`, the index: it links doc/getting-started.md and doc/oodos.md (unchanged) and spec/, and lists the pages;
+- `cc65.md`: every option, the target and data models, `--code-bank-limit`, the warnings, the predefined macros,
+  the pragmas (the inert and the refused ones named), the extensions, inline assembly and the compiler's limits;
+- `ca65.md`: every option, the CPUs it keeps (6502, 65C02, W65C02, 65816, from cpus.sgml), syntax, expressions,
+  symbols, scopes, every directive (with `.IFNCONST`, which was missing), the two macro packages oocc ships, and
+  the predefined symbols;
+- `ld65.md`: every option, the search paths, the config syntax (MEMORY, SEGMENTS, FILES, FORMATS with bin and o816,
+  FEATURES, SYMBOLS), bank-aligned o816 segments (from R0), and the configs oocc ships;
+- `cl65.md` (with R0's `--bank-align`) and `ar65-od65.md`;
+- `abi.md`, a summary of spec/abi-65816.md, and `ooclib.md`, the libraries, pointing at OOCLib's README.
+
+Dropped: the 6502 compiler and its options and register variables, the removed targets, CPUs and tools, o65 and
+xex, the TASS port and the 6502-machine examples, `.FORCEWORD` (unsupported by ca65) and cc65-intern's 6502
+internals; coding.sgml's advice that still holds went into cc65.md's "Writing C for the 65816". The ten .sgml
+files, header.html, doc.css and doc.png are removed, with doc/Makefile's linuxdoc rules, the top Makefile's
+`doc`, `html` and `info` targets, the /html/ and /info/ ignores and ci/style's .sgml patterns. `make install` now
+copies getting-started.md, oodos.md and guide/ to `share/doc/oocc` (doc/'s layout kept); `make zip` adds them.
+
+Verified: a checklist of 553 items, each found in the built tool or its source table: 226 options (225 by the
+tools' `--help` or main.c, `--bank-align` on R0's branch), 6 ar65 operations, 166 ca65 directives and pseudo
+functions (scanner.c's table), 19 features, 6 CPU names and 18 symbols (assembled), 31 config attributes, 1 value
+and 8 blocks (config.c's tables), 6 configs (`oodos-bank.cfg` on R0's branch), 26 macros (cc65 `-E -dP`) and
+`__STDC__`'s absence, 21 pragmas (7 inert), 16 warnings (`--list-warnings`) and 2 targets. It found two errors in
+the drafts, fixed: ld65 has no `--verbose`, and the upstream `.CAP` example named a CPU_HAS_BRA that doesn't exist.
+Every command example was run (20 commands, all exit 0; the step-by-step build is byte for byte cl65's).
+
+=== oocc ci (changed: asm native oo2 oodos oodos-suites) PASSED: 071ba004a on aarch64 (18:52:25)
+
+### R1: the review and the owner's answers (2026-12-08)
+
+The owner: "R1 as recommended", for the review's 16 findings and the builder's 8 questions. R0 (f7c12c64b) was
+merged in first; doc/cl65.sgml's modify/delete went as a delete (`--bank-align` is in doc/guide/cl65.md).
+
+- R1R-1, fixed: `main` must return `int` in c89 and c99; `--standard cc65` accepts another type.
+- R1R-2, fixed (doc only): cc65 `-t oodos` selects the large model unless a later `--data-model small` overrides it;
+  cl65 `-t oodos` is always large. Making cc65 refuse goes to the small unit after 1.0.
+- R1R-3, fixed (doc only): cl65.md lists only `--memory-model` (cl65 reads `-mm` as `-m`). Fixing `-mm` goes after
+  1.0. Checking it found that ca65 `-mm far` refuses the compiler's code (a range error at its first `jmp`), so
+  `cl65 --memory-model far` fails too: cl65.md and cc65.md say so and give `-Wc -mm,far` (question 9).
+- R1R-4, fixed: ca65 `-mm` takes `near` or `far`; `huge` is refused.
+- R1R-5, fixed: ld65 `-v` reports each file, memory area and segment as it is written.
+- R1R-6, fixed: the 32 KB limit is on a local's (or `-Cl` static local's) initializer, not a static object.
+- R1R-7, fixed: bit-fields up to `long`'s size, and of enum types, in every mode.
+- R1R-8, fixed: the condes directives no longer say the startup code calls the tables, nor warn of the library's.
+- R1R-9, fixed (question 8): `make install` also installs README.md, spec/abi-65816.md, spec/run816-hostio.md,
+  libsrc/ooclib/README.md and licenses/, all in the source tree's layout under share/doc/oocc. A scratch DESTDIR
+  install: the installed guide, getting-started and oodos.md have 47 relative links, 0 dead.
+- R1R-10, fixed: `#pragma codesize` is listed as accepted and ignored.
+- R1R-11, fixed: ca65's CPU `none` (no instructions, data only) is documented.
+- R1R-12, fixed: ld65 `-m` and `-vm` say what the map holds.
+- R1R-13, fixed: abi.md follows the spec: A, X, Y and C, Z, N, V scratch; the I flag left as the caller had it.
+- R1R-14, fixed: cl65 `-d` prints each command it runs.
+- R1R-15, fixed: cl65 `--data-model` reaches only the compiler; model-testing assembly needs
+  `--asm-define __OOCC_LARGE__=1`.
+- R1R-16, fixed: `--version` says `- Git <sha>`, or `- N/A` when built outside a git checkout.
+
+The builder's questions, as recommended:
+
+1. getting-started.md's two .sgml references point at the guide's pages now (this branch, after R0's merge).
+2. Style checks for .md: after 1.0; nothing now.
+3. The derived-page attribution line stays.
+4. The inert pragmas: after 1.0; the guide names them (`codesize` added, R1R-10), each checked to be accepted.
+5. `--check-stack` and `wrapped-call`: after 1.0; the guide says each is refused, as checked.
+6. The `--help` lines for od65 `--dump-scopes` and cl65 `-j`: R2.
+7. ca65's `addrsize` feature stays undocumented.
+8. As R1R-9.
+
+After the fixes: the checklist holds 553 items, 0 failing (225 options, cl65 `-mm` dropped and `--bank-align` now
+checked against this build; 8 inert pragmas); every command example was run again (23, all exit 0).
+
+=== oocc ci (changed: asm native oo2 oodos oodos-suites) PASSED: f38a8d4a0 on aarch64 (19:38:46)

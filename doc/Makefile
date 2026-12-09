@@ -9,64 +9,43 @@ ifneq ($(shell echo),)
   CMD_EXE = 1
 endif
 
-.PHONY: all mostlyclean clean install zip doc html info
+.PHONY: all mostlyclean clean install zip
 
 .SUFFIXES:
 
-htmldir = $(PREFIX)/share/doc/oocc$(DESTPACKAGE_SUFFIX)/html
-infodir = $(PREFIX)/share/info
+# The user guide is markdown, read as it is: nothing to build. install and zip
+# copy it with the files its pages link (README, the spec, OOCLib's README and
+# the licences), in the source tree's layout under share/doc/oocc, so that every
+# link between them still works (R1R-9).
+docdir = $(PREFIX)/share/doc/oocc$(DESTPACKAGE_SUFFIX)
+
+DOCS     = getting-started.md oodos.md
+GUIDE    = $(wildcard guide/*.md)
+SPEC     = ../spec/abi-65816.md ../spec/run816-hostio.md
+LICENSES = $(wildcard ../licenses/*)
 
 ifdef CMD_EXE
 
-doc clean install zip:
+install zip:
 
 else # CMD_EXE
 
-SGMLS := $(wildcard *.sgml)
-
-../html/coding.html ../html/index.html: \
-TOC_LEVEL = 0
-
-TOC_LEVEL = 2
-
 INSTALL = install
 
-doc: html info
-
-html: $(addprefix ../html/,$(SGMLS:.sgml=.html) doc.css doc.png)
-
-info: $(addprefix ../info/,$(SGMLS:.sgml=.info))
-
-../html ../info:
-	@mkdir $@
-
-../html/%.html: %.sgml header.html | ../html
-	@cd ../html && linuxdoc -B html -s 0 -T $(TOC_LEVEL) -H ../doc/header.html ../doc/$<
-
-../html/doc.%: doc.% | ../html
-	cp $< ../html
-
-../info/%.info: %.sgml | ../info
-	@cd ../info && linuxdoc -B info ../doc/$<
-
-clean:
-	$(RM) -r ../html ../info
-
 install:
-ifeq ($(wildcard ../html),../html)
-	$(INSTALL) -d $(DESTDIR)$(htmldir)
-	$(INSTALL) -m0644 ../html/*.* $(DESTDIR)$(htmldir)
-endif
-ifeq ($(wildcard ../info),../info)
-	$(INSTALL) -d $(DESTDIR)$(infodir)
-	$(INSTALL) -m0644 ../info/*.* $(DESTDIR)$(infodir)
-endif
+	$(INSTALL) -d $(DESTDIR)$(docdir)/doc/guide $(DESTDIR)$(docdir)/spec \
+		$(DESTDIR)$(docdir)/libsrc/ooclib $(DESTDIR)$(docdir)/licenses
+	$(INSTALL) -m0644 ../README.md $(DESTDIR)$(docdir)
+	$(INSTALL) -m0644 $(DOCS) $(DESTDIR)$(docdir)/doc
+	$(INSTALL) -m0644 $(GUIDE) $(DESTDIR)$(docdir)/doc/guide
+	$(INSTALL) -m0644 $(SPEC) $(DESTDIR)$(docdir)/spec
+	$(INSTALL) -m0644 ../libsrc/ooclib/README.md $(DESTDIR)$(docdir)/libsrc/ooclib
+	$(INSTALL) -m0644 $(LICENSES) $(DESTDIR)$(docdir)/licenses
 
 zip:
-ifneq "$(wildcard ../html)" ""
-	@cd .. && zip oocc html/*.*
-endif
+	@cd .. && zip oocc README.md $(addprefix doc/,$(DOCS) $(GUIDE)) $(SPEC:../%=%) libsrc/ooclib/README.md \
+		$(LICENSES:../%=%)
 
 endif # CMD_EXE
 
-all mostlyclean:
+all mostlyclean clean:

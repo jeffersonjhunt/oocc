@@ -1,0 +1,25 @@
+# OOCLib and the libraries
+
+OOCLib is oocc's C library, begun as PDCLib and compiled by oocc itself. `make lib` builds it into a library for
+each platform and data model, each with crt0, the runtime helpers and a system layer of its platform:
+
+| Library | Data model | For | Config |
+|---|---|---|---|
+| `oocc.lib` | small | programs run by run816, the files and console the host's | `run816.cfg` |
+| `oocc-large.lib` | large | the same | `run816-large.cfg` |
+| `oo2.lib` | small | OO-2 images the ROM monitor calls | `oo2.cfg` |
+| `oo2-large.lib` | large | the same | `oo2-large.cfg` |
+| `oodos.lib` | large | OODOS 2.x programs (`cl65 -t oodos`) | `oodos.cfg` |
+| `oocc-free-large.lib` | large | an image with no crt0: `string.h`'s functions and the runtime helpers only | your own |
+
+The headers are in `include/`, found by cc65 without `-I`: C's standard headers, OOCLib's own in
+`include/ooclib/`, the few of cc65's that oocc keeps (`cc65.h`, `conio.h`, `time.h` ...), the extras cc65 adds to
+the standard headers (`include/oocc/`: `strdup`, `stricmp`, `strnlen`, `bzero` ...), and `<oodos.h>` for OODOS's
+calls.
+
+What isn't there: floating point (`math.h` and `printf`'s `%f`, `%e` and `%g`, until stage CF), `long long`, and
+`ldiv` and `imaxdiv` (which return 8-byte structs).
+
+The library's origins, its configuration, the bugs fixed, its choices where C leaves one, and its known limits are
+in [libsrc/ooclib/README.md](../../libsrc/ooclib/README.md). What an OODOS program links, its files, console, heap and
+command line, and the freestanding library are in [doc/oodos.md](../oodos.md).
