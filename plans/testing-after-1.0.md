@@ -232,3 +232,13 @@ process." Then, to the proposal below: "do that".
   under src/cc65, src/ca65, src/ar65, libsrc or include; any other changed file keeps the one round.
 - The step times and the other BRIEF rules stay. No further review round; one `ci/check.sh changed`, then merge on
   the owner's word.
+
+**Simplified (0480a1fc2), 2026-12-09:** identity.sh went from 805 lines to 566: the gcov builds, the hunk, comment
+and Makefile analysis, the coverage classes and exit 3, and the dependency capture went; both trees are built by
+plain make bin and make lib. It prints the changed files (`git diff --name-only --no-renames BASE`, and untracked
+files; BASE..HEAD with --head) before the verdict: SAME 0, DIFFERENT 1, an error or nothing changed 2. BRIEF.md's
+review rule and README.md follow the ruling above. Proofs (a scratch clone, base its HEAD): no change, nothing
+changed (exit 2); the g_leave `nop`, DIFFERENT (23 classes); o816.c line 843, DIFFERENT (2 classes: cl65 -t oodos
+images); the `_OOCLIB_print_integer` rename with --map, SAME, its six files listed, 49 replacements. Timings: cold
+12.8 s (base 6, current 6), warm 6.8-7.4 s. **The check:** "=== oocc ci (changed: full) PASSED: 0480a1fc2 on aarch64
+(10:39:22)", step times total 252 s.
