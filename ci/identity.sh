@@ -7,8 +7,9 @@
 #                       [--cache DIR] [-j N] [--keep]
 #   BASE         the commit to compare with (main, a sha, ...)
 #   --head       compare the committed HEAD (default: the working tree, tracked and untracked files, not ignored)
-#   --map O=N    read the identifier O as N in the base's text, strings and file names, for a rename; O*=N* maps
-#                every identifier starting O (repeatable, applied in order; each prints what it replaced)
+#   --map O=N    read the identifier O (or _O, __O ...) as N in the base's text, strings and file names, for a
+#                rename; O*=N* maps every identifier starting O (repeatable, applied in order; each prints the
+#                replacements and the names it touched)
 #   --oodos PATH also oodos's OOFS.BIN, ECHO.816 and CTEST.816, built by its tools/toolchain/oocc.sh with each
 #                build: XDG_CACHE_HOME in the work folder, where OOCC_PIN=identity is a link to the base's build,
 #                then to this tree's. PATH is copied first (`git archive` of REF, default origin/main, if it is a git
@@ -252,7 +253,8 @@ if [ -n "$OODOS" ]; then
     OD=$W/oodos
     mkdir -p "$OD/src" "$OD/oofs" "$OD/xdg/oodos"
     if [ -n "$OODOS_REF" ] || [ -d "$OODOS/.git" ] || [ -f "$OODOS/.git" ]; then
-        git -c safe.directory='*' -C "$OODOS" archive "${OODOS_REF:=origin/main}" | tar -x -C "$OD/src" ||
+        OODOS_REF=${OODOS_REF:-origin/main}
+        git -c safe.directory='*' -C "$OODOS" archive "$OODOS_REF" | tar -x -C "$OD/src" ||
             die "no $OODOS_REF in $OODOS"
     else
         cp -R "$OODOS/." "$OD/src"
@@ -299,22 +301,22 @@ ID = "A-Za-z0-9_"
 # where the base was built (it was moved to B afterwards)
 BUILT = open(B + "/.builtat").read().strip() if os.path.exists(B + "/.builtat") else B
 
-# the maps: whole identifiers (O*=N*: every identifier starting O), each counting its replacements and the names it
-# touched
+# the maps: whole identifiers, but for leading underscores (the assembler's name for a C name has one more), and
+# O*=N*: every identifier starting O; each counting its replacements and the names it touched
 MAPS = []
 for line in open(mapfile).read().splitlines():
     if not line:
         continue
     o, n = line.split("=", 1)
-    pre = f"(?<![{ID}])" if re.match(f"[{ID}]", o) else ""
+    pre = f"(?<![{ID}])(_*)" if re.match(f"[{ID}]", o) else "()"
     if o.endswith("*"):
         o, n = o[:-1], n[:-1] if n.endswith("*") else n
         rx = re.compile(pre + re.escape(o) + f"([{ID}]*)")
-        sub = (lambda n: lambda m: n + m.group(1))(n)
+        sub = (lambda n: lambda m: m.group(1) + n + m.group(2))(n)
     else:
         post = f"(?![{ID}])" if re.search(f"[{ID}]$", o) else ""
         rx = re.compile(pre + re.escape(o) + post)
-        sub = (lambda n: lambda m: n)(n)
+        sub = (lambda n: lambda m: m.group(1) + n)(n)
     MAPS.append({"text": line, "rx": rx, "sub": sub, "count": 0, "names": set()})
 
 def mapped_text(s):
