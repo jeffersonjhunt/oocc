@@ -39,10 +39,11 @@ small` now stops at the compiler with that error.
 **A renamed debugging variable.** `OOCC_OPT816_OFF`, which turns optimizer steps off by name, is `OOCC_OPT_OFF`.
 The old name is not read.
 
-**Inside the compiler** (not user-visible): the "816" names lose the 816 where no plain name exists (`StepOn`,
-`RunSteps`, `FitBranches`, `FunctionArgList`, `SIZEOF_FUNCPTR` ..., and nine `n816_x` functions now `g_x`); the
-rest wait on the owner (plans/cleanup-after-1.0.md, Progress). The runtime helpers' names (`n816_mul16` ...) are
-symbols in the generated code and stay.
+**Inside the compiler** (not user-visible): the "816" names are gone (`StepOn`, `RunSteps`, `FitBranches`,
+`FunctionArgList`, `SIZEOF_FUNCPTR` ...). The native code generator's `n816_x` functions are the `g_x` the front
+end calls, each `g_x` that only forwarded to one folded into it, and the optimizer's `RunOpt816` is `RunOpt`
+(plans/cleanup-after-1.0.md, Progress). The runtime helpers' names (`n816_mul16` ...) are symbols in the generated
+code and stay.
 
 **For oodos:** nothing to change. Its build uses none of the removed options or pragmas, and OOFS.BIN, ECHO.816
 and CTEST.816 build byte-identical to 1.0.0's.

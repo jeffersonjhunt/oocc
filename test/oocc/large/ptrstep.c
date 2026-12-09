@@ -29,7 +29,7 @@ static struct cursor scur;
 static int bank(const void *p) { return (int) ((unsigned long) p >> 16); }
 static unsigned low(const void *p) { return (unsigned) (unsigned long) p; }
 
-/* steps through a pointer to a pointer: n816_addeqind's form */
+/* steps through a pointer to a pointer: g_addeqind's form */
 static void stepn(unsigned char **pp, int n) { while (n--) (*pp)++; }
 static unsigned char *bump(unsigned char **pp) { return ++*pp; }
 static unsigned char *back(unsigned char **pp) { return (*pp)--; }
