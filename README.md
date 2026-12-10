@@ -56,6 +56,8 @@ Origins
 oocc is its own project, derived from others. Their licences and notices are in [licenses/](licenses); oocc's
 own code is under the zlib licence ([LICENSE](LICENSE)).
 [THIRD-PARTY.md](THIRD-PARTY.md) lists them in a table: what, from where, under which licence, in which folder.
+The One Off names and logos (OOCC, OODOS and the rest) are trademarks of One Off Endeavors, LLC, not under any of
+these licences: [TRADEMARKS.md](TRADEMARKS.md).
 
 - **[cc65](https://github.com/cc65/cc65)** (zlib; [licenses/cc65_LICENSE](licenses/cc65_LICENSE)): oocc is a
   fork of cc65's master at commit 02647328e (2026-12-04), and keeps its history. From cc65 come the compiler's
