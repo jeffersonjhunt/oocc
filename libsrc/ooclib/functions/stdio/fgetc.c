@@ -18,6 +18,13 @@ int fgetc( struct _OOCLIB_file_t * stream )
 {
     int rc = EOF;
 
+    /* oocc: the byte waiting in the buffer, without the calls (_OOCLIB_FASTREAD: ld65 spent a quarter of its time
+       here, plans/oocc-on-oo2.md, question 4) */
+    if ( _OOCLIB_FASTREAD( stream ) )
+    {
+        return ( unsigned char )stream->buffer[ stream->bufidx++ ];
+    }
+
     _OOCLIB_LOCK( stream->mtx );
 
     if ( _OOCLIB_prepread( stream ) != EOF )
