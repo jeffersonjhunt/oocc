@@ -34,7 +34,7 @@ version, notes, a tag and a user guide. The release is the tag and the source: n
 - `make install PREFIX=...` installs to `$PREFIX/bin` and `$PREFIX/share/oocc` (unit 5's review checked it).
 - Release binaries go to `s3://assets.oneoffendeavors.com/` under a plain path, never as Gitea release assets, with
   a `.sha256` beside each, fetched back over HTTPS and checked. Uploading is publishing: the owner's word first.
-- The build hosts: arm64 here; x86-64 on jhunt@ren.tworivers (24 CPUs), which `ci/remote.sh` already uses.
+- The build hosts: arm64 here; x86-64 on a remote build host (24 CPUs), which `ci/remote.sh` already uses.
 - Upstream's V2.x tags stay in the repository (clean fork, answer 1).
 - UPSTREAM-BUGS.md has no open native entry: every row's native column says "right", with its test.
 - Accepted, not blocking: follow-ups F3 and F4 (r0 stage), J4, M1 (the unused-set warning doesn't see a

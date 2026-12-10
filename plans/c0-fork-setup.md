@@ -70,7 +70,7 @@ linuxdoc tools) and the mingw cross-build.
 directory.
 
 **U3: passed on both, 2026-12-04, at 1d776f252.** `ci/check.sh` on arm64 (49 s, -j16) and `ci/remote.sh
-jhunt@intel-nuc.tworivers` on x86-64 (~4 min, -j4): every upstream step, then the banner check, with the banners
+<user>@<x86-64 host>` on x86-64 (~4 min, -j4): every upstream step, then the banner check, with the banners
 naming 1d776f252.
 
 **U4: written, 2026-12-04.** `util/run816/run816.cpp` runs a flat image on a bare 65816 that the runner
@@ -114,7 +114,7 @@ pin by `ci/run816.sh`, from Gitea, only its `emu_test_api` target.
 
 ## Risks
 
-- The x86-64 run is on intel-nuc (`jhunt@intel-nuc.tworivers`, x86_64, passwordless sudo, Docker 29.10.1, gcc,
+- The x86-64 run is on a remote x86-64 host (Docker 29.10.1, gcc,
   make and git). Run it directly on that host, or in a container there.
 - `make -C test` is slow. Run it once per unit at most, with one gate at the end of the branch.
 - ooe-6502 moves on. The runner pins a sha, and moving the pin is a deliberate change.

@@ -310,7 +310,7 @@ The owner: **"as recommended"**, on the four decisions. As they now stand:
   7 not run (listed); every volume clean. 59 s; 5,861 million cycles in the runs.
 - **The sample (aarch64, 4 jobs as on intel-nuc):** test/val 71 passed, 37 listed, 210 not in the sample; test/ref
   54; 53 s; 2,514 million cycles, 43% of the whole.
-- **The whole on x86-64** (`ci/oodos-suites.sh jhunt@intel-nuc.tworivers`, 6a26d8beb, 4 CPUs): the same counts,
+- **The whole on x86-64** (`ci/oodos-suites.sh <user>@<x86-64 host>`, 6a26d8beb, 4 CPUs): the same counts,
   every volume clean. The suites took 575 s (590 s with the export and build), and the runs 7,265 million cycles. The
   deepest stack was 444 bytes (`R/goto`), the median 123.
 - **The gates (0e8e3ef78):**

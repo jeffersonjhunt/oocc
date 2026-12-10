@@ -191,7 +191,7 @@ moves test/oo2/s1.sh's sources and test/oodos/osh.sh's `os.h` (its PENDING list)
 **Gates** (at de2ba0002):
 
 - arm64 (`ci/check.sh`, here): `=== oocc ci PASSED: de2ba0002 on aarch64 (22:11:24)`
-- x86-64 (`ci/remote.sh jhunt@ren.tworivers`): `=== oocc ci PASSED: de2ba0002 on x86_64 (22:17:07)`
+- x86-64 (`ci/remote.sh <user>@<x86-64 host>`): `=== oocc ci PASSED: de2ba0002 on x86_64 (22:17:07)`
 
 ## The review and the owner's answer (2026-12-07)
 
