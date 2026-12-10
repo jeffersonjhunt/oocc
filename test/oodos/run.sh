@@ -11,6 +11,10 @@
 # and a run whose stack was used to its last byte fails. The volume, unmounted after the runs, must be clean to
 # fsck.oofs (from the oofs pin).
 #
+# POSIX.816 (posix.c) checks oodos.lib's POSIX functions (getcwd, chdir, stat, access, isatty, utime, getpid,
+# realpath, spawnvp and spawnv), run from the volume's root, and runs FIRST.816 twice by spawnvp; its host build runs
+# the host's FIRST.816 by fork and exec, and the two are compared in the same way.
+#
 # SPLIT.816 is the code split's program (plans/code-split.md; test/oocc/split.sh --gen writes it): one file with
 # more code than a bank, which the compiler splits across code segments. Its .816 must have more than one code
 # segment, and it runs from the same list, compared with the host's in the same way. SPLIT9.816 is the same file
@@ -26,7 +30,11 @@
 # that page (heap.c's step down). MEMALIGN (test/oodos/lean/memalign.c) takes posix_memalign's blocks at an arena's
 # edge, and bank 0's low page must not change (plans/memalign.md). HEAPMAX (test/oodos/lean/heapmax.c) checks
 # that malloc (_heapmaxavail ()) succeeds and a byte more fails, after a range of allocations and frees (one leaving a
-# free block of 4,084 bytes) and with OODOS's memory taken, some given back (plans/heapmaxavail.md).
+# free block of 4,084 bytes) and with OODOS's memory taken, some given back (plans/heapmaxavail.md). HEAPRAND
+# (test/oodos/lean/heaprand.c) runs a random mix of malloc, calloc, realloc, posix_memalign and free twice, each
+# block's bytes checked, and the heap must hold the same from OODOS after both. MEMGAP (test/oodos/lean/memgap.c)
+# takes posix_memalign's blocks of 1 to 10 bytes at alignments 16 to 256 from every start a block can have (HEAPRAND
+# at seed 7 found such a block trimmed past its arena), and the heap must come back as it was.
 #
 # DATABANK.816 (databank.c; plans/o816-layouts.md) is linked by lib/oodos.cfg with `align = $10000' on RODATA, so
 # that its data segment is bank-aligned: it says whether its code and data are in different banks and its data at
@@ -68,12 +76,14 @@ cmake -S "$H" -B "$W/harness" -DCMAKE_BUILD_TYPE=Release -Dooe-6502_DIR="$OOE/bu
 # The programs, both ways
 "$BIN/cl65" -t oodos -O -o "$W/RUNNER.816" "$H/runner.c"
 "$BIN/cl65" -t oodos -O -o "$W/FIRST.816" "$H/first.c"
+"$BIN/cl65" -t oodos -O -o "$W/POSIX.816" "$H/posix.c"
 sh "$R/test/oocc/split.sh" --gen >"$W/split.c"
 "$BIN/cl65" -t oodos -O -o "$W/SPLIT.816" "$W/split.c"
 "$BIN/cl65" -t oodos -O --code-bank-limit 16384 -o "$W/SPLIT9.816" "$W/split.c"
 "$HOSTCC" -std=c99 -D_POSIX_C_SOURCE=200809L -DRUNNER_HOST -O1 -o "$W/host-runner" "$H/runner.c"
 mkdir "$W/host"
 "$HOSTCC" -std=c99 -D_POSIX_C_SOURCE=200809L -O1 -o "$W/host/FIRST.816" "$H/first.c"
+"$HOSTCC" -std=c99 -D_POSIX_C_SOURCE=200809L -O1 -o "$W/host/POSIX.816" "$H/posix.c"
 "$HOSTCC" -std=c99 -O1 -o "$W/host/SPLIT.816" "$W/split.c"
 cp "$W/host/SPLIT.816" "$W/host/SPLIT9.816"
 # The lean start's, each with its map
@@ -105,6 +115,7 @@ FIRST.816 exit 7
 FIRST.816 ret 42
 FIRST.816 keys
 FIRST.816 tmpfile
+POSIX.816
 SPLIT.816
 SPLIT9.816
 LEAN/RET7.816
@@ -118,6 +129,8 @@ LEAN/CLOCK.816
 LEAN/HEAPBANK.816
 LEAN/MEMALIGN.816
 LEAN/HEAPMAX.816
+LEAN/HEAPRAND.816
+LEAN/MEMGAP.816
 DATABANK.816
 BANKS.816
 LIST
@@ -125,7 +138,7 @@ echo in >"$W/IN.TXT"
 
 # The volume
 "$W/mkfs.oofs" -q -s 1024K -b 1024 -n 2048 -L Tests -T 2026-12-04T12:00:00 "$W/TESTS.IMG"
-for f in RUNNER.816 FIRST.816 SPLIT.816 SPLIT9.816 DATABANK.816 BANKS.816 LIST.TXT; do "$W/oofs" "$W/TESTS.IMG" cp "$W/$f" ":/$f"; done
+for f in RUNNER.816 FIRST.816 POSIX.816 SPLIT.816 SPLIT9.816 DATABANK.816 BANKS.816 LIST.TXT; do "$W/oofs" "$W/TESTS.IMG" cp "$W/$f" ":/$f"; done
 "$W/oofs" "$W/TESTS.IMG" mkdir :/DIR
 "$W/oofs" "$W/TESTS.IMG" cp "$W/IN.TXT" :/DIR/IN.TXT
 "$W/oofs" "$W/TESTS.IMG" mkdir :/LEAN
@@ -191,7 +204,7 @@ elif ! "$W/fsck.oofs" -n "$W/AFTER.IMG" >"$OUT/fsck.txt" 2>&1; then
 fi
 # (an exit line ends a line: it starts one unless the program's output had no newline at its end)
 runs=$(grep -c 'exit: code [0-9]* how [0-9]*$' "$OUT/com1.txt" || true)
-[ "$runs" -eq 24 ] || { echo "FAIL: $runs runs ended, not 24"; fail=1; }
+[ "$runs" -eq 27 ] || { echo "FAIL: $runs runs ended, not 27"; fail=1; }
 rm -rf "$W"
 if [ "$fail" -eq 0 ]; then echo "OODOS programs: $runs runs, COM1 the host's; SPLIT.816 $ncode code segments, SPLIT9.816 $ncode9"; else echo "OODOS programs: FAILED"; fi
 [ "$fail" -eq 0 ]

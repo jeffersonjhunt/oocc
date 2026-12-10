@@ -61,6 +61,18 @@ typedef unsigned size_t;
 typedef long int off_t;
 #endif
 
+/* oocc: the process ID's type, as sys/types.h has it */
+#ifndef _HAVE_pid_t
+#define _HAVE_pid_t
+typedef int pid_t;
+#endif
+
+/* oocc: access()'s modes */
+#define F_OK    0
+#define X_OK    1
+#define W_OK    2
+#define R_OK    4
+
 /* Stuff for getopt */
 extern char *optarg;
 extern int optind, opterr, optopt;
@@ -86,6 +98,13 @@ int __fastcall__ chdir (const char* name);
 char* __fastcall__ getcwd (char* buf, size_t size);
 int mkdir (const char* name, ...);              /* May take a mode argument */
 int __fastcall__ rmdir (const char* name);
+
+/* oocc: built for OODOS 2.x (oodos.lib, doc/oodos.md): isatty, chdir, getcwd,
+** access and getpid; the other files' and folders' functions above are
+** declared, not built
+*/
+int access (const char* name, int mode);
+pid_t getpid (void);
 
 /* Others */
 unsigned __fastcall__ sleep (unsigned seconds);

@@ -11,7 +11,7 @@
 /*               D-70794 Filderstadt                                         */
 /* EMail:        uz@cc65.org                                                 */
 /*                                                                           */
-/*                                                                           */
+/* Altered for oocc by Jefferson J Hunt @ OOE, 2026.                         */
 /* This software is provided 'as-is', without any expressed or implied       */
 /* warranty.  In no event will the authors be held liable for any damages    */
 /* arising from the use of this software.                                    */
@@ -78,6 +78,11 @@ typedef unsigned char gid_t;
 #ifndef _HAVE_mode_t
 #define _HAVE_mode_t
 typedef unsigned char mode_t;
+#endif
+
+#ifndef _HAVE_pid_t
+#define _HAVE_pid_t
+typedef int pid_t;
 #endif
 
 #ifndef _HAVE_fsblkcnt_t

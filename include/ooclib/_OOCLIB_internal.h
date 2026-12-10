@@ -115,6 +115,13 @@ extern "C" {
 
 #define _OOCLIB_CHECKBUFFER( fh ) ( ( ( fh->bufidx == fh->bufend ) && ( fh->ungetidx == 0 ) ) ? _OOCLIB_fillbuffer( fh ) : 0 )
 
+/* oocc: a byte can be read straight from fh's buffer, as fgetc() would read it, when fh is already a byte stream
+   being read (_OOCLIB_prepread() has passed it: it would change nothing), with no error, end of file, write or
+   ungetc()'s byte pending, and a byte waiting in its buffer. _OOCLIB_FASTGETC( fh ) is fgetc( fh ) by that way when
+   it can be, else by the call. */
+#define _OOCLIB_FASTREAD( fh ) ( ( ( ( fh )->status & ( _OOCLIB_FREAD | _OOCLIB_BYTESTREAM | _OOCLIB_FWRITE | _OOCLIB_ERRORFLAG | _OOCLIB_WIDESTREAM | _OOCLIB_EOFFLAG ) ) == ( _OOCLIB_FREAD | _OOCLIB_BYTESTREAM ) ) && ( ( fh )->ungetidx == 0 ) && ( ( fh )->bufidx < ( fh )->bufend ) )
+#define _OOCLIB_FASTGETC( fh ) ( _OOCLIB_FASTREAD( fh ) ? ( int )( unsigned char )( fh )->buffer[ ( fh )->bufidx++ ] : fgetc( fh ) )
+
 #define _OOCLIB_GENERIC( func, x ) ( ( sizeof( x ) == sizeof( double ) ) ? _OOCLIB_ ## func ## d( x ) : \
                                      ( sizeof( x ) == sizeof( float ) ) ? _OOCLIB_ ## func ## f( x ) : \
                                      ( _OOCLIB_ ## func ## l( x ) ) )

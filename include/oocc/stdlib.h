@@ -9,4 +9,8 @@ size_t __heapmemavail (void);
 size_t __heapmaxavail (void);
 #define _heapmemavail __heapmemavail
 #define _heapmaxavail __heapmaxavail
+/* POSIX's, built for OODOS 2.x (oodos.lib; libsrc/oodos/realpath.c): path as
+** a full path, NAME:/a/b, into resolved (512 bytes), or malloc()'s if it is 0
+*/
+char* realpath (const char* path, char* resolved);
 #endif
