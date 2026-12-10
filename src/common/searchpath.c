@@ -11,7 +11,7 @@
 /*                D-70794 Filderstadt                                        */
 /* EMail:         uz@cc65.org                                                */
 /*                                                                           */
-/*                                                                           */
+/* Altered for oocc by Jefferson J Hunt @ OOE, 2026.                         */
 /* This software is provided 'as-is', without any expressed or implied       */
 /* warranty.  In no event will the authors be held liable for any damages    */
 /* arising from the use of this software.                                    */
@@ -217,15 +217,17 @@ static int SearchPathBin(const char* bin, char* buf, size_t buflen)
             *(o++) = *(p++);
             l--;
         }
-        snprintf (o, l, "/%s", bin);
-        if (access (buf, X_OK) == 0) {
+        /* (oocc: an entry too long for buf is skipped, not tried cut short) */
+        if ((size_t) snprintf (o, l, "/%s", bin) < l && access (buf, X_OK) == 0) {
             return 1;
         }
-        if (*p == ':') {
-            p++;
-        } else if (!p) {
+        /* oocc: the list's end ends the search. It tested p, never 0 here,
+        ** for *p, so a name on none of PATH's folders looped for ever.
+        */
+        if (*p != ':') {
             break;
         }
+        p++;
     }
     return 0;
 }
@@ -241,7 +243,8 @@ static char* GetProgPath(char* pathbuf, char* a0)
 **
 ** argument "pathbuf" is a work buffer of size PATH_MAX,
 ** "a0" the original argv[0].
-** returns pathbuf with the full path of the binary.
+** returns pathbuf with the full path of the binary, or 0 (oocc) if it
+** isn't found: not on PATH, or realpath fails, which left pathbuf unset.
 */
 {
     char tmp[PATH_MAX];
@@ -249,15 +252,13 @@ static char* GetProgPath(char* pathbuf, char* a0)
     if (!strchr(a0, '/')) {
         /* path doesn't contain directory separator, so it was looked up
            via PATH environment variable */
-        SearchPathBin (a0, tmp, PATH_MAX);
+        if (!SearchPathBin (a0, tmp, PATH_MAX)) {
+            return 0;
+        }
         a0 = tmp;
     }
 
-    /* realpath returns the work buffer passed to it, so checking the
-       return value is superfluous. gcc11 warns anyway. */
-    if (realpath (a0, pathbuf)) {}
-
-    return pathbuf;
+    return realpath (a0, pathbuf);
 }
 
 #endif
@@ -282,7 +283,9 @@ void AddSubSearchPathFromBin (SearchPaths* P, const char* SubDir)
 
 #else /* POSIX */
 
-    GetProgPath(Dir, ArgVec[0]);
+    if (GetProgPath(Dir, ArgVec[0]) == 0) {
+        return;
+    }
 
 #endif
 
