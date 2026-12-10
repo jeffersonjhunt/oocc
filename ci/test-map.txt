@@ -100,6 +100,8 @@ util/run816/ooe-6502.pin         run816 native diff oo2 oodos oodos-suites
 util/run816/oodos.pin            oo2-s1 oodos
 util/run816/oofs.pin             oo2-s1 oodos-run oodos-suites
 util/run816/                     run816 native diff
+# the study's measuring aids (plans/oocc-on-oo2.md), which no check runs
+util/selfhost/                   none
 
 # --- oocc's suites
 test/oocc/c/                     run large split
