@@ -275,6 +275,6 @@ compare them: exit 0, and `test/corpus/ref`'s output against gcc's.
 - **fsck.** Each volume is unmounted after its runs and must be clean to `fsck.oofs`.
 - **In the gate.** The whole runs on arm64, about a minute on 16 CPUs. On x86-64 the gate runs a sample: every
   fourth of `test/corpus/val`'s programs, all of `test/corpus/ref`, and the guards. That is about 4 minutes on
-  intel-nuc's 4 CPUs, against about 10 for the whole. `ci/oodos-suites.sh HOST` runs the whole there when wanted.
+  the x86-64 build host's 4 CPUs, against about 10 for the whole. `ci/oodos-suites.sh HOST` runs the whole there when wanted.
 - **What the sample leaves out.** The sample omits the stale checks that run programs: the large model's four and
   OODOS's four heap tests, run as expected failures. arm64's gate and `ci/oodos-suites.sh` run them.

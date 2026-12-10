@@ -2,7 +2,7 @@
 
 The owner's go: "as recommended" on 2026-12-07 to the upstream fixes' second review. Its finding N4 is fixed as a
 unit of its own, straight after that unit merged (abff4c2a2), and before the lean start. Tier `undeployed`, class
-`behaviour`. One branch (`fix/struct-rvalue`), both gates (x86-64 on ren), one adversarial review.
+`behaviour`. One branch (`fix/struct-rvalue`), both gates (x86-64 on the build host), one adversarial review.
 
 Both bugs are upstream's, and the 6502 targets have them too. They are fixed natively. The 6502 targets keep
 upstream's behaviour until the review after oocc 1.0. The goal for 1.0 is no known bugs in the native compiler.

@@ -7,7 +7,7 @@ units, R0-R2 and the clean-up unit. This is what it cost and caught, and what to
 ## Where the time goes
 
 **The checks are no longer the cost.** The full `ci/check.sh` at the release (7640d8ba8) took 3 min 52 s on arm64
-and 4 min 58 s on x86-64 (ren). On arm64 the big steps are the OODOS suites (63 s), the OODOS programs under the
+and 4 min 58 s on the x86-64 build host. On arm64 the big steps are the OODOS suites (63 s), the OODOS programs under the
 harness (41 s), OO-2's S1 trial (22 s, twice), the differential (13 s, then 4 s large); every other step is 1-6 s.
 `ci/check.sh changed` ran once per branch, and the branches since 1.0 chose most steps anyway (most touched the
 compiler or check.sh), so it saved little time, and cost nothing.

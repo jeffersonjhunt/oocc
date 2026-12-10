@@ -2,7 +2,7 @@
 
 The owner's go: "as recommended" on 2026-12-07, answering the lean start review. L1 and L2 are fixed as a small
 unit of their own, straight after the lean start merged (b8fa80071), and before the unused-variable warning. L3 is
-accepted. Tier `undeployed`, class `behaviour`. One branch (`fix/memalign`), both gates (x86-64 on ren), one
+accepted. Tier `undeployed`, class `behaviour`. One branch (`fix/memalign`), both gates (x86-64 on the build host), one
 narrow review.
 
 ## L1: posix_memalign treats a block of its own as an arena block
@@ -62,7 +62,7 @@ narrow review.
   0 failed, 30 not run, 7 as expected failures; test/ref 54 passed, 0 failed, 7 not run. test/oocc/pdclib.sh has no
   OODOS configuration (heap.c is only in oodos.lib), so it doesn't apply.
 - **The gates**, on 4e01800f2: `oocc ci PASSED: 4e01800f2 on aarch64` (local, 284 s) and `oocc ci PASSED: 4e01800f2
-  on x86_64` (ren, 337 s).
+  on x86_64` (the x86-64 build host, 337 s).
 
 ## The review
 

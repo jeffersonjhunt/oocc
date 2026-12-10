@@ -155,7 +155,7 @@ All four answered: C6(a) can start once C4(e) is merged.
   - The compilers' output is identical on 172 native compiles (`test/oocc/c`, both models, with and without `-O`)
     and 318 6502 compiles (`test/val`, sim6502, `-Osir`).
   - The suites' counts are as they were: the a+ check went into `fileio.c`.
-- **The gates (16d1684ad):** local (aarch64) passed, 3 min 8 s; remote (x86-64, intel-nuc) passed, 13 min 47 s.
+- **The gates (16d1684ad):** local (aarch64) passed, 3 min 8 s; remote (the x86-64 build host) passed, 13 min 47 s.
   - Their first run (a56ed1b4f) failed remotely. x86-64 gcc evaluated `first.c`'s printf arguments right to left,
     so the host build reported errno before the call it reports on. The calls now come first. The library was not
     at fault.
@@ -255,7 +255,7 @@ vbcc set-up makes it cheap. In the gate on both hosts. Done: both gates, a fresh
     343 runs. The figure moves a byte or two between runs, since interrupts land at different points. No program
     needs more than the 4 KB default; none is linked with `--stack-size`.
   - **Time:** 5,876 million cycles in the runs (the longest `lib_common_strndup`, 592 million). On aarch64 (16
-    CPUs), 17 boots at once take 51 s, and the script about 62 s with its builds. **On x86-64 (intel-nuc, 4 CPUs),
+    CPUs), 17 boots at once take 51 s, and the script about 62 s with its builds. **On the x86-64 build host (4 CPUs),
     5 boots take 591 s, and the script 612 s:** the same results, but over the 5 minutes the gate allows.
   - **Proposed split:** the gate runs a sample, all of test/ref (the file and console programs) and every fourth
     test/val program, with the guards and the stale checks (about a third of the cycles: about 3.5 minutes on x86,
@@ -308,15 +308,15 @@ The owner: **"as recommended"**, on the four decisions. As they now stand:
       wrong".
 - **Results (aarch64, full):** test/val 281 passed, 0 failed, 37 not run (listed); test/ref 54 passed, 0 failed,
   7 not run (listed); every volume clean. 59 s; 5,861 million cycles in the runs.
-- **The sample (aarch64, 4 jobs as on intel-nuc):** test/val 71 passed, 37 listed, 210 not in the sample; test/ref
+- **The sample (aarch64, 4 jobs as on the x86-64 build host):** test/val 71 passed, 37 listed, 210 not in the sample; test/ref
   54; 53 s; 2,514 million cycles, 43% of the whole.
-- **The whole on x86-64** (`ci/oodos-suites.sh jhunt@intel-nuc.tworivers`, 6a26d8beb, 4 CPUs): the same counts,
+- **The whole on x86-64** (`ci/oodos-suites.sh <user>@<x86-64 host>`, 6a26d8beb, 4 CPUs): the same counts,
   every volume clean. The suites took 575 s (590 s with the export and build), and the runs 7,265 million cycles. The
   deepest stack was 444 bytes (`R/goto`), the median 123.
 - **The gates (0e8e3ef78):**
   - Local (aarch64, 16 CPUs) passed in 265 s. The whole suites took 68 s: val 281 passed, 0 failed, 37 not run
     (listed); ref 54, 0, 7.
-  - Remote (x86-64, intel-nuc, 4 CPUs) passed in 1,099 s. The sample took 264 s: val 71 passed, 0 failed, 37
+  - Remote (the x86-64 build host, 4 CPUs) passed in 1,099 s. The sample took 264 s: val 71 passed, 0 failed, 37
     listed, 210 not in the sample; ref 54, 0, 7.
 
 ## The owner's answers on the C6(b) review (2026-12-06)
@@ -353,5 +353,5 @@ The owner: **"as recommended"**. Each finding's disposition:
 - **The gates after the review (5bcf65dbc):**
   - Local (aarch64) passed in 260 s. The suites step took 67 s: val 281 passed, 0 failed, 30 not run (listed),
     7 run as expected failures; ref 54, 0, 7.
-  - Remote (x86-64, intel-nuc) passed in 1,102 s. The sample took 265 s: val 71 passed, 0 failed, 37 not run
+  - Remote (the x86-64 build host) passed in 1,102 s. The sample took 265 s: val 71 passed, 0 failed, 37 not run
     (listed), 210 not in the sample; ref 54, 0, 7.

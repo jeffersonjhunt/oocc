@@ -2,7 +2,7 @@
 
 The owner's go: on 2026-12-07 the owner said "yes, add it after step 3", then "as recommended" to folding oodos's
 ask 6 into this unit. This unit follows step 3 (merged 73614d9d1) and comes before the lean start. Tier
-`undeployed`, class `behaviour`. One branch (`fix/upstream-three`), both gates (x86-64 on ren), one adversarial
+`undeployed`, class `behaviour`. One branch (`fix/upstream-three`), both gates (x86-64 on the build host), one adversarial
 review. oodos moves its pin (its DS2c) once this unit merges.
 
 Three upstream bugs are open in oocc's native build. Each is fixed natively. The 6502 targets keep upstream's

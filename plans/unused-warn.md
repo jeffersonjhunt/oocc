@@ -4,7 +4,7 @@ The owner asked (2026-12-07) why unused variables aren't omitted or flagged as g
 after step 3 and tell oodos first". oodos then checked its kernel C (fs.c, cpm.c, ld.c) and OOFS's 22 library files
 with gcc's `-Wunused-variable -Wunused-but-set-variable`, and found none. oodos's last note confirms it: "`int y =
 2;` never read is silent" at abff4c2a. The owner's order puts this after the lean start (merged b8fa80071). Tier
-`undeployed`, class `behaviour`. One branch (`feat/unused-warn`), both gates (x86-64 on ren), and one adversarial
+`undeployed`, class `behaviour`. One branch (`feat/unused-warn`), both gates (x86-64 on the build host), and one adversarial
 review.
 
 ## Today

@@ -2,7 +2,7 @@
 
 The owner's go: "as recommended" on 2026-12-07 to the struct-rvalue review. That unit merged (884e97770). H1-H6
 are a unit of their own, before the lean start. Tier `undeployed`, class `behaviour`. One branch
-(`fix/rvalue-addr`), both gates (x86-64 on ren), one adversarial review.
+(`fix/rvalue-addr`), both gates (x86-64 on the build host), one adversarial review.
 
 All of them except H5 are upstream bugs, also on the 6502. They are fixed natively. The 6502 targets keep upstream's
 behaviour until the review after oocc 1.0. The goal for 1.0 is no known bugs in the native compiler.

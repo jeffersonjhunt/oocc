@@ -24,7 +24,7 @@ On the branch's final commit, the full check, once on each architecture, one hos
 
 ```
 flock <scratch>/gate-local.lock sh ci/check.sh                                # here (arm64)
-flock <scratch>/gate-remote.lock sh ci/remote.sh jhunt@ren.tworivers          # x86-64
+flock <scratch>/gate-remote.lock sh ci/remote.sh <user>@<x86-64 host>         # x86-64
 ```
 
 - [ ] Both print `=== oocc ci PASSED: <sha> on <arch> (<time>)`, for the same `<sha>` (aarch64 and x86_64); the two

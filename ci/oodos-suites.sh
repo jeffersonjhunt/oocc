@@ -2,7 +2,7 @@
 # oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
 # test/oodos/suites.sh in full, every test/corpus/val and test/corpus/ref program as an OODOS program (C6(b)), on
 # another machine over ssh, for the committed HEAD: what ci/check.sh samples on x86-64 (every fourth of
-# test/corpus/val's), run whole when wanted (the owner's answer 3 on C6(b): about 10 minutes on intel-nuc's 4 CPUs).
+# test/corpus/val's), run whole when wanted (the owner's answer 3 on C6(b): about 10 minutes on the x86-64 build host's 4 CPUs).
 # As ci/remote.sh does, the remote is sent oocc's export and needs sh, tar, make, cmake, a C/C++ compiler and read
 # access to ooe-6502, oodos and oofs (OOE6502_URL, OODOS_URL, OOFS_URL); it builds bin and the native libraries, then
 # runs the suites.

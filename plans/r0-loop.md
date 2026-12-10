@@ -2,7 +2,7 @@
 
 The owner, 2026-12-07: "go step 3". This is the step plans/r0-pointer.md left for a unit of its own ("a loop's
 pointer kept in `r0`"), after steps 1, 2 and 4 merged (cf2407be9). Tier `undeployed`, class `behaviour`. One branch
-(`perf/r0-loop`), both gates (x86-64 on ren), and one adversarial review.
+(`perf/r0-loop`), both gates (x86-64 on the build host), and one adversarial review.
 
 ## Why
 
@@ -300,10 +300,10 @@ runtime's helpers in bank 0.
 - `libsrc/native816` and the runtime use nothing in `$10`-`$1F` (only `asminc/oocc816.inc` names `r4`-`r7`); setjmp
   was the one place that had to change.
 
-- Gates, at 49026c7cf: `ci/check.sh` "oocc ci PASSED: 49026c7cf on aarch64", 259 s; `ci/remote.sh` on ren
+- Gates, at 49026c7cf: `ci/check.sh` "oocc ci PASSED: 49026c7cf on aarch64", 259 s; `ci/remote.sh` on the x86-64 build host
   "oocc ci PASSED: 49026c7cf on x86_64", 297 s.
 - Gates after the review's fixes, at 44b92d196: `ci/check.sh` "oocc ci PASSED: 44b92d196 on aarch64", 298 s;
-  `ci/remote.sh` on ren "oocc ci PASSED: 44b92d196 on x86_64", 307 s. Their differentials: small 2000 agreed,
+  `ci/remote.sh` on the x86-64 build host "oocc ci PASSED: 44b92d196 on x86_64", 307 s. Their differentials: small 2000 agreed,
   promote 1000 agreed, 984 promoted; large 500 agreed, promote 250 agreed, 243 promoted; irq 4 passed, plain and `-O`.
 
 ### For oodos (a note through the owner, before the merge)

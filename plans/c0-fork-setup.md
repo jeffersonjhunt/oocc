@@ -63,14 +63,14 @@ linuxdoc tools) and the mingw cross-build.
   worktree, `checkstyle`'s `noexec.sh` failed on every file: `~/workspace` is a Docker Desktop `fakeowner`
   mount, where `test -x` is true even for a mode-644 file. That is the mount's fault, not upstream's, and U3's
   script must run from an export.
-- x86-64 (intel-nuc, gcc 14.2.0): passed, run from an export on that host's own disk.
+- x86-64 (the build host, gcc 14.2.0): passed, run from an export on that host's own disk.
 
 **U2: done** (16d2dcd1a). Every tool's banner, and every file the tools stamp, reads e.g. `cc65 V2.19 - Git
 208822b91 (oocc, altered cc65)`. `ci/check-banner.sh` fails all 12 of U1's unaltered tools, and fails on an empty
 directory.
 
 **U3: passed on both, 2026-12-04, at 1d776f252.** `ci/check.sh` on arm64 (49 s, -j16) and `ci/remote.sh
-jhunt@intel-nuc.tworivers` on x86-64 (~4 min, -j4): every upstream step, then the banner check, with the banners
+<user>@<x86-64 host>` on x86-64 (~4 min, -j4): every upstream step, then the banner check, with the banners
 naming 1d776f252.
 
 **U4: written, 2026-12-04.** `util/run816/run816.cpp` runs a flat image on a bare 65816 that the runner
@@ -98,7 +98,7 @@ pin by `ci/run816.sh`, from Gitea, only its `emu_test_api` target.
   trap test checks the one PC it can be.
 - Accepted as risk, F6: two CI runs building the same pin's cache on one host at once can break each other. CI
   runs one at a time per host.
-- The gate after the fixes passed at c2940b6b9 on arm64 and on x86-64 (intel-nuc). No second review round:
+- The gate after the fixes passed at c2940b6b9 on arm64 and on the x86-64 build host. No second review round:
   every fix was checked directly, and the F3 guard was seen failing on the pre-fix build.
 
 **Carried forward from the review, for later stages:**
@@ -114,7 +114,7 @@ pin by `ci/run816.sh`, from Gitea, only its `emu_test_api` target.
 
 ## Risks
 
-- The x86-64 run is on intel-nuc (`jhunt@intel-nuc.tworivers`, x86_64, passwordless sudo, Docker 29.10.1, gcc,
+- The x86-64 run is on a remote x86-64 host (Docker 29.10.1, gcc,
   make and git). Run it directly on that host, or in a container there.
 - `make -C test` is slow. Run it once per unit at most, with one gate at the end of the branch.
 - ooe-6502 moves on. The runner pins a sha, and moving the pin is a deliberate change.
@@ -145,9 +145,8 @@ Open for this plan:
    an x86-64 build host you'd rather use.
 8. U2's banner wording `(oocc, altered cc65)`? Recommended: yes.
 
-**The owner, verbatim (7):** "oocc has always been public. run x86-64 builds on intel-nuc, you have full
-passwordless sudo there as the  user jhunt, it has docker as well so you can use a container on the intel-nuc as
-well." (Correction: the intake answer "4 = public" described the repo as it already was. Nothing to change.)
+**The owner (7), in short:** oocc has always been public. x86-64 builds run on a remote x86-64 host, which has
+Docker, so a container there may be used as well. (Correction: the intake answer "4 = public" described the repo as it already was. Nothing to change.)
 
 Question 8 was asked again with the places the string appears (U2): change it in `GetVersionAsString()`, so it
 reaches both the banners and the generated output?

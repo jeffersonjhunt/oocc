@@ -1,7 +1,7 @@
 # o816 layouts to retire mk816.py (oodos's ask 5), and ask 4's status — plan
 
 This is the last of oodos's D2-switch asks in the owner's order (2026-12-07), after the warning (merged 7f67a0b7c).
-Tier `undeployed`, class `behaviour`. One branch (`feat/o816-layouts`), both gates (x86-64 on ren), and one
+Tier `undeployed`, class `behaviour`. One branch (`feat/o816-layouts`), both gates (x86-64 on the build host), and one
 adversarial review.
 
 oodos's words:
@@ -191,7 +191,7 @@ moves test/oo2/s1.sh's sources and test/oodos/osh.sh's `os.h` (its PENDING list)
 **Gates** (at de2ba0002):
 
 - arm64 (`ci/check.sh`, here): `=== oocc ci PASSED: de2ba0002 on aarch64 (22:11:24)`
-- x86-64 (`ci/remote.sh jhunt@ren.tworivers`): `=== oocc ci PASSED: de2ba0002 on x86_64 (22:17:07)`
+- x86-64 (`ci/remote.sh <user>@<x86-64 host>`): `=== oocc ci PASSED: de2ba0002 on x86_64 (22:17:07)`
 
 ## The review and the owner's answer (2026-12-07)
 

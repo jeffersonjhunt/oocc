@@ -21,7 +21,7 @@ version, notes, a tag and a user guide. The release is the tag and the source: n
    - doc/release/oodos-1.0-names.patch removed from the repository (the owner, below): the notes carry the renames;
    - the fresh-tree `make -j8 bin lib util` failure fixed (question 8);
    - BRIEF.md brought up to date for 1.0 (its stage table and the superseded 6502 paragraph).
-3. **The release check** on R2's final commit: the full `ci/check.sh` on arm64 here and `ci/remote.sh` on ren
+3. **The release check** on R2's final commit: the full `ci/check.sh` on arm64 here and `ci/remote.sh` on the x86-64 build host
    (x86-64), one host at a time each, under the gate locks. This is the one place the testing rule asks for both.
 4. **Merge R2** on the owner's word, then **tag** the merge commit (question 3) and push the tag to Gitea.
 5. **oodos is told** through the owner: the tag and the notes, for its one pin move.
@@ -34,7 +34,7 @@ version, notes, a tag and a user guide. The release is the tag and the source: n
 - `make install PREFIX=...` installs to `$PREFIX/bin` and `$PREFIX/share/oocc` (unit 5's review checked it).
 - Release binaries go to `s3://assets.oneoffendeavors.com/` under a plain path, never as Gitea release assets, with
   a `.sha256` beside each, fetched back over HTTPS and checked. Uploading is publishing: the owner's word first.
-- The build hosts: arm64 here; x86-64 on jhunt@ren.tworivers (24 CPUs), which `ci/remote.sh` already uses.
+- The build hosts: arm64 here; x86-64 on a remote build host (24 CPUs), which `ci/remote.sh` already uses.
 - Upstream's V2.x tags stay in the repository (clean fork, answer 1).
 - UPSTREAM-BUGS.md has no open native entry: every row's native column says "right", with its test.
 - Accepted, not blocking: follow-ups F3 and F4 (r0 stage), J4, M1 (the unused-set warning doesn't see a

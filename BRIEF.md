@@ -98,7 +98,7 @@ most and changes cc65's front end least:
   - the native code generator and optimiser run the differential test at its full seed count (that shared compiler,
     assembler or linker code always ran the 6502 suites lapsed with them, plans/clean-fork.md unit 2; the
     assembler's and linker's code runs test/asm);
-  - a release, or a commit offered to oodos as a pin, runs the full `ci/check.sh` on arm64 and on x86-64 (ren);
+  - a release, or a commit offered to oodos as a pin, runs the full `ci/check.sh` on arm64 and on the x86-64 build host;
   - main after a merge runs nothing if the branch's check ran on that main; content (docs, plans, comments) runs
     nothing; one check per host at a time;
   - a new test guards behaviour someone could plausibly break, and is seen to fail only where it guards something
