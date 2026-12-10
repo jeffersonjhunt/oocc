@@ -531,7 +531,14 @@ void g_asmcode (struct StrBuf* B);
 */
 
 void g_todo (const char* What);
-/* Report that the native back end can't compile What yet (an error) */
+/* Report that the native back end can't compile What yet (an error), but not
+** in an operand that isn't evaluated (g_unevaluated)
+*/
+
+void g_unevaluated (int Enter);
+/* An operand that isn't evaluated (sizeof's), whose code is removed, starts
+** (Enter non-zero) or ends: what g_todo reports in it is no error
+*/
 
 unsigned ArgSlot (const Type* T);
 /* The bytes an argument of type T takes on the stack: 2 or 4 (section 3) */

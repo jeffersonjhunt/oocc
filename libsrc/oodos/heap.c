@@ -11,22 +11,38 @@
 **   as are needed. In the data bank an arena steps down through 8, 4, 2 and 1
 **   pages when 16 aren't free there, as long as it still holds the block
 **   asked for (plans/lean-start.md, the owner's answer 1 on the build: a
-**   small program's data may leave less than 16 pages after it); their blocks
-**   as stdlib/heap.c's: a 2-byte size, then the caller's bytes, a free list
-**   in address order in each arena, joined to its free neighbours on free().
-**   An arena emptied is kept;
+**   small program's data may leave less than 16 pages after it). Elsewhere
+**   OODOS's runs grow: 16 pages, then 32, 64, 128 and a bank (or as many
+**   halved as OODOS has), cut into arenas as they are needed, since OODOS's
+**   table of runs (512 for every program and OODOS itself) would be full
+**   long before its memory at 4 KB a run. An arena emptied is kept;
 **
 **   a request too big for an arena, a block of its own from MEM_ALLOC, up
 **   to a bank (256 pages), given back to OODOS by free(): a 6-byte header
 **   before the caller's bytes says its pages, how far in from the block's
-**   start they are, and 1, which no arena block's size is (they are even).
+**   start they are, and 1, which no arena block's header is.
+**
+** An arena's blocks (oocc on the OO-2, plans/oocc-on-oo2.md, question 3: the
+** arenas walked one by one cost more than a compiler's own work): a 2-byte
+** header, then the caller's bytes. The header holds the block's size (even,
+** under 8 KB), whether the block is free, and whether the block before it
+** is; a free block also has its size in its last 2 bytes, so free() finds
+** both its neighbours from the block alone and joins them, with no walk.
+** An arena ends with a header of size 0, never free, which stops the join.
+** Free blocks are in lists by size (size classes, 8 bytes wide below 256
+** and four to each power of two above), doubly linked, with a bitmap of the
+** lists that have any: malloc() looks at the first few blocks of the list
+** its size falls in, then takes the first block of the next list up that
+** has one, and only when there is none walks its own list to its end before
+** asking OODOS for an arena. So every block that fits is still found (as
+** _heapmaxavail promises), and the walks the arenas once needed are gone.
 **
 ** No block includes a bank's last byte (spec/abi-65816.md 9.3): an arena
 ** that ends at a bank's end leaves its last 2 bytes out, and a block of its
 ** own is taken a byte longer than it needs, so malloc(65529) is a whole bank
-** and malloc(65530) fails. A pointer's bank and address are compared through
-** unsigned long, since a pointer walked past a bank's end wraps within it
-** (9.5).
+** and malloc(65530) fails. Arenas keep the sizes they always had: a 16-page
+** arena's free block is 4,084 bytes (4,082 at a bank's end), the arena's
+** 12 bytes of overhead now its 10-byte head (unused) and its end's header.
 */
 
 #include <errno.h>
@@ -39,35 +55,57 @@
 
 typedef struct Block Block;
 struct Block {
-    unsigned    Size;           /* The whole block, header included: even */
-    Block*      Next;           /* The next free block (free blocks only) */
-};
-
-typedef struct Arena Arena;
-struct Arena {
-    Arena*      Next;           /* The next arena */
-    Block*      Free;           /* Its free list, in address order */
-    char*       End;            /* Its end: the byte after its last block's */
+    unsigned    Head;           /* Size | FREE | PREV_FREE */
+    Block*      Next;           /* Free blocks only: the next in its list */
+    Block*      Prev;           /* ... and the one before, or 0 */
 };
 
 #define ARENA_PAGES     16u
 #define ARENA_BYTES     (ARENA_PAGES * 256u)
+#define ARENA_HEAD      10u     /* The bytes before an arena's first block */
+#define END_MARK        2u      /* The header that ends an arena */
 #define HDR             2u      /* The header kept in an arena's block in use */
-#define MIN_BLOCK       6u      /* Room for a free block's next pointer, 4 bytes */
+#define FOOT            2u      /* A free block's size, in its last 2 bytes */
+#define MIN_BLOCK       ((unsigned) sizeof (Block) + FOOT)
+#define SIZE_MASK       0x1FFFu
+#define FREE            0x8000u /* The block is free */
+#define PREV_FREE       0x4000u /* The block before it is free */
 #define OWN_HDR         6u      /* A block of its own's header: pages, distance, 1 */
 #define OWN_MARK        1u
 /* The largest arena block malloc() takes: a whole arena's, less 2 bytes for
 ** one at a bank's end
 */
-#define ARENA_MAX       (ARENA_BYTES - sizeof (Arena) - 2u)     /* ArenaRoom (ARENA_PAGES) */
+#define ARENA_MAX       (ARENA_BYTES - ARENA_HEAD - END_MARK - 2u)     /* ArenaRoom (ARENA_PAGES) */
 
-static Arena*   Arenas;         /* The arenas, oldest first */
+#define CLASSES         48u     /* Size classes: Class() */
+#define MAP_WORDS       (CLASSES / 16u)
+
+static Block*   Lists[CLASSES]; /* The free blocks, a list a class */
+static unsigned Map[MAP_WORDS]; /* A bit a class: its list has a block */
+static char*    Reserve;        /* The arenas to come, of the last run taken */
+static unsigned ReservePages;   /* Its pages: a multiple of 16 */
+static unsigned RunPages = ARENA_PAGES;     /* The next run's pages, anywhere */
 
 
 
 static unsigned long Addr (const void* P)
 {
     return (unsigned long) P;
+}
+
+
+
+static Block* At (const void* P, unsigned Offset)
+/* The block Offset bytes after P (within P's bank) */
+{
+    return (Block*) ((char*) P + Offset);
+}
+
+
+
+static unsigned SizeOf (const Block* B)
+{
+    return B->Head & SIZE_MASK;
 }
 
 
@@ -103,20 +141,172 @@ static unsigned ArenaRoom (unsigned Pages)
 ** too
 */
 {
-    return Pages * 256u - sizeof (Arena) - 2u;
+    return Pages * 256u - ARENA_HEAD - END_MARK - 2u;
 }
 
 
 
-static int ArenaPages (struct oodos_mem_alloc* B, unsigned Need)
-/* OODOS's pages for an arena that holds a block of Need bytes: in the data
-** bank if it has room, 16 pages or fewer, else 16 pages anywhere. 0 if
-** OODOS gave them (at oodos_x:oodos_a, B->pages of them)
+static unsigned Class (unsigned Size)
+/* The size class of a free block of Size bytes (12 to 4,094) */
+{
+    if (Size < 256u) {
+        return Size >> 3;                               /* 1 to 31 */
+    } else if (Size < 512u) {
+        return 32u + ((Size - 256u) >> 6);              /* 32 to 35 */
+    } else if (Size < 1024u) {
+        return 36u + ((Size - 512u) >> 7);              /* 36 to 39 */
+    } else if (Size < 2048u) {
+        return 40u + ((Size - 1024u) >> 8);             /* 40 to 43 */
+    }
+    return 44u + ((Size - 2048u) >> 9);                 /* 44 to 47 */
+}
+
+
+
+static void Insert (Block* B, unsigned Size)
+/* B, Size bytes, a free block: its header, its foot, and at its list's head.
+** Its neighbour before it is never free (free blocks are always joined).
+*/
+{
+    unsigned C = Class (Size);
+    Block*   N = Lists[C];
+
+    B->Head = Size | FREE;
+    *(unsigned*) ((char*) B + Size - FOOT) = Size;
+    B->Prev = 0;
+    B->Next = N;
+    if (N != 0) {
+        N->Prev = B;
+    }
+    Lists[C] = B;
+    Map[C >> 4] |= 1u << (C & 15u);
+}
+
+
+
+static void Unlink (Block* B)
+/* A free block B out of its list */
+{
+    unsigned C = Class (SizeOf (B));
+
+    if (B->Prev != 0) {
+        B->Prev->Next = B->Next;
+    } else if ((Lists[C] = B->Next) == 0) {
+        Map[C >> 4] &= ~(1u << (C & 15u));
+    }
+    if (B->Next != 0) {
+        B->Next->Prev = B->Prev;
+    }
+}
+
+
+
+static Block* Above (unsigned C)
+/* The first block of the first list from class C up that has one, or 0 */
+{
+    unsigned W = C >> 4;
+    unsigned Bits;
+
+    if (C >= CLASSES) {
+        return 0;
+    }
+    Bits = Map[W] & (0xFFFFu << (C & 15u));
+    while (Bits == 0) {
+        if (++W == MAP_WORDS) {
+            return 0;
+        }
+        Bits = Map[W];
+    }
+    C = W << 4;
+    while ((Bits & 1u) == 0) {
+        Bits >>= 1;
+        ++C;
+    }
+    return Lists[C];
+}
+
+
+
+static Block* Find (unsigned Need)
+/* A free block of at least Need bytes, or 0 if there is none */
+{
+    unsigned C = Class (Need);
+    unsigned n;
+    Block*   B;
+
+    /* The first few of its own list, then any larger list's first: every
+    ** block in a higher class is larger than Need. Its own list to its end
+    ** only when nothing else would do.
+    */
+    for (B = Lists[C], n = 0; B != 0 && n < 4; B = B->Next, ++n) {
+        if (SizeOf (B) >= Need) {
+            return B;
+        }
+    }
+    if ((B = Above (C + 1)) != 0) {
+        return B;
+    }
+    for (B = Lists[C]; B != 0; B = B->Next) {
+        if (SizeOf (B) >= Need) {
+            return B;
+        }
+    }
+    return 0;
+}
+
+
+
+static void* Take (Block* B, unsigned Need)
+/* Need bytes from the free block B: the caller's bytes */
+{
+    unsigned Size = SizeOf (B);
+
+    Unlink (B);
+    if (Size - Need >= MIN_BLOCK) {
+        /* Split: the end stays free */
+        B->Head = Need;
+        Insert (At (B, Need), Size - Need);
+    } else {
+        B->Head = Size;
+        At (B, Size)->Head &= ~PREV_FREE;
+    }
+    return (char*) B + HDR;
+}
+
+
+
+static void Release (Block* B, unsigned Size)
+/* The block B in use, Size bytes, free: joined to its free neighbours */
+{
+    Block*   N = At (B, Size);
+    unsigned Prev;
+
+    if ((N->Head & FREE) != 0) {
+        Unlink (N);
+        Size += SizeOf (N);
+        N = At (N, SizeOf (N));
+    }
+    if ((B->Head & PREV_FREE) != 0) {
+        Prev = ((unsigned*) B)[-1];
+        B = (Block*) ((char*) B - Prev);
+        Unlink (B);
+        Size += Prev;
+    }
+    Insert (B, Size);
+    N->Head |= PREV_FREE;
+}
+
+
+
+static int DataBankPages (struct oodos_mem_alloc* B, unsigned Need)
+/* OODOS's pages for an arena in the data bank that holds a block of Need
+** bytes: 16, or as few as 1, if it has them. 0 if OODOS gave them (at
+** oodos_x:oodos_a, B->pages of them)
 */
 {
     B->len = sizeof (*B);
     B->flags = MAF_INBANK;
-    B->bank = (unsigned) (Addr (&Arenas) >> 16);
+    B->bank = (unsigned) (Addr (Lists) >> 16);
     for (B->pages = ARENA_PAGES; B->pages != 0; B->pages >>= 1) {
         if (ArenaRoom (B->pages) < Need) {
             break;              /* smaller ones hold it no better */
@@ -124,6 +314,21 @@ static int ArenaPages (struct oodos_mem_alloc* B, unsigned Need)
         if (oodos_callp (MEM_ALLOC, B) == 0) {
             return 0;
         }
+    }
+    return 1;
+}
+
+
+
+static int ArenaPages (struct oodos_mem_alloc* B, unsigned Need)
+/* OODOS's pages for an arena that holds a block of Need bytes, as NewArena
+** asks when it has no reserve: in the data bank if it has room, else 16
+** pages anywhere (the least a run it asks for there may be). 0 if OODOS
+** gave them (at oodos_x:oodos_a, B->pages of them)
+*/
+{
+    if (DataBankPages (B, Need) == 0) {
+        return 0;
     }
     B->flags = 0;
     B->bank = 0;
@@ -133,53 +338,53 @@ static int ArenaPages (struct oodos_mem_alloc* B, unsigned Need)
 
 
 
-static Arena* NewArena (unsigned Need)
-/* An arena from OODOS that holds a block of Need bytes, or 0 */
+static int NewArena (unsigned Need)
+/* An arena that holds a block of Need bytes, its one free block in its list:
+** from the reserve if it has one, else from the data bank (DataBankPages),
+** else a run of RunPages anywhere, or as many halved as OODOS can give, whose
+** pages past the first arena's are the reserve. 0 if OODOS has none.
+*/
 {
     struct oodos_mem_alloc B;
-    Arena*  A;
-    Block*  F;
-    unsigned Low;
-    unsigned Bytes;
+    char*    A;
+    unsigned Pages = ARENA_PAGES;
+    unsigned End;
 
-    if (ArenaPages (&B, Need) != 0) {
-        return 0;
-    }
-    Bytes = B.pages * 256u;
-    A = (Arena*) (((unsigned long) oodos_x << 16) | oodos_a);
-    Low = oodos_a;
-    F = (Block*) (A + 1);
-    /* An arena at a bank's end leaves its last bytes out (9.3) */
-    F->Size = Bytes - sizeof (Arena) - ((unsigned long) Low + Bytes == 0x10000UL? 2u : 0u);
-    F->Next = 0;
-    A->Free = F;
-    A->End = (char*) F + F->Size;
-    A->Next = 0;
-    /* At the list's end: the first arenas, the data bank's, are tried first */
-    if (Arenas == 0) {
-        Arenas = A;
+    if (ReservePages != 0) {
+        A = Reserve;
+        Reserve += ARENA_BYTES;
+        ReservePages -= ARENA_PAGES;
     } else {
-        Arena* L = Arenas;
-        while (L->Next != 0) {
-            L = L->Next;
+        B.len = sizeof (B);
+        if (DataBankPages (&B, Need) == 0) {
+            Pages = B.pages;
+        } else {
+            B.flags = 0;
+            B.bank = 0;
+            for (B.pages = RunPages; oodos_callp (MEM_ALLOC, &B) != 0; B.pages >>= 1) {
+                if (B.pages == ARENA_PAGES) {
+                    return 0;
+                }
+            }
+            if (RunPages < 256u) {
+                RunPages <<= 1;
+            }
+            if (B.pages > ARENA_PAGES) {
+                Reserve = (char*) (((unsigned long) oodos_x << 16) | oodos_a) + ARENA_BYTES;
+                ReservePages = B.pages - ARENA_PAGES;
+            }
         }
-        L->Next = A;
+        A = (char*) (((unsigned long) oodos_x << 16) | oodos_a);
     }
-    return A;
-}
-
-
-
-static Arena* ArenaOf (const void* P)
-/* The arena P is in, or 0 */
-{
-    Arena* A;
-    for (A = Arenas; A != 0; A = A->Next) {
-        if (Addr (P) - Addr (A) < Addr (A->End) - Addr (A)) {
-            return A;
-        }
+    End = Pages * 256u - END_MARK;
+    /* An arena at a bank's end leaves its last bytes out (9.3) */
+    if ((Addr (A) & 0xFFFFUL) + Pages * 256u == 0x10000UL) {
+        End -= 2u;
     }
-    return 0;
+    At (A, End)->Head = 0;
+    Insert (At (A, ARENA_HEAD), End - ARENA_HEAD);
+    At (A, End)->Head = PREV_FREE;
+    return 1;
 }
 
 
@@ -239,37 +444,10 @@ static size_t OwnRoom (const void* Ptr)
 
 
 
-static void* Carve (Arena* A, unsigned Need)
-/* First fit for Need bytes in A, or 0 */
-{
-    Block** Link;
-    Block*  B;
-
-    for (Link = &A->Free; (B = *Link) != 0; Link = &B->Next) {
-        if (B->Size >= Need) {
-            if (B->Size - Need >= MIN_BLOCK) {
-                /* Split: the end of the block stays free */
-                Block* Rest = (Block*) ((char*) B + Need);
-                Rest->Size = B->Size - Need;
-                Rest->Next = B->Next;
-                *Link = Rest;
-                B->Size = Need;
-            } else {
-                *Link = B->Next;
-            }
-            return (char*) B + HDR;
-        }
-    }
-    return 0;
-}
-
-
-
 void* malloc (size_t Size)
 {
     unsigned Need = ArenaNeed (Size);
-    Arena*   A;
-    void*    P;
+    Block*   B;
 
     if (Size == 0) {
         return 0;
@@ -277,49 +455,21 @@ void* malloc (size_t Size)
     if (Need == 0) {
         return Own (Size, 1);
     }
-    for (A = Arenas; A != 0; A = A->Next) {
-        if ((P = Carve (A, Need)) != 0) {
-            return P;
+    if ((B = Find (Need)) == 0) {
+        if (NewArena (Need) == 0) {
+            errno = ENOMEM;
+            return 0;
         }
+        B = Find (Need);
     }
-    if ((A = NewArena (Need)) == 0) {
-        errno = ENOMEM;
-        return 0;
-    }
-    return Carve (A, Need);
-}
-
-
-
-static void Release (Arena* A, Block* B)
-/* B back to A's free list, joined to its free neighbours */
-{
-    Block*  Prev = 0;
-    Block*  Next;
-
-    for (Next = A->Free; Next != 0 && Addr (Next) < Addr (B); Next = Next->Next) {
-        Prev = Next;
-    }
-    if (Next != 0 && Addr (B) + B->Size == Addr (Next)) {
-        B->Size += Next->Size;
-        Next = Next->Next;
-    }
-    B->Next = Next;
-    if (Prev == 0) {
-        A->Free = B;
-    } else if (Addr (Prev) + Prev->Size == Addr (B)) {
-        Prev->Size += B->Size;
-        Prev->Next = B->Next;
-    } else {
-        Prev->Next = B;
-    }
+    return Take (B, Need);
 }
 
 
 
 void free (void* Ptr)
 {
-    Arena* A;
+    Block* B;
 
     if (Ptr == 0) {
         return;
@@ -328,8 +478,9 @@ void free (void* Ptr)
         oodos_callp (MEM_FREE, (char*) Ptr - ((unsigned*) Ptr)[-2]);
         return;
     }
-    if ((A = ArenaOf (Ptr)) != 0) {
-        Release (A, (Block*) ((char*) Ptr - HDR));
+    B = (Block*) ((char*) Ptr - HDR);
+    if ((B->Head & FREE) == 0) {
+        Release (B, SizeOf (B));
     }
 }
 
@@ -353,14 +504,19 @@ void* calloc (size_t Count, size_t Size)
 
 
 
-static void Trim (Arena* A, Block* B, unsigned Need)
-/* Make B Need bytes long, giving back its end if that can be a block */
+static void Trim (Block* B, unsigned Need)
+/* Make the block B in use Need bytes long, giving back its end if that can
+** be a block
+*/
 {
-    if (B->Size - Need >= MIN_BLOCK) {
-        Block* Rest = (Block*) ((char*) B + Need);
-        Rest->Size = B->Size - Need;
-        B->Size = Need;
-        Release (A, Rest);
+    unsigned Size = SizeOf (B);
+    Block*   Rest;
+
+    if (Size - Need >= MIN_BLOCK) {
+        B->Head = Need | (B->Head & PREV_FREE);
+        Rest = At (B, Need);
+        Rest->Head = Size - Need;
+        Release (Rest, Size - Need);
     }
 }
 
@@ -370,9 +526,7 @@ void* realloc (void* Ptr, size_t Size)
 {
     void*    New;
     size_t   Old;
-    Arena*   A;
     Block*   B;
-    Block**  Link;
     Block*   N;
     unsigned Need;
 
@@ -389,24 +543,21 @@ void* realloc (void* Ptr, size_t Size)
             return Ptr;
         }
     } else {
-        A = ArenaOf (Ptr);
         B = (Block*) ((char*) Ptr - HDR);
-        Old = B->Size - HDR;
+        Old = SizeOf (B) - HDR;
         Need = BlockSize (Size);
-        if (Need != 0 && B->Size >= Need) {
-            Trim (A, B, Need);
+        if (Need != 0 && SizeOf (B) >= Need) {
+            Trim (B, Need);
             return Ptr;
         }
         /* Grow in place, into a free block after it */
-        if (Need != 0) {
-            for (Link = &A->Free; (N = *Link) != 0 && Addr (N) < Addr (B); Link = &N->Next) {
-            }
-            if (N != 0 && Addr (B) + B->Size == Addr (N) && B->Size + N->Size >= Need) {
-                *Link = N->Next;
-                B->Size += N->Size;
-                Trim (A, B, Need);
-                return Ptr;
-            }
+        N = At (B, SizeOf (B));
+        if (Need != 0 && (N->Head & FREE) != 0 && (unsigned long) SizeOf (B) + SizeOf (N) >= Need) {
+            Unlink (N);
+            B->Head += SizeOf (N);
+            At (B, SizeOf (B))->Head &= ~PREV_FREE;
+            Trim (B, Need);
+            return Ptr;
         }
     }
 
@@ -431,18 +582,24 @@ int posix_memalign (void** MemPtr, size_t Align, size_t Size)
 {
     char*    Raw;
     char*    P;
-    Arena*   Ar;
     Block*   B;
     Block*   A;
+    unsigned Gap;
     unsigned Need;
-    unsigned long Room = (unsigned long) Size + Align + HDR + MIN_BLOCK;
+    unsigned long Room;
 
     *MemPtr = 0;
     if (Align == 0 || (Align & (Align - 1)) != 0 || Size == 0) {
         return EINVAL;
     }
-    /* As malloc judges Room, or it gives a block of its own, not in an arena */
-    if (ArenaNeed (Room) == 0) {
+    /* The block the caller's bytes need, at least MIN_BLOCK, as the aligned
+    ** start must still leave them after the gap before it: Room, the bytes
+    ** taken, holds it, the alignment and a gap's free block. As malloc judges
+    ** Room, or it gives a block of its own, not in an arena.
+    */
+    Need = BlockSize (Size);
+    Room = (unsigned long) Need + Align + MIN_BLOCK;
+    if (Need == 0 || ArenaNeed (Room) == 0) {
         P = Own (Size, Align);
         if (P == 0) {
             return ENOMEM;
@@ -450,11 +607,9 @@ int posix_memalign (void** MemPtr, size_t Align, size_t Size)
         *MemPtr = P;
         return 0;
     }
-    Need = BlockSize (Size);
     if ((Raw = malloc ((size_t) Room)) == 0) {
         return ENOMEM;
     }
-    Ar = ArenaOf (Raw);
 
     /* The first aligned P with a gap before it of 0 or room for a block: the
     ** low 16 bits are enough to align by (Align < 64K)
@@ -465,13 +620,14 @@ int posix_memalign (void** MemPtr, size_t Align, size_t Size)
     }
     B = (Block*) (Raw - HDR);
     if (P != Raw) {
+        Gap = (unsigned) (P - Raw);
         A = (Block*) (P - HDR);
-        A->Size = B->Size - (unsigned) (P - Raw);
-        B->Size = (unsigned) (P - Raw);
-        Release (Ar, B);
+        A->Head = SizeOf (B) - Gap;
+        B->Head = Gap | (B->Head & PREV_FREE);
+        Release (B, Gap);
         B = A;
     }
-    Trim (Ar, B, Need);
+    Trim (B, Need);
     *MemPtr = P;
     return 0;
 }
@@ -484,13 +640,13 @@ size_t __heapmemavail (void)
 ** and none of OODOS's memory, which malloc() has yet to ask for
 */
 {
-    size_t  Sum = 0;
-    Arena*  A;
-    Block*  B;
+    size_t   Sum = 0;
+    unsigned C;
+    Block*   B;
 
-    for (A = Arenas; A != 0; A = A->Next) {
-        for (B = A->Free; B != 0; B = B->Next) {
-            Sum += B->Size;
+    for (C = 0; C < CLASSES; ++C) {
+        for (B = Lists[C]; B != 0; B = B->Next) {
+            Sum += SizeOf (B);
         }
     }
     return Sum;
@@ -512,12 +668,12 @@ size_t __heapmaxavail (void)
     size_t   Max = 0;
     unsigned Room;
     unsigned long Own;
-    Arena*   A;
+    unsigned C;
     Block*   B;
 
-    for (A = Arenas; A != 0; A = A->Next) {
-        for (B = A->Free; B != 0; B = B->Next) {
-            Room = B->Size;
+    for (C = 0; C < CLASSES; ++C) {
+        for (B = Lists[C]; B != 0; B = B->Next) {
+            Room = SizeOf (B);
             if (Room > ARENA_MAX) {
                 Room = ARENA_MAX;
             }
@@ -527,10 +683,14 @@ size_t __heapmaxavail (void)
             }
         }
     }
-    /* A new arena: the largest malloc() takes, 16 pages anywhere, else the
-    ** data bank's largest it steps down to
+    /* A new arena: from the reserve, or the largest malloc() takes, 16 pages
+    ** anywhere, else the data bank's largest it steps down to
     */
-    if (ArenaPages (&N, ARENA_MAX) == 0 || ArenaPages (&N, MIN_BLOCK) == 0) {
+    if (ReservePages != 0) {
+        if (ArenaRoom (ARENA_PAGES) - HDR > Max) {
+            Max = ArenaRoom (ARENA_PAGES) - HDR;
+        }
+    } else if (ArenaPages (&N, ARENA_MAX) == 0 || ArenaPages (&N, MIN_BLOCK) == 0) {
         oodos_callp (MEM_FREE, (void*) (((unsigned long) oodos_x << 16) | oodos_a));
         Room = ArenaRoom (N.pages);
         if (Room - HDR > Max) {

@@ -129,7 +129,10 @@ this):
   - Not here: `difftime` and `pow`, which need `double`, which oocc doesn't have yet.
 - **The heap.** `malloc` takes memory from OODOS as the program needs it, 4 KB at a time, or less in the data bank
   when 4 KB isn't free there (16, 8, 4, 2 or 1 pages, as long as that holds the block asked for). A block bigger than
-  4 KB gets memory of its own, up to a bank: at most 65,529 bytes. Everything is freed when the program ends.
+  4 KB gets memory of its own, up to a bank: at most 65,529 bytes. Outside the data bank the runs it asks OODOS for
+  grow, 4 KB, then 8, 16, 32 and 64 KB, cut into 4 KB arenas as they're needed, so a program with a large heap holds
+  a few of OODOS's 512 memory runs, not hundreds. Free blocks are kept in lists by size, so `malloc` and `free` take
+  about the same time however large the heap. Everything is freed when the program ends.
 
 ## The freestanding library, for an image with no crt0
 

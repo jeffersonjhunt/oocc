@@ -8,9 +8,12 @@
 
 #ifndef REGTEST
 
+#include "ooclib/_OOCLIB_glue.h"
+
 int getc( struct _OOCLIB_file_t * stream )
 {
-    return fgetc( stream );
+    /* oocc: fgetc(), the byte waiting in the buffer read here without its call */
+    return _OOCLIB_FASTGETC( stream );
 }
 
 #endif
