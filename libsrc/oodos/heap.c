@@ -586,14 +586,20 @@ int posix_memalign (void** MemPtr, size_t Align, size_t Size)
     Block*   A;
     unsigned Gap;
     unsigned Need;
-    unsigned long Room = (unsigned long) Size + Align + HDR + MIN_BLOCK;
+    unsigned long Room;
 
     *MemPtr = 0;
     if (Align == 0 || (Align & (Align - 1)) != 0 || Size == 0) {
         return EINVAL;
     }
-    /* As malloc judges Room, or it gives a block of its own, not in an arena */
-    if (ArenaNeed (Room) == 0) {
+    /* The block the caller's bytes need, at least MIN_BLOCK, as the aligned
+    ** start must still leave them after the gap before it: Room, the bytes
+    ** taken, holds it, the alignment and a gap's free block. As malloc judges
+    ** Room, or it gives a block of its own, not in an arena.
+    */
+    Need = BlockSize (Size);
+    Room = (unsigned long) Need + Align + MIN_BLOCK;
+    if (Need == 0 || ArenaNeed (Room) == 0) {
         P = Own (Size, Align);
         if (P == 0) {
             return ENOMEM;
@@ -601,7 +607,6 @@ int posix_memalign (void** MemPtr, size_t Align, size_t Size)
         *MemPtr = P;
         return 0;
     }
-    Need = BlockSize (Size);
     if ((Raw = malloc ((size_t) Room)) == 0) {
         return ENOMEM;
     }

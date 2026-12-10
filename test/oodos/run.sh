@@ -26,7 +26,9 @@
 # that malloc (_heapmaxavail ()) succeeds and a byte more fails, after a range of allocations and frees (one leaving a
 # free block of 4,084 bytes) and with OODOS's memory taken, some given back (plans/heapmaxavail.md). HEAPRAND
 # (test/oodos/lean/heaprand.c) runs a random mix of malloc, calloc, realloc, posix_memalign and free twice, each
-# block's bytes checked, and the heap must hold the same from OODOS after both.
+# block's bytes checked, and the heap must hold the same from OODOS after both. MEMGAP (test/oodos/lean/memgap.c)
+# takes posix_memalign's blocks of 1 to 10 bytes at alignments 16 to 256 from every start a block can have (HEAPRAND
+# at seed 7 found such a block trimmed past its arena), and the heap must come back as it was.
 #
 # DATABANK.816 (databank.c; plans/o816-layouts.md) is linked by lib/oodos.cfg with `align = $10000' on RODATA, so
 # that its data segment is bank-aligned: it says whether its code and data are in different banks and its data at
@@ -116,6 +118,7 @@ LEAN/HEAPBANK.816
 LEAN/MEMALIGN.816
 LEAN/HEAPMAX.816
 LEAN/HEAPRAND.816
+LEAN/MEMGAP.816
 DATABANK.816
 BANKS.816
 LIST
@@ -181,7 +184,7 @@ elif ! "$W/fsck.oofs" -n "$W/AFTER.IMG" >"$OUT/fsck.txt" 2>&1; then
 fi
 # (an exit line ends a line: it starts one unless the program's output had no newline at its end)
 runs=$(grep -c 'exit: code [0-9]* how [0-9]*$' "$OUT/com1.txt" || true)
-[ "$runs" -eq 24 ] || { echo "FAIL: $runs runs ended, not 24"; fail=1; }
+[ "$runs" -eq 25 ] || { echo "FAIL: $runs runs ended, not 25"; fail=1; }
 rm -rf "$W"
 if [ "$fail" -eq 0 ]; then echo "OODOS programs: $runs runs, COM1 the host's; SPLIT.816 $ncode code segments"; else echo "OODOS programs: FAILED"; fi
 [ "$fail" -eq 0 ]
