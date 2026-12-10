@@ -23,6 +23,9 @@
 # bin/) and the model by --data-model, and it must exit 42 (plans/clean-fork.md, unit 5's answers 3 and 4).
 # cc65 -t oodos with --data-model small, in either order, must stop at once, saying -t oodos is the large data model
 # (it compiled small, and the link then failed: plans/cleanup-after-1.0.md, item 4).
+# cc65, ca65 and ld65 started by a bare name (argv[0] with no '/') that PATH doesn't find must still build ret42.c:
+# each looks for its own folder on PATH, and looped for ever when no folder held it (src/common/searchpath.c,
+# SearchPathBin). python3 starts them so, PATH an empty folder, each given 60 seconds.
 # Then the checks are shown to fail: ret42.c held to 43 must be reported as a failure, and ret42.c with a push
 # added after it loads its result (an unbalanced stack) must not pass.
 #
@@ -285,6 +288,23 @@ for a in "-t oodos --data-model small" "--data-model small -t oodos"; do
         pass=$((pass + 1))
     fi
 done
+# Each tool by a bare name PATH doesn't find (its own folder searched for on PATH, which looped for ever)
+mkdir "$W/nopath"
+bare() {
+    python3 -I -c 'import subprocess, sys
+try:
+    sys.exit(subprocess.run(sys.argv[3:], executable=sys.argv[2], env={"PATH": sys.argv[1]}, timeout=60).returncode)
+except subprocess.TimeoutExpired:
+    sys.exit("timed out: " + sys.argv[3])' "$W/nopath" "$@"
+}
+if msg=$(bare "$BIN/cc65" cc65 $MODEL $INC -o "$W/bare.s" "$H/c/ret42.c" 2>&1 &&
+        bare "$BIN/ca65" ca65 -I "$H/../../asminc" -o "$W/bare.o" "$W/bare.s" 2>&1 &&
+        bare "$BIN/ld65" ld65 -C "$L/$CFGNAME.cfg" -o "$W/bare.bin" "$W/bare.o" "$L/$LIBNAME.lib" 2>&1); then
+    pass=$((pass + 1))
+else
+    echo "ret42.c built by cc65, ca65 and ld65 started by a name not on PATH: $msg"
+    fail=$((fail + 1))
+fi
 rm -rf "$W"
 echo "native 65816 tests: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]
