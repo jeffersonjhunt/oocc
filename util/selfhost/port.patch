@@ -1,0 +1,469 @@
+--- a/src/common/capability.c
++++ b/src/common/capability.c
+@@ -83,8 +83,10 @@
+ ** capability name is expected in upper case.
+ */
+ {
+-    const struct Capability K = { Name, 0 };
+-    const struct Capability* C = bsearch (&K, Capabilities, CAP_TABLE_SIZE,
++    struct Capability K;
++    const struct Capability* C;
++    K.Key = Name; K.Cap = 0;
++    C = bsearch (&K, Capabilities, CAP_TABLE_SIZE,
+                                           sizeof (Capabilities [0]),
+                                           CmpCapability);
+     return (C == 0)? CAP_INVALID : C->Cap;
+--- a/src/common/cmdline.c
++++ b/src/common/cmdline.c
+@@ -109,7 +109,7 @@
+ ** argument with leading and trailing whitespace removed.
+ */
+ {
+-    char Buf [256];
++    static char Buf [256];
+ 
+     /* Try to open the file for reading */
+     FILE* F = fopen (Name, "r");
+--- a/src/common/fname.c
++++ b/src/common/fname.c
+@@ -170,7 +170,7 @@
+     Out = xmalloc (Len);
+ 
+     snprintf (Out, Len, "%s%s.%u.%u%s", (Directory != NULL ? Directory : ""),
+-                                     FindName(Origin), getpid(), Counter, Ext);
++                                     FindName(Origin), 0, Counter, Ext);
+     Counter++;
+ 
+     return Out;
+--- a/src/common/hashfunc.c
++++ b/src/common/hashfunc.c
+@@ -45,19 +45,12 @@
+ 
+ 
+ unsigned HashInt (unsigned V)
+-/* Return a hash value for the given integer. The function uses Robert
+-** Jenkins' 32 bit integer hash function taken from
+-**     http://www.concentric.net/~ttwang/tech/inthash.htm
+-** For 16 bit integers, the function may be suboptimal.
+-*/
++/* oocc: unsigned is 16 bits here, so Jenkins' 32-bit hash is done in unsigned long and folded to 16 */
+ {
+-   V = (V + 0x7ed55d16) + (V << 12);
+-   V = (V ^ 0xc761c23c) ^ (V >> 19);
+-   V = (V + 0x165667b1) + (V << 5);
+-   V = (V + 0xd3a2646c) ^ (V << 9);
+-   V = (V + 0xfd7046c5) + (V << 3);
+-   V = (V ^ 0xb55a4f09) ^ (V >> 16);
+-   return V;
++   unsigned long W = V;
++   W = (W ^ (W >> 16)) * 0x45D9F3BUL;
++   W ^= W >> 16;
++   return (unsigned) W;
+ }
+ 
+ 
+--- a/src/common/searchpath.c
++++ b/src/common/searchpath.c
+@@ -55,6 +55,7 @@
+ /* common */
+ #include "coll.h"
+ #include "searchpath.h"
++int access (const char* name, int mode);
+ #include "strbuf.h"
+ #include "xmalloc.h"
+ 
+@@ -163,7 +164,9 @@
+     SB_Done (&Dir);
+ }
+ 
+-#ifdef _WIN32
++#if defined(__CPU_65816__)
++/* oocc on the OO-2 study: no PATH, no argv[0] */
++#elif defined(_WIN32)
+ #define PATHSEP "\\"
+ #undef PATH_MAX
+ #define PATH_MAX _MAX_PATH
+@@ -271,6 +274,10 @@
+ ** another exception below.
+ */
+ {
++#if defined(__CPU_65816__)
++    (void) P; (void) SubDir;
++}
++#else
+     char* Ptr;
+     char Dir[PATH_MAX];
+ 
+@@ -308,6 +315,7 @@
+     /* Add the search path */
+     AddSearchPath (P, Dir);
+ }
++#endif
+ 
+ 
+ int PushSearchPath (SearchPaths* P, const char* NewPath)
+--- a/src/common/strpool.c
++++ b/src/common/strpool.c
+@@ -173,7 +173,7 @@
+ /* Allocate, initialize and return a new string pool */
+ {
+     /* Allocate memory */
+-    StringPool* P = xmalloc (sizeof (*P));
++    StringPool* P = xmalloc (sizeof (StringPool));
+ 
+     /* Initialize the fields */
+     P->Entries   = EmptyCollection;
+--- a/src/common/xsprintf.c
++++ b/src/common/xsprintf.c
+@@ -370,7 +370,7 @@
+ ** formats.
+ */
+ {
+-    PrintfCtrl P;
++    static PrintfCtrl P;
+     int Done;
+     char F;
+     char SBuf[2];
+--- a/src/ld65/error.c
++++ b/src/ld65/error.c
+@@ -110,8 +110,8 @@
+     StrBuf T = AUTO_STRBUF_INITIALIZER;
+ 
+     /* Parse the string and create a modified copy */
+-    SB_Reset (Msg);
+     int InQuote = 0;
++    SB_Reset (Msg);
+     while (1) {
+         char C = SB_Get (Msg);
+         switch (C) {
+--- a/src/ld65/library.c
++++ b/src/ld65/library.c
+@@ -93,7 +93,7 @@
+ /* Create a new Library structure and return it */
+ {
+     /* Allocate memory */
+-    Library* L = xmalloc (sizeof (*L));
++    Library* L = xmalloc (sizeof (Library));
+ 
+     /* Initialize the fields */
+     L->Id       = ~0U;
+--- a/src/ca65/dbginfo.c
++++ b/src/ca65/dbginfo.c
+@@ -96,7 +96,7 @@
+ /* Allocate and return a new HLLDbgSym structure */
+ {
+     /* Allocate memory */
+-    HLLDbgSym* S = xmalloc (sizeof (*S));
++    HLLDbgSym* S = xmalloc (sizeof (HLLDbgSym));
+ 
+     /* Initialize the fields as necessary */
+     S->Flags    = Flags;
+--- a/src/ca65/error.c
++++ b/src/ca65/error.c
+@@ -111,8 +111,8 @@
+     StrBuf T = AUTO_STRBUF_INITIALIZER;
+ 
+     /* Parse the string and create a modified copy */
+-    SB_Reset (Msg);
+     int InQuote = 0;
++    SB_Reset (Msg);
+     while (1) {
+         char C = SB_Get (Msg);
+         switch (C) {
+--- a/src/ca65/fragment.c
++++ b/src/ca65/fragment.c
+@@ -53,7 +53,7 @@
+ */
+ {
+     /* Create a new fragment */
+-    Fragment* F = xmalloc (sizeof (*F));
++    Fragment* F = xmalloc (sizeof (Fragment));
+ 
+     /* Initialize it */
+     F->Next     = 0;
+--- a/src/ca65/instr.c
++++ b/src/ca65/instr.c
+@@ -1003,7 +1003,8 @@
+     if (LongJsrJmpRts) {
+         PutJMP (Ins);
+     } else {
+-        InsDesc InsAbs = *Ins;
++        InsDesc InsAbs;
++        InsAbs = *Ins;
+         InsAbs.AddrMode &= ~(AM65_ABS_LONG);
+         PutJMP (&InsAbs);
+     }
+@@ -1019,7 +1020,8 @@
+     if (LongJsrJmpRts) {
+         PutAll (Ins);
+     } else {
+-        InsDesc InsAbs = *Ins;
++        InsDesc InsAbs;
++        InsAbs = *Ins;
+         InsAbs.AddrMode &= ~(AM65_ABS_LONG);
+         PutJMP (&InsAbs);
+     }
+@@ -1100,7 +1102,7 @@
+ {
+     unsigned I;
+     const InsDesc* ID;
+-    char Key[sizeof (ID->Mnemonic)];
++    char Key[sizeof (((const InsDesc*) 0)->Mnemonic)];
+ 
+     /* Shortcut for the "none" CPU: If there are no instructions to search
+     ** for, bail out early.
+--- a/src/ca65/lineinfo.c
++++ b/src/ca65/lineinfo.c
+@@ -130,7 +130,11 @@
+     const LineInfoKey* K = Key;
+ 
+     /* Hash over a combination of type, file and line */
+-    return HashInt ((K->Type << 21) ^ (K->Pos.Name << 14) ^ K->Pos.Line);
++    /* oocc: in 32 bits, since unsigned is 16 here, and folded to 16 */
++    unsigned long V = ((unsigned long) K->Type << 21) ^ ((unsigned long) K->Pos.Name << 14) ^ K->Pos.Line;
++    V = (V ^ (V >> 16)) * 0x45D9F3BUL;
++    V ^= V >> 16;
++    return (unsigned) V;
+ }
+ 
+ 
+--- a/src/ca65/macro.c
++++ b/src/ca65/macro.c
+@@ -415,13 +415,9 @@
+     int HaveParams;
+ 
+     /* Remember the current file position */
+-    FilePos StartPos = CurTok.Pos;
+-
+-    /* For classic macros, remember if we are at the beginning of the line.
+-    ** If the macro name and parameters pass our checks then we will be on a
+-    ** new line, so set it now
+-    */
+-    int LastTokWasSep = 1;
++    FilePos StartPos;
++    int LastTokWasSep = 1;     /* classic macros: at the beginning of the line (moved up for oocc) */
++    StartPos = CurTok.Pos;
+ 
+     /* We expect a macro name here */
+     if (!Expect (TOK_IDENT, "Expected an identifier")) {
+@@ -680,6 +676,8 @@
+ {
+     /* Cast the Data pointer to the actual data structure */
+     MacExp* Mac = (MacExp*) Data;
++    /* boolean to indicate that we need to start a new macro expansion line*/
++    static int new_expand_line = 1;
+ 
+     /* Check if we should abort this macro */
+     if (DoMacAbort) {
+@@ -722,8 +720,6 @@
+         Mac->ParamLI = 0;
+ 
+     }
+-    /* boolean to indicate that we need to start a new macro expansion line*/
+-    static int new_expand_line = 1;
+ 
+     /* We're not expanding macro parameters. Check if we have tokens left from
+     ** the macro itself.
+@@ -745,7 +741,9 @@
+                     LineCur->Output--;
+                 }
+                 Mac->ExpandStart = 0;
+-                StrBuf mac_line = MakeLineFromTokens (Mac->Exp);
++                {
++                StrBuf mac_line;
++                MakeLineFromTokens (&mac_line, Mac->Exp);
+                 NewListingLine (&mac_line, 0, 0);
+                 InitListingLine ();
+                 if (CurTok.Tok == TOK_SEGMENT) {
+@@ -753,6 +751,7 @@
+                     LineCur->Output = 2;
+                 }
+                 SB_Done (&mac_line);
++                }
+                 new_expand_line = 0;
+             }
+             if (CurTok.Tok == TOK_SEP) {
+@@ -1142,7 +1141,7 @@
+     PRECONDITION (DisableDefines > 0);
+     --DisableDefines;
+ }
+-StrBuf MakeLineFromTokens (TokNode* first)
++void MakeLineFromTokens (StrBuf* Out, TokNode* first)
+ {
+     /* This code reconstitutes a Macro line from the 'compiled' tokens*/
+     unsigned I;
+@@ -1156,18 +1155,19 @@
+     }
+     SB_AppendStr (&S, " ");
+ 
++    {
+     TokNode* tn = first;
+     while (tn) {
+         /* per token string */
+         StrBuf T = STATIC_STRBUF_INITIALIZER;
+-
+         Token* token = &tn->T;
+-        tn = tn->Next;
+         char* token_string;
++        unsigned len;
++        tn = tn->Next;
+         /* leading white space?*/
+         if (token->WS) SB_AppendChar (&T, ' ');
+         /* is it a string of some sort?*/
+-        unsigned len = SB_GetLen (&token->SVal);
++        len = SB_GetLen (&token->SVal);
+         if (len > 0) {
+             SB_Append (&T, &token->SVal);
+         } else if (token->Tok == TOK_INTCON) {
+@@ -1179,10 +1179,12 @@
+         }
+         SB_Append (&S, &T);
+         if (token->Tok == TOK_SEP) {
+-            return S;
++            *Out = S;
++            return;
+         }
+     }
+-    return S;
++    }
++    *Out = S;
+ }
+ 
+ static char* GetTokenString (Token* T)
+--- a/src/ca65/macro.h
++++ b/src/ca65/macro.h
+@@ -105,7 +105,7 @@
+ ** DisableDefineStyleMacros.
+ */
+ 
+-StrBuf MakeLineFromTokens (TokNode* first);
++void MakeLineFromTokens (StrBuf* Out, TokNode* first);
+ 
+ /* End of macro.h */
+ 
+--- a/src/ca65/pseudo.c
++++ b/src/ca65/pseudo.c
+@@ -1330,7 +1330,7 @@
+     /* Read chunks and insert them into the output */
+     while (Count > 0) {
+ 
+-        unsigned char Buf [1024];
++        static unsigned char Buf [1024];
+ 
+         /* Calculate the number of bytes to read */
+         size_t BytesToRead = (Count > (long)sizeof(Buf))? sizeof(Buf) : (size_t) Count;
+--- a/src/ca65/repeat.c
++++ b/src/ca65/repeat.c
+@@ -120,11 +120,13 @@
+     TokList* List;
+ 
+     /* Remember the position of the .REPEAT token, then skip it */
+-    FilePos StartPos = CurTok.Pos;
++    FilePos StartPos;
++    long RepCount;
++    StartPos = CurTok.Pos;
+     NextTok ();
+ 
+     /* Repeat count follows */
+-    long RepCount = ConstExpression ();
++    RepCount = ConstExpression ();
+     if (RepCount < 0) {
+         Error ("Repeat count must be positive or zero");
+         RepCount = 0;
+--- a/src/ca65/segment.c
++++ b/src/ca65/segment.c
+@@ -101,7 +101,7 @@
+ */
+ {
+     /* Create a new segment */
+-    Segment* S = xmalloc (sizeof (*S));
++    Segment* S = xmalloc (sizeof (Segment));
+ 
+     /* Initialize it */
+     S->Root      = 0;
+--- a/src/ca65/span.c
++++ b/src/ca65/span.c
+@@ -98,7 +98,11 @@
+     const Span* S = Key;
+ 
+     /* Hash over a combination of segment number, start and end */
+-    return HashInt ((S->Seg->Num << 28) ^ (S->Start << 14) ^ S->End);
++    /* oocc: in 32 bits, since unsigned is 16 here, and folded to 16 */
++    unsigned long V = ((unsigned long) S->Seg->Num << 28) ^ ((unsigned long) S->Start << 14) ^ S->End;
++    V = (V ^ (V >> 16)) * 0x45D9F3BUL;
++    V ^= V >> 16;
++    return (unsigned) V;
+ }
+ 
+ 
+--- a/src/ca65/studyexpr.c
++++ b/src/ca65/studyexpr.c
+@@ -443,7 +443,8 @@
+ static void ED_Sub (ExprDesc* ED, const ExprDesc* Right)
+ /* Calculate ED = ED - Right, update address size in ED */
+ {
+-    ExprDesc D = *Right;        /* Temporary */
++    ExprDesc D;
++    D = *Right;
+     ED_NegRefs (&D);
+ 
+     ED->Val -= Right->Val;
+--- a/src/ca65/token.c
++++ b/src/ca65/token.c
+@@ -289,16 +289,10 @@
+ StrBuf* TokenDesc (const Token* T, StrBuf* S)
+ /* Place a textual description of the given token into S. */
+ {
+-    PRECONDITION (sizeof (TokDesc) / sizeof (TokDesc[0]) == TOK_COUNT);
+-
+-    /* Clear the target buffer */
+-    SB_Clear (S);
+-
+-    /* Get the description for the token */
+     const char* Desc = TokDesc[T->Tok].Desc;
+-
+-    /* Repeatedly replace {c}, {i} and {s} */
+     size_t Start = 0;
++    PRECONDITION (sizeof (TokDesc) / sizeof (TokDesc[0]) == TOK_COUNT);
++    SB_Clear (S);
+     while (1) {
+         const char* P = strchr (Desc + Start, '{');
+         if (P) {
+--- a/src/ca65/toklist.c
++++ b/src/ca65/toklist.c
+@@ -216,7 +216,9 @@
+ 
+ 
+ 
+-static int ReplayTokList (void* List)
++static int new_expand_line = 1;  /* see description in macro.c */
++
++int ReplayTokList (void* List)
+ /* Function that gets the next token from a token list and sets it. This
+ ** function may be used together with the PushInput function from the istack
+ ** module.
+@@ -250,20 +252,21 @@
+     }
+     L->LI = StartLine (&CurTok.Pos, LI_TYPE_ASM, PushCounter);
+ 
+-    /* see description in macro.c */
+-    static int new_expand_line = 1;
+     if (ExpandMacros && SB_GetLen (&ListingName) > 0) {
+         if (new_expand_line) {
+             if (LineLast->FragList == 0 && ExpandMacros==1) {
+                 LineCur->Output--;
+             }
+-            StrBuf mac_line = MakeLineFromTokens (L->Last);
++            {
++            StrBuf mac_line;
++            MakeLineFromTokens (&mac_line, L->Last);
+             if (L->Last->T.Tok == TOK_SEGMENT) {
+                 LineCur->Output = 2;
+             }
+             NewListingLine (&mac_line, 0, 0);
+             InitListingLine ();
+             SB_Done (&mac_line);
++            }
+             new_expand_line = 0;
+         }
+         if (L->Last->T.Tok == TOK_SEP) {
