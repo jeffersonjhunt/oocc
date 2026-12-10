@@ -2,7 +2,7 @@
 
 The owner, 2026-12-07: "lets do the r0 pointer stage after the code split to close the gap to vbcc", then "go r0".
 This follows the code split and oodos's asks 1 and 2, both merged. Tier `undeployed`, class `behaviour`. One branch
-(`perf/r0-pointer`), both gates (x86-64 on ren), and one adversarial review.
+(`perf/r0-pointer`), both gates (x86-64 on the build host), and one adversarial review.
 
 ## Why
 

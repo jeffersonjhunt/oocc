@@ -194,7 +194,7 @@ when oodos oodos-run sh test/oodos/run.sh bin
 when oodos oodos-osh sh test/oodos/osh.sh bin
 # test/corpus/val and test/corpus/ref as OODOS programs (C6(b)): all of them on arm64; on x86-64 a sample, every
 # fourth of test/corpus/val's with all of test/corpus/ref and the guards (the owner's answer 3 on C6(b): the whole is
-# about 10 minutes on intel-nuc's 4 CPUs). ci/oodos-suites.sh runs the whole on another machine when wanted.
+# about 10 minutes on the x86-64 build host's 4 CPUs). ci/oodos-suites.sh runs the whole on another machine when wanted.
 case $(uname -m) in x86_64 | amd64) OODOS_SAMPLE=4 ;; *) OODOS_SAMPLE=1 ;; esac
 when oodos-suites oodos-suites env OOCC_OODOS_SAMPLE=$OODOS_SAMPLE sh test/oodos/suites.sh bin
 section "the native suites again, optimised: OOCC_OPT=-O (C3(c))" \

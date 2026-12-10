@@ -2,7 +2,7 @@
 
 The owner's order (2026-12-07) puts this after the struct-rvalue unit (N4) and before the unused-variable warning.
 It needs the owner's answers before any code. Tier `undeployed`, class `behaviour`. One branch (`feat/lean-start`),
-both gates (x86-64 on ren), and one adversarial review.
+both gates (x86-64 on the build host), and one adversarial review.
 
 ## The ask
 
@@ -248,5 +248,5 @@ around here.
   the bank depends on where the loader puts the data segment.
 - **diff.sh**, seeds 839001-840000, 500 of them promoted: small, 1000 agreed, 0 failed (488 promoted); large, the
   same.
-- **The gates at bc8df5e1c:** arm64 "oocc ci PASSED: bc8df5e1c on aarch64", 264 s; x86-64 on ren "oocc ci PASSED:
+- **The gates at bc8df5e1c:** arm64 "oocc ci PASSED: bc8df5e1c on aarch64", 264 s; x86-64 on the build host "oocc ci PASSED:
   bc8df5e1c on x86_64", 315 s.

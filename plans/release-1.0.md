@@ -21,7 +21,7 @@ version, notes, a tag and a user guide. The release is the tag and the source: n
    - doc/release/oodos-1.0-names.patch removed from the repository (the owner, below): the notes carry the renames;
    - the fresh-tree `make -j8 bin lib util` failure fixed (question 8);
    - BRIEF.md brought up to date for 1.0 (its stage table and the superseded 6502 paragraph).
-3. **The release check** on R2's final commit: the full `ci/check.sh` on arm64 here and `ci/remote.sh` on ren
+3. **The release check** on R2's final commit: the full `ci/check.sh` on arm64 here and `ci/remote.sh` on the x86-64 build host
    (x86-64), one host at a time each, under the gate locks. This is the one place the testing rule asks for both.
 4. **Merge R2** on the owner's word, then **tag** the merge commit (question 3) and push the tag to Gitea.
 5. **oodos is told** through the owner: the tag and the notes, for its one pin move.

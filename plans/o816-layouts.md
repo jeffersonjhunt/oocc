@@ -1,7 +1,7 @@
 # o816 layouts to retire mk816.py (oodos's ask 5), and ask 4's status — plan
 
 This is the last of oodos's D2-switch asks in the owner's order (2026-12-07), after the warning (merged 7f67a0b7c).
-Tier `undeployed`, class `behaviour`. One branch (`feat/o816-layouts`), both gates (x86-64 on ren), and one
+Tier `undeployed`, class `behaviour`. One branch (`feat/o816-layouts`), both gates (x86-64 on the build host), and one
 adversarial review.
 
 oodos's words:

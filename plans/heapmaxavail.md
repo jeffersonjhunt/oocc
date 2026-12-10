@@ -2,7 +2,7 @@
 
 The owner's go: "as recommended" on 2026-12-07, after the posix_memalign fix merged (761be085b). This is a tiny
 unit of its own, built in parallel with the unused-variable warning. Tier `undeployed`, class `behaviour`. One
-branch (`fix/heapmaxavail`), both gates (x86-64 on ren). The owner's agent reads the diff instead of a separate
+branch (`fix/heapmaxavail`), both gates (x86-64 on the build host). The owner's agent reads the diff instead of a separate
 review, as for posix_memalign.
 
 ## The bug
@@ -82,4 +82,4 @@ A Size malloc would send where it can't be held (the old 4,084-byte case) is nev
   failing.
 - **Results** (119b95053): test/oodos/run.sh, 21 runs, COM1 the host's; the full test/oodos/suites.sh, test/val 281
   passed, 0 failed, 30 not run (listed), 7 run as expected failures, test/ref 54 passed, 0 failed, 7 not run (listed).
-  Gates: ci/check.sh on aarch64 PASSED (4m30s); ci/remote.sh on ren, x86_64, PASSED (5m37s).
+  Gates: ci/check.sh on aarch64 PASSED (4m30s); ci/remote.sh on the x86-64 build host, PASSED (5m37s).

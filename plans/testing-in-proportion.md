@@ -6,7 +6,7 @@ AGENTS.md ("Testing: in proportion to the change", oodos 62385b0 on feat/check-c
 
 ## Today
 
-`ci/check.sh` runs everything for every branch, and builders run it on arm64 and then on x86-64 on ren: about 4.5
+`ci/check.sh` runs everything for every branch, and builders run it on arm64 and then on the x86-64 build host: about 4.5
 and 5.5 minutes, serially. A round of review fixes runs it again, and so does a merge of main into the branch. In
 the last two units that was about half the build time.
 
@@ -82,7 +82,7 @@ What it runs:
 
 ## Questions for the owner
 
-1. **The second architecture.** **Recommended:** x86-64 on ren runs only for a release or a commit offered to
+1. **The second architecture.** **Recommended:** x86-64 on the build host runs only for a release or a commit offered to
    oodos as a pin, as oodos's note suggests. Branches run `changed` on arm64 alone. The risk this accepts is a bug
    that shows only on x86-64 (a host-side difference in cc65 itself). Until now those have shown up only as build
    warnings, and `-Werror` on arm64 catches most of them.
@@ -99,7 +99,7 @@ Say "as recommended", or answer by number. The answers are recorded below, verba
 
 "as recommended"
 
-1. x86-64 on ren runs the full `ci/check.sh` only for a release, or a commit offered to oodos as a pin. A branch runs
+1. x86-64 on the build host runs the full `ci/check.sh` only for a release, or a commit offered to oodos as a pin. A branch runs
    `ci/check.sh changed` on arm64 alone.
 2. A change to shared compiler, assembler or linker code always runs the 6502 suites (upstream6502). A change to
    native files alone skips them.
@@ -163,7 +163,7 @@ Say "as recommended", or answer by number. The answers are recorded below, verba
 - `ci/check.sh changed` on this branch: chose none, so checkstyle, sorted, bin and the banner;
   `=== oocc ci (changed: none) PASSED: b46771c95 on aarch64`, 6 s.
 - Full `ci/check.sh`, arm64: `=== oocc ci PASSED: b46771c95 on aarch64`, 282 s.
-- Full `ci/check.sh` by ci/remote.sh on ren, x86-64: `=== oocc ci PASSED: b46771c95 on x86_64`, 340 s; its 62 steps
+- Full `ci/check.sh` by ci/remote.sh on the x86-64 build host: `=== oocc ci PASSED: b46771c95 on x86_64`, 340 s; its 62 steps
   are the old x86-64 run's, OOCC_OODOS_SAMPLE=4 included.
 
 **The review's fixes (b61a57321).**
