@@ -181,8 +181,10 @@ $(eval $(call MODEL_RULES,$(WRK),$(WRK2),$(LIB),$(CFG),$(LIB2),$(CFG2),$(TOP)/cf
 $(eval $(call MODEL_RULES,$(WRKL),$(WRK2L),$(LIBL),$(CFGL),$(LIB2L),$(CFG2L),$(TOP)/cfg/run816-large.cfg,$(TOP)/cfg/oo2-large.cfg,--data-model large,-D __OOCC_LARGE__=1))
 
 # OODOS 2.x's (C6(a)): the large model's shared objects but its heap and OOCLib's fopen modes, and oodos/'s. argv is
-# mainargs.o and args.o, linked only for a main() that takes parameters (plans/lean-start.md)
-OODOS_OBJS := $(addprefix $(WRKD)/,crt0.o mainargs.o args.o oscall.o sys.o heap.o clock.o filemode.o)
+# mainargs.o and args.o, linked only for a main() that takes parameters (plans/lean-start.md). The POSIX functions
+# (getcwd ... spawn) are a module each, so a program with its own of any (D-Flat's getcwd and chdir) still links
+OODOS_OBJS := $(addprefix $(WRKD)/,crt0.o mainargs.o args.o oscall.o sys.o heap.o clock.o filemode.o oserr.o \
+                fattime.o getcwd.o chdir.o getpid.o isatty.o stat.o access.o utime.o realpath.o spawn.o)
 OODOS_SHARED := $(filter-out $(WRKL)/heap.o $(WRKL)/_OOCLIB_filemode.o,$($(WRKL)_SHARED))
 
 $(LIBD): $(OODOS_SHARED) $(OODOS_OBJS) | $(TOP)/lib
@@ -195,7 +197,7 @@ $(CFGD): $(TOP)/cfg/oodos.cfg | $(TOP)/lib
 $(CFGDB): $(TOP)/cfg/oodos-bank.cfg | $(TOP)/lib
 	cp $< $@
 
-$(WRKD)/%.o: oodos/%.c sys/oocc_sys.h $(wildcard $(TOP)/include/*.h $(TOP)/include/*/*.h) \
+$(WRKD)/%.o: oodos/%.c sys/oocc_sys.h oodos/oodos_lib.h $(wildcard $(TOP)/include/*.h $(TOP)/include/*/*.h) \
                $(CC65) Makefile | $(WRKD)
 	$(CC65) $(CFLAGS) --data-model large -D __OOCC_LARGE__=1 -D __OODOS__=1 -o $(WRKD)/$*.s $<
 	$(CA65) -o $@ $(WRKD)/$*.s
