@@ -36,6 +36,9 @@
 # takes posix_memalign's blocks of 1 to 10 bytes at alignments 16 to 256 from every start a block can have (HEAPRAND
 # at seed 7 found such a block trimmed past its arena), and the heap must come back as it was.
 #
+# HANG.816 (hang.c) checks the harness's hang check, below the main list on a volume of its own: a program that
+# stops the CPU and one that loops must each be reported as a hang and gone on from, and oodosrun must end.
+#
 # DATABANK.816 (databank.c; plans/o816-layouts.md) is linked by lib/oodos.cfg with `align = $10000' on RODATA, so
 # that its data segment is bank-aligned: it says whether its code and data are in different banks and its data at
 # its bank's start, from its own addresses, and is compared with the host's in the same way. BANKS.816 is the same
@@ -76,6 +79,7 @@ cmake -S "$H" -B "$W/harness" -DCMAKE_BUILD_TYPE=Release -Dooe-6502_DIR="$OOE/bu
 # The programs, both ways
 "$BIN/cl65" -t oodos -O -o "$W/RUNNER.816" "$H/runner.c"
 "$BIN/cl65" -t oodos -O -o "$W/FIRST.816" "$H/first.c"
+"$BIN/cl65" -t oodos -O -o "$W/HANG.816" "$H/hang.c"
 "$BIN/cl65" -t oodos -O -o "$W/POSIX.816" "$H/posix.c"
 sh "$R/test/oocc/split.sh" --gen >"$W/split.c"
 "$BIN/cl65" -t oodos -O -o "$W/SPLIT.816" "$W/split.c"
@@ -202,9 +206,36 @@ elif ! "$W/fsck.oofs" -n "$W/AFTER.IMG" >"$OUT/fsck.txt" 2>&1; then
     cat "$OUT/fsck.txt"
     fail=1
 fi
+# The hang check, on a volume of its own with its own limit (-x: 100M cycles, 10 s of the machine's time, to start
+# and to end): HANG.816 stop stops the CPU (STP), HANG.816 spin loops, and FIRST.816 after them must still run.
+# Each hang must be the harness's exit line, and oodosrun must end (it exits 1, as a run hung): an oodosrun that
+# waits for a stopped CPU's cycles never would, so it is given 10 minutes, and a timeout fails.
+"$W/mkfs.oofs" -q -s 256K -b 1024 -n 2048 -L Hangs -T 2026-12-04T12:00:00 "$W/HANGS.IMG"
+printf 'HANG.816 stop\nHANG.816 spin\nFIRST.816 ret 42\n' >"$W/HANGLIST.TXT"
+for f in RUNNER.816 HANG.816 FIRST.816; do "$W/oofs" "$W/HANGS.IMG" cp "$W/$f" ":/$f"; done
+"$W/oofs" "$W/HANGS.IMG" cp "$W/HANGLIST.TXT" :/LIST.TXT
+hs=0
+timeout 600 "$W/harness/oodosrun" -x 100000000 "$OOE/oo2/0.11" "$CARD" "$W/HANGS.IMG" "$STACK" \
+    >"$OUT/hang.txt" 2>"$OUT/hang-err.txt" || hs=$?
+cat "$OUT/hang-err.txt"
+if [ "$hs" -eq 124 ]; then
+    echo "FAIL: oodosrun on the hangs didn't end in 10 minutes"
+    fail=1
+elif [ "$hs" -ne 1 ]; then
+    echo "FAIL: oodosrun on the hangs exited $hs, not 1"
+    fail=1
+fi
+hangs=$(grep -c '^exit: a hang, after [0-9]* cycles$' "$OUT/hang.txt" || true)
+[ "$hangs" -eq 2 ] || { echo "FAIL: $hangs hangs in its transcript, not 2:"; cat "$OUT/hang.txt"; fail=1; }
+grep -q '^hang: stop$' "$OUT/hang.txt" && grep -q '^hang: spin$' "$OUT/hang.txt" ||
+    { echo "FAIL: HANG.816 didn't start both times"; fail=1; }
+grep -q 'oodosrun: a hang, after [0-9]* cycles (the CPU stopped at [0-9A-F:]*): HANG.816 stop; booting again' \
+    "$OUT/hang-err.txt" || { echo "FAIL: the stopped CPU isn't stderr's hang line"; fail=1; }
+grep -q '^exit: code 42 how 0$' "$OUT/hang.txt" || { echo "FAIL: FIRST.816 didn't run after the hangs"; fail=1; }
+
 # (an exit line ends a line: it starts one unless the program's output had no newline at its end)
 runs=$(grep -c 'exit: code [0-9]* how [0-9]*$' "$OUT/com1.txt" || true)
 [ "$runs" -eq 27 ] || { echo "FAIL: $runs runs ended, not 27"; fail=1; }
 rm -rf "$W"
-if [ "$fail" -eq 0 ]; then echo "OODOS programs: $runs runs, COM1 the host's; SPLIT.816 $ncode code segments, SPLIT9.816 $ncode9"; else echo "OODOS programs: FAILED"; fi
+if [ "$fail" -eq 0 ]; then echo "OODOS programs: $runs runs, COM1 the host's; SPLIT.816 $ncode code segments, SPLIT9.816 $ncode9; $hangs hangs reported and gone on from"; else echo "OODOS programs: FAILED"; fi
 [ "$fail" -eq 0 ]
