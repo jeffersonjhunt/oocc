@@ -1,0 +1,34 @@
+--- a/util/run816/run816.cpp
++++ b/util/run816/run816.cpp
+@@ -1,3 +1,5 @@
++#include <map>
++#include <cstdlib>
+ /*
+  * run816: run a flat 65816 image on ooe-6502's W65C816S core, through its test API, as sim65 runs a 6502
+  * program for cc65's tests. oocc C0 (U4); see plans/c0-fork-setup.md.
+@@ -624,6 +626,8 @@
+     uint64_t ran = 0;
+     Rig::RunResult r;
+     HostIO io(rig, args);
++    const char *prof = std::getenv("RUN816_PROFILE");
++    std::map<uint32_t, uint64_t> prof_hist;
+     for (;;)
+     {
+         if (irq_at != NO_IRQ && ran >= irq_at) // due: /IRQ pulled, and the next one set
+@@ -640,6 +644,7 @@
+             budget = irq_at - ran;
+         r = rig.run(budget);
+         ran += r.cycles;
++        if (prof) { const auto &pr = rig.regs816(); ++prof_hist[(uint32_t(pr.pbr) << 16) | pr.pc]; }
+         const std::string out = rig.take_output();
+         std::fwrite(out.data(), 1, out.size(), stdout);
+         if (r.why != Rig::Session::Stop::Budget || (max_cycles != 0 && ran >= max_cycles))
+@@ -650,6 +655,8 @@
+     if (r.why == Rig::Session::Stop::Budget && rig.session().stopped())
+         r.why = Rig::Session::Stop::Stopped;
+     std::fflush(stdout);
++    if (prof) { unsigned a = 0xEFFF, run = 0; while (a > 0x0400 && run < 128) { run = rig.peek_physical(a) == 0 ? run + 1 : 0; --a; } unsigned lo = a + run + 1; std::fprintf(stderr, "stack: deepest byte written %04X, %u bytes below $EFFF\n", lo, 0xEFFFu - lo + 1); }
++    if (prof) { FILE *pf = std::fopen(prof, "w"); for (auto &kv : prof_hist) std::fprintf(pf, "%06X %llu\n", unsigned(kv.first), (unsigned long long) kv.second); std::fclose(pf); }
+     if (print_cycles)
+         std::fprintf(stderr, "%llu cycles\n", static_cast<unsigned long long>(ran));
+ 
