@@ -47,6 +47,10 @@ extern unsigned oodos_x;
 #define PROC_ARGS       0x0401u
 #define PROC_SELF       0x0402u
 #define PROC_CWD        0x0403u
+#define FS_VOLINFO      0x0302u
+#define FS_INFO         0x030Au
+#define FS_SETINFO      0x030Bu
+#define PROC_STDIO      0x040Du         /* OODOS 2.3 */
 #define TM_MS           0x1302u
 
 /* The errors (chapter 1) */
@@ -179,6 +183,72 @@ struct oodos_proc_cwd {
     unsigned            cap;            /* the buffer's room, its 0 included */
     char*               buf;            /* within one bank */
 };
+
+/* FS_INFO's and FS_SETINFO's block, as far as the name: OODOS fills as much as
+** len says (FIB_LEN, 12 at least). The name's 256 bytes (FIB_NAME) follow it
+** in a block of 350; oocc's library asks for none.
+*/
+struct oodos_fs_info {
+    unsigned            len;            /* FIB_LEN: in the room, out the bytes filled */
+    unsigned            handle;         /* in: a handle, when path is 0 */
+    const char*         path;           /* in: a path, or 0 */
+    unsigned            which;          /* in: FS_SETINFO's FSW_ fields */
+    unsigned            reserved;       /* 0 */
+    unsigned long       id;             /* the entry's ID on its volume */
+    unsigned long       parent;         /* its folder's */
+    unsigned            kind;           /* FSK_ */
+    unsigned            flags;          /* FSF_ */
+    char                type[4];
+    char                creator[4];
+    unsigned long       created;        /* FAT's packed date (high) and time; 0 none */
+    unsigned long       modified;
+    unsigned long       accessed;
+    unsigned long       length;         /* a file's bytes */
+    unsigned long       attrlen;
+    unsigned long       entries;        /* a folder's */
+    unsigned long       change;
+    unsigned char       finder[32];
+    unsigned            namelen;
+};
+#define FSK_FOLDER      0x0001u
+#define FSK_FILE        0x0002u
+#define FSF_LOCKED      0x0001u
+#define FSF_HIDDEN      0x0002u
+#define FSF_SYSTEM      0x0004u
+#define FSF_BUNDLE      0x0008u
+#define FSW_FLAGS       0x0001u
+#define FSW_CREATED     0x0002u
+#define FSW_MODIFIED    0x0004u
+#define FSW_ACCESSED    0x0008u
+
+/* FS_VOLINFO's block, as far as the name it is mounted as */
+struct oodos_fs_volinfo {
+    unsigned            len;            /* VIB_LEN: in the room, out the bytes filled */
+    unsigned            index;          /* in: the nth volume mounted, from 0 */
+    unsigned            flags;          /* FSV_ */
+    unsigned            unit;
+    unsigned long       blocks;
+    unsigned long       free;
+    unsigned long       blksize;
+    unsigned long       files;
+    unsigned long       folders;
+    unsigned long       change;
+    char                name[32];
+};
+#define FSV_RDONLY      0x0001u
+
+/* PROC_STDIO's block (OODOS 2.3): the streams as they were */
+struct oodos_proc_stdio {
+    unsigned            len;            /* SIB_LEN: 10 */
+    unsigned            flags;          /* SIF_: the streams to set; 0 none */
+    unsigned            in;             /* a handle, or PROC_CONSOLE */
+    unsigned            out;
+    unsigned            err;
+};
+#define SIF_IN          0x0001u
+#define SIF_OUT         0x0002u
+#define SIF_ERR         0x0004u
+#define PROC_CONSOLE    0xFFFFu
 
 /* The process ID OODOS started the program with (crt0) */
 extern unsigned oodos_pid;

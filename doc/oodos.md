@@ -106,6 +106,27 @@ this):
 - **Ending.** `exit()` and main's return run the `atexit` functions, flush and close the streams (if any was
   opened or written: output still in a buffer is written, a file left open is closed with its data), and end the
   program with the status as its exit code.
+- **Folders, files' details and other programs** (`<unistd.h>`, `<sys/stat.h>`, `<utime.h>`, `<process.h>`):
+  - `getcwd` and `chdir` are OODOS's current folder (`PROC_CWD`, `FS_CHDIR`); `getcwd` gives the whole path,
+    `NAME:/path`, and `ERANGE` when the buffer is too small.
+  - `stat` (`FS_INFO`) gives `st_mode` (`S_ISDIR`, `S_ISREG`; `S_IRUSR` always, `S_IWUSR` unless the file is
+    locked, `S_IXUSR` for a folder, a `.816` name or a program's type), `st_size`, `st_ino` (OODOS's id) and the
+    three times; `st_dev`, `st_nlink`, `st_uid` and `st_gid` are 0, 1, 0 and 0. `utime` (`FS_SETINFO`) sets the
+    modified and accessed times, `NULL` for now; OODOS keeps them to 2 seconds, 1980 to 2107 (`EINVAL` outside it).
+  - `access` is `stat`'s answer: `W_OK` fails with `EACCES` on a locked file and `EROFS` on a read-only volume,
+    `X_OK` with `EACCES` where `stat` gives no `S_IXUSR`.
+  - `realpath` resolves `.`, `..` and doubled slashes against the current folder into `NAME:/path`, and fails if
+    the result isn't there (`ENOENT`); a null buffer gets one from `malloc`.
+  - `isatty` is 1 for the console and 0 (`ENOTTY`) for a file; on an OODOS before 2.3, which can't say
+    (`PROC_STDIO`), every descriptor counts as the console. `getpid` is the program's process number.
+  - `spawnv (P_WAIT, path, argv)` and `spawnvp` run another program and wait for it (`PROC_RUN`), giving its exit
+    code. Its command line is `argv[1]` on, each word with a space in it (or empty) in double quotes, at most 255
+    characters (`E2BIG`); a word with a double quote in it can't be passed (`EINVAL`), as OODOS's command line has
+    no way to hold one. `spawnvp` looks for a name without `:` or `/` as the shell does: in the current folder, then
+    `SYSTEM:/System/Commands`, as it is, then with `.816`, then `.APP`. A program that faults gives `-1` with
+    `EFAULT`, one stopped by Break `EINTR`, one OODOS can't load `ENOEXEC`. Only `P_WAIT`: OODOS runs one program
+    at a time.
+  - Not here: `difftime` and `pow`, which need `double`, which oocc doesn't have yet.
 - **The heap.** `malloc` takes memory from OODOS as the program needs it, 4 KB at a time, or less in the data bank
   when 4 KB isn't free there (16, 8, 4, 2 or 1 pages, as long as that holds the block asked for). A block bigger than
   4 KB gets memory of its own, up to a bank: at most 65,529 bytes. Outside the data bank the runs it asks OODOS for

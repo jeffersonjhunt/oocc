@@ -6,8 +6,9 @@
 # on either side shows here.
 #
 # - Every macro <oodos.h> defines is in the pin's os.h, but for PENDING: names <oodos.h> has ahead of the pin's os.h.
-#   It is empty: the pin (a797e0e) is past S12f, so its os.h has all 68, the memory calls among them. A name in
-#   PENDING that the pin has is checked with the rest.
+#   The pin (a797e0e) is past S12f, so its os.h has all 68, the memory calls among them; PENDING holds OODOS 2.3's
+#   PROC_STDIO and its constants (isatty's), which oodos's main has, spelled as here, and the pin doesn't yet. A name
+#   in PENDING that the pin has is checked with the rest.
 # - A program including both, each order, compiles by cl65 -t oodos with warnings as errors (-W error): a macro
 #   spelled differently is "Macro redefinition is not identical".
 # - Their values are equal: each shared macro's value from <oodos.h>, kept in an enumerator, is compared with
@@ -22,7 +23,7 @@ R=$(cd "$H/../.." && pwd)
 OODOS=$(sh "$R/ci/fetch-pin.sh" oodos)
 OSINC=$OODOS/oodos2/include
 OODOSH=$R/include/oodos.h
-PENDING=
+PENDING="PROC_STDIO SIF_IN SIF_OUT SIF_ERR PROC_CONSOLE"
 W=$(mktemp -d "${TMPDIR:-/tmp}/oocc-osh.XXXXXX")
 trap 'rm -rf "$W"' EXIT
 pass=0
