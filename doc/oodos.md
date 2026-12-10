@@ -51,17 +51,18 @@ beyond them.
 
 A function's code must fit in one bank, up to 64 KB, since the 65816's program counter wraps within its bank. A file's
 code may span banks: the compiler fills a code segment with the file's functions up to 60 KB, then goes on in the
-next (`CODE`, `CODE2`, `CODE3`, `CODE4`). Each is a `.816` segment of its own, which OODOS loads into a bank of its
+next (`CODE`, `CODE2`, `CODE3`, and on to `CODE14`). Each is a `.816` segment of its own, which OODOS loads into a bank of its
 choosing. A function larger than 60 KB is a compile-time error naming it. `cl65 --code-bank-limit N` changes the
 60 KB (0 turns the split off). The library's code is in `LIBCODE`, a segment of its own (`LIBCODE2` is there for a
 library file larger than the limit).
 
-So a single-file program has up to four times the limit of its own code, about 240 KB at the default, in at most
-four segments, plus the library's; with a lower limit, code past four times it would need segments `oodos.cfg`
-doesn't give (it has `CODE` to `CODE4`). A
+`oodos.cfg` gives `CODE` to `CODE14`, which with `LIBCODE` and `DATA` are the 16 segments a `.816` may have, so a
+single-file program has up to 14 times the limit of its own code, in at most 14 segments, plus the library's; ld65
+refuses a `.816` of more than 16 segments, so a program that also has `LIBCODE2` has one fewer. `CODE5` to `CODE14`
+come after `LIBCODE2` in the file, so a program that doesn't use them links as it did before they were there. A
 program of several files is different. Each file's code starts in `CODE`, and ld65 doesn't split a segment, so the
 files' `CODE` together must fit in one bank, beside crt0's few hundred bytes. Past that, place files apart with
-`--code-name CODE2` (and so on), each such segment up to a bank. A `.816` has at most 16 segments.
+`--code-name CODE2` (and so on, to `CODE14`), each such segment up to a bank. A `.816` has at most 16 segments.
 
 ## The stack
 
