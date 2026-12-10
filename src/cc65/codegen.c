@@ -118,10 +118,35 @@ const char* GetLabelName (unsigned Flags, uintptr_t Label, long Offs);
 
 
 
-void g_todo (const char* What)
-/* Report that the native back end can't compile What yet (an error) */
+static unsigned Unevaluated;    /* sizeof's operands being compiled, their code to be removed */
+
+
+
+void g_unevaluated (int Enter)
+/* An operand that isn't evaluated (sizeof's) starts, if Enter is non-zero,
+** or ends
+*/
 {
-    Error ("The native 65816 back end can't compile %s yet (oocc C1)", What);
+    if (Enter) {
+        ++Unevaluated;
+    } else {
+        --Unevaluated;
+    }
+}
+
+
+
+void g_todo (const char* What)
+/* Report that the native back end can't compile What yet (an error); not in
+** an operand that isn't evaluated, whose code is removed: sizeof (*p) in p's
+** own initialiser loads p, whose place on the stack isn't set until its
+** value is pushed, and refused it as a local out of reach
+** (plans/oocc-on-oo2.md, the oocc bug)
+*/
+{
+    if (Unevaluated == 0) {
+        Error ("The native 65816 back end can't compile %s yet (oocc C1)", What);
+    }
 }
 
 

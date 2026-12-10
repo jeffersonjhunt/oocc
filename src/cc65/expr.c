@@ -2163,7 +2163,9 @@ void hie10 (ExprDesc* Expr)
                 ExprDesc Uneval;
                 ED_Init (&Uneval);
                 ED_MarkForUneval (&Uneval);
+                g_unevaluated (1);
                 hie10 (&Uneval);
+                g_unevaluated (0);
                 if (IsTypeBitField (Uneval.Type)) {
                     Error ("Cannot apply 'sizeof' to bit-field");
                     Size = 0;
