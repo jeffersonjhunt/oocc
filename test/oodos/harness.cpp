@@ -23,7 +23,9 @@
  * longer (a hang), or after which the shell's prompt comes back (the runner gone), goes in stdout as its exit line,
  * "exit: a hang, after N cycles" ("the runner ended", "it never started"); then the harness boots a new machine
  * with the card as given and types "RUNNER -k -s N LIST.TXT" to go on after it. stderr gets "cycles: N: LINE" for
- * each run that ended, from the key to its exit line.
+ * each run that ended, from the key to its exit line. A CPU that stops (STP, or the Console card holding it) runs no
+ * more cycles, so the time would never come: it is a hang at once, and stderr says where the CPU stopped. Every
+ * wait is counted in the machine's cycles and ends when they stop, so oodosrun always ends.
  *
  * The stack: STACK is the programs' stack in bytes (their .816 header's), or with -d each program's from the header
  * of its file in DIR (DIR/PATH, PATH as LIST.TXT names it). After each key the harness steps the CPU an instruction
@@ -286,8 +288,19 @@ int main(int argc, char **argv)
         from = com.seen;
         return "";
     };
-    // Run the machine until `text` comes after com.seen, or the machine's cycle count reaches `end`; "T:/> ", the
-    // shell's prompt, ends the wait too (the runner is gone). @return whether `text` came
+    // Whether the CPU has stopped (STP) or is held (the Console card): it runs no more cycles, so no wait counted in
+    // them would end. Where it stopped, for stderr.
+    bool cpu_stopped = false;
+    auto stop_where = [&] {
+        char at[64];
+        const auto &g = rig->regs816();
+        std::snprintf(at, sizeof at, " (the CPU %s at %02X:%04X)", rig->session().stopped() ? "stopped" : "held",
+                      unsigned(g.pbr), unsigned(g.pc));
+        return std::string(at);
+    };
+    // Run the machine until `text` comes after com.seen, or the machine's cycle count reaches `end`, or the CPU
+    // stops (cpu_stopped); "T:/> ", the shell's prompt, ends the wait too (the runner is gone). @return whether
+    // `text` came
     auto within = [&](const std::string &text, uint64_t end) {
         const uint64_t frame = rig->cpu_hz() / 60;
         for (;;)
@@ -299,9 +312,10 @@ int main(int argc, char **argv)
                 com.seen = f + text.size();
                 return true;
             }
-            if (com.out.find("T:/> ", com.seen) != std::string::npos || rig->cycles() >= end)
+            if (com.out.find("T:/> ", com.seen) != std::string::npos || rig->cycles() >= end || cpu_stopped)
                 return false;
-            rig->run(std::min<uint64_t>(frame, end - rig->cycles()));
+            if (rig->run(std::min<uint64_t>(frame, end - rig->cycles())).why != Rig::Session::Stop::Budget)
+                cpu_stopped = true; // (its output taken, and the text looked for, once more above)
         }
     };
     std::string err = boot(0);
@@ -314,12 +328,13 @@ int main(int argc, char **argv)
     std::string hung; // the run that hung, until the next run line
     for (int run = 0;; ++run)
     {
-        // The runner's next "run:" line, or its last
+        // The runner's next "run:" line, or its last, within the time a run may take to start
         com.out += rig->take_output();
+        const uint64_t w0 = rig->cycles();
         while (com.out.find("run: ", com.seen) == std::string::npos &&
                com.out.find("runner: ", com.seen) == std::string::npos)
         {
-            if (!rig->wait_for("\r\n", seconds(30)))
+            if (!rig->wait_for("\r\n", seconds(30)) || rig->cycles() - w0 >= start_limit || rig->session().stopped())
                 return fail("the runner said nothing more");
             com.out += rig->take_output();
         }
@@ -364,9 +379,11 @@ int main(int argc, char **argv)
             return true;
         };
         bool go = false, ended = false;
-        for (unsigned long n = 0; rig->cycles() - t0 < start_limit && !(go = started()) && !ended; ++n)
+        cpu_stopped = false;
+        for (unsigned long n = 0; rig->cycles() - t0 < start_limit && !(go = started()) && !ended && !cpu_stopped; ++n)
         {
-            rig->run(1);
+            if (rig->run(1).why != Rig::Session::Stop::Budget)
+                cpu_stopped = true;
             if (n % 4096 == 0)
             {
                 com.out += rig->take_output();
@@ -413,8 +430,8 @@ int main(int argc, char **argv)
             const bool gone = com.out.find("T:/> ", com.seen) != std::string::npos;
             const std::string what = gone ? "the runner ended" : !go && !ended ? "it never started" : "a hang";
             transcript += seg + "exit: " + what + ", after " + std::to_string(used) + " cycles\n";
-            std::fprintf(stderr, "oodosrun: %s, after %llu cycles: %s; booting again\n", what.c_str(), used,
-                         line.c_str());
+            std::fprintf(stderr, "oodosrun: %s, after %llu cycles%s: %s; booting again\n", what.c_str(), used,
+                         cpu_stopped ? stop_where().c_str() : "", line.c_str());
             status = 1;
             hung = line;
             err = boot(run + 1);

@@ -137,6 +137,7 @@ test/oodos/runner.c              oodos oodos-suites
 test/oodos/first.c               oodos
 test/oodos/run.sh                oodos-run
 test/oodos/databank.c            oodos-run
+test/oodos/hang.c                oodos-run
 test/oodos/lean/                 oodos-run
 test/oodos/ld65.sh               oodos-ld65
 test/oodos/kinds*                oodos-ld65
