@@ -16,6 +16,11 @@
 **                             Ctrl-D: three ends of the file, clearerr between
 **     FIRST tmpfile           tmpfile(): written, rewound, read, and gone
 **                             once closed
+**     FIRST buffer            a file is fully buffered: 200 lines written in
+**                             a few pieces, not a line at a time, and read
+**                             back; read and write mixed by fseek, fflush and
+**                             ungetc; appended to; and the console still a
+**                             line at a time
 **     FIRST exit N            exit(N), after atexit's functions, with output
 **                             not yet flushed
 **     FIRST ret N             main's return N, after an atexit function
@@ -31,6 +36,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include <sys/stat.h>
 
 #ifdef __OODOS__
 #include <oodos.h>
@@ -584,6 +590,153 @@ static void tmp (void)
 
 
 
+/* ---- buffering ----------------------------------------------------------- */
+
+#define LINES   200
+
+static int text (char* buf, int i)
+/* Line i of B.TXT, as a BASIC program's saved line: its length */
+{
+    return sprintf (buf, "%d PRINT \"line %d of the file, read back\"\n", 10 * (i + 1), i + 1);
+}
+
+static long length (const char* name)
+/* The file's length as the file system has it, by its name: -1 if none */
+{
+    struct stat st;
+    return stat (name, &st) == 0? (long) st.st_size : -1L;
+}
+
+static int readback (FILE* f, int n)
+/* f's next n lines are text()'s 0 to n-1: 1 if so */
+{
+    char want[64];
+    char got[64];
+    int  i;
+
+    for (i = 0; i < n; ++i) {
+        text (want, i);
+        if (fgets (got, sizeof (got), f) == 0 || strcmp (got, want) != 0) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+static void buffer (void)
+{
+    FILE* f;
+    char  line[64];
+    char  want[64];
+    long  total = 0;
+    long  at101 = 0;
+    long  last = 0;
+    long  now;
+    long  bound;
+    int   pieces = 0;
+    int   i;
+    int   c;
+
+    /* Written a line at a time: the file grows in a few pieces, each a full
+    ** buffer but the last (at most one a 2 KB buffer and one more, so 4 for
+    ** these 7 KB; the host's library has larger buffers, so fewer). A
+    ** line-buffered file, as OOCLib's were before, is an OODOS write a line:
+    ** 200 pieces.
+    */
+    f = fopen ("B.TXT", "w");
+    check (f != 0, "w");
+    if (f == 0) {
+        return;
+    }
+    for (i = 0; i < LINES; ++i) {
+        total += text (line, i);
+        fputs (line, f);
+        if ((now = length ("B.TXT")) != last) {
+            ++pieces;
+            last = now;
+        }
+    }
+    check (fclose (f) == 0, "fclose");
+    if ((now = length ("B.TXT")) != last) {
+        ++pieces;
+    }
+    bound = (total + 2047) / 2048 + 1;
+    printf ("%d lines, %ld bytes\n", LINES, total);
+    check (now == total, "all of it in the file once closed");
+    check (pieces <= bound, "written in a few pieces, not a line at a time");
+    if (pieces > bound) {
+        printf ("%d pieces, more than %ld\n", pieces, bound);
+    }
+
+    /* Read back as written */
+    f = fopen ("B.TXT", "r");
+    check (f != 0 && readback (f, LINES) && fgets (line, sizeof (line), f) == 0 && feof (f), "read back");
+    if (f) {
+        fclose (f);
+    }
+
+    /* w+: written, then read and written by turns, with fseek or fflush
+    ** between a write and a read as C requires, and a seek between a read
+    ** and a write
+    */
+    f = fopen ("B.TXT", "w+");
+    for (i = 0; i < LINES; ++i) {
+        if (i == 100) {
+            at101 = ftell (f);
+        }
+        text (line, i);
+        fputs (line, f);
+    }
+    check (ftell (f) == total, "ftell after writing");
+    check (fseek (f, at101, SEEK_SET) == 0 && fgets (line, sizeof (line), f) != 0, "fseek back and read");
+    text (want, 100);
+    check (strcmp (line, want) == 0, "line 101 read back");
+    now = ftell (f);
+    check (fseek (f, 0, SEEK_CUR) == 0 && fputs ("XYZ", f) >= 0, "fseek, then write over line 102");
+    check (ftell (f) == now + 3, "ftell after writing over");
+    check (fflush (f) == 0, "fflush");
+    text (want, 101);
+    check (fgets (line, sizeof (line), f) != 0 && strcmp (line, want + 3) == 0, "read after fflush");
+    c = getc (f);
+    now = ftell (f);
+    check (c != EOF && ungetc (c, f) == c && ftell (f) == now - 1 && getc (f) == c, "ungetc");
+    check (fseek (f, 0, SEEK_END) == 0 && fputs ("end\n", f) >= 0, "fseek to the end, then write");
+    rewind (f);
+    want[0] = 0;
+    for (i = 0; fgets (line, sizeof (line), f) != 0; ++i) {
+        if (i == 101 && strncmp (line, "XYZ", 3) != 0) {
+            break;
+        }
+        strcpy (want, line);
+    }
+    check (i == LINES + 1 && strcmp (want, "end\n") == 0, "201 lines, 102 written over");
+    check (fclose (f) == 0, "fclose");
+
+    /* a: appended at the end */
+    f = fopen ("B.TXT", "a");
+    for (i = 0; i < 20; ++i) {
+        fprintf (f, "appended %d\n", i);
+    }
+    check (fclose (f) == 0, "a, appended");
+    printf ("length %ld\n", length ("B.TXT"));
+    remove ("B.TXT");
+
+    /* The console a line at a time: what stdout printed before stderr is
+    ** before it (on the host, where stdout is a file and stderr isn't kept,
+    ** its line is printed to stdout after a flush)
+    */
+    printf ("console: a line on stdout\n");
+#ifdef __OODOS__
+    fputs ("console: then one on stderr\n", stderr);
+#else
+    fflush (stdout);
+    fputs ("console: then one on stderr\n", stdout);
+#endif
+    printf ("console: and stdout again\n");
+}
+
+
+
 /* ---- exit ---------------------------------------------------------------- */
 
 static void first (void)
@@ -621,6 +774,8 @@ int main (int argc, char** argv)
         keys ();
     } else if (strcmp (what, "tmpfile") == 0) {
         tmp ();
+    } else if (strcmp (what, "buffer") == 0) {
+        buffer ();
     } else if (strcmp (what, "exit") == 0 && argc > 2) {
         atexit (first);
         atexit (second);
@@ -631,7 +786,7 @@ int main (int argc, char** argv)
         atexit (returned);
         return atoi (argv[2]);
     } else {
-        printf ("first: args, files, heap, time, echo, keys, tmpfile, exit N or ret N\n");
+        printf ("first: args, files, heap, time, echo, keys, tmpfile, buffer, exit N or ret N\n");
         return 100;
     }
     printf ("%s: %d failed\n", what, Fails);

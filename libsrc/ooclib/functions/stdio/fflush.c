@@ -37,6 +37,11 @@ int fflush( struct _OOCLIB_file_t * stream )
                 {
                     rc = EOF;
                 }
+                else if ( stream->status & _OOCLIB_FRW )
+                {
+                    /* oocc: an update stream may be read next (C 7.21.5.3) */
+                    stream->status &= ~_OOCLIB_FWRITE;
+                }
             }
 
             _OOCLIB_UNLOCK( stream->mtx );
@@ -49,7 +54,21 @@ int fflush( struct _OOCLIB_file_t * stream )
     else
     {
         _OOCLIB_LOCK( stream->mtx );
-        rc = _OOCLIB_flushbuffer( stream );
+
+        /* oocc: only what was written is flushed, as for NULL above: a stream
+           last read holds what it read ahead, which isn't to be written back.
+           An update stream flushed may be read next (C 7.21.5.3).
+        */
+        if ( stream->status & _OOCLIB_FWRITE )
+        {
+            rc = _OOCLIB_flushbuffer( stream );
+
+            if ( rc == 0 && ( stream->status & _OOCLIB_FRW ) )
+            {
+                stream->status &= ~_OOCLIB_FWRITE;
+            }
+        }
+
         _OOCLIB_UNLOCK( stream->mtx );
     }
 

@@ -179,8 +179,10 @@ struct _OOCLIB_file_t * freopen( const char * _OOCLIB_restrict filename, const c
         return NULL;
     }
 
-    /* Resetting buffer mode and filemode */
-    stream->status |= filemode | _IOLBF;
+    /* Resetting buffer mode and filemode. oocc: fully buffered, as a name
+       opened is always a file (fopen.c)
+    */
+    stream->status |= filemode | _IOFBF;
 
     /* Attempt open */
     if ( ( stream->handle = _OOCLIB_open( filename, stream->status ) ) == _OOCLIB_NOHANDLE )

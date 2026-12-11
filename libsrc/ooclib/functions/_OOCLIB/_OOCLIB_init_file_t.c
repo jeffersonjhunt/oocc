@@ -27,14 +27,27 @@ struct _OOCLIB_file_t * _OOCLIB_init_file_t( struct _OOCLIB_file_t * stream )
         }
     }
 
-    if ( ( rc->buffer = (char *)malloc( BUFSIZ ) ) == NULL )
+    /* oocc: a file's buffer is _OOCLIB_FILEBUFSIZ, or BUFSIZ if that much
+       can't be had (_OOCLIB_config.h)
+    */
+    rc->bufsize = _OOCLIB_FILEBUFSIZ;
+
+    if ( ( rc->buffer = (char *)malloc( _OOCLIB_FILEBUFSIZ ) ) == NULL )
     {
-        /* No memory */
-        free( rc );
-        return NULL;
+        rc->bufsize = BUFSIZ;
+
+        if ( ( rc->buffer = (char *)malloc( BUFSIZ ) ) == NULL )
+        {
+            /* No memory. oocc: a stream freopen() gave is its to free */
+            if ( stream == NULL )
+            {
+                free( rc );
+            }
+
+            return NULL;
+        }
     }
 
-    rc->bufsize = BUFSIZ;
     rc->bufidx = 0;
     rc->bufend = 0;
     rc->pos.offset = 0;

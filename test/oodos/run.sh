@@ -119,6 +119,7 @@ FIRST.816 exit 7
 FIRST.816 ret 42
 FIRST.816 keys
 FIRST.816 tmpfile
+FIRST.816 buffer
 POSIX.816
 SPLIT.816
 SPLIT9.816
@@ -235,7 +236,7 @@ grep -q '^exit: code 42 how 0$' "$OUT/hang.txt" || { echo "FAIL: FIRST.816 didn'
 
 # (an exit line ends a line: it starts one unless the program's output had no newline at its end)
 runs=$(grep -c 'exit: code [0-9]* how [0-9]*$' "$OUT/com1.txt" || true)
-[ "$runs" -eq 27 ] || { echo "FAIL: $runs runs ended, not 27"; fail=1; }
+[ "$runs" -eq 28 ] || { echo "FAIL: $runs runs ended, not 28"; fail=1; }
 rm -rf "$W"
 if [ "$fail" -eq 0 ]; then echo "OODOS programs: $runs runs, COM1 the host's; SPLIT.816 $ncode code segments, SPLIT9.816 $ncode9; $hangs hangs reported and gone on from"; else echo "OODOS programs: FAILED"; fi
 [ "$fail" -eq 0 ]

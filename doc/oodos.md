@@ -97,6 +97,9 @@ this):
   relative to the current folder). fopen's `x` (`"wx"`) is refused if the file exists. `rename` to another volume
   fails with `EXDEV`. OODOS's errors appear as errno's (`ENOENT`, `EEXIST`, `ENOTDIR`, `EISDIR`, `ENOTEMPTY`,
   `ENOSPC`, `EROFS`, `ENOMEM`, `EINVAL`, `EBUSY`, `EMFILE`; anything else `EIO`), and `strerror` gives their words.
+  A stream on a file is fully buffered, with 2 KB from the heap: what is written reaches the file when the buffer
+  fills, and at `fflush`, `fseek`, `fclose` and the program's end (it was a line at a time before). A
+  program ended by Break, or by a fault, loses what is still in its buffers; `setvbuf` changes a stream's buffering.
 - **The console.** `stdin`, `stdout` and `stderr` are the console. `\n` goes out as CR LF. Input comes a line at a
   time, echoed: Backspace takes a character back, Return ends the line as `\n`, and Ctrl-D at a line's start is the
   end of the file. So is ^Z ($1A), anywhere in a line: what was typed before it is read first, then the end of the
