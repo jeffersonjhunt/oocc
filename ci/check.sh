@@ -3,10 +3,12 @@
 # oocc's CI: the committed HEAD, exported to local disk and checked as upstream's Linux CI checks it, plus oocc's
 # own checks. Exit 0 only if every step passed.
 #
-# Usage: ci/check.sh [changed [BASE]] [-j N] [--keep]
+# Usage: ci/check.sh [changed [BASE] [--list]] [-j N] [--keep]
 #   changed  only the steps HEAD's changes choose (ci/test-map.txt, by ci/test_map.py; every step, for a change
 #            to this script): the paths that differ, as committed, from the merge base of BASE (default
-#            origin/main) and HEAD. Uncommitted changes are not checked, nor do they choose anything. It needs
+#            origin/main, fetched first: a local main is often far behind; if the fetch fails, origin/main as
+#            last fetched, and with no origin/main, the local main, and it says so) and HEAD. --list stops
+#            once the steps are chosen: nothing is exported, built or run. Uncommitted changes are not checked, nor do they choose anything. It needs
 #            this repository's history, so it runs here only: the copy ci/remote.sh sends has none. The quick
 #            steps always run: the map's own check, checkstyle, sorted, bin with -Werror, and the banner check.
 #   -j N     parallel jobs (default: the CPU count)
@@ -32,8 +34,9 @@ set -e
 J=$(nproc 2>/dev/null || echo 2)
 KEEP=0
 MODE=all
-BASE=origin/main
-usage() { echo "usage: $0 [changed [BASE]] [-j N] [--keep]" >&2; exit 2; }
+BASE=
+LIST=0
+usage() { echo "usage: $0 [changed [BASE] [--list]] [-j N] [--keep]" >&2; exit 2; }
 while [ $# -gt 0 ]; do
     case $1 in
         changed)
@@ -41,6 +44,7 @@ while [ $# -gt 0 ]; do
             case ${1:-} in "" | -*) ;; *) BASE=$1; shift ;; esac ;;
         -j) J=$2; shift 2 ;;
         --keep) KEEP=1; shift ;;
+        --list) [ "$MODE" = changed ] || usage; LIST=1; shift ;;
         *) usage ;;
     esac
 done
@@ -54,13 +58,28 @@ CHOSEN=
 FULL=0
 if [ "$MODE" = changed ]; then
     [ -z "$OOCC_SHA" ] || { echo "ci/check.sh changed: not in ci/remote.sh's copy, which has no history" >&2; exit 2; }
-    echo "oocc ci changed: HEAD ($SHA) as committed, against $BASE's merge base; uncommitted changes are not checked"
+    if [ -z "$BASE" ]; then
+        # Gitea's main as it is now: a local main is often far behind, and then nearly every path differs.
+        if GIT_TERMINAL_PROMPT=0 git -C "$ROOT" fetch -q origin main </dev/null 2>/dev/null; then
+            BASE=origin/main
+            echo "oocc ci changed: origin/main fetched now"
+        elif git -C "$ROOT" rev-parse -q --verify refs/remotes/origin/main >/dev/null; then
+            BASE=origin/main
+            echo "oocc ci changed: could not fetch origin (offline?): origin/main as last fetched"
+        else
+            BASE=main
+            echo "oocc ci changed: no origin/main here: comparing with the local main, which may be behind"
+        fi
+    fi
+    AT=$(git -C "$ROOT" rev-parse --short=9 "$BASE^{commit}")
+    echo "oocc ci changed: HEAD ($SHA) as committed, against $BASE ($AT)'s merge base; uncommitted changes are not checked"
     [ -z "$(git -C "$ROOT" status --porcelain)" ] ||
         echo "  (the working tree has uncommitted changes: commit them to check them)"
     out=$(python3 -I "$ROOT/ci/test_map.py" select "$BASE" --commit HEAD --map HEAD) || exit 1
     CHOSEN=$(echo "$out" | sed -n 's/^steps *//p')
     echo "oocc ci changed: chosen: ${CHOSEN:-none (the quick steps only)}"
     case " $CHOSEN " in *" full "*) FULL=1; echo "oocc ci changed: full: every step, as with no argument" ;; esac
+    [ "$LIST" = 0 ] || exit 0
 fi
 # wants NAME: everything is run, or the changes chose NAME. any NAME...: wants one of them.
 wants() {
