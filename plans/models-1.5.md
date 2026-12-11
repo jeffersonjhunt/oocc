@@ -126,3 +126,42 @@ Units 3 and 4 can start at once beside unit 1: they are the same in every model.
    so it doesn't take a name from user code.
 7. **TINY and far code:** may a TINY function call a far function (by `JSL`), declared `__far`? Recommended: not in
    1.5; the kernel calls out through its own assembly.
+
+## Review, 2026-12-11 (the coordinator, after talking it through with the owner)
+
+A proposal for the owner to confirm; nothing above is changed by it yet.
+
+**Only C needs a model.** OODOS's kernel is assembly: oocc's assembler builds it, and each instruction picks its own
+addressing (direct page, DBR-relative or long). The one piece of OODOS in C, OOFS.BIN, is LARGE and must stay so
+until a measurement says otherwise (oodos hw/future/d2-switch.md: bank 0's pool can't hold its data, every call
+crosses banks, and the structs it shares with the kernel change size with 16-bit pointers).
+
+**Why bank 0 rules it.** D (the direct page) and S (the stack) are 16 bits: both can move anywhere, but only within
+bank 0. OODOS gives every program its own direct page and stack from bank 0's pool (63,488 bytes, shared by up to 64
+processes), so bank 0 is OODOS's scarcest memory. A near-data model whose data is in bank 0 (today's small, MEDIUM
+here) doesn't suit OODOS programs; a near-data model whose data is in a bank of its own (SMALL) can't point at the
+stack, hence its software stack.
+
+**Proposed instead of the five models above:**
+
+1. Describe the models as two choices: code near (`JSR`, one bank) or far (`JSL`, many banks), and data near
+   (16 bits, through DBR) or far (24 bits, through `[dp],y`); plus the `__far` pointer qualifier, and later `__far`
+   on objects.
+2. **TINY is dropped.** It had one intended user, a kernel in C, and there is none. If one ever comes, TINY is a
+   link layout of near code and near data in bank 0, not a compiler model of its own.
+3. **LARGE stays the default for `-t oodos`**, and MEDIUM keeps its name for what `cc65` does with no target.
+4. **SMALL is built only if it pays:** measured first on real programs (the shell commands that OODOS 2.8 moves out
+   into programs are the natural first users), and dropped if LARGE is as good.
+5. **HUGE is not a model:** it is LARGE plus `__far` on objects (statics placed in other banks), which 2.0's
+   Objective-C needs.
+6. **`--data-model` keeps working through 1.5** beside `--model`, marked deprecated, and goes a release later (the
+   pattern the owner set for OODOS's `/` switches), instead of being removed with no alias.
+
+**On the roadmap (plans/roadmap.md), agreed with the owner:**
+
+- objc1 (LGPL) is used only as a prototype on the host, to prove the runtime and measure a message send on the
+  65816; an Objective-C front end of oocc's own, inside cc65's parser, is planned before 2.0 ships, so the SDK
+  stays self-contained and its licence clean.
+- Whether POC builds on today's Linux and macOS (arm64 and x86-64) is checked first.
+- The roadmap says what Objective-C is for (an object toolkit for OODOS programs, OOUI's bindings) up front.
+- A message send's cost is measured before the models' work is committed to.
