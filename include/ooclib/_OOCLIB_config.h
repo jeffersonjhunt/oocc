@@ -335,6 +335,16 @@ typedef int _OOCLIB_fd_t;
 
 #define _OOCLIB_BUFSIZ 256
 
+/* oocc: the buffer fopen(), freopen() and tmpfile() give a stream on a file,
+   which is fully buffered (fopen.c), from the heap: 2 KB, so that a program
+   writing a line at a time makes one OODOS write each 2 KB rather than one a
+   line (each FS_WRITE costs about the same whatever its size). BUFSIZ stays
+   256: the standard streams' buffers are static, and a program's BUFSIZ arrays
+   are often on its stack, 4 KB by default under OODOS. If 2 KB can't be had,
+   the stream gets BUFSIZ (_OOCLIB_init_file_t.c).
+*/
+#define _OOCLIB_FILEBUFSIZ 2048
+
 #define _OOCLIB_FOPEN_MAX 8
 
 #define _OOCLIB_FILENAME_MAX 64

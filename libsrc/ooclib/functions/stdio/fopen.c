@@ -45,11 +45,20 @@ struct _OOCLIB_file_t * fopen( const char * _OOCLIB_restrict filename, const cha
         return NULL;
     }
 
-    /* Setting buffer to _IOLBF because "when opened, a stream is fully
-       buffered if and only if it can be determined not to refer to an
-       interactive device."
+    /* oocc: fully buffered, as "when opened, a stream is fully buffered if
+       and only if it can be determined not to refer to an interactive
+       device" (C 7.21.3), and on oocc's systems it can: a name opened is
+       always a file. OODOS's FS_OPEN opens only a file or a folder (its
+       devices, the console and the serial ports among them, have calls of
+       their own, and stdin, stdout and stderr are the console's, line-
+       buffered, or stderr unbuffered: _OOCLIB_stdinit.c). The OO-2 under its
+       ROM's monitor has no files, and run816's names are host paths, for a
+       test's files (a host device named there is buffered as a file is).
+       PDCLib's example platform, which couldn't tell, line-buffered every
+       stream: under OODOS that made each line a file system write of its
+       own, and each costs about as much whatever its size.
     */
-    rc->status |= filemode | _IOLBF;
+    rc->status |= filemode | _IOFBF;
 
     /* _OOCLIB_realpath() gives us an absolute path to the file, which
        a later reopen() would need.

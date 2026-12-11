@@ -98,6 +98,26 @@ built either (the library has them in assembly, `libsrc/string`) but stay for th
   itself, and it is in the freestanding library too (plans/upstream-three.md). Its driver and
   `test/oocc/c/strnlens.c` check it.
 
+- `fflush()` of one stream wrote its buffer whatever the stream's last use: after a read it wrote what had been
+  read ahead back to the file, at the system's position (or failed with `EBADF` on `stdin`). It flushes only a
+  stream last written now, as `fflush(NULL)` already did. And a flushed update stream (`"w+"`, `"r+"`, `"a+"`)
+  stayed marked as written, so the read C (7.21.5.3) allows after an `fflush()` gave EOF and `EBADF`; it may be
+  read now, as after a seek. Found by `test/oodos/first.c`'s `buffer` run.
+- `_OOCLIB_init_file_t()`, given `freopen()`'s stream and short of memory for its buffer, freed the stream, which
+  `freopen()` then freed again. It leaves the stream to `freopen()` now.
+
+## Files fully buffered (for OODOS 2.7, the owner, 2026-12-11)
+
+PDCLib's example platform can't tell a file from an interactive device, so `fopen()` and `freopen()` made every
+stream line-buffered. oocc's systems can: a name opened is always a file (OODOS's `FS_OPEN` opens only files and
+folders; its devices have calls of their own), so those streams are fully buffered now, as C (7.21.3) has a stream
+that is known not to be interactive. Their buffer is `_OOCLIB_FILEBUFSIZ`, 2,048 bytes from the heap
+(`_OOCLIB_config.h`), or `BUFSIZ` if that much can't be had. `BUFSIZ` stays 256: the standard streams' buffers are
+static, and a program's `BUFSIZ` arrays are often on its stack. `stdin`, `stdout` and `stderr` are as they were:
+line-buffered, and `stderr` unbuffered. Under OODOS each `FS_WRITE` costs about the same whatever its size, so a
+program writing a line at a time made one a line: 200 lines took about 40 seconds on the emulated OO-2, and take
+about 2 now (`test/oodos/first.c`'s `buffer` run checks the writes are few).
+
 ## The large data model (oocc C4(c), spec/abi-65816.md section 9)
 
 OOCLib is compiled in both data models (`lib/oocc.lib` and `lib/oocc-large.lib`). Under
