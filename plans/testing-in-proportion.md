@@ -39,9 +39,9 @@ What it runs:
    - Every tracked path must match a rule. A changed path with no rule fails the check; it never means "nothing to
      run".
    - `test_map.py check` verifies that every tracked path has a rule and every step name exists.
-2. **`ci/check.sh changed [BASE]`** (default origin/main): runs the steps the branch's changed paths choose. The
-   quick ones always run: checkstyle, bin with `-Werror`, the banner check, and the run816 self-test when run816 is
-   used. `ci/check.sh` with no argument stays everything.
+2. **`ci/check.sh changed [BASE]`** (default origin/main, fetched first; `--list` only chooses): runs the steps the
+   branch's changed paths choose. The quick ones always run: checkstyle, bin with `-Werror`, the banner check, and
+   the run816 self-test when run816 is used. `ci/check.sh` with no argument stays everything.
 3. **The steps it can choose**, grouped as check.sh already is:
    - `upstream6502`: the 6502 libraries, `make test`, checksp, samples, targettest, src tests;
    - `native`: the native libraries, and test/oocc's run, val, pdclib, ref, misc, large, free, irq and split, in the

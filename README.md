@@ -28,7 +28,8 @@ make lib                     # the native libraries, into lib/
 `ci/check.sh` builds everything from the committed HEAD on local disk and runs every suite: oocc's own
 (test/oocc, test/oo2, test/oodos) on the run816 65816 runner, the test corpus, and the assembler's and linker's
 tests (test/asm, which `make test` runs too), and ends with each step's seconds. `ci/check.sh changed` runs only
-the steps a branch's changes choose, by `ci/test-map.txt`. `ci/identity.sh <base>`, for a refactor, builds the base
+the steps a branch's changes choose, by `ci/test-map.txt`, against Gitea's main (origin/main, fetched first);
+`--list` shows the choice and stops. `ci/identity.sh <base>`, for a refactor, builds the base
 and this tree, compares their libraries and the corpus compiled, assembled and linked, and lists the files changed
 (its usage is at its top).
 
