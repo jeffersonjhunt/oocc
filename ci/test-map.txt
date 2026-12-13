@@ -5,15 +5,23 @@
 # the whole path (* crosses /). Every tracked path must match a rule: a changed path with none fails, never "nothing
 # to run".
 #
+# A name chooses its steps in every model; NAME@MODEL (medium or large) in that model alone: a step's model is its
+# command's OOCC_MODEL= in ci/check.sh. A path that only one model's builds read chooses that model's runs, so a change
+# to LARGE's config runs LARGE's suites and not MEDIUM's; a path both models read (the compiler, the library's
+# sources, which select a model's code by __OOCC_LARGE__, the headers, the tests' drivers) chooses both. The model-free
+# steps (asm, OODOS's, which is LARGE only and its own group) are chosen by their bare names.
+#
 # The names are ci/check.sh's (its `when GROUP SUITE` lines):
 #   groups  asm           test/asm: cc65's tests of ca65 and ld65 that need no sim65 (cpudetect, opcodes, listing, ...)
-#           native        the native libraries' test/oocc suites below, small plain and -O, large plain and -O
-#           diff          test/oocc/diff.sh, -O against plain, both models, its full seed count (the owner's answer 3)
+#           native        the native libraries' test/oocc suites below, MEDIUM plain and -O, LARGE plain and -O
+#           diff          test/oocc/diff.sh, -O against plain, MEDIUM at its full seed count (the owner's answer 3),
+#                         LARGE at 500
 #           oo2           test/oo2's lib and s1
 #           oodos         test/oodos's ld65, run and osh
 #           oodos-suites  test/val and test/ref as OODOS programs
-#   suites  run val ooclib ref misc large free irq split (test/oocc's, in every model each runs in);
-#           oo2-lib oo2-s1; oodos-ld65 oodos-run oodos-osh
+#   suites  run val ooclib ref misc large free irq split (test/oocc's, in every model each runs in: large in LARGE
+#           alone); oo2-lib oo2-s1; oodos-ld65 oodos-run oodos-osh
+#   models  medium large: NAME@medium, NAME@large for a group or suite with steps in that model
 #   run816  run816 built and its self-test (it is built for any native suite or diff anyway)
 #   none    only the quick steps, which always run: checkstyle, sorted, bin with -Werror, the banner, this map's check
 #   full    everything, as ci/check.sh with no argument runs it (a change to check.sh itself)
@@ -81,9 +89,17 @@ Makefile                         asm native oo2 oodos oodos-suites
 # all of them share
 libsrc/oodos/                    oodos oodos-suites
 libsrc/oo2/                      oo2 split
-cfg/oo2*.cfg                     oo2 split
+# each model's configs: that model's runs (run816.cfg also links large/run.sh's MEDIUM objects, which must not mix)
+cfg/oo2.cfg                      oo2@medium split@medium
+cfg/oo2-large.cfg                oo2@large split@large
+cfg/run816.cfg                   native@medium diff@medium large
+cfg/run816-large.cfg             native@large diff@large
+# each model's marker for its freestanding library
+libsrc/free/model.s              free@large
+libsrc/free/model-medium.s       free@medium
 libsrc/free/                     free
-cfg/run816*.cfg                  native diff
+# the stub of LARGE's block moves, which only LARGE's memcpy, memmove and memset include (and so oodos.lib)
+libsrc/string/farmove.inc        native@large oo2@large oodos oodos-suites
 libsrc/                          native oo2 oodos oodos-suites
 # ca65's macro packages: every file the compiler generates says .macpack longbranch
 asminc/longbranch.mac            native diff oo2 oodos oodos-suites
@@ -113,9 +129,11 @@ test/oocc/lean/                  run oo2-lib oodos-run
 test/oocc/gen/                   diff
 test/oocc/diff.sh                diff
 test/oocc/large/                 large
+test/oocc/free/free-medium.cfg   free@medium
+test/oocc/free/free-large.cfg    free@large
 test/oocc/free/                  free
 test/oocc/irq/                   irq
-test/oocc/measure/farmove_a.s    oo2-lib
+test/oocc/measure/farmove_a.s    oo2-lib@large
 test/oocc/measure/               none
 test/oocc/run.sh                 run
 test/oocc/val.sh                 val oodos-suites

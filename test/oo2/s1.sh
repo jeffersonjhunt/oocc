@@ -3,7 +3,7 @@
 # oocc C2: oodos's stage S1 trial built by oocc and run on the emulated OO-2 (plans/c2-oo2.md): the acceptance
 # test of BRIEF's stage C2. liboofs (oofs at util/run816/oofs.pin) and the trial's shared sources (oodos at
 # util/run816/oodos.pin: smoke.c, trial.c, print.c, s1.h) are built by cc65 with oocc's own main816.c
-# and s1.s (test/oo2/s1/), linked with lib/oo2.lib by lib/oo2.cfg, and run by oodos's harness
+# and s1.s (test/oo2/s1/), linked with lib/oo2-medium.lib by lib/oo2.cfg, and run by oodos's harness
 # (test/s1/run816.cpp, unchanged) on kit oo2/0.9 of ooe-6502 at util/run816/ooe-6502.pin. The run passes only if
 # the harness's checks all hold: the image returns to the monitor, COM1's trial lines are the host's (the same
 # sources built by the host's cc, host_ref.c), and the RAM device is the host's, byte for byte.
@@ -27,16 +27,16 @@
 # OOCC_MODEL: medium, the default, or large
 set -e
 case ${OOCC_MODEL:-medium} in
-    medium) MODEL= ; LIBNAME=oo2 ; ASMODEL= ;;
-    large) MODEL="--model large" ; LIBNAME=oo2-large ; ASMODEL="-D __OOCC_LARGE__=1" ;;
+    medium) MODEL= ; LIBNAME=oo2-medium ; CFGNAME=oo2 ; ASMODEL= ;;
+    large) MODEL="--model large" ; LIBNAME=oo2-large ; CFGNAME=oo2-large ; ASMODEL="-D __OOCC_LARGE__=1" ;;
     *) echo "$0: OOCC_MODEL is medium or large, not '$OOCC_MODEL'" >&2; exit 2 ;;
 esac
 [ $# -ge 1 ] || { echo "usage: $0 BINDIR [OUTDIR]" >&2; exit 2; }
 BIN=$(cd "$1" && pwd)
 R=$(cd "$(dirname "$0")/../.." && pwd)
 T=$R/test/oo2/s1
-[ -f "$R/lib/$LIBNAME.lib" ] && [ -f "$R/lib/$LIBNAME.cfg" ] ||
-    { echo "no lib/$LIBNAME.lib: build it with make lib" >&2; exit 2; }
+[ -f "$R/lib/$LIBNAME.lib" ] && [ -f "$R/lib/$CFGNAME.cfg" ] ||
+    { echo "no lib/$LIBNAME.lib or lib/$CFGNAME.cfg: build it with make lib" >&2; exit 2; }
 OODOS=$(sh "$R/ci/fetch-pin.sh" oodos)
 OOFS=$(sh "$R/ci/fetch-pin.sh" oofs)
 S1=$OODOS/test/s1
@@ -94,7 +94,7 @@ link() {
 # and the data's sizes
 sed -e 's/BANK1: start = \$010000, size = \$10000/BANK1: start = $010000, size = $100000/' \
     -e 's/load = BANK[23], type = ro/load = BANK1, type = ro/' -e 's/load = BANK2, run/load = BANK1, run/' \
-    "$R/lib/$LIBNAME.cfg" >"$W/measure.cfg"
+    "$R/lib/$CFGNAME.cfg" >"$W/measure.cfg"
 link "$W/measure.cfg" "$W/measure.map" "$W/measure.bin" || { echo "FAIL: the trial didn't link"; exit 1; }
 # the large model packs only the liboofs files the link took (the map's "oofs.lib(NAME.o):" lines)
 if [ "$LIBNAME" = oo2-large ]; then
@@ -128,7 +128,7 @@ while read -r b f; do
     "$BIN/cc65" $CFLAGS --code-name "$seg" -o "$W/$n.s" "$f" >"$W/$n.log" 2>&1 &&
         "$BIN/ca65" -o "$W/$n.o" "$W/$n.s" >>"$W/$n.log" 2>&1 || { cat "$W/$n.log"; exit 1; }
 done <"$W/plan"
-link "$R/lib/$LIBNAME.cfg" "$OUT/s1.map" "$OUT/s1.bin" ||
+link "$R/lib/$CFGNAME.cfg" "$OUT/s1.map" "$OUT/s1.bin" ||
     { echo "FAIL: the trial didn't link into banks 1-3"; exit 1; }
 
 # The run

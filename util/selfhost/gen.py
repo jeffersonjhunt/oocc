@@ -1,6 +1,7 @@
 # oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
 # oocc on the OO-2, a study (plans/oocc-on-oo2.md): write a C file of N similar functions, for links and
-# assemblies of a chosen size that need only the freestanding library (test/oocc/free's entry.s and free.cfg).
+# assemblies of a chosen size that need only the freestanding library (test/oocc/free's entry.s, assembled with
+# -D __OOCC_LARGE__=1, and free-large.cfg).
 # Usage: python3 gen.py N > gN.c
 import sys
 n = int(sys.argv[1])

@@ -7,10 +7,11 @@ each platform and memory model, each with crt0, the runtime helpers and a system
 |---|---|---|---|
 | `oocc-medium.lib` (`oocc.lib` until 1.5) | MEDIUM | programs run by run816, the files and console the host's | `run816.cfg` |
 | `oocc-large.lib` | LARGE | the same | `run816-large.cfg` |
-| `oo2.lib` | MEDIUM | OO-2 images the ROM monitor calls | `oo2.cfg` |
+| `oo2-medium.lib` (`oo2.lib` until 1.5) | MEDIUM | OO-2 images the ROM monitor calls | `oo2.cfg` |
 | `oo2-large.lib` | LARGE | the same | `oo2-large.cfg` |
 | `oodos.lib` | LARGE | OODOS 2.x programs (`cl65 -t oodos`) | `oodos.cfg` |
-| `oocc-free-large.lib` | LARGE | an image with no crt0: `string.h`'s functions and the runtime helpers only | your own |
+| `oocc-free-medium.lib` | MEDIUM | an image with no crt0: `string.h`'s functions and the runtime helpers only | your own |
+| `oocc-free-large.lib` | LARGE | the same | your own |
 
 The headers are in `include/`, found by cc65 without `-I`: C's standard headers, OOCLib's own in
 `include/ooclib/`, the few of cc65's that oocc keeps (`cc65.h`, `conio.h`, `time.h` ...), the extras cc65 adds to

@@ -1,7 +1,7 @@
 #!/bin/sh
 # oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
-# oocc C2: lib/oo2.lib on the emulated OO-2 (plans/c2-oo2.md): each test/oo2/c/*.c is built with cc65,
-# linked with lib/oo2.lib by lib/oo2.cfg, run by the ROM monitor on kit oo2/0.9 (oo2run), and what it prints on
+# oocc C2: lib/oo2-medium.lib on the emulated OO-2 (plans/c2-oo2.md): each test/oo2/c/*.c is built with cc65,
+# linked with lib/oo2-medium.lib by lib/oo2.cfg, run by the ROM monitor on kit oo2/0.9 (oo2run), and what it prints on
 # COM1 must be test/oo2/c/NAME.out, line ends as LF. An empty
 # set fails; a program that doesn't return to the monitor fails. C4(c): NAME.s beside NAME.c, if there is one, is
 # assembled in the same model (__OOCC_LARGE__ defined for the large one) and linked with it. In the large model,
@@ -18,15 +18,15 @@ set -e
 # OOCC_MODEL: the model (C4(c), spec/abi-65816.md section 9): medium, the default (compiled with no option), or
 # large, which compiles with --model large and links lib/oo2-large.lib by oo2-large.cfg
 case ${OOCC_MODEL:-medium} in
-    medium) MODEL= ; LIBNAME=oo2 ;;
-    large) MODEL="--model large" ; LIBNAME=oo2-large ;;
+    medium) MODEL= ; LIBNAME=oo2-medium ; CFGNAME=oo2 ;;
+    large) MODEL="--model large" ; LIBNAME=oo2-large ; CFGNAME=oo2-large ;;
     *) echo "$0: OOCC_MODEL is medium or large, not '$OOCC_MODEL'" >&2; exit 2 ;;
 esac
 [ $# -eq 1 ] || { echo "usage: $0 BINDIR" >&2; exit 2; }
 BIN=$(cd "$1" && pwd)
 R=$(cd "$(dirname "$0")/../.." && pwd)
-[ -f "$R/lib/$LIBNAME.lib" ] && [ -f "$R/lib/$LIBNAME.cfg" ] ||
-    { echo "no lib/$LIBNAME.lib: build it with make lib" >&2; exit 2; }
+[ -f "$R/lib/$LIBNAME.lib" ] && [ -f "$R/lib/$CFGNAME.cfg" ] ||
+    { echo "no lib/$LIBNAME.lib or lib/$CFGNAME.cfg: build it with make lib" >&2; exit 2; }
 PIN=$(head -1 "$R/util/run816/ooe-6502.pin")
 OOE=${OOCC_CACHE:-$HOME/.cache/oocc}/ooe-6502-$PIN
 [ -f "$OOE/.oocc-built" ] || sh "$R/ci/run816.sh" "$(mktemp -d)" >/dev/null
@@ -51,7 +51,7 @@ build() {
         "$BIN/ca65" $ASMODEL -o "$W/$b-s.o" "${c%.c}.s" >>"$W/$b.log" 2>&1 || return 1
         hook=$W/$b-s.o
     fi
-    "$BIN/ld65" -C "$R/lib/$LIBNAME.cfg" -o "$i" "$W/$b.o" ${hook:+"$hook"} "$@" "$R/lib/$LIBNAME.lib" \
+    "$BIN/ld65" -C "$R/lib/$CFGNAME.cfg" -o "$i" "$W/$b.o" ${hook:+"$hook"} "$@" "$R/lib/$LIBNAME.lib" \
         >>"$W/$b.log" 2>&1
 }
 

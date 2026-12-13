@@ -2,7 +2,7 @@
 /**
  * @file oo2run.cpp
  * @brief oocc C2: run an image on the emulated OO-2 as its ROM monitor runs a program (plans/c2-oo2.md), for
- *        tests of lib/oo2.lib: the kit is booted to the monitor's prompt, IMAGE is written at $010000, "10000 C" is
+ *        tests of oo2-medium.lib: the kit is booted to the monitor's prompt, IMAGE is written at $010000, "10000 C" is
  *        typed, and what the image prints on COM1 is written to stdout, CR LF as LF, until the monitor's prompt is
  *        back (the monitor's own echo, and its line for the address, left out). Exit 0 if it came back within the time given, 1 if not, 2 for a bad kit or image.
  *
