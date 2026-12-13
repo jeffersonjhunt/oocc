@@ -33,7 +33,7 @@ pin moves.
 
 ## What a program links
 
-A program carries only what it uses (plans/lean-start.md). `int main(void) { return 0; }` is well under 1 KB: crt0,
+A program carries only what it uses ([plans/lean-start.md](https://github.com/jeffersonjhunt/oocc/blob/7d6b536d21499b7aa7a32212ed7e109443cd38d5/plans/lean-start.md)). `int main(void) { return 0; }` is well under 1 KB: crt0,
 `exit()` and the runtime's call helper. Three things come in only when a program asks for them:
 
 - **argv.** The command-line parser is linked only when `main` takes parameters (`main(int argc, char** argv)`):

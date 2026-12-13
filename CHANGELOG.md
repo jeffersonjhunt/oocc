@@ -1,0 +1,26 @@
+# Changelog
+
+oocc's releases, newest first, and what has changed on main since the last. Each release's full notes are on its
+tag's Gitea release.
+
+## Unreleased
+
+Since 1.0.0; the version is decided at the next release. Generated code is unchanged: every compile's assembly is
+1.0.0's, and oodos needs no change (OOFS.BIN, ECHO.816 and CTEST.816 build byte-identical).
+
+- **Removed options**, now "Unknown option", with no aliases: cc65's and cl65's `--check-stack` and
+  `--memory-model`, and cc65's `-mm`. `--codesize` and `-Oi` stay; ca65's `-mm` stays, for hand-written assembly.
+- **Removed pragmas**, now the ordinary "Unknown pragma" warning, their arguments not read: `align`,
+  `allow-eager-inline`, `inline-stdfuncs`, `register-vars`, `regvaraddr`, `codesize`, `check-stack` and
+  `wrapped-call` (and their underscore spellings). A function `wrapped-call` named is now called directly.
+- **A new error:** `cc65 -t oodos` with `--data-model small` stops at once ("-t oodos is the large data model");
+  the last `--data-model` given counts.
+- **Renamed:** the debugging variable `OOCC_OPT816_OFF` is `OOCC_OPT_OFF`; the old name is not read.
+- Inside the compiler (not user-visible): the "816" names are gone (`n816_x` are the `g_x` the front end calls,
+  `RunOpt816` is `RunOpt`); the runtime helpers' symbols (`n816_mul16` ...) stay.
+
+## 1.0.0 (2026-12-08, tag `oocc-1.0.0`)
+
+The first release: the native 65816 C toolchain for the OO-2 and OODOS 2.x, from cc65. The compiler, assembler,
+linker and tools (cc65, ca65, ld65, ar65, cl65, od65), the small and large data models, the targets `none` and
+`oodos`, OOCLib (from PDCLib) and run816. Source only; no prebuilt binaries.

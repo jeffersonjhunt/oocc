@@ -24,6 +24,7 @@
 
 # --- prose, and what no check runs
 plans/                           none
+.gitea/                          none
 doc/                             none
 spec/                            none
 *.md                             none
