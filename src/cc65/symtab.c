@@ -78,6 +78,7 @@ SymTable        EmptySymTab = {
     0,          /* SymTail */
     0,          /* SymCount */
     1,          /* Size */
+    0,          /* Serial */
     { 0 }       /* Tab[1] */
 };
 
@@ -111,6 +112,7 @@ static FILE* DebugTableFile = 0;
 static SymTable* NewSymTable (unsigned Size)
 /* Create and return a symbol table for the given lexical level */
 {
+    static unsigned long Serial;
     unsigned I;
 
     /* Allocate memory for the table */
@@ -122,6 +124,7 @@ static SymTable* NewSymTable (unsigned Size)
     S->SymTail  = 0;
     S->SymCount = 0;
     S->Size     = Size;
+    S->Serial   = ++Serial;
     for (I = 0; I < Size; ++I) {
         S->Tab[I] = 0;
     }
@@ -1127,6 +1130,7 @@ DefOrRef* AddDefOrRef (SymEntry* E, unsigned Flags)
     DOR->StackPtr = StackPtr;
     DOR->Depth = CollCount (&CurrentFunc->LocalsBlockStack);
     DOR->LateSP_Label = GetLocalDataLabel ();
+    DOR->Block = SymTab->Serial;
 
     return DOR;
 }
@@ -1169,9 +1173,13 @@ SymEntry* AddLabelSym (const char* Name, unsigned Flags)
                 }
 
                 /* Are we jumping into a block with initalization of an object that
-                ** has automatic storage duration? Let's emit a warning.
+                ** has automatic storage duration? Let's emit a warning. oocc
+                ** 1.5: not back to a label in the same block, which an
+                ** initialisation since (a declaration after statements, C99)
+                ** marks as another; that jump leaves its scope.
                 */
-                if ((size_t)CollLast (AIC) != DOR->LocalsBlockId &&
+                if (DOR->Block != SymTab->Serial &&
+                    (size_t)CollLast (AIC) != DOR->LocalsBlockId &&
                     (CollCount (AIC) < DOR->Depth ||
                     (size_t)CollAt (AIC, DOR->Depth - 1) != DOR->LocalsBlockId)) {
                     Warning ("Goto at line %d to label %s jumps into a block with "

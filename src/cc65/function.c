@@ -154,11 +154,17 @@ int F_CheckParamList (FuncDesc* D, int RequireAll)
     ** 3 and 6). The first argument, if it comes in A (and X), is pushed at
     ** the function's entry and is at offset 0; then the return address, 3
     ** bytes; then the stacked arguments, first to last, each in a slot of 2
-    ** or 4 bytes. ParamSize is every argument's slot.
+    ** or 4 bytes. ParamSize is every argument's slot. 1.5: a struct result's
+    ** hidden address (FD_HIDDEN_RET) comes in A (and X) and is pushed at the
+    ** function's entry as a first argument would be, at offset 0; every
+    ** argument is then on the stack.
     */
     if (IncompleteCount == 0) {
         unsigned N;
         Offs = 3;
+        if ((D->Flags & FD_HIDDEN_RET) != 0) {
+            Offs += DataModelLarge? 4 : 2;
+        }
         ParamSize = 0;
         Param = D->SymTab->SymHead;
         for (N = 0; N < D->ParamCount && Param; ++N, Param = Param->NextSym) {
@@ -371,7 +377,6 @@ void NewFunc (SymEntry* Func, FuncDesc* D)
 {
     int         ParamComplete;  /* If all paramemters have complete types */
     SymEntry*   Param;
-    const Type* RType;          /* Real type used for struct parameters */
     const Type* ReturnType;     /* Return type */
     int         StmtFlags;      /* Flow control flags for the function compound */
 
@@ -391,10 +396,18 @@ void NewFunc (SymEntry* Func, FuncDesc* D)
         if (IsIncompleteESUType (ReturnType)) {
             Error ("Function has incomplete return type '%s'",
                     GetFullTypeName (ReturnType));
-        } else if (IsPassByRefType (ReturnType)) {
-            /* Handle struct/union specially */
-            Error ("Function return type '%s' of size %u is unsupported",
-                   GetFullTypeName (ReturnType), SizeOf (ReturnType));
+        } else {
+            /* oocc 1.5: a struct or union of another size than 1, 2 or 4
+            ** bytes is returned by a hidden address (spec/abi-65816.md
+            ** sections 3 and 4): marked before the parameters' offsets
+            ** are set, since it moves the first one to the stack
+            */
+            if (HiddenRet (Func->Type)) {
+                /* The definition's own descriptor too: the symbol's type
+                ** may be an earlier declaration's
+                */
+                D->Flags |= FD_HIDDEN_RET;
+            }
         }
     }
 
@@ -482,18 +495,10 @@ void NewFunc (SymEntry* Func, FuncDesc* D)
         Param = D->SymTab->SymHead;
         while (Param && (Param->Flags & SC_PARAM) != 0) {
 
-            /* Check if we need copy for struct/union type */
-            RType = Param->Type;
-            if (IsClassStruct (RType)) {
-                RType = GetStructReplacementType (RType);
-
-                /* If there is no replacement type, then it is just the address.
-                ** We don't currently support this case.
-                */
-                if (RType == Param->Type) {
-                    Error ("Passing '%s' of this size (%d) by value is not supported", GetFullTypeName (Param->Type), SizeOf (RType));
-                }
-            }
+            /* oocc 1.5: a struct or union of any size is passed by value,
+            ** one of another size than 1, 2 or 4 bytes copied into the
+            ** argument area by the caller (spec/abi-65816.md section 3)
+            */
 
             /* A register variable is an auto */
             if (SymIsRegVar (Param)) {
@@ -521,6 +526,17 @@ void NewFunc (SymEntry* Func, FuncDesc* D)
 
     /* Now process statements in this block checking for unreachable code */
     StmtFlags = StatementBlock (0);
+
+    /* oocc 1.5: what declarations after statements made (C99) is dropped
+    ** here, as a return drops it, so that every way to the exit has the
+    ** top level's stack
+    */
+    if (StackPtr != CurrentFunc->TopLevelSP) {
+        if (!SF_Unreach (StmtFlags)) {
+            g_space (StackPtr - CurrentFunc->TopLevelSP);
+        }
+        StackPtr = CurrentFunc->TopLevelSP;
+    }
 
     /* Check if this function is missing a return value */
     if (!SF_Unreach (StmtFlags) &&

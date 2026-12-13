@@ -172,6 +172,7 @@ struct DefOrRef {
     int                 StackPtr;
     unsigned            Depth;
     unsigned            LateSP_Label;
+    unsigned long       Block;          /* oocc 1.5: its block's SymTab->Serial */
 };
 
 /* Symbol table entry */

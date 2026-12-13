@@ -44,6 +44,7 @@
 #include "asmlabel.h"
 #include "casenode.h"
 #include "codegen.h"
+#include "stackptr.h"
 #include "datatype.h"
 #include "error.h"
 #include "expr.h"
@@ -79,6 +80,7 @@ struct SwitchCtrl {
     const Type* ExprType;       /* Switch controlling expression type */
     unsigned    Depth;          /* Number of bytes the selector type has */
     unsigned    DefaultLabel;   /* Label for the default branch */
+    int         StackPtr;       /* oocc: StackPtr where the selector jumps */
 
     /* Data for flow control analysis. The Labels collection will contain
     ** allocated but the ActiveLabels will contain just pointers to data
@@ -203,6 +205,7 @@ int SwitchStatement (void)
     SwitchData.DefaultLabel = 0;
     SwitchData.Weird        = 0;
     SwitchData.StmtFlags    = SF_NONE;
+    SwitchData.StackPtr     = StackPtr;
     SwitchData.Labels       = EmptyCollection;
     SwitchData.ActiveLabels = EmptyCollection;
     OldSwitch = Switch;
@@ -325,6 +328,28 @@ int SwitchStatement (void)
 
 
 
+static void DefCaseLabel (unsigned Label)
+/* Define a case or default label, Label the one the selector jumps to.
+** oocc 1.5: where the stack differs from the selector's (a declaration made
+** space since the switch began: C99's after statements, or one at the top of
+** the switch's block, which the jump skipped), the selector's jump comes to
+** code that makes the difference first, and the way from the statement
+** before goes round it.
+*/
+{
+    if (StackPtr != Switch->StackPtr) {
+        unsigned Here = GetLocalLabel ();
+        g_jump (Here);
+        g_defcodelabel (Label);
+        g_space (Switch->StackPtr - StackPtr);
+        g_defcodelabel (Here);
+    } else {
+        g_defcodelabel (Label);
+    }
+}
+
+
+
 void CaseLabel (void)
 /* Handle a case label */
 {
@@ -385,7 +410,7 @@ void CaseLabel (void)
             unsigned CodeLabel = InsertCaseValue (Switch->Nodes, CaseExpr.IVal, Switch->Depth);
 
             /* Define this label */
-            g_defcodelabel (CodeLabel);
+            DefCaseLabel (CodeLabel);
         }
 
         /* Add a label control structure for this label */
@@ -418,7 +443,7 @@ void DefaultLabel (void)
 
             /* Generate and emit the default label */
             Switch->DefaultLabel = GetLocalLabel ();
-            g_defcodelabel (Switch->DefaultLabel);
+            DefCaseLabel (Switch->DefaultLabel);
 
             /* Add a label control structure for this label */
             AddLabelCtrl (Switch, 1, 0, 0);

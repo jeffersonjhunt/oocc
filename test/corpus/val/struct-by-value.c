@@ -1,6 +1,6 @@
 /* Test of passing and returning structs by value.
-   Structs of 1, 2 and 4 bytes are supported.
-   Note that structs of 3 bytes are disabled, see:
+   Structs of 1, 2, 3, 4 bytes are supported.
+   Note that structs of 3 bytes had a past issue:
        https://github.com/cc65/cc65/issues/2022
 */
 
@@ -18,7 +18,7 @@ const struct s4 c4 = { 7, 8, 9, 10 };
 
 struct s1 return1() { return c1; }
 struct s2 return2() { return c2; }
-/*struct s3 return3() { return c3; }*/
+struct s3 return3() { return c3; }
 struct s4 return4() { return c4; }
 
 int compare1(struct s1 a, struct s1 b)
@@ -34,13 +34,13 @@ int compare2(struct s2 a, struct s2 b)
     return 0;
 }
 
-/*int compare3(struct s3 a, struct s3 b)
+int compare3(struct s3 a, struct s3 b)
 {
     if (a.a != b.a) return 1;
     if (a.b != b.b) return 1;
     if (a.c != b.c) return 1;
     return 0;
-}*/
+}
 
 int compare4(struct s4 a, struct s4 b)
 {
@@ -68,7 +68,7 @@ int pass2(struct s2 p2)
     return 0;
 }
 
-/*int pass3(struct s3 p3)
+int pass3(struct s3 p3)
 {
     struct s3 a3;
     a3 = p3;
@@ -76,7 +76,7 @@ int pass2(struct s2 p2)
     if (a3.b != c3.b) return 1;
     if (a3.c != c3.c) return 1;
     return 0;
-}*/
+}
 
 int pass4(struct s4 p4)
 {
@@ -125,10 +125,10 @@ int main()
     fail += compare2(guard.g2,c2);
     fail += test(guard.gg,2);
 
-    /*reset(guard.gg);
+    reset(guard.gg);
     guard.g3 = return3();
     fail += compare3(guard.g3,c3);
-    fail += test(guard.gg,3);*/
+    fail += test(guard.gg,3);
 
     reset(guard.gg);
     guard.g4 = return4();
@@ -137,7 +137,7 @@ int main()
 
     fail += pass1(c1);
     fail += pass2(c2);
-    /*fail += pass3(c3);*/
+    fail += pass3(c3);
     fail += pass4(c4);
 
     return fail;

@@ -5,8 +5,25 @@ tag's Gitea release.
 
 ## Unreleased
 
-Since 1.0.0; the version is decided at the next release. Generated code is unchanged: every compile's assembly is
-1.0.0's, and oodos needs no change (OOFS.BIN, ECHO.816 and CTEST.816 build byte-identical).
+Since 1.0.0; the version is decided at the next release. Generated code is unchanged for what 1.0.0 compiled: its
+assembly is 1.0.0's, and oodos needs no change (OOFS.BIN, ECHO.816 and CTEST.816 build byte-identical).
+
+- **Structs and unions passed by value of any size** (spec/abi-65816.md section 3): one of another size than 1, 2
+  or 4 bytes is copied into the argument area, padded to an even size, and is never in A, even as the first
+  argument. They were refused.
+- **Structs and unions returned by value of any size** (spec/abi-65816.md sections 3 and 4): one of another size
+  than 1, 2 or 4 bytes comes back by a hidden address: the caller makes the space and passes its address in A (A
+  and X in the large data model), every argument on the stack, and the callee returns that address. They were
+  refused in a definition, and a call to one only declared compiled wrongly (no address was passed). 1, 2 and
+  4-byte results are as before.
+- **C99's declarations after statements**, and in a `for`'s first clause (with `--standard c99` or `cc65`, the
+  default; `c89` refuses them as before). A `goto` or a `switch`'s jump past one makes its space; a jump past its
+  initialisation is warned of, as one into a block that initialises was. A declaration at the top of a `switch`'s
+  block no longer leaves the stack unbalanced when a case is jumped to.
+- **Initialisers of automatic aggregates that aren't constant**: a struct or union from an expression of its type
+  (`InsDesc I = *p;`, `ExprDesc E = f ();`), and braced lists with computed elements (`struct cap k = { name, 0 };`,
+  `int a[3] = { i, 2, f (i) };`), each computed element stored after the copy of the constant ones. An array of
+  unknown size (`int a[] = { i };`), a struct with a flexible array member, and a bit-field still need constants.
 
 - **Removed options**, now "Unknown option", with no aliases: cc65's and cl65's `--check-stack` and
   `--memory-model`, and cc65's `-mm`. `--codesize` and `-Oi` stay; ca65's `-mm` stays, for hand-written assembly.
