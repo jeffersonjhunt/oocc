@@ -1241,7 +1241,7 @@ static int PushBytes (const CodeEntry* E)
 
 
 
-static unsigned OptUnreadPush (CodeSeg* S)
+static unsigned OptUnreadPush (CodeSeg* S, int Promoted)
 /* A word pushed and pulled again unread (a long pushed for an operation that
 ** reads only its low word, the high word pulled into X and dropped):
 **
@@ -1256,11 +1256,14 @@ static unsigned OptUnreadPush (CodeSeg* S)
 ** (PLA, PLX or PLY): no label, branch, call or return, nothing Effect doesn't
 ** know, nor TSC or TCS, and no n,s or (n,s),y operand touching the word; those
 ** above it are made two less. The pull's register and N/Z must be dead after
-** it: they keep what they held before it. Or, where the pull takes the word
-** back into the register that pushed it, unchanged between, only N/Z must be
-** dead: the register holds the word already (oocc#8, F3: "pha; pla" in a
-** signed compare, once RegTrack has taken out the load and store between,
-** "lda r4; pha; pla; sec; sbc r4+2", 9 cycles a pass).
+** it: they keep what they held before it. Or, after PromoteSlots (Promoted),
+** where the pull takes the word back into the register that pushed it,
+** unchanged between, only N/Z must be dead: the register holds the word
+** already (oocc#8, F3: "pha; pla" in a signed compare, once RegTrack has
+** read the right operand in place and taken out its load and store into r0,
+** "lda r4; pha; pla; sec; sbc r4+2", 9 cycles a pass). Not before it: a push
+** and pull gone changes the stack words PromoteSlots weighs, and it can then
+** choose worse (a loop's counter left on the stack, OOCLib's strrchr).
 ** All of it with A 16 bits wide (AWidths): an 8-bit PHA or PLA (a char local
 ** given its value, "sep #$20; pha; rep #$20") moves S by one byte, and no REP
 ** or SEP between. X and Y are always 16 bits wide in the compiler's code.
@@ -1317,7 +1320,7 @@ static unsigned OptUnreadPush (CodeSeg* S)
             unsigned Pushed = Is (P, "pha")? R_A : (Is (P, "phx")? R_X : R_Y);
             unsigned Dead = Reg | R_NZ;
             unsigned J;
-            if (Reg == Pushed) {
+            if (Promoted && Reg == Pushed) {
                 /* the same register: kept if nothing between writes it */
                 for (J = I + 1; J < K && (Effect (CS_GetEntry (S, J)).Writes & Reg) == 0; ++J) {
                 }
@@ -3187,7 +3190,7 @@ static unsigned RunSteps (CodeSeg* S, int Promoted)
     if (StepOn ("RegTrack"))       Changes += OptRegTrack (S);
     if (StepOn ("ShiftEight"))     Changes += OptShiftEight (S);
     if (StepOn ("KeepTest"))       Changes += OptKeepTest (S);
-    if (StepOn ("UnreadPush"))     Changes += OptUnreadPush (S);
+    if (StepOn ("UnreadPush"))     Changes += OptUnreadPush (S, Promoted);
     if (Promoted && StepOn ("IncDP"))       Changes += OptIncDP (S);
     if (Promoted && StepOn ("DecLong"))     Changes += OptDecLong (S);
     if (Promoted && StepOn ("DeadScratch")) Changes += OptDeadScratch (S);
