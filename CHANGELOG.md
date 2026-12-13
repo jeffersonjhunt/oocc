@@ -6,7 +6,22 @@ tag's Gitea release.
 ## Unreleased
 
 Since 1.0.0; the version is decided at the next release. Generated code is unchanged for what 1.0.0 compiled: its
-assembly is 1.0.0's, and oodos needs no change (OOFS.BIN, ECHO.816 and CTEST.816 build byte-identical).
+assembly is 1.0.0's but for MEDIUM's marker's name (below), and OOFS.BIN, ECHO.816 and CTEST.816 build
+byte-identical. oodos's OOFS.BIN build, which fails on any compiler message, moves from `--data-model large` to
+`--model large` when it moves its pin.
+
+- **The memory models, by name** (spec/abi-65816.md 9.1): `cc65 --model medium|large` (cl65 passes it on); 1.0's
+  small data model is MEDIUM and its large data model LARGE, their code unchanged. With no target the model is
+  MEDIUM, with `-t oodos` LARGE, as before. `--model small` is refused: SMALL isn't built yet.
+- **`--data-model` is deprecated**: it still works through 1.5, and goes in the release after. `--data-model small`
+  is `--model medium` (not SMALL), `--data-model large` is `--model large`, and each use warns, naming `--model`.
+- **Renamed:** MEDIUM's library is `lib/oocc-medium.lib` (it was `lib/oocc.lib`); LARGE's keep their names
+  (`oocc-large.lib`, `oocc-free-large.lib`), and the OO-2's (`oo2.lib`, `oo2-large.lib`) and OODOS's (`oodos.lib`)
+  theirs.
+- **MEDIUM's marker** is `__oocc_model_medium`: MEDIUM's objects import it (1.0's imported `__oocc_model_small`).
+  MEDIUM's crt0 exports `__oocc_model_small` too, so 1.0's small-model objects still link into MEDIUM programs; they
+  still don't link into LARGE ones. LARGE's marker is `__oocc_model_large`, as before.
+- **A new macro**, `__OOCC_MEDIUM__` (1), defined in MEDIUM, beside LARGE's `__OOCC_LARGE__`.
 
 - **Structs and unions passed by value of any size** (spec/abi-65816.md section 3): one of another size than 1, 2
   or 4 bytes is copied into the argument area, padded to an even size, and is never in A, even as the first
@@ -30,8 +45,8 @@ assembly is 1.0.0's, and oodos needs no change (OOFS.BIN, ECHO.816 and CTEST.816
 - **Removed pragmas**, now the ordinary "Unknown pragma" warning, their arguments not read: `align`,
   `allow-eager-inline`, `inline-stdfuncs`, `register-vars`, `regvaraddr`, `codesize`, `check-stack` and
   `wrapped-call` (and their underscore spellings). A function `wrapped-call` named is now called directly.
-- **A new error:** `cc65 -t oodos` with `--data-model small` stops at once ("-t oodos is the large data model");
-  the last `--data-model` given counts.
+- **A new error:** `cc65 -t oodos` with `--model medium` (or `--data-model small`) stops at once ("-t oodos is the
+  LARGE model"); the last model option given counts.
 - **Renamed:** the debugging variable `OOCC_OPT816_OFF` is `OOCC_OPT_OFF`; the old name is not read.
 - Inside the compiler (not user-visible): the "816" names are gone (`n816_x` are the `g_x` the front end calls,
   `RunOpt816` is `RunOpt`); the runtime helpers' symbols (`n816_mul16` ...) stay.

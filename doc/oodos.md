@@ -11,7 +11,7 @@ cl65 -t oodos -O -o HELLO.816 hello.c
 
 `-t oodos` does the whole job:
 
-- it compiles native 65816 code in the large data model (`--data-model large`, defining `__OODOS__`);
+- it compiles native 65816 code in the LARGE model (`--model large`, defining `__OODOS__`);
 - it takes its headers from the native C library (`include/`);
 - it links with `lib/oodos.lib` by `cfg/oodos.cfg`;
 - ld65 writes the `.816` itself.
@@ -164,7 +164,7 @@ A program that calls one of them fails to link against this library alone ("Unre
 pulling in a system layer. `test/oocc/free/link.sh` checks that every import of every module is met within the
 library.
 
-**Linking it.** Compile with `cc65 --data-model large`, and link with your own config and entry:
+**Linking it.** Compile with `cc65 --model large` (oocc 1.0: `--data-model large`, deprecated in 1.5), and link with your own config and entry:
 
 ```
 ld65 -C oofs.cfg -o OOFS.BIN head.o fs.o cpm.o ... lib/oocc-free-large.lib

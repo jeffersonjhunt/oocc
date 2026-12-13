@@ -30,8 +30,8 @@ fail=0
 # build MODEL NAME [CA65 OPTIONS]: irqdp.c and stub.s as NAME.bin, and its labels
 build() {
     case $1 in
-        small) model= ; asm= ; lib=oocc ; cfg=run816 ;;
-        large) model="--data-model large" ; asm="-D __OOCC_LARGE__=1" ; lib=oocc-large ; cfg=run816-large ;;
+        medium) model= ; asm= ; lib=oocc-medium ; cfg=run816 ;;
+        large) model="--model large" ; asm="-D __OOCC_LARGE__=1" ; lib=oocc-large ; cfg=run816-large ;;
     esac
     n=$2
     shift 2
@@ -54,7 +54,7 @@ run() {
     return $rc
 }
 
-for m in small large; do
+for m in medium large; do
     if build $m "irq-$m"; then
         rc=0
         run "irq-$m" || rc=$?

@@ -22,7 +22,7 @@
 .ifdef __OOCC_LARGE__
         .forceimport __oocc_model_large  ; 24-bit pointers: the large model's (spec/abi-65816.md 9.1)
 .else
-        .forceimport __oocc_model_small  ; bank-0 pointers: the small model's (spec/abi-65816.md 9.1)
+        .forceimport __oocc_model_medium ; bank-0 pointers: MEDIUM's (spec/abi-65816.md 9.1)
 .endif
 
         .segment "LIBCODE"     ; the library's code: bank 2 (run816.cfg)

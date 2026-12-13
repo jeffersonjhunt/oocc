@@ -17,7 +17,7 @@
 .ifdef __OOCC_LARGE__
         .forceimport __oocc_model_large
 .else
-        .forceimport __oocc_model_small
+        .forceimport __oocc_model_medium
 .endif
 
 SER_ENTRY = $00FF98             ; the IRQ vector table's entry for module 6, COM1

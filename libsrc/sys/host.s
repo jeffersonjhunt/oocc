@@ -18,10 +18,10 @@
 .ifdef __OOCC_LARGE__
         .forceimport __oocc_model_large  ; 24-bit pointers: the large model's (spec/abi-65816.md 9.1)
 .else
-        .forceimport __oocc_model_small  ; bank-0 pointers: the small model's (spec/abi-65816.md 9.1)
+        .forceimport __oocc_model_medium ; bank-0 pointers: MEDIUM's (spec/abi-65816.md 9.1)
 .endif
 
-; REQ op: op on the request's byte or word at Y, through r0: (r0),y in the small model, [r0],y in the large
+; REQ op: op on the request's byte or word at Y, through r0: (r0),y in MEDIUM, [r0],y in LARGE
 .macro  REQ     op
 .ifdef __OOCC_LARGE__
         op      [r0],y

@@ -2,7 +2,7 @@
 # oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
 # oocc C1(e1): OOCLib's own tests (PDCLib's), natively. Each OOCLib source the native library builds
 # (libsrc/Makefile) carries a test driver, a main() built with -DTEST; each is compiled with cc65
-# linked with lib/oocc.lib, and run in run816 (C1(e2): in a folder of its own holding the
+# linked with lib/oocc-medium.lib, and run in run816 (C1(e2): in a folder of its own holding the
 # test_support/ its files go in, stdin from /dev/null), and must exit 0. The drivers listed below are
 # not run, each for its reason, and the list must be exact: a listed driver that isn't built fails the run. An
 # empty run fails, and strlen's driver must fail against a strlen() that counts one too many.
@@ -11,12 +11,12 @@
 # OOCC_OPT: options given to every native compile here, "-O" for the optimizer's run (C3(c), plans/c3-optimiser.md
 # answer 2); empty, the compiler's own code.
 set -e
-# OOCC_MODEL: the data model (C4(c), spec/abi-65816.md section 9): small, the default, or large, which compiles
-# with --data-model large and links lib/oocc-large.lib by run816-large.cfg
-case ${OOCC_MODEL:-small} in
-    small) MODEL= ; LIBNAME=oocc ; CFGNAME=run816 ;;
-    large) MODEL="--data-model large" ; LIBNAME=oocc-large ; CFGNAME=run816-large ;;
-    *) echo "$0: OOCC_MODEL is small or large, not '$OOCC_MODEL'" >&2; exit 2 ;;
+# OOCC_MODEL: the model (C4(c), spec/abi-65816.md section 9): medium, the default (compiled with no option), or
+# large, which compiles with --model large and links lib/oocc-large.lib by run816-large.cfg
+case ${OOCC_MODEL:-medium} in
+    medium) MODEL= ; LIBNAME=oocc-medium ; CFGNAME=run816 ;;
+    large) MODEL="--model large" ; LIBNAME=oocc-large ; CFGNAME=run816-large ;;
+    *) echo "$0: OOCC_MODEL is medium or large, not '$OOCC_MODEL'" >&2; exit 2 ;;
 esac
 [ $# -eq 2 ] || { echo "usage: $0 RUN816 BINDIR" >&2; exit 2; }
 RUN816=$1

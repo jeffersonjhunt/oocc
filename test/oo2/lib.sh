@@ -15,12 +15,12 @@
 # OOCC_OPT: options given to every native compile here, "-O" for the optimizer's run (C3(c), plans/c3-optimiser.md
 # answer 2); empty, the compiler's own code.
 set -e
-# OOCC_MODEL: the data model (C4(c), spec/abi-65816.md section 9): small, the default, or large, which compiles
-# with --data-model large and links lib/oo2-large.lib by oo2-large.cfg
-case ${OOCC_MODEL:-small} in
-    small) MODEL= ; LIBNAME=oo2 ;;
-    large) MODEL="--data-model large" ; LIBNAME=oo2-large ;;
-    *) echo "$0: OOCC_MODEL is small or large, not '$OOCC_MODEL'" >&2; exit 2 ;;
+# OOCC_MODEL: the model (C4(c), spec/abi-65816.md section 9): medium, the default (compiled with no option), or
+# large, which compiles with --model large and links lib/oo2-large.lib by oo2-large.cfg
+case ${OOCC_MODEL:-medium} in
+    medium) MODEL= ; LIBNAME=oo2 ;;
+    large) MODEL="--model large" ; LIBNAME=oo2-large ;;
+    *) echo "$0: OOCC_MODEL is medium or large, not '$OOCC_MODEL'" >&2; exit 2 ;;
 esac
 [ $# -eq 1 ] || { echo "usage: $0 BINDIR" >&2; exit 2; }
 BIN=$(cd "$1" && pwd)

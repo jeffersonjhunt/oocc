@@ -504,10 +504,11 @@ void g_preamble (void)
         AddTextLine ("r7\t= $1C");
         HighRegs = 1;
     }
-    /* The model guard (section 9.1): only the model's crt0 exports this, so a
-    ** mix of models fails to link. Forced: ca65 drops an import nothing uses.
+    /* The model's marker (section 9.1): only the model's crt0 and libraries
+    ** export it, so a mix of models fails to link. Forced: ca65 drops an
+    ** import nothing uses.
     */
-    AddTextLine ("\t.forceimport\t__oocc_model_%s", DataModelLarge? "large" : "small");
+    AddTextLine ("\t.forceimport\t__oocc_model_%s", DataModelLarge? "large" : "medium");
 }
 
 

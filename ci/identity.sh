@@ -3,13 +3,14 @@
 # ci/identity.sh: does this tree produce the same output as a base commit? A developer tool for a unit whose claim is
 # "no output change" (plans/testing-after-1.0.md, answer 2), not a step of ci/check.sh.
 #
-# Usage: ci/identity.sh BASE [--head] [--map OLD=NEW]... [--oodos PATH [--oodos-ref REF]] [--oofs PATH]
-#                       [--cache DIR] [-j N] [--keep]
+# Usage: ci/identity.sh BASE [--head] [--map OLD=NEW]... [--lib OLD=NEW]... [--oodos PATH [--oodos-ref REF]]
+#                       [--oofs PATH] [--cache DIR] [-j N] [--keep]
 #   BASE         the commit to compare with (main, a sha, ...)
 #   --head       compare the committed HEAD (default: the working tree, tracked and untracked files, not ignored)
 #   --map O=N    read the identifier O (or _O, __O ...) as N in the base's text, strings and file names, for a
 #                rename; O*=N* maps every identifier starting O (repeatable, applied in order; each prints the
 #                replacements and the names it touched)
+#   --lib O=N    the base's library lib/O.lib is this tree's lib/N.lib, for a library renamed (repeatable)
 #   --oodos PATH also oodos's OOFS.BIN, ECHO.816 and CTEST.816, built by its tools/toolchain/oocc.sh with each
 #                build: XDG_CACHE_HOME in the work folder, where OOCC_PIN=identity is a link to the base's build,
 #                then to this tree's. PATH is copied first (`git archive` of REF, default origin/main, if it is a git
@@ -22,10 +23,12 @@
 #
 # Both trees are built (make bin, make lib) outside this checkout, which it never writes. Compared: the libraries
 # (libwrk's .s and .o, lib/'s .cfg, each .lib's members and their objects, the library build's warnings); test/corpus
-# val, ref and misc and test/oocc's C sources, each tree's own, by `cc65 [--data-model large] [-O] -I include` in four
-# modes (small, small -O, large, large -O): assembly, messages and exit codes; each then assembled by ca65 and linked
-# by ld65 with run816's config and library for its model, and in the large model by `cl65 -t oodos` (-O: plain;
-# otherwise --bank-align): the images, messages and exit codes; with --oodos, the three programs and OOFS's
+# val, ref and misc and test/oocc's C sources, each tree's own, by `cc65 [--model large] [-O] -I include` in four
+# modes (small, small -O, large, large -O; small is MEDIUM, compiled with no model option): assembly, messages and
+# exit codes; each then assembled by ca65 and linked by ld65 with run816's config and library for its model, and in
+# the large model by `cl65 -t oodos` (-O: plain; otherwise --bank-align): the images, messages and exit codes. A tree
+# from before oocc 1.5's rename (no lib/oocc-medium.lib) is given --data-model large, and MEDIUM's library is its
+# lib/oocc.lib; with --oodos, the three programs and OOFS's
 # warnings.txt. An object's build metadata is not compared: its assembly time, its files' times and sizes, and the
 # tree's path in its strings (two builds of one tree differ in these alone). Its line numbers (line infos, spans and
 # the references to them) are compared apart: an object differing in them alone is a note, not a difference.
@@ -48,6 +51,12 @@ if [ "${1:-}" = --compile ]; then
     tree=$2 out=$3
     shift 3
     cd "$tree"
+    # (1.5 renamed --data-model and MEDIUM's library: oocc#15)
+    if [ -f lib/oocc-medium.lib ]; then
+        large="--model large" medium=oocc-medium
+    else
+        large="--data-model large" medium=oocc
+    fi
     # run NAME COMMAND...: its output to $o.NAMEmsg, its exit code to $o.NAMErc; 0 if it passed
     run() {
         n=$1
@@ -63,10 +72,10 @@ if [ "${1:-}" = --compile ]; then
     for f in "$@"; do
         for m in $MODES; do
             case $m in
-                small) a= cfg=run816 lib=oocc ;;
-                small-O) a=-O cfg=run816 lib=oocc ;;
-                large) a="--data-model large" cfg=run816-large lib=oocc-large ;;
-                large-O) a="--data-model large -O" cfg=run816-large lib=oocc-large ;;
+                small) a= cfg=run816 lib=$medium ;;
+                small-O) a=-O cfg=run816 lib=$medium ;;
+                large) a=$large cfg=run816-large lib=oocc-large ;;
+                large-O) a="$large -O" cfg=run816-large lib=oocc-large ;;
             esac
             o=$out/$m/$f
             mkdir -p "${o%/*}"
@@ -87,8 +96,8 @@ if [ "${1:-}" = --compile ]; then
 fi
 
 usage() {
-    echo "usage: $0 BASE [--head] [--map OLD=NEW]... [--oodos PATH [--oodos-ref REF]] [--oofs PATH]" \
-         "[--cache DIR] [-j N] [--keep]" >&2
+    echo "usage: $0 BASE [--head] [--map OLD=NEW]... [--lib OLD=NEW]... [--oodos PATH [--oodos-ref REF]]" \
+         "[--oofs PATH] [--cache DIR] [-j N] [--keep]" >&2
     exit 2
 }
 die() { echo "ci/identity.sh: $*" >&2; exit 2; }
@@ -102,6 +111,7 @@ CACHE=${OOCC_IDENTITY_CACHE:-${TMPDIR:-/tmp}/oocc-identity}
 J=$(nproc 2>/dev/null || echo 4)
 KEEP=0
 MAPS=
+LIBS=
 nl='
 '
 while [ $# -gt 0 ]; do
@@ -111,6 +121,10 @@ while [ $# -gt 0 ]; do
             [ $# -ge 2 ] || usage
             case $2 in ?*=*) ;; *) usage ;; esac
             MAPS=$MAPS$2$nl; shift 2 ;;
+        --lib)
+            [ $# -ge 2 ] || usage
+            case $2 in ?*=?*) ;; *) usage ;; esac
+            LIBS=$LIBS$2$nl; shift 2 ;;
         --oodos) [ $# -ge 2 ] || usage; OODOS=$2; shift 2 ;;
         --oodos-ref) [ $# -ge 2 ] || usage; OODOS_REF=$2; shift 2 ;;
         --oofs) [ $# -ge 2 ] || usage; OOFS_REPO=$2; shift 2 ;;
@@ -278,11 +292,14 @@ T3=$(date +%s)
 
 # The comparison
 printf '%s' "$MAPS" >"$W/maps"
+printf '%s' "$LIBS" >"$W/libs"
 set +e
-python3 -I - "$B" "$C" "$W/maps" "$W/changed" "$OD" <<'EOF'
+python3 -I - "$B" "$C" "$W/maps" "$W/changed" "$OD" "$W/libs" <<'EOF'
 import os, re, sys
 
-B, C, mapfile, changedfile, OD = sys.argv[1:6]
+B, C, mapfile, changedfile, OD, libfile = sys.argv[1:7]
+# the libraries renamed: the base's name, this tree's
+LIBS = dict(line.split("=", 1) for line in open(libfile).read().splitlines() if line)
 MODES = ["small", "small-O", "large", "large-O"]
 ID = "A-Za-z0-9_"
 
@@ -469,9 +486,14 @@ def walk(top, exts):
                     got[p] = os.path.join(d, f)
     return got
 
-def compare(area, label, btop, ctop, exts, kind):
+def libname(p):
+    """a path under libx/ with its library's folder renamed by --lib"""
+    lib, sep, rest = p.partition(os.sep)
+    return LIBS.get(lib, lib) + sep + rest
+
+def compare(area, label, btop, ctop, exts, kind, names=lambda p: p):
     """every file under btop (its names mapped) against ctop's"""
-    bs = {mapped_text(p): f for p, f in walk(btop, exts).items()}
+    bs = {names(mapped_text(p)): f for p, f in walk(btop, exts).items()}
     cs = walk(ctop, exts)
     for p in sorted(set(bs) | set(cs)):
         if p not in cs:
@@ -515,7 +537,7 @@ def warnings(log):
 # the libraries
 compare("library", "library libwrk", B + "/tree/libwrk", C + "/tree/libwrk", (".s", ".o"), objects)
 compare("library", "library lib/", B + "/tree/lib", C + "/tree/lib", (".cfg",), text)
-compare("library", "library members", B + "/out/libx", C + "/out/libx", (".txt", ".o"), objects)
+compare("library", "library members", B + "/out/libx", C + "/out/libx", (".txt", ".o"), objects, libname)
 compared["library"] += 1
 # (sorted: a parallel build's order varies)
 if sorted(norm(l, B, True) for l in warnings(B + "/lib.log")) != \
@@ -542,6 +564,8 @@ print(", ".join(f"{n} {v}" for n, v in compared.items() if v or n != "oodos") + 
       "files changed:")
 for p in changed:
     print(f"  changed: {p}")
+for o, n in LIBS.items():
+    print(f"  lib {o}={n}: lib/{o}.lib is lib/{n}.lib")
 for m in MAPS:
     names = sorted(m["names"])
     print(f"  map {m['text']}: {m['count']} replacements, {len(names)} names: " + " ".join(names[:12]) +

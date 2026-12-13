@@ -10,7 +10,8 @@
 # - the stack: 256 and 16,384 bytes are the header's, 255 and 16,385 refused, by cl65 --stack-size;
 # - a data segment of whole pages a byte bigger in memory;
 # - an address the format can't relocate (one that moves with two segments, or doubled) refused, with its line;
-# - an object of the small data model refused (spec/abi-65816.md 9.1: __oocc_model_small unresolved);
+# - a MEDIUM object refused (spec/abi-65816.md 9.1: __oocc_model_medium unresolved), and a 1.0 small-model one
+#   (__oocc_model_small unresolved);
 # - oodos's ca65 programs from the pin's test/oo2/progs (plans/o816-layouts.md): HELLO, KEYS, CLK, SPIN and BLKT by
 #   mk816.py from links by prog1.cfg, and ASM from links by prog816.cfg, as oodos's test/oo2/CMakeLists.txt makes
 #   them, and by ld65 with the same layouts in o816 (prog1-o816.cfg, prog816-o816.cfg): field by field the same
@@ -111,13 +112,20 @@ for t in two twice; do
     fi
 done
 
-# The small model's object
+# A MEDIUM object, and 1.0's small-model one (the same, importing 1.0's marker)
 "$BIN/cc65" -I "$R/include" -o "$W/small.s" "$H/runner.c"
 "$BIN/ca65" -o "$W/small.o" "$W/small.s"
 if "$BIN/ld65" -t oodos -o "$W/small.816" "$W/small.o" "$R/lib/oodos.lib" >"$W/small.log" 2>&1; then
-    bad "a small-model object linked for OODOS"
-elif grep -q "__oocc_model_small" "$W/small.log"; then ok
-else bad "the small-model object: refused, but not by the model guard: $(cat "$W/small.log")"
+    bad "a MEDIUM object linked for OODOS"
+elif grep -q "__oocc_model_medium" "$W/small.log"; then ok
+else bad "the MEDIUM object: refused, but not by its marker: $(cat "$W/small.log")"
+fi
+sed 's/__oocc_model_medium/__oocc_model_small/' "$W/small.s" >"$W/old.s"
+"$BIN/ca65" -o "$W/old.o" "$W/old.s"
+if "$BIN/ld65" -t oodos -o "$W/old.816" "$W/old.o" "$R/lib/oodos.lib" >"$W/old.log" 2>&1; then
+    bad "a 1.0 small-model object linked for OODOS"
+elif grep -q "__oocc_model_small" "$W/old.log"; then ok
+else bad "the 1.0 small-model object: refused, but not by its marker: $(cat "$W/old.log")"
 fi
 
 # oodos's ca65 programs, both ways (oodos's test/oo2/CMakeLists.txt: oo2_asm816 and ASM.816)

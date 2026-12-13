@@ -21,7 +21,7 @@
         .import __DBANK_START__
         .forceimport __oocc_model_large
 .else
-        .forceimport __oocc_model_small
+        .forceimport __oocc_model_medium
 .endif
 
 IRQPAGE = $2C00                 ; the handler's direct page, 64 bytes (section 5)

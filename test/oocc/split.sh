@@ -16,7 +16,7 @@
 # function's code is at least its assembled size, over this program and test/oocc/c.
 #
 # Usage: test/oocc/split.sh RUN816 BINDIR      or: test/oocc/split.sh --gen
-# OOCC_OPT: options given to the native compile, "-O" for the optimizer's run; OOCC_MODEL: small or large
+# OOCC_OPT: options given to the native compile, "-O" for the optimizer's run; OOCC_MODEL: medium or large
 set -e
 
 gen() {
@@ -104,10 +104,10 @@ if [ "$1" = "--gen" ]; then
     exit 0
 fi
 
-case ${OOCC_MODEL:-small} in
-    small) MODEL= ; LIBNAME=oocc ; CFGNAME=run816 ; OO2=oo2 ;;
-    large) MODEL="--data-model large" ; LIBNAME=oocc-large ; CFGNAME=run816-large ; OO2=oo2-large ;;
-    *) echo "$0: OOCC_MODEL is small or large, not '$OOCC_MODEL'" >&2; exit 2 ;;
+case ${OOCC_MODEL:-medium} in
+    medium) MODEL= ; LIBNAME=oocc-medium ; CFGNAME=run816 ; OO2=oo2 ;;
+    large) MODEL="--model large" ; LIBNAME=oocc-large ; CFGNAME=run816-large ; OO2=oo2-large ;;
+    *) echo "$0: OOCC_MODEL is medium or large, not '$OOCC_MODEL'" >&2; exit 2 ;;
 esac
 [ $# -eq 2 ] || { echo "usage: $0 RUN816 BINDIR" >&2; exit 2; }
 RUN816=$1

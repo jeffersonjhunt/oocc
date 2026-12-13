@@ -2,7 +2,7 @@
 # oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
 # oocc: a random differential test of the native 65816 back end (plans/handoff/differential-test.md). For each of a
 # fixed set of seeds, test/oocc/gen/gen.py writes a C program; it is compiled with cc65 without -O and
-# with it, each build assembled, linked with lib/oocc.lib and run in run816. Both builds must build, finish
+# with it, each build assembled, linked with lib/oocc-medium.lib and run in run816. Both builds must build, finish
 # (exit below 128: run816 gives 254 for a hang, 255 for a crash) and agree: the same stdout, stderr and exit code.
 # The program prints its checksum and returns its low 7 bits, so each build's exit must also match its own output.
 # Anything else fails the suite; each failure's seed and reason are printed and its work folder is kept (the
@@ -39,12 +39,12 @@
 # with the promote programs (2026-12-07), about 20 s on the arm64 machine.
 # The two builds' options are fixed here (none, and -O): OOCC_OPT isn't used.
 set -e
-# OOCC_MODEL: the data model (C4(c), spec/abi-65816.md section 9): small, the default, or large, which compiles
-# with --data-model large and links lib/oocc-large.lib by run816-large.cfg
-case ${OOCC_MODEL:-small} in
-    small) MODEL= ; LIBNAME=oocc ; CFGNAME=run816 ;;
-    large) MODEL="--data-model large" ; LIBNAME=oocc-large ; CFGNAME=run816-large ;;
-    *) echo "$0: OOCC_MODEL is small or large, not '$OOCC_MODEL'" >&2; exit 2 ;;
+# OOCC_MODEL: the model (C4(c), spec/abi-65816.md section 9): medium, the default (compiled with no option), or
+# large, which compiles with --model large and links lib/oocc-large.lib by run816-large.cfg
+case ${OOCC_MODEL:-medium} in
+    medium) MODEL= ; LIBNAME=oocc-medium ; CFGNAME=run816 ;;
+    large) MODEL="--model large" ; LIBNAME=oocc-large ; CFGNAME=run816-large ;;
+    *) echo "$0: OOCC_MODEL is medium or large, not '$OOCC_MODEL'" >&2; exit 2 ;;
 esac
 
 if [ "$1" = "--one" ]; then
