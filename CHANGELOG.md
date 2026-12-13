@@ -24,6 +24,11 @@ assembly is 1.0.0's, and oodos needs no change (OOFS.BIN, ECHO.816 and CTEST.816
   (`InsDesc I = *p;`, `ExprDesc E = f ();`), and braced lists with computed elements (`struct cap k = { name, 0 };`,
   `int a[3] = { i, 2, f (i) };`), each computed element stored after the copy of the constant ones. An array of
   unknown size (`int a[] = { i };`), a struct with a flexible array member, and a bit-field still need constants.
+- **Three fixes in OOCLib's stdio** (every native library, in the `fgets`, `ungetc` and `_OOCLIB_prepread`
+  objects): `fgets` read `size` characters, not `size - 1`, and wrote its null character one past the array; a read
+  with the end-of-file indicator already set gave `EOF` and also set the error indicator and `errno` (`EBADF`), and now
+  gives `EOF` alone, as C says; and `ungetc` left the end-of-file indicator set, so its byte couldn't be read until
+  `clearerr`, and now clears it.
 
 - **Removed options**, now "Unknown option", with no aliases: cc65's and cl65's `--check-stack` and
   `--memory-model`, and cc65's `-mm`. `--codesize` and `-Oi` stay; ca65's `-mm` stays, for hand-written assembly.
