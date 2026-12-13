@@ -98,8 +98,12 @@ cfg/run816-large.cfg             native@large diff@large
 libsrc/free/model.s              free@large
 libsrc/free/model-medium.s       free@medium
 libsrc/free/                     free
-# the stub of LARGE's block moves, which only LARGE's memcpy, memmove and memset include (and so oodos.lib)
-libsrc/string/farmove.inc        native@large oo2@large oodos oodos-suites
+# the stub of LARGE's block moves, which LARGE's memcpy, memmove and memset include (and so oodos.lib), and so
+# MEDIUM's _fmemcpy, _fmemmove and _fmemset (libsrc/far/)
+libsrc/string/farmove.inc        native oo2 oodos oodos-suites
+# <far.h>'s functions: far/'s are MEDIUM's (LARGE's routines, in MEDIUM's libraries), far/large/'s LARGE's
+libsrc/far/large/                native@large oo2@large oodos oodos-suites
+libsrc/far/                      native@medium oo2@medium
 libsrc/                          native oo2 oodos oodos-suites
 # ca65's macro packages: every file the compiler generates says .macpack longbranch
 asminc/longbranch.mac            native diff oo2 oodos oodos-suites

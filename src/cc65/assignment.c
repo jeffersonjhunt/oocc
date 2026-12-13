@@ -67,15 +67,18 @@ static void CopyStruct (ExprDesc* LExpr, ExprDesc* RExpr)
     const Type* ltype  = LExpr->Type;
     const Type* stype  = GetStructReplacementType (ltype);
     int         UseReg = (stype != ltype);
+    unsigned    Far;
 
     if (UseReg) {
         /* Back up the address of lhs only if it is in the primary */
         PushAddr (LExpr);
     } else {
-        /* Push the address of lhs as the destination of memcpy */
+        /* Push the address of lhs as the destination of memcpy (oocc 1.5: a
+        ** far one for a __far struct)
+        */
         ED_AddrExpr (LExpr);
         LoadExpr (CF_NONE, LExpr);
-        g_push (CF_PTR | CF_UNSIGNED, 0);
+        g_push (CG_AddrType (ltype) | CF_UNSIGNED, 0);
     }
 
     /* Get the expression on the right of the '=' */
@@ -114,15 +117,18 @@ static void CopyStruct (ExprDesc* LExpr, ExprDesc* RExpr)
             /* We have an expression in the primary plus a constant
             ** offset. Adjust the value in the primary accordingly.
             */
-            g_inc (CF_PTR | CF_CONST, RExpr->IVal);
+            g_inc (CG_AddrType (RExpr->Type) | CF_CONST, RExpr->IVal);
             RExpr->IVal = 0;
         }
 
-        /* Push the address of the rhs as the source of memcpy */
-        g_push (CF_PTR | CF_UNSIGNED, 0);
+        /* Push the address of the rhs as the source of memcpy (oocc 1.5:
+        ** both far if either is __far)
+        */
+        Far = FarCopyPrep (CG_FarFlag (ltype), CG_FarFlag (RExpr->Type));
+        g_push ((Far? CF_LONG : CF_PTR) | CF_UNSIGNED, 0);
 
         /* oocc: copied inline; the destination's address is the result */
-        g_copy (SizeOf (ltype));
+        g_copy (Far, SizeOf (ltype));
 
         /* The result is an rvalue referenced in the primary */
         ED_FinalizeRValLoad (LExpr);
@@ -200,7 +206,7 @@ void DoIncDecBitField (ExprDesc* Expr, long Val, unsigned KeepResult)
     ** the pushed address. Reload that address.
     */
     if (ED_IsLocPrimaryOrExpr (Expr)) {
-        g_getlocal (CF_PTR, AddrSP);
+        g_getlocal (CG_AddrType (Expr->Type), AddrSP);
     }
 
     /* Load the whole data chunk containing the bits to be changed */
@@ -430,7 +436,7 @@ static void OpAssignBitField (const GenDesc* Gen, ExprDesc* Expr, const char* Op
     ** the pushed address. Reload that address.
     */
     if (ED_IsLocPrimaryOrExpr (Expr)) {
-        g_getlocal (CF_PTR, AddrSP);
+        g_getlocal (CG_AddrType (Expr->Type), AddrSP);
     }
 
     /* Load the whole data chunk containing the bits to be changed */
@@ -597,7 +603,7 @@ static void OpAssignArithmetic (const GenDesc* Gen, ExprDesc* Expr, const char* 
             /* If necessary, load the value into the primary register */
             LoadExpr (CF_NONE, &Expr2);
 
-            if (MustScale && DataModelLarge) {
+            if (MustScale && LongPtr (Expr->Type)) {
                 /* oocc: in the large data model the pointer is a long: rhs
                 ** made a long by its type first, then scaled as one
                 ** (plans/c4-large-data.md, C4(b) point 3)
@@ -767,7 +773,7 @@ void OpAddSubAssign (const GenDesc* Gen, ExprDesc *Expr, const char* Op)
     /* Setup the code generator flags */
     lflags |= CG_TypeOf (Expr->Type) | CG_AddrModeFlags (Expr) | CF_FORCECHAR;
     rflags |= CG_TypeOf (Expr2.Type) | CF_FORCECHAR;
-    if (MustScale && DataModelLarge && !ED_IsLocAbs (Expr)) {
+    if (MustScale && LongPtr (Expr->Type) && !ED_IsLocAbs (Expr)) {
         /* oocc C4(e): a pointer variable's += and -= on its low word, the
         ** right side made an int and scaled in 16 bits (spec/abi-65816.md
         ** 9.5; codegen.h's CF_PTRLOW). Not a numeric address's (f:): its
@@ -803,7 +809,7 @@ void OpAddSubAssign (const GenDesc* Gen, ExprDesc *Expr, const char* Op)
                 /* lhs is a pointer, scale rhs (oocc: in the large data model
                 ** as the long the cast above made it)
                 */
-                g_scale (DataModelLarge? (lflags & (CF_TYPEMASK | CF_UNSIGNED)) : CG_TypeOf (Expr2.Type),
+                g_scale (LongPtr (Expr->Type)? (lflags & (CF_TYPEMASK | CF_UNSIGNED)) : CG_TypeOf (Expr2.Type),
                          CheckedSizeOf (Indirect (Expr->Type)));
             }
         }

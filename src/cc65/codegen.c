@@ -780,12 +780,24 @@ void g_drop (unsigned Space)
 
 
 
-static int IsFarAbs (unsigned Flags)
-/* True for a numeric address in the large data model: reached by f: (long),
-** as its bank is its own, not DBR's (spec/abi-65816.md 9.4)
+static int IsFar (unsigned Flags)
+/* oocc 1.5: true if the address an access uses is 24 bits, reached by long
+** addressing: always in the large data model, and in MEDIUM for a __far
+** object (CF_FAR, spec/abi-65816.md 9.10)
 */
 {
-    return DataModelLarge && (Flags & CF_ADDRMASK) == CF_ABSOLUTE;
+    return DataModelLarge || (Flags & CF_FAR) != 0;
+}
+
+
+
+static int IsFarAbs (unsigned Flags)
+/* True for a numeric address in the large data model (or a __far object's
+** in MEDIUM): reached by f: (long), as its bank is its own, not DBR's
+** (spec/abi-65816.md 9.4)
+*/
+{
+    return IsFar (Flags) && (Flags & CF_ADDRMASK) == CF_ABSOLUTE;
 }
 
 
@@ -839,7 +851,7 @@ static int PtrLow (unsigned Flags)
 ** large data model): the integer operand is 16 bits, and the bank is kept
 */
 {
-    return DataModelLarge && IsL (Flags) && (Flags & CF_PTRLOW) != 0;
+    return IsL (Flags) && (Flags & CF_PTRLOW) != 0;
 }
 
 
@@ -1663,7 +1675,7 @@ void g_getind (unsigned Flags, unsigned Offs)
 ** r0 and read by (r0),y, twice the cycles)
 */
 {
-    if (DataModelLarge && (Flags & CF_DATABANK) == 0) {
+    if (IsFar (Flags) && (Flags & CF_DATABANK) == 0) {
         FarGetind (Flags, Offs);
         return;
     }
@@ -1742,7 +1754,7 @@ void g_putind (unsigned Flags, unsigned Offs)
 ** the address. The primary is kept.
 */
 {
-    if (DataModelLarge && (Flags & CF_DATABANK) == 0) {
+    if (IsFar (Flags) && (Flags & CF_DATABANK) == 0) {
         FarPutind (Flags, Offs);
         return;
     }
@@ -1916,7 +1928,7 @@ void g_addaddr_static (unsigned Flags, uintptr_t Label, long Offs)
         AddCodeLine ("adc #.loword(%s)", GetLabelName (Flags, Label, Offs));
         return;
     }
-    if (DataModelLarge) {
+    if (IsFar (Flags)) {
         AddCodeLine ("clc");
         AddCodeLine ("adc #.loword(%s)", L);
         AddCodeLine ("tay");
@@ -2248,7 +2260,7 @@ static void AddEqInd (unsigned Flags, unsigned Offs, unsigned long Val, int Sub)
     ** object reached by [r1],y; but by (r1),y through DBR with CF_DATABANK
     ** (C4(e)), as the object is in the data bank
     */
-    int Far = DataModelLarge && (Flags & CF_DATABANK) == 0;
+    int Far = IsFar (Flags) && (Flags & CF_DATABANK) == 0;
     const char* R = Far? "[r1],y" : "(r1),y";
     AddCodeLine ("sta r1");
     if (Far) {
@@ -2385,7 +2397,7 @@ void g_lateadjustSP (unsigned Label)
 
 
 
-void g_copy (unsigned Size)
+void g_copy (unsigned Flags, unsigned Size)
 /* Copy Size bytes to the address under the top of the stack from the one at
 ** the top, popping both; the destination's address is left in the primary
 ** (as memcpy's result).
@@ -2393,18 +2405,20 @@ void g_copy (unsigned Size)
 {
     unsigned L = GetLocalLabel ();
     /* In the large data model each address is 4 bytes, the copy by long
-    ** addressing, and the result's bank in X
+    ** addressing, and the result's bank in X; so in MEDIUM with CF_FAR, both
+    ** addresses made far (spec/abi-65816.md 9.10)
     */
+    int Far = IsFar (Flags);
     AddCodeLine ("pla");
     AddCodeLine ("sta r1");
-    if (DataModelLarge) {
+    if (Far) {
         AddCodeLine ("pla");
         AddCodeLine ("sta r1+2");
     }
     AddCodeLine ("pla");
     AddCodeLine ("sta r0");
     StackPtr += 4;
-    if (DataModelLarge) {
+    if (Far) {
         AddCodeLine ("pla");
         AddCodeLine ("sta r0+2");
         StackPtr += 4;
@@ -2419,47 +2433,49 @@ void g_copy (unsigned Size)
     AddCodeLine ("ldy #$%04X", Size - 1);
     AddCodeLine ("sep #$20");
     g_defcodelabel (L);
-    AddCodeLine (DataModelLarge? "lda [r1],y" : "lda (r1),y");
-    AddCodeLine (DataModelLarge? "sta [r0],y" : "sta (r0),y");
+    AddCodeLine (Far? "lda [r1],y" : "lda (r1),y");
+    AddCodeLine (Far? "sta [r0],y" : "sta (r0),y");
     AddCodeLine ("dey");
     AddCodeLine ("bpl %s", LocalLabelName (L));
     AddCodeLine ("rep #$20");
     AddCodeLine ("lda r0");
-    if (DataModelLarge) {
+    if (Far) {
         AddCodeLine ("ldx r0+2");
     }
 }
 
 
 
-static void CopyToStack (const char* D, unsigned Size)
+static void CopyToStack (unsigned Flags, const char* D, unsigned Size)
 /* Copy Size bytes from the address in the primary (A, and X in the large data
-** model) to the stack, D bytes above S (an operand, placeholders and all):
-** the struct and union arguments copied into the argument area. The stack is
-** in bank 0, so in the large data model r0's bank is 0.
+** model, or in MEDIUM with CF_FAR, a __far source) to the stack, D bytes
+** above S (an operand, placeholders and all): the struct and union arguments
+** copied into the argument area. The stack is in bank 0, so in the large
+** data model r0's bank is 0.
 */
 {
     unsigned L = GetLocalLabel ();
+    int Far = IsFar (Flags);
     if (Size > 0x8000) {
         g_todo ("a copy of more than 32 KB");
         return;
     }
     AddCodeLine ("sta r1");
-    if (DataModelLarge) {
+    if (Far) {
         AddCodeLine ("stx r1+2");
     }
     AddCodeLine ("tsc");
     AddCodeLine ("clc");
     AddCodeLine ("adc #%s", D);
     AddCodeLine ("sta r0");
-    if (DataModelLarge) {
+    if (Far) {
         AddCodeLine ("stz r0+2");
     }
     AddCodeLine ("ldy #$%04X", Size - 1);
     AddCodeLine ("sep #$20");
     g_defcodelabel (L);
-    AddCodeLine (DataModelLarge? "lda [r1],y" : "lda (r1),y");
-    AddCodeLine (DataModelLarge? "sta [r0],y" : "sta (r0),y");
+    AddCodeLine (Far? "lda [r1],y" : "lda (r1),y");
+    AddCodeLine (Far? "sta [r0],y" : "sta (r0),y");
     AddCodeLine ("dey");
     AddCodeLine ("bpl %s", LocalLabelName (L));
     AddCodeLine ("rep #$20");
@@ -2467,18 +2483,18 @@ static void CopyToStack (const char* D, unsigned Size)
 
 
 
-void g_copylocal (unsigned Size, int Offs)
+void g_copylocal (unsigned Flags, unsigned Size, int Offs)
 /* Copy Size bytes from the address in the primary to the stack at cc65's
 ** offset Offs (an argument's slot in a frame of known size); the primary
 ** isn't kept
 */
 {
-    CopyToStack (StackOperand ((unsigned) (Offs - StackPtr + 1), Offs), Size);
+    CopyToStack (Flags, StackOperand ((unsigned) (Offs - StackPtr + 1), Offs), Size);
 }
 
 
 
-void g_argframe_copy (unsigned Size, unsigned At)
+void g_argframe_copy (unsigned Flags, unsigned Size, unsigned At)
 /* Copy Size bytes from the address in the primary into the innermost frame
 ** whose size isn't known yet, At bytes from its bottom (g_argframe_put's
 ** slot); the primary isn't kept
@@ -2487,7 +2503,7 @@ void g_argframe_copy (unsigned Size, unsigned At)
     const ArgFrame* F = &ArgFrames[ArgFrameCount - 1];
     char D[16];
     sprintf (D, "%d", F->Base - StackPtr + 1 + (int) At);
-    CopyToStack (D, Size);
+    CopyToStack (Flags, D, Size);
 }
 
 

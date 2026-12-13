@@ -53,6 +53,33 @@ unsigned CG_StackFlags (const ExprDesc* Expr);
 unsigned CG_TypeOf (const Type* T);
 /* Get the code generator base type of the object */
 
+unsigned CG_FarFlag (const Type* T);
+/* oocc 1.5: CF_FAR if an object of type T is __far, in MEDIUM, so reached by
+** its far address (spec/abi-65816.md 9.10); else 0
+*/
+
+unsigned CG_PtrType (const Type* T);
+/* oocc 1.5: the codegen type of the pointer T (or of an array's address):
+** CF_PTR, or CF_LONG | CF_FAR for a far one in MEDIUM
+*/
+
+unsigned CG_AddrType (const Type* T);
+/* oocc 1.5: the codegen type of the address of an object of type T: CF_PTR,
+** or CF_LONG for a __far one in MEDIUM
+*/
+
+unsigned FarCopyPrep (unsigned DstFar, unsigned SrcFar);
+/* oocc 1.5: before g_copy, the source's address in the primary and the
+** destination's on the stack: if either is far (CF_FAR, a __far object in
+** MEDIUM), both are made far. Return CF_FAR if they were, else 0: the flag
+** for g_copy, and the source's address is then pushed as a long.
+*/
+
+int LongPtr (const Type* T);
+/* oocc 1.5: true if the pointer T (or an array's address) is 24 bits: every
+** data pointer in the large data model, and a far one in MEDIUM
+*/
+
 unsigned CG_CallFlags (const Type* T);
 /* Get the code generator flags for calling the function */
 

@@ -18,6 +18,7 @@ Y and the C, Z, N and V flags are scratch; the I flag is left as the caller had 
 | `long` | 4 |
 | a function pointer | 4 (24 bits used) |
 | a data pointer | 2 in MEDIUM, 4 (24 bits used) in LARGE |
+| a `__far` data pointer | 4 (24 bits used) in both |
 | `size_t`, `ptrdiff_t` | 2 |
 
 Little-endian; no alignment: any object may be at any address. No `long long`, `float` or `double`.
@@ -48,6 +49,37 @@ A program is one model throughout. Each object imports its model's marker, which
 (or the freestanding library) export, so objects of the two models don't link together. MEDIUM's crt0 also exports
 `__oocc_model_small`, the marker oocc 1.0's small-model objects import, so they still link into MEDIUM programs; they
 don't link into LARGE ones. Hand-written assembly for LARGE is assembled with `ca65 -D __OOCC_LARGE__=1`.
+
+### Far data in MEDIUM: `__far`
+
+A MEDIUM program reaches data in any bank through a pointer to `__far` data (since 1.5; spec section 9.10). `__far`
+is a qualifier, as `const` and `volatile` are, written with the type pointed at, in any order with them:
+`char __far *p` and `__far char *p` are the same, and `const char __far *` is a far pointer to `const char`. Such a
+pointer is LARGE's data pointer, 24 bits in 4 bytes, read and written with long addressing, stepped, indexed,
+compared and subtracted by LARGE's rules (above), passed and returned as LARGE's are. `char __far **pp` is a near
+pointer to a far pointer; `char __far * __far *pp` a far pointer to one.
+
+```c
+#include <far.h>
+
+char far *screen = (char far *) 0x0A0000L;     /* bank $0A */
+screen[5] = 'x';
+```
+
+- **Near to far** is silent: the 16 bits, in bank 0; a null pointer stays null.
+- **Far to near** is an error without a cast, whether assigned, passed or returned: "A far pointer can't be made a
+  near one without a cast". The cast keeps the low 16 bits and warns that the bank is lost, as converting a far
+  pointer to an integer narrower than 24 bits does; to a `long`, none.
+- A comparison or difference of a far and a near pointer makes the near one far first; so does `?:`.
+- **Only what a pointer points at** is `__far`: on an object, or a pointer object itself (`int __far x;`,
+  `char * __far p;`), it is an error, as data can't yet be placed in another bank. On a function it means nothing.
+- In LARGE every pointer is far already: `__far` is accepted and changes nothing.
+
+`__far__` is a second spelling. `far` is a macro for `__far` in `<far.h>`, so a program that doesn't include it may
+use the name. `<far.h>` also declares string.h's functions for far pointers, by Turbo C's names: `_fmemchr`,
+`_fmemcmp`, `_fmemcpy`, `_fmemmove`, `_fmemset`, `_fstrcat`, `_fstrchr`, `_fstrcmp`, `_fstrcpy`, `_fstrlen`,
+`_fstrncat`, `_fstrncmp`, `_fstrncpy`, `_fstrrchr` and `_fstrstr`, each taking and returning its pointers far. In
+MEDIUM they are LARGE's routines; in LARGE each is the plain function under a second name.
 
 ## Arguments and results
 

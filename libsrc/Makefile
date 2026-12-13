@@ -13,6 +13,7 @@
 #   crt0.s, rt816.s         the startup code and the runtime helpers the code generator calls
 #   setjmp.s                setjmp() and longjmp()
 #   string/                 C3(a): memcpy(), memmove(), memset() and memcmp() in assembly, PDCLib's C out
+#   far/                    1.5: <far.h>'s _fmemchr() to _fstrstr(), LARGE's routines for MEDIUM; far/large/, LARGE's
 #   oo2/                    C2: the OO-2's startup and system layer, for images its ROM monitor calls
 #   oodos/                  C6(a): OODOS 2.x's startup, system layer, heap and fopen modes, for cl65 -t oodos
 #
@@ -183,6 +184,32 @@ endef
 $(eval $(call MODEL_RULES,$(WRK),$(WRK2),$(LIB),$(CFG),$(LIB2),$(CFG2),$(TOP)/cfg/run816.cfg,$(TOP)/cfg/oo2.cfg,,))
 $(eval $(call MODEL_RULES,$(WRKL),$(WRK2L),$(LIBL),$(CFGL),$(LIB2L),$(CFG2L),$(TOP)/cfg/run816-large.cfg,$(TOP)/cfg/oo2-large.cfg,--model large,-D __OOCC_LARGE__=1))
 
+# <far.h>'s functions (1.5, spec/abi-65816.md 9.10), in every library of each model. MEDIUM's (FAR_M, in MEDIUM's
+# folder) are LARGE's routines under their far names: far/_f*.c OOCLib's, compiled with --model large, and
+# far/_f*.s string/'s, assembled as LARGE's (they say so themselves). None imports LARGE's marker: the compiler's
+# import of it is taken out, as the routines keep the freestanding library's guarantee (9.7) and run in any model.
+# LARGE's (FAR_L) are far/large/'s, each its plain function under a second name.
+FAR_MC := $(addprefix $(WRK)/,$(notdir $(patsubst %.c,%.o,$(wildcard far/_f*.c))))
+FAR_MS := $(addprefix $(WRK)/,$(notdir $(patsubst %.s,%.o,$(wildcard far/_f*.s))))
+FAR_M  := $(FAR_MC) $(FAR_MS)
+FAR_L  := $(addprefix $(WRKL)/,$(notdir $(patsubst %.s,%.o,$(wildcard far/large/_f*.s))))
+
+$(FAR_MC): $(WRK)/%.o: far/%.c $(wildcard $(TOP)/include/*.h $(TOP)/include/*/*.h) $(CC65) Makefile | $(WRK)
+	$(CC65) $(CFLAGS) $(OOCLIB_FLAGS) --model large -o $(WRK)/$*.tmp $<
+	grep -q '^	\.forceimport	__oocc_model_large$$' $(WRK)/$*.tmp
+	sed '/^	\.forceimport	__oocc_model_large$$/d' $(WRK)/$*.tmp >$(WRK)/$*.s
+	$(RM) $(WRK)/$*.tmp
+	$(CA65) -o $@ $(WRK)/$*.s
+
+$(FAR_MS): $(WRK)/%.o: far/%.s $(wildcard string/*.s) string/farmove.inc Makefile | $(WRK)
+	$(CA65) -o $@ $<
+
+$(FAR_L): $(WRKL)/%.o: far/large/%.s Makefile | $(WRKL)
+	$(CA65) -o $@ $<
+
+$(LIB) $(LIB2): $(FAR_M)
+$(LIBL) $(LIB2L) $(LIBD): $(FAR_L)
+
 # OODOS 2.x's (C6(a)): the large model's shared objects but its heap and OOCLib's fopen modes, and oodos/'s. argv is
 # mainargs.o and args.o, linked only for a main() that takes parameters (plans/lean-start.md). The POSIX functions
 # (getcwd ... spawn) are a module each, so a program with its own of any (D-Flat's getcwd and chdir) still links
@@ -217,13 +244,13 @@ $(WRKD):
 # stub, string/farmove.inc), the runtime helpers, and the marker (free/model.s, LARGE's; free/model-medium.s,
 # MEDIUM's). test/oocc/free/link.sh checks that every import is met within each.
 #
-# FREE_FAR is the place for 1.5's unit 5 (oocc#18): the __far functions of <far.h> (_fmemcpy and the rest) that need
-# nothing outside the set, by name as FREE_STRING's, in the near-data models' libraries (MEDIUM's here; in LARGE
-# __far changes nothing). Empty until unit 5 adds them.
+# FREE_FAR (1.5's unit 5, oocc#18): the functions of <far.h> (_fmemcpy and the rest), which need nothing outside the
+# set, by name as FREE_STRING's. In MEDIUM's freestanding library they are LARGE's routines (FAR_M, below); in LARGE's
+# each is its plain function under a second name, and brings it.
 FREE_STRING := memchr memcmp memcpy memmove memset strcat strchr strcmp strcoll strcpy strcspn strlen strncat \
                strncmp strncpy strnlen_s strpbrk strrchr strspn strstr strxfrm
-FREE_FAR :=
-FREE_OBJS := $(addprefix $(WRKL)/,$(addsuffix .o,$(FREE_STRING))) $(RT_OBJ) $(WRKF)/model.o
+FREE_FAR := $(notdir $(basename $(wildcard far/large/_f*.s)))
+FREE_OBJS := $(addprefix $(WRKL)/,$(addsuffix .o,$(FREE_STRING) $(FREE_FAR))) $(RT_OBJ) $(WRKF)/model.o
 FREE_OBJS_M := $(addprefix $(WRK)/,$(addsuffix .o,$(FREE_STRING) $(FREE_FAR))) $(RT_OBJ) $(WRKFM)/model.o
 
 $(LIBF): $(FREE_OBJS) Makefile | $(TOP)/lib
