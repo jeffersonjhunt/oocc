@@ -1,7 +1,7 @@
 #!/bin/sh
 # oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
 # oocc's native 65816 tests: each test/oocc/c/*.c is compiled with cc65, assembled, linked with
-# the native library (lib/oocc.lib: crt0, the runtime and the C library), and run in run816, in a work folder
+# the native library (lib/oocc-medium.lib: crt0, the runtime and the C library), and run in run816, in a work folder
 # of its own (files it writes go there) with the words of its "args: ..." comment, if it has one, after the image
 # and stdin from /dev/null; its exit code must be the one its "expect: N" comment gives. It has 10,000,000 cycles,
 # or the number its "cycles: N" comment gives (C4(c): qsortbig.c).
@@ -21,9 +21,14 @@
 # The lean start's exit and flush cases (plans/lean-start.md), test/oocc/lean/*.c: each is run as above, and what it
 # writes to stdout must be its NAME.out exactly; unclosed.c's file, never closed, must hold what it wrote.
 # cl65 builds ret42.c for run816 in one line, its config and library named alone (found in cfg/ and lib/ beside
-# bin/) and the model by --data-model, and it must exit 42 (plans/clean-fork.md, unit 5's answers 3 and 4).
-# cc65 -t oodos with --data-model small, in either order, must stop at once, saying -t oodos is the large data model
-# (it compiled small, and the link then failed: plans/cleanup-after-1.0.md, item 4).
+# bin/) and the model by --model, and it must exit 42 (plans/clean-fork.md, unit 5's answers 3 and 4).
+# The model options (spec/abi-65816.md 9.1): cc65 -t oodos with --model medium (or the deprecated --data-model
+# small), in either order, must stop at once, saying -t oodos is LARGE (it compiled MEDIUM, and the link then failed:
+# plans/cleanup-after-1.0.md, item 4); --model small (SMALL isn't built yet) and a model that isn't one must be refused
+# too, writing nothing. With no option the model is MEDIUM, with -t oodos LARGE: each imports its marker and defines
+# its macro (__OOCC_MEDIUM__, __OOCC_LARGE__), as --model medium and large do. --data-model small and large, each
+# use, must warn that the option is deprecated, naming --model, and compile as --model medium and large do; by cl65
+# too, which passes --model and --data-model to the compiler.
 # cc65, ca65 and ld65 started by a bare name (argv[0] with no '/') that PATH doesn't find must still build ret42.c:
 # each looks for its own folder on PATH, and looped for ever when no folder held it (src/common/searchpath.c,
 # SearchPathBin). python3 starts them so, PATH an empty folder, each given 60 seconds.
@@ -34,12 +39,12 @@
 # OOCC_OPT: options given to every native compile here, "-O" for the optimizer's run (C3(c), plans/c3-optimiser.md
 # answer 2); empty, the compiler's own code.
 set -e
-# OOCC_MODEL: the data model (C4(c), spec/abi-65816.md section 9): small, the default, or large, which compiles
-# with --data-model large and links lib/oocc-large.lib by run816-large.cfg
-case ${OOCC_MODEL:-small} in
-    small) MODEL= ; LIBNAME=oocc ; CFGNAME=run816 ;;
-    large) MODEL="--data-model large" ; LIBNAME=oocc-large ; CFGNAME=run816-large ;;
-    *) echo "$0: OOCC_MODEL is small or large, not '$OOCC_MODEL'" >&2; exit 2 ;;
+# OOCC_MODEL: the model (C4(c), spec/abi-65816.md section 9): medium, the default (compiled with no option), or
+# large, which compiles with --model large and links lib/oocc-large.lib by run816-large.cfg
+case ${OOCC_MODEL:-medium} in
+    medium) MODEL= ; LIBNAME=oocc-medium ; CFGNAME=run816 ;;
+    large) MODEL="--model large" ; LIBNAME=oocc-large ; CFGNAME=run816-large ;;
+    *) echo "$0: OOCC_MODEL is medium or large, not '$OOCC_MODEL'" >&2; exit 2 ;;
 esac
 [ $# -eq 2 ] || { echo "usage: $0 RUN816 BINDIR" >&2; exit 2; }
 RUN816=$1
@@ -277,7 +282,7 @@ else
     echo "err/unusedset.c: didn't compile: $msgs"
     fail=$((fail + 1))
 fi
-# cl65 for run816: target none adds no library, --data-model reaches the compiler (a small object doesn't link
+# cl65 for run816: target none adds no library, --model reaches the compiler (a MEDIUM object doesn't link
 # with the large library), and ld65 finds the config and library by name
 set +e
 "$BIN/cl65" $MODEL $OOCC_OPT -C "$CFGNAME.cfg" -o "$W/cl65.bin" "$H/c/ret42.c" "$LIBNAME.lib" >"$W/cl65.log" 2>&1 &&
@@ -290,16 +295,82 @@ else
     echo "cl65 -C $CFGNAME.cfg ret42.c $LIBNAME.lib: exit $rc, expected 42: $(cat "$W/cl65.log")"
     fail=$((fail + 1))
 fi
-# -t oodos is the large data model: --data-model small with it, before or after, is refused, and nothing is written
-for a in "-t oodos --data-model small" "--data-model small -t oodos"; do
-    rm -f "$W/oodossmall.s"
+# The model options (spec/abi-65816.md 9.1). refused OPTIONS MESSAGE: cc65 OPTIONS stops at once with MESSAGE alone,
+# and writes nothing
+refused() {
+    rm -f "$W/refused.s"
     # (a's words split here as sh splits them)
-    if msg=$("$BIN/cc65" $OOCC_OPT $a -o "$W/oodossmall.s" "$H/c/ret42.c" 2>&1); then
-        echo "cc65 $a: compiled, expected an error"
+    # shellcheck disable=SC2086 # options are words
+    if msg=$("$BIN/cc65" $OOCC_OPT $1 -o "$W/refused.s" "$H/c/ret42.c" 2>&1); then
+        echo "cc65 $1: compiled, expected an error"
         fail=$((fail + 1))
-    elif [ "$msg" != "cc65: -t oodos is the large data model: --data-model small can't be used with it" ] ||
-        [ -e "$W/oodossmall.s" ]; then
-        echo "cc65 $a: refused, but not as expected: $msg"
+    elif [ "$msg" != "$2" ] || [ -e "$W/refused.s" ]; then
+        echo "cc65 $1: refused, but not as expected: $msg"
+        fail=$((fail + 1))
+    else
+        pass=$((pass + 1))
+    fi
+}
+# -t oodos is LARGE: --model medium with it (or the deprecated --data-model small), before or after, is refused
+for a in "-t oodos --model medium" "--model medium -t oodos"; do
+    refused "$a" "cc65: -t oodos is the LARGE model: --model medium can't be used with it"
+done
+dep="cc65: Warning: --data-model is deprecated, and goes after oocc 1.5"
+for a in "-t oodos --data-model small" "--data-model small -t oodos"; do
+    refused "$a" "$dep: use --model medium (--data-model small is MEDIUM)
+cc65: -t oodos is the LARGE model: --data-model small can't be used with it"
+done
+# SMALL isn't built yet; a model that isn't one
+refused "--model small" "cc65: --model small: SMALL is not built: oocc 1.5 unit 6 (--model medium or large)"
+refused "--model huge" "cc65: Invalid argument for --model: 'huge' (small, medium or large)"
+refused "--data-model medium" \
+    "cc65: Invalid argument for --data-model: 'medium' (small or large; deprecated: use --model)"
+# model OPTIONS: the marker cc65 OPTIONS imports, and the model macro it defines; nothing on stderr
+model() {
+    # shellcheck disable=SC2086 # options are words
+    printf '#ifdef __OOCC_MEDIUM__\nint medium;\n#endif\n#ifdef __OOCC_LARGE__\nint large;\n#endif\n' >"$W/model.c" &&
+        "$BIN/cc65" $OOCC_OPT $1 -o "$W/model.s" "$W/model.c" 2>"$W/model.err" && [ ! -s "$W/model.err" ] &&
+        echo "$(sed -n 's/^[[:space:]]*\.forceimport[[:space:]]*__oocc_model_\([a-z0-9]*\).*/\1/p' "$W/model.s")" \
+            "$(grep -o '^_\(medium\|large\)' "$W/model.s" | tr -d _ | tr '\n' ' ')"
+}
+# the default: MEDIUM with no target, LARGE with -t oodos; and --model's choice, either way
+for c in ":medium medium " "-t oodos:large large " "--model medium:medium medium " "--model large:large large " \
+    "--model large --model medium:medium medium " "-t oodos --model large:large large "; do
+    got=$(model "${c%%:*}" || echo "failed: $(cat "$W/model.err")")
+    if [ "$got" = "${c#*:}" ]; then
+        pass=$((pass + 1))
+    else
+        echo "cc65 ${c%%:*}: the marker and macro '$got', expected '${c#*:}'"
+        fail=$((fail + 1))
+    fi
+done
+# --data-model, deprecated: each use warns, naming --model, and compiles as --model's MEDIUM or LARGE does; cl65
+# passes it to the compiler, which warns, and --model too
+for m in small:medium large:large; do
+    o=${m%%:*} n=${m#*:}
+    # shellcheck disable=SC2086 # options are words
+    "$BIN/cc65" $OOCC_OPT --model "$n" -o "$W/new.s" "$H/c/ret42.c"
+    case $o in
+        small) want="$dep: use --model medium (--data-model small is MEDIUM)" ;;
+        large) want="$dep: use --model large" ;;
+    esac
+    # shellcheck disable=SC2086 # options are words
+    if ! msg=$("$BIN/cc65" $OOCC_OPT --data-model "$o" -o "$W/old.s" "$H/c/ret42.c" 2>&1); then
+        echo "cc65 --data-model $o: didn't compile: $msg"
+        fail=$((fail + 1))
+    elif [ "$msg" != "$want" ] || ! cmp -s "$W/old.s" "$W/new.s"; then
+        echo "cc65 --data-model $o: '$msg', expected '$want'; or its output isn't --model $n's"
+        fail=$((fail + 1))
+    else
+        pass=$((pass + 1))
+    fi
+    # shellcheck disable=SC2086 # options are words
+    msg=$("$BIN/cl65" $OOCC_OPT --data-model "$o" -S -o "$W/cl65old.s" "$H/c/ret42.c" 2>&1) || true
+    # shellcheck disable=SC2086 # options are words
+    "$BIN/cl65" $OOCC_OPT --model "$n" -S -o "$W/cl65new.s" "$H/c/ret42.c" 2>"$W/cl65new.err" || true
+    if [ "$msg" != "$want" ] || ! cmp -s "$W/cl65old.s" "$W/new.s" || ! cmp -s "$W/cl65new.s" "$W/new.s" ||
+        [ -s "$W/cl65new.err" ]; then
+        echo "cl65 --data-model $o, --model $n: '$msg' $(cat "$W/cl65new.err"), expected '$want' and --model's output"
         fail=$((fail + 1))
     else
         pass=$((pass + 1))

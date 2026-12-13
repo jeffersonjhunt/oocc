@@ -4,7 +4,7 @@
 # them. Not part of oocc's build or tests, and nothing here changes oocc.
 #
 # It copies src/common, src/ca65 and src/ld65 into WORKDIR, applies port.patch (the least that lets oocc compile
-# them: see the study), compiles every module with cc65 --data-model large -O, packs the modules into code
+# them: see the study), compiles every module with cc65 --model large -O, packs the modules into code
 # segments of at most about 60 KB (first fit, largest first: CODE, CODE2, CODE3 ...), and links each tool with
 # lib/oocc-large.lib by lib/run816-large.cfg. shim/ supplies what OOCLib lacks (access, isatty, stat) and a heap
 # over run816's banks 4 and 7-15 in place of the library's one bank (shim/heap.c), which says at exit how much it
@@ -42,7 +42,7 @@ tool() {
     # once into CODE, for the sizes
     for c in "$@"; do
         n=$(echo "$c" | tr / -); n=${n%.c}
-        "$T/bin/cc65" --data-model large -O -I common -I "$(dirname "$c")" -I shim/include -I "$T/include" \
+        "$T/bin/cc65" --model large -O -I common -I "$(dirname "$c")" -I shim/include -I "$T/include" \
             -o "$w/$n.s" "$c" 2>"$w/$n.err" || { cat "$w/$n.err" >&2; exit 1; }
         "$T/bin/ca65" -o "$w/$n.o" "$w/$n.s"
         echo "$("$T/bin/od65" --dump-segsize "$w/$n.o" | awk '/CODE:/{print $2}') $c" >> "$w/sizes.raw"
@@ -53,7 +53,7 @@ tool() {
         "$w/sizes.txt" > "$w/pack.txt"
     while read -r seg c; do
         n=$(echo "$c" | tr / -); n=${n%.c}
-        "$T/bin/cc65" --data-model large -O --code-name "$seg" -I common -I "$(dirname "$c")" -I shim/include \
+        "$T/bin/cc65" --model large -O --code-name "$seg" -I common -I "$(dirname "$c")" -I shim/include \
             -I "$T/include" -o "$w/$n.s" "$c" 2>"$w/$n.err" || { cat "$w/$n.err" >&2; exit 1; }
         "$T/bin/ca65" -o "$w/$n.o" "$w/$n.s"
     done < "$w/pack.txt"

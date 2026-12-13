@@ -1,7 +1,7 @@
 #!/bin/sh
 # oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
 # oocc C1(e1): test/corpus/val natively. Every program in test/corpus/val is compiled with cc65, linked with
-# lib/oocc.lib, and run in run816, and must exit 0, as it does on the 6502; but for those listed below, each
+# lib/oocc-medium.lib, and run in run816, and must exit 0, as it does on the 6502; but for those listed below, each
 # for its reason (plans/c1e-libc.md: answer 3 allows three reasons; the owner ruled on the others). Each runs in a
 # folder of its own, stdin from /dev/null (C1(e2): files lead to the host's, plans/c1e2-hostio.md). The list must
 # be exact: a listed program not in test/corpus/val fails the run. A compile that warns "Unknown pragma" fails
@@ -12,12 +12,12 @@
 # OOCC_OPT: options given to every native compile here, "-O" for the optimizer's run (C3(c), plans/c3-optimiser.md
 # answer 2); empty, the compiler's own code.
 set -e
-# OOCC_MODEL: the data model (C4(c), spec/abi-65816.md section 9): small, the default, or large, which compiles
-# with --data-model large and links lib/oocc-large.lib by run816-large.cfg
-case ${OOCC_MODEL:-small} in
-    small) MODEL= ; LIBNAME=oocc ; CFGNAME=run816 ;;
-    large) MODEL="--data-model large" ; LIBNAME=oocc-large ; CFGNAME=run816-large ;;
-    *) echo "$0: OOCC_MODEL is small or large, not '$OOCC_MODEL'" >&2; exit 2 ;;
+# OOCC_MODEL: the model (C4(c), spec/abi-65816.md section 9): medium, the default (compiled with no option), or
+# large, which compiles with --model large and links lib/oocc-large.lib by run816-large.cfg
+case ${OOCC_MODEL:-medium} in
+    medium) MODEL= ; LIBNAME=oocc-medium ; CFGNAME=run816 ;;
+    large) MODEL="--model large" ; LIBNAME=oocc-large ; CFGNAME=run816-large ;;
+    *) echo "$0: OOCC_MODEL is medium or large, not '$OOCC_MODEL'" >&2; exit 2 ;;
 esac
 
 # run FILE: 0 if FILE built natively and exited 0 in run816; otherwise 1, and the reason on stdout

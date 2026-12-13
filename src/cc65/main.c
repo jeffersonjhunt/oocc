@@ -120,7 +120,8 @@ static void Usage (void)
             "  --include-dir dir\t\tSet an include directory search path\n"
             "  --list-warnings\t\tList available warning types for -W\n"
             "  --local-strings\t\tEmit string literals immediately\n"
-            "  --data-model model\t\tNatively, the data model: small or large (oocc)\n"
+            "  --model model\t\t\tThe memory model: medium or large (oocc)\n"
+            "  --data-model model\t\tDeprecated: --model (small is MEDIUM, large LARGE) (oocc)\n"
             "  --rodata-name seg\t\tSet the name of the RODATA segment\n"
             "  --signed-chars\t\tDefault characters are signed\n"
             "  --standard std\t\tLanguage standard (c89, c99, cc65)\n"
@@ -448,25 +449,55 @@ static void OptLocalStrings (const char* Opt attribute ((unused)),
 
 
 
-/* oocc: the last --data-model given was small (refused with -t oodos) */
-static unsigned char DataModelSmallGiven = 0;
+/* oocc: the last model given was MEDIUM, by this option (refused with -t oodos) */
+static const char* MediumGiven = 0;
+
+
+
+static void SetModel (const char* Opt, unsigned char Large)
+/* oocc: natively, the memory model (spec/abi-65816.md 9.1), given by Opt:
+** MEDIUM (16-bit data pointers, data in bank 0) or LARGE (24-bit data
+** pointers, static data in a data bank: section 9). SMALL isn't built yet.
+*/
+{
+    DataModelLarge = Large;
+    MediumGiven = Large? 0 : Opt;
+}
+
+
+
+static void OptModel (const char* Opt attribute ((unused)), const char* Arg)
+/* Handle the --model option (oocc): small, medium or large (spec/abi-65816.md 9.1) */
+{
+    if (strcmp (Arg, "small") == 0) {
+        AbEnd ("--model small: SMALL is not built: oocc 1.5 unit 6 (--model medium or large)");
+    } else if (strcmp (Arg, "medium") == 0) {
+        SetModel ("--model medium", 0);
+    } else if (strcmp (Arg, "large") == 0) {
+        SetModel ("--model large", 1);
+    } else {
+        AbEnd ("Invalid argument for --model: '%s' (small, medium or large)", Arg);
+    }
+}
 
 
 
 static void OptDataModel (const char* Opt, const char* Arg)
-/* Handle the --data-model option (oocc): natively, small (16-bit data
-** pointers, data in bank 0) or large (24-bit data pointers, static data in a
-** data bank: spec/abi-65816.md section 9)
+/* Handle the --data-model option (oocc), deprecated through 1.5 and removed
+** in the release after (spec/abi-65816.md 9.1): small is MEDIUM (1.0's small
+** data model, not SMALL), large is LARGE. Each use warns.
 */
 {
     if (strcmp (Arg, "small") == 0) {
-        DataModelLarge = 0;
-        DataModelSmallGiven = 1;
+        fprintf (stderr, "%s: Warning: %s is deprecated, and goes after oocc 1.5: "
+                 "use --model medium (%s small is MEDIUM)\n", ProgName, Opt, Opt);
+        SetModel ("--data-model small", 0);
     } else if (strcmp (Arg, "large") == 0) {
-        DataModelLarge = 1;
-        DataModelSmallGiven = 0;
+        fprintf (stderr, "%s: Warning: %s is deprecated, and goes after oocc 1.5: use --model large\n",
+                 ProgName, Opt);
+        SetModel ("--data-model large", 1);
     } else {
-        AbEnd ("Invalid argument for %s: '%s' (small or large)", Opt, Arg);
+        AbEnd ("Invalid argument for %s: '%s' (small or large; deprecated: use --model)", Opt, Arg);
     }
 }
 
@@ -632,6 +663,7 @@ int main (int argc, char* argv[])
         { "--include-dir",          1,      OptIncludeDir           },
         { "--list-warnings",        0,      OptListWarnings         },
         { "--local-strings",        0,      OptLocalStrings         },
+        { "--model",                1,      OptModel                },
         { "--rodata-name",          1,      OptRodataName           },
         { "--signed-chars",         0,      OptSignedChars          },
         { "--standard",             1,      OptStandard             },
@@ -811,12 +843,13 @@ int main (int argc, char* argv[])
     /* Create the output file name if it was not explicitly given */
     MakeDefaultOutputName (InputFile);
 
-    /* oocc: OODOS's programs are the large data model only; a small one would
-    ** compile, then fail to link with oodos.lib (plans/cleanup-after-1.0.md,
-    ** item 4). -t oodos with --data-model small, in either order, stops here.
+    /* oocc: OODOS's programs are LARGE only; a MEDIUM one would compile, then
+    ** fail to link with oodos.lib (plans/cleanup-after-1.0.md, item 4;
+    ** spec/abi-65816.md 9.1). -t oodos with --model medium (or the deprecated
+    ** --data-model small), in either order, stops here.
     */
-    if (Target == TGT_OODOS && DataModelSmallGiven) {
-        AbEnd ("-t oodos is the large data model: --data-model small can't be used with it");
+    if (Target == TGT_OODOS && MediumGiven) {
+        AbEnd ("-t oodos is the LARGE model: %s can't be used with it", MediumGiven);
     }
 
     /* The CPU is the 65816, the native back end's. Define macros that allow
@@ -825,6 +858,8 @@ int main (int argc, char* argv[])
     CPU = CPU_65816;
     if (DataModelLarge) {
         DefineNumericMacro ("__OOCC_LARGE__", 1);
+    } else {
+        DefineNumericMacro ("__OOCC_MEDIUM__", 1);
     }
     DefineCpuMacros ();
 

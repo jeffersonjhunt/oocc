@@ -521,7 +521,7 @@ static void Link (void)
 
     /* Add the target library if it is not disabled. oocc: target none has
     ** none (none.lib went with cc65's 6502 targets); its program names its
-    ** library, e.g. oocc.lib for run816
+    ** library, e.g. oocc-medium.lib for run816
     */
     if (!NoTargetLib && Target != TGT_NONE)
     {
@@ -778,7 +778,7 @@ static void Usage (void)
             "  --cpu type\t\t\tSet CPU type\n"
             "  --create-dep name\t\tCreate a make dependency file\n"
             "  --create-full-dep name\tCreate a full make dependency file\n"
-            "  --data-model model\t\tNatively, the data model: small or large (oocc)\n"
+            "  --data-model model\t\tDeprecated: --model (small is MEDIUM, large LARGE) (oocc)\n"
             "  --data-name seg\t\tSet the name of the DATA segment\n"
             "  --debug\t\t\tDebug mode\n"
             "  --debug-info\t\t\tAdd debug info\n"
@@ -792,6 +792,7 @@ static void Usage (void)
             "  --listing name\t\tCreate an assembler listing file\n"
             "  --list-bytes n\t\tNumber of bytes per assembler listing line\n"
             "  --mapfile name\t\tCreate a map file\n"
+            "  --model model\t\t\tThe memory model: medium or large (oocc)\n"
             "  --no-target-lib\t\tDon't link the target library\n"
             "  --no-utf8\t\t\tDisable use of UTF-8 in diagnostics\n"
             "  --obj file\t\t\tLink this object file\n"
@@ -913,7 +914,9 @@ static void OptCodeName (const char* Opt attribute ((unused)), const char* Arg)
 
 
 static void OptDataModel (const char* Opt attribute ((unused)), const char* Arg)
-/* Handle the --data-model option (oocc): passed to the compiler */
+/* Handle the --data-model option (oocc, deprecated: --model): passed to the
+** compiler, which warns
+*/
 {
     CmdAddArg2 (&CC65, "--data-model", Arg);
 }
@@ -1106,6 +1109,14 @@ static void OptMapFile (const char* Opt attribute ((unused)), const char* Arg)
 
 
 
+static void OptModel (const char* Opt attribute ((unused)), const char* Arg)
+/* Handle the --model option (oocc, spec/abi-65816.md 9.1): passed to the compiler */
+{
+    CmdAddArg2 (&CC65, "--model", Arg);
+}
+
+
+
 static void OptNoTargetLib (const char* Opt attribute ((unused)),
                             const char* Arg attribute ((unused)))
 /* Disable the target library */
@@ -1290,6 +1301,7 @@ int main (int argc, char* argv [])
         { "--listing",             1, OptListing            },
         { "--list-bytes",          1, OptListBytes          },
         { "--mapfile",             1, OptMapFile            },
+        { "--model",               1, OptModel              },
         { "--no-target-lib",       0, OptNoTargetLib        },
         { "--no-utf8",             0, OptNoUtf8             },
         { "--obj",                 1, OptObj                },

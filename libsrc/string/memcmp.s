@@ -7,7 +7,7 @@
 ;
 ; C4(c): assembled with __OOCC_LARGE__ defined, the large data model's (spec/abi-65816.md section 9): s1 in A (low
 ; word) and X (bank), s2 at 4,s (4 bytes), n at 8,s, each pointer's bytes read by long addressing, [r0],y and
-; [r1],y, so in any bank. Without it, the small model's: bank-0 pointers read through DBR 0.
+; [r1],y, so in any bank. Without it, MEDIUM's: bank-0 pointers read through DBR 0.
 
         .setcpu "65816"
         .a16
@@ -17,7 +17,7 @@
 .ifdef __OOCC_LARGE__
         .forceimport __oocc_model_large  ; 24-bit pointers: the large model's (spec/abi-65816.md 9.1)
 .else
-        .forceimport __oocc_model_small  ; bank-0 pointers: the small model's (spec/abi-65816.md 9.1)
+        .forceimport __oocc_model_medium ; bank-0 pointers: MEDIUM's (spec/abi-65816.md 9.1)
 .endif
 
 r0      = $00                   ; scratch, through D
@@ -25,7 +25,7 @@ r1      = $04
 
         .segment "LIBCODE"
 
-; S1 op, S2 op: op on s1's (s2's) byte at Y: (r0),y and (r1),y in the small model, [r0],y and [r1],y in the large
+; S1 op, S2 op: op on s1's (s2's) byte at Y: (r0),y and (r1),y in MEDIUM, [r0],y and [r1],y in LARGE
 .macro  S1      op
 .ifdef __OOCC_LARGE__
         op      [r0],y

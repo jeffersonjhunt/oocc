@@ -533,12 +533,14 @@ static void CheckAlign (const SegDesc* SD, const MemoryArea* M, unsigned long Re
 
 static int HoldsC (const MemoryArea* M)
 /* Whether a module compiled from C has bytes in a memory area: cc65's native
-** output imports its data model's guard, __oocc_model_small or
-** __oocc_model_large (spec/abi-65816.md 9.1), in every module, whatever it
-** holds (a library's assembly may too, which only makes this stricter)
+** output imports its model's marker, __oocc_model_medium or
+** __oocc_model_large (spec/abi-65816.md 9.1; 1.0's MEDIUM objects
+** __oocc_model_small), in every module, whatever it holds (a library's
+** assembly may too, which only makes this stricter)
 */
 {
     unsigned Small = GetStringId ("__oocc_model_small");
+    unsigned Medium = GetStringId ("__oocc_model_medium");
     unsigned Large = GetStringId ("__oocc_model_large");
     unsigned J, K, L;
 
@@ -551,7 +553,7 @@ static int HoldsC (const MemoryArea* M)
             }
             for (L = 0; L < CollCount (&Sec->Obj->Imports); ++L) {
                 const Import* I = CollConstAt (&Sec->Obj->Imports, L);
-                if (I->Name == Small || I->Name == Large) {
+                if (I->Name == Small || I->Name == Medium || I->Name == Large) {
                     return 1;
                 }
             }

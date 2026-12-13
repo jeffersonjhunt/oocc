@@ -1,7 +1,7 @@
 # OOCLib: oocc's C library
 
 OOCLib is the C library of oocc's native 65816 toolchain, compiled by oocc itself (`cc65 -O`). It is the hosted
-library in every native library `make lib` builds (`lib/oocc.lib` and `oocc-large.lib` for run816, `oo2.lib` and
+library in every native library `make lib` builds (`lib/oocc-medium.lib` and `oocc-large.lib` for run816, `oo2.lib` and
 `oo2-large.lib` for the OO-2, `oodos.lib` for OODOS 2.x programs) and string.h's part of the freestanding
 `oocc-free-large.lib`. Its sources are here, in `libsrc/ooclib` (`functions/`, and `platform/oocc/`, the glue over
 oocc's system layer); its headers are `include/`'s C headers and `include/ooclib/`. Its test drivers, one in each
@@ -128,9 +128,9 @@ about 2 now (`test/oodos/first.c`'s `buffer` run checks the writes are few).
 
 ## The large data model (oocc C4(c), spec/abi-65816.md section 9)
 
-OOCLib is compiled in both data models (`lib/oocc.lib` and `lib/oocc-large.lib`). Under
-`__OOCC_LARGE__`, which cc65 defines for `--data-model large`, data pointers are 24 bits in 4 bytes, and three
-things change; the small model's code is as before:
+OOCLib is compiled in both models (`lib/oocc-medium.lib` and `lib/oocc-large.lib`). Under
+`__OOCC_LARGE__`, which cc65 defines for `--model large`, data pointers are 24 bits in 4 bytes, and three
+things change; MEDIUM's code is as before:
 
 - `_OOCLIB_config.h`: `intptr_t` and `uintptr_t` are `long` and `unsigned long` (PDCLib's static asserts want
   them as wide as a pointer), and `offsetof` converts through `unsigned long`, as cc65 warns of a 4-byte pointer

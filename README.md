@@ -10,8 +10,8 @@ changed since is in [CHANGELOG.md](CHANGELOG.md).
 - **A native 65816 code generator**, cc65's only one: native mode with 16-bit registers, calls by `JSL`/`RTL`,
   arguments and locals on the hardware stack, the compiler's registers on the direct page
   ([spec/abi-65816.md](spec/abi-65816.md)).
-- **Two data models:** small, data in one 64 KB bank with 16-bit pointers; and large (`--data-model large`), data
-  anywhere with 24-bit pointers. Code spans banks in both.
+- **Two memory models:** MEDIUM, the default, data in one 64 KB bank with 16-bit pointers; and LARGE
+  (`--model large`), data anywhere with 24-bit pointers. Code spans banks in both.
 - **Two targets:** `none`, programs linked by a config you name (run816's, or the OO-2's `oo2.cfg` with
   `oo2.lib` for images the ROM monitor calls); and `oodos`, programs for OODOS 2.x (`cl65 -t oodos`), which ld65
   writes as `.816` files, the format OODOS loads.

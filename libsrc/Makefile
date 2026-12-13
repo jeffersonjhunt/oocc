@@ -1,6 +1,6 @@
 # oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
-# oocc: the native 65816 C library, lib/oocc.lib (plans/c1e-libc.md, part 3), compiled by oocc itself
-# (cc65 -O). Built by "make lib" (the top-level Makefile's, or here).
+# oocc: the native 65816 C library, lib/oocc-medium.lib (plans/c1e-libc.md, part 3; oocc.lib until 1.5), compiled
+# by oocc itself (cc65 -O). Built by "make lib" (the top-level Makefile's, or here).
 #
 # What it holds:
 #   ooclib/                 OOCLib, the C library, from PDCLib (CC0): see ooclib/README.md
@@ -20,7 +20,7 @@
 # configs are in ../cfg too. ld65 finds them by name in cfg/ (beside its bin/, or installed in share/oocc/cfg).
 #
 # lib/oo2.lib and lib/oo2.cfg (plans/c2-oo2.md, answer 5) are the same library for the OO-2 under its ROM's
-# monitor: every object but crt0 and the system layer (sys/sys.c, sys/host.s) is oocc.lib's, and oo2/'s
+# monitor: every object but crt0 and the system layer (sys/sys.c, sys/host.s) is oocc-medium.lib's, and oo2/'s
 # take their place.
 #
 # lib/oodos.lib and lib/oodos.cfg (C6(a), plans/c6-oodos-programs.md) are the large model's library for OODOS 2.x
@@ -34,12 +34,12 @@
 # which exports the model's mark; oocc-large.lib's own objects but the mark's. No crt0, system layer or heap,
 # and no config: the image brings its own (doc/oodos.md; spec/abi-65816.md 9.7).
 #
-# C4(c): each is built for both data models (spec/abi-65816.md section 9): the small model's as above, and the
-# large model's, lib/oocc-large.lib with run816-large.cfg and lib/oo2-large.lib with oo2-large.cfg. The C
-# sources are compiled once per model (cc65 --data-model large for the large one), each model in its own work
-# folder; each assembly source is assembled once per model too, the large one with __OOCC_LARGE__ defined
-# (ca65 -D), which selects its code and the model it imports (9.1). rt816.s and oo2/bios.s are model-free: one
-# object each, in both models' libraries.
+# C4(c): each is built for both models (spec/abi-65816.md section 9): MEDIUM's as above, and LARGE's,
+# lib/oocc-large.lib with run816-large.cfg and lib/oo2-large.lib with oo2-large.cfg. The C sources are compiled
+# once per model (cc65 --model large for LARGE), each model in its own work folder (MEDIUM's libwrk/oocc); each
+# assembly source is assembled once per model too, LARGE's with __OOCC_LARGE__ defined (ca65 -D), which selects
+# its code and the marker it imports (9.1). rt816.s and oo2/bios.s are model-free: one object each, in both
+# models' libraries.
 
 ifneq ($(shell echo),)
   CMD_EXE = 1
@@ -48,7 +48,7 @@ endif
 TOP     := ..
 BIN     := $(TOP)/bin
 WRK     := $(TOP)/libwrk/oocc
-LIB     := $(TOP)/lib/oocc.lib
+LIB     := $(TOP)/lib/oocc-medium.lib
 CFG     := $(TOP)/lib/run816.cfg
 WRK2    := $(TOP)/libwrk/oo2
 LIB2    := $(TOP)/lib/oo2.lib
@@ -98,7 +98,7 @@ C_SRCS :=                                                                       
     $(wildcard time/*.c)                                                                                      \
     $(wildcard conio/*.c)
 
-# Assembled once per model, but for the model-free rt816.s (MODEL_FREE), assembled once, into the small model's folder
+# Assembled once per model, but for the model-free rt816.s (MODEL_FREE), assembled once, into MEDIUM's folder
 S_SRCS := crt0.s rt816.s setjmp.s sys/host.s string/memcpy.s string/memmove.s string/memset.s string/memcmp.s
 MODEL_FREE := rt816.s
 
@@ -178,7 +178,7 @@ $(1) $(2):
 endef
 
 $(eval $(call MODEL_RULES,$(WRK),$(WRK2),$(LIB),$(CFG),$(LIB2),$(CFG2),$(TOP)/cfg/run816.cfg,$(TOP)/cfg/oo2.cfg,,))
-$(eval $(call MODEL_RULES,$(WRKL),$(WRK2L),$(LIBL),$(CFGL),$(LIB2L),$(CFG2L),$(TOP)/cfg/run816-large.cfg,$(TOP)/cfg/oo2-large.cfg,--data-model large,-D __OOCC_LARGE__=1))
+$(eval $(call MODEL_RULES,$(WRKL),$(WRK2L),$(LIBL),$(CFGL),$(LIB2L),$(CFG2L),$(TOP)/cfg/run816-large.cfg,$(TOP)/cfg/oo2-large.cfg,--model large,-D __OOCC_LARGE__=1))
 
 # OODOS 2.x's (C6(a)): the large model's shared objects but its heap and OOCLib's fopen modes, and oodos/'s. argv is
 # mainargs.o and args.o, linked only for a main() that takes parameters (plans/lean-start.md). The POSIX functions
@@ -199,7 +199,7 @@ $(CFGDB): $(TOP)/cfg/oodos-bank.cfg | $(TOP)/lib
 
 $(WRKD)/%.o: oodos/%.c sys/oocc_sys.h oodos/oodos_lib.h $(wildcard $(TOP)/include/*.h $(TOP)/include/*/*.h) \
                $(CC65) Makefile | $(WRKD)
-	$(CC65) $(CFLAGS) --data-model large -D __OOCC_LARGE__=1 -D __OODOS__=1 -o $(WRKD)/$*.s $<
+	$(CC65) $(CFLAGS) --model large -D __OOCC_LARGE__=1 -D __OODOS__=1 -o $(WRKD)/$*.s $<
 	$(CA65) -o $@ $(WRKD)/$*.s
 
 $(WRKD)/%.o: oodos/%.s Makefile | $(WRKD)

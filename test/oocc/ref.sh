@@ -2,7 +2,7 @@
 # oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
 # oocc C1(e2): test/corpus/ref natively, as upstream ran it on the 6502 (cc65's test/ref/Makefile): each program is
 # built by the host's gcc with upstream's flags and run, giving the reference output, and built with cc65,
-# linked with lib/oocc.lib and run in run816; the two standard outputs must be equal (test/corpus/isequal.c, as
+# linked with lib/oocc-medium.lib and run in run816; the two standard outputs must be equal (test/corpus/isequal.c, as
 # upstream compares them) and the native run must exit 0. Each run is in a folder of its own holding copies of
 # test/corpus/ref's input files (*.in), with stdin from /dev/null, so nothing is written in the tree
 # (plans/c1e2-hostio.md, answer 1). The programs listed below are not run, each for its reason; the list must be
@@ -15,12 +15,12 @@ set -e
 # cc65's test/ref/Makefile's CFLAGS
 GCCFLAGS="-std=gnu17 -O2 -Wall -W -Wextra -funsigned-char -fwrapv -fno-strict-overflow -Wno-error=implicit-int
 -Wno-error=int-conversion"
-# OOCC_MODEL: the data model (C4(c), spec/abi-65816.md section 9): small, the default, or large, which compiles
-# with --data-model large and links lib/oocc-large.lib by run816-large.cfg
-case ${OOCC_MODEL:-small} in
-    small) MODEL= ; LIBNAME=oocc ; CFGNAME=run816 ;;
-    large) MODEL="--data-model large" ; LIBNAME=oocc-large ; CFGNAME=run816-large ;;
-    *) echo "$0: OOCC_MODEL is small or large, not '$OOCC_MODEL'" >&2; exit 2 ;;
+# OOCC_MODEL: the model (C4(c), spec/abi-65816.md section 9): medium, the default (compiled with no option), or
+# large, which compiles with --model large and links lib/oocc-large.lib by run816-large.cfg
+case ${OOCC_MODEL:-medium} in
+    medium) MODEL= ; LIBNAME=oocc-medium ; CFGNAME=run816 ;;
+    large) MODEL="--model large" ; LIBNAME=oocc-large ; CFGNAME=run816-large ;;
+    *) echo "$0: OOCC_MODEL is medium or large, not '$OOCC_MODEL'" >&2; exit 2 ;;
 esac
 
 # run FILE: 0 if FILE's native output equals gcc's; otherwise 1, and the reason on stdout

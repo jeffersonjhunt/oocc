@@ -14,7 +14,7 @@
 # stack are printed, and kept in OUTDIR if one is given.
 #
 # C4(d): OOCC_MODEL=large builds the trial in the large data model (spec/abi-65816.md section 9,
-# plans/c4-large-data.md): every C file with --data-model large, s1.s with __OOCC_LARGE__ defined, linked with
+# plans/c4-large-data.md): every C file with --model large, s1.s with __OOCC_LARGE__ defined, linked with
 # lib/oo2-large.lib by lib/oo2-large.cfg, whose code banks are oo2.cfg's, so the files are packed as above. Its static
 # data is in the data bank (4), and main816.c reaches the RAM device by C pointers. The checks are the same. Its code
 # is larger than the small model's: with every liboofs file in it the image would be more than the harness takes
@@ -24,12 +24,12 @@
 # whole, as in the small model.
 #
 # Usage: test/oo2/s1.sh BINDIR [OUTDIR]
-# OOCC_MODEL: small, the default, or large
+# OOCC_MODEL: medium, the default, or large
 set -e
-case ${OOCC_MODEL:-small} in
-    small) MODEL= ; LIBNAME=oo2 ; ASMODEL= ;;
-    large) MODEL="--data-model large" ; LIBNAME=oo2-large ; ASMODEL="-D __OOCC_LARGE__=1" ;;
-    *) echo "$0: OOCC_MODEL is small or large, not '$OOCC_MODEL'" >&2; exit 2 ;;
+case ${OOCC_MODEL:-medium} in
+    medium) MODEL= ; LIBNAME=oo2 ; ASMODEL= ;;
+    large) MODEL="--model large" ; LIBNAME=oo2-large ; ASMODEL="-D __OOCC_LARGE__=1" ;;
+    *) echo "$0: OOCC_MODEL is medium or large, not '$OOCC_MODEL'" >&2; exit 2 ;;
 esac
 [ $# -ge 1 ] || { echo "usage: $0 BINDIR [OUTDIR]" >&2; exit 2; }
 BIN=$(cd "$1" && pwd)
@@ -152,4 +152,4 @@ for f in "$OOFS"/lib/*.c; do
 done
 echo "liboofs: $lib bytes of code, $ro of constants; the image $(wc -c <"$OUT/s1.bin") bytes"
 rm -rf "$W"
-[ "$fail" -eq 0 ] && echo "oocc's S1 trial on the OO-2 (${OOCC_MODEL:-small} model): passed"
+[ "$fail" -eq 0 ] && echo "oocc's S1 trial on the OO-2 (${OOCC_MODEL:-medium} model): passed"

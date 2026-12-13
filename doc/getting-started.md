@@ -64,7 +64,7 @@ RUN816=$(sh ci/run816.sh build-run816)
 Compile, assemble and link with the library by its config, in one line, and run:
 
 ```
-cl65 -O -C run816.cfg -o hello.bin hello.c oocc.lib
+cl65 -O -C run816.cfg -o hello.bin hello.c oocc-medium.lib
 $RUN816 hello.bin
 ```
 
@@ -74,7 +74,7 @@ The steps one by one:
 ```
 cc65 -O hello.c -o hello.s
 ca65 hello.s -o hello.o
-ld65 -C run816.cfg -o hello.bin hello.o oocc.lib
+ld65 -C run816.cfg -o hello.bin hello.o oocc-medium.lib
 ```
 
 run816's exit code is the program's; a crash is 255 and a cycle limit (`-x`) 254.
@@ -82,24 +82,27 @@ run816's exit code is the program's; a crash is 255 and a cycle limit (`-x`) 254
 The headers are found without `-I`. cc65 searches `include/` beside its `bin/`. `-I` adds a folder of your own
 headers.
 
-## The data models
+## The memory models
 
-| | small (the default) | large (`--data-model large`) |
+| | MEDIUM (the default; `--model medium`) | LARGE (`--model large`) |
 |---|---|---|
 | Data pointers | 16 bits; all data in bank 0 | 24 bits; static data in one data bank, the heap in any bank |
 | Code | any bank; every call is `JSL` | the same |
-| Predefines | | `__OOCC_LARGE__` (1) |
-| run816's library and config | `oocc.lib`, `run816.cfg` | `oocc-large.lib`, `run816-large.cfg` |
+| Predefines | `__OOCC_MEDIUM__` (1) | `__OOCC_LARGE__` (1) |
+| run816's library and config | `oocc-medium.lib`, `run816.cfg` | `oocc-large.lib`, `run816-large.cfg` |
 | The OO-2's (an image its ROM monitor calls) | `oo2.lib`, `oo2.cfg` | `oo2-large.lib`, `oo2-large.cfg` |
 | OODOS 2.x's | | `oodos.lib`, `oodos.cfg` (`cl65 -t oodos`), `oodos-bank.cfg` (`--bank-align`) |
 | Freestanding (no crt0, system layer or heap) | | `oocc-free-large.lib`, with your own config |
 
-A program is one model throughout: an object of the other model doesn't link. Hand-written assembly for the large
-model is assembled with `ca65 -D __OOCC_LARGE__=1`. The large model, for run816:
+A program is one model throughout: an object of the other model doesn't link. Hand-written assembly for LARGE is
+assembled with `ca65 -D __OOCC_LARGE__=1`. LARGE, for run816:
 
 ```
-cl65 -O --data-model large -C run816-large.cfg -o hello.bin hello.c oocc-large.lib
+cl65 -O --model large -C run816-large.cfg -o hello.bin hello.c oocc-large.lib
 ```
+
+oocc 1.0's `--data-model small` and `large` still work through 1.5, with a warning: they are `--model medium` and
+`--model large`. 1.0's `oocc.lib` is `oocc-medium.lib` from 1.5.
 
 The calling convention, the memory layout and both models are in [spec/abi-65816.md](../spec/abi-65816.md).
 
@@ -110,11 +113,11 @@ The calling convention, the memory layout and both models are in [spec/abi-65816
 | `bin/` | `bin/` | the tools |
 | `include/` | `share/oocc/include/` | the C headers: the C library's (OOCLib's, from PDCLib) and cc65's few |
 | `asminc/` | `share/oocc/asminc/` | ca65's include files and macro packages (`oocc816.inc`, `longbranch.mac`) |
-| `lib/` | `share/oocc/lib/` | the libraries (`oocc.lib`, `oocc-large.lib`, `oocc-free-large.lib`, `oo2*.lib`, `oodos.lib`), and copies of their configs |
+| `lib/` | `share/oocc/lib/` | the libraries (`oocc-medium.lib`, `oocc-large.lib`, `oocc-free-large.lib`, `oo2*.lib`, `oodos.lib`), and copies of their configs |
 | `cfg/` | `share/oocc/cfg/` | the link configs (`run816*.cfg`, `oo2*.cfg`, `oodos*.cfg`), found by name by `ld65 -C` and `-t oodos` |
 | `libsrc/` | | the libraries' sources; `make lib` builds them |
 
-ld65 finds a library named without a path (`oocc.lib`) in `lib/`, and a config named without a path in `cfg/`,
+ld65 finds a library named without a path (`oocc-medium.lib`) in `lib/`, and a config named without a path in `cfg/`,
 beside its `bin/` or installed.
 
 ## The environment

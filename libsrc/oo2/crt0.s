@@ -27,9 +27,10 @@
         .export initmainargs : absolute = 1     ; the compiler's import for a main() with parameters: this start-up
                                                 ; always passes them (plans/lean-start.md)
 .ifdef __OOCC_LARGE__
-        .export __oocc_model_large : absolute = 1       ; the large data model's (spec/abi-65816.md 9.1)
+        .export __oocc_model_large : absolute = 1       ; LARGE's marker (spec/abi-65816.md 9.1)
 .else
-        .export __oocc_model_small : absolute = 1       ; the small data model's (spec/abi-65816.md 9.1)
+        .export __oocc_model_medium : absolute = 1      ; MEDIUM's marker (spec/abi-65816.md 9.1)
+        .export __oocc_model_small : absolute = 1       ; and its alias, which 1.0's small-model objects import
 .endif
         .export __oo2_mark              ; void _oo2_mark(unsigned id): an RTL at $010004
         .export __oocc_exit             ; void _oocc_exit(int status), ../sys/oocc_sys.h
