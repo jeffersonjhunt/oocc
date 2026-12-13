@@ -2732,12 +2732,55 @@ static unsigned OptPromoteSlots (CodeSeg* S)
 
 
 
+/* The bytes of r0-r3 (bit n, byte n) each runtime helper reads, as
+** libsrc/rt816.s has them (oocc#8, F4): the 16-bit ones their right operand
+** in r0 and r0+1, the 32-bit ones in r0 to r0+3, and __callr0 its target in
+** r0 to r0+2 (the bank byte read with A 8 bits wide). Each writes the r1 and
+** r2 it uses before reading them, and none reads r3. test/oocc/run.sh checks
+** this table against rt816.s: its names are the helpers rt816.s exports, and
+** each helper, run with the bytes outside its entry filled one way and then
+** another, gives the same result. A call to any other name not a C
+** function's (_name) reads all of them.
+*/
+static const struct {
+    const char* Name;
+    unsigned    Reads;
+} HelperReads[] = {
+    { "__callr0",       0x0007 },
+    { "n816_mul16",     0x0003 },
+    { "n816_mul32",     0x000F },
+    { "n816_sdiv16",    0x0003 },
+    { "n816_sdiv32",    0x000F },
+    { "n816_smod16",    0x0003 },
+    { "n816_smod32",    0x000F },
+    { "n816_udiv16",    0x0003 },
+    { "n816_udiv32",    0x000F },
+    { "n816_umod16",    0x0003 },
+    { "n816_umod32",    0x000F },
+};
+
+
+
+static unsigned CallReads (const char* Name)
+/* The bytes of r0-r3 a JSL to Name reads (bit n, byte n) */
+{
+    unsigned I;
+    for (I = 0; I < sizeof (HelperReads) / sizeof (HelperReads[0]); ++I) {
+        if (strcmp (Name, HelperReads[I].Name) == 0) {
+            return HelperReads[I].Reads;
+        }
+    }
+    return Name[0] == '_'? 0 : 0xFFFF;  /* _name: a C function's, section 3 */
+}
+
+
+
 /* DeadScratch: a store to r0-r3 whose bytes nothing reads before they are
 ** written again, on every path (loops followed), goes. What reads them: an
 ** operand on them (two bytes, three through [rN]), and a call but to a C
-** function (_name: section 3 passes nothing in r0-r3; a runtime helper's
-** operand is in r0, __callr0's target too). At an RTL they are dead
-** (scratch: section 5). Anything Effect doesn't know (but SEP and REP), an
+** function (_name: section 3 passes nothing in r0-r3): a runtime helper the
+** bytes HelperReads gives it, anything else all of them. At an RTL they are
+** dead (scratch: section 5). Anything Effect doesn't know (but SEP and REP), an
 ** operand reaching the direct page other than by r0-r7 by name, or a jump
 ** that isn't to a label here, ends the scan unproven. A store kills its
 ** bytes only with its width known (AWidths). PromoteSlots's pointers used in
@@ -2794,12 +2837,7 @@ static int DPDeadAll (CodeSeg* S, const unsigned char* M8, unsigned I, unsigned 
                 break;                          /* all scratch, dead */
             }
             if (Is (E, "jsl")) {
-                /* a C function's arguments are in A, X and the stack; a
-                ** runtime helper's (n816_*) and __callr0's in r0 too
-                */
-                if (E->Arg[0] != '_' || strcmp (E->Arg, "__callr0") == 0) {
-                    Reads = 0xFFFF;
-                }
+                Reads = CallReads (E->Arg);
             } else if (!Is (E, "sep") && !Is (E, "rep") && Effect (E).Stop) {
                 Dead = 0;
                 break;
