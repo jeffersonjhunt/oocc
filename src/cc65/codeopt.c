@@ -1256,7 +1256,11 @@ static unsigned OptUnreadPush (CodeSeg* S)
 ** (PLA, PLX or PLY): no label, branch, call or return, nothing Effect doesn't
 ** know, nor TSC or TCS, and no n,s or (n,s),y operand touching the word; those
 ** above it are made two less. The pull's register and N/Z must be dead after
-** it: they keep what they held before it.
+** it: they keep what they held before it. Or, where the pull takes the word
+** back into the register that pushed it, unchanged between, only N/Z must be
+** dead: the register holds the word already (oocc#8, F3: "pha; pla" in a
+** signed compare, once RegTrack has taken out the load and store between,
+** "lda r4; pha; pla; sec; sbc r4+2", 9 cycles a pass).
 ** All of it with A 16 bits wide (AWidths): an 8-bit PHA or PLA (a char local
 ** given its value, "sep #$20; pha; rep #$20") moves S by one byte, and no REP
 ** or SEP between. X and Y are always 16 bits wide in the compiler's code.
@@ -1310,8 +1314,18 @@ static unsigned OptUnreadPush (CodeSeg* S)
         {
             CodeEntry* Q = CS_GetEntry (S, K);
             unsigned Reg = Is (Q, "pla")? R_A : (Is (Q, "plx")? R_X : R_Y);
+            unsigned Pushed = Is (P, "pha")? R_A : (Is (P, "phx")? R_X : R_Y);
+            unsigned Dead = Reg | R_NZ;
             unsigned J;
-            if (!RegsDead (S, K + 1, Reg | R_NZ)) {
+            if (Reg == Pushed) {
+                /* the same register: kept if nothing between writes it */
+                for (J = I + 1; J < K && (Effect (CS_GetEntry (S, J)).Writes & Reg) == 0; ++J) {
+                }
+                if (J == K) {
+                    Dead = R_NZ;
+                }
+            }
+            if (!RegsDead (S, K + 1, Dead)) {
                 ++I;
                 continue;
             }

@@ -7,6 +7,7 @@
 # or the number its "cycles: N" comment gives (C4(c): qsortbig.c).
 # run816 turns a crash into 255 and a hang into 254; a function that leaves the stack unbalanced does one or the
 # other, since its RTL returns somewhere else.
+# Under -O, c/signloop.c's signed loops must have no PHA with a PLA straight after it (oocc#8, F3).
 # test/oocc/abi/calls.s, the convention's call sequences by hand, must exit 42 too.
 # test/oocc/asm/emptydef.s, ca65's `.define X ()' (plans/o816-layouts.md, answer 4), must assemble to cc65 2.19's
 # bytes, beside a `.define' with parameters, one without a list and a classic `.macro', unchanged.
@@ -113,6 +114,18 @@ if [ $((pass + fail)) -eq 0 ]; then
     rm -rf "$W"
     exit 1
 fi
+# oocc#8, F3: under -O, signloop.c's loops (their compare built as it was) have no PHA with a PLA straight after it
+case " $OOCC_OPT " in
+    *" -O "*)
+        got=$(awk '/^\.proc\t_/ { p = $2 } /^\.endproc/ { p = "" }
+                   p != "" && prev ~ /^\tpha$/ && $0 ~ /^\tpla$/ { print p } { prev = $0 }' "$W/signloop.s" | tr '\n' ' ')
+        if [ -f "$W/signloop.s" ] && [ -z "$got" ]; then
+            pass=$((pass + 1))
+        else
+            echo "c/signloop.c, -O: a PHA and PLA left together in ${got:-(no signloop.s)}"
+            fail=$((fail + 1))
+        fi ;;
+esac
 CYCLES=10000000
 for t in "$H"/lean/*.c; do
     n=$(basename "$t" .c)
