@@ -183,7 +183,7 @@ a crt0 would, then calls the C by `JSL`:
 - the large model's mark, `__oocc_model_large`, comes from the library, so the entry needn't export it. A `head.s`
   that exports it too is harmless but redundant: the linker then never takes the library's module for it.
 
-`test/oocc/free/entry.s` and `free.cfg` are a worked example.
+`test/oocc/free/entry.s` and `free-large.cfg` are a worked example.
 
 **The guarantee** (spec 9.7): every routine reaches its data only through its arguments, the stack and the direct
 page as D points to it; assumes neither DBR = 0 nor any particular D; reads no crt0 variable; and `memcpy`,
@@ -191,6 +191,16 @@ page as D points to it; assumes neither DBR = 0 nor any particular D; reads no c
 part: DBR is the calling C's data bank, D a direct page of its own (an interrupt handler's too, section 8), and the
 stack in bank 0. `test/oocc/free/run.sh` holds it under run816, with D at $2A00, DBR bank 3 and buffers in four
 other banks, and with a long `memcpy` interrupted by run816's `--irq`.
+
+**MEDIUM's, `lib/oocc-free-medium.lib`** (from 1.5), is the same for an image whose C is MEDIUM (an OODOS program
+never is: spec section 2): the same functions, compiled for MEDIUM, and a module exporting MEDIUM's marker,
+`__oocc_model_medium`, and its alias `__oocc_model_small` (9.1). Compile with no model option (or `--model medium`).
+The caller's part is MEDIUM's: DBR is 0 and the data in bank 0, as at every MEDIUM call, D a direct page of its own,
+and the stack in bank 0. Its `memcpy`, `memmove` and `memset` move within bank 0 by an `MVN` or `MVP` in the
+library's code, so they need no stub and the stack needn't be executable; an interrupted move goes on when the
+handler returns, so they too may be called from a handler that interrupted another call to them.
+`test/oocc/free/run.sh` holds it in MEDIUM too (`OOCC_MODEL=medium`, `free-medium.cfg`): D at $2A00, the buffers in
+four 8 KB windows of bank 0, and the long `memcpy` interrupted.
 
 ## Pointers and banks
 

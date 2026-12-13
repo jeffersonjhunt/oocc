@@ -12,7 +12,9 @@ only). A changed path with no rule exits 1: it never means "nothing to run".
 
 check: every tracked path and every untracked one not ignored (with --commit REV, REV's tree instead) matches a rule,
 and every name a rule gives is one of ci/check.sh's (its `when GROUP SUITE` lines name both), run816, none or full
-(everything, as with no argument). Each `when` line's group must be one of GROUPS, and each suite chosen by some rule.
+(everything, as with no argument). A name may carry a model, NAME@MODEL: NAME's steps in that model alone (a `when`
+line's model is its command's OOCC_MODEL=MODEL); it must name a step that runs in MODEL. Each `when` line's group
+must be one of GROUPS, and each suite chosen by some rule (in some model, or in every one).
 
 The map and check.sh are read from the working tree, or from REV with --map REV (select) or --commit REV (check).
 """
@@ -24,8 +26,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 MAP, CHECK = "ci/test-map.txt", "ci/check.sh"
-# check.sh's choosable steps: `when GROUP SUITE COMMAND...`
-WHEN = re.compile(r"^\s*when ([\w-]+) ([\w-]+) ", re.M)
+# check.sh's choosable steps: `when GROUP SUITE COMMAND...`, and a step's model: OOCC_MODEL=MODEL in its command
+WHEN = re.compile(r"^\s*when ([\w-]+) ([\w-]+) (.*)$", re.M)
+MODEL = re.compile(r"\bOOCC_MODEL=(\w+)")
 # the groups a `when` line may name; its suite is a test folder's own (or the group again)
 GROUPS = {"asm", "native", "diff", "oo2", "oodos", "oodos-suites"}
 EXTRA = {"run816", "none", "full"}
@@ -59,10 +62,22 @@ def rule_for(path, table):
     return None
 
 
+def whens(rev):
+    """check.sh's `when` lines: (group, suite, model), the model None for a step in no model's runs"""
+    out = []
+    for group, suite, rest in WHEN.findall(read(CHECK, rev)):
+        m = MODEL.search(rest)
+        out.append((group, suite, m.group(1) if m else None))
+    return out
+
+
 def known(rev):
+    """the names the map may give: each group and suite, and NAME@MODEL for those with a step in MODEL"""
     names = set(EXTRA)
-    for group, suite in WHEN.findall(read(CHECK, rev)):
+    for group, suite, model in whens(rev):
         names |= {group, suite}
+        if model:
+            names |= {f"{group}@{model}", f"{suite}@{model}"}
     return names
 
 
@@ -95,6 +110,8 @@ def select(base, rev, maprev):
     unknown = chosen - known(maprev)
     if unknown:
         sys.exit(f"test_map: {MAP} names no step of {CHECK}: {' '.join(sorted(unknown))}")
+    # NAME in every model covers NAME@MODEL
+    chosen = {n for n in chosen if n.split("@")[0] == n or n.split("@")[0] not in chosen}
     print("steps", *sorted(chosen))
 
 
@@ -107,11 +124,11 @@ def check(rev):
     bad += [f"no rule for {p}" for p in paths if rule_for(p, table) is None]
     bad += [f"{pat}: {n} is no step of {CHECK}" for pat, ns in table for n in ns if n not in names]
     bad += [f"{pat}: chooses nothing (none, if nothing runs it)" for pat, ns in table if not ns]
-    whens = WHEN.findall(read(CHECK, rev))
+    ws = whens(rev)
     bad += [f"{CHECK}: `when {g} {s}`: {g} is no group ({' '.join(sorted(GROUPS))})"
-            for g, s in whens if g not in GROUPS]
-    named = {n for _, ns in table for n in ns}
-    bad += [f"{CHECK}: suite {s} is chosen by no rule" for s in sorted({s for _, s in whens} - GROUPS - named)]
+            for g, s, _ in ws if g not in GROUPS]
+    named = {n.split("@")[0] for _, ns in table for n in ns}
+    bad += [f"{CHECK}: suite {s} is chosen by no rule" for s in sorted({s for _, s, _ in ws} - GROUPS - named)]
     for b in bad:
         print(f"test_map: {b}")
     if not bad:

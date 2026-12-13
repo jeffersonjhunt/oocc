@@ -27,8 +27,10 @@
 # linker's tests (test/asm), and the 65816 runner built (ci/run816.sh) and its self-test (ci/check-run816.sh).
 #
 # A step the changes can choose is `when GROUP SUITE COMMAND...`: it runs if everything does, or the changes chose
-# its group (asm, native, diff, oo2, oodos, oodos-suites) or its suite (a test folder's own, in every model it runs
-# in). ci/test_map.py reads these lines for the names the map may use.
+# its group (asm, native, diff, oo2, oodos, oodos-suites) or its suite (a test folder's own). A step of a model's
+# runs names its model in its command, OOCC_MODEL=medium or OOCC_MODEL=large: the map's NAME chooses it in every
+# model, and NAME@MODEL in that model alone (ci/test-map.txt). A step with no OOCC_MODEL (asm, OODOS's) is in no
+# model's runs. ci/test_map.py reads these lines for the names the map may use, NAME@MODEL among them.
 
 set -e
 J=$(nproc 2>/dev/null || echo 2)
@@ -82,22 +84,43 @@ if [ "$MODE" = changed ]; then
     [ "$LIST" = 0 ] || exit 0
 fi
 # wants NAME: everything is run, or the changes chose NAME. any NAME...: wants one of them.
+# (NAME chosen in any model, NAME@MODEL, counts too.) wants_in MODEL NAME: everything is run, or the changes chose NAME
+# in every model or in MODEL (NAME@MODEL). any_in MODEL NAME...: wants_in one of them.
 wants() {
     [ "$MODE" = all ] || [ "$FULL" = 1 ] && return 0
-    case " $CHOSEN " in *" $1 "*) return 0 ;; *) return 1 ;; esac
+    case " $CHOSEN " in *" $1 "* | *" $1@"*) return 0 ;; *) return 1 ;; esac
 }
 any() {
     for n in "$@"; do wants "$n" && return 0; done
     return 1
 }
-# when GROUP SUITE COMMAND...: the step, if GROUP or SUITE is wanted. section TEXT NAME...: a heading, if any is.
+wants_in() {
+    [ "$MODE" = all ] || [ "$FULL" = 1 ] && return 0
+    case " $CHOSEN " in *" $2 "* | *" $2@$1 "*) return 0 ;; *) return 1 ;; esac
+}
+any_in() {
+    m=$1; shift
+    for n in "$@"; do wants_in "$m" "$n" && return 0; done
+    return 1
+}
+# when GROUP SUITE COMMAND...: the step, if GROUP or SUITE is wanted, in the step's model (its OOCC_MODEL=) if it
+# has one. section TEXT [MODEL] NAME...: a heading, if any is (in MODEL, medium or large, if given).
 when() {
     g=$1 s=$2; shift 2
-    if any "$g" "$s"; then step "$@"; fi
+    wm=
+    for a in "$@"; do case $a in OOCC_MODEL=*) wm=${a#OOCC_MODEL=} ;; esac; done
+    if [ -n "$wm" ]; then
+        if any_in "$wm" "$g" "$s"; then step "$@"; fi
+    elif any "$g" "$s"; then
+        step "$@"
+    fi
 }
 section() {
     t=$1; shift
-    if any "$@"; then echo "=== $t ($(date +%T))"; fi
+    case $1 in
+        medium | large) sm=$1; shift; if any_in "$sm" "$@"; then echo "=== $t ($(date +%T))"; fi ;;
+        *) if any "$@"; then echo "=== $t ($(date +%T))"; fi ;;
+    esac
 }
 
 # Where run816.sh clones ooe-6502 from, and fetch-pin.sh oodos and oofs (C2; C6(a)'s test/oodos too): the export has no origin to derive
@@ -187,25 +210,27 @@ native_lib() {
 if native_lib; then
     step make lib QUIET=1
 fi
-when native run sh test/oocc/run.sh "$RUN816" bin
-when native val sh test/oocc/val.sh "$RUN816" bin
-when native ooclib sh test/oocc/ooclib.sh "$RUN816" bin
-when native ref sh test/oocc/ref.sh "$RUN816" bin
-when native misc sh test/oocc/misc.sh "$RUN816" bin
-when native large sh test/oocc/large/run.sh "$RUN816" bin
+# MEDIUM's runs (the default model, OOCC_MODEL=medium), then the OO-2's and OODOS's, then MEDIUM's again with -O, then
+# LARGE's, plain and -O
+section "MEDIUM: OOCC_MODEL=medium" medium native run val ooclib ref misc free irq split diff
+when native run env OOCC_MODEL=medium sh test/oocc/run.sh "$RUN816" bin
+when native val env OOCC_MODEL=medium sh test/oocc/val.sh "$RUN816" bin
+when native ooclib env OOCC_MODEL=medium sh test/oocc/ooclib.sh "$RUN816" bin
+when native ref env OOCC_MODEL=medium sh test/oocc/ref.sh "$RUN816" bin
+when native misc env OOCC_MODEL=medium sh test/oocc/misc.sh "$RUN816" bin
 # the freestanding library, for an image with no crt0: its imports, and it under run816, interrupted too
 # (plans/oodos-kernel-asks.md)
-when native free sh test/oocc/free/link.sh bin
-when native free sh test/oocc/free/run.sh "$RUN816" bin
+when native free env OOCC_MODEL=medium sh test/oocc/free/link.sh bin
+when native free env OOCC_MODEL=medium sh test/oocc/free/run.sh "$RUN816" bin
 # an interrupt handler with its own direct page, interrupting code that keeps values in r4-r7 (plans/r0-loop.md)
-when native irq sh test/oocc/irq/run.sh "$RUN816" bin
+when native irq env OOCC_MODEL=medium sh test/oocc/irq/run.sh "$RUN816" bin
 # a file with more code than a bank, split across banks (plans/code-split.md)
-when native split sh test/oocc/split.sh "$RUN816" bin
+when native split env OOCC_MODEL=medium sh test/oocc/split.sh "$RUN816" bin
 # -O against no -O over generated programs: it builds both ways itself, so it isn't run again below
-when diff diff sh test/oocc/diff.sh "$RUN816" bin
-section "the OO-2 under its ROM monitor (C2)" oo2 oo2-lib oo2-s1
-when oo2 oo2-lib sh test/oo2/lib.sh bin
-when oo2 oo2-s1 sh test/oo2/s1.sh bin
+when diff diff env OOCC_MODEL=medium sh test/oocc/diff.sh "$RUN816" bin
+section "the OO-2 under its ROM monitor (C2), MEDIUM" medium oo2 oo2-lib oo2-s1
+when oo2 oo2-lib env OOCC_MODEL=medium sh test/oo2/lib.sh bin
+when oo2 oo2-s1 env OOCC_MODEL=medium sh test/oo2/s1.sh bin
 section "OODOS 2.x's programs, cl65 -t oodos (C6(a), C6(b))" oodos oodos-ld65 oodos-run oodos-osh oodos-suites
 when oodos oodos-ld65 sh test/oodos/ld65.sh bin
 when oodos oodos-run sh test/oodos/run.sh bin
@@ -216,31 +241,35 @@ when oodos oodos-osh sh test/oodos/osh.sh bin
 # about 10 minutes on the x86-64 build host's 4 CPUs). ci/oodos-suites.sh runs the whole on another machine when wanted.
 case $(uname -m) in x86_64 | amd64) OODOS_SAMPLE=4 ;; *) OODOS_SAMPLE=1 ;; esac
 when oodos-suites oodos-suites env OOCC_OODOS_SAMPLE=$OODOS_SAMPLE sh test/oodos/suites.sh bin
-section "the native suites again, optimised: OOCC_OPT=-O (C3(c))" \
-    native run val ooclib ref misc large free irq split oo2 oo2-lib
-when native run env OOCC_OPT=-O sh test/oocc/run.sh "$RUN816" bin
-when native val env OOCC_OPT=-O sh test/oocc/val.sh "$RUN816" bin
-when native ooclib env OOCC_OPT=-O sh test/oocc/ooclib.sh "$RUN816" bin
-when native ref env OOCC_OPT=-O sh test/oocc/ref.sh "$RUN816" bin
-when native misc env OOCC_OPT=-O sh test/oocc/misc.sh "$RUN816" bin
-when native large env OOCC_OPT=-O sh test/oocc/large/run.sh "$RUN816" bin
-when native free env OOCC_OPT=-O sh test/oocc/free/run.sh "$RUN816" bin
-when native irq env OOCC_OPT=-O sh test/oocc/irq/run.sh "$RUN816" bin
-when native split env OOCC_OPT=-O sh test/oocc/split.sh "$RUN816" bin
-when oo2 oo2-lib env OOCC_OPT=-O sh test/oo2/lib.sh bin
-section "the large data model: OOCC_MODEL=large (C4(c))" native run val ooclib ref misc split oo2 oo2-lib oo2-s1 diff
+section "MEDIUM again, optimised: OOCC_OPT=-O (C3(c))" medium native run val ooclib ref misc free irq split oo2 oo2-lib
+when native run env OOCC_MODEL=medium OOCC_OPT=-O sh test/oocc/run.sh "$RUN816" bin
+when native val env OOCC_MODEL=medium OOCC_OPT=-O sh test/oocc/val.sh "$RUN816" bin
+when native ooclib env OOCC_MODEL=medium OOCC_OPT=-O sh test/oocc/ooclib.sh "$RUN816" bin
+when native ref env OOCC_MODEL=medium OOCC_OPT=-O sh test/oocc/ref.sh "$RUN816" bin
+when native misc env OOCC_MODEL=medium OOCC_OPT=-O sh test/oocc/misc.sh "$RUN816" bin
+when native free env OOCC_MODEL=medium OOCC_OPT=-O sh test/oocc/free/run.sh "$RUN816" bin
+when native irq env OOCC_MODEL=medium OOCC_OPT=-O sh test/oocc/irq/run.sh "$RUN816" bin
+when native split env OOCC_MODEL=medium OOCC_OPT=-O sh test/oocc/split.sh "$RUN816" bin
+when oo2 oo2-lib env OOCC_MODEL=medium OOCC_OPT=-O sh test/oo2/lib.sh bin
+section "LARGE: OOCC_MODEL=large (C4(c))" large native run val ooclib ref misc large free irq split oo2 oo2-lib \
+    oo2-s1 diff
+when native free env OOCC_MODEL=large sh test/oocc/free/link.sh bin
 for o in "" -O; do
     when native run env OOCC_MODEL=large OOCC_OPT="$o" sh test/oocc/run.sh "$RUN816" bin
     when native val env OOCC_MODEL=large OOCC_OPT="$o" sh test/oocc/val.sh "$RUN816" bin
     when native ooclib env OOCC_MODEL=large OOCC_OPT="$o" sh test/oocc/ooclib.sh "$RUN816" bin
     when native ref env OOCC_MODEL=large OOCC_OPT="$o" sh test/oocc/ref.sh "$RUN816" bin
     when native misc env OOCC_MODEL=large OOCC_OPT="$o" sh test/oocc/misc.sh "$RUN816" bin
+    # LARGE's own: far pointers, the markers (every mix of models refused), frames (test/oocc/large)
+    when native large env OOCC_MODEL=large OOCC_OPT="$o" sh test/oocc/large/run.sh "$RUN816" bin
+    when native free env OOCC_MODEL=large OOCC_OPT="$o" sh test/oocc/free/run.sh "$RUN816" bin
+    when native irq env OOCC_MODEL=large OOCC_OPT="$o" sh test/oocc/irq/run.sh "$RUN816" bin
     when native split env OOCC_MODEL=large OOCC_OPT="$o" sh test/oocc/split.sh "$RUN816" bin
     when oo2 oo2-lib env OOCC_MODEL=large OOCC_OPT="$o" sh test/oo2/lib.sh bin
 done
 # oodos's S1 trial built large (C4(d)): it always compiles with -O, so once
 when oo2 oo2-s1 env OOCC_MODEL=large sh test/oo2/s1.sh bin
-# 500 seeds past the small model's, about a quarter of its time
+# 500 seeds past MEDIUM's, about a quarter of its time
 when diff diff env OOCC_MODEL=large OOCC_DIFF_SEED=3001 OOCC_DIFF_COUNT=500 sh test/oocc/diff.sh "$RUN816" bin
 
 TIMED=1

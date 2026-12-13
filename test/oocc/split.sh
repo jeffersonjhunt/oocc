@@ -105,8 +105,8 @@ if [ "$1" = "--gen" ]; then
 fi
 
 case ${OOCC_MODEL:-medium} in
-    medium) MODEL= ; LIBNAME=oocc-medium ; CFGNAME=run816 ; OO2=oo2 ;;
-    large) MODEL="--model large" ; LIBNAME=oocc-large ; CFGNAME=run816-large ; OO2=oo2-large ;;
+    medium) MODEL= ; LIBNAME=oocc-medium ; CFGNAME=run816 ; OO2=oo2 ; OO2LIB=oo2-medium ;;
+    large) MODEL="--model large" ; LIBNAME=oocc-large ; CFGNAME=run816-large ; OO2=oo2-large ; OO2LIB=oo2-large ;;
     *) echo "$0: OOCC_MODEL is medium or large, not '$OOCC_MODEL'" >&2; exit 2 ;;
 esac
 [ $# -eq 2 ] || { echo "usage: $0 RUN816 BINDIR" >&2; exit 2; }
@@ -115,7 +115,7 @@ BIN=$2
 H=$(cd "$(dirname "$0")" && pwd)
 R=$(cd "$H/../.." && pwd)
 L=$R/lib
-[ -f "$L/$LIBNAME.lib" ] && [ -f "$L/$CFGNAME.cfg" ] && [ -f "$L/$OO2.lib" ] && [ -f "$L/$OO2.cfg" ] ||
+[ -f "$L/$LIBNAME.lib" ] && [ -f "$L/$CFGNAME.cfg" ] && [ -f "$L/$OO2LIB.lib" ] && [ -f "$L/$OO2.cfg" ] ||
     { echo "no lib/$LIBNAME.lib: build it with make lib" >&2; exit 2; }
 W=$(mktemp -d "${TMPDIR:-/tmp}/oocc-split.XXXXXX")
 trap 'rm -rf "$W"' EXIT
@@ -139,7 +139,7 @@ bytes=${code#* }
 [ "$bytes" -gt 65536 ] || bad "the program's code is $bytes bytes, not more than a bank"
 [ "$segs" -gt 1 ] || bad "the program's code is in $segs segment"
 # The OO-2's config links it too (OO2CFG, if set, in place of lib/'s: to show this check failing against another)
-"$BIN/ld65" -C "${OO2CFG:-$L/$OO2.cfg}" -o "$W/split-oo2.bin" "$W/split.o" "$L/$OO2.lib" >"$W/oo2.log" 2>&1 ||
+"$BIN/ld65" -C "${OO2CFG:-$L/$OO2.cfg}" -o "$W/split-oo2.bin" "$W/split.o" "$L/$OO2LIB.lib" >"$W/oo2.log" 2>&1 ||
     bad "it doesn't link for the OO-2 ($OO2.cfg): $(grep -m1 -i 'overflow\|error' "$W/oo2.log")"
 # The segment each function is written in: main before the split, z_late_static after it
 seg_of() { awk -v p="_$1" '/^\.segment/ { s = $2 } $1 == ".proc" && $2 ~ "^" p ":?$" { gsub(/"/, "", s); print s; exit }' "$W/split.s"; }
@@ -198,7 +198,7 @@ printf 'int main (void) { return 0; }\n' >"$W/small.c"
 "$BIN/cc65" $MODEL $OOCC_OPT -o "$W/small.s" "$W/small.c"
 "$BIN/ca65" -o "$W/small.o" "$W/small.s"
 "$BIN/ld65" -C "$L/$CFGNAME.cfg" -o "$W/small.bin" "$W/small.o" "$L/$LIBNAME.lib"
-case $LIBNAME in oocc) end=131072 ;; *) end=196608 ;; esac
+case $LIBNAME in oocc-medium) end=131072 ;; *) end=196608 ;; esac
 [ "$(wc -c <"$W/small.bin")" -lt "$end" ] ||
     bad "a program without CODE2 has an image of $(wc -c <"$W/small.bin") bytes, past the library's bank"
 

@@ -15,9 +15,13 @@ byte-identical. oodos's OOFS.BIN build, which fails on any compiler message, mov
   MEDIUM, with `-t oodos` LARGE, as before. `--model small` is refused: SMALL isn't built yet.
 - **`--data-model` is deprecated**: it still works through 1.5, and goes in the release after. `--data-model small`
   is `--model medium` (not SMALL), `--data-model large` is `--model large`, and each use warns, naming `--model`.
-- **Renamed:** MEDIUM's library is `lib/oocc-medium.lib` (it was `lib/oocc.lib`); LARGE's keep their names
-  (`oocc-large.lib`, `oocc-free-large.lib`), and the OO-2's (`oo2.lib`, `oo2-large.lib`) and OODOS's (`oodos.lib`)
-  theirs.
+- **Renamed:** MEDIUM's libraries are `lib/oocc-medium.lib` (it was `lib/oocc.lib`) and the OO-2's
+  `lib/oo2-medium.lib` (it was `lib/oo2.lib`), so that every library built in more than one model is named by its
+  model. LARGE's keep their names (`oocc-large.lib`, `oocc-free-large.lib`, `oo2-large.lib`), and OODOS's
+  (`oodos.lib`, LARGE only) its own. The configs keep theirs (`run816.cfg`, `oo2.cfg`).
+- **A freestanding library for MEDIUM**, `lib/oocc-free-medium.lib`, beside LARGE's `oocc-free-large.lib`: the same
+  `string.h` functions and runtime helpers for an image with no crt0, compiled for MEDIUM, with MEDIUM's marker
+  (spec/abi-65816.md 9.7). Its tests run in both models.
 - **MEDIUM's marker** is `__oocc_model_medium`: MEDIUM's objects import it (1.0's imported `__oocc_model_small`).
   MEDIUM's crt0 exports `__oocc_model_small` too, so 1.0's small-model objects still link into MEDIUM programs; they
   still don't link into LARGE ones. LARGE's marker is `__oocc_model_large`, as before.
@@ -63,6 +67,11 @@ byte-identical. oodos's OOFS.BIN build, which fails on any compiler message, mov
 - **A new error:** `cc65 -t oodos` with `--model medium` (or `--data-model small`) stops at once ("-t oodos is the
   LARGE model"); the last model option given counts.
 - **Renamed:** the debugging variable `OOCC_OPT816_OFF` is `OOCC_OPT_OFF`; the old name is not read.
+- **CI (`ci/check.sh changed`) chooses a model's runs by what changed:** a path only one model's builds read (its
+  configs; LARGE's block-move stub, `libsrc/string/farmove.inc`) runs that model's suites alone, and a path both read
+  runs both (ci/test-map.txt's `NAME@MODEL`). Every step of a model's runs names its model (`OOCC_MODEL=`), so the
+  step times say which model each was. test/oocc/split.sh's check that a MEDIUM program without the optional banks
+  ends in bank 2 holds again: it had passed anything up to bank 3 since the library's rename.
 - Inside the compiler (not user-visible): the "816" names are gone (`n816_x` are the `g_x` the front end calls,
   `RunOpt816` is `RunOpt`); the runtime helpers' symbols (`n816_mul16` ...) stay.
 
