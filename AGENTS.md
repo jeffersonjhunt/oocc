@@ -15,6 +15,9 @@ oocc is run from the oocs repository, as the other core repositories are: its ru
 - **A branch names its issue** (`feat/123-short-name`), and its pull request says `Closes #123`. `main` is
   protected: the owner merges pull requests, as merge commits, and is the only one who pushes to it.
 - New issues use the templates in `.gitea/ISSUE_TEMPLATE/`.
+- **The plans that left the tree** (2026-12-13): the code's and the tests' comments still cite `plans/<stage>.md`,
+  `BRIEF.md` and `doc/release/next.md` by path and section; they are on the GitHub mirror at
+  [the last commit that had them](https://github.com/jeffersonjhunt/oocc/tree/ccc2137c86576a5116bb14e54b820685b8fbb47c).
 
 ## Testing: in proportion to the change
 

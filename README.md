@@ -4,6 +4,9 @@ oocc, the One Off C Compiler
 oocc is the C toolchain for the OO-2 and its operating system, OODOS 2.x. It compiles C to native 65816 code, and
 assembles and links it, with its own C library.
 
+**Status:** oocc 1.0.0 (2026-12-08, tag `oocc-1.0.0`), the native 65816 toolchain for the OO platforms; what has
+changed since is in [CHANGELOG.md](CHANGELOG.md).
+
 - **A native 65816 code generator**, cc65's only one: native mode with 16-bit registers, calls by `JSL`/`RTL`,
   arguments and locals on the hardware stack, the compiler's registers on the direct page
   ([spec/abi-65816.md](spec/abi-65816.md)).
@@ -36,9 +39,10 @@ and this tree, compares their libraries and the corpus compiled, assembled and l
 Documentation
 -------------
 
-- [doc/release/1.0.0.md](doc/release/1.0.0.md): the 1.0.0 release notes: what oocc supports, what is gone from
-  cc65, the renames, and what a user of the earlier names (oodos) changes.
-- [doc/release/next.md](doc/release/next.md): what has changed since 1.0.0, for the next release's notes.
+- [CHANGELOG.md](CHANGELOG.md): each release, and what has changed since the last (its Unreleased section).
+  [The 1.0.0 release notes](https://github.com/jeffersonjhunt/oocc/blob/8fe07bbf7adac6787855db93dc7e9852999d0f93/doc/release/1.0.0.md) say what oocc supports, what is gone from cc65, the renames, and what
+  a user of the earlier names (oodos) changes; they are also the Gitea release's notes for `oocc-1.0.0`.
+- [doc/release/PROCEDURE.md](doc/release/PROCEDURE.md): how a release is made.
 - [doc/getting-started.md](doc/getting-started.md): building oocc, a first program for OODOS and for run816, the
   data models, where the libraries and configs are, and the environment variables.
 - [doc/oodos.md](doc/oodos.md): C programs for OODOS 2.x.
@@ -48,8 +52,9 @@ Documentation
   `share/doc/oocc`, laid out as in the source tree.
 - [spec/](spec): the native calling convention and data models (abi-65816.md), and run816's host I/O.
 - [doc/style.md](doc/style.md): how the sources are written.
-- [BRIEF.md](BRIEF.md): the project's brief; [plans/](plans): each stage's plan, its questions and the owner's
-  answers.
+- The project's brief and each stage's plan, its questions and the owner's answers were `BRIEF.md` and `plans/`,
+  until planning moved to Gitea (2026-12-13): they are in git history and the oocs wiki's archive, and what's next is
+  on the OOCS board.
 
 Origins
 -------
@@ -81,4 +86,4 @@ cc65's 6502 platform libraries, its samples, configurations and headers for them
 targets: it compiles for the 65816 alone, its targets none and oodos (a `none` link needs `-C <config>`, since cc65's none.cfg went with the 6502 targets).
 ca65 and ld65 assemble and link for the 6502, 65C02 and W65C02 as well as the 65816, in the bin and o816 formats;
 cc65's other CPUs, its o65 and xex formats and its 6502 targets went too.
-[plans/clean-fork.md](plans/clean-fork.md) says what goes next, and when.
+What goes next is on the OOCS board on Gitea ([plans/clean-fork.md](https://github.com/jeffersonjhunt/oocc/blob/095fffe57958f3c05b60d977aff911e5ecd7b02e/plans/clean-fork.md) was its plan).

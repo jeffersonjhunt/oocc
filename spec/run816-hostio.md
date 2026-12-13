@@ -1,6 +1,6 @@
 # run816's host I/O: the mailbox
 
-oocc C1(e2) (plans/c1e2-hostio.md). How a program running in run816 (`util/run816`) reaches the host: files,
+oocc C1(e2) ([plans/c1e2-hostio.md](https://github.com/jeffersonjhunt/oocc/blob/0010a4df45cbbf2ec332bf068e609e6c33c7035b/plans/c1e2-hostio.md)). How a program running in run816 (`util/run816`) reaches the host: files,
 stdin, stdout, stderr, the time and its arguments. The native C library's system layer
 (`libsrc/sys`) is the one user; this is the contract between the two, and nothing else of the library
 depends on run816.

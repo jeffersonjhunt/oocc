@@ -11,15 +11,15 @@ source under `#ifdef TEST`, run natively by `test/oocc/ooclib.sh`.
 
 OOCLib began as **PDCLib**, the Public Domain C Library, https://github.com/DevSolar/pdclib, released under CC0
 1.0 Universal (`COPYING.CC0` here; `licenses/PDCLib_LICENSE`), taken from its repository at **commit 38b588d
-(2026-08-19)**. The commit that brought it in (dd35bf073, plans/c1e-libc.md, the owner's answer 5) has it exactly
+(2026-08-19)**. The commit that brought it in (dd35bf073, [plans/c1e-libc.md](https://github.com/jeffersonjhunt/oocc/blob/6aa14f156a88e272e8481886c4b91f67294f5316/plans/c1e-libc.md), the owner's answer 5) has it exactly
 as published; `git log --follow` on any of its files shows every change since. Each file derived from PDCLib says
 so in its header ("Derived from PDCLib (CC0) ...; part of OOCLib, oocc."), under PDCLib's own notice, which it
 keeps; PDCLib's `Readme.txt`, `Notes.txt` and `Internals.txt` are its own documents. oocc takes nothing more from
-PDCLib (plans/clean-fork.md, the owner's answer 7): stage CF takes what floating point needs by hand.
+PDCLib ([plans/clean-fork.md](https://github.com/jeffersonjhunt/oocc/blob/095fffe57958f3c05b60d977aff911e5ecd7b02e/plans/clean-fork.md), the owner's answer 7): stage CF takes what floating point needs by hand.
 
 ## Its changes since
 
-- **The names** (the clean fork's unit 6, plans/clean-fork.md): PDCLib's internal names `_PDCLIB_*` are
+- **The names** (the clean fork's unit 6, [plans/clean-fork.md](https://github.com/jeffersonjhunt/oocc/blob/095fffe57958f3c05b60d977aff911e5ecd7b02e/plans/clean-fork.md)): PDCLib's internal names `_PDCLIB_*` are
   `_OOCLIB_*` (identifiers, macros, include guards and files), `include/pdclib/` is `include/ooclib/`, its
   `functions/_PDCLIB/` is `functions/_OOCLIB/`, and the folder is `libsrc/ooclib` (`libsrc/pdclib` before).
 - **What oocc doesn't build was removed** (unit 6), below.
@@ -37,7 +37,7 @@ sets three switches of oocc's own, which leave PDCLib's parts out rather than de
 | Switch | Why | What it leaves out |
 |---|---|---|
 | `_OOCLIB_NO_LLONG` | cc65 has no `long long` | `long long` and the 64-bit types in the headers; `atoll`, `llabs`, `lldiv`, `strtoll`, `strtoull`; `printf`'s and `scanf`'s `ll` |
-| `_OOCLIB_NO_FLOAT` | no floating point until stage CF (BRIEF.md) | `math.h`'s contents; `strtod` and its kin; `printf`'s `%f`, `%e`, `%g`, `%a`, which are taken as bad conversions |
+| `_OOCLIB_NO_FLOAT` | no floating point until stage CF ([BRIEF.md](https://github.com/jeffersonjhunt/oocc/blob/7d6b536d21499b7aa7a32212ed7e109443cd38d5/BRIEF.md)) | `math.h`'s contents; `strtod` and its kin; `printf`'s `%f`, `%e`, `%g`, `%a`, which are taken as bad conversions |
 | `_OOCLIB_NO_BIG_STRUCT_VALUE` | cc65 passes and returns a struct by value only up to 4 bytes | `ldiv`, `imaxdiv` (as cc65's own library leaves out `ldiv`); `_OOCLIB_print_integer` takes the quotient and remainder separately |
 
 cc65 defines `__OOCC__` (oocc's version); `_OOCLIB_internal.h` skips its `__STDC__` checks
@@ -45,7 +45,7 @@ under it, since cc65 is not a conforming compiler (no `long long`, no floating p
 
 ## Not built, and removed
 
-What PDCLib had that oocc doesn't build was removed in the clean fork's unit 6 (plans/clean-fork.md), 68 files:
+What PDCLib had that oocc doesn't build was removed in the clean fork's unit 6 ([plans/clean-fork.md](https://github.com/jeffersonjhunt/oocc/blob/095fffe57958f3c05b60d977aff911e5ecd7b02e/plans/clean-fork.md)), 68 files:
 the floating-point ones (`functions/math`, `strtod` and its kin, the `bigint`, `fp` and `print_fp` helpers), the
 `long long` ones (`atoll`, `llabs`, `lldiv`, `strtoll`, `strtoull`), the 8-byte-struct ones (`ldiv`, `imaxdiv`),
 `_dlmalloc` (written for 32-bit and 64-bit machines: `libsrc/stdlib/heap.c` instead), PDCLib's time functions and
@@ -95,7 +95,7 @@ built either (the library has them in assembly, `libsrc/string`) but stay for th
   link: PDCLib has no `functions/string/strnlen_s.c`, at oocc's import (38b588d) or at its master on 2026-12-07.
   oocc adds it, after C11 K.3.7.4.4: 0 for a null pointer, `maxsize` when there is no null character among the
   first `maxsize` characters, else the length. It has no runtime-constraints, so it reaches nothing outside
-  itself, and it is in the freestanding library too (plans/upstream-three.md). Its driver and
+  itself, and it is in the freestanding library too ([plans/upstream-three.md](https://github.com/jeffersonjhunt/oocc/blob/7d6b536d21499b7aa7a32212ed7e109443cd38d5/plans/upstream-three.md)). Its driver and
   `test/oocc/c/strnlens.c` check it.
 
 - `fflush()` of one stream wrote its buffer whatever the stream's last use: after a read it wrote what had been
@@ -133,7 +133,7 @@ things change; the small model's code is as before:
   elements or fewer isn't partitioned: at most about 14 levels of two pointers, under 65,536 bytes. That holds
   only with the fix below to the comparison that picks the larger part.
 
-## The lean start (plans/lean-start.md)
+## The lean start ([plans/lean-start.md](https://github.com/jeffersonjhunt/oocc/blob/7d6b536d21499b7aa7a32212ed7e109443cd38d5/plans/lean-start.md))
 
 A program pays only for what it uses. Two changes, in every native library (run816's, the OO-2's and OODOS's, both
 models):
@@ -155,7 +155,7 @@ The style checks (`ci/style`, doc/style.md) reject executable source files: `_OO
 executable bit. It changes no code and carries no `oocc` comment, so it is listed here. (`_PDCLIB_bigint_from_pow10.c`
 lost the trailing spaces in its table the same way; it went in unit 6.)
 
-## cc65's choices, where C leaves one (plans/c1e-libc.md, answer 6)
+## cc65's choices, where C leaves one ([plans/c1e-libc.md](https://github.com/jeffersonjhunt/oocc/blob/6aa14f156a88e272e8481886c4b91f67294f5316/plans/c1e-libc.md), answer 6)
 
 - `snprintf()` and `vsnprintf()` give -1 with `EOVERFLOW` for a size past `INT_MAX`, as POSIX has it, and
   `sprintf()` and `vsprintf()` give -1 with `EINVAL` for a null buffer; `sprintf()` and `vsprintf()` pass

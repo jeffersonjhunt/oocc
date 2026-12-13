@@ -1,20 +1,20 @@
 # How an oocc release is made
 
-A release is an annotated tag on main and the source it names, with its notes in this folder. There are no prebuilt
-binaries and nothing is uploaded (plans/release-1.0.md, the owner's answers). The repository is Gitea's
+A release is an annotated tag on main and the source it names, with its notes on the tag's Gitea release and an
+entry in CHANGELOG.md. There are no prebuilt binaries and nothing is uploaded ([plans/release-1.0.md](https://github.com/jeffersonjhunt/oocc/blob/7d6b536d21499b7aa7a32212ed7e109443cd38d5/plans/release-1.0.md), the owner's answers). The repository is Gitea's
 `jeffersonjhunt/oocc`; nothing goes to GitHub. `<version>` below is the new version, e.g. `1.0.1`.
 
 ## On a branch: the release commit
 
 - [ ] A branch off main, e.g. `release/<version>`.
 - [ ] **The version:** `VER_MAJOR`, `VER_MINOR` and `VER_PATCH` in `src/common/version.c`, and `VERSION` in
-      `ci/check-banner.sh`. Then what states the current version: README.md and BRIEF.md (the banner), and
+      `ci/check-banner.sh`. Then what states the current version: README.md (the banner), and
       doc/guide/cc65.md (`__OOCC__`) and doc/guide/ca65.md (`.VERSION`), whose examples give the number
-      (major × 0x1000 + minor × 0x100 + patch: 1.0.0 is `0x1000`). `grep` the tree, plans/ aside, for the old
+      (major × 0x1000 + minor × 0x100 + patch: 1.0.0 is `0x1000`). `grep` the tree for the old
       version as text and as a number.
-- [ ] **The notes:** `doc/release/<version>.md`: what changed since the last release, what is gone, every
-      user-visible rename (old and new), what a user of the last release (oodos) must change, the known limits,
-      and how to build it. Link it from README.md.
+- [ ] **The notes:** CHANGELOG.md's Unreleased section becomes the version's entry, with its date; and the release's
+      notes, for its Gitea release: what changed since the last release, what is gone, every user-visible rename
+      (old and new), what a user of the last release (oodos) must change, the known limits, and how to build it.
 - [ ] **A fresh tree builds:** from `git archive HEAD` in a scratch folder, `make -j8 bin lib` exits 0.
 - [ ] Each change its own commit; the branch pushed to origin.
 
@@ -28,7 +28,7 @@ flock <scratch>/gate-remote.lock sh ci/remote.sh <user>@<x86-64 host>         # 
 ```
 
 - [ ] Both print `=== oocc ci PASSED: <sha> on <arch> (<time>)`, for the same `<sha>` (aarch64 and x86_64); the two
-      lines are recorded in the release's plan.
+      lines are recorded in the release's pull request.
 - [ ] Any failure stops the release: it is reported, and fixed on the branch, and both checks run again.
 
 ## The merge and the tag, on the owner's word
@@ -42,6 +42,7 @@ flock <scratch>/gate-remote.lock sh ci/remote.sh <user>@<x86-64 host>         # 
   ```
 
   The tag is `oocc-<version>`, never `v<version>`, which would sit beside upstream cc65's `V2.x` tags.
+- [ ] The notes published as the Gitea release on that tag.
 - [ ] main stays at `<version>` until the next release commit sets the next one; there is no `-dev` suffix. The
       banner's `Git <sha>` tells builds apart.
 
