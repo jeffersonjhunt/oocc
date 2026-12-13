@@ -572,6 +572,8 @@ const char* g_tmpname (void);
 unsigned g_tmpspace (unsigned Size);
 void g_tmpspaceaddr (unsigned At);
 void g_tmpfree (void);
+/* 1.5: the bytes of data defined so far */
+unsigned long g_databytes (void);
 
 
 

@@ -20,6 +20,10 @@ assembly is 1.0.0's, and oodos needs no change (OOFS.BIN, ECHO.816 and CTEST.816
   default; `c89` refuses them as before). A `goto` or a `switch`'s jump past one makes its space; a jump past its
   initialisation is warned of, as one into a block that initialises was. A declaration at the top of a `switch`'s
   block no longer leaves the stack unbalanced when a case is jumped to.
+- **Initialisers of automatic aggregates that aren't constant**: a struct or union from an expression of its type
+  (`InsDesc I = *p;`, `ExprDesc E = f ();`), and braced lists with computed elements (`struct cap k = { name, 0 };`,
+  `int a[3] = { i, 2, f (i) };`), each computed element stored after the copy of the constant ones. An array of
+  unknown size (`int a[] = { i };`), a struct with a flexible array member, and a bit-field still need constants.
 
 - **Removed options**, now "Unknown option", with no aliases: cc65's and cl65's `--check-stack` and
   `--memory-model`, and cc65's `-mm`. `--codesize` and `-Oi` stay; ca65's `-mm` stays, for hand-written assembly.

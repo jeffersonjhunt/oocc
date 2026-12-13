@@ -3779,6 +3779,21 @@ void g_rsub (unsigned flags attribute ((unused)), unsigned long val attribute ((
 
 
 
+/* 1.5: the bytes of data defined so far, for an automatic aggregate's
+** initialiser (initdata.c): where in the object each element goes
+*/
+static unsigned long DataBytes;
+
+
+
+unsigned long g_databytes (void)
+/* 1.5: the bytes of data g_defdata, g_defbytes and g_zerobytes have defined */
+{
+    return DataBytes;
+}
+
+
+
 void g_res (unsigned n)
 /* Reserve static storage, n bytes */
 {
@@ -3797,14 +3812,17 @@ void g_defdata (unsigned flags, uintptr_t val, long offs)
 
             case CF_CHAR:
                 AddDataLine ("\t.byte\t$%02"PRIXPTR, val & 0xFF);
+                DataBytes += 1;
                 break;
 
             case CF_INT:
                 AddDataLine ("\t.word\t$%04"PRIXPTR, val & 0xFFFF);
+                DataBytes += 2;
                 break;
 
             case CF_LONG:
                 AddDataLine ("\t.dword\t$%08"PRIXPTR, val & 0xFFFFFFFF);
+                DataBytes += 4;
                 break;
 
             default:
@@ -3827,15 +3845,18 @@ void g_defdata (unsigned flags, uintptr_t val, long offs)
             AddDataLine ("\t.word\t.loword(%s)", Label);
             AddDataLine ("\t.byte\t^(%s)", GetLabelName (flags, val, 0));
             AddDataLine ("\t.byte\t$00");
+            DataBytes += 4;
         } else if ((flags & CF_TYPEMASK) == CF_LONG) {
             /* oocc: 24 bits and a zero byte (a function pointer, or an
             ** address in a long)
             */
             AddDataLine ("\t.faraddr\t%s", Label);
             AddDataLine ("\t.byte\t$00");
+            DataBytes += 4;
         } else {
             /* Labels are always 16 bit */
             AddDataLine ("\t.addr\t%s", Label);
+            DataBytes += 2;
         }
 
     }
@@ -3852,6 +3873,8 @@ void g_defbytes (const void* Bytes, unsigned Count)
 
     /* Cast the buffer pointer */
     const unsigned char* Data = (const unsigned char*) Bytes;
+
+    DataBytes += Count;
 
     /* Output the stuff */
     while (Count) {
@@ -3885,6 +3908,7 @@ void g_zerobytes (unsigned Count)
     if (Count > 0) {
         AddDataLine ("\t.res\t%u,$00", Count);
     }
+    DataBytes += Count;
 }
 
 
