@@ -107,7 +107,7 @@ mostlyclean:
 	$(call RMDIR,../wrk)
 
 clean:
-	$(call RMDIR,../wrk ../bin)
+	$(call RMDIR,../wrk ../bin ../oodos)
 
 ifdef CMD_EXE
 

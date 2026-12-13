@@ -8,7 +8,11 @@
 **
 ** LIST is a text file, a program a line: its path, a space, and its command
 ** line (the rest of the line, as OODOS gives it). Blank lines and lines that
-** start with '#' are skipped. For each it says
+** start with '#' are skipped. A line "cd PATH" isn't a run: the runner's
+** folder becomes PATH (chdir), and so the folder of the programs after it, or
+** the runner says "runner: can't cd to PATH" and ends with 255 (the -s count
+** doesn't count it, so it is done after a restart too; test/oodos/asm.sh runs
+** test/asm's commands in their own folders by it). For each run it says
 **
 **     run: LINE
 **     ... what the program says ...
@@ -39,6 +43,7 @@
 #include <unistd.h>
 #else
 #include <oodos.h>
+#include <unistd.h>
 #endif
 
 static char Line[300];
@@ -157,6 +162,13 @@ int main (int argc, char** argv)
             Line[--N] = 0;
         }
         if (N == 0 || Line[0] == '#') {
+            continue;
+        }
+        if (strncmp (Line, "cd ", 3) == 0) {
+            if (chdir (Line + 3) != 0) {
+                printf ("runner: can't cd to %s\n", Line + 3);
+                return 255;
+            }
             continue;
         }
         if (Skip > 0) {

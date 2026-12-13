@@ -11,7 +11,7 @@
 /*                D-70794 Filderstadt                                        */
 /* EMail:         uz@cc65.org                                                */
 /*                                                                           */
-/*                                                                           */
+/* Altered for oocc by Jefferson J Hunt @ OOE, 2026.                         */
 /* This software is provided 'as-is', without any expressed or implied       */
 /* warranty.  In no event will the authors be held liable for any damages    */
 /* arising from the use of this software.                                    */
@@ -61,7 +61,12 @@ struct Fragment {
     unsigned short      Len;        /* Length for this fragment */
     unsigned char       Type;       /* Fragment type */
     union {
-        unsigned char   Data[sizeof (ExprNode*)];       /* Literal values */
+        /* oocc: 8 bytes, not sizeof (ExprNode*), so that a literal is split
+        ** into the same fragments (and so the same object file) wherever
+        ** ca65 runs: a 64-bit host's 8 bytes as before, and on the 65816
+        ** (ca65 as an OODOS program), whose pointers have 4, as on the host.
+        */
+        unsigned char   Data[8];                        /* Literal values */
         ExprNode*       Expr;                           /* Expression */
     } V;
 };

@@ -299,6 +299,58 @@ and relocates (`start` is only the link's address; it must be on a page). An emp
 `test/oodos/ld65.sh` builds oodos's own ca65 programs this way (`test/oodos/prog1-o816.cfg` and `prog816-o816.cfg`),
 and compares them with oodos's `mk816.py`'s.
 
+## ca65 and ld65 on the OO-2
+
+The assembler and the linker build as OODOS programs too, from the same sources as the host's:
+
+```
+make oodos-tools        # after make bin lib: oodos/CA65.816 and oodos/LD65.816, each with its map
+```
+
+`src/oodos-tools.sh` compiles every module with `cc65 -t oodos -O` (LARGE), places each file's code in one of
+`oodos.cfg`'s code segments (`--code-name`, the largest files first, at most 61,440 bytes a segment), and links with
+`lib/oodos.lib`. The same tree gives the same `.816` files, and their banner is the host tools'. Each takes four code
+segments of its own and the library's, and about 40 KB of the data bank:
+
+| Program | File | Code (its own and the library's) | Data (RODATA, DATA, BSS) |
+|---|---|---|---|
+| CA65.816 | 298,485 bytes | 218,423 bytes | 38,911 bytes |
+| LD65.816 | 238,273 bytes | 184,426 bytes | 42,133 bytes |
+
+They link with `oodos.cfg`'s 4,096-byte stack, of which `test/asm` uses at most about 720 bytes. (Measured at the
+change that added them; measurements, not limits.)
+
+They take the host tools' options and write the same files: the same images, listings and messages, and objects that
+differ only in the time they were assembled. OODOS has no environment and doesn't tell a program where it was run
+from, so **no search path is built in**: give ca65 the folder of its macro packages (`-I`, for the compiler's
+`.macpack longbranch`, `asminc/longbranch.mac`), and ld65 its config and libraries by path. With `asminc/`,
+`cfg/` and `lib/` copied to `T:/OOCC`:
+
+```
+CA65.816 -t oodos -I T:/OOCC/ASMINC -o HELLO.O HELLO.S
+LD65.816 -C T:/OOCC/CFG/OODOS.CFG -o HELLO.816 HELLO.O T:/OOCC/LIB/OODOS.LIB
+```
+
+On a console they colour their messages, and print quotes in UTF-8 unless given `--no-utf8`.
+
+**Speed, at 10.23 MHz** (cycles on the emulated OO-2, from the program's start to its exit, the load from the volume
+included):
+
+| Work | Cycles | Seconds |
+|---|---|---|
+| Loading either program and exiting (`-V`) | 50-100 million | 5-10 |
+| ca65, a 3,861-line `.s` (cc65's output for `test/corpus/ref/yacc.c`) | 1,057 million | 103 |
+| ca65, a 5,923-line `.s` (`src/ld65/exports.c`) | 1,763 million | 172 |
+| ld65, linking yacc with `lib/oodos.lib` (36 KB out) | 2,047 million | 200 |
+
+Loading a tool costs about 340 cycles a byte of its file, and creating a file about 13 million cycles, so a small
+assembly is mostly those: ca65 on test/asm's small sources takes a median of 224 million cycles, ld65 142 million.
+ld65's time with `oodos.lib` goes mostly to reading the library's modules.
+
+**Limits.** One C object is at most 64 KB under OODOS, so a table that grows with the input (a `Collection` of
+pointers holds at most 16,382) limits one source file to roughly 25-45 KB of code. `test/oodos/asm.sh` checks them
+(below).
+
 ## The test suites under OODOS
 
 `test/oodos/suites.sh` runs cc65's `test/corpus/val` and `test/corpus/ref` as OODOS programs, built by
@@ -316,3 +368,10 @@ compare them: exit 0, and `test/corpus/ref`'s output against gcc's.
   the x86-64 build host's 4 CPUs, against about 10 for the whole. `ci/oodos-suites.sh HOST` runs the whole there when wanted.
 - **What the sample leaves out.** The sample omits the stale checks that run programs: the large model's four and
   OODOS's four heap tests, run as expected failures. arm64's gate and `ci/oodos-suites.sh` run them.
+
+`test/oodos/asm.sh` runs CA65.816 and LD65.816 the same way, on `test/asm`'s own commands: each command `make -C
+test/asm` runs, in its own folder (RUNNER.816's `cd` lines), against the same command run by the host's tools on a
+copy of the same files. Every run's exit code and messages, and every file it writes, must be the host's; an object
+may differ only in its assembly time (`test/oodos/sameobj.py`). The gate runs a subset (`OOCC_OODOS_ASM=subset`: all
+but most of `listing` and `opcodes`, about 2 minutes on 16 CPUs); `OOCC_OODOS_ASM=all` runs the whole of
+`test/asm`, about 9 minutes there, a third of it the eight 6,076-line listing tests.

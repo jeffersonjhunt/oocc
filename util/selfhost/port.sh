@@ -3,12 +3,12 @@
 # oocc on the OO-2, a study (plans/oocc-on-oo2.md): build ca65 and ld65 as 65816 programs for run816, to measure
 # them. Not part of oocc's build or tests, and nothing here changes oocc.
 #
-# It copies src/common, src/ca65 and src/ld65 into WORKDIR, applies port.patch (the least that lets oocc compile
-# them: see the study), compiles every module with cc65 --model large -O, packs the modules into code
-# segments of at most about 60 KB (first fit, largest first: CODE, CODE2, CODE3 ...), and links each tool with
-# lib/oocc-large.lib by lib/run816-large.cfg. shim/ supplies what OOCLib lacks (access, isatty, stat) and a heap
-# over run816's banks 4 and 7-15 in place of the library's one bank (shim/heap.c), which says at exit how much it
-# took.
+# It copies src/common, src/ca65 and src/ld65 into WORKDIR (the study's port.patch is gone: its changes are in src/
+# or no longer needed, 1.5 unit 9; src/oodos-tools.sh builds the tools as OODOS programs), compiles every module
+# with cc65 --model large -O, packs the modules into code segments of at most about 60 KB (first fit, largest
+# first: CODE, CODE2, CODE3 ...), and links each tool with lib/oocc-large.lib by lib/run816-large.cfg. shim/
+# supplies what OOCLib lacks for run816 (access, isatty, stat, getpid, realpath) and a heap over run816's banks 4
+# and 7-15 in place of the library's one bank (shim/heap.c), which says at exit how much it took.
 #
 # Usage: util/selfhost/port.sh WORKDIR        (from the tree's top, after make bin lib)
 # Writes WORKDIR/ca65.bin and WORKDIR/ld65.bin, each with a map (.map) and labels (.lbl). Run them with run816,
@@ -24,7 +24,6 @@ O=$(cd "$1" && pwd)
 rm -rf "$O/src"
 mkdir -p "$O/src"
 cp -r src/common src/ca65 src/ld65 "$O/src/"
-(cd "$O" && patch -s -p1 < "$H/port.patch")
 cp -r "$H/shim" "$O/src/shim"
 
 common_ld65="abend addrsize alignment assertion chartype check cmdline coll consprop exprdefs fileid filetype fname
@@ -63,6 +62,6 @@ tool() {
     cd "$T"
 }
 
-shims="shim/access.c shim/heap.c shim/isatty.c"
+shims="shim/access.c shim/heap.c shim/isatty.c shim/posix.c"
 tool ld65 $(cd "$O/src" && ls ld65/*.c) $(for m in $common_ld65; do echo "common/$m.c"; done) $shims
 tool ca65 $(cd "$O/src" && ls ca65/*.c) $(for m in $common_ca65; do echo "common/$m.c"; done) $shims shim/stat.c

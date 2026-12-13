@@ -1,0 +1,75 @@
+#!/bin/sh
+# oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
+# ca65 and ld65 built as OODOS 2.x programs, CA65.816 and LD65.816 (1.5 unit 9, oocc#22): the same sources as the
+# host's tools, compiled by this tree's cc65 -t oodos -O (the LARGE model), assembled by its ca65 and linked by its
+# ld65 with lib/oodos.cfg and lib/oodos.lib, as cl65 -t oodos links a program.
+#
+# A tool is more code than a bank, and the compiler splits a file's code across banks but not a program's files, so
+# each file's code is placed in a segment of its own choosing, by --code-name: every module is compiled once into
+# CODE for its size, then the modules are packed, largest first (by name when two are the same size), each into the
+# first of CODE, CODE2 to CODE14 (oodos.cfg's code areas, LIBCODE and LIBCODE2 left to the library) with room for
+# it, at most 61,440 bytes a segment (cc65's --code-bank-limit), and compiled again into it. The packing depends only
+# on the sources and the compiler, so the same tree gives the same .816 files.
+#
+# The banner says what the host tools' says: the same version, and their BUILD_ID (or BUILD_ID from the environment).
+# No default search paths are built in (OODOS has no install folder to name): give -I, -L and the config's path.
+#
+# Usage: src/oodos-tools.sh [OUTDIR]      (from the tree's top, after make bin lib; OUTDIR is oodos/ by default)
+# Writes OUTDIR/CA65.816 and OUTDIR/LD65.816, each with a map (.map); the work is in wrk/oodos/.
+set -e
+T=$(cd "$(dirname "$0")/.." && pwd)
+OUT=${1:-$T/oodos}
+mkdir -p "$OUT"
+OUT=$(cd "$OUT" && pwd)
+W=$T/wrk/oodos
+for f in bin/cc65 bin/ca65 bin/ld65 lib/oodos.lib lib/oodos.cfg; do
+    [ -f "$T/$f" ] || { echo "$0: no $f: build it with make bin lib" >&2; exit 2; }
+done
+# The host tools' BUILD_ID, from ca65's banner ("ca65 (oocc) 1.0.0 - Git abc1234"), so the two say the same
+# (none, if theirs has none)
+[ -n "${BUILD_ID:-}" ] || BUILD_ID=$("$T/bin/ca65" -V 2>&1 | sed -n 's/^ca65 (oocc) [0-9.]* - //p')
+
+# The modules of src/common each tool's host link takes from common.a
+common_ld65="abend addrsize alignment assertion chartype check cmdline coll consprop exprdefs fileid filetype fname
+gentype hashfunc hashtab print searchpath strbuf strpool strutil target version xmalloc xsprintf"
+common_ca65="abend addrsize alignment assertion bitops capability chartype check cmdline coll consprop cpu debugflag
+exprdefs filestat fname gentype hashfunc hashtab intstack mmodel print searchpath segnames shift strbuf strpool
+strutil target tgttrans version xmalloc xsprintf"
+
+# cc SOURCE SEGMENT OBJECT: one module, its code in SEGMENT
+cc() {
+    s=${3%.o}.s
+    (cd "$T/src" && "$T/bin/cc65" -t oodos -O --code-name "$2" ${BUILD_ID:+-DBUILD_ID="\"$BUILD_ID\""} \
+        -I common -I "$(dirname "$1")" -o "$s" "$1") 2>"${3%.o}.err" || { cat "${3%.o}.err" >&2; exit 1; }
+    "$T/bin/ca65" -t oodos -o "$3" "$s"
+}
+
+# tool NAME MODULES...: compile, pack and link one tool into OUTDIR/NAME.816
+tool() {
+    t=$1
+    shift
+    w=$W/$t
+    rm -rf "$w"
+    mkdir -p "$w"
+    : >"$w/sizes.raw"
+    for c in "$@"; do
+        o=$w/$(echo "${c%.c}" | tr / -).o
+        cc "$c" CODE "$o"
+        echo "$("$T/bin/od65" --dump-segsize "$o" | awk '$1 == "CODE:" { print $2 }') $c" >>"$w/sizes.raw"
+    done
+    sort -k1,1nr -k2,2 "$w/sizes.raw" >"$w/sizes.txt"
+    awk '{
+        for (i = 1; i <= 14; i++)
+            if (u[i] + $1 <= 61440) { u[i] += $1; print (i == 1 ? "CODE" : "CODE" i), $2; next }
+        print "no code segment has room for " $2 > "/dev/stderr"; exit 1
+    }' "$w/sizes.txt" >"$w/pack.txt"
+    while read -r seg c; do
+        [ "$seg" = CODE ] || cc "$c" "$seg" "$w/$(echo "${c%.c}" | tr / -).o"
+    done <"$w/pack.txt"
+    up=$(echo "$t" | tr a-z A-Z)
+    "$T/bin/ld65" -C "$T/lib/oodos.cfg" -m "$OUT/$up.map" -o "$OUT/$up.816" "$w"/*.o "$T/lib/oodos.lib"
+    echo "$up.816: $(wc -c <"$OUT/$up.816") bytes; code in $(cut -d' ' -f1 "$w/pack.txt" | sort -u | tr '\n' ' ')"
+}
+
+tool ld65 $(cd "$T/src" && ls ld65/*.c) $(for m in $common_ld65; do echo "common/$m.c"; done)
+tool ca65 $(cd "$T/src" && ls ca65/*.c) $(for m in $common_ca65; do echo "common/$m.c"; done)

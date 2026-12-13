@@ -231,11 +231,14 @@ when diff diff env OOCC_MODEL=medium sh test/oocc/diff.sh "$RUN816" bin
 section "the OO-2 under its ROM monitor (C2), MEDIUM" medium oo2 oo2-lib oo2-s1
 when oo2 oo2-lib env OOCC_MODEL=medium sh test/oo2/lib.sh bin
 when oo2 oo2-s1 env OOCC_MODEL=medium sh test/oo2/s1.sh bin
-section "OODOS 2.x's programs, cl65 -t oodos (C6(a), C6(b))" oodos oodos-ld65 oodos-run oodos-osh oodos-suites
+section "OODOS 2.x's programs, cl65 -t oodos (C6(a), C6(b))" oodos oodos-ld65 oodos-run oodos-osh oodos-asm oodos-suites
 when oodos oodos-ld65 sh test/oodos/ld65.sh bin
 when oodos oodos-run sh test/oodos/run.sh bin
 # <oodos.h> beside the pinned oodos's os.h (plans/oodos-kernel-asks.md)
 when oodos oodos-osh sh test/oodos/osh.sh bin
+# ca65 and ld65 as OODOS programs (1.5 unit 9) running test/asm's commands, against the host's tools: a subset, about
+# 2 minutes on 16 CPUs; OOCC_OODOS_ASM=all runs the whole (about 9 minutes there)
+when oodos oodos-asm env OOCC_OODOS_ASM=subset sh test/oodos/asm.sh bin
 # test/corpus/val and test/corpus/ref as OODOS programs (C6(b)): all of them on arm64; on x86-64 a sample, every
 # fourth of test/corpus/val's with all of test/corpus/ref and the guards (the owner's answer 3 on C6(b): the whole is
 # about 10 minutes on the x86-64 build host's 4 CPUs). ci/oodos-suites.sh runs the whole on another machine when wanted.

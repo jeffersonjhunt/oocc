@@ -82,6 +82,18 @@ on any compiler message, moves from `--data-model large` to `--model large` when
   gives `EOF` alone, as C says; and `ungetc` left the end-of-file indicator set, so its byte couldn't be read until
   `clearerr`, and now clears it.
 
+- **ca65 and ld65 as OODOS programs**: `make oodos-tools` (`src/oodos-tools.sh`) builds `oodos/CA65.816` and
+  `oodos/LD65.816` from the same sources as the host's tools, with `-t oodos` (LARGE). On the emulated OO-2 they run
+  every command of `test/asm` and give the host's results: the same exit codes and messages, the same images and
+  listings, and objects that differ only in the time they were assembled (`test/oodos/asm.sh`; `doc/oodos.md`
+  says how to use them). The study's `util/selfhost/port.patch` is gone: what it changed is in `src/` or was made
+  unnecessary by the front end's and the back end's work above.
+- **ca65's hashes where `unsigned` has 16 bits** (the OODOS build; the host's are unchanged): its line-info and span
+  keys are hashed in 32 bits, and the string hashes rotate, so that a string's first characters count. ca65's
+  objects split literal data into fragments of 8 bytes wherever it runs (it was a pointer's size: 8 on a 64-bit
+  host, as before), so an object made on the OO-2, or on a 32-bit host, is a 64-bit host's.
+- **RUNNER.816** (test/oodos's runner) takes `cd PATH` lines, which change the folder the programs after them run in.
+
 - **Removed options**, now "Unknown option", with no aliases: cc65's and cl65's `--check-stack` and
   `--memory-model`, and cc65's `-mm`. `--codesize` and `-Oi` stay; ca65's `-mm` stays, for hand-written assembly.
 - **Removed pragmas**, now the ordinary "Unknown pragma" warning, their arguments not read: `align`,

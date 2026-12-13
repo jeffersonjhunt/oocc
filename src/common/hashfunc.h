@@ -11,7 +11,7 @@
 /*                D-70794 Filderstadt                                        */
 /* EMail:         uz@cc65.org                                                */
 /*                                                                           */
-/*                                                                           */
+/* Altered for oocc by Jefferson J Hunt @ OOE, 2026.                         */
 /* This software is provided 'as-is', without any expressed or implied       */
 /* warranty.  In no event will the authors be held liable for any damages    */
 /* arising from the use of this software.                                    */
@@ -52,6 +52,11 @@
 
 unsigned HashInt (unsigned V) attribute ((const));
 /* Return a hash value for the given integer. */
+
+unsigned HashLong (unsigned long V) attribute ((const));
+/* oocc: return a hash value for the given integer's low 32 bits, which may be
+** more than unsigned has (HashInt's, where unsigned has 32 bits).
+*/
 
 unsigned HashStr (const char* S) attribute ((const));
 /* Return a hash value for the given string */
