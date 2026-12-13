@@ -47,6 +47,7 @@
 #include "datatype.h"
 #include "error.h"
 #include "expr.h"
+#include "funcdesc.h"
 #include "function.h"
 #include "global.h"
 #include "goto.h"
@@ -412,10 +413,22 @@ static int ReturnStatement (void)
 /* Handle the 'return' statement */
 {
     ExprDesc    Expr;
+    int         ByAddr;
 
     ED_Init (&Expr);
     NextToken ();
     if (CurTok.Tok != TOK_SEMI) {
+
+        /* oocc 1.5: a struct or union result by a hidden address
+        ** (spec/abi-65816.md section 4) is copied to that address, which is
+        ** then the result: the destination pushed first, as an assignment's
+        */
+        ByAddr = !F_HasVoidReturn (CurrentFunc) &&
+                 (CurrentFunc->Desc->Flags & FD_HIDDEN_RET) != 0;
+        if (ByAddr) {
+            g_getlocal (CF_PTR | CF_UNSIGNED, 0);
+            g_push (CF_PTR | CF_UNSIGNED, 0);
+        }
 
         /* Evaluate the return expression */
         hie0 (&Expr);
@@ -434,7 +447,16 @@ static int ReturnStatement (void)
             TypeConversion (&Expr, ReturnType);
 
             /* Load the value into the primary */
-            if (IsClassStruct (Expr.Type)) {
+            if (ByAddr) {
+                if (IsClassStruct (Expr.Type)) {
+                    LoadStructAddr (&Expr);
+                } else {
+                    /* An error given: the stack kept balanced */
+                    LoadExpr (CF_NONE, &Expr);
+                }
+                g_push (CF_PTR | CF_UNSIGNED, 0);
+                g_copy (IsClassStruct (Expr.Type)? SizeOf (ReturnType) : 0);
+            } else if (IsClassStruct (Expr.Type)) {
                 /* Handle struct/union specially */
                 LoadExpr (CG_TypeOf (GetStructReplacementType (ReturnType)), &Expr);
             } else {
@@ -852,6 +874,11 @@ int AnyStatement (int* PendingToken, struct SwitchCtrl* Switch)
     if (PendingToken) {
         *PendingToken = 0;
     }
+
+    /* 1.5: the full expressions before this statement have ended, and with
+    ** them their struct results' space
+    */
+    g_tmpfree ();
 
     /* Handle any labels. A label is always part of a statement, it does not
     ** replace one. If we have errors parsing labels, return without reading

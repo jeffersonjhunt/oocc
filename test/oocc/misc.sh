@@ -39,7 +39,7 @@ RUN0="bug1265 bug1768"
 ENDLESS="endless"
 MESSAGES="bug2515 bug2637 bug2655 flow-do-01 flow-for-01 flow-if-01 flow-if-02 flow-switch-01 flow-switch-02
 flow-while-01 flow-while-02 goto"
-NOCOMPILE="bug2304-implicit-func struct-by-value sitest pptest2"
+NOCOMPILE="bug2304-implicit-func sitest pptest2"
 # Not run: computed goto, which the native back end refuses (C1(e)'s answer 3 (ii)); upstream expects them to fail
 # for reasons of its own, so a native failure proves nothing. Each must still be refused with that error, so the
 # listing can't go stale unseen:

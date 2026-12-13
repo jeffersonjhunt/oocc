@@ -474,6 +474,11 @@ static int ParseOneDecl (DeclSpec* Spec)
     /* Make sure we aren't missing some work */
     CheckDeferredOpAllDone ();
 
+    /* 1.5: an initialiser is a full expression: its struct results' space is
+    ** free again
+    */
+    g_tmpfree ();
+
     return NeedClean;
 }
 

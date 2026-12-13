@@ -67,6 +67,9 @@ void MarkedExprWithCheck (void (*Func) (ExprDesc*), ExprDesc* Expr);
 void LimitExprValue (ExprDesc* Expr, int WarnOverflow);
 /* Limit the constant value of the expression to the range of its type */
 
+void LoadStructAddr (ExprDesc* Expr);
+/* oocc 1.5: the address of the struct or union Expr into the primary */
+
 void PushAddr (const ExprDesc* Expr);
 /* If the expression contains an address that was somehow evaluated,
 ** push this address on the stack. This is a helper function for all

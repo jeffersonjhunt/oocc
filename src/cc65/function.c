@@ -154,11 +154,17 @@ int F_CheckParamList (FuncDesc* D, int RequireAll)
     ** 3 and 6). The first argument, if it comes in A (and X), is pushed at
     ** the function's entry and is at offset 0; then the return address, 3
     ** bytes; then the stacked arguments, first to last, each in a slot of 2
-    ** or 4 bytes. ParamSize is every argument's slot.
+    ** or 4 bytes. ParamSize is every argument's slot. 1.5: a struct result's
+    ** hidden address (FD_HIDDEN_RET) comes in A (and X) and is pushed at the
+    ** function's entry as a first argument would be, at offset 0; every
+    ** argument is then on the stack.
     */
     if (IncompleteCount == 0) {
         unsigned N;
         Offs = 3;
+        if ((D->Flags & FD_HIDDEN_RET) != 0) {
+            Offs += DataModelLarge? 4 : 2;
+        }
         ParamSize = 0;
         Param = D->SymTab->SymHead;
         for (N = 0; N < D->ParamCount && Param; ++N, Param = Param->NextSym) {
@@ -390,10 +396,18 @@ void NewFunc (SymEntry* Func, FuncDesc* D)
         if (IsIncompleteESUType (ReturnType)) {
             Error ("Function has incomplete return type '%s'",
                     GetFullTypeName (ReturnType));
-        } else if (IsPassByRefType (ReturnType)) {
-            /* Handle struct/union specially */
-            Error ("Function return type '%s' of size %u is unsupported",
-                   GetFullTypeName (ReturnType), SizeOf (ReturnType));
+        } else {
+            /* oocc 1.5: a struct or union of another size than 1, 2 or 4
+            ** bytes is returned by a hidden address (spec/abi-65816.md
+            ** sections 3 and 4): marked before the parameters' offsets
+            ** are set, since it moves the first one to the stack
+            */
+            if (HiddenRet (Func->Type)) {
+                /* The definition's own descriptor too: the symbol's type
+                ** may be an earlier declaration's
+                */
+                D->Flags |= FD_HIDDEN_RET;
+            }
         }
     }
 

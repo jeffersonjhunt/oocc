@@ -808,7 +808,7 @@ void DoDeferred (unsigned Flags, ExprDesc* Expr)
 
 
 
-static void LoadStructAddr (ExprDesc* Expr)
+void LoadStructAddr (ExprDesc* Expr)
 /* oocc 1.5: the address of the struct or union Expr into the primary, as
 ** CopyStruct loads its source's (assignment.c): one already in the primary
 ** (a call's result, "*p", a "?:") with its constant offset added
@@ -920,7 +920,7 @@ static unsigned FunctionArgListOpen (FuncDesc* Func, ExprDesc* ED, unsigned* Pul
     if (PullSlot) {
         *PullSlot = 0;
     }
-    if (!Variadic && Count > 0 && !FirstByRef) {
+    if (!Variadic && Count > 0 && !FirstByRef && (Func->Flags & FD_HIDDEN_RET) == 0) {
         if (PullSlot) {
             *PullSlot = FirstSlot;
         } else {
@@ -1074,6 +1074,7 @@ static void FunctionCall (ExprDesc* Expr)
     int           PtrOffs = 0;    /* Offset of function pointer on stack */
     int           PtrOnStack = 0; /* True if a pointer copy is on stack */
     unsigned      PullSlot = 0;   /* oocc: the first argument's slot, to pull */
+    int           RetTmp = -1;    /* 1.5: the result's space, if by address */
     const Type*   ReturnType;
 
     /* Skip the left paren */
@@ -1121,6 +1122,15 @@ static void FunctionCall (ExprDesc* Expr)
         }
     }
 
+    /* 1.5: a struct or union result by a hidden address (spec/abi-65816.md
+    ** sections 3 and 4): its space is a temporary of the caller's, which
+    ** lives until the end of the full expression; its address goes in A (and
+    ** X) and every argument on the stack
+    */
+    if (HiddenRet (Expr->Type)) {
+        RetTmp = (int) g_tmpspace (SizeOf (GetFuncReturnType (Expr->Type)));
+    }
+
     /* Parse the argument list and pass them to the called function */
     ArgSize = FunctionArgList (Func, Expr, IsFuncPtr? &PullSlot : 0);
 
@@ -1141,7 +1151,7 @@ static void FunctionCall (ExprDesc* Expr)
         } else {
             LoadExpr (CF_NONE, Expr);
         }
-        g_callind (PullSlot, ArgSize);
+        g_callind (PullSlot, ArgSize, RetTmp);
         if (PtrOnStack) {
             g_drop (SIZEOF_FUNCPTR);
             pop (CG_TypeOf (Expr->Type));
@@ -1150,6 +1160,9 @@ static void FunctionCall (ExprDesc* Expr)
 
     } else {
         /* Normal function */
+        if (RetTmp >= 0) {
+            g_tmpspaceaddr ((unsigned) RetTmp);
+        }
         g_call (CG_CallFlags (Expr->Type), (const char*) Expr->Name, ArgSize);
     }
 

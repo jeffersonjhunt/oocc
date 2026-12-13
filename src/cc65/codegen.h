@@ -546,6 +546,11 @@ unsigned ArgSlot (const Type* T);
 int FirstInRegister (const FuncDesc* D);
 /* True if D's first argument comes in A (and X) rather than on the stack */
 
+int HiddenRet (const Type* FuncType);
+/* 1.5: true if the function (or the one a pointer points to) returns its
+** struct or union result by a hidden address; marks its descriptor
+*/
+
 void g_pullfirst (unsigned Slot);
 void g_copy (unsigned Size);
 void g_copylocal (unsigned Size, int Offs);
@@ -554,7 +559,7 @@ void g_copylocal (unsigned Size, int Offs);
 */
 
 /* C1(d) */
-void g_callind (unsigned PullSlot, unsigned ArgSize);
+void g_callind (unsigned PullSlot, unsigned ArgSize, int RetTmp);
 /* C1(e) */
 unsigned g_argframe_begin (void);
 void g_argframe_put (unsigned Flags, unsigned At);
@@ -563,6 +568,10 @@ void g_argframe_copy (unsigned Size, unsigned At);
 /* H2 */
 void g_tmpaddr (unsigned Flags);
 const char* g_tmpname (void);
+/* 1.5: a struct result's space */
+unsigned g_tmpspace (unsigned Size);
+void g_tmpspaceaddr (unsigned At);
+void g_tmpfree (void);
 
 
 

@@ -1,1 +1,0 @@
-struct-by-value.c:33: Error: Function return type 'struct s3' of size 3 is unsupported

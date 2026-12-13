@@ -55,9 +55,12 @@
 #define FD_OLDSTYLE             0x0010U /* Old style (K&R) function            */
 #define FD_OLDSTYLE_INTRET      0x0020U /* K&R func has implicit int return    */
 #define FD_UNNAMED_PARAMS       0x0040U /* Function has unnamed params         */
+#define FD_HIDDEN_RET           0x0080U /* oocc: struct result by a hidden address */
 
-/* Bits that must be ignored when comparing funcs */
-#define FD_IGNORE   (FD_INCOMPLETE_PARAM | FD_OLDSTYLE | FD_OLDSTYLE_INTRET | FD_UNNAMED_PARAMS)
+/* Bits that must be ignored when comparing funcs (oocc: FD_HIDDEN_RET follows
+** from the return type, compared on its own)
+*/
+#define FD_IGNORE   (FD_INCOMPLETE_PARAM | FD_OLDSTYLE | FD_OLDSTYLE_INTRET | FD_UNNAMED_PARAMS | FD_HIDDEN_RET)
 
 /* Function descriptor */
 typedef struct FuncDesc FuncDesc;

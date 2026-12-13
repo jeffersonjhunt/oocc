@@ -11,6 +11,11 @@ assembly is 1.0.0's, and oodos needs no change (OOFS.BIN, ECHO.816 and CTEST.816
 - **Structs and unions passed by value of any size** (spec/abi-65816.md section 3): one of another size than 1, 2
   or 4 bytes is copied into the argument area, padded to an even size, and is never in A, even as the first
   argument. They were refused.
+- **Structs and unions returned by value of any size** (spec/abi-65816.md sections 3 and 4): one of another size
+  than 1, 2 or 4 bytes comes back by a hidden address: the caller makes the space and passes its address in A (A
+  and X in the large data model), every argument on the stack, and the callee returns that address. They were
+  refused in a definition, and a call to one only declared compiled wrongly (no address was passed). 1, 2 and
+  4-byte results are as before.
 
 - **Removed options**, now "Unknown option", with no aliases: cc65's and cl65's `--check-stack` and
   `--memory-model`, and cc65's `-mm`. `--codesize` and `-Oi` stay; ca65's `-mm` stays, for hand-written assembly.

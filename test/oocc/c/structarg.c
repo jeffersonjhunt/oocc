@@ -80,6 +80,11 @@ static int vafirst (struct s7 s, ...)
 int kr ();
 int kr2 ();
 
+/* declared with a prototype, defined after main: before 1.5 a call to it loaded a 3-byte struct into A and X as
+** 4 bytes (one past it), though a definition was refused */
+static int lat3 (struct s3 s, int i);
+static int lat5 (int i, struct s5 s);
+
 static int (*fp7) (struct s7 s, int i) = first7;
 static int (*fp64) (int i, struct s64 s, int j) = mid64;
 
@@ -164,10 +169,15 @@ int main (void)
     if (mid7 (only7 (b7), a7, (char) first5 (a5, 0)) != 11 + 64 - (char) ((int) 50000L + 5)) return 34;
     if (va (only7 (a7), a5, first7 (b7, 1), b7, a3) != 64 + (int) 50000L + 5 + 12 + 11 + 303) return 35;
 
+    if (lat3 (a3, 1) != 304 || lat5 (2, a5) != (int) 50000L + 7) return 37;
+
     /* nothing around the caller's object written */
     if (only7 (guarded) != 64 || before != 0x11 || after != 0x22) return 36;
     return 42;
 }
+
+static int lat3 (struct s3 s, int i) { return s.a + s.b + i; }
+static int lat5 (int i, struct s5 s) { return (int) s.a + s.b + i; }
 
 int kr (s, i)
     struct s7 s;
