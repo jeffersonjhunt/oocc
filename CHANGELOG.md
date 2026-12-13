@@ -24,6 +24,16 @@ assembly is 1.0.0's, and oodos needs no change (OOFS.BIN, ECHO.816 and CTEST.816
   (`InsDesc I = *p;`, `ExprDesc E = f ();`), and braced lists with computed elements (`struct cap k = { name, 0 };`,
   `int a[3] = { i, 2, f (i) };`), each computed element stored after the copy of the constant ones. An array of
   unknown size (`int a[] = { i };`), a struct with a flexible array member, and a bit-field still need constants.
+- **`sizeof (*p)` in `p`'s own initialiser** (`struct S* p = g (sizeof (*p));`) compiles. It was refused in both
+  data models ("can't compile a local more than 255 bytes from the stack pointer").
+- **OODOS's `malloc` and `free` take about the same time however big the heap**: free blocks in size classes, joined
+  to their neighbours without a walk, and the memory taken from OODOS in growing runs, so a large heap no longer
+  fills OODOS's table of runs. `realloc` trims or grows in place where it can. The sizes programs see are as before.
+- **New POSIX functions for OODOS programs**: `getcwd`, `chdir`, `stat` (`<sys/stat.h>`), `access`, `isatty`,
+  `utime` (`<utime.h>`), `getpid`, `realpath`, and `spawnv` and `spawnvp` (`<process.h>`, `P_WAIT` only, over
+  `PROC_RUN`). `doc/oodos.md` says what each does on OODOS.
+- **Faster stdio reads**: `fgetc` and `getc` take a byte waiting in the buffer without further calls, and `fread`
+  copies runs from the buffer rather than a byte at a time.
 - **Three fixes in OOCLib's stdio** (every native library, in the `fgets`, `ungetc` and `_OOCLIB_prepread`
   objects): `fgets` read `size` characters, not `size - 1`, and wrote its null character one past the array; a read
   with the end-of-file indicator already set gave `EOF` and also set the error indicator and `errno` (`EBADF`), and now
