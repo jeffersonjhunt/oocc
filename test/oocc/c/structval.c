@@ -4,9 +4,8 @@
 ** neighbouring element checked untouched (a copy one byte too long shows only there); structs of 1, 2 and 4 bytes
 ** passed by value as the first argument (in registers) and as a later one (on the stack), returned and used
 ** directly (f().a); a callee changing its by-value copy leaves the caller's alone; a struct inside a struct.
-** cc65 refuses passing and returning the other sizes by value ("Passing 'struct s3' of this size (3) by value is
-** not supported", "Function return type 'struct s3' of size 3 is unsupported"), so those are assigned and copied
-** only. Each check returns its own number; all pass: 42. expect: 42 */
+** The other sizes are assigned and copied only here; passing and returning them by value, which 1.5 added, are
+** structarg.c's and structret.c's. Each check returns its own number; all pass: 42. expect: 42 */
 struct s1 { char a; };
 struct s2 { int a; };
 struct s3 { char a; int b; };

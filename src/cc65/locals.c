@@ -41,6 +41,7 @@
 
 /* cc65 */
 #include "anonname.h"
+#include "asmcode.h"
 #include "asmlabel.h"
 #include "codegen.h"
 #include "declare.h"
@@ -100,6 +101,23 @@ static void AllocStorage (unsigned DataLabel, void (*UseSeg) (), unsigned Size)
 
 
 
+static int AutoInitable (const Type* T)
+/* oocc 1.5: true if an automatic aggregate of type T may be initialised by
+** ParseAutoInit, its size known before its initialiser: not an array of
+** unknown size, nor a struct with a flexible array member
+*/
+{
+    if (HasUnknownSize (T)) {
+        return 0;
+    }
+    if (IsClassStruct (T) && SymHasFlexibleArrayMember (T->A.S)) {
+        return 0;
+    }
+    return 1;
+}
+
+
+
 static void ParseAutoDecl (Declarator* Decl)
 /* Parse the declarator of an auto variable. */
 {
@@ -129,7 +147,51 @@ static void ParseAutoDecl (Declarator* Decl)
             NextToken ();
 
             /* Special handling for compound types */
-            if (IsCompound) {
+            if (IsClassStruct (Decl->Type) && CurTok.Tok != TOK_LCURLY) {
+
+                /* oocc 1.5: a struct or union from an expression of its
+                ** type (C99 6.7.8): copied, or stored as the value of 1, 2
+                ** or 4 bytes it is carried as
+                */
+                ExprDesc Expr;
+                ED_Init (&Expr);
+
+                Sym->V.Offs = F_ReserveLocalSpace (CurrentFunc, Size);
+                F_AllocLocalSpace (CurrentFunc);
+
+                hie1 (&Expr);
+                TypeConversion (&Expr, Sym->Type);
+                if (!IsClassStruct (Expr.Type)) {
+                    /* An error given */
+                } else if (IsPassByRefType (Sym->Type)) {
+                    LoadStructAddr (&Expr);
+                    g_copylocal (Size, Sym->V.Offs);
+                } else {
+                    const Type* RType = GetStructReplacementType (Sym->Type);
+                    LoadExpr (CG_TypeOf (RType) | CF_FORCECHAR, &Expr);
+                    g_putlocal (CG_TypeOf (RType) | CF_STACK | CF_NOKEEP, Sym->V.Offs, 0);
+                }
+                DoDeferred (SQP_KEEP_NONE, &Expr);
+
+            } else if (IsCompound && AutoInitable (Decl->Type)) {
+
+                /* oocc 1.5: its space made first, so that an element that
+                ** isn't constant can be stored into it by code; that code
+                ** then goes after the copy of the constant ones. With none,
+                ** the code is as it was.
+                */
+                CodeMark AfterSpace, BeforeCopy, AfterCopy;
+                unsigned InitLabel = AllocLabel (g_userodata);
+                Sym->V.Offs = F_ReserveLocalSpace (CurrentFunc, Size);
+                F_AllocLocalSpace (CurrentFunc);
+                GetCodePos (&AfterSpace);
+                Size = ParseAutoInit (Sym->Type, Sym->V.Offs);
+                GetCodePos (&BeforeCopy);
+                g_initauto (InitLabel, Size);
+                GetCodePos (&AfterCopy);
+                MoveCode (&BeforeCopy, &AfterCopy, &AfterSpace);
+
+            } else if (IsCompound) {
 
                 /* Switch to read only data and define a label for the
                 ** initialization data.
@@ -474,17 +536,46 @@ static int ParseOneDecl (DeclSpec* Spec)
     /* Make sure we aren't missing some work */
     CheckDeferredOpAllDone ();
 
+    /* 1.5: an initialiser is a full expression: its struct results' space is
+    ** free again
+    */
+    g_tmpfree ();
+
     return NeedClean;
 }
 
 
 
-void DeclareLocals (void)
-/* Declare local variables and types. */
+int DeclAhead (void)
+/* oocc 1.5: true if a declaration starts at the current token (C99's
+** declarations after statements, and in a for's first clause): a storage
+** class, a type, a qualifier, a function specifier, _Static_assert, or the
+** name of a type (not a label). Not with --standard c89, where it is the
+** error it was.
+*/
 {
-    /* A place to store info about potential initializations of auto variables */
-    CollAppend (&CurrentFunc->LocalsBlockStack, 0);
+    SymEntry* Entry;
+    if (IS_Get (&Standard) < STD_C99) {
+        return 0;
+    }
+    return TokIsStorageClass (&CurTok)                  ||
+           TokIsType (&CurTok)                          ||
+           TokIsTypeQual (&CurTok)                      ||
+           TokIsFuncSpec (&CurTok)                      ||
+           CurTok.Tok == TOK_STATIC_ASSERT              ||
+           (CurTok.Tok == TOK_IDENT                     &&
+            NextTok.Tok != TOK_COLON                    &&
+            (Entry = FindSym (CurTok.Ident)) != 0       &&
+            SymIsTypeDef (Entry));
+}
 
+
+
+static void ParseLocalDecls (int Once)
+/* Declare local variables and types: until a statement, or if Once is
+** non-zero, one declaration
+*/
+{
     /* Loop until we don't find any more variables. EOF is handled in the loop
     ** as well.
     */
@@ -495,6 +586,9 @@ void DeclareLocals (void)
         /* Check for a _Static_assert */
         if (CurTok.Tok == TOK_STATIC_ASSERT) {
             ParseStaticAssert ();
+            if (Once) {
+                break;
+            }
             continue;
         }
 
@@ -564,13 +658,43 @@ EndOfDecl:
         if (NeedClean < 0) {
             SmartErrorSkip (1);
         }
+        if (Once) {
+            break;
+        }
     }
 
     /* Be sure to allocate any reserved space for locals */
     F_AllocLocalSpace (CurrentFunc);
+}
+
+
+
+void DeclareLocals (void)
+/* Declare local variables and types. */
+{
+    /* A place to store info about potential initializations of auto variables */
+    CollAppend (&CurrentFunc->LocalsBlockStack, 0);
+
+    ParseLocalDecls (0);
 
     /* No auto variables were inited. No new block on the stack then. */
     if (CollLast (&CurrentFunc->LocalsBlockStack) == NULL) {
         CollPop (&CurrentFunc->LocalsBlockStack);
     }
+}
+
+
+
+void DeclareLocalsAfter (unsigned BlockBase)
+/* oocc 1.5: one declaration after statements (C99), in a block whose place
+** in CurrentFunc->LocalsBlockStack is BlockBase (its count before the
+** block's first declarations): the block gets that place now if its first
+** declarations initialised nothing, so that a goto past an initialisation
+** here is warned of as one into the block is
+*/
+{
+    if (CollCount (&CurrentFunc->LocalsBlockStack) == BlockBase) {
+        CollAppend (&CurrentFunc->LocalsBlockStack, 0);
+    }
+    ParseLocalDecls (1);
 }

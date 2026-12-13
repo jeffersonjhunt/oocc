@@ -49,6 +49,11 @@
 
 
 
+unsigned ParseAutoInit (Type* T, int Offs);
+/* oocc 1.5: ParseInit for an automatic aggregate at stack offset Offs, whose
+** elements need not be constant
+*/
+
 unsigned ParseInit (Type* T);
 /* Parse initialization of variables. Return the number of initialized data
 ** bytes.

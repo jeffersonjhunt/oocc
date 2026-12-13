@@ -152,7 +152,10 @@ void g_todo (const char* What)
 
 
 unsigned ArgSlot (const Type* T)
-/* The bytes an argument of type T takes on the stack: 2 or 4 (section 3) */
+/* The bytes an argument of type T takes on the stack (section 3): 2 or 4, or
+** a struct or union of another size than 1, 2 or 4 bytes, its size padded to
+** an even number
+*/
 {
     unsigned Size = SizeOf (T);
     if (Size <= 2) {
@@ -160,16 +163,50 @@ unsigned ArgSlot (const Type* T)
     } else if (Size <= 4) {
         return 4;
     }
-    g_todo ("an argument of more than 4 bytes");
-    return 4;
+    if (!IsPassByRefType (T)) {
+        g_todo ("an argument of more than 4 bytes");
+        return 4;
+    }
+    return (Size + 1) & ~1U;
 }
 
 
 
 int FirstInRegister (const FuncDesc* D)
-/* True if D's first argument comes in A (and X) rather than on the stack */
+/* True if D's first argument comes in A (and X) rather than on the stack: not
+** for a variadic function, nor one whose struct or union result comes back by
+** a hidden address (which is in A instead, HiddenRet), nor when that argument
+** is a struct or union copied into the argument area (of another size than 1,
+** 2 or 4 bytes)
+*/
 {
-    return D->ParamCount > 0 && (D->Flags & FD_VARIADIC) == 0;
+    return D->ParamCount > 0 && (D->Flags & (FD_VARIADIC | FD_HIDDEN_RET)) == 0 &&
+           !IsPassByRefType (D->SymTab->SymHead->Type);
+}
+
+
+
+int HiddenRet (const Type* FuncType)
+/* True if the function of type FuncType (or a pointer to one) returns a
+** struct or union of another size than 1, 2 or 4 bytes, by a hidden address
+** (sections 3 and 4): the caller makes the space and passes its address in A
+** (A and X in the large data model), every argument on the stack, and the
+** callee returns that address the same way. Marks the function's descriptor,
+** for FirstInRegister.
+*/
+{
+    FuncDesc*   D = GetFuncDesc (FuncType);
+    const Type* R = GetFuncReturnType (FuncType);
+    /* Which sizes come back in A (and X); every other by the hidden address.
+    ** 3 bytes by the hidden address waits on the owner's answer (oocc#17):
+    ** to return them in A and X instead, add "&& SizeOf (R) != 3" here and
+    ** give 3 bytes a replacement type (GetStructReplacementType).
+    */
+    if (IsClassStruct (R) && !IsIncompleteESUType (R) && IsPassByRefType (R)) {
+        D->Flags |= FD_HIDDEN_RET;
+        return 1;
+    }
+    return 0;
 }
 
 
@@ -208,6 +245,14 @@ static unsigned ArgFrameNextId;
 ** the frame's code is taken out again, and the function is as it was.
 */
 static unsigned TmpSize;        /* The bytes of temporaries made so far */
+/* 1.5: a struct result's space (g_tmpspace) lives only until its full
+** expression ends, so each statement's are made again from the same place:
+** TmpTop is where the next temporary goes, TmpFloor the end of those that
+** live until the function returns (g_tmpaddr's), and TmpSize the most ever
+** used. With no struct result, TmpTop, TmpFloor and TmpSize are one.
+*/
+static unsigned TmpTop;
+static unsigned TmpFloor;
 static void TmpRegionOpen (void);
 static unsigned TmpRegionClose (void);
 
@@ -479,6 +524,12 @@ void g_enter (unsigned Flags attribute ((unused)),
             AddCodeLine ("phx");
         }
         AddCodeLine ("pha");
+    } else if ((D->Flags & FD_HIDDEN_RET) != 0) {
+        /* The result's address, at offset 0 as a first argument would be */
+        if (DataModelLarge) {
+            AddCodeLine ("phx");
+        }
+        AddCodeLine ("pha");
     }
     TmpRegionOpen ();
 }
@@ -494,6 +545,8 @@ void g_leave (void)
     unsigned ToDrop = (unsigned) -StackPtr + TmpRegionClose ();
     if (FirstInRegister (D)) {
         ToDrop += ArgSlot (D->SymTab->SymHead->Type);
+    } else if ((D->Flags & FD_HIDDEN_RET) != 0) {
+        ToDrop += DataModelLarge? 4 : 2;
     }
     MoveS ((int) ToDrop);
     AddCodeLine ("rtl");
@@ -2379,6 +2432,66 @@ void g_copy (unsigned Size)
 
 
 
+static void CopyToStack (const char* D, unsigned Size)
+/* Copy Size bytes from the address in the primary (A, and X in the large data
+** model) to the stack, D bytes above S (an operand, placeholders and all):
+** the struct and union arguments copied into the argument area. The stack is
+** in bank 0, so in the large data model r0's bank is 0.
+*/
+{
+    unsigned L = GetLocalLabel ();
+    if (Size > 0x8000) {
+        g_todo ("a copy of more than 32 KB");
+        return;
+    }
+    AddCodeLine ("sta r1");
+    if (DataModelLarge) {
+        AddCodeLine ("stx r1+2");
+    }
+    AddCodeLine ("tsc");
+    AddCodeLine ("clc");
+    AddCodeLine ("adc #%s", D);
+    AddCodeLine ("sta r0");
+    if (DataModelLarge) {
+        AddCodeLine ("stz r0+2");
+    }
+    AddCodeLine ("ldy #$%04X", Size - 1);
+    AddCodeLine ("sep #$20");
+    g_defcodelabel (L);
+    AddCodeLine (DataModelLarge? "lda [r1],y" : "lda (r1),y");
+    AddCodeLine (DataModelLarge? "sta [r0],y" : "sta (r0),y");
+    AddCodeLine ("dey");
+    AddCodeLine ("bpl %s", LocalLabelName (L));
+    AddCodeLine ("rep #$20");
+}
+
+
+
+void g_copylocal (unsigned Size, int Offs)
+/* Copy Size bytes from the address in the primary to the stack at cc65's
+** offset Offs (an argument's slot in a frame of known size); the primary
+** isn't kept
+*/
+{
+    CopyToStack (StackOperand ((unsigned) (Offs - StackPtr + 1), Offs), Size);
+}
+
+
+
+void g_argframe_copy (unsigned Size, unsigned At)
+/* Copy Size bytes from the address in the primary into the innermost frame
+** whose size isn't known yet, At bytes from its bottom (g_argframe_put's
+** slot); the primary isn't kept
+*/
+{
+    const ArgFrame* F = &ArgFrames[ArgFrameCount - 1];
+    char D[16];
+    sprintf (D, "%d", F->Base - StackPtr + 1 + (int) At);
+    CopyToStack (D, Size);
+}
+
+
+
 /*****************************************************************************/
 /*                         C1(c): 32-bit operations                          */
 /*****************************************************************************/
@@ -2769,16 +2882,19 @@ void g_toslong (unsigned Flags)
 
 
 
-void g_callind (unsigned PullSlot, unsigned ArgSize)
+void g_callind (unsigned PullSlot, unsigned ArgSize, int RetTmp)
 /* Call the function whose address is in A/X through r0 and __callr0 (section
 ** 7): the address into r0, then the first argument, PullSlot bytes at the
-** top of the stack (0: none), into A (and X); ArgSize bytes of the others stay
-** on the stack, popped after the call.
+** top of the stack (0: none), into A (and X), or, if RetTmp isn't negative,
+** the address of the result's space g_tmpspace made there (HiddenRet);
+** ArgSize bytes of the others stay on the stack, popped after the call.
 */
 {
     AddCodeLine ("sta r0");
     AddCodeLine ("stx r0+2");
-    if (PullSlot) {
+    if (RetTmp >= 0) {
+        g_tmpspaceaddr ((unsigned) RetTmp);
+    } else if (PullSlot) {
         g_pullfirst (PullSlot);
     }
     AddCodeLine ("jsl f:__callr0");
@@ -3138,6 +3254,8 @@ static void TmpRegionOpen (void)
     ArgFrame* F = &ArgFrames[0];
     ArgFrameCount = 1;
     TmpSize = 0;
+    TmpTop = 0;
+    TmpFloor = 0;
     F->Base = 0;
     F->Id = ++ArgFrameNextId;
     AddCodeLine ("tsc");
@@ -3224,6 +3342,40 @@ const char* g_tmpname (void)
 
 
 
+static void TmpOperand (unsigned At, char* Lo, char* Hi)
+/* The stack-relative operands of the temporary At bytes into the frame of
+** them, and of its third byte, past every argument frame made since: their
+** placeholders (each buffer 160 bytes)
+*/
+{
+    int      D = ArgFrames[0].Base - StackPtr + 1 + (int) At;
+    int      LoLen, HiLen;
+    unsigned I;
+    LoLen = sprintf (Lo, "%d", D);
+    HiLen = sprintf (Hi, "%d", D + 2);
+    for (I = 1; I < ArgFrameCount && LoLen < 140; ++I) {
+        LoLen += sprintf (Lo + LoLen, "+__va%u", ArgFrames[I].Id);
+        HiLen += sprintf (Hi + HiLen, "+__va%u", ArgFrames[I].Id);
+    }
+}
+
+
+
+static void TmpAddr (const char* Lo)
+/* The address of the temporary whose operand is Lo into the primary (the
+** stack is in bank 0: in the large data model X is 0, spec/abi-65816.md 9.3)
+*/
+{
+    AddCodeLine ("tsc");
+    AddCodeLine ("clc");
+    AddCodeLine ("adc #%s", Lo);
+    if (DataModelLarge) {
+        AddCodeLine ("ldx #$0000");
+    }
+}
+
+
+
 void g_tmpaddr (unsigned Flags)
 /* oocc (H2): the primary, a struct of 1, 2 or 4 bytes carried in A (and X)
 ** as a value of the type Flags gives, is put into a new temporary in the
@@ -3234,11 +3386,9 @@ void g_tmpaddr (unsigned Flags)
 */
 {
     unsigned Size = (Flags & CF_TYPEMASK) == CF_LONG? 4 : 2;
-    int      D    = ArgFrames[0].Base - StackPtr + 1 + (int) TmpSize;
+    int      D    = ArgFrames[0].Base - StackPtr + 1 + (int) TmpTop;
     char     Lo[160];
     char     Hi[160];
-    int      LoLen, HiLen;
-    unsigned I;
     if (ArgFrameCount < 1) {
         Internal ("No frame of temporaries");
     }
@@ -3246,13 +3396,7 @@ void g_tmpaddr (unsigned Flags)
         g_todo ("a temporary below the stack pointer");
         return;
     }
-    /* Past every argument frame made since: their placeholders */
-    LoLen = sprintf (Lo, "%d", D);
-    HiLen = sprintf (Hi, "%d", D + 2);
-    for (I = 1; I < ArgFrameCount && LoLen < 140; ++I) {
-        LoLen += sprintf (Lo + LoLen, "+__va%u", ArgFrames[I].Id);
-        HiLen += sprintf (Hi + HiLen, "+__va%u", ArgFrames[I].Id);
-    }
+    TmpOperand (TmpTop, Lo, Hi);
     if (D + (int) Size - 2 > 255) {
         /* Past n,s's reach: its address first, into r0 (as FarPtr), the
         ** value stored through it, and the address the primary
@@ -3273,20 +3417,65 @@ void g_tmpaddr (unsigned Flags)
             AddCodeLine (DataModelLarge? "sta [r0],y" : "sta (r0),y");
         }
         AddCodeLine ("lda r0");
+        if (DataModelLarge) {
+            AddCodeLine ("ldx #$0000");
+        }
     } else {
         AddCodeLine ("sta %s,s", Lo);
         if (Size == 4) {
             AddCodeLine ("txa");
             AddCodeLine ("sta %s,s", Hi);
         }
-        AddCodeLine ("tsc");
-        AddCodeLine ("clc");
-        AddCodeLine ("adc #%s", Lo);
+        TmpAddr (Lo);
     }
-    if (DataModelLarge) {
-        AddCodeLine ("ldx #$0000");
+    TmpTop += Size;
+    TmpFloor = TmpTop;
+    if (TmpSize < TmpTop) {
+        TmpSize = TmpTop;
     }
-    TmpSize += Size;
+}
+
+
+
+unsigned g_tmpspace (unsigned Size)
+/* 1.5: Size bytes in the function's frame of temporaries, for a struct
+** result's space (HiddenRet), living until the end of its full expression
+** (g_tmpfree); returns where they are, for g_tmpspaceaddr. Size is made even.
+*/
+{
+    unsigned At = TmpTop;
+    if (ArgFrameCount < 1) {
+        Internal ("No frame of temporaries");
+    }
+    TmpTop += (Size + 1) & ~1U;
+    if (TmpSize < TmpTop) {
+        TmpSize = TmpTop;
+    }
+    return At;
+}
+
+
+
+void g_tmpspaceaddr (unsigned At)
+/* 1.5: the address of g_tmpspace's bytes at At into the primary. Made by
+** TSC and ADC, it reaches any distance from S.
+*/
+{
+    char Lo[160];
+    char Hi[160];
+    if (ArgFrameCount < 1) {
+        Internal ("No frame of temporaries");
+    }
+    TmpOperand (At, Lo, Hi);
+    TmpAddr (Lo);
+}
+
+
+
+void g_tmpfree (void)
+/* 1.5: a full expression has ended: g_tmpspace's bytes are free again */
+{
+    TmpTop = TmpFloor;
 }
 
 
@@ -3907,6 +4096,21 @@ void g_rsub (unsigned flags attribute ((unused)), unsigned long val attribute ((
 
 
 
+/* 1.5: the bytes of data defined so far, for an automatic aggregate's
+** initialiser (initdata.c): where in the object each element goes
+*/
+static unsigned long DataBytes;
+
+
+
+unsigned long g_databytes (void)
+/* 1.5: the bytes of data g_defdata, g_defbytes and g_zerobytes have defined */
+{
+    return DataBytes;
+}
+
+
+
 void g_res (unsigned n)
 /* Reserve static storage, n bytes */
 {
@@ -3925,14 +4129,17 @@ void g_defdata (unsigned flags, uintptr_t val, long offs)
 
             case CF_CHAR:
                 AddDataLine ("\t.byte\t$%02"PRIXPTR, val & 0xFF);
+                DataBytes += 1;
                 break;
 
             case CF_INT:
                 AddDataLine ("\t.word\t$%04"PRIXPTR, val & 0xFFFF);
+                DataBytes += 2;
                 break;
 
             case CF_LONG:
                 AddDataLine ("\t.dword\t$%08"PRIXPTR, val & 0xFFFFFFFF);
+                DataBytes += 4;
                 break;
 
             default:
@@ -3955,15 +4162,18 @@ void g_defdata (unsigned flags, uintptr_t val, long offs)
             AddDataLine ("\t.word\t.loword(%s)", Label);
             AddDataLine ("\t.byte\t^(%s)", GetLabelName (flags, val, 0));
             AddDataLine ("\t.byte\t$00");
+            DataBytes += 4;
         } else if ((flags & CF_TYPEMASK) == CF_LONG) {
             /* oocc: 24 bits and a zero byte (a function pointer, or an
             ** address in a long)
             */
             AddDataLine ("\t.faraddr\t%s", Label);
             AddDataLine ("\t.byte\t$00");
+            DataBytes += 4;
         } else {
             /* Labels are always 16 bit */
             AddDataLine ("\t.addr\t%s", Label);
+            DataBytes += 2;
         }
 
     }
@@ -3980,6 +4190,8 @@ void g_defbytes (const void* Bytes, unsigned Count)
 
     /* Cast the buffer pointer */
     const unsigned char* Data = (const unsigned char*) Bytes;
+
+    DataBytes += Count;
 
     /* Output the stuff */
     while (Count) {
@@ -4013,6 +4225,7 @@ void g_zerobytes (unsigned Count)
     if (Count > 0) {
         AddDataLine ("\t.res\t%u,$00", Count);
     }
+    DataBytes += Count;
 }
 
 

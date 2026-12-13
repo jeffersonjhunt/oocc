@@ -10,6 +10,7 @@
 # test/oocc/abi/calls.s, the convention's call sequences by hand, must exit 42 too.
 # test/oocc/asm/emptydef.s, ca65's `.define X ()' (plans/o816-layouts.md, answer 4), must assemble to cc65 2.19's
 # bytes, beside a `.define' with parameters, one without a list and a classic `.macro', unchanged.
+# test/oocc/err/c99goto.c must compile, warning on the lines it marks (a goto past a C99 declaration's initialisation).
 # test/oocc/err/fpcast.c must fail to compile, with its errors on the lines it marks; test/oocc/err/fpint.c must
 # compile, with its warnings on the lines it marks; test/oocc/err/bigfunc.c must be refused, a function larger than
 # the code bank limit (the code split), on the line it marks. test/oocc/err/structrv.c must be refused, an error on
@@ -166,6 +167,22 @@ if got=$("$BIN/cc65" $MODEL $OOCC_OPT $INC -o "$W/fpint.s" "$H/err/fpint.c" 2>&1
     fi
 else
     echo "err/fpint.c: didn't compile: $got"
+    fail=$((fail + 1))
+fi
+# test/oocc/err/c99goto.c (oocc 1.5, declarations after statements) must compile, warning of a jump into an
+# initialisation from exactly the lines marked WARN (the warning names the goto's line)
+want=$(grep -n 'WARN \*/' "$H/err/c99goto.c" | cut -d: -f1 | tr '\n' ' ')
+if got=$("$BIN/cc65" $MODEL $OOCC_OPT $INC -o "$W/c99goto.s" "$H/err/c99goto.c" 2>&1); then
+    got=$(echo "$got" | sed -n 's/.*c99goto\.c:[0-9]*: Warning: Goto at line \([0-9]*\) to label .* jumps into a block.*/\1/p' |
+        tr '\n' ' ')
+    if [ -n "$want" ] && [ "$want" = "$got" ]; then
+        pass=$((pass + 1))
+    else
+        echo "err/c99goto.c: warnings on lines '$got', expected '$want'"
+        fail=$((fail + 1))
+    fi
+else
+    echo "err/c99goto.c: didn't compile: $got"
     fail=$((fail + 1))
 fi
 # test/oocc/err/bigfunc.c (the code split, plans/code-split.md) must be refused, its function larger than the code

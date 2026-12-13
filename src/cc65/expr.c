@@ -808,6 +808,23 @@ void DoDeferred (unsigned Flags, ExprDesc* Expr)
 
 
 
+void LoadStructAddr (ExprDesc* Expr)
+/* oocc 1.5: the address of the struct or union Expr into the primary, as
+** CopyStruct loads its source's (assignment.c): one already in the primary
+** (a call's result, "*p", a "?:") with its constant offset added
+*/
+{
+    if (!ED_IsLocExpr (Expr)) {
+        ED_AddrExpr (Expr);
+        LoadExpr (CF_NONE, Expr);
+    } else if (Expr->IVal != 0) {
+        g_inc (CF_PTR | CF_CONST, Expr->IVal);
+        Expr->IVal = 0;
+    }
+}
+
+
+
 static unsigned FunctionArgListOpen (FuncDesc* Func, ExprDesc* ED, unsigned* PullSlot)
 /* oocc: the arguments of a call to a variadic function, or one without a
 ** prototype (spec/abi-65816.md section 3), whose sizes are known only once
@@ -825,6 +842,7 @@ static unsigned FunctionArgListOpen (FuncDesc* Func, ExprDesc* ED, unsigned* Pul
     unsigned  Count = 0;
     unsigned  FrameSize = 0;
     unsigned  FirstSlot = 0;
+    int       FirstByRef = 0;
     int       Prototyped = F_CheckParamList (Func, 1) && (Func->Flags & FD_EMPTY) == 0;
     int       Variadic = (Func->Flags & FD_VARIADIC) != 0;
 
@@ -852,17 +870,27 @@ static unsigned FunctionArgListOpen (FuncDesc* Func, ExprDesc* ED, unsigned* Pul
         } else {
             TypeConversion (&Expr, StdConversion (Expr.Type));
         }
-        if (IsClassStruct (Expr.Type) || SizeOf (Expr.Type) > 4 || SizeOf (Expr.Type) == 3) {
-            g_todo ("an argument of this type");
+        if (IsPassByRefType (Expr.Type)) {
+            /* 1.5: copied into the frame, never into A (and X) */
+            Slot = ArgSlot (Expr.Type);
+            LoadStructAddr (&Expr);
+            g_argframe_copy (SizeOf (Expr.Type), FrameSize);
+            if (Count == 1) {
+                FirstByRef = 1;
+            }
+        } else {
+            if (IsClassStruct (Expr.Type) || SizeOf (Expr.Type) > 4 || SizeOf (Expr.Type) == 3) {
+                g_todo ("an argument of this type");
+            }
+            Slot = ArgSlot (Expr.Type);
+            LoadExpr (CF_NONE, &Expr);
+            /* A char goes in a 2-byte slot, held extended as in A */
+            Flags = CG_TypeOf (Expr.Type);
+            if ((Flags & CF_TYPEMASK) == CF_CHAR) {
+                Flags = (Flags & ~CF_TYPEMASK) | CF_INT;
+            }
+            g_argframe_put (Flags, FrameSize);
         }
-        Slot = ArgSlot (Expr.Type);
-        LoadExpr (CF_NONE, &Expr);
-        /* A char goes in a 2-byte slot, held extended as in A */
-        Flags = CG_TypeOf (Expr.Type);
-        if ((Flags & CF_TYPEMASK) == CF_CHAR) {
-            Flags = (Flags & ~CF_TYPEMASK) | CF_INT;
-        }
-        g_argframe_put (Flags, FrameSize);
         if (Count == 1) {
             FirstSlot = Slot;
         }
@@ -892,7 +920,7 @@ static unsigned FunctionArgListOpen (FuncDesc* Func, ExprDesc* ED, unsigned* Pul
     if (PullSlot) {
         *PullSlot = 0;
     }
-    if (!Variadic && Count > 0) {
+    if (!Variadic && Count > 0 && !FirstByRef && (Func->Flags & FD_HIDDEN_RET) == 0) {
         if (PullSlot) {
             *PullSlot = FirstSlot;
         } else {
@@ -968,7 +996,17 @@ static unsigned FunctionArgList (FuncDesc* Func, ExprDesc* ED, unsigned* PullSlo
         }
 
         hie1 (&Expr);
-        if (Param) {
+        if (Param && IsPassByRefType (Param->Type)) {
+            /* 1.5: a struct or union copied into its slot */
+            TypeConversion (&Expr, Param->Type);
+            Slot = ArgSlot (Param->Type);
+            LoadStructAddr (&Expr);
+            g_copylocal (SizeOf (Param->Type), FrameOffs);
+            if (Count == 1) {
+                FirstSlot = Slot;
+            }
+            FrameOffs += (int) Slot;
+        } else if (Param) {
             TypeConversion (&Expr, Param->Type);
             Slot = ArgSlot (Param->Type);
             LoadExpr (CF_NONE, &Expr);
@@ -1036,6 +1074,7 @@ static void FunctionCall (ExprDesc* Expr)
     int           PtrOffs = 0;    /* Offset of function pointer on stack */
     int           PtrOnStack = 0; /* True if a pointer copy is on stack */
     unsigned      PullSlot = 0;   /* oocc: the first argument's slot, to pull */
+    int           RetTmp = -1;    /* 1.5: the result's space, if by address */
     const Type*   ReturnType;
 
     /* Skip the left paren */
@@ -1083,6 +1122,15 @@ static void FunctionCall (ExprDesc* Expr)
         }
     }
 
+    /* 1.5: a struct or union result by a hidden address (spec/abi-65816.md
+    ** sections 3 and 4): its space is a temporary of the caller's, which
+    ** lives until the end of the full expression; its address goes in A (and
+    ** X) and every argument on the stack
+    */
+    if (HiddenRet (Expr->Type)) {
+        RetTmp = (int) g_tmpspace (SizeOf (GetFuncReturnType (Expr->Type)));
+    }
+
     /* Parse the argument list and pass them to the called function */
     ArgSize = FunctionArgList (Func, Expr, IsFuncPtr? &PullSlot : 0);
 
@@ -1103,7 +1151,7 @@ static void FunctionCall (ExprDesc* Expr)
         } else {
             LoadExpr (CF_NONE, Expr);
         }
-        g_callind (PullSlot, ArgSize);
+        g_callind (PullSlot, ArgSize, RetTmp);
         if (PtrOnStack) {
             g_drop (SIZEOF_FUNCPTR);
             pop (CG_TypeOf (Expr->Type));
@@ -1112,6 +1160,9 @@ static void FunctionCall (ExprDesc* Expr)
 
     } else {
         /* Normal function */
+        if (RetTmp >= 0) {
+            g_tmpspaceaddr ((unsigned) RetTmp);
+        }
         g_call (CG_CallFlags (Expr->Type), (const char*) Expr->Name, ArgSize);
     }
 

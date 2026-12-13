@@ -58,6 +58,7 @@
 #include "function.h"
 #include "global.h"
 #include "litpool.h"
+#include "loadexpr.h"
 #include "pragma.h"
 #include "scanner.h"
 #include "seqpoint.h"
@@ -93,6 +94,18 @@ struct StructInitData {
 
 static unsigned ParseInitInternal (Type* T, int* Braces, int AllowFlexibleMembers);
 /* Parse initialization of variables. Return the number of data bytes. */
+
+
+
+/* oocc 1.5: an automatic aggregate's initialiser (ParseAutoInit), whose
+** elements need not be constant: each that isn't is stored into the object
+** by code, after the copy of the constant ones (zero in its place)
+*/
+static struct {
+    int           Active;       /* An automatic aggregate is initialised */
+    int           Offs;         /* cc65's stack offset of the object */
+    unsigned long Start;        /* g_databytes () at the object's start */
+} AutoInit;
 
 
 
@@ -256,9 +269,49 @@ static void DefineStrData (Literal* Lit, unsigned Count)
 
 
 
-static ExprDesc ParseScalarInitInternal (const Type* T)
+static ExprDesc InitExpr (int* Run)
+/* An initialiser's element: a constant expression, as NoCodeConstExpr gives;
+** or, in an automatic aggregate's initialiser (AutoInit), any expression,
+** *Run set if it isn't a constant without code, its code then kept
+*/
+{
+    ExprDesc Expr;
+    *Run = 0;
+    if (!AutoInit.Active) {
+        return NoCodeConstExpr (hie1);
+    }
+    ED_Init (&Expr);
+    Expr.Flags |= E_EVAL_C_CONST;
+    MarkedExprWithCheck (hie1, &Expr);
+    if (!ED_IsConst (&Expr) || !ED_CodeRangeIsEmpty (&Expr)) {
+        *Run = 1;
+    }
+    return Expr;
+}
+
+
+
+static void DefineOrStore (ExprDesc* Expr, const Type* T, int Run)
+/* An initialiser's element of type T: its data, or if Run, zeros, and code
+** that stores it into the automatic object at its place
+*/
+{
+    if (Run) {
+        int At = AutoInit.Offs + (int) (g_databytes () - AutoInit.Start);
+        g_zerobytes (SizeOf (T));
+        LoadExpr (CF_NONE, Expr);
+        g_putlocal (CG_TypeOf (T) | CF_STACK | CF_NOKEEP, At, 0);
+    } else {
+        DefineData (Expr);
+    }
+}
+
+
+
+static ExprDesc ParseScalarInitInternal (const Type* T, int* Run)
 /* Parse initializaton for scalar data types. This function will not output the
-** data but return it in ED.
+** data but return it in ED. oocc 1.5: Run as InitExpr's, or null for a
+** constant only (a bit-field's)
 */
 {
     /* Optional opening brace */
@@ -272,7 +325,12 @@ static ExprDesc ParseScalarInitInternal (const Type* T)
     }
 
     /* Get the expression and convert it to the target type */
-    ExprDesc ED = NoCodeConstExpr (hie1);
+    ExprDesc ED;
+    if (Run) {
+        ED = InitExpr (Run);
+    } else {
+        ED = NoCodeConstExpr (hie1);
+    }
     TypeConversion (&ED, T);
 
     /* Close eventually opening braces */
@@ -287,10 +345,11 @@ static unsigned ParseScalarInit (const Type* T)
 /* Parse initializaton for scalar data types. Return the number of data bytes. */
 {
     /* Parse initialization */
-    ExprDesc ED = ParseScalarInitInternal (T);
+    int Run;
+    ExprDesc ED = ParseScalarInitInternal (T, &Run);
 
-    /* Output the data */
-    DefineData (&ED);
+    /* Output the data (oocc 1.5: or the code that stores it) */
+    DefineOrStore (&ED, T, Run);
 
     /* Do this anyways for safety */
     DoDeferred (SQP_KEEP_NONE, &ED);
@@ -315,11 +374,12 @@ static unsigned ParsePointerInit (const Type* T)
     }
 
     /* Expression */
-    ExprDesc ED = NoCodeConstExpr (hie1);
+    int Run;
+    ExprDesc ED = InitExpr (&Run);
     TypeConversion (&ED, T);
 
-    /* Output the data */
-    DefineData (&ED);
+    /* Output the data (oocc 1.5: or the code that stores it) */
+    DefineOrStore (&ED, T, Run);
 
     /* Do this anyways for safety */
     DoDeferred (SQP_KEEP_NONE, &ED);
@@ -566,7 +626,7 @@ static unsigned ParseStructInit (Type* T, int* Braces, int AllowFlexibleMembers)
                    SI.Offs     * CHAR_BITS + SI.ValBits);
 
             /* Read the data, check for a constant integer, do a range check */
-            Field = ParseScalarInitInternal (IntPromotion (TagSym->Type));
+            Field = ParseScalarInitInternal (IntPromotion (TagSym->Type), 0);
             if (!ED_IsConstAbsInt (&Field)) {
                 Error ("Constant initializer expected");
                 ED_MakeConstAbsInt (&Field, 1);
@@ -812,6 +872,23 @@ static unsigned ParseInitInternal (Type* T, int *Braces, int AllowFlexibleMember
             return SIZEOF_CHAR;
 
     }
+}
+
+
+
+unsigned ParseAutoInit (Type* T, int Offs)
+/* oocc 1.5: ParseInit for an automatic aggregate at cc65's stack offset Offs,
+** its space made already: an element that isn't constant is stored by code
+** made here, which must run after the copy of the data (the caller's)
+*/
+{
+    unsigned Size;
+    AutoInit.Active = 1;
+    AutoInit.Offs   = Offs;
+    AutoInit.Start  = g_databytes ();
+    Size = ParseInit (T);
+    AutoInit.Active = 0;
+    return Size;
 }
 
 

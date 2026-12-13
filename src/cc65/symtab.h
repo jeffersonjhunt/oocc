@@ -61,6 +61,7 @@ struct SymTable {
     SymEntry*           SymTail;        /* Double linked list of symbols */
     unsigned            SymCount;       /* Count of symbols in this table */
     unsigned            Size;           /* Size of table */
+    unsigned long       Serial;         /* oocc 1.5: which table, unique */
     SymEntry*           Tab[1];         /* Actual table, dynamically allocated */
 };
 
