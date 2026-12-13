@@ -151,6 +151,14 @@ static typecmp_t* CmpQuals (const Type* lhst, const Type* rhst, typecmp_t* Resul
     LeftQual  = GetQualifier (lhst);
     RightQual = GetQualifier (rhst);
 
+    /* oocc 1.5: in LARGE every data pointer is far, and __far changes
+    ** nothing (spec/abi-65816.md 9.10)
+    */
+    if (DataModelLarge) {
+        LeftQual  &= ~T_QUAL_FARDATA;
+        RightQual &= ~T_QUAL_FARDATA;
+    }
+
     /* If type is function without a calling convention set explicitly,
     ** then assume the default one.
     */
@@ -214,6 +222,15 @@ static typecmp_t* CmpQuals (const Type* lhst, const Type* rhst, typecmp_t* Resul
                 Result->F |= TCF_PTR_QUAL_IMPLICIT;
             } else if ((LeftQual & T_QUAL_CVR) != (RightQual & T_QUAL_CVR)) {
                 Result->F |= TCF_PTR_QUAL_DIFF;
+            }
+
+            /* oocc 1.5: a near pointer converts to a far one as one to
+            ** const does; the reverse is typeconv.c's error, unless cast
+            */
+            if ((RightQual & ~LeftQual & T_QUAL_FARDATA) != 0) {
+                Result->F |= TCF_PTR_QUAL_DIFF;
+            } else if ((LeftQual & ~RightQual & T_QUAL_FARDATA) != 0) {
+                Result->F |= TCF_PTR_QUAL_IMPLICIT;
             }
 
             /* Compare address size qualifiers */

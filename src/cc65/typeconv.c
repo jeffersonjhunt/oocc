@@ -91,7 +91,55 @@ static int FuncDataPtrMix (const ExprDesc* Expr, const Type* NewType)
         */
         Warning ("In the large data model, a data pointer is 24 bits: converting it to '%s' loses its bank",
                  GetFullTypeName (NewType));
+    } else if (IsFarPtr (OldType) && IsClassInt (NewType) && SizeOf (NewType) < 3) {
+        /* oocc 1.5: and a far one in MEDIUM (9.10) */
+        Warning ("A far pointer is 24 bits: converting it to '%s' loses its bank",
+                 GetFullTypeName (NewType));
     }
+    return 0;
+}
+
+
+
+static int FarToNear (const Type* OldType, const Type* NewType)
+/* oocc 1.5: true if a far data pointer (or the address of a __far array) is
+** made a near one, in MEDIUM (spec/abi-65816.md 9.10)
+*/
+{
+    return IsFarPtr (OldType) && IsClassPtr (NewType) && !IsTypeFuncPtr (NewType) &&
+           !IsFarPtr (NewType);
+}
+
+
+
+static int FarNearChange (const Type* OldType, const Type* NewType)
+/* oocc 1.5: true if a data pointer is made far from near or near from far,
+** in MEDIUM: its size changes (spec/abi-65816.md 9.10)
+*/
+{
+    return IsClassPtr (OldType) && !IsTypeFuncPtr (OldType) && !IsTypeFunc (OldType) &&
+           IsClassPtr (NewType) && !IsTypeFuncPtr (NewType) &&
+           IsFarPtr (OldType) != IsFarPtr (NewType);
+}
+
+
+
+static int FarNearMix (const ExprDesc* Expr, const Type* NewType, int Explicit)
+/* oocc 1.5: a far pointer made a near one, in MEDIUM, is an error unless it
+** is cast, and the cast warns that the bank is lost (spec/abi-65816.md 9.10).
+** Return true after the error.
+*/
+{
+    if (!FarToNear (Expr->Type, NewType)) {
+        return 0;
+    }
+    if (!Explicit) {
+        TypeCompatibilityDiagnostic (NewType, Expr->Type, 1,
+            "A far pointer can't be made a near one without a cast: converting to '%s' from '%s'");
+        return 1;
+    }
+    TypeCompatibilityDiagnostic (NewType, Expr->Type, 0,
+        "Casting to near '%s' from far '%s' loses the bank");
     return 0;
 }
 
@@ -104,7 +152,7 @@ static int IntToFarPtr (const Type* OldType, const Type* NewType)
 ** (byte 3 cleared). A function pointer can't be made from an integer here.
 */
 {
-    return DataModelLarge && IsClassInt (OldType) && IsClassPtr (NewType) &&
+    return (DataModelLarge || IsFarPtr (NewType)) && IsClassInt (OldType) && IsClassPtr (NewType) &&
            !IsTypeFuncPtr (NewType) && !IsTypeBitField (OldType);
 }
 
@@ -254,6 +302,17 @@ static void DoConversion (ExprDesc* Expr, const Type* NewType, int Explicit)
             Expr->Flags |= E_LOC_NONE;
         }
 
+    } else if (IsFarPtr (NewType) && FarNearChange (OldType, NewType) &&
+               ED_IsAddrExpr (Expr) &&
+               (ED_GetLoc (Expr) == E_LOC_GLOBAL || ED_GetLoc (Expr) == E_LOC_STATIC ||
+                ED_GetLoc (Expr) == E_LOC_LITERAL)) {
+
+        /* oocc 1.5: a static object's address made far, in MEDIUM: the
+        ** same, its bank the object's, 0 (spec/abi-65816.md 9.10), loaded
+        ** as 24 bits where it is used, and a constant still for an
+        ** initialiser
+        */
+
     } else {
 
         /* The value is not a constant. If the sizes of the types are
@@ -302,6 +361,12 @@ void TypeConversion (ExprDesc* Expr, const Type* NewType)
     const Type* OldType = Expr->Type;
 
     if (FuncDataPtrMix (Expr, NewType)) {
+        ReplaceType (Expr, NewType);
+        return;
+    }
+
+    /* oocc 1.5: a far pointer made a near one needs a cast */
+    if (FarNearMix (Expr, PtrConversion (NewType), 0)) {
         ReplaceType (Expr, NewType);
         return;
     }
@@ -428,6 +493,12 @@ void TypeCast (ExprDesc* Expr)
 
             if (FuncDataPtrMix (Expr, NewType)) {
                 ReplaceType (Expr, NewType);
+            } else if (FarNearChange (Expr->Type, NewType)) {
+                /* oocc 1.5: near to far or far to near, in MEDIUM: the
+                ** size changes (spec/abi-65816.md 9.10)
+                */
+                FarNearMix (Expr, NewType, 1);
+                DoConversion (Expr, NewType, 1);
             } else if (TypeCmp (NewType, Expr->Type).C >= TC_PTR_INCOMPATIBLE) {
                 /* If the new type has the same underlying presentation, just
                 ** use it to replace the old one.

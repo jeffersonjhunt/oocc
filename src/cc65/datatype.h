@@ -127,7 +127,13 @@ enum {
     T_QUAL_FASTCALL = 0x200000,
     T_QUAL_CDECL    = 0x400000,
     T_QUAL_CCONV    = T_QUAL_FASTCALL | T_QUAL_CDECL,
-    T_MASK_QUAL     = 0x7F0000,
+    /* oocc 1.5: __far, on the type a pointer points at (spec/abi-65816.md
+    ** 9.10), as const is: in MEDIUM a pointer to a __far type is 24 bits in
+    ** 4 bytes, LARGE's data pointer. Not cc65's T_QUAL_FAR, an address size,
+    ** which __far still gives a function.
+    */
+    T_QUAL_FARDATA  = 0x800000,
+    T_MASK_QUAL     = 0xFF0000,
 
     /* Types */
     T_CHAR      = T_RANK_CHAR     | T_CLASS_INT    | T_SIGN_NONE     | T_SIZE_CHAR,
@@ -736,6 +742,26 @@ static inline int IsQualFar (const Type* T)
 {
     return (T->C & T_QUAL_FAR) != 0;
 }
+
+static inline int IsQualFarData (const Type* T)
+/* oocc 1.5: true if the given type is __far (an array's if its elements are) */
+{
+    while ((T->C & T_QUAL_FARDATA) == 0 && IsTypeArray (T)) {
+        ++T;
+    }
+    return (T->C & T_QUAL_FARDATA) != 0;
+}
+
+int IsFarObj (const Type* T);
+/* oocc 1.5: true if an object of type T is reached by a far address: one of a
+** __far type in MEDIUM (spec/abi-65816.md 9.10); never in LARGE, whose
+** addresses are all 24 bits already
+*/
+
+int IsFarPtr (const Type* T);
+/* oocc 1.5: true if T is a far data pointer in MEDIUM, a pointer to a __far
+** type (or an array of them, whose address is far), 4 bytes; never in LARGE
+*/
 
 static inline int IsQualFastcall (const Type* T)
 /* Return true if the given type has a fastcall qualifier */

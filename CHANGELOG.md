@@ -22,6 +22,13 @@ byte-identical. oodos's OOFS.BIN build, which fails on any compiler message, mov
   MEDIUM's crt0 exports `__oocc_model_small` too, so 1.0's small-model objects still link into MEDIUM programs; they
   still don't link into LARGE ones. LARGE's marker is `__oocc_model_large`, as before.
 - **A new macro**, `__OOCC_MEDIUM__` (1), defined in MEDIUM, beside LARGE's `__OOCC_LARGE__`.
+- **The `__far` qualifier** (spec/abi-65816.md 9.10): in MEDIUM, `char __far *p` is a pointer to data in any bank,
+  LARGE's 24-bit pointer in 4 bytes; in LARGE `__far` changes nothing. A near pointer becomes far silently (bank 0;
+  null stays null); a far one becomes near only by a cast, which warns that the bank is lost. `__far` on an object
+  or a pointer object is an error, and on a function means nothing. `__far__` is a second spelling of it.
+- **`far` is no longer a keyword** (it was one in cc65's mode, meaning cc65's `__far__`): a new header, `<far.h>`,
+  defines it as `__far`, and declares `_fmemchr` to `_fstrstr`, string.h's functions for far pointers, built for
+  MEDIUM from LARGE's routines and in LARGE the plain functions under second names.
 
 - **Structs and unions passed by value of any size** (spec/abi-65816.md section 3): one of another size than 1, 2
   or 4 bytes is copied into the argument area, padded to an even size, and is never in A, even as the first

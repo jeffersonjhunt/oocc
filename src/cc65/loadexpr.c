@@ -59,7 +59,7 @@ static unsigned PtrOffsLow (const ExprDesc* Expr)
 ** (spec/abi-65816.md 9.5): CF_PTRLOW, or 0
 */
 {
-    return DataModelLarge && IsClassPtr (Expr->Type) && Expr->IVal > 0 &&
+    return LongPtr (Expr->Type) && IsClassPtr (Expr->Type) && Expr->IVal > 0 &&
            StepOn ("ConstIndex")? CF_PTRLOW : 0;
 }
 
@@ -186,7 +186,7 @@ void LoadExpr (unsigned Flags, struct ExprDesc* Expr)
 
             case E_LOC_ABS:
                 /* Absolute numeric addressed variable */
-                g_getstatic (Flags | CF_ABSOLUTE, Expr->IVal, 0);
+                g_getstatic (Flags | CF_ABSOLUTE | CG_FarFlag (Expr->Type), Expr->IVal, 0);
                 break;
 
             case E_LOC_GLOBAL:
@@ -231,7 +231,8 @@ void LoadExpr (unsigned Flags, struct ExprDesc* Expr)
 
             case E_LOC_EXPR:
                 /* Reference to address in primary with offset in Expr */
-                g_getind (ED_IsDataBankExpr (Expr)? (Flags | CF_DATABANK) : Flags, Expr->IVal);
+                g_getind (ED_IsDataBankExpr (Expr)? (Flags | CF_DATABANK) : (Flags | CG_FarFlag (Expr->Type)),
+                          Expr->IVal);
 
                 /* Since the content in primary is now overwritten with the
                 ** dereference value, we might want to change the expression

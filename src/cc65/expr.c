@@ -125,12 +125,16 @@ unsigned CG_AddrModeFlags (const ExprDesc* Expr)
 {
     switch (ED_GetLoc (Expr)) {
         case E_LOC_NONE:        return CF_IMM;
-        case E_LOC_ABS:         return CF_ABSOLUTE;
+        /* oocc 1.5: a __far object's address, a number or in the primary,
+        ** is far in MEDIUM (CF_FAR, spec/abi-65816.md 9.10)
+        */
+        case E_LOC_ABS:         return CF_ABSOLUTE | CG_FarFlag (Expr->Type);
         case E_LOC_GLOBAL:      return CF_EXTERNAL;
         case E_LOC_STATIC:      return CF_STATIC;
         case E_LOC_STACK:       return CF_STACK;
         case E_LOC_PRIMARY:     return CF_PRIMARY;
-        case E_LOC_EXPR:        return ED_IsDataBankExpr (Expr)? (CF_EXPR | CF_DATABANK) : CF_EXPR;
+        case E_LOC_EXPR:        return ED_IsDataBankExpr (Expr)? (CF_EXPR | CF_DATABANK) :
+                                                                 (CF_EXPR | CG_FarFlag (Expr->Type));
         case E_LOC_LITERAL:     return CF_LITERAL;
         case E_LOC_CODE:        return CF_CODE;
         default:
@@ -151,6 +155,68 @@ unsigned CG_StackFlags (const ExprDesc* Expr)
         return 0;
     }
     return (Expr->Sym->Flags & SC_PARAM) == SC_PARAM? CF_STACKARG : CF_STACKLOCAL;
+}
+
+
+
+unsigned CG_FarFlag (const Type* T)
+/* oocc 1.5: CF_FAR if an object of type T is __far, in MEDIUM, so reached by
+** its far address (spec/abi-65816.md 9.10); else 0
+*/
+{
+    return IsFarObj (T)? CF_FAR : 0;
+}
+
+
+
+unsigned CG_PtrType (const Type* T)
+/* oocc 1.5: the codegen type of the pointer T (or of an array's address):
+** CF_PTR, or CF_LONG | CF_FAR for a far one in MEDIUM
+*/
+{
+    return IsFarPtr (T)? (CF_LONG | CF_FAR) : CF_PTR;
+}
+
+
+
+unsigned CG_AddrType (const Type* T)
+/* oocc 1.5: the codegen type of the address of an object of type T: CF_PTR,
+** or CF_LONG for a __far one in MEDIUM
+*/
+{
+    return IsFarObj (T)? CF_LONG : CF_PTR;
+}
+
+
+
+unsigned FarCopyPrep (unsigned DstFar, unsigned SrcFar)
+/* oocc 1.5: before g_copy, the source's address in the primary and the
+** destination's on the stack: if either is far (CF_FAR, a __far object in
+** MEDIUM), both are made far. Return CF_FAR if they were, else 0: the flag
+** for g_copy, and the source's address is then pushed as a long.
+*/
+{
+    if ((DstFar | SrcFar) == 0) {
+        return 0;
+    }
+    if (DstFar == 0) {
+        /* A near address is bank 0 (spec/abi-65816.md 9.10) */
+        g_toslong (CF_INT | CF_UNSIGNED);
+    }
+    if (SrcFar == 0) {
+        g_typecast (CF_LONG | CF_UNSIGNED, CF_INT | CF_UNSIGNED);
+    }
+    return CF_FAR;
+}
+
+
+
+int LongPtr (const Type* T)
+/* oocc 1.5: true if the pointer T (or an array's address) is 24 bits: every
+** data pointer in the large data model, and a far one in MEDIUM
+*/
+{
+    return DataModelLarge || IsFarPtr (T);
 }
 
 
@@ -196,14 +262,16 @@ unsigned CG_TypeOf (const Type* T)
             /* oocc: natively a function pointer is 24 bits in 4 bytes, and in
             ** the large data model a data pointer too
             */
-            if (IsTypeFunc (T + 1) || DataModelLarge) {
+            if (IsTypeFunc (T + 1) || DataModelLarge || IsFarPtr (T)) {
                 return CF_LONG | CF_UNSIGNED;
             }
             return CF_INT | CF_UNSIGNED;
 
         case T_ARRAY:
-            /* An array's address: oocc: 24 bits in the large data model */
-            if (DataModelLarge) {
+            /* An array's address: oocc: 24 bits in the large data model,
+            ** and a __far one's in MEDIUM (1.5)
+            */
+            if (DataModelLarge || IsFarObj (T)) {
                 return CF_LONG | CF_UNSIGNED;
             }
             return CF_INT | CF_UNSIGNED;
@@ -233,8 +301,10 @@ unsigned CG_TypeOf (const Type* T)
             if (CG_Type != CF_NONE) {
                 return CG_Type;
             }
-            /* Address of ... (oocc: 24 bits in the large data model) */
-            return DataModelLarge? (CF_LONG | CF_UNSIGNED) : (CF_INT | CF_UNSIGNED);
+            /* Address of ... (oocc: 24 bits in the large data model, and a
+            ** __far one's in MEDIUM)
+            */
+            return (DataModelLarge || IsFarObj (T))? (CF_LONG | CF_UNSIGNED) : (CF_INT | CF_UNSIGNED);
 
         case T_VOID:
         case T_ENUM:
@@ -429,6 +499,7 @@ static int TypeSpecAhead (void)
     return CurTok.Tok == TOK_LPAREN && (
            TokIsType (&NextTok)                         ||
            TokIsTypeQual (&NextTok)                     ||
+           NextTok.Tok == TOK_FAR                       ||  /* oocc 1.5 */
            (NextTok.Tok  == TOK_IDENT                   &&
            (Entry = FindSym (NextTok.Ident)) != 0       &&
            SymIsTypeDef (Entry)));
@@ -461,8 +532,10 @@ void PushAddr (const ExprDesc* Expr)
 {
     /* Get the address on stack if needed */
     if (ED_IsLocExpr (Expr)) {
-        /* Push the address (always a pointer) */
-        g_push (CF_PTR, 0);
+        /* Push the address (always a pointer; oocc 1.5: a far one for a
+        ** __far object)
+        */
+        g_push (CG_AddrType (Expr->Type), 0);
     }
 }
 
@@ -550,7 +623,7 @@ static unsigned PtrLowFlags (const ExprDesc* Expr)
 ** take only a long
 */
 {
-    return (DataModelLarge && IsTypePtr (Expr->Type) && !ED_IsLocAbs (Expr))? CF_PTRLOW : 0;
+    return (LongPtr (Expr->Type) && IsTypePtr (Expr->Type) && !ED_IsLocAbs (Expr))? CF_PTRLOW : 0;
 }
 
 
@@ -818,7 +891,7 @@ void LoadStructAddr (ExprDesc* Expr)
         ED_AddrExpr (Expr);
         LoadExpr (CF_NONE, Expr);
     } else if (Expr->IVal != 0) {
-        g_inc (CF_PTR | CF_CONST, Expr->IVal);
+        g_inc (CG_AddrType (Expr->Type) | CF_CONST, Expr->IVal);
         Expr->IVal = 0;
     }
 }
@@ -874,7 +947,7 @@ static unsigned FunctionArgListOpen (FuncDesc* Func, ExprDesc* ED, unsigned* Pul
             /* 1.5: copied into the frame, never into A (and X) */
             Slot = ArgSlot (Expr.Type);
             LoadStructAddr (&Expr);
-            g_argframe_copy (SizeOf (Expr.Type), FrameSize);
+            g_argframe_copy (CG_FarFlag (Expr.Type), SizeOf (Expr.Type), FrameSize);
             if (Count == 1) {
                 FirstByRef = 1;
             }
@@ -1001,7 +1074,7 @@ static unsigned FunctionArgList (FuncDesc* Func, ExprDesc* ED, unsigned* PullSlo
             TypeConversion (&Expr, Param->Type);
             Slot = ArgSlot (Param->Type);
             LoadStructAddr (&Expr);
-            g_copylocal (SizeOf (Param->Type), FrameOffs);
+            g_copylocal (CG_FarFlag (Expr.Type), SizeOf (Param->Type), FrameOffs);
             if (Count == 1) {
                 FirstSlot = Slot;
             }
@@ -1549,6 +1622,16 @@ static void StructRef (ExprDesc* Expr)
     } else {
         FinalType = TypeDup (Field.Type);
         FinalType->C |= Q;
+        /* oocc 1.5: an array member of a __far struct has __far elements
+        ** (spec/abi-65816.md 9.10)
+        */
+        if ((Q & T_QUAL_FARDATA) != 0) {
+            Type* T = FinalType;
+            while (IsTypeArray (T)) {
+                ++T;
+                T->C |= T_QUAL_FARDATA;
+            }
+        }
     }
 
     if ((IsTypeArray (Field.Type) ||
@@ -2968,7 +3051,7 @@ static void WrapAddrOffs (ExprDesc* Expr)
         case E_LOC_GLOBAL:
         case E_LOC_STATIC:
         case E_LOC_LITERAL:
-            if (DataModelLarge && (Expr->Flags & E_INT_OFFS) != 0) {
+            if ((DataModelLarge || IsFarPtr (Expr->Type)) && (Expr->Flags & E_INT_OFFS) != 0) {
                 /* An address an integer's fold made (the second review, N1):
                 ** a pointer step on it is the 24-bit sum, ^(sym+offs), as
                 ** upstream folds it, and as the step reaches at run time
@@ -3044,15 +3127,16 @@ static unsigned ObjBank (const ExprDesc* Expr)
 
 
 
-static void ScaleIndex (unsigned Flags, const Type* IdxType, long Scale)
+static void ScaleIndex (unsigned Flags, const Type* IdxType, long Scale, const Type* PtrType)
 /* Scale the index of a pointer's arithmetic, in the primary, by Scale, as
 ** g_scale (Flags, Scale) does. oocc: in the large data model the pointer is a
 ** long, so the index is made one first, by its own type (sign-extended if
 ** signed), and scaled as a long (plans/c4-large-data.md, C4(b) point 3); this
-** is done even for a scale of 1.
+** is done even for a scale of 1. So in MEDIUM for a far pointer, PtrType
+** (oocc 1.5).
 */
 {
-    if (DataModelLarge) {
+    if (LongPtr (PtrType)) {
         unsigned F = CG_TypeOf (IdxType);
         g_reglong (F);
         g_scale (CF_LONG | (F & CF_UNSIGNED), Scale);
@@ -3120,12 +3204,12 @@ static void parseadd (ExprDesc* Expr, int DoArrayRef)
                 /* Left is pointer, right is int, must scale rhs */
                 rscale = CheckedPSizeOf (lhst);
                 /* Operate on pointers, result type is a pointer */
-                flags = CF_PTR;
+                flags = CG_PtrType (lhst);
             } else if (IsClassInt (lhst) && IsClassPtr (rhst)) {
                 /* Left is int, right is pointer, must scale lhs */
                 lscale = CheckedPSizeOf (rhst);
                 /* Operate on pointers, result type is a pointer */
-                flags = CF_PTR;
+                flags = CG_PtrType (rhst);
             } else if (!DoArrayRef && IsClassInt (lhst) && IsClassInt (rhst)) {
                 /* Integer addition */
                 flags = CF_INT;
@@ -3144,7 +3228,7 @@ static void parseadd (ExprDesc* Expr, int DoArrayRef)
                         Expr->Type = ArithmeticConvert (Expr->Type, Expr2.Type);
                     }
                     Expr->IVal = Expr->IVal * lscale + Expr2.IVal * rscale;
-                    if (flags == CF_PTR) {
+                    if (flags == CF_PTR || (flags & CF_FAR) != 0) {
                         WrapAddrOffs (Expr);
                     } else {
                         IntOffs (Expr);
@@ -3160,7 +3244,7 @@ static void parseadd (ExprDesc* Expr, int DoArrayRef)
                     Expr2.Flags |= Expr->Flags & ~E_MASK_KEEP_SUBEXPR;
                     /* Get the symbol and the name */
                     *Expr = Expr2;
-                    if (flags == CF_PTR) {
+                    if (flags == CF_PTR || (flags & CF_FAR) != 0) {
                         WrapAddrOffs (Expr);
                     } else {
                         IntOffs (Expr);
@@ -3192,7 +3276,7 @@ static void parseadd (ExprDesc* Expr, int DoArrayRef)
                     /* Rhs needs scaling but is not numeric. Load it. */
                     LoadExpr (CF_NONE, &Expr2);
                     /* Scale rhs */
-                    ScaleIndex (CF_INT, rhst, rscale);
+                    ScaleIndex (CF_INT, rhst, rscale, lhst);
                     /* Generate the code for the add */
                     if (ED_IsAbs (Expr)) {
                         /* Numeric constant */
@@ -3210,8 +3294,8 @@ static void parseadd (ExprDesc* Expr, int DoArrayRef)
                     /* Scale lhs if necessary (oocc: in the large data model
                     ** an integer lhs is always made a long)
                     */
-                    if (DataModelLarge && IsClassInt (lhst)) {
-                        ScaleIndex (CF_INT, lhst, lscale);
+                    if (LongPtr (rhst) && IsClassInt (lhst)) {
+                        ScaleIndex (CF_INT, lhst, lscale, rhst);
                     } else if (lscale != 1) {
                         g_scale (CF_INT, lscale);
                     }
@@ -3273,15 +3357,15 @@ static void parseadd (ExprDesc* Expr, int DoArrayRef)
                     g_scale (CF_INT, rscale);
                     flags |= CF_PTRLOW;
                 } else {
-                    ScaleIndex (CF_INT, rhst, rscale);
+                    ScaleIndex (CF_INT, rhst, rscale, lhst);
                 }
                 /* Operate on pointers, result type is a pointer */
-                flags |= CF_PTR;
+                flags |= CG_PtrType (lhst);
             } else if (IsClassInt (lhst) && IsClassPtr (rhst)) {
                 /* Left is int, right is pointer, must scale lhs. */
                 lscale = CheckedPSizeOf (rhst);
                 /* Operate on pointers, result type is a pointer */
-                flags |= CF_PTR;
+                flags |= CG_PtrType (rhst);
                 Expr->Type = Expr2.Type;
             } else if (!DoArrayRef && IsClassInt (lhst) && IsClassInt (rhst)) {
                 /* Integer addition */
@@ -3342,8 +3426,8 @@ static void parseadd (ExprDesc* Expr, int DoArrayRef)
                     */
                     g_push (CG_TypeOf (Expr2.Type), 0); /* rhs --> stack */
                     LoadExpr (CF_NONE, Expr);
-                    ScaleIndex (CF_PTR, lhst, lscale);
-                    g_add (CF_PTR, 0);
+                    ScaleIndex (CF_PTR, lhst, lscale, rhst);
+                    g_add (CG_PtrType (rhst), 0);
                 }
             }
 
@@ -3378,7 +3462,7 @@ static void parseadd (ExprDesc* Expr, int DoArrayRef)
                 /* Operate on pointers, result type is a pointer (oocc C4(e):
                 ** in the large data model on its low word)
                 */
-                flags = CF_PTR | (DataModelLarge? CF_PTRLOW : 0);
+                flags = CG_PtrType (lhst) | (LongPtr (lhst)? CF_PTRLOW : 0);
                 /* oocc, the r0 pointer stage (plans/r0-pointer.md, step 2):
                 ** natively, p[k] with k a constant not negative keeps k as
                 ** the element's offset, as a struct member's is, so that it
@@ -3397,9 +3481,9 @@ static void parseadd (ExprDesc* Expr, int DoArrayRef)
                 }
             } else if (IsClassInt (lhst) && IsClassPtr (rhst)) {
                 /* Left is int, right is pointer, must scale lhs (ptr only) */
-                ScaleIndex (CF_INT | CF_CONST, lhst, CheckedPSizeOf (rhst));
+                ScaleIndex (CF_INT | CF_CONST, lhst, CheckedPSizeOf (rhst), rhst);
                 /* Operate on pointers, result type is a pointer */
-                flags = CF_PTR;
+                flags = CG_PtrType (rhst);
                 Expr->Type = Expr2.Type;
             } else if (!DoArrayRef && IsClassInt (lhst) && IsClassInt (rhst)) {
                 /* Integer addition */
@@ -3445,23 +3529,23 @@ static void parseadd (ExprDesc* Expr, int DoArrayRef)
                 } else {
                     /* Load rhs into the primary */
                     LoadExpr (CF_NONE, &Expr2);
-                    if (DataModelLarge) {
+                    if (LongPtr (lhst)) {
                         g_scale (CF_INT, rscale);
                     } else {
-                        ScaleIndex (CF_INT, rhst, rscale);
+                        ScaleIndex (CF_INT, rhst, rscale, lhst);
                     }
                 }
                 /* Operate on pointers, result type is a pointer */
-                flags = CF_PTR | (DataModelLarge? CF_PTRLOW : 0);
+                flags = CG_PtrType (lhst) | (LongPtr (lhst)? CF_PTRLOW : 0);
             } else if (IsClassInt (lhst) && IsClassPtr (rhst)) {
                 /* Left is int, right is pointer, must scale lhs */
                 lscale = CheckedPSizeOf (rhst);
                 if (ED_CodeRangeIsEmpty (&Expr2)) {
                     RemoveCode (&Mark);             /* Remove pushed value from stack */
-                    ScaleIndex (CF_INT, lhst, lscale);
-                    g_push (CF_PTR, 0);             /* --> stack */
+                    ScaleIndex (CF_INT, lhst, lscale, rhst);
+                    g_push (CG_PtrType (rhst) & ~CF_FAR, 0);    /* --> stack */
                     LoadExpr (CF_NONE, &Expr2);     /* Load rhs into primary register */
-                } else if (DataModelLarge) {
+                } else if (LongPtr (rhst)) {
                     /* oocc: the index on the stack made a long by its type,
                     ** then scaled as one
                     */
@@ -3480,7 +3564,7 @@ static void parseadd (ExprDesc* Expr, int DoArrayRef)
                     }
                 }
                 /* Operate on pointers, result type is a pointer */
-                flags = CF_PTR;
+                flags = CG_PtrType (rhst);
                 Expr->Type = Expr2.Type;
             } else if (!DoArrayRef && IsClassInt (lhst) && IsClassInt (rhst)) {
                 /* Integer addition */
@@ -3633,7 +3717,7 @@ static void parsesub (ExprDesc* Expr)
             rscale = 1;
         }
         /* Generate code for pointer subtraction */
-        flags = CF_PTR;
+        flags = CG_PtrType (lhst);
     }
 
     /* We can only do constant expressions for:
@@ -3681,7 +3765,7 @@ static void parsesub (ExprDesc* Expr)
             }
         }
 
-        if (!SubDone && DataModelLarge) {
+        if (!SubDone && (LongPtr (lhst) || LongPtr (rhst))) {
             /* oocc: in the large data model a long difference, scaled as a
             ** long and then narrowed to ptrdiff_t (plans/c4-large-data.md,
             ** C4(b) point 3): the low words' difference scaled in 16 bits
@@ -3696,11 +3780,25 @@ static void parsesub (ExprDesc* Expr)
                     ++Shift;
                 }
             }
+            /* oocc 1.5: in MEDIUM, a near pointer and a far one: the near
+            ** one made far first, bank 0 (spec/abi-65816.md 9.10)
+            */
+            int LNear = !LongPtr (lhst);
+            int RNear = !LongPtr (rhst);
             if (ED_IsConstAbs (&Expr2) && ED_CodeRangeIsEmpty (&Expr2)) {
                 RemoveCode (&Mark2);
+                if (LNear) {
+                    g_typecast (CF_LONG | CF_UNSIGNED, CF_INT | CF_UNSIGNED);
+                }
                 g_dec (CF_LONG | CF_CONST, Expr2.IVal);
             } else {
+                if (LNear) {
+                    g_toslong (CF_INT | CF_UNSIGNED);
+                }
                 LoadExpr (CF_NONE, &Expr2);
+                if (RNear) {
+                    g_typecast (CF_LONG | CF_UNSIGNED, CF_INT | CF_UNSIGNED);
+                }
                 g_sub (CF_LONG, 0);
             }
             if (Shift > 0) {
@@ -3798,7 +3896,7 @@ static void parsesub (ExprDesc* Expr)
                     /* Load rhs into the primary */
                     LoadExpr (CF_NONE, &Expr2);
                     if (IsClassPtr (lhst)) {
-                        ScaleIndex (CG_TypeOf (rhst), rhst, rscale);
+                        ScaleIndex (CG_TypeOf (rhst), rhst, rscale, lhst);
                     } else {
                         g_scale (CG_TypeOf (rhst), rscale);
                     }
@@ -3828,7 +3926,7 @@ static void parsesub (ExprDesc* Expr)
                 if (IsClassInt (lhst)) {
                     /* Adjust the types */
                     flags = typeadjust (Expr, &Expr2, 1);
-                } else if (DataModelLarge) {
+                } else if (LongPtr (lhst)) {
                     /* oocc C4(e): from the pointer's low word */
                     flags |= CF_PTRLOW;
                 }
@@ -3842,7 +3940,7 @@ static void parsesub (ExprDesc* Expr)
                 /* Load rhs into the primary */
                 LoadExpr (CF_NONE, &Expr2);
                 if (IsClassPtr (lhst)) {
-                    ScaleIndex (CG_TypeOf (rhst), rhst, rscale);
+                    ScaleIndex (CG_TypeOf (rhst), rhst, rscale, lhst);
                 } else {
                     g_scale (CG_TypeOf (rhst), rscale);
                 }
@@ -3868,11 +3966,11 @@ static void parsesub (ExprDesc* Expr)
             ** the large data model in 16 bits, and taken from the pointer's
             ** low word: CF_PTRLOW)
             */
-            if (DataModelLarge) {
+            if (LongPtr (lhst)) {
                 g_scale (CF_INT, rscale);
                 flags |= CF_PTRLOW;
             } else {
-                ScaleIndex (CF_INT, rhst, rscale);
+                ScaleIndex (CF_INT, rhst, rscale, lhst);
             }
         } else if (IsClassInt (lhst) && IsClassInt (rhst)) {
             /* Adjust operand types */
@@ -4371,7 +4469,7 @@ static void DoDeferredArm (ExprDesc* Arm, int ByAddr)
 {
     const Type* T = Arm->Type;
     if (ByAddr) {
-        Arm->Type = DataModelLarge? type_ulong : type_uint;
+        Arm->Type = (DataModelLarge || IsFarObj (T))? type_ulong : type_uint;
     }
     DoDeferred (SQP_KEEP_EXPR, Arm);
     Arm->Type = T;
@@ -4601,9 +4699,8 @@ static void hieQuest (ExprDesc* Expr)
                 ResultType = TypeDup (IsTypeFuncPtr (Expr2.Type)? Expr3.Type : Expr2.Type);
             }
 
-        } else if (DataModelLarge &&
-                   ((IsClassPtr (Expr2.Type) && Expr3IsNULL && IsClassInt (Expr3.Type)) ||
-                    (Expr2IsNULL && IsClassInt (Expr2.Type) && IsClassPtr (Expr3.Type)))) {
+        } else if ((IsClassPtr (Expr2.Type) && LongPtr (Expr2.Type) && Expr3IsNULL && IsClassInt (Expr3.Type)) ||
+                   (Expr2IsNULL && IsClassInt (Expr2.Type) && IsClassPtr (Expr3.Type) && LongPtr (Expr3.Type))) {
             /* oocc: in the large data model a data pointer is 4 bytes, so an
             ** integer null pointer constant beside one is widened too, as
             ** beside a function pointer above: the result is the pointer's
@@ -4705,6 +4802,44 @@ static void hieQuest (ExprDesc* Expr)
                 TypeCompatibilityDiagnostic (Expr2.Type, Expr3.Type, 1,
                     "Incompatible types in ternary '%s' with '%s'");
                 ResultType = TypeDup (Expr2.Type);      /* Doesn't matter here */
+            }
+        }
+
+        /* oocc 1.5: a near pointer beside a far one, in MEDIUM, is made far,
+        ** bank 0, as a near struct's address is beside a __far struct's
+        ** (spec/abi-65816.md 9.10): converted where it was loaded
+        */
+        {
+            int Far2 = 0;
+            int Far3 = 0;
+            if (IsClassPtr (Expr2.Type) && IsClassPtr (Expr3.Type) &&
+                !IsTypeFuncPtr (Expr2.Type) && !IsTypeFuncPtr (Expr3.Type)) {
+                Far2 = IsFarPtr (Expr2.Type);
+                Far3 = IsFarPtr (Expr3.Type);
+            } else if (IsStructByAddr (Expr2.Type) && IsStructByAddr (Expr3.Type)) {
+                Far2 = IsFarObj (Expr2.Type);
+                Far3 = IsFarObj (Expr3.Type);
+                if (Far2 != Far3) {
+                    ResultType[0].C |= T_QUAL_FARDATA;
+                }
+            }
+            if (Far2 != Far3) {
+                if (!Far3 && ED_IsLocPrimary (&Expr3) &&
+                    (!ConstantCond || Expr->IVal == 0)) {
+                    g_typecast (CF_LONG | CF_UNSIGNED, CF_INT | CF_UNSIGNED);
+                }
+                if (!Far2 && ED_IsLocPrimary (&Expr2)) {
+                    if (!ConstantCond) {
+                        CodeMark CvtCodeStart;
+                        CodeMark CvtCodeEnd;
+                        GetCodePos (&CvtCodeStart);
+                        g_typecast (CF_LONG | CF_UNSIGNED, CF_INT | CF_UNSIGNED);
+                        GetCodePos (&CvtCodeEnd);
+                        MoveTrueCvt (&CvtCodeStart, &CvtCodeEnd, &TrueCodeEnd);
+                    } else if (Expr->IVal != 0) {
+                        g_typecast (CF_LONG | CF_UNSIGNED, CF_INT | CF_UNSIGNED);
+                    }
+                }
             }
         }
 

@@ -104,6 +104,7 @@ static const struct Keyword {
     { "__asm__",        TOK_ASM,        TT_C89 | TT_C99 | TT_CC65  },
     { "__attribute__",  TOK_ATTRIBUTE,  TT_C89 | TT_C99 | TT_CC65  },
     { "__cdecl__",      TOK_CDECL,      TT_C89 | TT_C99 | TT_CC65  },
+    { "__far",          TOK_FAR,        TT_C89 | TT_C99 | TT_CC65  },   /* oocc 1.5 */
     { "__far__",        TOK_FAR,        TT_C89 | TT_C99 | TT_CC65  },
     { "__fastcall__",   TOK_FASTCALL,   TT_C89 | TT_C99 | TT_CC65  },
     { "__inline__",     TOK_INLINE,     TT_C89 | TT_C99 | TT_CC65  },
@@ -122,7 +123,6 @@ static const struct Keyword {
     { "else",           TOK_ELSE,       TT_C89 | TT_C99 | TT_CC65  },
     { "enum",           TOK_ENUM,       TT_C89 | TT_C99 | TT_CC65  },
     { "extern",         TOK_EXTERN,     TT_C89 | TT_C99 | TT_CC65  },
-    { "far",            TOK_FAR,                          TT_CC65  },
     { "fastcall",       TOK_FASTCALL,                     TT_CC65  },
     { "float",          TOK_FLOAT,      TT_C89 | TT_C99 | TT_CC65  },
     { "for",            TOK_FOR,        TT_C89 | TT_C99 | TT_CC65  },

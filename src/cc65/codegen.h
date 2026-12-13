@@ -119,6 +119,13 @@
 */
 #define CF_STACKARG     0x80000
 #define CF_STACKLOCAL   0x100000
+/* oocc 1.5: in MEDIUM, the address of the object accessed (in the primary, on
+** the stack, or a numeric one) is far, 24 bits, as every address is in the
+** large data model: the object is __far, reached by long addressing
+** (spec/abi-65816.md 9.10). Or, with a pointer type, the pointer is a far
+** one. Never set in LARGE.
+*/
+#define CF_FAR          0x200000
 
 /* Type of address */
 #define CF_ADDRMASK     0xF000  /* Bit mask of address type */
@@ -552,8 +559,8 @@ int HiddenRet (const Type* FuncType);
 */
 
 void g_pullfirst (unsigned Slot);
-void g_copy (unsigned Size);
-void g_copylocal (unsigned Size, int Offs);
+void g_copy (unsigned Flags, unsigned Size);
+void g_copylocal (unsigned Flags, unsigned Size, int Offs);
 /* 1.5: a struct or union argument of another size than 1, 2 or 4 bytes,
 ** copied from the address in the primary into its slot
 */
@@ -564,7 +571,7 @@ void g_callind (unsigned PullSlot, unsigned ArgSize, int RetTmp);
 unsigned g_argframe_begin (void);
 void g_argframe_put (unsigned Flags, unsigned At);
 void g_argframe_end (unsigned Size);
-void g_argframe_copy (unsigned Size, unsigned At);
+void g_argframe_copy (unsigned Flags, unsigned Size, unsigned At);
 /* H2 */
 void g_tmpaddr (unsigned Flags);
 const char* g_tmpname (void);
