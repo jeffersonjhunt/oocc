@@ -7,7 +7,7 @@
 # routines keep the freestanding library's guarantee (9.7) and run in any model. In LARGE each is its plain function
 # under a second name (large/*.s).
 #
-# Usage: libsrc/far/build.sh MODEL BINDIR OUTDIR     MODEL: medium or large; the objects are written to OUTDIR
+# Usage: sh libsrc/far/build.sh MODEL BINDIR OUTDIR     MODEL: medium or large; the objects are written to OUTDIR
 set -e
 [ $# -eq 3 ] || { echo "usage: $0 medium|large BINDIR OUTDIR" >&2; exit 2; }
 H=$(cd "$(dirname "$0")" && pwd)

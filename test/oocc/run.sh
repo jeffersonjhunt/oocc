@@ -141,7 +141,7 @@ done
 # test/oocc/far/*.c, <far.h>'s functions (spec/abi-65816.md 9.10), each run as above, linked with libsrc/far/'s
 # objects for the model, built here by libsrc/far/build.sh into a library of their own, ahead of the model's
 EXTRA=$W/far.lib
-if "$H/../../libsrc/far/build.sh" "${OOCC_MODEL:-medium}" "$BIN" "$W/farobj" &&
+if sh "$H/../../libsrc/far/build.sh" "${OOCC_MODEL:-medium}" "$BIN" "$W/farobj" &&
     "$BIN/ar65" a "$EXTRA" "$W"/farobj/*.o; then
     for t in "$H"/far/*.c; do
         expect=$(sed -n 's/.*expect: \([0-9][0-9]*\).*/\1/p' "$t" | head -1)
