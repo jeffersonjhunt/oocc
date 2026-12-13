@@ -564,6 +564,9 @@ static int ForStatement (void)
     int PendingToken;
     unsigned TestResult;
     int StmtFlags;
+    int Scoped = 0;             /* 1.5: a declaration in the first clause */
+    int OldStack = StackPtr;
+    unsigned ForBase = 0;
 
     /* Get several local labels needed later */
     unsigned TestLabel    = GetLocalLabel ();
@@ -574,23 +577,39 @@ static int ForStatement (void)
     /* Skip the FOR token */
     NextToken ();
 
+    /* Skip the opening paren */
+    ConsumeLParen ();
+
+    /* oocc 1.5: a declaration in the first clause (C99): its scope is the
+    ** for statement, a block of its own around it, and its space is dropped
+    ** after the loop (made before the loop's own place on the stack, so that
+    ** a break or continue keeps it)
+    */
+    if (DeclAhead ()) {
+        Scoped = 1;
+        EnterBlockLevel ();
+        ForBase = CollCount (&CurrentFunc->LocalsBlockStack);
+        DeclareLocalsAfter (ForBase);
+    }
+
     /* Add the loop to the loop stack. A continue jumps to the start of the
     ** the increment condition.
     */
     AddLoop (BreakLabel, IncLabel);
 
-    /* Skip the opening paren */
-    ConsumeLParen ();
-
     /* Parse the initializer expression */
-    if (CurTok.Tok != TOK_SEMI) {
+    if (Scoped) {
+        /* The declaration took its ';' */
+    } else if (CurTok.Tok != TOK_SEMI) {
         /* The value of the expression is unused */
         ExprDesc lval1;
         ED_Init (&lval1);
         lval1.Flags = E_NEED_NONE;
         Expression0 (&lval1);
     }
-    ConsumeSemi ();
+    if (!Scoped) {
+        ConsumeSemi ();
+    }
 
     /* Label for the test expressions */
     g_defcodelabel (TestLabel);
@@ -661,6 +680,16 @@ static int ForStatement (void)
     /* Remove the loop from the loop stack */
     DelLoop ();
 
+    /* 1.5: the first clause's declaration goes out of scope */
+    if (Scoped) {
+        g_space (StackPtr - OldStack);
+        StackPtr = OldStack;
+        if (CollCount (&CurrentFunc->LocalsBlockStack) > ForBase) {
+            CollPop (&CurrentFunc->LocalsBlockStack);
+        }
+        LeaveBlockLevel ();
+    }
+
     /* Fix the flags for the loop. */
     if (TestResult == TESTEXPR_TRUE) {
         /* If the loop condition is always true, and we do not have a
@@ -689,6 +718,14 @@ static int ForStatement (void)
 
 
 
+/* oocc 1.5: the innermost block's place in CurrentFunc->LocalsBlockStack, for
+** a declaration after statements: 1 at a function's top level (function.c
+** gives it one place before its declarations), CompoundStatement's otherwise
+*/
+static unsigned BlockBase = 1;
+
+
+
 static int CompoundStatement (int* PendingToken, struct SwitchCtrl* Switch)
 /* Compound statement. Allow any number of statements inside braces. The
 ** function returns true if the last statement was a break or return.
@@ -696,6 +733,7 @@ static int CompoundStatement (int* PendingToken, struct SwitchCtrl* Switch)
 {
     int OldStack;
     unsigned OldBlockStackSize;
+    unsigned OldBlockBase;
     int StmtFlags;
 
     /* Skip '{' */
@@ -718,7 +756,10 @@ static int CompoundStatement (int* PendingToken, struct SwitchCtrl* Switch)
     DeclareLocals ();
 
     /* Now process statements in this block checking for unreachable code */
+    OldBlockBase = BlockBase;
+    BlockBase = OldBlockStackSize;
     StmtFlags = StatementBlock (Switch);
+    BlockBase = OldBlockBase;
 
     /* Clean up the stack if the codeflow may reach the end */
     if ((StmtFlags & SF_MASK_UNREACH) == SF_NONE) {
@@ -789,6 +830,20 @@ static int Statement (int* PendingToken)
 
 
 
+static int BlockItem (struct SwitchCtrl* Switch)
+/* oocc 1.5: a statement, or a declaration after statements (C99), whose
+** space on the stack is made where it is and dropped where its block ends
+*/
+{
+    if (DeclAhead ()) {
+        DeclareLocalsAfter (BlockBase);
+        return SF_EMPTY;
+    }
+    return AnyStatement (0, Switch);
+}
+
+
+
 int StatementBlock (struct SwitchCtrl* Switch)
 /* Parse multiple statements within curly braces checking for unreachable
 ** code. Returns the SF_xxx flags for the last statement.
@@ -801,12 +856,12 @@ int StatementBlock (struct SwitchCtrl* Switch)
     */
     if (CurTok.Tok != TOK_RCURLY && CurTok.Tok != TOK_CEOF) {
         LineInfo* LI1 = UseLineInfo (GetDiagnosticLI ());
-        int StmtFlags1 = AnyStatement (0, Switch);
+        int StmtFlags1 = BlockItem (Switch);
         int Unreachable = 0;            /* True if code is unreachable */
         int Warning = 0;                /* True if warning was output */
         while (CurTok.Tok != TOK_RCURLY && CurTok.Tok != TOK_CEOF) {
             LineInfo* LI2 = UseLineInfo (GetDiagnosticLI ());
-            int StmtFlags2 = AnyStatement (0, Switch);
+            int StmtFlags2 = BlockItem (Switch);
 
             /* If this statement is not already unreachable, check if the
             ** previous statement made it unreachable.

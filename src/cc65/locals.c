@@ -484,12 +484,36 @@ static int ParseOneDecl (DeclSpec* Spec)
 
 
 
-void DeclareLocals (void)
-/* Declare local variables and types. */
+int DeclAhead (void)
+/* oocc 1.5: true if a declaration starts at the current token (C99's
+** declarations after statements, and in a for's first clause): a storage
+** class, a type, a qualifier, a function specifier, _Static_assert, or the
+** name of a type (not a label). Not with --standard c89, where it is the
+** error it was.
+*/
 {
-    /* A place to store info about potential initializations of auto variables */
-    CollAppend (&CurrentFunc->LocalsBlockStack, 0);
+    SymEntry* Entry;
+    if (IS_Get (&Standard) < STD_C99) {
+        return 0;
+    }
+    return TokIsStorageClass (&CurTok)                  ||
+           TokIsType (&CurTok)                          ||
+           TokIsTypeQual (&CurTok)                      ||
+           TokIsFuncSpec (&CurTok)                      ||
+           CurTok.Tok == TOK_STATIC_ASSERT              ||
+           (CurTok.Tok == TOK_IDENT                     &&
+            NextTok.Tok != TOK_COLON                    &&
+            (Entry = FindSym (CurTok.Ident)) != 0       &&
+            SymIsTypeDef (Entry));
+}
 
+
+
+static void ParseLocalDecls (int Once)
+/* Declare local variables and types: until a statement, or if Once is
+** non-zero, one declaration
+*/
+{
     /* Loop until we don't find any more variables. EOF is handled in the loop
     ** as well.
     */
@@ -500,6 +524,9 @@ void DeclareLocals (void)
         /* Check for a _Static_assert */
         if (CurTok.Tok == TOK_STATIC_ASSERT) {
             ParseStaticAssert ();
+            if (Once) {
+                break;
+            }
             continue;
         }
 
@@ -569,13 +596,43 @@ EndOfDecl:
         if (NeedClean < 0) {
             SmartErrorSkip (1);
         }
+        if (Once) {
+            break;
+        }
     }
 
     /* Be sure to allocate any reserved space for locals */
     F_AllocLocalSpace (CurrentFunc);
+}
+
+
+
+void DeclareLocals (void)
+/* Declare local variables and types. */
+{
+    /* A place to store info about potential initializations of auto variables */
+    CollAppend (&CurrentFunc->LocalsBlockStack, 0);
+
+    ParseLocalDecls (0);
 
     /* No auto variables were inited. No new block on the stack then. */
     if (CollLast (&CurrentFunc->LocalsBlockStack) == NULL) {
         CollPop (&CurrentFunc->LocalsBlockStack);
     }
+}
+
+
+
+void DeclareLocalsAfter (unsigned BlockBase)
+/* oocc 1.5: one declaration after statements (C99), in a block whose place
+** in CurrentFunc->LocalsBlockStack is BlockBase (its count before the
+** block's first declarations): the block gets that place now if its first
+** declarations initialised nothing, so that a goto past an initialisation
+** here is warned of as one into the block is
+*/
+{
+    if (CollCount (&CurrentFunc->LocalsBlockStack) == BlockBase) {
+        CollAppend (&CurrentFunc->LocalsBlockStack, 0);
+    }
+    ParseLocalDecls (1);
 }

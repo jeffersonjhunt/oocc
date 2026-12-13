@@ -527,6 +527,17 @@ void NewFunc (SymEntry* Func, FuncDesc* D)
     /* Now process statements in this block checking for unreachable code */
     StmtFlags = StatementBlock (0);
 
+    /* oocc 1.5: what declarations after statements made (C99) is dropped
+    ** here, as a return drops it, so that every way to the exit has the
+    ** top level's stack
+    */
+    if (StackPtr != CurrentFunc->TopLevelSP) {
+        if (!SF_Unreach (StmtFlags)) {
+            g_space (StackPtr - CurrentFunc->TopLevelSP);
+        }
+        StackPtr = CurrentFunc->TopLevelSP;
+    }
+
     /* Check if this function is missing a return value */
     if (!SF_Unreach (StmtFlags) &&
         !F_HasVoidReturn (CurrentFunc) &&

@@ -16,6 +16,10 @@ assembly is 1.0.0's, and oodos needs no change (OOFS.BIN, ECHO.816 and CTEST.816
   and X in the large data model), every argument on the stack, and the callee returns that address. They were
   refused in a definition, and a call to one only declared compiled wrongly (no address was passed). 1, 2 and
   4-byte results are as before.
+- **C99's declarations after statements**, and in a `for`'s first clause (with `--standard c99` or `cc65`, the
+  default; `c89` refuses them as before). A `goto` or a `switch`'s jump past one makes its space; a jump past its
+  initialisation is warned of, as one into a block that initialises was. A declaration at the top of a `switch`'s
+  block no longer leaves the stack unbalanced when a case is jumped to.
 
 - **Removed options**, now "Unknown option", with no aliases: cc65's and cl65's `--check-stack` and
   `--memory-model`, and cc65's `-mm`. `--codesize` and `-Oi` stay; ca65's `-mm` stays, for hand-written assembly.

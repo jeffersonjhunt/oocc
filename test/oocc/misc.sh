@@ -35,11 +35,12 @@ W=$(mktemp -d "${TMPDIR:-/tmp}/oocc-misc.XXXXXX")
 
 # Each file's kind, as cc65's Makefile had it; OPTS[name] are the cc65 options upstream gives it
 RUNREF="limits"
-RUN0="bug1265 bug1768"
+# pptest2 was NOCOMPILE upstream, for its declarations after statements, which oocc 1.5 compiles (C99)
+RUN0="bug1265 bug1768 pptest2"
 ENDLESS="endless"
 MESSAGES="bug2515 bug2637 bug2655 flow-do-01 flow-for-01 flow-if-01 flow-if-02 flow-switch-01 flow-switch-02
 flow-while-01 flow-while-02 goto"
-NOCOMPILE="bug2304-implicit-func sitest pptest2"
+NOCOMPILE="bug2304-implicit-func sitest"
 # Not run: computed goto, which the native back end refuses (C1(e)'s answer 3 (ii)); upstream expects them to fail
 # for reasons of its own, so a native failure proves nothing. Each must still be refused with that error, so the
 # listing can't go stale unseen:

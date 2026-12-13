@@ -49,6 +49,14 @@
 void DeclareLocals (void);
 /* Declare local variables and types. */
 
+int DeclAhead (void);
+/* oocc 1.5: true if a declaration starts at the current token */
+
+void DeclareLocalsAfter (unsigned BlockBase);
+/* oocc 1.5: one declaration after statements (C99), in a block whose place
+** in CurrentFunc->LocalsBlockStack is BlockBase
+*/
+
 
 
 /* End of locals.h */
