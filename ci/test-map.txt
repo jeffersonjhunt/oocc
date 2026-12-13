@@ -94,7 +94,9 @@ cfg/oo2.cfg                      oo2@medium split@medium
 cfg/oo2-large.cfg                oo2@large split@large
 cfg/run816.cfg                   native@medium diff@medium large
 cfg/run816-large.cfg             native@large diff@large
-# free/model.s is each model's marker for its freestanding library
+# each model's marker for its freestanding library
+libsrc/free/model.s              free@large
+libsrc/free/model-medium.s       free@medium
 libsrc/free/                     free
 # the stub of LARGE's block moves, which only LARGE's memcpy, memmove and memset include (and so oodos.lib)
 libsrc/string/farmove.inc        native@large oo2@large oodos oodos-suites

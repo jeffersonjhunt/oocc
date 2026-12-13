@@ -31,9 +31,9 @@
 #
 # lib/oocc-free-large.lib and lib/oocc-free-medium.lib (plans/oodos-kernel-asks.md, ask 1; MEDIUM's from 1.5) are
 # each model's freestanding library, for an image with no crt0 (OODOS's OOFS.BIN, LARGE): string.h's freestanding
-# functions, the runtime helpers and free/model.s, which exports the model's marker; the model's own objects
-# (oocc-large.lib's, oocc-medium.lib's) but the marker's. No crt0, system layer or heap, and no config: the image
-# brings its own (doc/oodos.md; spec/abi-65816.md 9.7).
+# functions, the runtime helpers and free/model.s (MEDIUM's, free/model-medium.s), which exports the model's marker;
+# the model's own objects (oocc-large.lib's, oocc-medium.lib's) but the marker's. No crt0, system layer or heap, and
+# no config: the image brings its own (doc/oodos.md; spec/abi-65816.md 9.7).
 #
 # C4(c): each is built for both models (spec/abi-65816.md section 9): MEDIUM's as above, and LARGE's,
 # lib/oocc-large.lib with run816-large.cfg and lib/oo2-large.lib with oo2-large.cfg. The C sources are compiled
@@ -214,8 +214,8 @@ $(WRKD):
 # The freestanding libraries, one per model: string.h's functions that need nothing outside the set (strtok,
 # strerror, the _s functions but strnlen_s, which has no runtime-constraints, and cc65's extras reach the constraint
 # handler, OOCLib's locale and stdio, or malloc: doc/oodos.md), memcpy, memmove and memset (LARGE's with their stack
-# stub, string/farmove.inc), the runtime helpers, and the marker. test/oocc/free/link.sh checks that every import is
-# met within each. free/model.s is assembled once per model, as the other assembly is: LARGE's with __OOCC_LARGE__.
+# stub, string/farmove.inc), the runtime helpers, and the marker (free/model.s, LARGE's; free/model-medium.s,
+# MEDIUM's). test/oocc/free/link.sh checks that every import is met within each.
 #
 # FREE_FAR is the place for 1.5's unit 5 (oocc#18): the __far functions of <far.h> (_fmemcpy and the rest) that need
 # nothing outside the set, by name as FREE_STRING's, in the near-data models' libraries (MEDIUM's here; in LARGE
@@ -235,9 +235,9 @@ $(LIBFM): $(FREE_OBJS_M) Makefile | $(TOP)/lib
 	$(AR65) a $@ $(filter %.o,$^)
 
 $(WRKF)/model.o: free/model.s Makefile | $(WRKF)
-	$(CA65) -D __OOCC_LARGE__=1 -o $@ $<
+	$(CA65) -o $@ $<
 
-$(WRKFM)/model.o: free/model.s Makefile | $(WRKFM)
+$(WRKFM)/model.o: free/model-medium.s Makefile | $(WRKFM)
 	$(CA65) -o $@ $<
 
 $(WRKF) $(WRKFM):
