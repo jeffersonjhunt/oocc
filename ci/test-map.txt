@@ -17,10 +17,10 @@
 #           diff          test/oocc/diff.sh, -O against plain, MEDIUM at its full seed count (the owner's answer 3),
 #                         LARGE at 500
 #           oo2           test/oo2's lib and s1
-#           oodos         test/oodos's ld65, run and osh
+#           oodos         test/oodos's ld65, run, osh and asm
 #           oodos-suites  test/val and test/ref as OODOS programs
 #   suites  run val ooclib ref misc large free irq split (test/oocc's, in every model each runs in: large in LARGE
-#           alone); oo2-lib oo2-s1; oodos-ld65 oodos-run oodos-osh
+#           alone); oo2-lib oo2-s1; oodos-ld65 oodos-run oodos-osh oodos-asm
 #   models  medium large: NAME@medium, NAME@large for a group or suite with steps in that model
 #   run816  run816 built and its self-test (it is built for any native suite or diff anyway)
 #   none    only the quick steps, which always run: checkstyle, sorted, bin with -Werror, the banner, this map's check
@@ -67,7 +67,7 @@ ci/check-run816.sh               run816
 # chooses them itself), so a change to it chooses run816's users alone
 ci/run816.sh                     run816 native diff
 ci/fetch-pin.sh                  oo2-s1 oodos oodos-suites
-ci/fetch-card.sh                 oodos-run oodos-suites
+ci/fetch-card.sh                 oodos-run oodos-asm oodos-suites
 
 # --- the compiler: native only since the clean fork's unit 3 (plans/clean-fork.md), so all of it is the native code
 # generator's and optimiser's, the front end included
@@ -81,6 +81,8 @@ src/ca65/                        asm native oo2 oodos oodos-suites
 src/common/                      asm native diff oo2 oodos oodos-suites
 src/ar65/                        native oo2 oodos oodos-suites
 src/cl65/                        oodos oodos-suites
+# ca65 and ld65 built as OODOS programs (1.5 unit 9), which test/oodos/asm.sh builds and runs
+src/oodos-tools.sh               oodos-asm
 src/od65/                        split oo2-s1 free
 src/Makefile                     asm native oo2 oodos oodos-suites
 Makefile                         asm native oo2 oodos oodos-suites
@@ -115,7 +117,7 @@ cfg/oodos-bank.cfg               oodos
 util/run816/test/                run816
 util/run816/ooe-6502.pin         run816 native diff oo2 oodos oodos-suites
 util/run816/oodos.pin            oo2-s1 oodos
-util/run816/oofs.pin             oo2-s1 oodos-run oodos-suites
+util/run816/oofs.pin             oo2-s1 oodos-run oodos-asm oodos-suites
 util/run816/                     run816 native diff
 # the study's measuring aids (plans/oocc-on-oo2.md), which no check runs
 util/selfhost/                   none
@@ -149,9 +151,11 @@ test/oo2/s1.sh                   oo2-s1
 test/oo2/                        oo2
 test/oodos/suites.sh             oodos-suites
 test/oodos/osh.sh                oodos-osh
-test/oodos/card.pin              oodos-run oodos-suites
-test/oodos/harness.cpp           oodos-run oodos-suites
-test/oodos/CMakeLists.txt        oodos-run oodos-suites
+test/oodos/asm.sh                oodos-asm
+test/oodos/sameobj.py            oodos-asm
+test/oodos/card.pin              oodos-run oodos-asm oodos-suites
+test/oodos/harness.cpp           oodos-run oodos-asm oodos-suites
+test/oodos/CMakeLists.txt        oodos-run oodos-asm oodos-suites
 test/oodos/runner.c              oodos oodos-suites
 test/oodos/first.c               oodos
 test/oodos/run.sh                oodos-run

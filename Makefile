@@ -5,7 +5,7 @@ ifneq ($(SILENT),s)
     $(info Using Makefile: $(realpath $(firstword $(MAKEFILE_LIST))) $(MAKECMDGOALS))
 endif
 
-.PHONY: all mostlyclean clean install zip avail unavail bin lib test checkstyle check checkprefix
+.PHONY: all mostlyclean clean install zip avail unavail bin lib oodos-tools test checkstyle check checkprefix
 
 .SUFFIXES:
 
@@ -61,6 +61,10 @@ ifndef DESTDIR
 	$(warning Warning: PREFIX and DESTDIR are empty - make install will not work)
 endif
 endif
+
+# ca65 and ld65 as OODOS programs, oodos/CA65.816 and oodos/LD65.816 (src/oodos-tools.sh; doc/oodos.md)
+oodos-tools: lib
+	@sh src/oodos-tools.sh
 
 # check the code style
 checkstyle:
