@@ -326,6 +326,115 @@ static void KeepChar (unsigned Flags)
 
 
 
+/* Frames over 255 bytes (spec/abi-65816.md section 6, oocc#16): n,s reaches
+** 255 bytes, so an operand further from S is reached by its address, made by
+** TSC, CLC, ADC #n into a scratch pseudo-register, then (r0) and (r0),y in
+** the small data model (DBR is 0), [r0] and [r0],y with r0+2 = 0 in the large
+** one (the stack is in bank 0; DBR need not be). Only an operand past 255
+** takes this way, so a function whose operands all reach by n,s is as it
+** was. The register is r0, or r1 where r0 holds an operand already
+** (g_addlocal's char, AddEqLocal). An operand whose distance passes 255 only
+** when a frame's size is put in (in a variadic call's arguments, or an
+** argument past the frame of temporaries) is made long then: FarExpand.
+*/
+typedef struct FarOp {
+    char P[16];                 /* "(r0)" or "[r0]" */
+    char PY[16];                /* "(r0),y" or "[r0],y": Y 2 for a long's high word */
+} FarOp;
+
+
+
+static int SRFar (int Offs, unsigned Extra)
+/* True if cc65's offset Offs, plus Extra bytes, is further from S than n,s
+** reaches (open frames' placeholders not counted: they only add)
+*/
+{
+    return Offs - StackPtr + 1 + (int) Extra > 255;
+}
+
+
+
+static void FarPtr (FarOp* F, int Offs, const char* Reg, int KeepA)
+/* Reg = the address of cc65's offset Offs, A kept (through Y) if KeepA; F's
+** operands then reach it
+*/
+{
+    if (KeepA) {
+        AddCodeLine ("tay");
+    }
+    AddCodeLine ("tsc");
+    AddCodeLine ("clc");
+    AddCodeLine ("adc #%s", StackOperand ((unsigned) (Offs - StackPtr + 1), Offs));
+    AddCodeLine ("sta %s", Reg);
+    if (DataModelLarge) {
+        AddCodeLine ("stz %s+2", Reg);
+    }
+    if (KeepA) {
+        AddCodeLine ("tya");
+    }
+    sprintf (F->P, DataModelLarge? "[%s]" : "(%s)", Reg);
+    sprintf (F->PY, DataModelLarge? "[%s],y" : "(%s),y", Reg);
+}
+
+
+
+static void FarGet (unsigned Flags, const FarOp* F)
+/* Load the local F reaches into the primary, as g_getlocal */
+{
+    switch (Flags & CF_TYPEMASK) {
+        case CF_CHAR:
+            AddCodeLine ("lda %s", F->P);
+            ExtendChar (Flags);
+            break;
+        case CF_INT:
+            AddCodeLine ("lda %s", F->P);
+            break;
+        case CF_LONG:
+            AddCodeLine ("ldy #$0002");
+            AddCodeLine ("lda %s", F->PY);
+            AddCodeLine ("tax");
+            AddCodeLine ("lda %s", F->P);
+            if (Flags & CF_TEST) {
+                AddCodeLine ("ora %s", F->PY);
+            }
+            break;
+        default:
+            g_todo ("a local of this type");
+            break;
+    }
+}
+
+
+
+static void FarPut (unsigned Flags, const FarOp* F)
+/* Store the primary into the local F reaches, keeping it, as g_putlocal */
+{
+    switch (Flags & CF_TYPEMASK) {
+        case CF_CHAR:
+            AddCodeLine ("sep #$20");
+            AddCodeLine ("sta %s", F->P);
+            AddCodeLine ("rep #$20");
+            KeepChar (Flags);
+            break;
+        case CF_INT:
+            AddCodeLine ("sta %s", F->P);
+            break;
+        case CF_LONG:
+            AddCodeLine ("sta %s", F->P);
+            AddCodeLine ("pha");
+            AddCodeLine ("txa");
+            AddCodeLine ("ldy #$0002");
+            AddCodeLine ("sta %s", F->PY);
+            AddCodeLine ("pla");
+            break;
+        default:
+            g_todo ("a local of this type");
+            break;
+    }
+}
+
+
+
 static void MoveS (int Bytes)
 /* Move S by Bytes (down if negative), keeping A and X */
 {
@@ -506,9 +615,17 @@ void g_getimmed (unsigned Flags, uintptr_t Val, long Offs)
 
 
 
-void g_getlocal (unsigned Flags, int Offs)
-/* Load a local (an auto variable or an argument) into the primary */
+static void GetLocal (unsigned Flags, int Offs, const char* Reg)
+/* Load a local (an auto variable or an argument) into the primary; past n,s's
+** reach, through Reg
+*/
 {
+    if (SRFar (Offs, (Flags & CF_TYPEMASK) == CF_LONG? 2 : 0)) {
+        FarOp F;
+        FarPtr (&F, Offs, Reg, 0);
+        FarGet (Flags, &F);
+        return;
+    }
     switch (Flags & CF_TYPEMASK) {
         case CF_CHAR:
             AddCodeLine ("lda %s,s", SROffs (Offs, 0));
@@ -533,9 +650,27 @@ void g_getlocal (unsigned Flags, int Offs)
 
 
 
+void g_getlocal (unsigned Flags, int Offs)
+/* Load a local (an auto variable or an argument) into the primary */
+{
+    GetLocal (Flags, Offs, "r0");
+}
+
+
+
 void g_putlocal (unsigned Flags, int Offs, long Val)
 /* Store the primary (or a constant) into a local, keeping the primary */
 {
+    if (SRFar (Offs, (Flags & CF_TYPEMASK) == CF_LONG? 2 : 0)) {
+        /* A constant loaded once the address is made; else A kept */
+        FarOp F;
+        FarPtr (&F, Offs, "r0", (Flags & CF_CONST) == 0);
+        if ((Flags & CF_CONST) != 0) {
+            g_getimmed (Flags, (uintptr_t) Val, 0);
+        }
+        FarPut (Flags, &F);
+        return;
+    }
     if ((Flags & CF_CONST) != 0) {
         g_getimmed (Flags, (uintptr_t) Val, 0);
     }
@@ -1808,9 +1943,14 @@ void g_addlocal (unsigned Flags, int Offs)
     }
     if ((Flags & CF_TYPEMASK) == CF_CHAR) {
         AddCodeLine ("sta r0");
-        g_getlocal (Flags & ~CF_TEST, Offs);
+        GetLocal (Flags & ~CF_TEST, Offs, "r1");
         AddCodeLine ("clc");
         AddCodeLine ("adc r0");
+    } else if (SRFar (Offs, 0)) {
+        FarOp F;
+        FarPtr (&F, Offs, "r0", 1);
+        AddCodeLine ("clc");
+        AddCodeLine ("adc %s", F.P);
     } else {
         AddCodeLine ("clc");
         AddCodeLine ("adc %s,s", SROffs (Offs, 0));
@@ -1952,9 +2092,62 @@ static int PtrLowOpEq (unsigned Flags, unsigned long Val, int Sub,
 
 
 
+static void FarAddEqLocal (unsigned Flags, int Offs, unsigned long Val, int Sub)
+/* AddEqLocal for a local past n,s's reach: the right operand in r0 as there,
+** the local reached through r1
+*/
+{
+    FarOp F;
+    if (PtrLow (Flags) && (Flags & CF_TEST) == 0) {
+        /* PtrLowOpEq's, the bank kept */
+        if ((Flags & CF_CONST) == 0) {
+            AddCodeLine ("sta r0");
+        }
+        FarPtr (&F, Offs, "r1", 0);
+        if ((Flags & CF_CONST) == 0 || (Val & 0xFFFF) != 0) {
+            AddCodeLine ("lda %s", F.P);
+            if (Flags & CF_CONST) {
+                PtrLowConst (Val, Sub);
+            } else {
+                AddCodeLine (Sub? "sec" : "clc");
+                AddCodeLine (Sub? "sbc r0" : "adc r0");
+            }
+            AddCodeLine ("sta %s", F.P);
+        } else if ((Flags & CF_NOKEEP) == 0) {
+            AddCodeLine ("lda %s", F.P);
+        }
+        if ((Flags & CF_NOKEEP) == 0) {
+            AddCodeLine ("pha");
+            AddCodeLine ("ldy #$0002");
+            AddCodeLine ("lda %s", F.PY);
+            AddCodeLine ("tax");
+            AddCodeLine ("pla");
+        }
+        return;
+    }
+    if ((Flags & CF_CONST) == 0) {
+        Extend (Flags);
+        AddCodeLine ("sta r0");
+        if (IsL (Flags)) {
+            AddCodeLine ("stx r0+2");
+        }
+    }
+    FarPtr (&F, Offs, "r1", 0);
+    FarGet (Flags & ~(CF_TEST | CF_CONST), &F);
+    OpEq (Flags, Val, Sub);
+    FarPut (Flags & ~CF_CONST, &F);
+    Extend (Flags | CF_FORCECHAR);
+}
+
+
+
 static void AddEqLocal (unsigned Flags, int Offs, unsigned long Val, int Sub)
 /* A local += (or -=) the primary or Val; the result in the primary */
 {
+    if (SRFar (Offs, IsL (Flags)? 2 : 0)) {
+        FarAddEqLocal (Flags, Offs, Val, Sub);
+        return;
+    }
     if (IsL (Flags)) {
         char Lo[128], Hi[128];
         snprintf (Lo, sizeof (Lo), "%s,s", SROffs (Offs, 0));
@@ -2796,8 +2989,29 @@ void g_argframe_put (unsigned Flags, unsigned At)
 {
     const ArgFrame* F = &ArgFrames[ArgFrameCount - 1];
     int D = F->Base - StackPtr + 1 + (int) At;
-    if (D < 1 || D + ((Flags & CF_TYPEMASK) == CF_LONG? 2 : 0) > 255) {
-        g_todo ("an argument more than 255 bytes from the stack pointer");
+    if (D < 1) {
+        g_todo ("an argument below the stack pointer");
+        return;
+    }
+    if (D + ((Flags & CF_TYPEMASK) == CF_LONG? 2 : 0) > 255) {
+        /* Past n,s's reach (a call's arguments of more than 255 bytes):
+        ** through r0, as FarPtr, the frame's own operand a number
+        */
+        AddCodeLine ("tay");
+        AddCodeLine ("tsc");
+        AddCodeLine ("clc");
+        AddCodeLine ("adc #%d", D);
+        AddCodeLine ("sta r0");
+        if (DataModelLarge) {
+            AddCodeLine ("stz r0+2");
+        }
+        AddCodeLine ("tya");
+        AddCodeLine (DataModelLarge? "sta [r0]" : "sta (r0)");
+        if ((Flags & CF_TYPEMASK) == CF_LONG) {
+            AddCodeLine ("txa");
+            AddCodeLine ("ldy #$0002");
+            AddCodeLine (DataModelLarge? "sta [r0],y" : "sta (r0),y");
+        }
         return;
     }
     AddCodeLine ("sta %d,s", D);
@@ -2934,12 +3148,79 @@ static int ReplacePlaceholder (CodeEntry* E, const char* Name, unsigned Size)
     if (!Found) {
         return 0;
     }
-    if (E->AM == AM65_SR && Rest[0] == '\0' && N > 255) {
-        g_todo ("a local more than 255 bytes from the stack pointer");
-    }
+    /* (an n,s operand now past 255 is made long by FarExpand) */
     snprintf (Buf, sizeof (Buf), "%lu%s", N, Rest);
     CE_SetArg (E, Buf);
     return 1;
+}
+
+
+
+static unsigned FarExpand (CodeSeg* S, unsigned I)
+/* Entry I, if its operand is n,s with n a number past 255 (a frame's size
+** put into it made it so), reaches it by its address instead, in r2: the
+** runtime helpers' scratch, which compiled code holds nothing in, so that
+** what the entry's neighbours hold in A, X, Y, the flags, r0, r1 and r3 is
+** kept:
+**
+**      php
+**      pha
+**      tsc
+**      clc
+**      adc     #n+3
+**      sta     r2
+**      stz     r2+2            (large data model)
+**      pla
+**      plp
+**      op      (r2)            ([r2] in the large data model)
+**
+** An 8-bit store (g_putlocal's char, "sep #$20; sta n,s") has it before the
+** SEP. Returns the number of entries added.
+*/
+{
+    static const opc_t Pre[] = { OP65_PHP, OP65_PHA, OP65_TSC, OP65_CLC };
+    CodeEntry* E = CS_GetEntry (S, I);
+    CodeEntry* N;
+    unsigned   At = I;
+    unsigned   Added = 0;
+    unsigned   K;
+    char*      End;
+    unsigned long D;
+    char Buf[32];
+    if (E->AM != AM65_SR || E->Arg == 0 || !IsDigit (E->Arg[0])) {
+        return 0;
+    }
+    D = strtoul (E->Arg, &End, 10);
+    if (*End != '\0' || D <= 255) {
+        return 0;
+    }
+    if (D > 0xFFFC) {
+        g_todo ("a local more than 64 KB from the stack pointer");
+        return 0;
+    }
+    if (I > 0 && CS_GetEntry (S, I - 1)->OPC == OP65_SEP) {
+        At = I - 1;
+    }
+    for (K = 0; K < sizeof (Pre) / sizeof (Pre[0]); ++K) {
+        N = NewCodeEntry (Pre[K], AM65_IMP, 0, 0, E->LI);
+        CS_InsertEntry (S, N, At + Added++);
+    }
+    sprintf (Buf, "$%04lX", D + 3);
+    CS_InsertEntry (S, NewCodeEntry (OP65_ADC, AM65_IMM, Buf, 0, E->LI), At + Added++);
+    CS_InsertEntry (S, NewCodeEntry (OP65_STA, AM65_ABS, "r2", 0, E->LI), At + Added++);
+    if (DataModelLarge) {
+        CS_InsertEntry (S, NewCodeEntry (OP65_STZ, AM65_ABS, "r2+2", 0, E->LI), At + Added++);
+    }
+    CS_InsertEntry (S, NewCodeEntry (OP65_PLA, AM65_IMP, 0, 0, E->LI), At + Added++);
+    CS_InsertEntry (S, NewCodeEntry (OP65_PLP, AM65_IMP, 0, 0, E->LI), At + Added++);
+    /* The labels on the first entry moved go on the first one made */
+    CS_MoveLabels (S, CS_GetEntry (S, At + Added), CS_GetEntry (S, At));
+    /* The entry itself, through r2 */
+    N = NewCodeEntry (E->OPC, DataModelLarge? AM65_ZP_INDL : AM65_ZP_IND, "r2", 0, E->LI);
+    CS_InsertEntry (S, N, I + Added + 1);
+    CS_MoveLabels (S, E, N);
+    CS_DelEntry (S, I + Added);
+    return Added;
 }
 
 
@@ -2955,7 +3236,9 @@ void g_argframe_end (unsigned Size)
     unsigned I;
     sprintf (Name, "__va%u", F->Id);
     for (I = 0; I < CS_GetEntryCount (CS->Code); ++I) {
-        ReplacePlaceholder (CS_GetEntry (CS->Code, I), Name, Size);
+        if (ReplacePlaceholder (CS_GetEntry (CS->Code, I), Name, Size)) {
+            I += FarExpand (CS->Code, I);
+        }
     }
     StackPtr -= (int) Size;
 }
@@ -3009,7 +3292,11 @@ static unsigned TmpRegionClose (void)
             continue;
         }
         if (TmpSize > 0) {
-            ReplacePlaceholder (E, Name, TmpSize);
+            if (ReplacePlaceholder (E, Name, TmpSize)) {
+                unsigned Added = FarExpand (CS->Code, I);
+                I     += Added;
+                Count += Added;
+            }
         } else if (E->Arg != 0 && strstr (E->Arg, Name) != 0) {
             /* Every "+__vaN" taken out: the operand as it would have been
             ** (an asm statement's "$05+__vaN" stays "$05"; K2: each of two,
@@ -3031,6 +3318,11 @@ static unsigned TmpRegionClose (void)
             }
             Buf[Len] = '\0';
             CE_SetArg (E, Buf);
+            {
+                unsigned Added = FarExpand (CS->Code, I);
+                I     += Added;
+                Count += Added;
+            }
         }
     }
     return TmpSize;
@@ -3100,17 +3392,42 @@ void g_tmpaddr (unsigned Flags)
     if (ArgFrameCount < 1) {
         Internal ("No frame of temporaries");
     }
-    if (D < 1 || D + (int) Size - 2 > 255) {
-        g_todo ("a temporary more than 255 bytes from the stack pointer");
+    if (D < 1) {
+        g_todo ("a temporary below the stack pointer");
         return;
     }
     TmpOperand (TmpTop, Lo, Hi);
-    AddCodeLine ("sta %s,s", Lo);
-    if (Size == 4) {
-        AddCodeLine ("txa");
-        AddCodeLine ("sta %s,s", Hi);
+    if (D + (int) Size - 2 > 255) {
+        /* Past n,s's reach: its address first, into r0 (as FarPtr), the
+        ** value stored through it, and the address the primary
+        */
+        AddCodeLine ("tay");
+        AddCodeLine ("tsc");
+        AddCodeLine ("clc");
+        AddCodeLine ("adc #%s", Lo);
+        AddCodeLine ("sta r0");
+        if (DataModelLarge) {
+            AddCodeLine ("stz r0+2");
+        }
+        AddCodeLine ("tya");
+        AddCodeLine (DataModelLarge? "sta [r0]" : "sta (r0)");
+        if (Size == 4) {
+            AddCodeLine ("txa");
+            AddCodeLine ("ldy #$0002");
+            AddCodeLine (DataModelLarge? "sta [r0],y" : "sta (r0),y");
+        }
+        AddCodeLine ("lda r0");
+        if (DataModelLarge) {
+            AddCodeLine ("ldx #$0000");
+        }
+    } else {
+        AddCodeLine ("sta %s,s", Lo);
+        if (Size == 4) {
+            AddCodeLine ("txa");
+            AddCodeLine ("sta %s,s", Hi);
+        }
+        TmpAddr (Lo);
     }
-    TmpAddr (Lo);
     TmpTop += Size;
     TmpFloor = TmpTop;
     if (TmpSize < TmpTop) {
