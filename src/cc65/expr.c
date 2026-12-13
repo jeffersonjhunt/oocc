@@ -1188,6 +1188,25 @@ static void FunctionCall (ExprDesc* Expr)
 
 
 
+static void BareUnused (ExprDesc* Expr, unsigned long First)
+/* oocc#8 (plans/unused-warn.md's M1): Expr, its tokens from First up to
+** CurTok, has a value that isn't used: if it is a plain store to a variable,
+** in parentheses or last after commas (BareSym), the read that naming the
+** variable counted is taken back, as for a plain store that is a whole
+** statement (hie1), and as gcc's -Wunused-but-set-variable has it:
+** "(x = g);", "(x = g), y;" and "b = (x = g, 3);" don't read x.
+*/
+{
+    if (Expr->BareSym != 0 && Expr->BareFirst == First && Expr->BareNext == CurTokNum) {
+        if (Expr->BareSym->Reads > 0) {
+            --Expr->BareSym->Reads;
+        }
+        Expr->BareSym = 0;
+    }
+}
+
+
+
 static void Primary (ExprDesc* E)
 /* This is the lowest level of the expression parser. */
 {
@@ -1199,14 +1218,22 @@ static void Primary (ExprDesc* E)
 
     switch (CurTok.Tok) {
 
-        case TOK_LPAREN:
+        case TOK_LPAREN: {
             /* Process parenthesized subexpression by calling the whole parser
             ** recursively.
             */
+            unsigned long Open = CurTokNum;
             NextToken ();
             hie0 (E);
+            /* oocc#8: a plain store in parentheses is still one (BareUnused) */
+            if (E->BareSym != 0 && E->BareFirst == Open + 1 && E->BareNext == CurTokNum &&
+                CurTok.Tok == TOK_RPAREN) {
+                E->BareFirst = Open;
+                E->BareNext = CurTokNum + 1;
+            }
             ConsumeRParen ();
             break;
+        }
 
         case TOK_BOOL_AND:
             /* A computed goto label address */
@@ -4753,6 +4780,8 @@ void hie1 (ExprDesc* Expr)
 {
     /* oocc: whether the result is used (plans/unused-warn.md) */
     int Unused = (Expr->Flags & E_MASK_NEED) == E_NEED_NONE;
+    unsigned long First = CurTokNum;
+    SymEntry* Bare = 0;
 
     hieQuest (Expr);
     switch (CurTok.Tok) {
@@ -4760,13 +4789,23 @@ void hie1 (ExprDesc* Expr)
         case TOK_ASSIGN:
             /* oocc: a plain store to a variable named here doesn't read it,
             ** if the assignment's value isn't used either, as gcc
-            ** (plans/unused-warn.md)
+            ** (plans/unused-warn.md). oocc#8: if it is used here, it may
+            ** still not be, the store in parentheses or a comma's operand:
+            ** BareUnused decides when it knows.
             */
-            if (Unused && Expr->StoreSym != 0 && ED_IsLVal (Expr) &&
-                Expr->StoreSym->Reads > 0) {
-                --Expr->StoreSym->Reads;
+            if (Expr->StoreSym != 0 && ED_IsLVal (Expr)) {
+                if (!Unused) {
+                    Bare = Expr->StoreSym;
+                } else if (Expr->StoreSym->Reads > 0) {
+                    --Expr->StoreSym->Reads;
+                }
             }
             OpAssign (0, Expr, "=");
+            if (Bare != 0) {
+                Expr->BareSym = Bare;
+                Expr->BareFirst = First;
+                Expr->BareNext = CurTokNum;
+            }
             break;
 
         case TOK_PLUS_ASSIGN:
@@ -4822,12 +4861,17 @@ void hie0 (ExprDesc *Expr)
     unsigned Flags = Expr->Flags & E_MASK_KEEP_MAKE;
     unsigned PrevErrorCount = ErrorCount;
     CodeMark Start, End;
+    unsigned long First = CurTokNum;    /* oocc#8: the whole one's first token */
+    unsigned long Last = First;         /* and this operand's */
 
     /* Remember the current code position */
     GetCodePos (&Start);
 
     hie1 (Expr);
     while (CurTok.Tok == TOK_COMMA) {
+        /* oocc#8: a comma's left operand's value is unused */
+        BareUnused (Expr, Last);
+
         /* Append deferred inc/dec at sequence point */
         DoDeferred (SQP_KEEP_NONE, Expr);
 
@@ -4860,6 +4904,7 @@ void hie0 (ExprDesc *Expr)
         ED_Init (Expr);
         Expr->Flags = Flags & ~E_MASK_VIRAL;
         NextToken ();
+        Last = CurTokNum;
         hie1 (Expr);
 
         /* oocc (N4): natively, a struct result is no lvalue, though loaded as
@@ -4874,6 +4919,13 @@ void hie0 (ExprDesc *Expr)
         Expr->Type = PtrConversion (Expr->Type);
     }
 
+    /* oocc#8: the last operand's value is the whole one's: a plain store
+    ** there is still one (BareUnused)
+    */
+    if (Expr->BareSym != 0 && Expr->BareFirst == Last && Expr->BareNext == CurTokNum) {
+        Expr->BareFirst = First;
+    }
+
     /* Propagate viral flags */
     Expr->Flags |= Flags & E_MASK_VIRAL;
 }
@@ -4886,9 +4938,15 @@ void Expression0 (ExprDesc* Expr)
 */
 {
     unsigned Flags = Expr->Flags & E_MASK_KEEP_RESULT;
+    unsigned long First = CurTokNum;
 
     /* Only check further after the expression is evaluated */
     ExprWithCheck (hie0, Expr);
+
+    /* oocc#8: a statement's, or a for clause's, value is unused */
+    if ((Flags & E_MASK_NEED) == E_NEED_NONE) {
+        BareUnused (Expr, First);
+    }
 
     if ((Expr->Flags & Flags & E_MASK_EVAL) != (Flags & E_MASK_EVAL)) {
         Internal ("Expression flags tampered: %08X", Flags);

@@ -223,6 +223,7 @@ struct Token {
 
 extern Token    CurTok;             /* The current token */
 extern Token    NextTok;            /* The next token */
+extern unsigned long CurTokNum;     /* oocc: CurTok's number, one more each NextToken (oocc#8) */
 extern int      PPParserRunning;    /* Is tokenizer used by the preprocessor */
 extern int      NoCharMap;          /* Disable literal translation */
 extern unsigned InPragmaParser;     /* Depth of pragma parser calling */

@@ -2,13 +2,13 @@
 /* oocc, H2 (plans/rvalue-addr.md): an array member of a struct or union of 1, 2 or 4 bytes that is no lvalue, from a
 ** "?:" or a call. Such a struct is carried in A (and X), and its array member was indexed as if that value were its
 ** address (UPSTREAM-BUGS.md). Natively, the struct is put in a temporary on the stack, whose address is the array's
-** base: in the large model a bank 0 address (spec/abi-65816.md 9.3). The temporary lives until the function
-** returns, past the end of the full expression, so a pointer to it may be passed to a function. Checked: signed
-** char[1], char[1] and char[3] after a char, char[4], int[1], int[2] and a union's char[4] beside a long, and a
-** 3-byte struct member of a 4-byte struct (carried by its address: its members were read from the value); read by a
-** constant and by a variable index, through a pointer passed to a function (also a recursive one and a variadic
-** one), two in one expression, in a "?:"'s arm, after "&&", in a loop, and in a function whose arguments are read
-** after it, also by an asm statement. A wrong one prints its line; all right: 42.
+** base: in the large model a bank 0 address (spec/abi-65816.md 9.3). The temporary lives until the end of its full
+** expression (oocc#8, J4: rvreuse.c), through any call in it, so a pointer to it may be passed to a function.
+** Checked: signed char[1], char[1] and char[3] after a char, char[4], int[1], int[2] and a union's char[4] beside a
+** long, and a 3-byte struct member of a 4-byte struct (carried by its address: its members were read from the value);
+** read by a constant and by a variable index, through a pointer passed to a function (also a recursive one and a
+** variadic one), two in one expression, in a "?:"'s arm, after "&&", in a loop, and in a function whose arguments are
+** read after it, also by an asm statement. A wrong one prints its line; all right: 42.
 ** Seen to fail against the compiler before the fix (main 884e97770), both models, plain and -O: it stopped at the
 ** copy of the 3-byte member to t3 ("Internal compiler error: Unknown address type"); without that, 50 of the 53
 ** checks failed: all but the char member beside it (.x), there as a control, the asm statement's argument (no
