@@ -371,7 +371,6 @@ void NewFunc (SymEntry* Func, FuncDesc* D)
 {
     int         ParamComplete;  /* If all paramemters have complete types */
     SymEntry*   Param;
-    const Type* RType;          /* Real type used for struct parameters */
     const Type* ReturnType;     /* Return type */
     int         StmtFlags;      /* Flow control flags for the function compound */
 
@@ -482,18 +481,10 @@ void NewFunc (SymEntry* Func, FuncDesc* D)
         Param = D->SymTab->SymHead;
         while (Param && (Param->Flags & SC_PARAM) != 0) {
 
-            /* Check if we need copy for struct/union type */
-            RType = Param->Type;
-            if (IsClassStruct (RType)) {
-                RType = GetStructReplacementType (RType);
-
-                /* If there is no replacement type, then it is just the address.
-                ** We don't currently support this case.
-                */
-                if (RType == Param->Type) {
-                    Error ("Passing '%s' of this size (%d) by value is not supported", GetFullTypeName (Param->Type), SizeOf (RType));
-                }
-            }
+            /* oocc 1.5: a struct or union of any size is passed by value,
+            ** one of another size than 1, 2 or 4 bytes copied into the
+            ** argument area by the caller (spec/abi-65816.md section 3)
+            */
 
             /* A register variable is an auto */
             if (SymIsRegVar (Param)) {

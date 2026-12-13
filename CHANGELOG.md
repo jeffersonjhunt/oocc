@@ -5,8 +5,12 @@ tag's Gitea release.
 
 ## Unreleased
 
-Since 1.0.0; the version is decided at the next release. Generated code is unchanged: every compile's assembly is
-1.0.0's, and oodos needs no change (OOFS.BIN, ECHO.816 and CTEST.816 build byte-identical).
+Since 1.0.0; the version is decided at the next release. Generated code is unchanged for what 1.0.0 compiled: its
+assembly is 1.0.0's, and oodos needs no change (OOFS.BIN, ECHO.816 and CTEST.816 build byte-identical).
+
+- **Structs and unions passed by value of any size** (spec/abi-65816.md section 3): one of another size than 1, 2
+  or 4 bytes is copied into the argument area, padded to an even size, and is never in A, even as the first
+  argument. They were refused.
 
 - **Removed options**, now "Unknown option", with no aliases: cc65's and cl65's `--check-stack` and
   `--memory-model`, and cc65's `-mm`. `--codesize` and `-Oi` stay; ca65's `-mm` stays, for hand-written assembly.

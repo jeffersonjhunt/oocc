@@ -548,6 +548,10 @@ int FirstInRegister (const FuncDesc* D);
 
 void g_pullfirst (unsigned Slot);
 void g_copy (unsigned Size);
+void g_copylocal (unsigned Size, int Offs);
+/* 1.5: a struct or union argument of another size than 1, 2 or 4 bytes,
+** copied from the address in the primary into its slot
+*/
 
 /* C1(d) */
 void g_callind (unsigned PullSlot, unsigned ArgSize);
@@ -555,6 +559,7 @@ void g_callind (unsigned PullSlot, unsigned ArgSize);
 unsigned g_argframe_begin (void);
 void g_argframe_put (unsigned Flags, unsigned At);
 void g_argframe_end (unsigned Size);
+void g_argframe_copy (unsigned Size, unsigned At);
 /* H2 */
 void g_tmpaddr (unsigned Flags);
 const char* g_tmpname (void);

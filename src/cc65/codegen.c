@@ -152,7 +152,10 @@ void g_todo (const char* What)
 
 
 unsigned ArgSlot (const Type* T)
-/* The bytes an argument of type T takes on the stack: 2 or 4 (section 3) */
+/* The bytes an argument of type T takes on the stack (section 3): 2 or 4, or
+** a struct or union of another size than 1, 2 or 4 bytes, its size padded to
+** an even number
+*/
 {
     unsigned Size = SizeOf (T);
     if (Size <= 2) {
@@ -160,16 +163,23 @@ unsigned ArgSlot (const Type* T)
     } else if (Size <= 4) {
         return 4;
     }
-    g_todo ("an argument of more than 4 bytes");
-    return 4;
+    if (!IsPassByRefType (T)) {
+        g_todo ("an argument of more than 4 bytes");
+        return 4;
+    }
+    return (Size + 1) & ~1U;
 }
 
 
 
 int FirstInRegister (const FuncDesc* D)
-/* True if D's first argument comes in A (and X) rather than on the stack */
+/* True if D's first argument comes in A (and X) rather than on the stack: not
+** for a variadic function, nor when that argument is a struct or union copied
+** into the argument area (of another size than 1, 2 or 4 bytes)
+*/
 {
-    return D->ParamCount > 0 && (D->Flags & FD_VARIADIC) == 0;
+    return D->ParamCount > 0 && (D->Flags & FD_VARIADIC) == 0 &&
+           !IsPassByRefType (D->SymTab->SymHead->Type);
 }
 
 
@@ -2182,6 +2192,66 @@ void g_copy (unsigned Size)
     if (DataModelLarge) {
         AddCodeLine ("ldx r0+2");
     }
+}
+
+
+
+static void CopyToStack (const char* D, unsigned Size)
+/* Copy Size bytes from the address in the primary (A, and X in the large data
+** model) to the stack, D bytes above S (an operand, placeholders and all):
+** the struct and union arguments copied into the argument area. The stack is
+** in bank 0, so in the large data model r0's bank is 0.
+*/
+{
+    unsigned L = GetLocalLabel ();
+    if (Size > 0x8000) {
+        g_todo ("a copy of more than 32 KB");
+        return;
+    }
+    AddCodeLine ("sta r1");
+    if (DataModelLarge) {
+        AddCodeLine ("stx r1+2");
+    }
+    AddCodeLine ("tsc");
+    AddCodeLine ("clc");
+    AddCodeLine ("adc #%s", D);
+    AddCodeLine ("sta r0");
+    if (DataModelLarge) {
+        AddCodeLine ("stz r0+2");
+    }
+    AddCodeLine ("ldy #$%04X", Size - 1);
+    AddCodeLine ("sep #$20");
+    g_defcodelabel (L);
+    AddCodeLine (DataModelLarge? "lda [r1],y" : "lda (r1),y");
+    AddCodeLine (DataModelLarge? "sta [r0],y" : "sta (r0),y");
+    AddCodeLine ("dey");
+    AddCodeLine ("bpl %s", LocalLabelName (L));
+    AddCodeLine ("rep #$20");
+}
+
+
+
+void g_copylocal (unsigned Size, int Offs)
+/* Copy Size bytes from the address in the primary to the stack at cc65's
+** offset Offs (an argument's slot in a frame of known size); the primary
+** isn't kept
+*/
+{
+    CopyToStack (StackOperand ((unsigned) (Offs - StackPtr + 1), Offs), Size);
+}
+
+
+
+void g_argframe_copy (unsigned Size, unsigned At)
+/* Copy Size bytes from the address in the primary into the innermost frame
+** whose size isn't known yet, At bytes from its bottom (g_argframe_put's
+** slot); the primary isn't kept
+*/
+{
+    const ArgFrame* F = &ArgFrames[ArgFrameCount - 1];
+    char D[16];
+    sprintf (D, "%d", F->Base - StackPtr + 1 + (int) At);
+    CopyToStack (D, Size);
 }
 
 
