@@ -454,8 +454,12 @@ static int ReturnStatement (void)
                     /* An error given: the stack kept balanced */
                     LoadExpr (CF_NONE, &Expr);
                 }
-                g_push (CF_PTR | CF_UNSIGNED, 0);
-                g_copy (IsClassStruct (Expr.Type)? SizeOf (ReturnType) : 0);
+                {
+                    /* oocc 1.5: from a __far struct, by its far address */
+                    unsigned Far = FarCopyPrep (0, CG_FarFlag (Expr.Type));
+                    g_push ((Far? CF_LONG : CF_PTR) | CF_UNSIGNED, 0);
+                    g_copy (Far, IsClassStruct (Expr.Type)? SizeOf (ReturnType) : 0);
+                }
             } else if (IsClassStruct (Expr.Type)) {
                 /* Handle struct/union specially */
                 LoadExpr (CG_TypeOf (GetStructReplacementType (ReturnType)), &Expr);

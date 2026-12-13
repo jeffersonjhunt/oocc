@@ -455,7 +455,15 @@ const Type* ReplaceType (ExprDesc* Expr, const Type* NewType)
 /* Replace the type of Expr by a copy of Newtype and return the old type string */
 {
     const Type* OldType = Expr->Type;
-    Expr->Type = TypeDup (NewType);
+    Type*       T       = TypeDup (NewType);
+    /* oocc 1.5: an object reached through a far address, a number or in the
+    ** primary, is still reached so in its new type (spec/abi-65816.md 9.10)
+    */
+    if (OldType != 0 && IsFarObj (OldType) && !IsFarObj (T) && !ED_IsAddrExpr (Expr) &&
+        (ED_GetLoc (Expr) == E_LOC_ABS || ED_GetLoc (Expr) == E_LOC_EXPR)) {
+        T[0].C |= T_QUAL_FARDATA;
+    }
+    Expr->Type = T;
     return OldType;
 }
 

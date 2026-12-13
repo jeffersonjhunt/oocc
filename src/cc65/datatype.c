@@ -258,6 +258,10 @@ unsigned SizeOf (const Type* T)
             if (DataModelLarge) {
                 return SIZEOF_DATAPTRL;
             }
+            /* oocc 1.5: and so is a pointer to __far data in MEDIUM (9.10) */
+            if (IsQualFarData (T + 1)) {
+                return SIZEOF_DATAPTRL;
+            }
             return SIZEOF_PTR;
 
         case T_LONG:
@@ -576,6 +580,33 @@ const Type* Indirect (const Type* T)
 
 
 
+int IsFarObj (const Type* T)
+/* oocc 1.5: true if an object of type T is reached by a far address: one of a
+** __far type in MEDIUM (spec/abi-65816.md 9.10); never in LARGE, whose
+** addresses are all 24 bits already
+*/
+{
+    return !DataModelLarge && IsQualFarData (T);
+}
+
+
+
+int IsFarPtr (const Type* T)
+/* oocc 1.5: true if T is a far data pointer in MEDIUM, a pointer to a __far
+** type (or an array of them, whose address is far), 4 bytes; never in LARGE
+*/
+{
+    if (DataModelLarge) {
+        return 0;
+    }
+    if (IsTypePtr (T)) {
+        return !IsTypeFunc (T + 1) && IsQualFarData (T + 1);
+    }
+    return IsTypeArray (T) && IsQualFarData (T);
+}
+
+
+
 Type* ArrayToPtr (const Type* T)
 /* Convert an array to a pointer to it's first element */
 {
@@ -594,6 +625,14 @@ const Type* PtrConversion (const Type* T)
     if (IsTypeFunc (T)) {
         return AddressOf (T);
     } else if (IsTypeArray (T)) {
+        /* oocc 1.5: an array that is __far itself (a member of a __far
+        ** struct) has __far elements (spec/abi-65816.md 9.10)
+        */
+        if ((T->C & T_QUAL_FARDATA) != 0 && !IsQualFarData (GetElementType (T))) {
+            Type* P = (Type*) AddressOf (GetElementType (T));
+            P[1].C |= T_QUAL_FARDATA;
+            return P;
+        }
         return AddressOf (GetElementType (T));
     } else {
         return T;
@@ -1611,6 +1650,13 @@ int GetQualifierTypeCodeNameBuf (struct StrBuf* S, TypeCode Qual, TypeCode Ignor
     }
     if (Qual & T_QUAL_FAR) {
         SB_AppendStr (S, "__far__");
+        ++Count;
+    }
+    if (Qual & T_QUAL_FARDATA) {
+        if (Count > 0) {
+            SB_AppendChar (S, ' ');
+        }
+        SB_AppendStr (S, "__far");
         ++Count;
     }
     if (Qual & T_QUAL_FASTCALL) {

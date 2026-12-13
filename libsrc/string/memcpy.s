@@ -13,11 +13,15 @@
         .a16
         .i16
 
+.ifdef __OOCC_FAR__
+        .export __fmemcpy := _memcpy     ; libsrc/far/: LARGE's, unmarked (spec/abi-65816.md 9.10)
+.else
         .export _memcpy
 .ifdef __OOCC_LARGE__
         .forceimport __oocc_model_large  ; 24-bit pointers: the large model's (spec/abi-65816.md 9.1)
 .else
         .forceimport __oocc_model_medium ; bank-0 pointers: MEDIUM's (spec/abi-65816.md 9.1)
+.endif
 .endif
 
         .segment "LIBCODE"

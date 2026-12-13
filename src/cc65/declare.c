@@ -286,7 +286,16 @@ static TypeCode OptionalQualifiers (TypeCode Qualifiers, TypeCode Allowed)
                 break;
 
             case TOK_FAR:
-                if (Allowed & T_QUAL_FAR) {
+                if (Allowed & T_QUAL_FARDATA) {
+                    /* oocc 1.5: __far (and __far__) where const may be, a
+                    ** qualifier of the type it is written with
+                    ** (spec/abi-65816.md 9.10)
+                    */
+                    if (Qualifiers & T_QUAL_FARDATA) {
+                        DuplicateQualifier ("__far");
+                    }
+                    Q |= T_QUAL_FARDATA;
+                } else if (Allowed & T_QUAL_FAR) {
                     if (Qualifiers & T_QUAL_FAR) {
                         DuplicateQualifier ("far");
                     }
@@ -377,7 +386,7 @@ static void OptionalSpecifiers (DeclSpec* Spec, TypeCode* Qualifiers, typespec_t
 
     do {
         /* There may be type qualifiers *before* any storage class specifiers */
-        Q = OptionalQualifiers (*Qualifiers, T_QUAL_CONST | T_QUAL_VOLATILE);
+        Q = OptionalQualifiers (*Qualifiers, T_QUAL_CONST | T_QUAL_VOLATILE | T_QUAL_FARDATA);
         *Qualifiers |= Q;
 
         /* Parse storage class specifiers anyway then check */
@@ -1628,6 +1637,24 @@ static void FixQualifiers (Type* DataType)
     /* Q must be empty now */
     CHECK (Q == T_QUAL_NONE);
 
+    /* oocc 1.5: __far on a function, or on the type it returns, written
+    ** before the declarator (__far int f (void)), is a function's address
+    ** size, as __far__ there was in 1.0: every call is far, so it changes
+    ** nothing (spec/abi-65816.md 9.10)
+    */
+    T = DataType;
+    while (T->C != T_END) {
+        if (IsTypeFunc (T)) {
+            Q = (T[0].C | T[1].C) & T_QUAL_FARDATA;
+            T[0].C &= ~T_QUAL_FARDATA;
+            T[1].C &= ~T_QUAL_FARDATA;
+            if (Q != T_QUAL_NONE && (T[0].C & T_QUAL_ADDRSIZE) == T_QUAL_NONE) {
+                T[0].C |= T_QUAL_FAR;
+            }
+        }
+        ++T;
+    }
+
     /* Do some fixes on pointers and functions. */
     T = DataType;
     while (T->C != T_END) {
@@ -1799,6 +1826,32 @@ static void CheckArrayElementType (const Type* T)
                 }
             }
         } else {
+            ++T;
+        }
+    }
+}
+
+
+
+static void CheckFarObject (Type* T, const char* Name)
+/* oocc 1.5: an object (Name, of type T) may not be __far, nor an array of
+** __far elements: __far qualifies only what a pointer points at, and placing
+** an object in another bank is after 1.5 (spec/abi-65816.md 9.10). The
+** qualifier is removed after the error.
+*/
+{
+    if (!IsTypeFunc (T) && IsQualFarData (T)) {
+        if (IsAnonName (Name)) {
+            Error ("A parameter is declared __far: __far qualifies only what a pointer points at, not an object");
+        } else {
+            Error ("'%s' is declared __far: __far qualifies only what a pointer points at, not an object",
+                   Name);
+        }
+        while (1) {
+            T->C &= ~T_QUAL_FARDATA;
+            if (!IsTypeArray (T)) {
+                break;
+            }
             ++T;
         }
     }
@@ -2025,6 +2078,13 @@ static void ParseAnsiParamList (FuncDesc* F)
         /* Parse attributes for this parameter */
         ParseAttribute (&Decl);
 
+        /* oocc 1.5: a parameter may not be __far, though an array of __far
+        ** elements, made a pointer to them, may
+        */
+        if (!IsTypeArray (Decl.Type)) {
+            CheckFarObject (Decl.Type, Decl.Ident);
+        }
+
         /* Create a symbol table entry */
         Param = AddLocalSym (Decl.Ident, PtrConversion (Decl.Type), Decl.StorageClass, 0);
 
@@ -2162,8 +2222,10 @@ static void DirectDecl (DeclSpec* Spec, Declarator* D, TypeCode* RemQ, declmode_
             Spec->Flags |= DS_NO_EMPTY_DECL;
         }
 
-        /* Allow const, restrict, and volatile qualifiers */
-        Q |= OptionalQualifiers (Qualifiers, T_QUAL_CVR);
+        /* Allow const, restrict, and volatile qualifiers (oocc 1.5: and
+        ** __far, on the pointer type, as const is)
+        */
+        Q |= OptionalQualifiers (Qualifiers, T_QUAL_CVR | T_QUAL_FARDATA);
 
         /* For convenience, we allow a calling convention also for pointers
         ** here. If it's a pointer-to-function, the qualifier later will be
@@ -2415,6 +2477,14 @@ int ParseDecl (DeclSpec* Spec, Declarator* D, declmode_t Mode)
 
     /* Check recursively if the data type consists of arrays of forbidden types */
     CheckArrayElementType (D->Type);
+
+    /* oocc 1.5: __far qualifies only what a pointer points at, not an object
+    ** (a parameter's type is checked once an array is made a pointer)
+    */
+    if (D->Ident[0] != '\0' && Mode != DM_ACCEPT_PARAM_IDENT &&
+        (D->StorageClass & SC_TYPEMASK) != SC_TYPEDEF) {
+        CheckFarObject (D->Type, D->Ident);
+    }
 
     /* Parse attributes for this declarator */
     ParseAttribute (D);

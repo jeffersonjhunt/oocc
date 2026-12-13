@@ -21,6 +21,9 @@
 # test/oocc/err/rvaddr.c and rvaddrok.c (what isn't an lvalue: H4-H6). test/oocc/err/unusedset.c must warn each
 # variable it marks set but never read, and unusedsetok.c none (plans/unused-warn.md). test/oocc/err/regaddr.c must be
 # refused on each line it marks: the address of a register object (plans/clean-fork.md, unit 3's review U3R-3).
+# test/oocc/err/farerr.c must be refused in MEDIUM on each line it marks (a far pointer made near without a cast, and
+# __far on an object), and test/oocc/err/farwarn.c compile there, warning on each line it marks (a far pointer cast
+# to a near one or a narrow integer): spec/abi-65816.md 9.10.
 # The lean start's exit and flush cases (plans/lean-start.md), test/oocc/lean/*.c: each is run as above, and what it
 # writes to stdout must be its NAME.out exactly; unclosed.c's file, never closed, must hold what it wrote.
 # cl65 builds ret42.c for run816 in one line, its config and library named alone (found in cfg/ and lib/ beside
@@ -251,6 +254,38 @@ if got=$("$BIN/cc65" $MODEL $OOCC_OPT $INC -o "$W/fpint.s" "$H/err/fpint.c" 2>&1
     fi
 else
     echo "err/fpint.c: didn't compile: $got"
+    fail=$((fail + 1))
+fi
+# test/oocc/err/farerr.c (oocc 1.5, the __far qualifier: spec/abi-65816.md 9.10) must be refused in MEDIUM, whatever
+# OOCC_MODEL says: one error on each line marked ERR, a far pointer made a near one without a cast or __far on an
+# object, and no other message
+want=$(grep -n 'ERR \*/' "$H/err/farerr.c" | cut -d: -f1 | tr '\n' ' ')
+msgs=$("$BIN/cc65" --model medium $OOCC_OPT -o "$W/err-farerr.s" "$H/err/farerr.c" 2>&1 || true)
+got=$(echo "$msgs" | sed -n "s/.*farerr\.c:\([0-9]*\): Error: \(A far pointer can't be made a near one without a cast: .*\|\('[a-z]*'\|A parameter\) is declared __far: __far qualifies only what a pointer points at, not an object\)\$/\1/p" |
+    tr '\n' ' ')
+if [ -n "$want" ] && [ "$want" = "$got" ] && [ ! -e "$W/err-farerr.s" ] &&
+    [ "$(echo "$msgs" | wc -l | tr -d ' ')" -eq "$(($(echo "$want" | wc -w) + 1))" ] &&
+    echo "$msgs" | grep -q "^$(echo "$want" | wc -w | tr -d ' ') errors and 0 warnings generated"; then
+    pass=$((pass + 1))
+else
+    echo "err/farerr.c: errors on lines '$got', expected '$want'; or other messages; or it wrote output: $msgs"
+    fail=$((fail + 1))
+fi
+# test/oocc/err/farwarn.c must compile in MEDIUM, warning on exactly the lines marked WARN (a far pointer cast to a
+# near one, or to an integer narrower than 24 bits) and nothing else
+want=$(grep -n 'WARN \*/' "$H/err/farwarn.c" | cut -d: -f1 | tr '\n' ' ')
+if got=$("$BIN/cc65" --model medium $OOCC_OPT -o "$W/farwarn.s" "$H/err/farwarn.c" 2>&1); then
+    n=$(echo "$got" | grep -c .)
+    got=$(echo "$got" | sed -n "s/.*farwarn\.c:\([0-9]*\): Warning: \(Casting to near '.*' from far '.*' loses the bank\|A far pointer is 24 bits: converting it to '.*' loses its bank\)\$/\1/p" |
+        tr '\n' ' ')
+    if [ -n "$want" ] && [ "$want" = "$got" ] && [ "$n" -eq "$(echo "$want" | wc -w)" ]; then
+        pass=$((pass + 1))
+    else
+        echo "err/farwarn.c: warnings on lines '$got', expected '$want', or other messages"
+        fail=$((fail + 1))
+    fi
+else
+    echo "err/farwarn.c: didn't compile: $got"
     fail=$((fail + 1))
 fi
 # test/oocc/err/c99goto.c (oocc 1.5, declarations after statements) must compile, warning of a jump into an

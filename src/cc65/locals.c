@@ -165,7 +165,7 @@ static void ParseAutoDecl (Declarator* Decl)
                     /* An error given */
                 } else if (IsPassByRefType (Sym->Type)) {
                     LoadStructAddr (&Expr);
-                    g_copylocal (Size, Sym->V.Offs);
+                    g_copylocal (CG_FarFlag (Expr.Type), Size, Sym->V.Offs);
                 } else {
                     const Type* RType = GetStructReplacementType (Sym->Type);
                     LoadExpr (CG_TypeOf (RType) | CF_FORCECHAR, &Expr);
