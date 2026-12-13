@@ -11,7 +11,7 @@
 /*                70794 Filderstadt                                          */
 /* EMail:         uz@cc65.org                                                */
 /*                                                                           */
-/*                                                                           */
+/* Altered for oocc by Jefferson J Hunt @ OOE, 2026.                         */
 /* This software is provided 'as-is', without any expressed or implied       */
 /* warranty.  In no event will the authors be held liable for any damages    */
 /* arising from the use of this software.                                    */
@@ -110,6 +110,7 @@ static const HashFunctions HashFunc = {
 };
 
 /* Line info hash table */
+/* (oocc: HashLong counts on its 1051 slots, where unsigned has 16 bits) */
 static HashTable LineInfoTab = STATIC_HASHTABLE_INITIALIZER (1051, &HashFunc);
 
 /* The current assembler input line */
@@ -129,8 +130,11 @@ static unsigned HT_GenHash (const void* Key)
     /* Key is a LineInfoKey pointer */
     const LineInfoKey* K = Key;
 
-    /* Hash over a combination of type, file and line */
-    return HashInt ((K->Type << 21) ^ (K->Pos.Name << 14) ^ K->Pos.Line);
+    /* Hash over a combination of type, file and line (oocc: made in unsigned
+    ** long, since unsigned may have only 16 bits; the same hash where it has 32)
+    */
+    return HashLong (((unsigned long) K->Type << 21) ^
+                     ((unsigned long) K->Pos.Name << 14) ^ K->Pos.Line);
 }
 
 

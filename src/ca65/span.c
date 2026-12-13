@@ -11,7 +11,7 @@
 /*                D-70794 Filderstadt                                        */
 /* EMail:         uz@cc65.org                                                */
 /*                                                                           */
-/*                                                                           */
+/* Altered for oocc by Jefferson J Hunt @ OOE, 2026.                         */
 /* This software is provided 'as-is', without any expressed or implied       */
 /* warranty.  In no event will the authors be held liable for any damages    */
 /* arising from the use of this software.                                    */
@@ -81,6 +81,7 @@ static const HashFunctions HashFunc = {
 };
 
 /* Span hash table */
+/* (oocc: HashLong counts on its 1051 slots, where unsigned has 16 bits) */
 static HashTable SpanTab = STATIC_HASHTABLE_INITIALIZER (1051, &HashFunc);
 
 
@@ -97,8 +98,12 @@ static unsigned HT_GenHash (const void* Key)
     /* Key is a Span pointer */
     const Span* S = Key;
 
-    /* Hash over a combination of segment number, start and end */
-    return HashInt ((S->Seg->Num << 28) ^ (S->Start << 14) ^ S->End);
+    /* Hash over a combination of segment number, start and end (oocc: made
+    ** in unsigned long, since unsigned may have only 16 bits; the same hash
+    ** where it has 32)
+    */
+    return HashLong (((unsigned long) S->Seg->Num << 28) ^
+                     ((unsigned long) S->Start << 14) ^ S->End);
 }
 
 
