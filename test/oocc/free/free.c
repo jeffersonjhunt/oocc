@@ -1,7 +1,7 @@
 /* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
-/* oocc: the freestanding library (lib/oocc-free-large.lib; plans/oodos-kernel-asks.md, ask 1) under run816,
-** in an image with no crt0: entry.s sets D to a page of its own and DBR to bank 3, the data bank, and calls
-** test_main(). Every routine in the library is called and its result checked:
+/* oocc: the freestanding library (lib/oocc-free-<model>.lib; plans/oodos-kernel-asks.md, ask 1) under run816,
+** in an image with no crt0: entry.s sets D to a page of its own and DBR to the data bank (bank 3 in LARGE; 0 in
+** MEDIUM, where it always is), and calls test_main(). Every routine in the library is called and its result checked:
 **   - memcpy, memmove, memset, memcmp, memchr and string.h's str* between the data bank, the stack (bank 0) and
 **     banks 4 to 7, each source and destination in different banks, objects at a bank's start and ending at its
 **     second-last byte (spec/abi-65816.md 9.3: no C object includes a bank's last byte);
@@ -11,12 +11,17 @@
 **     through a pointer).
 ** test_main() gives 0, or the first failed check's number (also written to run816's output).
 **
+** In MEDIUM every pointer is into bank 0, so "banks 4 to 7" are four 8 KB windows of bank 0 (AT, below; the image's
+** config, free-medium.cfg, keeps them free). A bank's offsets used here are below $1800 or from $F800 up, its
+** start and its end, so that each fits its window: the window's last byte is its bank's last.
+**
 ** Built with -D IRQTEST, it is the interrupt test instead (spec/abi-65816.md 9.7: memcpy, memmove and memset are
 ** safe to call from an interrupt handler that interrupted another call to them). run816 --irq --irq-every raises
-** IRQs while a 40,000-byte memcpy runs from bank 4 to bank 5; entry.s's handler calls test_irq(), which calls
-** memcpy, memmove (overlapping) and memset in banks 6 and 7 and checks them. test_main() checks the long copy, that
-** each interrupt's checks held, and that at least one interrupt came in the middle of a move (its PB 0: a mem*
-** stub runs on the stack).
+** IRQs while a long memcpy (BIG bytes: 40,000 in LARGE, 7,744 in MEDIUM's windows) runs from bank 4 to bank 5;
+** entry.s's handler calls test_irq(), which calls memcpy, memmove (overlapping) and memset in banks 6 and 7 and
+** checks them. test_main() checks the long copy, that each interrupt's checks held, and that at least one
+** interrupt came in the middle of a move (entry.s says which did: in LARGE the interrupted PB is 0, a mem* stub
+** running on the stack; in MEDIUM, whose block moves are in the library's code, the interrupted PC is memcpy's).
 */
 
 #include <string.h>
@@ -27,7 +32,15 @@ void out (char c);
 void irq_on (void);
 void irq_off (void);
 
+#ifdef __OOCC_LARGE__
 #define AT(a)   ((char*) (a##L))
+#else
+/* MEDIUM: bank b's offset o at WINDOWS + (b - 4) * 8 KB + (o & $1FFF): o below $1800 as it is, o from $F800 up in
+** the window's last 2 KB (free-medium.cfg: $4000-$BFFF)
+*/
+#define WINDOWS 0x4000u
+#define AT(a)   ((char*) (WINDOWS + ((unsigned) ((a##L) >> 16) - 4u) * 0x2000u + ((unsigned) (a##L) & 0x1FFFu)))
+#endif
 
 static unsigned Check;
 
@@ -112,8 +125,8 @@ unsigned test_main (void)
     unsigned n;
 
     /* memcpy: bank 4 to bank 5, ending at bank 5's second-last byte, and back from its end to bank 4's start */
-    pattern (AT (0x04F000), 300, 1);
-    r = memcpy (EndB - 299, AT (0x04F000), 300);
+    pattern (AT (0x041500), 300, 1);
+    r = memcpy (EndB - 299, AT (0x041500), 300);
     CHECK (r == EndB - 299);
     CHECK (is_pattern (EndB - 299, 300, 1));
     CHECK (*AT (0x05FFFF) == 0 && *(EndB - 300) == 0);
@@ -131,8 +144,8 @@ unsigned test_main (void)
     /* memmove: between banks; in one bank overlapping up (destination above) and down, to the bank's second-last
     ** byte; the same place; none
     */
-    pattern (AT (0x04A000), 200, 3);
-    CHECK (memmove (AT (0x06A000), AT (0x04A000), 200) == AT (0x06A000) && is_pattern (AT (0x06A000), 200, 3));
+    pattern (AT (0x041400), 200, 3);
+    CHECK (memmove (AT (0x061400), AT (0x041400), 200) == AT (0x061400) && is_pattern (AT (0x061400), 200, 3));
     pattern (AT (0x06FF00), 200, 5);                            /* $06FF00-$06FFC7 */
     CHECK (memmove (AT (0x06FF37), AT (0x06FF00), 200) == AT (0x06FF37));   /* to $06FFFE, over itself */
     CHECK (is_pattern (AT (0x06FF37), 200, 5) && is_pattern (AT (0x06FF00), 0x37, 5));
@@ -212,24 +225,24 @@ unsigned test_main (void)
     CHECK (strncat (AT (0x05FFFE) - 20, "!", 9) == AT (0x05FFFE) - 20 && strlen (AT (0x05FFFE) - 20) == 18);
 
     /* strcmp, strncmp, strcoll: the signs, bytes past 127 above the rest */
-    strcpy (AT (0x042000), "abc\xff");
-    strcpy (AT (0x062000), "abc\x01");
-    CHECK (strcmp (AT (0x042000), AT (0x042000)) == 0);
-    CHECK (sign (strcmp (AT (0x042000), AT (0x062000))) > 0);
-    CHECK (sign (strcmp (AT (0x062000), AT (0x042000))) < 0);
-    CHECK (sign (strcmp ("ab", AT (0x042000))) < 0 && sign (strcmp (AT (0x042000), "ab")) > 0);
-    CHECK (strncmp (AT (0x042000), AT (0x062000), 3) == 0);
-    CHECK (sign (strncmp (AT (0x042000), AT (0x062000), 4)) > 0);
-    CHECK (sign (strncmp (AT (0x062000), AT (0x042000), 9)) < 0);
-    CHECK (strncmp (AT (0x062000), "zz", 0) == 0);
-    CHECK (strcoll (Hello, Hello) == 0 && sign (strcoll (AT (0x062000), AT (0x042000))) < 0);
-    CHECK (sign (strcoll (AT (0x042000), AT (0x062000))) > 0);
+    strcpy (AT (0x041200), "abc\xff");
+    strcpy (AT (0x061200), "abc\x01");
+    CHECK (strcmp (AT (0x041200), AT (0x041200)) == 0);
+    CHECK (sign (strcmp (AT (0x041200), AT (0x061200))) > 0);
+    CHECK (sign (strcmp (AT (0x061200), AT (0x041200))) < 0);
+    CHECK (sign (strcmp ("ab", AT (0x041200))) < 0 && sign (strcmp (AT (0x041200), "ab")) > 0);
+    CHECK (strncmp (AT (0x041200), AT (0x061200), 3) == 0);
+    CHECK (sign (strncmp (AT (0x041200), AT (0x061200), 4)) > 0);
+    CHECK (sign (strncmp (AT (0x061200), AT (0x041200), 9)) < 0);
+    CHECK (strncmp (AT (0x061200), "zz", 0) == 0);
+    CHECK (strcoll (Hello, Hello) == 0 && sign (strcoll (AT (0x061200), AT (0x041200))) < 0);
+    CHECK (sign (strcoll (AT (0x041200), AT (0x061200))) > 0);
 
     /* strxfrm: copies (the C locale), gives the length; with too little room, writes no more than n */
-    memset (AT (0x063000), '#', 20);
-    CHECK (strxfrm (AT (0x063000), Hello, 20) == 12 && strcmp (AT (0x063000), Hello) == 0);
-    memset (AT (0x063100), '#', 20);
-    CHECK (strxfrm (AT (0x063100), Hello, 4) == 12 && *AT (0x063104) == '#');
+    memset (AT (0x061300), '#', 20);
+    CHECK (strxfrm (AT (0x061300), Hello, 20) == 12 && strcmp (AT (0x061300), Hello) == 0);
+    memset (AT (0x061380), '#', 20);
+    CHECK (strxfrm (AT (0x061380), Hello, 4) == 12 && *AT (0x061384) == '#');
 
     /* strchr, strrchr: a byte past 127, the terminator, not there */
     strcpy (AT (0x05FFFE) - 10, "a\xe9" "bca\xe9" "b");
@@ -240,16 +253,16 @@ unsigned test_main (void)
     CHECK (strchr (r, 'z') == 0 && strrchr (r, 'z') == 0);
 
     /* strspn, strcspn, strpbrk, strstr: the string in one bank, the set in another */
-    strcpy (AT (0x044000), "aabbc-xyz\xf0");
-    strcpy (AT (0x074000), "ba");
-    CHECK (strspn (AT (0x044000), AT (0x074000)) == 4 && strspn (AT (0x044000), "") == 0);
-    CHECK (strcspn (AT (0x044000), "-") == 5 && strcspn (AT (0x044000), "\xf0") == 9);
-    CHECK (strcspn (AT (0x044000), "Q") == 10);
-    CHECK (strpbrk (AT (0x044000), "zc") == AT (0x044000) + 4 && strpbrk (AT (0x044000), "Q") == 0);
-    CHECK (strpbrk (AT (0x044000), "\xf0") == AT (0x044000) + 9);
-    strcpy (AT (0x074100), "c-x");
-    CHECK (strstr (AT (0x044000), AT (0x074100)) == AT (0x044000) + 4);
-    CHECK (strstr (AT (0x044000), "xz") == 0 && strstr (AT (0x044000), "") == AT (0x044000));
+    strcpy (AT (0x041300), "aabbc-xyz\xf0");
+    strcpy (AT (0x071200), "ba");
+    CHECK (strspn (AT (0x041300), AT (0x071200)) == 4 && strspn (AT (0x041300), "") == 0);
+    CHECK (strcspn (AT (0x041300), "-") == 5 && strcspn (AT (0x041300), "\xf0") == 9);
+    CHECK (strcspn (AT (0x041300), "Q") == 10);
+    CHECK (strpbrk (AT (0x041300), "zc") == AT (0x041300) + 4 && strpbrk (AT (0x041300), "Q") == 0);
+    CHECK (strpbrk (AT (0x041300), "\xf0") == AT (0x041300) + 9);
+    strcpy (AT (0x071300), "c-x");
+    CHECK (strstr (AT (0x041300), AT (0x071300)) == AT (0x041300) + 4);
+    CHECK (strstr (AT (0x041300), "xz") == 0 && strstr (AT (0x041300), "") == AT (0x041300));
 
     /* The runtime helpers */
     Si = -300; Sj = 7; Ui = 60000u; Uj = 7;
@@ -270,17 +283,21 @@ unsigned test_main (void)
     return 0;
 }
 
-void test_irq (unsigned pb)
+void test_irq (unsigned inmove)
 {
-    (void) pb;
+    (void) inmove;
 }
 
 #else   /* IRQTEST */
 
+#ifdef __OOCC_LARGE__
 #define BIG 40000u
+#else
+#define BIG 7744u                       /* in bank 4's window, from its $0100; 64 past a multiple of 256 */
+#endif
 
 static unsigned Irqs;                   /* interrupts taken */
-static unsigned Mid;                    /* of them, in the middle of a move (the interrupted PB 0) */
+static unsigned Mid;                    /* of them, in the middle of a move (entry.s says which) */
 static unsigned Bad;                    /* the handler's checks that failed */
 static const char Ref[80] = {           /* what the handler moves: bytes past 127 among them */
     0x00, 0xFF, 0x01, 0xFE, 0x7F, 0x80, 0x55, 0xAA, 0x10, 0x20, 0x30, 0x40, 0x50, 0x60, 0x70, 0x90,
@@ -293,28 +310,28 @@ static const char Ref[80] = {           /* what the handler moves: bytes past 12
 /* Each interrupt: memcpy from the data bank to bank 7's end; memcpy to bank 6, then memmove over itself up and back
 ** down; memset in bank 7; each checked by memcmp against Ref, or byte by byte
 */
-void test_irq (unsigned pb)
+void test_irq (unsigned inmove)
 {
     unsigned char seed = (unsigned char) (Irqs * 3u + 1u);
     ++Irqs;
-    if (pb == 0) {
+    if (inmove) {
         ++Mid;
     }
     if (memcpy (AT (0x07FFFE) - 63, Ref, 64) != AT (0x07FFFE) - 63 || memcmp (AT (0x07FFFE) - 63, Ref, 64) != 0) {
         ++Bad;
     }
-    if (memcpy (AT (0x068000), Ref, 80) != AT (0x068000)) {
+    if (memcpy (AT (0x061500), Ref, 80) != AT (0x061500)) {
         ++Bad;
     }
-    if (memmove (AT (0x068010), AT (0x068000), 64) != AT (0x068010) || memcmp (AT (0x068010), Ref, 64) != 0 ||
-        memcmp (AT (0x068000), Ref, 16) != 0) {
+    if (memmove (AT (0x061510), AT (0x061500), 64) != AT (0x061510) || memcmp (AT (0x061510), Ref, 64) != 0 ||
+        memcmp (AT (0x061500), Ref, 16) != 0) {
         ++Bad;
     }
-    if (memmove (AT (0x068000), AT (0x068010), 64) != AT (0x068000) || memcmp (AT (0x068000), Ref, 64) != 0) {
+    if (memmove (AT (0x061500), AT (0x061510), 64) != AT (0x061500) || memcmp (AT (0x061500), Ref, 64) != 0) {
         ++Bad;
     }
-    if (memset (AT (0x078000), seed, 40) != AT (0x078000) || !all (AT (0x078000), 40, seed) ||
-        *AT (0x078028) != 0) {
+    if (memset (AT (0x071400), seed, 40) != AT (0x071400) || !all (AT (0x071400), 40, seed) ||
+        *AT (0x071428) != 0) {
         ++Bad;
     }
 }

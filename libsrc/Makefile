@@ -13,15 +13,16 @@
 #   crt0.s, rt816.s         the startup code and the runtime helpers the code generator calls
 #   setjmp.s                setjmp() and longjmp()
 #   string/                 C3(a): memcpy(), memmove(), memset() and memcmp() in assembly, PDCLib's C out
+#   far/                    1.5: <far.h>'s _fmemchr() to _fstrstr(), LARGE's routines for MEDIUM; far/large/, LARGE's
 #   oo2/                    C2: the OO-2's startup and system layer, for images its ROM monitor calls
 #   oodos/                  C6(a): OODOS 2.x's startup, system layer, heap and fopen modes, for cl65 -t oodos
 #
 # ../cfg/run816.cfg, ld65's configuration for run816, is copied beside the library as lib/run816.cfg; the OO-2's
 # configs are in ../cfg too. ld65 finds them by name in cfg/ (beside its bin/, or installed in share/oocc/cfg).
 #
-# lib/oo2.lib and lib/oo2.cfg (plans/c2-oo2.md, answer 5) are the same library for the OO-2 under its ROM's
-# monitor: every object but crt0 and the system layer (sys/sys.c, sys/host.s) is oocc-medium.lib's, and oo2/'s
-# take their place.
+# lib/oo2-medium.lib and lib/oo2.cfg (plans/c2-oo2.md, answer 5; oo2.lib until 1.5) are the same library for the
+# OO-2 under its ROM's monitor: every object but crt0 and the system layer (sys/sys.c, sys/host.s) is
+# oocc-medium.lib's, and oo2/'s take their place.
 #
 # lib/oodos.lib and lib/oodos.cfg (C6(a), plans/c6-oodos-programs.md) are the large model's library for OODOS 2.x
 # programs: every object of oocc-large.lib's but crt0, the system layer, the heap and OOCLib's fopen modes
@@ -29,10 +30,11 @@
 # finds it; lib/oodos-bank.cfg, ../cfg/oodos-bank.cfg's copy, is the same with every segment bank-aligned
 # (cl65 -t oodos --bank-align, plans/o816-bank-relocs.md).
 #
-# lib/oocc-free-large.lib (plans/oodos-kernel-asks.md, ask 1) is the large model's freestanding library, for an
-# image with no crt0 (OODOS's OOFS.BIN): string.h's freestanding functions, the runtime helpers and free/model.s,
-# which exports the model's mark; oocc-large.lib's own objects but the mark's. No crt0, system layer or heap,
-# and no config: the image brings its own (doc/oodos.md; spec/abi-65816.md 9.7).
+# lib/oocc-free-large.lib and lib/oocc-free-medium.lib (plans/oodos-kernel-asks.md, ask 1; MEDIUM's from 1.5) are
+# each model's freestanding library, for an image with no crt0 (OODOS's OOFS.BIN, LARGE): string.h's freestanding
+# functions, the runtime helpers and free/model.s (MEDIUM's, free/model-medium.s), which exports the model's marker;
+# the model's own objects (oocc-large.lib's, oocc-medium.lib's) but the marker's. No crt0, system layer or heap, and
+# no config: the image brings its own (doc/oodos.md; spec/abi-65816.md 9.7).
 #
 # C4(c): each is built for both models (spec/abi-65816.md section 9): MEDIUM's as above, and LARGE's,
 # lib/oocc-large.lib with run816-large.cfg and lib/oo2-large.lib with oo2-large.cfg. The C sources are compiled
@@ -51,7 +53,7 @@ WRK     := $(TOP)/libwrk/oocc
 LIB     := $(TOP)/lib/oocc-medium.lib
 CFG     := $(TOP)/lib/run816.cfg
 WRK2    := $(TOP)/libwrk/oo2
-LIB2    := $(TOP)/lib/oo2.lib
+LIB2    := $(TOP)/lib/oo2-medium.lib
 CFG2    := $(TOP)/lib/oo2.cfg
 # The large model's (C4(c))
 WRKL    := $(TOP)/libwrk/oocc-large
@@ -65,9 +67,11 @@ CFGD    := $(TOP)/lib/oodos.cfg
 CFGDB   := $(TOP)/lib/oodos-bank.cfg
 LIB2L   := $(TOP)/lib/oo2-large.lib
 CFG2L   := $(TOP)/lib/oo2-large.cfg
-# The freestanding large model's (plans/oodos-kernel-asks.md)
+# The freestanding ones (plans/oodos-kernel-asks.md), LARGE's and MEDIUM's
 WRKF    := $(TOP)/libwrk/oocc-free-large
 LIBF    := $(TOP)/lib/oocc-free-large.lib
+WRKFM   := $(TOP)/libwrk/oocc-free-medium
+LIBFM   := $(TOP)/lib/oocc-free-medium.lib
 
 CC65    := $(BIN)/cc65
 CA65    := $(BIN)/ca65
@@ -116,7 +120,7 @@ vpath %.s . sys string
 
 lib: all
 
-all: $(LIB) $(CFG) $(LIB2) $(CFG2) $(LIBL) $(CFGL) $(LIB2L) $(CFG2L) $(LIBD) $(CFGD) $(CFGDB) $(LIBF)
+all: $(LIB) $(CFG) $(LIB2) $(CFG2) $(LIBL) $(CFGL) $(LIB2L) $(CFG2L) $(LIBD) $(CFGD) $(CFGDB) $(LIBF) $(LIBFM)
 
 # The model-free objects
 $(RT_OBJ): rt816.s Makefile | $(WRK)
@@ -180,6 +184,32 @@ endef
 $(eval $(call MODEL_RULES,$(WRK),$(WRK2),$(LIB),$(CFG),$(LIB2),$(CFG2),$(TOP)/cfg/run816.cfg,$(TOP)/cfg/oo2.cfg,,))
 $(eval $(call MODEL_RULES,$(WRKL),$(WRK2L),$(LIBL),$(CFGL),$(LIB2L),$(CFG2L),$(TOP)/cfg/run816-large.cfg,$(TOP)/cfg/oo2-large.cfg,--model large,-D __OOCC_LARGE__=1))
 
+# <far.h>'s functions (1.5, spec/abi-65816.md 9.10), in every library of each model. MEDIUM's (FAR_M, in MEDIUM's
+# folder) are LARGE's routines under their far names: far/_f*.c OOCLib's, compiled with --model large, and
+# far/_f*.s string/'s, assembled as LARGE's (they say so themselves). None imports LARGE's marker: the compiler's
+# import of it is taken out, as the routines keep the freestanding library's guarantee (9.7) and run in any model.
+# LARGE's (FAR_L) are far/large/'s, each its plain function under a second name.
+FAR_MC := $(addprefix $(WRK)/,$(notdir $(patsubst %.c,%.o,$(wildcard far/_f*.c))))
+FAR_MS := $(addprefix $(WRK)/,$(notdir $(patsubst %.s,%.o,$(wildcard far/_f*.s))))
+FAR_M  := $(FAR_MC) $(FAR_MS)
+FAR_L  := $(addprefix $(WRKL)/,$(notdir $(patsubst %.s,%.o,$(wildcard far/large/_f*.s))))
+
+$(FAR_MC): $(WRK)/%.o: far/%.c $(wildcard $(TOP)/include/*.h $(TOP)/include/*/*.h) $(CC65) Makefile | $(WRK)
+	$(CC65) $(CFLAGS) $(OOCLIB_FLAGS) --model large -o $(WRK)/$*.tmp $<
+	grep -q '^	\.forceimport	__oocc_model_large$$' $(WRK)/$*.tmp
+	sed '/^	\.forceimport	__oocc_model_large$$/d' $(WRK)/$*.tmp >$(WRK)/$*.s
+	$(RM) $(WRK)/$*.tmp
+	$(CA65) -o $@ $(WRK)/$*.s
+
+$(FAR_MS): $(WRK)/%.o: far/%.s $(wildcard string/*.s) string/farmove.inc Makefile | $(WRK)
+	$(CA65) -o $@ $<
+
+$(FAR_L): $(WRKL)/%.o: far/large/%.s Makefile | $(WRKL)
+	$(CA65) -o $@ $<
+
+$(LIB) $(LIB2): $(FAR_M)
+$(LIBL) $(LIB2L) $(LIBD): $(FAR_L)
+
 # OODOS 2.x's (C6(a)): the large model's shared objects but its heap and OOCLib's fopen modes, and oodos/'s. argv is
 # mainargs.o and args.o, linked only for a main() that takes parameters (plans/lean-start.md). The POSIX functions
 # (getcwd ... spawn) are a module each, so a program with its own of any (D-Flat's getcwd and chdir) still links
@@ -208,23 +238,36 @@ $(WRKD)/%.o: oodos/%.s Makefile | $(WRKD)
 $(WRKD):
 	mkdir -p $@
 
-# The freestanding large model's: string.h's functions that need nothing outside the set (strtok, strerror, the _s
-# functions but strnlen_s, which has no runtime-constraints, and cc65's extras reach the constraint handler,
-# OOCLib's locale and stdio, or malloc: doc/oodos.md),
-# memcpy, memmove and memset with their stack stub (string/farmove.inc), the runtime helpers, and the mark.
-# test/oocc/free/link.sh checks that every import is met within it.
+# The freestanding libraries, one per model: string.h's functions that need nothing outside the set (strtok,
+# strerror, the _s functions but strnlen_s, which has no runtime-constraints, and cc65's extras reach the constraint
+# handler, OOCLib's locale and stdio, or malloc: doc/oodos.md), memcpy, memmove and memset (LARGE's with their stack
+# stub, string/farmove.inc), the runtime helpers, and the marker (free/model.s, LARGE's; free/model-medium.s,
+# MEDIUM's). test/oocc/free/link.sh checks that every import is met within each.
+#
+# FREE_FAR (1.5's unit 5, oocc#18): the functions of <far.h> (_fmemcpy and the rest), which need nothing outside the
+# set, by name as FREE_STRING's. In MEDIUM's freestanding library they are LARGE's routines (FAR_M, below); in LARGE's
+# each is its plain function under a second name, and brings it.
 FREE_STRING := memchr memcmp memcpy memmove memset strcat strchr strcmp strcoll strcpy strcspn strlen strncat \
                strncmp strncpy strnlen_s strpbrk strrchr strspn strstr strxfrm
-FREE_OBJS := $(addprefix $(WRKL)/,$(addsuffix .o,$(FREE_STRING))) $(RT_OBJ) $(WRKF)/model.o
+FREE_FAR := $(notdir $(basename $(wildcard far/large/_f*.s)))
+FREE_OBJS := $(addprefix $(WRKL)/,$(addsuffix .o,$(FREE_STRING) $(FREE_FAR))) $(RT_OBJ) $(WRKF)/model.o
+FREE_OBJS_M := $(addprefix $(WRK)/,$(addsuffix .o,$(FREE_STRING) $(FREE_FAR))) $(RT_OBJ) $(WRKFM)/model.o
 
 $(LIBF): $(FREE_OBJS) Makefile | $(TOP)/lib
+	$(RM) $@
+	$(AR65) a $@ $(filter %.o,$^)
+
+$(LIBFM): $(FREE_OBJS_M) Makefile | $(TOP)/lib
 	$(RM) $@
 	$(AR65) a $@ $(filter %.o,$^)
 
 $(WRKF)/model.o: free/model.s Makefile | $(WRKF)
 	$(CA65) -o $@ $<
 
-$(WRKF):
+$(WRKFM)/model.o: free/model-medium.s Makefile | $(WRKFM)
+	$(CA65) -o $@ $<
+
+$(WRKF) $(WRKFM):
 	mkdir -p $@
 
 $(TOP)/lib:

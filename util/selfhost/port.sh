@@ -13,7 +13,7 @@
 # Usage: util/selfhost/port.sh WORKDIR        (from the tree's top, after make bin lib)
 # Writes WORKDIR/ca65.bin and WORKDIR/ld65.bin, each with a map (.map) and labels (.lbl). Run them with run816,
 # in a folder holding their inputs, e.g.
-#   run816 -c WORKDIR/ld65.bin -C free.cfg -o out.bin entry.o t.o oocc-free-large.lib
+#   run816 -c WORKDIR/ld65.bin -C free-large.cfg -o out.bin entry.o t.o oocc-free-large.lib
 # ca65 needs the folder of asminc/ (its macro packages) by -I, since it can't find its own path under run816.
 set -e
 [ $# -eq 1 ] || { echo "usage: $0 WORKDIR" >&2; exit 2; }

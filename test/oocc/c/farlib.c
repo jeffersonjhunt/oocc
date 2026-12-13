@@ -2,7 +2,7 @@
 /* oocc 1.5: <far.h>'s functions (spec/abi-65816.md 9.10), each against its near one in string.h: the same strings in
 ** bank 0 and in bank $0A (RAM in run816, no image's bank in either model), the far ones made by the far functions,
 ** and each result, a pointer's offset or a value, the same; a far result is in bank $0A. far is <far.h>'s macro for
-** __far. test/oocc/run.sh links it with libsrc/far/'s objects. Each check returns its own number; all pass: 42.
+** __far. Each check returns its own number; all pass: 42.
 ** expect: 42 */
 #include <string.h>
 #include <far.h>

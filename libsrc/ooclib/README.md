@@ -1,9 +1,9 @@
 # OOCLib: oocc's C library
 
 OOCLib is the C library of oocc's native 65816 toolchain, compiled by oocc itself (`cc65 -O`). It is the hosted
-library in every native library `make lib` builds (`lib/oocc-medium.lib` and `oocc-large.lib` for run816, `oo2.lib` and
-`oo2-large.lib` for the OO-2, `oodos.lib` for OODOS 2.x programs) and string.h's part of the freestanding
-`oocc-free-large.lib`. Its sources are here, in `libsrc/ooclib` (`functions/`, and `platform/oocc/`, the glue over
+library in every native library `make lib` builds (`lib/oocc-medium.lib` and `oocc-large.lib` for run816,
+`oo2-medium.lib` and `oo2-large.lib` for the OO-2, `oodos.lib` for OODOS 2.x programs) and string.h's part of the
+freestanding `oocc-free-medium.lib` and `oocc-free-large.lib`. Its sources are here, in `libsrc/ooclib` (`functions/`, and `platform/oocc/`, the glue over
 oocc's system layer); its headers are `include/`'s C headers and `include/ooclib/`. Its test drivers, one in each
 source under `#ifdef TEST`, run natively by `test/oocc/ooclib.sh`.
 

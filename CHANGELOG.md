@@ -5,19 +5,24 @@ tag's Gitea release.
 
 ## Unreleased
 
-Since 1.0.0; the version is decided at the next release. Generated code is unchanged for what 1.0.0 compiled: its
-assembly is 1.0.0's but for MEDIUM's marker's name (below), and OOFS.BIN, ECHO.816 and CTEST.816 build
-byte-identical. oodos's OOFS.BIN build, which fails on any compiler message, moves from `--data-model large` to
-`--model large` when it moves its pin.
+Since 1.0.0; the version is decided at the next release. Generated code is 1.0.0's but for MEDIUM's marker's name
+(below) and 1.0.0's known limits fixed (below): with `-O`, pushes, pulls and stores to scratch taken out, and a
+function's struct-rvalue temporaries sharing their stack bytes. ECHO.816 and CTEST.816 build byte-identical; OOFS.BIN
+changes only by those removals (10 bytes smaller at oodos's main of 2026-12-13). oodos's OOFS.BIN build, which fails
+on any compiler message, moves from `--data-model large` to `--model large` when it moves its pin.
 
 - **The memory models, by name** (spec/abi-65816.md 9.1): `cc65 --model medium|large` (cl65 passes it on); 1.0's
   small data model is MEDIUM and its large data model LARGE, their code unchanged. With no target the model is
   MEDIUM, with `-t oodos` LARGE, as before. `--model small` is refused: SMALL isn't built yet.
 - **`--data-model` is deprecated**: it still works through 1.5, and goes in the release after. `--data-model small`
   is `--model medium` (not SMALL), `--data-model large` is `--model large`, and each use warns, naming `--model`.
-- **Renamed:** MEDIUM's library is `lib/oocc-medium.lib` (it was `lib/oocc.lib`); LARGE's keep their names
-  (`oocc-large.lib`, `oocc-free-large.lib`), and the OO-2's (`oo2.lib`, `oo2-large.lib`) and OODOS's (`oodos.lib`)
-  theirs.
+- **Renamed:** MEDIUM's libraries are `lib/oocc-medium.lib` (it was `lib/oocc.lib`) and the OO-2's
+  `lib/oo2-medium.lib` (it was `lib/oo2.lib`), so that every library built in more than one model is named by its
+  model. LARGE's keep their names (`oocc-large.lib`, `oocc-free-large.lib`, `oo2-large.lib`), and OODOS's
+  (`oodos.lib`, LARGE only) its own. The configs keep theirs (`run816.cfg`, `oo2.cfg`).
+- **A freestanding library for MEDIUM**, `lib/oocc-free-medium.lib`, beside LARGE's `oocc-free-large.lib`: the same
+  `string.h` functions and runtime helpers for an image with no crt0, compiled for MEDIUM, with MEDIUM's marker
+  (spec/abi-65816.md 9.7). Its tests run in both models.
 - **MEDIUM's marker** is `__oocc_model_medium`: MEDIUM's objects import it (1.0's imported `__oocc_model_small`).
   MEDIUM's crt0 exports `__oocc_model_small` too, so 1.0's small-model objects still link into MEDIUM programs; they
   still don't link into LARGE ones. LARGE's marker is `__oocc_model_large`, as before.
@@ -29,6 +34,21 @@ byte-identical. oodos's OOFS.BIN build, which fails on any compiler message, mov
 - **`far` is no longer a keyword** (it was one in cc65's mode, meaning cc65's `__far__`): a new header, `<far.h>`,
   defines it as `__far`, and declares `_fmemchr` to `_fstrstr`, string.h's functions for far pointers, built for
   MEDIUM from LARGE's routines and in LARGE the plain functions under second names.
+
+- **1.0.0's known limits, fixed** (its review's follow-ups F3, F4, J4 and M1, oocc#8):
+  - With `-O`, a word pushed and pulled back into the same register, unchanged between, is taken out after the steps
+    that keep values in `r4`-`r7`: the `pha; pla` left in a signed loop's compare (9 cycles a pass), and in the large
+    model many `phx` ... `plx` around a pointer's use.
+  - With `-O`, a store to `r0`-`r3` that a runtime helper called next doesn't read is taken out: each helper
+    (multiply, divide, modulo, `__callr0`) is known to read only its operand's bytes, not all of `r0`-`r3`.
+  - A struct-rvalue temporary (`f ().a[i]`, a struct of 1, 2 or 4 bytes with an array member) lives until the end of
+    its full expression, as C says, not until the function returns: each statement's use the same stack bytes, so
+    a function with many has a frame no larger than with one. A pointer to one kept past its full expression
+    (undefined in C) no longer finds it intact.
+  - The "set but never read" warning sees a plain store in parentheses, `(x = g);`, on a comma's left, `(x = g), y;`
+    and `b = (x = g, 3);`, and last in a comma expression whose value is unused, as gcc's
+    `-Wunused-but-set-variable` does. A build that treats warnings as errors may stop on such code; OOCLib, the test
+    corpus and OODOS's OOFS, ECHO and CTEST have none.
 
 - **Structs and unions passed by value of any size** (spec/abi-65816.md section 3): one of another size than 1, 2
   or 4 bytes is copied into the argument area, padded to an even size, and is never in A, even as the first
@@ -70,6 +90,11 @@ byte-identical. oodos's OOFS.BIN build, which fails on any compiler message, mov
 - **A new error:** `cc65 -t oodos` with `--model medium` (or `--data-model small`) stops at once ("-t oodos is the
   LARGE model"); the last model option given counts.
 - **Renamed:** the debugging variable `OOCC_OPT816_OFF` is `OOCC_OPT_OFF`; the old name is not read.
+- **CI (`ci/check.sh changed`) chooses a model's runs by what changed:** a path only one model's builds read (its
+  configs; LARGE's block-move stub, `libsrc/string/farmove.inc`) runs that model's suites alone, and a path both read
+  runs both (ci/test-map.txt's `NAME@MODEL`). Every step of a model's runs names its model (`OOCC_MODEL=`), so the
+  step times say which model each was. test/oocc/split.sh's check that a MEDIUM program without the optional banks
+  ends in bank 2 holds again: it had passed anything up to bank 3 since the library's rename.
 - Inside the compiler (not user-visible): the "816" names are gone (`n816_x` are the `g_x` the front end calls,
   `RunOpt816` is `RunOpt`); the runtime helpers' symbols (`n816_mul16` ...) stay.
 

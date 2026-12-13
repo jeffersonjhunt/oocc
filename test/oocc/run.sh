@@ -7,6 +7,9 @@
 # or the number its "cycles: N" comment gives (C4(c): qsortbig.c).
 # run816 turns a crash into 255 and a hang into 254; a function that leaves the stack unbalanced does one or the
 # other, since its RTL returns somewhere else.
+# DeadScratch's table of what each runtime helper reads must name rt816.s's helpers, and each helper's result must
+# not change with the bytes of r0-r3 outside its entry (oocc#8, F4).
+# Under -O, c/signloop.c's signed loops must have no PHA with a PLA straight after it (oocc#8, F3).
 # test/oocc/abi/calls.s, the convention's call sequences by hand, must exit 42 too.
 # test/oocc/asm/emptydef.s, ca65's `.define X ()' (plans/o816-layouts.md, answer 4), must assemble to cc65 2.19's
 # bytes, beside a `.define' with parameters, one without a list and a classic `.macro', unchanged.
@@ -21,7 +24,6 @@
 # test/oocc/err/farerr.c must be refused in MEDIUM on each line it marks (a far pointer made near without a cast, and
 # __far on an object), and test/oocc/err/farwarn.c compile there, warning on each line it marks (a far pointer cast
 # to a near one or a narrow integer): spec/abi-65816.md 9.10.
-# test/oocc/far/*.c, <far.h>'s functions, are run as the c/ tests are, linked with libsrc/far/'s objects too.
 # The lean start's exit and flush cases (plans/lean-start.md), test/oocc/lean/*.c: each is run as above, and what it
 # writes to stdout must be its NAME.out exactly; unclosed.c's file, never closed, must hold what it wrote.
 # cl65 builds ret42.c for run816 in one line, its config and library named alone (found in cfg/ and lib/ beside
@@ -65,7 +67,7 @@ one() {
     n=$(basename "$1" .c)
     "$BIN/cc65" $MODEL $OOCC_OPT $INC -W -unused-param -o "$W/$n.s" "$1" &&
     "$BIN/ca65" -o "$W/$n.o" "$W/$n.s" &&
-    "$BIN/ld65" -C "$L/$CFGNAME.cfg" -o "$W/$n.bin" "$W/$n.o" $EXTRA "$L/$LIBNAME.lib" || return 1
+    "$BIN/ld65" -C "$L/$CFGNAME.cfg" -o "$W/$n.bin" "$W/$n.o" "$L/$LIBNAME.lib" || return 1
     e=$2
     shift 2
     set +e
@@ -76,8 +78,6 @@ one() {
     [ "$rc" -eq "$e" ] || { echo "$n: exit $rc, expected $e $(cat "$W/$n.out")"; return 1; }
 }
 
-# objects linked ahead of the library (libsrc/far/'s, below)
-EXTRA=
 pass=0
 fail=0
 "$BIN/ca65" -o "$W/calls.o" "$H/abi/calls.s"
@@ -87,6 +87,70 @@ set +e
 rc=$?
 set -e
 if [ "$rc" -eq 42 ]; then pass=$((pass + 1)); else echo "abi/calls.s: exit $rc, expected 42"; fail=$((fail + 1)); fi
+# oocc#8, F4: DeadScratch's table of the bytes of r0-r3 each runtime helper reads (HelperReads, src/cc65/codeopt.c)
+# against libsrc/rt816.s: its names must be the helpers rt816.s exports, and each helper, called with the bytes its
+# entry gives set to its operand and every other byte of r0-r3 filled with $5A, then with $A5, must return the same A
+# and X both times (a byte read outside the entry changes the result: a divisor's or multiplier's high word, or
+# __callr0's return address on the stack)
+table=$(sed -n '/^} HelperReads\[\] = {$/,/^};$/s/^ *{ "\([A-Za-z0-9_]*\)", *0x\([0-9A-Fa-f]*\) },$/\1 \2/p' \
+    "$H/../../src/cc65/codeopt.c")
+names=$(echo "$table" | cut -d' ' -f1 | sort | tr '\n' ' ')
+exports=$(sed -n 's/^ *\.export  *//p' "$H/../../libsrc/rt816.s" | tr ',' '\n' | tr -d ' \t' | sort | tr '\n' ' ')
+if [ -n "$table" ] && [ "$names" = "$exports" ]; then
+    pass=$((pass + 1))
+else
+    echo "HelperReads names '$names', rt816.s exports '$exports'"
+    fail=$((fail + 1))
+fi
+echo "$table" | while read -r name mask; do
+    {
+        printf '\t.setcpu "65816"\n\t.smart on\n\t.a16\n\t.i16\n\t.autoimport on\n'
+        printf '\t.forceimport __oocc_model_%s\n\t.forceimport __STARTUP__\n' "${OOCC_MODEL:-medium}"
+        printf '\t.export __oocc_main := _main\n\t.export _main\n\t.segment "CODE"\n_main:\n'
+        for fill in '$5A5A' '$A5A5'; do
+            printf '\tlda #%s\n' "$fill"
+            for b in 0 2 4 6 8 10 12 14; do printf '\tsta $%02X\n' "$b"; done
+            printf '\tsep #$20\n'
+            b=0
+            while [ "$b" -lt 16 ]; do
+                if [ $(((0x$mask >> b) & 1)) -eq 1 ]; then
+                    case $name:$b in
+                        __callr0:0) v='<target' ;;
+                        __callr0:1) v='>target' ;;
+                        __callr0:2) v='^target' ;;
+                        *:0) v='$07' ;;
+                        *:2) v='$03' ;;
+                        *) v='$00' ;;
+                    esac
+                    printf '\tlda #%s\n\tsta $%02X\n' "$v" "$b"
+                fi
+                b=$((b + 1))
+            done
+            printf '\trep #$20\n\tlda #$7654\n\tldx #$8765\n\tjsl f:%s\n\tpha\n\tphx\n' "$name"
+        done
+        printf '\tldy #42\n\tlda 7,s\n\tcmp 3,s\n\tbne bad\n\tlda 5,s\n\tcmp 1,s\n\tbeq good\nbad:\tldy #1\n'
+        printf 'good:\tpla\n\tpla\n\tpla\n\tpla\n\ttya\n\trtl\ntarget:\trtl\n'
+    } >"$W/helper.s"
+    if ! "$BIN/ca65" -o "$W/helper.o" "$W/helper.s" ||
+       ! "$BIN/ld65" -C "$L/$CFGNAME.cfg" -o "$W/helper.bin" "$W/helper.o" "$L/$LIBNAME.lib"; then
+        echo "HelperReads $name: didn't build"
+        echo fail >>"$W/helper.fail"
+        continue
+    fi
+    set +e
+    "$RUN816" -x 1000000 "$W/helper.bin" >/dev/null 2>&1
+    rc=$?
+    set -e
+    if [ "$rc" -ne 42 ]; then
+        echo "HelperReads $name: reads a byte of r0-r3 outside \$$mask (exit $rc)"
+        echo fail >>"$W/helper.fail"
+    fi
+done
+if [ -f "$W/helper.fail" ]; then
+    fail=$((fail + 1))
+else
+    pass=$((pass + 1))
+fi
 # lda GXA, lda GXA ,y, lda GXB, lda GXB ,y (2.19's, measured by oodos), lda #ADD(1, 2), lda #K, NOP2
 printf 'MEMORY { M: start = $1000, size = $100, file = %%O; }\nSEGMENTS { CODE: load = M, type = ro; }\n' >"$W/raw.cfg"
 got=$("$BIN/ca65" -o "$W/emptydef.o" "$H/asm/emptydef.s" 2>&1 &&
@@ -119,6 +183,18 @@ if [ $((pass + fail)) -eq 0 ]; then
     rm -rf "$W"
     exit 1
 fi
+# oocc#8, F3: under -O, signloop.c's loops (their compare built as it was) have no PHA with a PLA straight after it
+case " $OOCC_OPT " in
+    *" -O "*)
+        got=$(awk '/^\.proc\t_/ { p = $2 } /^\.endproc/ { p = "" }
+                   p != "" && prev ~ /^\tpha$/ && $0 ~ /^\tpla$/ { print p } { prev = $0 }' "$W/signloop.s" | tr '\n' ' ')
+        if [ -f "$W/signloop.s" ] && [ -z "$got" ]; then
+            pass=$((pass + 1))
+        else
+            echo "c/signloop.c, -O: a PHA and PLA left together in ${got:-(no signloop.s)}"
+            fail=$((fail + 1))
+        fi ;;
+esac
 CYCLES=10000000
 for t in "$H"/lean/*.c; do
     n=$(basename "$t" .c)
@@ -138,25 +214,6 @@ for t in "$H"/lean/*.c; do
         pass=$((pass + 1))
     fi
 done
-# test/oocc/far/*.c, <far.h>'s functions (spec/abi-65816.md 9.10), each run as above, linked with libsrc/far/'s
-# objects for the model, built here by libsrc/far/build.sh into a library of their own, ahead of the model's
-EXTRA=$W/far.lib
-if sh "$H/../../libsrc/far/build.sh" "${OOCC_MODEL:-medium}" "$BIN" "$W/farobj" &&
-    "$BIN/ar65" a "$EXTRA" "$W"/farobj/*.o; then
-    for t in "$H"/far/*.c; do
-        expect=$(sed -n 's/.*expect: \([0-9][0-9]*\).*/\1/p' "$t" | head -1)
-        if [ -n "$expect" ] && one "$t" "$expect"; then
-            pass=$((pass + 1))
-        else
-            echo "far/$(basename "$t"): failed, or no 'expect: N' comment"
-            fail=$((fail + 1))
-        fi
-    done
-else
-    echo "libsrc/far/build.sh: <far.h>'s functions didn't build"
-    fail=$((fail + 1))
-fi
-EXTRA=
 if one "$H/c/ret42.c" 43 >/dev/null; then
     echo "FAIL: ret42.c held to 43 passed: the check can't fail"
     fail=$((fail + 1))

@@ -245,14 +245,13 @@ static unsigned ArgFrameNextId;
 ** the frame's code is taken out again, and the function is as it was.
 */
 static unsigned TmpSize;        /* The bytes of temporaries made so far */
-/* 1.5: a struct result's space (g_tmpspace) lives only until its full
-** expression ends, so each statement's are made again from the same place:
-** TmpTop is where the next temporary goes, TmpFloor the end of those that
-** live until the function returns (g_tmpaddr's), and TmpSize the most ever
-** used. With no struct result, TmpTop, TmpFloor and TmpSize are one.
+/* 1.5: a temporary (g_tmpaddr's struct copy, g_tmpspace's struct result)
+** lives only until its full expression ends (g_tmpfree), so each statement's
+** are made again from the same place: TmpTop is where the next one goes, and
+** TmpSize the most ever used (oocc#8, J4: g_tmpaddr's kept theirs until the
+** function returned, each a slot of its own).
 */
 static unsigned TmpTop;
-static unsigned TmpFloor;
 static void TmpRegionOpen (void);
 static unsigned TmpRegionClose (void);
 
@@ -3272,7 +3271,6 @@ static void TmpRegionOpen (void)
     ArgFrameCount = 1;
     TmpSize = 0;
     TmpTop = 0;
-    TmpFloor = 0;
     F->Base = 0;
     F->Id = ++ArgFrameNextId;
     AddCodeLine ("tsc");
@@ -3398,8 +3396,8 @@ void g_tmpaddr (unsigned Flags)
 ** as a value of the type Flags gives, is put into a new temporary in the
 ** function's frame of them; the primary is then its address (the stack is in
 ** bank 0: in the large data model X is 0, spec/abi-65816.md 9.3). It lives
-** until the function returns, which is past the end of the full expression
-** that made it.
+** until the end of the full expression that made it (C11 6.2.4p8), through
+** any call made in it (g_tmpfree).
 */
 {
     unsigned Size = (Flags & CF_TYPEMASK) == CF_LONG? 4 : 2;
@@ -3446,7 +3444,6 @@ void g_tmpaddr (unsigned Flags)
         TmpAddr (Lo);
     }
     TmpTop += Size;
-    TmpFloor = TmpTop;
     if (TmpSize < TmpTop) {
         TmpSize = TmpTop;
     }
@@ -3490,9 +3487,9 @@ void g_tmpspaceaddr (unsigned At)
 
 
 void g_tmpfree (void)
-/* 1.5: a full expression has ended: g_tmpspace's bytes are free again */
+/* 1.5: a full expression has ended: its temporaries' bytes are free again */
 {
-    TmpTop = TmpFloor;
+    TmpTop = 0;
 }
 
 

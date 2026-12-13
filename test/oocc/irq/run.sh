@@ -16,7 +16,14 @@
 #
 # Usage: test/oocc/irq/run.sh RUN816 BINDIR
 # OOCC_OPT: options given to irqdp.c's compile, "-O" for the optimizer's run
+# OOCC_MODEL: medium or large, to run that model's alone (ci/check.sh runs each model's as a step of its own); unset,
+# both
 set -e
+case ${OOCC_MODEL:-} in
+    "") MODELS="medium large" ;;
+    medium | large) MODELS=$OOCC_MODEL ;;
+    *) echo "$0: OOCC_MODEL is medium or large, not '$OOCC_MODEL'" >&2; exit 2 ;;
+esac
 [ $# -eq 2 ] || { echo "usage: $0 RUN816 BINDIR" >&2; exit 2; }
 RUN816=$1
 BIN=$2
@@ -54,7 +61,7 @@ run() {
     return $rc
 }
 
-for m in medium large; do
+for m in $MODELS; do
     if build $m "irq-$m"; then
         rc=0
         run "irq-$m" || rc=$?
@@ -95,5 +102,5 @@ for m in medium large; do
         fail=$((fail + 1))
     fi
 done
-echo "irq: $pass passed, $fail failed"
+echo "irq ($MODELS): $pass passed, $fail failed"
 [ $fail -eq 0 ]

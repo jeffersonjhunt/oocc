@@ -1,6 +1,8 @@
 /* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
 /* oocc (plans/unused-warn.md): variables that are read, or that stay silent though only set, beside unusedset.c's
-** that are set but never read. This file must compile natively with no message at all (test/oocc/run.sh). */
+** that are set but never read. This file must compile natively with no message at all (test/oocc/run.sh). From
+** castv on (oocc#8, 1.0's review M1): a plain store in parentheses or beside a comma whose value is used, as gcc 14's
+** -Wunused-but-set-variable doesn't warn them (nor a "?:"'s arm, nor a cast to void). */
 struct pt { int x; int y; };
 int g;
 int ext;
@@ -48,3 +50,14 @@ int ret (void) { int r; r = g; return r; }
 int value (void) { int n; if ((n = g) < 0) { return 1; } return 0; }
 int chain (void) { int c1, c2; c1 = c2 = g; return c1; }
 int comma (void) { int a, b; return (a = g, b = a); }
+int castv (void) { int a; (void) (a = g); return 0; }
+int parenret (void) { int a; return (a = g); }
+int parenarg (void) { int a; use ((a = g)); return 0; }
+int parenop (void) { int a; return (a = g) + 1; }
+int commaval (void) { int a; return (use (g), (a = g)); }
+int commaval2 (void) { int a, b; b = (use (g), (a = g)); return b; }
+int condarm (void) { int a; g ? (a = 1) : (a = 2); return 0; }
+int condtest (void) { int a; return (a = g) ? 1 : 2; }
+int whilev (void) { int a; while (use (0), (a = g)) { } return 0; }
+int ifp (void) { int a; if ((a = g)) { return 1; } return 0; }
+int argcomma (void) { int a; return use ((a = g, 1)) + a; }
