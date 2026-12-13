@@ -10,9 +10,10 @@
 #   A volume holds test/asm's sources (its references left out), testwrk/asm's empty folders, the two programs,
 #   RUNNER.816 and the batch's LIST.TXT, in which "cd T:/test/asm/DIR" puts the runner in a unit's folder
 #   (runner.c) and each command is "../../../CA65.816 ARGS" or LD65's, as make ran it from there.
-# - The same lists, their cd lines made the host's, are run by runner.c's host build with the host's tools, in a copy
-#   of the same tree whose files have the volume's modified times (ca65 writes its sources' times into its objects;
-#   OODOS's are local, counted as UTC, so the copy's are those fields read as UTC).
+# - The same lists, their cd lines made the host's, are run by runner.c's host build with the host's tools (given
+#   --no-utf8, as the OODOS programs start without UTF-8: oocc#36), in a copy of the same tree whose files have the
+#   volume's modified times (ca65 writes its sources' times into its objects; OODOS's are local, counted as UTC, so
+#   the copy's are those fields read as UTC).
 # - Then every run's exit code and what it said (stdout and stderr together: OODOS has one console; the colour
 #   sequences the tools send a console taken out, since the host's runs write to a file, and OOCLib's strerror
 #   text, "ENOENT (No such file or directory)", read as the host's, "No such file or directory"), and every file in
@@ -165,8 +166,11 @@ cp -r "$W/tree" "$W/host"
     "$W/oofs" "$W/BASE.IMG" ls -l ":/${d#./}" | awk '$NF !~ /\/$/ { print $5 "T" $6, $NF }' |
         while read -r t n; do TZ=UTC touch -d "$t" "$W/host/${d#./}/$n"; done
 done
-ln -s "$BIN/ca65" "$W/host/CA65.816"
-ln -s "$BIN/ld65" "$W/host/LD65.816"
+# The host's tools run as the OODOS programs do, with UTF-8 off (oocc#36: OODOS's starts off, --no-utf8's state)
+for t in ca65 ld65; do
+    printf '#!/bin/sh\nexec "%s" --no-utf8 "$@"\n' "$BIN/$t" >"$W/host/$(echo "$t" | tr a-z A-Z).816"
+    chmod +x "$W/host/$(echo "$t" | tr a-z A-Z).816"
+done
 i=0
 while [ "$i" -lt "$JOBS" ]; do
     cp "$W/BASE.IMG" "$W/TESTS$i.IMG"
