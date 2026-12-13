@@ -251,6 +251,13 @@ struct ExprDesc {
     struct SymEntry*    StoreSym;       /* oocc: the variable this lvalue lies in, named directly (x, x.m,
                                         ** or x[i] of an array x): a plain store to it takes back the read
                                         ** that naming it counted (plans/unused-warn.md) */
+    /* oocc#8: the expression whose tokens are BareFirst up to BareNext (CurTokNum) is a plain store to BareSym, as
+    ** StoreSym has it, in parentheses or last after commas, whose read is still counted: if its value is then
+    ** unused, the read is taken back (plans/unused-warn.md's M1)
+    */
+    struct SymEntry*    BareSym;
+    unsigned long       BareFirst;
+    unsigned long       BareNext;
     long                IVal;           /* Integer value if expression constant */
     union {
         Double          FVal;           /* Floating point value */

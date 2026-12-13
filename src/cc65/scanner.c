@@ -73,6 +73,7 @@
 static Token SavedTok;          /* Saved token */
 Token       CurTok;             /* The current token */
 Token       NextTok;            /* The next token */
+unsigned long CurTokNum;        /* oocc: CurTok's number (oocc#8) */
 int         PPParserRunning;    /* Is tokenizer used by the preprocessor */
 int         NoCharMap;          /* Disable literal translation */
 unsigned    InPragmaParser;     /* Depth of pragma parser calling */
@@ -1177,6 +1178,11 @@ void NextToken (void)
 {
     /* Used for string literal concatenation */
     Token PrevTok;
+
+    /* oocc: the tokens are numbered, so that an expression's span is known
+    ** (the unused-set warning's bare assignments, expr.c: oocc#8)
+    */
+    ++CurTokNum;
 
     /* When reading the first time from the file, the line info in NextTok,
     ** which will be copied to CurTok is invalid. Since the information from

@@ -3,7 +3,9 @@
 ** read", as gcc's -Wall, at the end of its scope. Each line marked WARN must give exactly that warning for each name
 ** it lists, and no other line any; WARN-EOF names a file-scope static, warned at the end of the file. The file
 ** compiles. test/oocc/run.sh checks it; unusedsetok.c holds what must not warn. A file-scope static initialised and
-** never named again keeps cc65's "is defined but never used" warning, and isn't here. */
+** never named again keeps cc65's "is defined but never used" warning, and isn't here. From paren on (oocc#8, 1.0's
+** review M1): a plain store whose value is unused in parentheses, on a comma's left, or last in a comma expression
+** whose value is unused, as gcc 14's -Wunused-but-set-variable warns them. */
 struct pt { int x; int y; };
 static int fsset;                                       /* WARN-EOF fsset */
 static struct pt fspt;                                  /* WARN-EOF fspt */
@@ -26,3 +28,13 @@ void twice (void) { long l = 1; l = 2; l = g; }         /* WARN l */
 void reg (void) { register int r; r = g; }              /* WARN r */
 void block (void) { use (g); { char c = 'c'; } }        /* WARN c */
 void both (void) { int u1 = 1, u2; u2 = u1; }           /* WARN u2 */
+void paren (void) { int a; (a = g); }                   /* WARN a */
+void paren2 (void) { int a; ((a = g)); }                /* WARN a */
+void commal (void) { int a; (a = g), use (g); }         /* WARN a */
+void commav (void) { int a, b; b = (a = g, 3); use (b); }   /* WARN a */
+void commain (void) { int a; (a = g, use (g)); }        /* WARN a */
+void commar (void) { int a; (use (g), (a = g)); }       /* WARN a */
+void forinit (void) { int a, i; for ((a = g), i = 0; i < 3; ++i) { } }  /* WARN a */
+void forinc (void) { int a, i; for (i = 0; i < 3; (a = g), ++i) { } }   /* WARN a */
+void whilec (void) { int a; while ((a = g), g) { } }    /* WARN a */
+void member2 (void) { struct pt st; (st.x = g), use (g); }  /* WARN st */
