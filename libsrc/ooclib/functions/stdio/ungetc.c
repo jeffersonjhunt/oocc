@@ -25,6 +25,8 @@ int ungetc( int c, struct _OOCLIB_file_t * stream )
     else
     {
         rc = stream->ungetbuf[stream->ungetidx++] = ( unsigned char ) c;
+        /* oocc: a byte pushed back clears the end-of-file indicator, so it can be read (C 7.21.7.10) */
+        stream->status &= ~ _OOCLIB_EOFFLAG;
     }
 
     _OOCLIB_UNLOCK( stream->mtx );
@@ -86,6 +88,13 @@ int main( void )
     TESTCASE( fsetpos( fh, &pos ) == 0 );
     TESTCASE( ftell( fh ) == 0 );
     TESTCASE( fgetc( fh ) == '1' );
+    /* oocc: at the end of the file, reads give EOF with no error, and a byte pushed back clears the end of file */
+    TESTCASE( fseek( fh, 0, SEEK_END ) == 0 );
+    TESTCASE( fgetc( fh ) == EOF && feof( fh ) && ! ferror( fh ) );
+    TESTCASE( getc( fh ) == EOF && feof( fh ) && ! ferror( fh ) );
+    TESTCASE( ungetc( 'w', fh ) == 'w' && ! feof( fh ) );
+    TESTCASE( getc( fh ) == 'w' && ! feof( fh ) && ! ferror( fh ) );
+    TESTCASE( getc( fh ) == EOF && feof( fh ) && ! ferror( fh ) );
     TESTCASE( fclose( fh ) == 0 );
     return TEST_RESULTS;
 }

@@ -34,7 +34,9 @@
 # (test/oodos/lean/heaprand.c) runs a random mix of malloc, calloc, realloc, posix_memalign and free twice, each
 # block's bytes checked, and the heap must hold the same from OODOS after both. MEMGAP (test/oodos/lean/memgap.c)
 # takes posix_memalign's blocks of 1 to 10 bytes at alignments 16 to 256 from every start a block can have (HEAPRAND
-# at seed 7 found such a block trimmed past its arena), and the heap must come back as it was.
+# at seed 7 found such a block trimmed past its arena), and the heap must come back as it was. GETCMIX
+# (test/oodos/lean/getcmix.c) reads a 7,000-byte file by getc, fgetc, fread, fgets and ungetc in turn, across its
+# buffer's refills, every byte and ftell checked, then EOF, feof, ferror, ungetc and clearerr at its end.
 #
 # HANG.816 (hang.c) checks the harness's hang check, below the main list on a volume of its own: a program that
 # stops the CPU and one that loops must each be reported as a hang and gone on from, and oodosrun must end.
@@ -136,6 +138,7 @@ LEAN/MEMALIGN.816
 LEAN/HEAPMAX.816
 LEAN/HEAPRAND.816
 LEAN/MEMGAP.816
+LEAN/GETCMIX.816
 DATABANK.816
 BANKS.816
 LIST
@@ -236,7 +239,7 @@ grep -q '^exit: code 42 how 0$' "$OUT/hang.txt" || { echo "FAIL: FIRST.816 didn'
 
 # (an exit line ends a line: it starts one unless the program's output had no newline at its end)
 runs=$(grep -c 'exit: code [0-9]* how [0-9]*$' "$OUT/com1.txt" || true)
-[ "$runs" -eq 28 ] || { echo "FAIL: $runs runs ended, not 28"; fail=1; }
+[ "$runs" -eq 29 ] || { echo "FAIL: $runs runs ended, not 29"; fail=1; }
 rm -rf "$W"
 if [ "$fail" -eq 0 ]; then echo "OODOS programs: $runs runs, COM1 the host's; SPLIT.816 $ncode code segments, SPLIT9.816 $ncode9; $hangs hangs reported and gone on from"; else echo "OODOS programs: FAILED"; fi
 [ "$fail" -eq 0 ]

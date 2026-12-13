@@ -15,12 +15,19 @@ int _OOCLIB_prepread( struct _OOCLIB_file_t * stream )
     /* oocc: _OOCLIB_FAPPEND isn't refused: an "a+" stream may be read (C 7.21.5.3), and "a" alone is refused by
        its having neither _OOCLIB_FREAD nor _OOCLIB_FRW (see ooclib/README.md) */
     if ( ( stream->bufidx > stream->bufend ) ||
-         ( stream->status & ( _OOCLIB_FWRITE | _OOCLIB_ERRORFLAG | _OOCLIB_WIDESTREAM | _OOCLIB_EOFFLAG ) ) ||
+         ( stream->status & ( _OOCLIB_FWRITE | _OOCLIB_ERRORFLAG | _OOCLIB_WIDESTREAM ) ) ||
          !( stream->status & ( _OOCLIB_FREAD | _OOCLIB_FRW ) ) )
     {
         /* Function called on illegal (e.g. output) stream. */
         *_OOCLIB_errno_func() = _OOCLIB_EBADF;
         stream->status |= _OOCLIB_ERRORFLAG;
+        return EOF;
+    }
+
+    /* oocc: a read with the end-of-file indicator set gives EOF and leaves it set (C 7.21.7.1), with no error: it
+       used to be refused as an illegal stream, setting the error indicator and EBADF (see ooclib/README.md) */
+    if ( stream->status & _OOCLIB_EOFFLAG )
+    {
         return EOF;
     }
 

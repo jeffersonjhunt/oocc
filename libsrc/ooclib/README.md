@@ -105,6 +105,14 @@ built either (the library has them in assembly, `libsrc/string`) but stay for th
   read now, as after a seek. Found by `test/oodos/first.c`'s `buffer` run.
 - `_OOCLIB_init_file_t()`, given `freopen()`'s stream and short of memory for its buffer, freed the stream, which
   `freopen()` then freed again. It leaves the stream to `freopen()` now.
+- `fgets()` stopped after `size` characters, not `size - 1`, so a line longer than the array filled it and the null
+  character went one byte past it. It reads at most `size - 1` now (C 7.21.7.2). PDCLib at oocc's import (38b588d)
+  counts the same way. Found by `test/oodos/lean/getcmix.c` (oocc#21); `fgets.c`'s driver checks it.
+- `_OOCLIB_prepread()` refused a stream with the end-of-file indicator set as an illegal one, so every read after the
+  first `EOF` also set the error indicator and `errno` to `EBADF`. C (7.21.7.1) has such a read give `EOF` and
+  leave the end-of-file indicator set, with no error; it does now. And `ungetc()` didn't clear the end-of-file
+  indicator, as C (7.21.7.10) says it must, so the byte pushed back at the end of a file was never read: it does
+  now. Found by `test/oodos/lean/getcmix.c` (oocc#21); `ungetc.c`'s driver checks both.
 
 ## Files fully buffered (for OODOS 2.7, the owner, 2026-12-11)
 

@@ -44,7 +44,9 @@ char * fgets( char * _OOCLIB_restrict s, int size, struct _OOCLIB_file_t * _OOCL
                 break;
             }
         }
-        while ( ( ( *dest++ = _OOCLIB_GETC( stream ) ) != '\n' ) && ( --size > 0 ) );
+        /* oocc: at most size - 1 characters, so that the null character fits: "--size > 0" read size of them and
+           wrote the null character past the array (see ooclib/README.md) */
+        while ( ( ( *dest++ = _OOCLIB_GETC( stream ) ) != '\n' ) && ( --size > 1 ) );
     }
 
     _OOCLIB_UNLOCK( stream->mtx );
@@ -87,6 +89,13 @@ int main( void )
     TESTCASE( ! feof( fh ) );
     TESTCASE( fgets( buffer, 2, fh ) == buffer );
     TESTCASE( strcmp( buffer, "e" ) == 0 );
+    /* oocc: a line longer than the array: size - 1 characters, the null character, and the byte after untouched */
+    rewind( fh );
+    memset( buffer, 'x', 10 );
+    TESTCASE( fgets( buffer, 3, fh ) == buffer );
+    TESTCASE( memcmp( buffer, "fo\0x", 4 ) == 0 );
+    TESTCASE( fgets( buffer, 3, fh ) == buffer );
+    TESTCASE( strcmp( buffer, "o\n" ) == 0 );
     TESTCASE( fseek( fh, 0, SEEK_END ) == 0 );
     TESTCASE( fgets( buffer, 2, fh ) == NULL );
     TESTCASE( feof( fh ) );
