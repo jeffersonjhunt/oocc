@@ -163,7 +163,11 @@ static void Usage (void)
             "Long options:\n"
             "  --allow-multiple-definition\tAllow multiple definitions\n"
             "  --cfg-path path\t\tSpecify a config file search path\n"
+#ifdef __OODOS__
+            "  --color [on|auto|off]\t\tColor diagnostics (default: off)\n"
+#else
             "  --color [on|auto|off]\t\tColor diagnostics (default: auto)\n"
+#endif
             "  --config name\t\t\tUse linker config file\n"
             "  --dbgfile name\t\tGenerate debug information\n"
             "  --define sym=val\t\tDefine a symbol\n"

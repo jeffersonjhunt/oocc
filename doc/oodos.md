@@ -331,9 +331,10 @@ CA65.816 -t oodos -I T:/OOCC/ASMINC -o HELLO.O HELLO.S
 LD65.816 -C T:/OOCC/CFG/OODOS.CFG -o HELLO.816 HELLO.O T:/OOCC/LIB/OODOS.LIB
 ```
 
-On a console they colour their messages. They print plain ASCII, as the host's tools do with `--no-utf8`: the
-OO-2's console text is Latin-1, so quotes in a message are `'` and not UTF-8's curly ones (the host's tools still
-print UTF-8 by default).
+Their messages are plain ASCII with no colour, as the host's tools print with `--no-utf8 --color off`: the OO-2's
+console text is Latin-1, so quotes in a message are `'` and not UTF-8's curly ones, and the console doesn't
+interpret ANSI escapes. `--color on` still colours them, for a terminal on COM1. The host's tools still default to
+UTF-8 and to colour on a terminal.
 
 **Speed, at 10.23 MHz** (cycles on the emulated OO-2, from the program's start to its exit, the load from the volume
 included):
@@ -373,8 +374,8 @@ compare them: exit 0, and `test/corpus/ref`'s output against gcc's.
 
 `test/oodos/asm.sh` runs CA65.816 and LD65.816 the same way, on `test/asm`'s own commands: each command `make -C
 test/asm` runs, in its own folder (RUNNER.816's `cd` lines), against the same command run by the host's tools on a
-copy of the same files (given `--no-utf8`, as the OODOS programs start without UTF-8). Every run's exit code and
-messages, and every file it writes, must be the host's; an object may differ only in its assembly time
-(`test/oodos/sameobj.py`). The gate runs a subset (`OOCC_OODOS_ASM=subset`: all
-but most of `listing` and `opcodes`, about 2 minutes on 16 CPUs); `OOCC_OODOS_ASM=all` runs the whole of
+copy of the same files (given `--no-utf8 --color off`, as the OODOS programs start without UTF-8 or colour). Every
+run's exit code and messages, and every file it writes, must be the host's; an object may differ only in its
+assembly time (`test/oodos/sameobj.py`). The gate runs a subset (`OOCC_OODOS_ASM=subset`: all but most of `listing`
+and `opcodes`, about 2 minutes on 16 CPUs); `OOCC_OODOS_ASM=all` runs the whole of
 `test/asm`, about 9 minutes there, a third of it the eight 6,076-line listing tests.

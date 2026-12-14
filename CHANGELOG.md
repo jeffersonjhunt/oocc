@@ -88,9 +88,11 @@ on any compiler message, moves from `--data-model large` to `--model large` when
   listings, and objects that differ only in the time they were assembled (`test/oodos/asm.sh`; `doc/oodos.md`
   says how to use them). The study's `util/selfhost/port.patch` is gone: what it changed is in `src/` or was made
   unnecessary by the front end's and the back end's work above.
-- **No UTF-8 by default on OODOS**: CA65.816 and LD65.816 start with UTF-8 off, as `--no-utf8` leaves the host's
-  tools, since the OO-2's console text is Latin-1: a message's quotes are `'`, not UTF-8's curly quotes. Colours are
-  unchanged, and so are the host's tools. `test/oodos/asm.sh` runs the host's side with `--no-utf8` to match.
+- **No UTF-8 or colour by default on OODOS**: CA65.816 and LD65.816 start with UTF-8 and colour off, as
+  `--no-utf8 --color off` leave the host's tools, since the OO-2's console text is Latin-1 and it doesn't interpret
+  ANSI escapes: a message's quotes are `'`, not UTF-8's curly quotes, and it has no escape sequences. `--color on`
+  still turns colour on (for a terminal on COM1). The host's tools are unchanged. `test/oodos/asm.sh` runs the
+  host's side with `--no-utf8 --color off` to match, and no longer takes colour sequences out of the OO-2's text.
 - **ca65's hashes where `unsigned` has 16 bits** (the OODOS build; the host's are unchanged): its line-info and span
   keys are hashed in 32 bits, and the string hashes rotate, so that a string's first characters count. ca65's
   objects split literal data into fragments of 8 bytes wherever it runs (it was a pointer's size: 8 on a 64-bit

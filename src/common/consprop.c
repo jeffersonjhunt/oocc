@@ -60,15 +60,19 @@ static unsigned CodePage;               /* Windows code page on startup */
 /* State variables */
 static int IsTTY = 1;                   /* True if console is a tty */
 #ifdef __OODOS__
-/* oocc: the OO-2's console text is Latin-1, so a tool built as an OODOS
-** program starts with UTF-8 off, as --no-utf8 leaves it (oocc#36)
+/* oocc: the OO-2's console text is Latin-1 and it doesn't interpret ANSI
+** escapes, so a tool built as an OODOS program starts with UTF-8 off, as
+** --no-utf8 leaves it, and colour off, as --color off leaves it (--color on
+** still turns it on, for a terminal on COM1) (oocc#36)
 */
 static int IsUTF8 = 0;                  /* True if console is in UTF-8 mode */
+static int Color = 0;                   /* True if we should use color */
+static ColorMode CMode = CM_OFF;        /* Current color mode */
 #else
 static int IsUTF8 = 1;                  /* True if console is in UTF-8 mode */
-#endif
 static int Color = 0;                   /* True if we should use color */
 static ColorMode CMode = CM_AUTO;       /* Current color mode */
+#endif
 
 /* ANSI escape sequences for color */
 const char CP_ColorSeq[CC_COUNT][2][8] = {
