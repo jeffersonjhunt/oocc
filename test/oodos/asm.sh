@@ -166,9 +166,10 @@ cp -r "$W/tree" "$W/host"
     "$W/oofs" "$W/BASE.IMG" ls -l ":/${d#./}" | awk '$NF !~ /\/$/ { print $5 "T" $6, $NF }' |
         while read -r t n; do TZ=UTC touch -d "$t" "$W/host/${d#./}/$n"; done
 done
-# The host's tools run as the OODOS programs do, with UTF-8 off (oocc#36: OODOS's starts off, --no-utf8's state)
+# The host's tools run as the OODOS programs do, with UTF-8 off (oocc#36: OODOS's starts off, --no-utf8's state),
+# and with argv[0] still "" as runner.c gives it (a tool given its path would search its own asminc/ and cfg/)
 for t in ca65 ld65; do
-    printf '#!/bin/sh\nexec "%s" --no-utf8 "$@"\n' "$BIN/$t" >"$W/host/$(echo "$t" | tr a-z A-Z).816"
+    printf '#!/bin/bash\nexec -a "" "%s" --no-utf8 "$@"\n' "$BIN/$t" >"$W/host/$(echo "$t" | tr a-z A-Z).816"
     chmod +x "$W/host/$(echo "$t" | tr a-z A-Z).816"
 done
 i=0
