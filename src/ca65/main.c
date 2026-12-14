@@ -117,7 +117,11 @@ static void Usage (void)
             "Long options:\n"
             "  --auto-import\t\t\tMark unresolved symbols as import\n"
             "  --bin-include-dir dir\t\tSet a search path for binary includes\n"
+#ifdef __OODOS__
+            "  --color [on|auto|off]\t\tColor diagnostics (default: off)\n"
+#else
             "  --color [on|auto|off]\t\tColor diagnostics (default: auto)\n"
+#endif
             "  --cpu type\t\t\tSet cpu type\n"
             "  --create-dep name\t\tCreate a make dependency file\n"
             "  --create-full-dep name\tCreate a full make dependency file\n"
