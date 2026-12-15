@@ -40,7 +40,8 @@ and this tree, compares their libraries and the corpus compiled, assembled and l
 Documentation
 -------------
 
-- [CHANGELOG.md](CHANGELOG.md): each release, and what has changed since the last (its Unreleased section, when there is one).
+- [CHANGELOG.md](CHANGELOG.md): each release, and what has changed since the last (its Unreleased section, when
+  there is one).
   [The 1.0.0 release notes](https://github.com/jeffersonjhunt/oocc/blob/8fe07bbf7adac6787855db93dc7e9852999d0f93/doc/release/1.0.0.md) say what oocc supports, what is gone from cc65, the renames, and what
   a user of the earlier names (oodos) changes; they are also the Gitea release's notes for `oocc-1.0.0`. Later
   releases' notes are their tags' Gitea releases.
