@@ -3,9 +3,11 @@
 oocc's releases, newest first, and what has changed on main since the last. Each release's full notes are on its
 tag's Gitea release.
 
-## Unreleased
+## 1.5.0 (2026-12-15, tag `oocc-1.5.0`)
 
-Since 1.0.0; the version is decided at the next release. Generated code is 1.0.0's but for MEDIUM's marker's name
+Since 1.0.0: the memory models by name (MEDIUM and LARGE), `__far`, structs passed and returned by value of any
+size, C99's declarations after statements, frames over 255 bytes, libraries in every model, a faster OODOS library,
+and ca65 and ld65 as OODOS programs. What 1.0.0 compiled is generated as before but for MEDIUM's marker's name
 (below) and 1.0.0's known limits fixed (below): with `-O`, pushes, pulls and stores to scratch taken out, and a
 function's struct-rvalue temporaries sharing their stack bytes. ECHO.816 and CTEST.816 build byte-identical; OOFS.BIN
 changes only by those removals (10 bytes smaller at oodos's main of 2026-12-13). oodos's OOFS.BIN build, which fails
