@@ -4,7 +4,7 @@ oocc, the One Off C Compiler
 oocc is the C toolchain for the OO-2 and its operating system, OODOS 2.x. It compiles C to native 65816 code, and
 assembles and links it, with its own C library.
 
-**Status:** oocc 1.0.0 (2026-12-08, tag `oocc-1.0.0`), the native 65816 toolchain for the OO platforms; what has
+**Status:** oocc 1.5.0 (2026-12-15, tag `oocc-1.5.0`), the native 65816 toolchain for the OO platforms; what has
 changed since is in [CHANGELOG.md](CHANGELOG.md).
 
 - **A native 65816 code generator**, cc65's only one: native mode with 16-bit registers, calls by `JSL`/`RTL`,
@@ -19,7 +19,7 @@ changed since is in [CHANGELOG.md](CHANGELOG.md).
   code.
 
 The tools keep cc65's names: cc65, ca65, ld65, ar65, cl65 and od65. Each one's `--version` says
-`<tool> (oocc) 1.0.0 - Git <sha>`.
+`<tool> (oocc) 1.5.0 - Git <sha>`.
 
 Building and testing
 --------------------
@@ -40,9 +40,11 @@ and this tree, compares their libraries and the corpus compiled, assembled and l
 Documentation
 -------------
 
-- [CHANGELOG.md](CHANGELOG.md): each release, and what has changed since the last (its Unreleased section).
+- [CHANGELOG.md](CHANGELOG.md): each release, and what has changed since the last (its Unreleased section, when
+  there is one).
   [The 1.0.0 release notes](https://github.com/jeffersonjhunt/oocc/blob/8fe07bbf7adac6787855db93dc7e9852999d0f93/doc/release/1.0.0.md) say what oocc supports, what is gone from cc65, the renames, and what
-  a user of the earlier names (oodos) changes; they are also the Gitea release's notes for `oocc-1.0.0`.
+  a user of the earlier names (oodos) changes; they are also the Gitea release's notes for `oocc-1.0.0`. Later
+  releases' notes are their tags' Gitea releases.
 - [doc/release/PROCEDURE.md](doc/release/PROCEDURE.md): how a release is made.
 - [doc/getting-started.md](doc/getting-started.md): building oocc, a first program for OODOS and for run816, the
   data models, where the libraries and configs are, and the environment variables.

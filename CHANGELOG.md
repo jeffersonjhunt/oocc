@@ -3,9 +3,11 @@
 oocc's releases, newest first, and what has changed on main since the last. Each release's full notes are on its
 tag's Gitea release.
 
-## Unreleased
+## 1.5.0 (2026-12-15, tag `oocc-1.5.0`)
 
-Since 1.0.0; the version is decided at the next release. Generated code is 1.0.0's but for MEDIUM's marker's name
+Since 1.0.0: the memory models by name (MEDIUM and LARGE), `__far`, structs passed and returned by value of any
+size, C99's declarations after statements, frames over 255 bytes, libraries in every model, a faster OODOS library,
+and ca65 and ld65 as OODOS programs. What 1.0.0 compiled is generated as before but for MEDIUM's marker's name
 (below) and 1.0.0's known limits fixed (below): with `-O`, pushes, pulls and stores to scratch taken out, and a
 function's struct-rvalue temporaries sharing their stack bytes. ECHO.816 and CTEST.816 build byte-identical; OOFS.BIN
 changes only by those removals (10 bytes smaller at oodos's main of 2026-12-13). oodos's OOFS.BIN build, which fails
@@ -13,7 +15,8 @@ on any compiler message, moves from `--data-model large` to `--model large` when
 
 - **The memory models, by name** (spec/abi-65816.md 9.1): `cc65 --model medium|large` (cl65 passes it on); 1.0's
   small data model is MEDIUM and its large data model LARGE, their code unchanged. With no target the model is
-  MEDIUM, with `-t oodos` LARGE, as before. `--model small` is refused: SMALL isn't built yet.
+  MEDIUM, with `-t oodos` LARGE, as before. `--model small` is refused: SMALL is planned, not built (spec section
+  9.11 has its proposal, and its measurement against LARGE on OODOS 2.8's command programs).
 - **`--data-model` is deprecated**: it still works through 1.5, and goes in the release after. `--data-model small`
   is `--model medium` (not SMALL), `--data-model large` is `--model large`, and each use warns, naming `--model`.
 - **Renamed:** MEDIUM's libraries are `lib/oocc-medium.lib` (it was `lib/oocc.lib`) and the OO-2's
@@ -66,14 +69,25 @@ on any compiler message, moves from `--data-model large` to `--model large` when
   (`InsDesc I = *p;`, `ExprDesc E = f ();`), and braced lists with computed elements (`struct cap k = { name, 0 };`,
   `int a[3] = { i, 2, f (i) };`), each computed element stored after the copy of the constant ones. An array of
   unknown size (`int a[] = { i };`), a struct with a flexible array member, and a bit-field still need constants.
+- **Frames over 255 bytes** (spec/abi-65816.md sections 6 and 9.4): a local or argument more than 255 bytes from the
+  stack pointer is reached through its address, in both models, with or without `-O`. It was refused ("a local more
+  than 255 bytes from the stack pointer"). A function that compiled before compiles to the same code. An `asm`
+  statement's `%o` past 255 is still the assembler's error.
 - **`sizeof (*p)` in `p`'s own initialiser** (`struct S* p = g (sizeof (*p));`) compiles. It was refused in both
   data models ("can't compile a local more than 255 bytes from the stack pointer").
 - **OODOS's `malloc` and `free` take about the same time however big the heap**: free blocks in size classes, joined
   to their neighbours without a walk, and the memory taken from OODOS in growing runs, so a large heap no longer
   fills OODOS's table of runs. `realloc` trims or grows in place where it can. The sizes programs see are as before.
+  `posix_memalign` of a few bytes at an alignment of 16 or more could spoil the heap (a later hang or fault); it
+  no longer does.
 - **New POSIX functions for OODOS programs**: `getcwd`, `chdir`, `stat` (`<sys/stat.h>`), `access`, `isatty`,
   `utime` (`<utime.h>`), `getpid`, `realpath`, and `spawnv` and `spawnvp` (`<process.h>`, `P_WAIT` only, over
   `PROC_RUN`). `doc/oodos.md` says what each does on OODOS.
+- **A stream on a file is fully buffered**, with a 2 KB buffer from the heap (`BUFSIZ`, 256 bytes, if that can't be
+  had): a stream `fopen` or `freopen` opens was line-buffered, so a file written a line at a time cost an OODOS write
+  a line, and now costs a few. `stdin`, `stdout` and `stderr` are as before. With it, `fflush` after a read no
+  longer writes the read-ahead back, and leaves an update stream readable, as C allows; and `freopen` no longer
+  frees its stream twice when an allocation fails.
 - **Faster stdio reads**: `fgetc` and `getc` take a byte waiting in the buffer without further calls, and `fread`
   copies runs from the buffer rather than a byte at a time.
 - **Three fixes in OOCLib's stdio** (every native library, in the `fgets`, `ungetc` and `_OOCLIB_prepread`
@@ -97,6 +111,13 @@ on any compiler message, moves from `--data-model large` to `--model large` when
   keys are hashed in 32 bits, and the string hashes rotate, so that a string's first characters count. ca65's
   objects split literal data into fragments of 8 bytes wherever it runs (it was a pointer's size: 8 on a 64-bit
   host, as before), so an object made on the OO-2, or on a 32-bit host, is a 64-bit host's.
+- **OODOS programs get code segments `CODE5` to `CODE14`** in `oodos.cfg` and `oodos-bank.cfg`, each an optional
+  bank as `CODE2` to `CODE4` are, up to the 16 segments a `.816` may have; the compiler's code split already went past
+  `CODE4`, and ld65 refused the link. A program that doesn't use them links to the same bytes as before.
+- **The tools no longer loop for ever when started by a bare name no `PATH` folder holds** (cc65, ca65 and ld65
+  look for themselves to find their `include/`, `asminc/`, `lib/` and `cfg/`): they go on without that folder.
+- **test/oodos's harness ends a run whose CPU has stopped**, as a hang, so a halted program no longer holds a run
+  for ever.
 - **RUNNER.816** (test/oodos's runner) takes `cd PATH` lines, which change the folder the programs after them run in.
 
 - **Removed options**, now "Unknown option", with no aliases: cc65's and cl65's `--check-stack` and
@@ -111,7 +132,10 @@ on any compiler message, moves from `--data-model large` to `--model large` when
   configs; LARGE's block-move stub, `libsrc/string/farmove.inc`) runs that model's suites alone, and a path both read
   runs both (ci/test-map.txt's `NAME@MODEL`). Every step of a model's runs names its model (`OOCC_MODEL=`), so the
   step times say which model each was. test/oocc/split.sh's check that a MEDIUM program without the optional banks
-  ends in bank 2 holds again: it had passed anything up to bank 3 since the library's rename.
+  ends in bank 2 holds again: it had passed anything up to bank 3 since the library's rename. The changed mode
+  fetches Gitea's main first and compares with it, so a stale local main doesn't choose more than a branch needs.
+- **TRADEMARKS.md and THIRD-PARTY.md**: the OOCS names and logos are One Off Endeavors, LLC's trademarks, not under
+  the code's licence; and what oocc takes from others, from where, under which licence and in which folder.
 - Inside the compiler (not user-visible): the "816" names are gone (`n816_x` are the `g_x` the front end calls,
   `RunOpt816` is `RunOpt`); the runtime helpers' symbols (`n816_mul16` ...) stay.
 
