@@ -1,15 +1,15 @@
 #!/bin/sh
 # oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
 # oocc C6(a): programs built by cl65 -t oodos run under OODOS 2.x on the emulated OO-2 (plans/c6-oodos-programs.md,
-# part 6). The published OODOS 2.2 card (ci/fetch-card.sh), kit oo2/0.11 of ooe-6502 at util/run816/ooe-6502.pin,
+# part 6). The OODOS card card.pin names (ci/fetch-card.sh), its kit of ooe-6502 at util/run816/ooe-6502.pin,
 # and an OOFS volume made by mkfs.oofs and oofs (built from oofs at util/run816/oofs.pin, as oodos's own tests make
 # theirs) holding RUNNER.816 (runner.c), FIRST.816 (first.c), LIST.TXT (below) and DIR/IN.TXT. The harness
 # (harness.cpp) boots the card, mounts the volume and has RUNNER run LIST.TXT's lines, each by PROC_RUN, typing the
 # echo run's line and Ctrl-D. What COM1 says must be what the same two sources built by the host's gcc say, run the
 # same way in a host folder holding the same files (runner.c's host build: fork and exec, argv[0] "", the command
 # line split by crt0's rules, coded apart), stdin the echo run's line. The deepest stack each run used is printed,
-# and a run whose stack was used to its last byte fails. The volume, unmounted after the runs, must be clean to
-# fsck.oofs (from the oofs pin).
+# every run's start must have been found for it, and a run whose stack was used to its last byte fails. The volume,
+# unmounted after the runs, must be clean to fsck.oofs (from the oofs pin).
 #
 # POSIX.816 (posix.c) checks oodos.lib's POSIX functions (getcwd, chdir, stat, access, isatty, utime, getpid,
 # realpath, spawnvp and spawnv), run from the volume's root, and runs FIRST.816 twice by spawnvp; its host build runs
@@ -57,6 +57,7 @@ R=$(cd "$H/../.." && pwd)
     { echo "no lib/oodos.lib: build it with make lib" >&2; exit 2; }
 OOFS=$(sh "$R/ci/fetch-pin.sh" oofs)
 CARD=$(sh "$R/ci/fetch-card.sh")
+KIT=$(sh "$R/ci/fetch-card.sh" --kit)
 PIN=$(head -1 "$R/util/run816/ooe-6502.pin")
 OOE=${OOCC_CACHE:-$HOME/.cache/oocc}/ooe-6502-$PIN
 B816=$(mktemp -d "${TMPDIR:-/tmp}/oocc-oodos-run816.XXXXXX")
@@ -192,7 +193,7 @@ while [ "$i" -lt "$nseg" ]; do
     [ "$a" -eq 16 ] || { echo "FAIL: BANKS.816's segment $i is aligned to 2^$a, not a bank"; fail=1; }
     i=$((i + 1))
 done
-"$W/harness/oodosrun" -v "$W/AFTER.IMG" "$OOE/oo2/0.11" "$CARD" "$W/TESTS.IMG" "$STACK" "" "" "" "" 'abc def\r\d' "" "" \
+"$W/harness/oodosrun" -v "$W/AFTER.IMG" "$OOE/$KIT" "$CARD" "$W/TESTS.IMG" "$STACK" "" "" "" "" 'abc def\r\d' "" "" \
     'ab\bc\r\bq\r\zde\zf\r\d' \
     >"$OUT/com1.txt" 2>"$OUT/stack.txt" || { echo "FAIL: the harness"; fail=1; }
 cat "$OUT/stack.txt"
@@ -219,7 +220,7 @@ printf 'HANG.816 stop\nHANG.816 spin\nFIRST.816 ret 42\n' >"$W/HANGLIST.TXT"
 for f in RUNNER.816 HANG.816 FIRST.816; do "$W/oofs" "$W/HANGS.IMG" cp "$W/$f" ":/$f"; done
 "$W/oofs" "$W/HANGS.IMG" cp "$W/HANGLIST.TXT" :/LIST.TXT
 hs=0
-timeout 600 "$W/harness/oodosrun" -x 100000000 "$OOE/oo2/0.11" "$CARD" "$W/HANGS.IMG" "$STACK" \
+timeout 600 "$W/harness/oodosrun" -x 100000000 "$OOE/$KIT" "$CARD" "$W/HANGS.IMG" "$STACK" \
     >"$OUT/hang.txt" 2>"$OUT/hang-err.txt" || hs=$?
 cat "$OUT/hang-err.txt"
 if [ "$hs" -eq 124 ]; then
@@ -240,6 +241,11 @@ grep -q '^exit: code 42 how 0$' "$OUT/hang.txt" || { echo "FAIL: FIRST.816 didn'
 # (an exit line ends a line: it starts one unless the program's output had no newline at its end)
 runs=$(grep -c 'exit: code [0-9]* how [0-9]*$' "$OUT/com1.txt" || true)
 [ "$runs" -eq 29 ] || { echo "FAIL: $runs runs ended, not 29"; fail=1; }
+# Each run's start found (its stack line): a start the harness misses is run with no stack watch, and a false one
+# fills a stack that isn't the program's (on OODOS 2.3 and later the start check looked for the command line in
+# bank 0, found no start, and filled the runner's stack and guard instead)
+starts=$(grep -c '^stack: [0-9]* bytes of [0-9]*: ' "$OUT/stack.txt" || true)
+[ "$starts" -eq 29 ] || { echo "FAIL: $starts runs' starts found, not 29"; fail=1; }
 rm -rf "$W"
 if [ "$fail" -eq 0 ]; then echo "OODOS programs: $runs runs, COM1 the host's; SPLIT.816 $ncode code segments, SPLIT9.816 $ncode9; $hangs hangs reported and gone on from"; else echo "OODOS programs: FAILED"; fi
 [ "$fail" -eq 0 ]

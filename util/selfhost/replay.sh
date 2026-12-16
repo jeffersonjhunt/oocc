@@ -17,6 +17,7 @@ R=$(pwd)
 H=$R/test/oodos
 OOFS=$(sh "$R/ci/fetch-pin.sh" oofs)
 CARD=$(sh "$R/ci/fetch-card.sh")
+KIT=$(sh "$R/ci/fetch-card.sh" --kit)
 PIN=$(head -1 "$R/util/run816/ooe-6502.pin")
 OOE=${OOCC_CACHE:-$HOME/.cache/oocc}/ooe-6502-$PIN
 W=$(mktemp -d "${TMPDIR:-/tmp}/oocc-replay.XXXXXX")
@@ -42,7 +43,7 @@ for f in "$@"; do
 done
 for f in RUNNER.816 REPLAY.816 LIST.TXT; do "$W/oofs" "$W/TESTS.IMG" cp "$W/$f" ":/$f"; done
 STACK=$(od -An -tu2 -j16 -N2 "$W/REPLAY.816" | tr -d ' ')
-"$W/harness/oodosrun" -x 40000000000 "$OOE/oo2/0.11" "$CARD" "$W/TESTS.IMG" "$STACK" >"$W/com1.txt" 2>"$W/err.txt" ||
+"$W/harness/oodosrun" -x 40000000000 "$OOE/$KIT" "$CARD" "$W/TESTS.IMG" "$STACK" >"$W/com1.txt" 2>"$W/err.txt" ||
     { cat "$W/com1.txt" "$W/err.txt"; exit 1; }
 cat "$W/com1.txt"
 grep '^cycles:' "$W/err.txt"

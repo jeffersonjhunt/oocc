@@ -71,6 +71,7 @@ R=$(cd "$H/../.." && pwd)
     { echo "no lib/oodos.lib: build it with make lib" >&2; exit 2; }
 OOFS=$(sh "$R/ci/fetch-pin.sh" oofs)
 CARD=$(sh "$R/ci/fetch-card.sh")
+KIT=$(sh "$R/ci/fetch-card.sh" --kit)
 PIN=$(head -1 "$R/util/run816/ooe-6502.pin")
 OOE=${OOCC_CACHE:-$HOME/.cache/oocc}/ooe-6502-$PIN
 B816=$(mktemp -d "${TMPDIR:-/tmp}/oocc-suites-run816.XXXXXX")
@@ -261,7 +262,7 @@ TIMEOUT=
 ! command -v timeout >/dev/null 2>&1 || TIMEOUT="timeout 3600"
 while [ "$i" -le "$JOBS" ]; do
     # shellcheck disable=SC2086 # TIMEOUT is words
-    $TIMEOUT "$W/harness/oodosrun" -x "$LIMIT" -d "$W/vol" -v "$W/AFTER$i.IMG" "$OOE/oo2/0.11" "$CARD" \
+    $TIMEOUT "$W/harness/oodosrun" -x "$LIMIT" -d "$W/vol" -v "$W/AFTER$i.IMG" "$OOE/$KIT" "$CARD" \
         "$W/TESTS$i.IMG" 4096 \
         >"$OUT/com1-$i.txt" 2>"$OUT/stack-$i.txt" ||
         { rc=$?; [ "$rc" -eq 1 ] || echo "its exit code: $rc" >>"$OUT/stack-$i.txt"; } &

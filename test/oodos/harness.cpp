@@ -27,16 +27,20 @@
  * more cycles, so the time would never come: it is a hang at once, and stderr says where the CPU stopped. Every
  * wait is counted in the machine's cycles and ends when they stop, so oodosrun always ends.
  *
- * The stack: STACK is the programs' stack in bytes (their .816 header's), or with -d each program's from the header
- * of its file in DIR (DIR/PATH, PATH as LIST.TXT names it). After each key the harness steps the CPU an instruction
- * at a time until the program starts: native mode, the PC at a page's start (the entry, at its code segment's
- * start: lib/oodos.cfg), X a page's start in bank 0 holding the run's command line, Y 0 (OODOS's start state, the
- * OODOS 2.x Programmer's Guide, chapter 6). There S is the stack's top; the stack's pages below it are filled with a
- * pattern, and once the program has said its "exit:" line the lowest byte changed says the deepest it went, OODOS's
- * calls on it included. stderr gets a line a run: "stack: N bytes of STACK: LINE", and "reached its bottom" if the
- * pattern was gone to the last byte (the stack may have overflowed).
+ * The stack: STACK is the programs' stack in bytes (their .816 header's), or with -d each program's from the header of
+ * its file in DIR (DIR/PATH, PATH as LIST.TXT names it). After each key the harness steps the CPU an instruction at a
+ * time until the program starts, in OODOS's start state (the OODOS 2.x Programmer's Guide, chapter 6): native mode, A,
+ * X and Y 16 bits, decimal clear, interrupts on; the PC at a page's start (the entry, at its code segment's start:
+ * lib/oodos.cfg); A the process ID; Y and X the run's command line, Y its bank and X a page's start (OODOS 2.2 put it
+ * in bank 0, Y 0; from 2.3 it is a page of the page allocator's, outside bank 0); D a page's start; and S three bytes
+ * below a page's end, the RTL address on the stack's top, with the stack's pages below it in bank 0. (OODOS's own code
+ * passes through states like it as it loads a program, so each of these is checked.) The stack's pages below S are
+ * filled with a pattern, all but their lowest word, which is OODOS's guard from 2.3 (chapter 2: a program that changes
+ * it ends as a fault), and once the program has said its "exit:" line the lowest byte changed says the deepest it went,
+ * OODOS's calls on it included. stderr gets a line a run: "stack: N bytes of STACK: LINE", and "reached its bottom" if
+ * the pattern was gone to the last byte (the stack reached its guard, or may have overflowed).
  *
- * With -v FILE, once the runner has ended, the harness types "CD SYSTEM:/" and "MOUNT T: /D" (the volume
+ * With -v FILE, once the runner has ended, the harness types "CD SYSTEM:/" and "MOUNT T: -D" (the volume
  * unmounted, what was waiting written), and TESTS.IMG is read back from the card in the slot and written to FILE:
  * the volume as the last boot left it, for fsck.oofs.
  *
@@ -369,12 +373,17 @@ int main(int argc, char **argv)
         rig->type("g" + (run < nkeys ? unescape(keys[run]) : std::string()));
         // The program's start (chapter 6's state), an instruction at a time; or its exit line, if PROC_RUN failed
         const uint64_t t0 = rig->cycles();
+        // (Y is read as the line's bank: on OODOS 2.3 and later a check for Y 0 matched no program's start, only a
+        // state of the runner's or OODOS's that looked like one, and the pattern then went over the runner's stack and
+        // its guard)
         auto started = [&] {
             const auto &g = rig->regs816();
-            if (g.e || (g.pc & 0xFF) != 0 || g.y != 0 || (g.x & 0xFF) != 0 || g.pbr == 0)
+            if (g.e || (g.p & 0x3C) != 0 || (g.pc & 0xFF) != 0 || g.pbr == 0 || (g.x & 0xFF) != 0 || g.y > 0xFF ||
+                (g.s & 0xFF) != 0xFC || g.s + 4u < pages * 256 || (g.d & 0xFF) != 0 || g.a > 0xFF)
                 return false;
+            const uint32_t at = static_cast<uint32_t>(g.y) << 16 | g.x;
             for (size_t i = 0; i <= args.size(); ++i)
-                if (rig->peek_cpu(g.x + i) != (i < args.size() ? static_cast<uint8_t>(args[i]) : 0))
+                if (rig->peek_cpu(at + i) != (i < args.size() ? static_cast<uint8_t>(args[i]) : 0))
                     return false;
             return true;
         };
@@ -395,7 +404,7 @@ int main(int argc, char **argv)
         if (go)
         {
             s = rig->regs816().s;
-            bottom = ((s | 0xFF) + 1) - pages * 256;
+            bottom = ((s | 0xFF) + 1) - pages * 256 + 2; // (above the guard word, OODOS's: left as it is)
             bool mapped = true;
             for (uint32_t b = bottom; b <= s; ++b)
                 mapped = mapped && rig->peek_cpu(b) == rig->peek_physical(b);
@@ -448,18 +457,18 @@ int main(int argc, char **argv)
     // COM1 from the runner on, without the prompt after it, CR LF as LF
     transcript += lf(com.out.substr(from, com.out.rfind("T:/> ") - from));
     std::fwrite(transcript.data(), 1, transcript.size(), stdout);
-    // The volume, unmounted (MOUNT's /D: what was waiting written, the volume marked clean), read back from the card
+    // The volume, unmounted (MOUNT's -D: what was waiting written, the volume marked clean), read back from the card
     if (!volout.empty())
     {
         rig->type("CD SYSTEM:/\r");
         if (!com.until("SYSTEM:/> ", 10))
             return fail("no SYSTEM:/ prompt after the runner");
-        rig->type("MOUNT T: /D\r");
-        if (!com.until("MOUNT T: /D\r\n", 10) || !com.until("SYSTEM:/> ", 20))
+        rig->type("MOUNT T: -D\r");
+        if (!com.until("MOUNT T: -D\r\n", 10) || !com.until("SYSTEM:/> ", 20))
             return fail("T: not unmounted");
-        const size_t said = com.out.rfind("MOUNT T: /D\r\n") + 13;
+        const size_t said = com.out.rfind("MOUNT T: -D\r\n") + 13;
         if (com.out.compare(said, 10, "SYSTEM:/> ") != 0)
-            return fail("MOUNT T: /D said something: " + com.line_at(said));
+            return fail("MOUNT T: -D said something: " + com.line_at(said));
         std::vector<uint8_t> after;
         const std::string why2 = fat16_get(media->bytes(), "TESTS   IMG", after);
         std::ofstream f(volout, std::ios::binary);
