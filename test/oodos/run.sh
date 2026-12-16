@@ -8,8 +8,8 @@
 # echo run's line and Ctrl-D. What COM1 says must be what the same two sources built by the host's gcc say, run the
 # same way in a host folder holding the same files (runner.c's host build: fork and exec, argv[0] "", the command
 # line split by crt0's rules, coded apart), stdin the echo run's line. The deepest stack each run used is printed,
-# and a run whose stack was used to its last byte fails. The volume, unmounted after the runs, must be clean to
-# fsck.oofs (from the oofs pin).
+# every run's start must have been found for it, and a run whose stack was used to its last byte fails. The volume,
+# unmounted after the runs, must be clean to fsck.oofs (from the oofs pin).
 #
 # POSIX.816 (posix.c) checks oodos.lib's POSIX functions (getcwd, chdir, stat, access, isatty, utime, getpid,
 # realpath, spawnvp and spawnv), run from the volume's root, and runs FIRST.816 twice by spawnvp; its host build runs
@@ -241,6 +241,11 @@ grep -q '^exit: code 42 how 0$' "$OUT/hang.txt" || { echo "FAIL: FIRST.816 didn'
 # (an exit line ends a line: it starts one unless the program's output had no newline at its end)
 runs=$(grep -c 'exit: code [0-9]* how [0-9]*$' "$OUT/com1.txt" || true)
 [ "$runs" -eq 29 ] || { echo "FAIL: $runs runs ended, not 29"; fail=1; }
+# Each run's start found (its stack line): a start the harness misses is run with no stack watch, and a false one
+# fills a stack that isn't the program's (on OODOS 2.3 and later the start check looked for the command line in
+# bank 0, found no start, and filled the runner's stack and guard instead)
+starts=$(grep -c '^stack: [0-9]* bytes of [0-9]*: ' "$OUT/stack.txt" || true)
+[ "$starts" -eq 29 ] || { echo "FAIL: $starts runs' starts found, not 29"; fail=1; }
 rm -rf "$W"
 if [ "$fail" -eq 0 ]; then echo "OODOS programs: $runs runs, COM1 the host's; SPLIT.816 $ncode code segments, SPLIT9.816 $ncode9; $hangs hangs reported and gone on from"; else echo "OODOS programs: FAILED"; fi
 [ "$fail" -eq 0 ]
