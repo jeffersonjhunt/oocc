@@ -39,6 +39,7 @@ SUBSET=${OOCC_OODOS_ASM:-all}
 case $SUBSET in all | subset) ;; *) echo "$0: OOCC_OODOS_ASM is all or subset, not '$SUBSET'" >&2; exit 2 ;; esac
 OOFS=$(sh "$R/ci/fetch-pin.sh" oofs)
 CARD=$(sh "$R/ci/fetch-card.sh")
+KIT=$(sh "$R/ci/fetch-card.sh" --kit)
 PIN=$(head -1 "$R/util/run816/ooe-6502.pin")
 OOE=${OOCC_CACHE:-$HOME/.cache/oocc}/ooe-6502-$PIN
 B816=$(mktemp -d "${TMPDIR:-/tmp}/oocc-asm-run816.XXXXXX")
@@ -196,7 +197,7 @@ TIMEOUT=
 i=0
 while [ "$i" -lt "$JOBS" ]; do
     # shellcheck disable=SC2086 # TIMEOUT is words
-    $TIMEOUT "$W/harness/oodosrun" -x "$LIMIT" -v "$W/AFTER$i.IMG" "$OOE/oo2/0.11" "$CARD" "$W/TESTS$i.IMG" \
+    $TIMEOUT "$W/harness/oodosrun" -x "$LIMIT" -v "$W/AFTER$i.IMG" "$OOE/$KIT" "$CARD" "$W/TESTS$i.IMG" \
         "$STACK" >"$OUT/com1-$i.txt" 2>"$OUT/stack-$i.txt" ||
         { rc=$?; [ "$rc" -eq 1 ] || echo "its exit code: $rc" >>"$OUT/stack-$i.txt"; } &
     i=$((i + 1))
