@@ -128,6 +128,8 @@ util/run816/                     run816 native diff
 util/selfhost/                   none
 # the profile reports (doc/guide/profile.md): their tests, and run816's self-test, which reads a profile with them
 util/profile/                    profile run816 oodos-prof
+# the benchmark set, its ledger and the steps' scores (doc/guide/profile.md), run by hand: no check runs them
+util/bench/                      none
 
 # --- oocc's suites
 test/oocc/c/                     run large split
