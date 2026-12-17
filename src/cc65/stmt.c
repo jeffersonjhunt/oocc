@@ -150,12 +150,12 @@ static void SkipPending (int PendingToken)
 
 
 
-static int IfStatement (void)
+static StatementFlags IfStatement (void)
 /* Handle an 'if' statement */
 {
     unsigned Label1;
     unsigned TestResult;
-    int StmtFlags;
+    StatementFlags StmtFlags;
 
     /* Skip the if */
     NextToken ();
@@ -189,7 +189,7 @@ static int IfStatement (void)
 
     } else {
 
-        int StmtFlags2;
+        StatementFlags StmtFlags2;
 
         /* Generate a jump around the else branch */
         unsigned Label2 = GetLocalLabel ();
@@ -238,10 +238,10 @@ static int IfStatement (void)
 
 
 
-static int DoStatement (void)
+static StatementFlags DoStatement (void)
 /* Handle the 'do' statement */
 {
-    int StmtFlags;
+    StatementFlags StmtFlags;
     unsigned TestResult;
 
     /* Get the loop control labels */
@@ -313,7 +313,7 @@ static int DoStatement (void)
 
 
 
-static int WhileStatement (void)
+static StatementFlags WhileStatement (void)
 /* Handle the 'while' statement */
 {
     int         PendingToken;
@@ -321,7 +321,7 @@ static int WhileStatement (void)
     CodeMark    CondCodeEnd;    /* End of condition evaluation code */
     CodeMark    Here;           /* "Here" location of code */
     unsigned    TestResult;     /* Result of the while loop test expression */
-    int         StmtFlags;
+    StatementFlags StmtFlags;
 
     /* Get the loop control labels */
     unsigned LoopLabel  = GetLocalLabel ();
@@ -409,7 +409,7 @@ static int WhileStatement (void)
 
 
 
-static int ReturnStatement (void)
+static StatementFlags ReturnStatement (void)
 /* Handle the 'return' statement */
 {
     ExprDesc    Expr;
@@ -456,7 +456,7 @@ static int ReturnStatement (void)
                 }
                 {
                     /* oocc 1.5: from a __far struct, by its far address */
-                    unsigned Far = FarCopyPrep (0, CG_FarFlag (Expr.Type));
+                    CGFlags Far = FarCopyPrep (0, CG_FarFlag (Expr.Type));
                     g_push ((Far? CF_LONG : CF_PTR) | CF_UNSIGNED, 0);
                     g_copy (Far, IsClassStruct (Expr.Type)? SizeOf (ReturnType) : 0);
                 }
@@ -491,7 +491,7 @@ static int ReturnStatement (void)
 
 
 
-static int BreakStatement (void)
+static StatementFlags BreakStatement (void)
 /* Handle the 'break' statement */
 {
     LoopDesc* L;
@@ -521,7 +521,7 @@ static int BreakStatement (void)
 
 
 
-static int ContinueStatement (void)
+static StatementFlags ContinueStatement (void)
 /* Handle the 'continue' statement */
 {
     LoopDesc* L;
@@ -559,7 +559,7 @@ static int ContinueStatement (void)
 
 
 
-static int ForStatement (void)
+static StatementFlags ForStatement (void)
 /* Handle a 'for' statement */
 {
     int HaveIncExpr;
@@ -567,7 +567,7 @@ static int ForStatement (void)
     CodeMark IncExprEnd;
     int PendingToken;
     unsigned TestResult;
-    int StmtFlags;
+    StatementFlags StmtFlags;
     int Scoped = 0;             /* 1.5: a declaration in the first clause */
     int OldStack = StackPtr;
     unsigned ForBase = 0;
@@ -730,7 +730,7 @@ static unsigned BlockBase = 1;
 
 
 
-static int CompoundStatement (int* PendingToken, struct SwitchCtrl* Switch)
+static StatementFlags CompoundStatement (int* PendingToken, struct SwitchCtrl* Switch)
 /* Compound statement. Allow any number of statements inside braces. The
 ** function returns true if the last statement was a break or return.
 */
@@ -738,7 +738,7 @@ static int CompoundStatement (int* PendingToken, struct SwitchCtrl* Switch)
     int OldStack;
     unsigned OldBlockStackSize;
     unsigned OldBlockBase;
-    int StmtFlags;
+    StatementFlags StmtFlags;
 
     /* Skip '{' */
     NextToken ();
@@ -793,7 +793,7 @@ static int CompoundStatement (int* PendingToken, struct SwitchCtrl* Switch)
 
 
 
-static int Statement (int* PendingToken)
+static StatementFlags Statement (int* PendingToken)
 /* Single-line statement */
 {
     ExprDesc Expr;
@@ -834,7 +834,7 @@ static int Statement (int* PendingToken)
 
 
 
-static int BlockItem (struct SwitchCtrl* Switch)
+static StatementFlags BlockItem (struct SwitchCtrl* Switch)
 /* oocc 1.5: a statement, or a declaration after statements (C99), whose
 ** space on the stack is made where it is and dropped where its block ends
 */
@@ -848,7 +848,7 @@ static int BlockItem (struct SwitchCtrl* Switch)
 
 
 
-int StatementBlock (struct SwitchCtrl* Switch)
+StatementFlags StatementBlock (struct SwitchCtrl* Switch)
 /* Parse multiple statements within curly braces checking for unreachable
 ** code. Returns the SF_xxx flags for the last statement.
 */
@@ -860,12 +860,12 @@ int StatementBlock (struct SwitchCtrl* Switch)
     */
     if (CurTok.Tok != TOK_RCURLY && CurTok.Tok != TOK_CEOF) {
         LineInfo* LI1 = UseLineInfo (GetDiagnosticLI ());
-        int StmtFlags1 = BlockItem (Switch);
+        StatementFlags StmtFlags1 = BlockItem (Switch);
         int Unreachable = 0;            /* True if code is unreachable */
         int Warning = 0;                /* True if warning was output */
         while (CurTok.Tok != TOK_RCURLY && CurTok.Tok != TOK_CEOF) {
             LineInfo* LI2 = UseLineInfo (GetDiagnosticLI ());
-            int StmtFlags2 = BlockItem (Switch);
+            StatementFlags StmtFlags2 = BlockItem (Switch);
 
             /* If this statement is not already unreachable, check if the
             ** previous statement made it unreachable.
@@ -912,7 +912,7 @@ int StatementBlock (struct SwitchCtrl* Switch)
 
 
 
-int AnyStatement (int* PendingToken, struct SwitchCtrl* Switch)
+StatementFlags AnyStatement (int* PendingToken, struct SwitchCtrl* Switch)
 /* Statement parser. Returns one of the SF_xxx flags describing if the
 ** statement does a return/break. If the PendingToken pointer is not NULL,
 ** the function will not skip the terminating token of the statement (closing
@@ -924,8 +924,8 @@ int AnyStatement (int* PendingToken, struct SwitchCtrl* Switch)
 ** argument. Otherwise it must be NULL.
 */
 {
-    int LabelFlags = SF_NONE;
-    int StmtFlags;
+    StatementFlags LabelFlags = SF_NONE;
+    StatementFlags StmtFlags;
     unsigned PrevErrorCount;
     LineInfo* LI;
 

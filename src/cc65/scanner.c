@@ -38,7 +38,6 @@
 #include <string.h>
 #include <errno.h>
 #include <ctype.h>
-#include <math.h>
 #include <inttypes.h>
 #include <limits.h>
 
@@ -731,28 +730,25 @@ static void NumericConst (void)
 
     } else {
 
-        /* Float constant */
-        Double FVal = FP_D_FromInt (IVal);      /* Convert to double */
+        /* Float constant (oocc: in integers, common/fp.h): its digits, the
+        ** fraction's too, make an integer, which its exponent and the
+        ** fraction's digits then scale: in Base 10 by powers of 10, in Base 16
+        ** by powers of 2
+        */
+        Double FVal = FP_D_FromULong (IVal);
+        long   Scale = 0;
 
         /* Check for a fractional part and read it */
         if (SB_Peek (&Src) == '.') {
-
-            Double Scale, ScaleDigit;
 
             /* Skip the dot */
             SB_Skip (&Src);
 
             /* Read fractional digits */
-            ScaleDigit = FP_D_Div (FP_D_Make (1.0), FP_D_FromInt (Base));
-            Scale = ScaleDigit;
             while (IsXDigit (SB_Peek (&Src)) && (DigitVal = HexVal (SB_Peek (&Src))) < Base) {
-                /* Get the value of this digit */
-                Double FracVal = FP_D_Mul (FP_D_FromInt (DigitVal), Scale);
-                /* Add it to the float value */
-                FVal = FP_D_Add (FVal, FracVal);
-                /* Adjust Scale for next digit */
-                Scale = FP_D_Mul (Scale, ScaleDigit);
-                /* Skip the digit */
+                if (FP_D_AddDigit (&FVal, DigitVal, Base)) {
+                    Scale -= (Base == 16) ? 4 : 1;
+                }
                 SB_Skip (&Src);
             }
         }
@@ -801,12 +797,14 @@ static void NumericConst (void)
                 Warning ("Floating constant exponent is too large");
             }
 
-            /* Scale the exponent and adjust the value accordingly.
-            ** Decimal exponents are base 10, hexadecimal exponents are base 2 (C99).
+            /* The exponent scales it too. Decimal exponents are base 10,
+            ** hexadecimal exponents are base 2 (C99).
             */
-            if (Exp) {
-                FVal = FP_D_Mul (FVal, FP_D_Make (pow ((Base == 16) ? 2.0 : 10.0, (Sign ? -1.0 : 1.0) * Exp)));
-            }
+            Scale += Sign ? -(long) Exp : (long) Exp;
+        }
+        if (Scale != 0) {
+            FVal = FP_D_Scale (FVal, (Base == 16) ? 2 : 10, Scale < 0,
+                               (unsigned) (Scale < 0 ? -Scale : Scale));
         }
 
         /* Check for a suffix and determine the type of the constant */

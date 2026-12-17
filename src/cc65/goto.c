@@ -61,7 +61,7 @@
 
 
 
-int GotoStatement (void)
+StatementFlags GotoStatement (void)
 /* Process a goto statement and return one of the SF_xxx flags from stmt.h. */
 {
     /* Eat the "goto" */

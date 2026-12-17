@@ -59,184 +59,188 @@
 
 
 /* Defines for the flags field of the expression descriptor */
-enum {
-    /* Location: Where is the value we're talking about?
-    **
-    ** Remarks:
-    ** - E_LOC_<else> refers to any other than E_LOC_NONE and E_LOC_PRIMARY.
-    ** - E_LOC_EXPR can be regarded as a generalized E_LOC_<else>.
-    ** - E_LOC_NONE can be regarded as E_LOC_PRIMARY + E_ADDRESS_OF unless
-    **    remarked otherwise (see below).
-    ** - An E_LOC_NONE value is not considered to be an "address".
-    ** - ref-load doesn't change the location, while rval-load puts into the
-    **    primary register a "temporary" that is the straight integer rvalue or
-    **    a "delegate" to the real rvalue somewhere else.
-    ** - ref-load doesn't change the rval/lval category of the expression,
-    **    while rval-load converts it to an rvalue if it wasn't.
-    ** - In practice, ref-load is unimplemented, and can be simulated with
-    **    adding E_ADDRESS_OF temporaily through LoadExpr + FinalizeLoad,
-    **    whilst val-load is done with LoadExpr + FinalizeRValLoad.
-    **
-    ** E_LOC_NONE     -- ref-load     -> + E_LOADED (int rvalue)
-    ** E_LOC_PRIMARY  -- ref-load     -> + E_LOADED (unchanged)
-    ** E_LOC_<else>   -- ref-load     -> + E_LOADED (reference lvalue)
-    ** + E_ADDRESS_OF -- ref-load     -> + E_LOADED (address rvalue)
-    ** E_LOC_NONE     -- val-load     -> E_LOC_PRIMARY (int rvalue)
-    ** E_LOC_PRIMARY  -- val-load     -> E_LOC_PRIMARY (unchanged)
-    ** E_LOC_<else>   -- val-load     -> E_LOC_PRIMARY (rvalue/delegate)
-    ** + E_ADDRESS_OF -- val-load     -> E_LOC_PRIMARY (address rvalue)
-    ** E_LOC_NONE     -- take address -> (error)
-    ** E_LOC_PRIMARY  -- take address -> + E_ADDRESS_OF (or error)
-    ** E_LOC_EXPR     -- take address -> E_LOC_PRIMARY (address)
-    ** E_LOC_<else>   -- take address -> + E_ADDRESS_OF (address)
-    ** + E_ADDRESS_OF -- take address -> (error)
-    ** E_LOC_NONE     -- dereference  -> E_LOC_ABS (lvalue reference)
-    ** E_LOC_PRIMARY  -- dereference  -> E_LOC_EXPR (lvalue reference)
-    ** E_LOC_<else>   -- dereference  -> E_LOC_EXPR (pointed-to-value, must load)
-    ** + E_ADDRESS_OF -- dereference  -> (lvalue reference)
-    */
-    E_MASK_LOC          = 0x01FF,
-    E_LOC_NONE          = 0x0000,       /* Pure rvalue with no storage */
-    E_LOC_ABS           = 0x0001,       /* Absolute numeric addressed variable */
-    E_LOC_GLOBAL        = 0x0002,       /* Global variable */
-    E_LOC_STATIC        = 0x0004,       /* Local static variable */
-    /* 0x0008 was cc65's E_LOC_REGISTER, a register variable (oocc: gone,
-    ** plans/clean-fork.md, unit 3)
-    */
-    E_LOC_STACK         = 0x0010,       /* Value on the stack */
-    E_LOC_PRIMARY       = 0x0020,       /* Temporary in primary register */
-    E_LOC_EXPR          = 0x0040,       /* A location that the primary register points to */
-    E_LOC_LITERAL       = 0x0080,       /* Literal in the literal pool */
-    E_LOC_CODE          = 0x0100,       /* C code label location (&&Label) */
+/* oocc: the flags are 32 bits, more than an unsigned holds natively (16):
+** every variable, parameter and field that carries them is an ExprFlags, and
+** each constant a uint32_t, so that ~ of one keeps the high bits (oocc#2)
+*/
+typedef uint32_t ExprFlags;
 
-    /* Immutable location addresses (immutable bases and offsets) */
-    E_LOC_CONST         = E_LOC_NONE | E_LOC_ABS | E_LOC_GLOBAL | E_LOC_STATIC |
-                          E_LOC_LITERAL | E_LOC_CODE,
+/* Location: Where is the value we're talking about?
+**
+** Remarks:
+** - E_LOC_<else> refers to any other than E_LOC_NONE and E_LOC_PRIMARY.
+** - E_LOC_EXPR can be regarded as a generalized E_LOC_<else>.
+** - E_LOC_NONE can be regarded as E_LOC_PRIMARY + E_ADDRESS_OF unless
+**    remarked otherwise (see below).
+** - An E_LOC_NONE value is not considered to be an "address".
+** - ref-load doesn't change the location, while rval-load puts into the
+**    primary register a "temporary" that is the straight integer rvalue or
+**    a "delegate" to the real rvalue somewhere else.
+** - ref-load doesn't change the rval/lval category of the expression,
+**    while rval-load converts it to an rvalue if it wasn't.
+** - In practice, ref-load is unimplemented, and can be simulated with
+**    adding E_ADDRESS_OF temporaily through LoadExpr + FinalizeLoad,
+**    whilst val-load is done with LoadExpr + FinalizeRValLoad.
+**
+** E_LOC_NONE     -- ref-load     -> + E_LOADED (int rvalue)
+** E_LOC_PRIMARY  -- ref-load     -> + E_LOADED (unchanged)
+** E_LOC_<else>   -- ref-load     -> + E_LOADED (reference lvalue)
+** + E_ADDRESS_OF -- ref-load     -> + E_LOADED (address rvalue)
+** E_LOC_NONE     -- val-load     -> E_LOC_PRIMARY (int rvalue)
+** E_LOC_PRIMARY  -- val-load     -> E_LOC_PRIMARY (unchanged)
+** E_LOC_<else>   -- val-load     -> E_LOC_PRIMARY (rvalue/delegate)
+** + E_ADDRESS_OF -- val-load     -> E_LOC_PRIMARY (address rvalue)
+** E_LOC_NONE     -- take address -> (error)
+** E_LOC_PRIMARY  -- take address -> + E_ADDRESS_OF (or error)
+** E_LOC_EXPR     -- take address -> E_LOC_PRIMARY (address)
+** E_LOC_<else>   -- take address -> + E_ADDRESS_OF (address)
+** + E_ADDRESS_OF -- take address -> (error)
+** E_LOC_NONE     -- dereference  -> E_LOC_ABS (lvalue reference)
+** E_LOC_PRIMARY  -- dereference  -> E_LOC_EXPR (lvalue reference)
+** E_LOC_<else>   -- dereference  -> E_LOC_EXPR (pointed-to-value, must load)
+** + E_ADDRESS_OF -- dereference  -> (lvalue reference)
+*/
+#define E_MASK_LOC               UINT32_C(0x01FF)
+#define E_LOC_NONE               UINT32_C(0x0000)        /* Pure rvalue with no storage */
+#define E_LOC_ABS                UINT32_C(0x0001)        /* Absolute numeric addressed variable */
+#define E_LOC_GLOBAL             UINT32_C(0x0002)        /* Global variable */
+#define E_LOC_STATIC             UINT32_C(0x0004)        /* Local static variable */
+/* 0x0008 was cc65's E_LOC_REGISTER, a register variable (oocc: gone,
+** plans/clean-fork.md, unit 3)
+*/
+#define E_LOC_STACK              UINT32_C(0x0010)        /* Value on the stack */
+#define E_LOC_PRIMARY            UINT32_C(0x0020)        /* Temporary in primary register */
+#define E_LOC_EXPR               UINT32_C(0x0040)        /* A location that the primary register points to */
+#define E_LOC_LITERAL            UINT32_C(0x0080)        /* Literal in the literal pool */
+#define E_LOC_CODE               UINT32_C(0x0100)        /* C code label location (&&Label) */
 
-    /* Not-so-immutable location addresses (stack offsets may change dynamically) */
-    E_LOC_QUASICONST    = E_LOC_CONST | E_LOC_STACK,
+/* Immutable location addresses (immutable bases and offsets) */
+#define E_LOC_CONST              (E_LOC_NONE | E_LOC_ABS | E_LOC_GLOBAL | E_LOC_STATIC | \
+                                  E_LOC_LITERAL | E_LOC_CODE)
 
-    /* Expression type modifiers */
-    E_ADDRESS_OF        = 0x0400,       /* Expression is the address of the lvalue */
+/* Not-so-immutable location addresses (stack offsets may change dynamically) */
+#define E_LOC_QUASICONST         (E_LOC_CONST | E_LOC_STACK)
 
-    /* lvalue/rvalue in C language's sense */
-    E_MASK_RTYPE        = 0x0800,
-    E_RTYPE_RVAL        = 0x0000,
-    E_RTYPE_LVAL        = 0x0800,
+/* Expression type modifiers */
+#define E_ADDRESS_OF             UINT32_C(0x0400)        /* Expression is the address of the lvalue */
 
-    /* Expression status */
-    E_LOADED            = 0x1000,       /* Expression is loaded in primary */
-    E_CC_SET            = 0x2000,       /* Condition codes are set */
-    E_HAVE_MARKS        = 0x4000,       /* Code marks are valid */
-    E_SIDE_EFFECTS      = 0x8000,       /* Expression has had side effects */
+/* lvalue/rvalue in C language's sense */
+#define E_MASK_RTYPE             UINT32_C(0x0800)
+#define E_RTYPE_RVAL             UINT32_C(0x0000)
+#define E_RTYPE_LVAL             UINT32_C(0x0800)
 
-    /* Optimization hints */
-    E_MASK_NEED         = 0x030000,
-    E_NEED_EAX          = 0x000000,     /* Expression result needs to be loaded in Primary */
-    E_NEED_NONE         = 0x010000,     /* Expression result is unused */
-    E_NEED_TEST         = 0x020000,     /* Expression needs a test to set cc */
+/* Expression status */
+#define E_LOADED                 UINT32_C(0x1000)        /* Expression is loaded in primary */
+#define E_CC_SET                 UINT32_C(0x2000)        /* Condition codes are set */
+#define E_HAVE_MARKS             UINT32_C(0x4000)        /* Code marks are valid */
+#define E_SIDE_EFFECTS           UINT32_C(0x8000)        /* Expression has had side effects */
 
-    /* Expression evaluation requirements.
-    ** Usage: (Flags & E_EVAL_<Flag>) == E_EVAL_<Flag>
-    **
-    ** Remark:
-    ** - Expression result, that is the "final value" of the expression, is no
-    **    more than one of the effects of the whole expression. Effects other
-    **    than it are usually consided "side-effects" in this regard.
-    ** - The compiler front end cannot know things determined by the linker,
-    **    such as the actual address of an object with static storage. What it
-    **    can know is categorized as "compiler-known" here.
-    ** - The concept "immutable" here means that once something is determined
-    **    (not necessarily by the compiler), it will never change. This is not
-    **    the same meaning as the "constant" word in the C standard.
-    ** - The concept "compile-time" ( not to be confued with "compiler-known"),
-    **    or "static" (compared to "run-time" as in "_Static_assert" in C, not
-    **    to be confused with the "static" storage) here means that something
-    **    has no run-time behaviors, enforced by the fact that it generates no
-    **    target code (hence "no-code"). It is closely related to the concepts
-    **    above but not the same.
-    ** - An "unevaluated" expression is special and different from the above:
-    **    while it generates no code, cannot change its "value" (it actually has
-    **    no value), and must be completely handled by the compiler front-end,
-    **    it is unique in that it is not "evaluated" while the others are, and
-    **    the codegen routine of such an expression is usually separated from
-    **    the normally evaluated ones. Therefore it is treated differently from
-    **    the above and uses a separate flag that implies none of the above.
-    ** - The "maybe-unused" flag is to suppress the checking and warning on
-    **    expressions with no effects. It doesn't have any special meanings
-    **    beyond that, and is independent from the E_NEED_<flag>s. All
-    **    "unevaluated" expressions are  flagged as "maybe-unused" just to
-    **    avoid unnecessary warnings.
-    **
-    ** Relationship of some concepts:
-    ** - "no-code" implies "no-side-effects"
-    ** - "immutable" = "compiler-known" OR "no-code"
-    ** - "constant expression" in C = "compiler-known" AND "no-code", with minor differences
-    */
-    E_MASK_EVAL             = 0xFC0000,
-    E_EVAL_NONE             = 0x000000, /* No requirements */
-    E_EVAL_IMMUTABLE_RESULT = 0x040000, /* Expression result must be immutable */
-    E_EVAL_COMPILER_KNOWN   = 0x0C0000, /* Expression result must be known to the compiler */
-    E_EVAL_NO_SIDE_EFFECTS  = 0x100000, /* Evaluation must have no side effects */
-    E_EVAL_NO_CODE          = 0x340000, /* Evaluation must generate no code */
-    E_EVAL_MAYBE_UNUSED     = 0x400000, /* Expression result may be unused */
-    E_EVAL_UNEVAL           = 0xC00000, /* Expression is unevaluated */
+/* Optimization hints */
+#define E_MASK_NEED              UINT32_C(0x030000)
+#define E_NEED_EAX               UINT32_C(0x000000)      /* Expression result needs to be loaded in Primary */
+#define E_NEED_NONE              UINT32_C(0x010000)      /* Expression result is unused */
+#define E_NEED_TEST              UINT32_C(0x020000)      /* Expression needs a test to set cc */
 
-    /* Expression result must be known to the compiler and generate no code to load */
-    E_EVAL_C_CONST          = E_EVAL_COMPILER_KNOWN | E_EVAL_NO_CODE,
+/* Expression evaluation requirements.
+** Usage: (Flags & E_EVAL_<Flag>) == E_EVAL_<Flag>
+**
+** Remark:
+** - Expression result, that is the "final value" of the expression, is no
+**    more than one of the effects of the whole expression. Effects other
+**    than it are usually consided "side-effects" in this regard.
+** - The compiler front end cannot know things determined by the linker,
+**    such as the actual address of an object with static storage. What it
+**    can know is categorized as "compiler-known" here.
+** - The concept "immutable" here means that once something is determined
+**    (not necessarily by the compiler), it will never change. This is not
+**    the same meaning as the "constant" word in the C standard.
+** - The concept "compile-time" ( not to be confued with "compiler-known"),
+**    or "static" (compared to "run-time" as in "_Static_assert" in C, not
+**    to be confused with the "static" storage) here means that something
+**    has no run-time behaviors, enforced by the fact that it generates no
+**    target code (hence "no-code"). It is closely related to the concepts
+**    above but not the same.
+** - An "unevaluated" expression is special and different from the above:
+**    while it generates no code, cannot change its "value" (it actually has
+**    no value), and must be completely handled by the compiler front-end,
+**    it is unique in that it is not "evaluated" while the others are, and
+**    the codegen routine of such an expression is usually separated from
+**    the normally evaluated ones. Therefore it is treated differently from
+**    the above and uses a separate flag that implies none of the above.
+** - The "maybe-unused" flag is to suppress the checking and warning on
+**    expressions with no effects. It doesn't have any special meanings
+**    beyond that, and is independent from the E_NEED_<flag>s. All
+**    "unevaluated" expressions are  flagged as "maybe-unused" just to
+**    avoid unnecessary warnings.
+**
+** Relationship of some concepts:
+** - "no-code" implies "no-side-effects"
+** - "immutable" = "compiler-known" OR "no-code"
+** - "constant expression" in C = "compiler-known" AND "no-code", with minor differences
+*/
+#define E_MASK_EVAL              UINT32_C(0xFC0000)
+#define E_EVAL_NONE              UINT32_C(0x000000)      /* No requirements */
+#define E_EVAL_IMMUTABLE_RESULT  UINT32_C(0x040000)      /* Expression result must be immutable */
+#define E_EVAL_COMPILER_KNOWN    UINT32_C(0x0C0000)      /* Expression result must be known to the compiler */
+#define E_EVAL_NO_SIDE_EFFECTS   UINT32_C(0x100000)      /* Evaluation must have no side effects */
+#define E_EVAL_NO_CODE           UINT32_C(0x340000)      /* Evaluation must generate no code */
+#define E_EVAL_MAYBE_UNUSED      UINT32_C(0x400000)      /* Expression result may be unused */
+#define E_EVAL_UNEVAL            UINT32_C(0xC00000)      /* Expression is unevaluated */
 
-    /* oocc C4(e): natively in the large data model, an E_LOC_EXPR whose
-    ** address in the primary is a static object's element, so in the data
-    ** bank (spec/abi-65816.md 9.3): A and X hold all 24 bits as for any
-    ** pointer, and the templates may reach it by its low 16 through DBR
-    ** (9.4). Set only by parseadd's subscript of a static by name, after
-    ** ED_IndExpr; cleared wherever the location changes, and kept by none of
-    ** the masks below.
-    */
-    E_DATA_BANK             = 0x1000000,
+/* Expression result must be known to the compiler and generate no code to load */
+#define E_EVAL_C_CONST           (E_EVAL_COMPILER_KNOWN | E_EVAL_NO_CODE)
 
-    /* oocc, the upstream fixes (review F1): natively, the address of a
-    ** static object, a global or a literal whose constant offset, folded by
-    ** pointer arithmetic (expr.c's WrapAddrOffs), lies outside the object
-    ** (from $8000 where its size isn't known): loaded as 24 bits its bank is
-    ** the object's, ^sym, as a variable index's is, and as an immediate it
-    ** is taken in 16 bits (CF_OBJBANK). An integer's fold clears it; kept by
-    ** none of the masks below.
-    */
-    E_OBJ_BANK              = 0x2000000,
+/* oocc C4(e): natively in the large data model, an E_LOC_EXPR whose
+** address in the primary is a static object's element, so in the data
+** bank (spec/abi-65816.md 9.3): A and X hold all 24 bits as for any
+** pointer, and the templates may reach it by its low 16 through DBR
+** (9.4). Set only by parseadd's subscript of a static by name, after
+** ED_IndExpr; cleared wherever the location changes, and kept by none of
+** the masks below.
+*/
+#define E_DATA_BANK              UINT32_C(0x1000000)
 
-    /* oocc, the upstream fixes (the second review, N1): natively, the address
-    ** of a static object, a global or a literal whose offset an integer's
-    ** fold changed, as in (char *) ((long) buf + 0x10000L): in the large
-    ** model, a later constant pointer step on it is folded as upstream folds
-    ** it, the 24-bit sum (expr.c's WrapAddrOffs). Kept by none of the masks
-    ** below.
-    */
-    E_INT_OFFS              = 0x4000000,
+/* oocc, the upstream fixes (review F1): natively, the address of a
+** static object, a global or a literal whose constant offset, folded by
+** pointer arithmetic (expr.c's WrapAddrOffs), lies outside the object
+** (from $8000 where its size isn't known): loaded as 24 bits its bank is
+** the object's, ^sym, as a variable index's is, and as an immediate it
+** is taken in 16 bits (CF_OBJBANK). An integer's fold clears it; kept by
+** none of the masks below.
+*/
+#define E_OBJ_BANK               UINT32_C(0x2000000)
 
-    /* oocc (N4, plans/struct-rvalue.md): natively, a struct that C says is
-    ** no lvalue though it is loaded as one, so that its loads are as they
-    ** were (a comma's result, a struct assignment's value referenced in the
-    ** primary, a "?:" of a struct loaded by its address when its arms aren't
-    ** loaded), and its members: an assignment, ++, -- or & on it is refused
-    ** as on an rvalue (ED_IsModifiable). Cleared where the location changes
-    ** (ED_FinalizeRValLoad, ED_AddrExpr, ED_IndExpr), and kept by none of the
-    ** masks below.
-    */
-    E_NOT_LVAL              = 0x8000000,
+/* oocc, the upstream fixes (the second review, N1): natively, the address
+** of a static object, a global or a literal whose offset an integer's
+** fold changed, as in (char *) ((long) buf + 0x10000L): in the large
+** model, a later constant pointer step on it is folded as upstream folds
+** it, the 24-bit sum (expr.c's WrapAddrOffs). Kept by none of the masks
+** below.
+*/
+#define E_INT_OFFS               UINT32_C(0x4000000)
 
-    /* Flags to combine from subexpressions */
-    E_MASK_VIRAL            = E_SIDE_EFFECTS,
+/* oocc (N4, plans/struct-rvalue.md): natively, a struct that C says is
+** no lvalue though it is loaded as one, so that its loads are as they
+** were (a comma's result, a struct assignment's value referenced in the
+** primary, a "?:" of a struct loaded by its address when its arms aren't
+** loaded), and its members: an assignment, ++, -- or & on it is refused
+** as on an rvalue (ED_IsModifiable). Cleared where the location changes
+** (ED_FinalizeRValLoad, ED_AddrExpr, ED_IndExpr), and kept by none of the
+** masks below.
+*/
+#define E_NOT_LVAL               UINT32_C(0x8000000)
 
-    /* Flags to keep in subexpressions of most operations other than ternary */
-    E_MASK_KEEP_SUBEXPR     = E_MASK_EVAL,
+/* Flags to combine from subexpressions */
+#define E_MASK_VIRAL             (E_SIDE_EFFECTS)
 
-    /* Flags to keep for the two result subexpressions of the ternary operation */
-    E_MASK_KEEP_RESULT      = E_MASK_NEED | E_MASK_EVAL,
+/* Flags to keep in subexpressions of most operations other than ternary */
+#define E_MASK_KEEP_SUBEXPR      (E_MASK_EVAL)
 
-    /* Flags to keep when using the ED_Make functions */
-    E_MASK_KEEP_MAKE        = E_HAVE_MARKS | E_MASK_KEEP_RESULT,
-};
+/* Flags to keep for the two result subexpressions of the ternary operation */
+#define E_MASK_KEEP_RESULT       (E_MASK_NEED | E_MASK_EVAL)
+
+/* Flags to keep when using the ED_Make functions */
+#define E_MASK_KEEP_MAKE         (E_HAVE_MARKS | E_MASK_KEEP_RESULT)
 
 /* Forward */
 struct Literal;
@@ -245,7 +249,7 @@ struct Literal;
 typedef struct ExprDesc ExprDesc;
 struct ExprDesc {
     const Type*         Type;           /* C type of the expression */
-    unsigned            Flags;          /* Properties of the expression */
+    ExprFlags           Flags;          /* Properties of the expression */
     uintptr_t           Name;           /* Name pointer or label number */
     struct SymEntry*    Sym;            /* Symbol table entry if any */
     struct SymEntry*    StoreSym;       /* oocc: the variable this lvalue lies in, named directly (x, x.m,
@@ -288,13 +292,13 @@ ExprDesc* ED_Init (ExprDesc* Expr);
 
 
 
-static inline int ED_GetLoc (const ExprDesc* Expr)
+static inline ExprFlags ED_GetLoc (const ExprDesc* Expr)
 /* Return the location flags from the expression */
 {
     return (Expr->Flags & E_MASK_LOC);
 }
 
-static inline int ED_GetNeeds (const ExprDesc* Expr)
+static inline ExprFlags ED_GetNeeds (const ExprDesc* Expr)
 /* Get flags about what the expression needs. */
 {
     return (Expr->Flags & E_MASK_NEED);

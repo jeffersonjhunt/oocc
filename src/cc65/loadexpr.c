@@ -52,7 +52,7 @@
 
 
 
-static unsigned PtrOffsLow (const ExprDesc* Expr)
+static CGFlags PtrOffsLow (const ExprDesc* Expr)
 /* oocc, the r0 pointer stage (plans/r0-pointer.md, step 2): in the large data
 ** model, a pointer plus a constant offset (&p->m, and &p[k] now that p[k]
 ** keeps k as the offset) is added on the low word, as C4(e) adds p + k
@@ -65,7 +65,7 @@ static unsigned PtrOffsLow (const ExprDesc* Expr)
 
 
 
-static void LoadAddress (unsigned Flags, ExprDesc* Expr)
+static void LoadAddress (CGFlags Flags, ExprDesc* Expr)
 /* Load the primary register with some address value. */
 {
     switch (ED_GetLoc (Expr)) {
@@ -109,13 +109,13 @@ static void LoadAddress (unsigned Flags, ExprDesc* Expr)
             break;
 
         default:
-            Internal ("Unknown address type: %04X", Expr->Flags);
+            Internal ("Unknown address type: %04lX", (unsigned long) Expr->Flags);
     }
 }
 
 
 
-void LoadExpr (unsigned Flags, struct ExprDesc* Expr)
+void LoadExpr (CGFlags Flags, struct ExprDesc* Expr)
 /* Load an expression into the primary register if it is not already there.
 ** If Flags contains any CF_TYPEMASK bits, it then overrides the codegen type
 ** info that would be otherwise taken from the expression type.
@@ -132,7 +132,7 @@ void LoadExpr (unsigned Flags, struct ExprDesc* Expr)
         ** the high byte anyway and may therefore load just the low byte.
         */
         int AdjustBitField = 0;
-        unsigned BitFieldFullWidthFlags = 0;
+        CGFlags BitFieldFullWidthFlags = 0;
         if ((Flags & CF_TYPEMASK) == 0) {
             if (IsTypeFragBitField (Expr->Type)) {
                 /* We need to adjust the bits in this case.  */
@@ -243,7 +243,7 @@ void LoadExpr (unsigned Flags, struct ExprDesc* Expr)
                 break;
 
             default:
-                Internal ("Invalid location in LoadExpr: 0x%04X", ED_GetLoc (Expr));
+                Internal ("Invalid location in LoadExpr: 0x%04lX", (unsigned long) ED_GetLoc (Expr));
         }
 
         /* Handle bit fields if necessary. The actual type may have been casted or converted,

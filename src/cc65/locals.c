@@ -121,7 +121,7 @@ static int AutoInitable (const Type* T)
 static void ParseAutoDecl (Declarator* Decl)
 /* Parse the declarator of an auto variable. */
 {
-    unsigned  Flags;
+    CGFlags  Flags;
     SymEntry* Sym;
 
     /* Determine if this is a compound variable */
@@ -493,7 +493,7 @@ static int ParseOneDecl (DeclSpec* Spec)
             /* Static variable */
             ParseStaticDecl (&Decl);
         } else {
-            Internal ("Invalid storage class in ParseOneDecl: %04X", Decl.StorageClass);
+            Internal ("Invalid storage class in ParseOneDecl: %04lX", (unsigned long) Decl.StorageClass);
         }
 
         /* oocc: natively, one marked unused counts as read, so that it isn't

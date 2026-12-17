@@ -33,14 +33,7 @@
 
 
 
-/* The compiler must use the same floating point arithmetic as the target
-** platform, otherwise expressions will yield a different result when
-** evaluated in the compiler or on the target platform. Since writing a target
-** and source library is almost double the work, we will at least add the
-** hooks here, and define functions for a plug in library that may be added
-** at a later time. Currently we use the builtin data types of the compiler
-** that translates cc65.
-*/
+/* oocc: what the compiler needs of floating point, in integers (fp.h, oocc#2) */
 
 
 
@@ -48,18 +41,6 @@
 
 /* common */
 #include "fp.h"
-#include "xmalloc.h"
-
-
-
-/*****************************************************************************/
-/*                                   Data                                    */
-/*****************************************************************************/
-
-
-
-#define F_SIZE  sizeof(float)
-#define D_SIZE  sizeof(float)           /* NOT double! */
 
 
 
@@ -72,83 +53,7 @@
 size_t FP_F_Size (void)
 /* Return the size of the data type float */
 {
-    return F_SIZE;
-}
-
-
-
-unsigned char* FP_F_Data (Float Val)
-/* Return the raw data of a float in a malloc'ed buffer. Free after use. */
-{
-    return memcpy (xmalloc (F_SIZE), &Val.V, F_SIZE);
-}
-
-
-
-Float FP_F_Make (float Val)
-/* Make a floating point variable from a float value */
-{
-    Float D;
-    D.V = Val;
-    return D;
-}
-
-
-
-Float FP_F_FromInt (long Val)
-/* Convert an integer into a floating point variable */
-{
-    Float D;
-    D.V = (float) Val;
-    return D;
-}
-
-
-
-float FP_F_ToFloat (Float Val)
-/* Convert a Float into a native float */
-{
-    return Val.V;
-}
-
-
-
-Float FP_F_Add (Float Left, Float Right)
-/* Add two floats */
-{
-    Float D;
-    D.V = Left.V + Right.V;
-    return D;
-}
-
-
-
-Float FP_F_Sub (Float Left, Float Right)
-/* Subtract two floats */
-{
-    Float D;
-    D.V = Left.V - Right.V;
-    return D;
-}
-
-
-
-Float FP_F_Mul (Float Left, Float Right)
-/* Multiply two floats */
-{
-    Float D;
-    D.V = Left.V * Right.V;
-    return D;
-}
-
-
-
-Float FP_F_Div (Float Left, Float Right)
-/* Divide two floats */
-{
-    Float D;
-    D.V = Left.V / Right.V;
-    return D;
+    return 4;
 }
 
 
@@ -156,83 +61,225 @@ Float FP_F_Div (Float Left, Float Right)
 size_t FP_D_Size (void)
 /* Return the size of the data type double */
 {
-    return D_SIZE;
+    return 4;           /* NOT double's 8: cc65's double is a float */
 }
 
 
 
-unsigned char* FP_D_Data (Double Val)
-/* Return the raw data of a double in a malloc'ed buffer. Free after use. */
+static int IsZero (const Double* D, unsigned From, unsigned To)
+/* Are D's limbs From to To-1 all zero? */
 {
-    float F = (float) Val.V;
-    return memcpy (xmalloc (F_SIZE), &F, F_SIZE);
+    while (From < To) {
+        if (D->W[From++] != 0) {
+            return 0;
+        }
+    }
+    return 1;
 }
 
 
 
-Double FP_D_Make (double Val)
-/* Make a floating point variable from a float value */
+static unsigned MulSmall (Double* D, unsigned From, unsigned M)
+/* D's limbs from From up times M (at most 16); return what carries out of the
+** top limb
+*/
+{
+    unsigned long Carry = 0;
+    unsigned I;
+    for (I = From; I < FP_D_LIMBS; ++I) {
+        Carry += (unsigned long) D->W[I] * M;
+        D->W[I] = (unsigned short) (Carry & 0xFFFF);
+        Carry >>= 16;
+    }
+    return (unsigned) Carry;
+}
+
+
+
+static unsigned DivSmall (Double* D, unsigned From, unsigned M)
+/* D's limbs from From up divided by M (at most 16); return the remainder */
+{
+    unsigned long Rem = 0;
+    unsigned I = FP_D_LIMBS;
+    while (I > From) {
+        --I;
+        Rem = (Rem << 16) | D->W[I];
+        D->W[I] = (unsigned short) (Rem / M);
+        Rem %= M;
+    }
+    return (unsigned) Rem;
+}
+
+
+
+Double FP_D_FromULong (unsigned long Val)
+/* An integer as a Double */
 {
     Double D;
-    D.V = Val;
+    unsigned I;
+    memset (&D, 0, sizeof (D));
+    for (I = FP_D_FRAC; I < FP_D_LIMBS && Val != 0; ++I) {
+        D.W[I] = (unsigned short) (Val & 0xFFFF);
+        /* (two shifts: one of 16 is the whole of a 16-bit type) */
+        Val = (Val >> 8) >> 8;
+    }
     return D;
 }
 
 
 
-
-Double FP_D_FromInt (long Val)
-/* Convert an integer into a floating point variable */
+int FP_D_AddDigit (Double* Val, unsigned Digit, unsigned Base)
+/* *Val, an integer, times Base plus Digit: a constant's digits, the
+** fraction's too, make an integer, which FP_D_Scale then scales. Return 0 if
+** it has no room for another digit: *Val is unchanged, but for noting that a
+** digit other than 0 was lost.
+*/
 {
-    Double D;
-    D.V = Val;
+    Double D = *Val;
+    unsigned long Carry;
+    unsigned I;
+    if (MulSmall (&D, FP_D_FRAC, Base) != 0 || (D.W[FP_D_LIMBS - 1] & 0x8000) != 0) {
+        /* (kept below 2^63, so that the digits are all an integer) */
+        if (Digit != 0) {
+            Val->Lost = 1;
+        }
+        return 0;
+    }
+    Carry = Digit;
+    for (I = FP_D_FRAC; I < FP_D_LIMBS && Carry != 0; ++I) {
+        Carry += D.W[I];
+        D.W[I] = (unsigned short) (Carry & 0xFFFF);
+        Carry >>= 16;
+    }
+    *Val = D;
+    return 1;
+}
+
+
+
+Double FP_D_Scale (Double Val, unsigned Base, int Negative, unsigned Exp)
+/* Val times Base to the power Exp, or divided by it if Negative */
+{
+    while (Exp-- > 0) {
+        if (Negative) {
+            if (DivSmall (&Val, 0, Base) != 0) {
+                Val.Lost = 1;
+            }
+        } else if (MulSmall (&Val, 0, Base) != 0) {
+            Val.Lost = 1;
+        }
+    }
+    if (IsZero (&Val, 0, FP_D_LIMBS)) {
+        Val.Neg = 0;
+    }
+    return Val;
+}
+
+
+
+Double FP_D_Neg (Double Val)
+/* -Val */
+{
+    if (!IsZero (&Val, 0, FP_D_LIMBS) || Val.Lost) {
+        Val.Neg = !Val.Neg;
+    }
+    return Val;
+}
+
+
+
+long FP_D_ToLong (Double Val)
+/* Val as a long, its fraction dropped (towards zero), its integer part taken
+** modulo the long's range as a cast from unsigned long takes it
+*/
+{
+    unsigned long V = 0;
+    unsigned I = FP_D_LIMBS;
+    while (I > FP_D_FRAC) {
+        /* (two shifts: one of 16 is the whole of a 16-bit type) */
+        V = ((V << 8) << 8) | Val.W[--I];
+    }
+    if (Val.Neg) {
+        V = 0 - V;
+    }
+    return (long) V;
+}
+
+
+
+int FP_D_IsLong (Double Val)
+/* Is Val an integer that a 64-bit long holds exactly, as converting it to one
+** and back would show? (The same answer whatever long's size on this host.)
+*/
+{
+    return !Val.Lost && IsZero (&Val, 0, FP_D_FRAC) &&
+           (Val.W[FP_D_LIMBS - 1] & 0x8000) == 0;
+}
+
+
+
+static unsigned NextDigit (Double* F)
+/* F, a fraction, times 10: return the digit that leaves it */
+{
+    unsigned D;
+    MulSmall (F, 0, 10);
+    D = F->W[FP_D_FRAC];
+    F->W[FP_D_FRAC] = 0;
     return D;
 }
 
 
 
-double FP_D_ToFloat (Double Val)
-/* Convert a Double into a native double */
+void FP_D_ToStr (char* Buf, size_t Size, Double Val)
+/* Val as printf's %f writes it: its integer part, a point and six digits,
+** rounded to nearest (a tie to even). Size is at least FP_D_STRSIZE.
+*/
 {
-    return Val.V;
-}
+    Double F = Val;     /* The fraction, its digits taken out one by one */
+    Double I = Val;     /* The integer part */
+    char Frac[7];
+    char Int[21];
+    unsigned N, Next;
+    int K;
 
+    /* The fraction's six digits, then the seventh and the rest, which round them */
+    memset (&F.W[FP_D_FRAC], 0, (FP_D_LIMBS - FP_D_FRAC) * sizeof (F.W[0]));
+    memset (&I.W[0], 0, FP_D_FRAC * sizeof (I.W[0]));
+    for (K = 0; K < 6; ++K) {
+        Frac[K] = (char) ('0' + NextDigit (&F));
+    }
+    Frac[6] = '\0';
+    Next = NextDigit (&F);
+    if (Next > 5 ||
+        (Next == 5 && (!IsZero (&F, 0, FP_D_FRAC) || Val.Lost || (Frac[5] - '0') % 2 != 0))) {
+        /* Round up: a carry out of the fraction goes to the integer part */
+        for (K = 5; K >= 0 && Frac[K] == '9'; --K) {
+            Frac[K] = '0';
+        }
+        if (K >= 0) {
+            ++Frac[K];
+        } else {
+            unsigned L = FP_D_FRAC;
+            while (L < FP_D_LIMBS && ++I.W[L] == 0) {
+                ++L;
+            }
+        }
+    }
 
+    /* The integer part's digits, from the last */
+    N = sizeof (Int);
+    Int[--N] = '\0';
+    do {
+        Int[--N] = (char) ('0' + DivSmall (&I, FP_D_FRAC, 10));
+    } while (N > 0 && !IsZero (&I, FP_D_FRAC, FP_D_LIMBS));
 
-Double FP_D_Add (Double Left, Double Right)
-/* Add two floats */
-{
-    Double D;
-    D.V = Left.V + Right.V;
-    return D;
-}
-
-
-
-Double FP_D_Sub (Double Left, Double Right)
-/* Subtract two floats */
-{
-    Double D;
-    D.V = Left.V - Right.V;
-    return D;
-}
-
-
-
-Double FP_D_Mul (Double Left, Double Right)
-/* Multiply two floats */
-{
-    Double D;
-    D.V = Left.V * Right.V;
-    return D;
-}
-
-
-
-Double FP_D_Div (Double Left, Double Right)
-/* Divide two floats */
-{
-    Double D;
-    D.V = Left.V / Right.V;
-    return D;
+    if (Size > 0) {
+        Buf[0] = '\0';
+        if (Val.Neg) {
+            strncat (Buf, "-", Size - 1);
+        }
+        strncat (Buf, Int + N, Size - 1 - strlen (Buf));
+        strncat (Buf, ".", Size - 1 - strlen (Buf));
+        strncat (Buf, Frac, Size - 1 - strlen (Buf));
+    }
 }

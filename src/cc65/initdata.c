@@ -176,7 +176,7 @@ static void ClosingCurlyBraces (unsigned BracesExpected)
 
 
 
-static unsigned AddrType (const ExprDesc* Expr)
+static CGFlags AddrType (const ExprDesc* Expr)
 /* oocc: natively, an address is stored in its type's size: 4 bytes in a
 ** function pointer or a long. Upstream stores every address in 2 bytes.
 ** And an address whose offset lies outside its object (E_OBJ_BANK) is
@@ -232,7 +232,7 @@ static void DefineData (ExprDesc* Expr)
             break;
 
         default:
-            Internal ("Unknown constant type: 0x%04X", ED_GetLoc (Expr));
+            Internal ("Unknown constant type: 0x%04lX", (unsigned long) ED_GetLoc (Expr));
     }
 }
 

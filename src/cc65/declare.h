@@ -89,7 +89,7 @@ enum typespec_t {
 /* Result of ParseDeclSpec */
 typedef struct DeclSpec DeclSpec;
 struct DeclSpec {
-    unsigned    StorageClass;           /* One of the SC_xxx flags      */
+    SymFlags    StorageClass;           /* One of the SC_xxx flags      */
     Type        Type[MAXTYPELEN];       /* Type of the declaration spec */
     unsigned    Flags;                  /* Bitmapped flags              */
 };
@@ -97,7 +97,7 @@ struct DeclSpec {
 /* Result of ParseDecl */
 typedef struct Declarator Declarator;
 struct Declarator {
-    unsigned    StorageClass;           /* A set of SC_xxx flags */
+    SymFlags    StorageClass;           /* A set of SC_xxx flags */
     Type        Type[MAXTYPELEN];       /* The type */
     ident       Ident;                  /* The identifier, if any*/
     Collection* Attributes;             /* Attributes if any */
@@ -144,7 +144,7 @@ int ParseDecl (DeclSpec* Spec, Declarator* D, declmode_t Mode);
 ** Return 1 otherwise.
 */
 
-void ParseDeclSpec (DeclSpec* Spec, typespec_t TSFlags, unsigned DefStorage);
+void ParseDeclSpec (DeclSpec* Spec, typespec_t TSFlags, SymFlags DefStorage);
 /* Parse a declaration specification */
 
 void CheckEmptyDecl (const DeclSpec* Spec);

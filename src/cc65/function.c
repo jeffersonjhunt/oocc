@@ -378,7 +378,7 @@ void NewFunc (SymEntry* Func, FuncDesc* D)
     int         ParamComplete;  /* If all paramemters have complete types */
     SymEntry*   Param;
     const Type* ReturnType;     /* Return type */
-    int         StmtFlags;      /* Flow control flags for the function compound */
+    StatementFlags   StmtFlags;      /* Flow control flags for the function compound */
 
     /* Remember this function descriptor used for definition */
     GetFuncDesc (Func->Type)->FuncDef = D;

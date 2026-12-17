@@ -67,7 +67,7 @@ static void CopyStruct (ExprDesc* LExpr, ExprDesc* RExpr)
     const Type* ltype  = LExpr->Type;
     const Type* stype  = GetStructReplacementType (ltype);
     int         UseReg = (stype != ltype);
-    unsigned    Far;
+    CGFlags     Far;
 
     if (UseReg) {
         /* Back up the address of lhs only if it is in the primary */
@@ -156,9 +156,9 @@ void DoIncDecBitField (ExprDesc* Expr, long Val, unsigned KeepResult)
 /* Process inc/dec for bit-field */
 {
     int         AddrSP;
-    unsigned    Flags;                  /* Internal codegen flags */
+    CGFlags    Flags;                  /* Internal codegen flags */
     unsigned    Mask;
-    unsigned    ChunkFlags;
+    CGFlags    ChunkFlags;
     const Type* ChunkType;
 
     /* Determine the type to operate on the whole byte chunk containing the bit-field */
@@ -241,8 +241,8 @@ static void OpAssignBitField (const GenDesc* Gen, ExprDesc* Expr, const char* Op
     CodeMark PushPos;
     int      AddrSP;
     unsigned Mask;
-    unsigned Flags;
-    unsigned ChunkFlags;
+    CGFlags Flags;
+    CGFlags ChunkFlags;
     const Type* ChunkType;
 
     ED_Init (&Expr2);
@@ -375,7 +375,7 @@ static void OpAssignBitField (const GenDesc* Gen, ExprDesc* Expr, const char* Op
 
                 /* Adjust the types of the operands if needed */
                 if (Gen->Func == g_div || Gen->Func == g_mod) {
-                    unsigned AdjustedFlags = Flags;
+                    CGFlags AdjustedFlags = Flags;
                     if (Expr->Type->A.B.Width < INT_BITS || IsSignSigned (Expr->Type)) {
                         AdjustedFlags = (Flags & ~CF_UNSIGNED) | CF_CONST;
                         AdjustedFlags = g_typeadjust (AdjustedFlags, CG_TypeOf (Expr2.Type) | CF_CONST);
@@ -398,7 +398,7 @@ static void OpAssignBitField (const GenDesc* Gen, ExprDesc* Expr, const char* Op
 
             /* Adjust the types of the operands if needed */
             if (Gen->Func == g_div || Gen->Func == g_mod) {
-                unsigned AdjustedFlags = Flags;
+                CGFlags AdjustedFlags = Flags;
                 if (Expr->Type->A.B.Width < INT_BITS || IsSignSigned (Expr->Type)) {
                     AdjustedFlags = (Flags & ~CF_UNSIGNED) | CF_CONST;
                     AdjustedFlags = g_typeadjust (AdjustedFlags, CG_TypeOf (Expr2.Type) | CF_CONST);
@@ -465,7 +465,7 @@ static void OpAssignArithmetic (const GenDesc* Gen, ExprDesc* Expr, const char* 
     ExprDesc Expr2;
     CodeMark PushPos;
 
-    unsigned Flags;
+    CGFlags Flags;
     int MustScale;
 
     ED_Init (&Expr2);
@@ -719,8 +719,8 @@ void OpAddSubAssign (const GenDesc* Gen, ExprDesc *Expr, const char* Op)
 /* Parse a "+=" or "-=" operation */
 {
     ExprDesc Expr2;
-    unsigned lflags;
-    unsigned rflags;
+    CGFlags lflags;
+    CGFlags rflags;
     int      MustScale;
 
     /* We currently only handle non-bit-fields in some addressing modes here */
@@ -843,7 +843,7 @@ void OpAddSubAssign (const GenDesc* Gen, ExprDesc *Expr, const char* Op)
             break;
 
         default:
-            Internal ("Invalid location in Store(): 0x%04X", ED_GetLoc (Expr));
+            Internal ("Invalid location in Store(): 0x%04lX", (unsigned long) ED_GetLoc (Expr));
     }
 
     /* Expression is an rvalue in the primary now */

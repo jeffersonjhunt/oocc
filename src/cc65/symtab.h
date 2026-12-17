@@ -168,26 +168,26 @@ SymEntry FindStructField (const Type* TypeArray, const char* Name);
 
 
 
-SymEntry* AddEnumSym (const char* Name, unsigned Flags, const Type* Type, SymTable* Tab, unsigned* DSFlags);
+SymEntry* AddEnumSym (const char* Name, SymFlags Flags, const Type* Type, SymTable* Tab, unsigned* DSFlags);
 /* Add an enum tag entry and return it */
 
-SymEntry* AddStructSym (const char* Name, unsigned Flags, unsigned Size, SymTable* Tab, unsigned* DSFlags);
+SymEntry* AddStructSym (const char* Name, SymFlags Flags, unsigned Size, SymTable* Tab, unsigned* DSFlags);
 /* Add a struct/union tag entry and return it */
 
 SymEntry* AddBitField (const char* Name, const Type* Type, unsigned Offs,
                        unsigned BitOffs, unsigned BitWidth, int SignednessSpecified);
 /* Add a bit field to the local symbol table and return the symbol entry */
 
-SymEntry* AddConstSym (const char* Name, const Type* T, unsigned Flags, long Val);
+SymEntry* AddConstSym (const char* Name, const Type* T, SymFlags Flags, long Val);
 /* Add an constant symbol to the symbol table and return it */
 
-SymEntry* AddLabelSym (const char* Name, unsigned Flags);
+SymEntry* AddLabelSym (const char* Name, SymFlags Flags);
 /* Add a goto label to the symbol table */
 
-SymEntry* AddLocalSym (const char* Name, const Type* T, unsigned Flags, int Offs);
+SymEntry* AddLocalSym (const char* Name, const Type* T, SymFlags Flags, int Offs);
 /* Add a local or struct/union field symbol and return the symbol entry */
 
-SymEntry* AddGlobalSym (const char* Name, const Type* T, unsigned Flags);
+SymEntry* AddGlobalSym (const char* Name, const Type* T, SymFlags Flags);
 /* Add an external or global symbol to the symbol table and return the entry */
 
 

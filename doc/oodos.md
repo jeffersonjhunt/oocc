@@ -304,7 +304,7 @@ and compares them with oodos's `mk816.py`'s.
 The assembler and the linker build as OODOS programs too, from the same sources as the host's:
 
 ```
-make oodos-tools        # after make bin lib: oodos/CA65.816 and oodos/LD65.816, each with its map
+make oodos-tools        # after make bin lib: oodos/CA65.816, LD65.816 and CC65.816, each with its map
 ```
 
 `src/oodos-tools.sh` compiles every module with `cc65 -t oodos -O` (LARGE), places each file's code in one of
@@ -353,6 +353,30 @@ ld65's time with `oodos.lib` goes mostly to reading the library's modules.
 **Limits.** One C object is at most 64 KB under OODOS, so a table that grows with the input (a `Collection` of
 pointers holds at most 16,382) limits one source file to roughly 25-45 KB of code. `test/oodos/asm.sh` checks them
 (below).
+
+## cc65 on the OO-2
+
+`make oodos-tools` builds `oodos/CC65.816` too: the compiler, from the same sources as the host's, linked the same
+way (LARGE, its code in nine banks of its own and the library's), with OODOS's largest stack, 16,384 bytes. Its
+flags are 32 bits in types of their own, so they keep their high bits where `unsigned` is 16. It is for small files
+so far: on test/oodos's C files it writes what the host's cc65 writes, and `test/oodos/cc.sh` checks that, but over
+the whole of cc65's test corpus it still differs from the host in places, and a 1,000-line file compiled with `-O`
+runs past its stack. As with ca65, no search path is built in: give `-I` the folder of `include/`.
+
+```
+CC65.816 -t oodos -I T:/OOCC/INCLUDE -o HELLO.S HELLO.C
+```
+
+**Limits.** Line numbers are 16 bits on the OO-2 (cc65's and ca65's `unsigned`), so a source file, with its
+includes counted apart, has at most 65,535 lines; a `#line` past that is reported wrong. Its stack is OODOS's
+largest, and a deep enough expression or statement nesting can still reach its bottom.
+
+`test/oodos/cc.sh` runs CC65.816 as `asm.sh` runs the assembler: each compile on the OO-2 against the same command
+run by the host's cc65 on a copy of the same files, the messages, exit and output compared. The gate runs a subset
+(`OOCC_OODOS_CC=subset`: test/oodos's C files and two of the corpus's, 7 runs, about a minute and a half on 16
+CPUs); `OOCC_OODOS_CC=all` adds the corpus, about half an hour there. `util/selfhost/cc65-oo2.sh` compiles,
+assembles and links test/corpus/ref/yacc.c on the OO-2 and reports each step's time, heap and stack: run by hand,
+outside the gate.
 
 ## The test suites under OODOS
 

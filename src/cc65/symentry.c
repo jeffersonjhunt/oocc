@@ -55,7 +55,7 @@
 
 
 
-SymEntry* NewSymEntry (const char* Name, unsigned Flags)
+SymEntry* NewSymEntry (const char* Name, SymFlags Flags)
 /* Create a new symbol table with the given name */
 {
     /* Get the length of the name */
@@ -109,7 +109,7 @@ void DumpSymEntry (FILE* F, const SymEntry* E)
 {
     typedef const struct {
         const char*         Name;
-        unsigned            Val;
+        SymFlags            Val;
     } SCFlagTable;
 
     static SCFlagTable Types[] = {
@@ -159,7 +159,7 @@ void DumpSymEntry (FILE* F, const SymEntry* E)
     };
 
     unsigned I;
-    unsigned SymFlags;
+    SymFlags SymFlags;
 
     /* Print the name */
     fprintf (F, "%s:\n", E->Name);
@@ -207,7 +207,7 @@ void DumpSymEntry (FILE* F, const SymEntry* E)
         }
     }
     if (SymFlags != 0) {
-        fprintf (F, " 0x%05X", SymFlags);
+        fprintf (F, " 0x%05lX", (unsigned long) SymFlags);
     }
     fprintf (F, "\n");
 
