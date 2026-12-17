@@ -321,7 +321,7 @@ static StatementFlags WhileStatement (void)
     CodeMark    CondCodeEnd;    /* End of condition evaluation code */
     CodeMark    Here;           /* "Here" location of code */
     unsigned    TestResult;     /* Result of the while loop test expression */
-    StatementFlags StmtFlags;  
+    StatementFlags StmtFlags;
 
     /* Get the loop control labels */
     unsigned LoopLabel  = GetLocalLabel ();
