@@ -8,9 +8,13 @@ tag's Gitea release.
 - **`--data-model` is removed** (deprecated in 1.5, oocc#38): cc65 and cl65 refuse it, the error naming the
   `--model` to use (`--data-model small` was `--model medium`, `--data-model large` was `--model large`). It is gone
   from both programs' `--help`.
-- **cc65 on the OO-2** (oocc#2): `make oodos-tools` builds `oodos/CC65.816` beside CA65.816 and LD65.816, the
-  compiler as an OODOS program, LARGE, its code split across nine banks. It writes what the host's cc65 writes, and
-  with CA65.816 and LD65.816 builds a program on the OO-2 alone (doc/oodos.md).
+- **cc65 on the OO-2, for small files** (part of oocc#2): `make oodos-tools` builds `oodos/CC65.816` beside
+  CA65.816 and LD65.816, the compiler as an OODOS program, LARGE, its code split across nine banks, with OODOS's
+  largest stack (16 KB). On test/oodos's C files it writes what the host's cc65 writes, and the gate checks that
+  (`test/oodos/cc.sh`'s subset). **Not yet:** the whole corpus differs from the host's in 35 places, and a
+  1,000-line program with `-O` (yacc.c) runs past its stack, so it doesn't yet build a real program on the OO-2,
+  and its time and heap aren't measured (`util/selfhost/cc65-oo2.sh` measures them once it does). Its line numbers
+  are 16 bits: a file of more than 65,535 lines is out of its reach (doc/oodos.md).
 - **cc65 reads a floating-point constant without the host's `double`**: its digits go into an exact mantissa,
   scaled once, so the compiler needs no floating point of its own (oocc has none) and a constant's value doesn't
   depend on the machine it runs on. What oocc compiled is generated as before (ci/identity.sh). `src/common/fp.c`
