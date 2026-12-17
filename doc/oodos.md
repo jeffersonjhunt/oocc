@@ -360,8 +360,8 @@ pointers holds at most 16,382) limits one source file to roughly 25-45 KB of cod
 way (LARGE, its code in nine banks of its own and the library's), with OODOS's largest stack, 16,384 bytes. Its
 flags are 32 bits in types of their own, so they keep their high bits where `unsigned` is 16. It is for small files
 so far: on test/oodos's C files it writes what the host's cc65 writes, and `test/oodos/cc.sh` checks that, but over
-the whole of cc65's test corpus it still differs from the host in places, and a 1,000-line file compiled with `-O`
-runs past its stack. As with ca65, no search path is built in: give `-I` the folder of `include/`.
+the whole of cc65's test corpus it still differs from the host in places (with `-O`, it keeps locals in registers
+less often than the host does). As with ca65, no search path is built in: give `-I` the folder of `include/`.
 
 ```
 CC65.816 -t oodos -I T:/OOCC/INCLUDE -o HELLO.S HELLO.C
@@ -369,7 +369,10 @@ CC65.816 -t oodos -I T:/OOCC/INCLUDE -o HELLO.S HELLO.C
 
 **Limits.** Line numbers are 16 bits on the OO-2 (cc65's and ca65's `unsigned`), so a source file, with its
 includes counted apart, has at most 65,535 lines; a `#line` past that is reported wrong. Its stack is OODOS's
-largest, and a deep enough expression or statement nesting can still reach its bottom.
+largest, and a deep enough expression or statement nesting can still reach its bottom. No block of memory is more
+than a bank, so cc65's lists (its collections, a function's code among them) keep their items in chunks of
+4,096 once they have more, and a list holds at most 61,440: a function whose code, before `-O`, is more lines than
+that stops with "Out of memory".
 
 `test/oodos/cc.sh` runs CC65.816 as `asm.sh` runs the assembler: each compile on the OO-2 against the same command
 run by the host's cc65 on a copy of the same files, the messages, exit and output compared. The gate runs a subset

@@ -12,6 +12,8 @@
 /* EMail:         uz@cc65.org                                                */
 /*                                                                           */
 /*                                                                           */
+/* Altered for oocc by Jefferson J Hunt @ OOE, 2026.                         */
+/*                                                                           */
 /* This software is provided 'as-is', without any expressed or implied       */
 /* warranty.  In no event will the authors be held liable for any damages    */
 /* arising from the use of this software.                                    */
@@ -57,6 +59,25 @@ struct Collection {
     unsigned            Size;           /* Size of allocated array */
     void**              Items;          /* Array with dynamic size */
 };
+
+/* oocc: a collection of more than COLL_CHUNK items keeps them in chunks of
+** COLL_CHUNK pointers, each a block of its own, and Items is then the table
+** of its chunks, Size / COLL_CHUNK of them (oocc#45). Where size_t is 16 bits
+** (cc65 on the 65816) no block is more than a bank, so one array could hold
+** at most 16,382 pointers, and a long function's code segment needs more.
+** A collection of COLL_CHUNK items or fewer is one array, as it always was.
+*/
+#define COLL_SHIFT      12
+#define COLL_CHUNK      (1U << COLL_SHIFT)
+
+/* oocc: the item at index I of collection C, as an lvalue (C and I are
+** evaluated more than once). A shift and a mask, not / and %, which oocc
+** calls its runtime for.
+*/
+#define COLL_ITEM(C, I) (*((C)->Size <= COLL_CHUNK?                            \
+                           (C)->Items + (I) :                                   \
+                           (void**) (C)->Items[(I) >> COLL_SHIFT] +             \
+                           ((I) & (COLL_CHUNK - 1))))
 
 /* An empty collection */
 extern const Collection EmptyCollection;
@@ -118,14 +139,14 @@ static inline void* CollAt (const Collection* C, unsigned Index)
     PRECONDITION (Index < C->Count);
 
     /* Return the element */
-    return C->Items[Index];
+    return COLL_ITEM (C, Index);
 }
 
 static inline void* CollAtUnchecked (const Collection* C, unsigned Index)
 /* Return the item at the given index */
 {
     /* Return the element */
-    return C->Items[Index];
+    return COLL_ITEM (C, Index);
 }
 
 static inline const void* CollConstAt (const Collection* C, unsigned Index)
@@ -135,7 +156,7 @@ static inline const void* CollConstAt (const Collection* C, unsigned Index)
     PRECONDITION (Index < C->Count);
 
     /* Return the element */
-    return C->Items[Index];
+    return COLL_ITEM (C, Index);
 }
 
 static inline void* CollLast (Collection* C)
@@ -145,7 +166,7 @@ static inline void* CollLast (Collection* C)
     PRECONDITION (C->Count > 0);
 
     /* Return the element */
-    return C->Items[C->Count-1];
+    return COLL_ITEM (C, C->Count-1);
 }
 
 static inline const void* CollConstLast (const Collection* C)
@@ -155,7 +176,7 @@ static inline const void* CollConstLast (const Collection* C)
     PRECONDITION (C->Count > 0);
 
     /* Return the element */
-    return C->Items[C->Count-1];
+    return COLL_ITEM (C, C->Count-1);
 }
 
 static inline void* CollPop (Collection* C)
@@ -167,7 +188,8 @@ static inline void* CollPop (Collection* C)
     PRECONDITION (C->Count > 0);
 
     /* Return the element */
-    return C->Items[--C->Count];
+    --C->Count;
+    return COLL_ITEM (C, C->Count);
 }
 
 int CollIndex (Collection* C, const void* Item);
@@ -204,7 +226,7 @@ static inline void CollReplace (Collection* C, void* Item, unsigned Index)
     PRECONDITION (Index < C->Count);
 
     /* Replace the item pointer */
-    C->Items[Index] = Item;
+    COLL_ITEM (C, Index) = Item;
 }
 
 void CollReplaceExpand (Collection* C, void* Item, unsigned Index);

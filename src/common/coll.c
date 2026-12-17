@@ -12,6 +12,8 @@
 /* EMail:         uz@cc65.org                                                */
 /*                                                                           */
 /*                                                                           */
+/* Altered for oocc by Jefferson J Hunt @ OOE, 2026.                         */
+/*                                                                           */
 /* This software is provided 'as-is', without any expressed or implied       */
 /* warranty.  In no event will the authors be held liable for any damages    */
 /* arising from the use of this software.                                    */
@@ -33,10 +35,12 @@
 
 
 
+#include <limits.h>
 #include <stdlib.h>
 #include <string.h>
 
 /* common */
+#include "abend.h"
 #include "check.h"
 #include "xmalloc.h"
 
@@ -53,6 +57,61 @@
 
 /* An empty collection */
 const Collection EmptyCollection = STATIC_COLLECTION_INITIALIZER;
+
+
+
+/*****************************************************************************/
+/*                             Helper functions                              */
+/*****************************************************************************/
+
+
+
+static void MoveItems (Collection* D, unsigned DI, const Collection* S,
+                       unsigned SI, unsigned N)
+/* oocc: move N items from index SI of S to index DI of D, as memmove moves
+** them: D and S may be the same collection, and the two ranges may overlap.
+** Either may be in chunks (COLL_CHUNK), so the items go a run at a time, no
+** run crossing a chunk's end in either.
+*/
+{
+    unsigned K;
+    if (D->Size <= COLL_CHUNK && S->Size <= COLL_CHUNK) {
+        /* Both one array */
+        memmove (D->Items + DI, S->Items + SI, N * sizeof (void*));
+    } else if (D != S || DI <= SI) {
+        /* From the first item to the last */
+        while (N > 0) {
+            K = N;
+            if (D->Size > COLL_CHUNK && COLL_CHUNK - (DI & (COLL_CHUNK - 1)) < K) {
+                K = COLL_CHUNK - (DI & (COLL_CHUNK - 1));
+            }
+            if (S->Size > COLL_CHUNK && COLL_CHUNK - (SI & (COLL_CHUNK - 1)) < K) {
+                K = COLL_CHUNK - (SI & (COLL_CHUNK - 1));
+            }
+            memmove (&COLL_ITEM (D, DI), &COLL_ITEM (S, SI), K * sizeof (void*));
+            DI += K;
+            SI += K;
+            N  -= K;
+        }
+    } else {
+        /* Up in the same collection: from the last item to the first */
+        DI += N;
+        SI += N;
+        while (N > 0) {
+            K = N;
+            if (((DI - 1) & (COLL_CHUNK - 1)) + 1 < K) {
+                K = ((DI - 1) & (COLL_CHUNK - 1)) + 1;
+            }
+            if (((SI - 1) & (COLL_CHUNK - 1)) + 1 < K) {
+                K = ((SI - 1) & (COLL_CHUNK - 1)) + 1;
+            }
+            DI -= K;
+            SI -= K;
+            N  -= K;
+            memmove (&COLL_ITEM (D, DI), &COLL_ITEM (S, SI), K * sizeof (void*));
+        }
+    }
+}
 
 
 
@@ -81,7 +140,13 @@ void DoneCollection (Collection* C)
 ** the collection.
 */
 {
-    /* Free the pointer array */
+    /* Free the pointer array: in chunks, each chunk and their table */
+    if (C->Size > COLL_CHUNK) {
+        unsigned I;
+        for (I = 0; I < (C->Size >> COLL_SHIFT); ++I) {
+            xfree (C->Items[I]);
+        }
+    }
     xfree (C->Items);
 }
 
@@ -121,12 +186,44 @@ void CollGrow (Collection* C, unsigned Size)
         return;
     }
 
-    /* Grow the collection */
-    C->Size = Size;
-    NewItems = xmalloc (C->Size * sizeof (void*));
-    memcpy (NewItems, C->Items, C->Count * sizeof (void*));
-    xfree (C->Items);
-    C->Items = NewItems;
+    if (Size <= COLL_CHUNK) {
+
+        /* Grow the collection */
+        C->Size = Size;
+        NewItems = xmalloc (C->Size * sizeof (void*));
+        memcpy (NewItems, C->Items, C->Count * sizeof (void*));
+        xfree (C->Items);
+        C->Items = NewItems;
+
+    } else {
+
+        /* oocc: in chunks of COLL_CHUNK items. The table is made again,
+        ** longer; the chunks already there are kept, and an array becomes
+        ** the first chunk.
+        */
+        unsigned Old = (C->Size > COLL_CHUNK)? (C->Size >> COLL_SHIFT) : 0;
+        unsigned New = ((Size - 1) >> COLL_SHIFT) + 1;
+        unsigned I;
+        if (New > UINT_MAX / COLL_CHUNK) {
+            AbEnd ("Out of memory - more than %u items in a collection",
+                   (UINT_MAX / COLL_CHUNK) * COLL_CHUNK);
+        }
+        NewItems = xmalloc (New * sizeof (void*));
+        if (Old > 0) {
+            memcpy (NewItems, C->Items, Old * sizeof (void*));
+        } else {
+            NewItems[0] = xmalloc (COLL_CHUNK * sizeof (void*));
+            memcpy (NewItems[0], C->Items, C->Count * sizeof (void*));
+            Old = 1;
+        }
+        for (I = Old; I < New; ++I) {
+            NewItems[I] = xmalloc (COLL_CHUNK * sizeof (void*));
+        }
+        xfree (C->Items);
+        C->Items = NewItems;
+        C->Size  = New * COLL_CHUNK;
+
+    }
 }
 
 
@@ -139,18 +236,19 @@ void CollInsert (Collection* C, void* Item, unsigned Index)
 
     /* Grow the array if necessary */
     if (C->Count >= C->Size) {
-        /* Must grow */
-        CollGrow (C, (C->Size == 0)? 4 : C->Size * 2);
+        /* Must grow: doubled while one array, by a chunk after (oocc) */
+        CollGrow (C, (C->Size == 0)? 4 :
+                     (C->Size < COLL_CHUNK)? C->Size * 2 : C->Count + 1);
     }
 
     /* Move the existing elements if needed */
     if (C->Count != Index) {
-        memmove (C->Items+Index+1, C->Items+Index, (C->Count-Index) * sizeof (void*));
+        MoveItems (C, Index+1, C, Index, C->Count-Index);
     }
     ++C->Count;
 
     /* Store the new item */
-    C->Items[Index] = Item;
+    COLL_ITEM (C, Index) = Item;
 }
 
 
@@ -160,12 +258,20 @@ int CollIndex (Collection* C, const void* Item)
 ** item was not found in the collection.
 */
 {
-    /* Linear search */
+    /* Linear search: a chunk at a time, if in chunks (oocc) */
     unsigned I;
-    for (I = 0; I < C->Count; ++I) {
-        if (Item == C->Items[I]) {
-            /* Found */
-            return (int)I;
+    unsigned Base;
+    for (Base = 0; Base < C->Count; Base += COLL_CHUNK) {
+        void** Items = &COLL_ITEM (C, Base);
+        unsigned N = C->Count - Base;
+        if (N > COLL_CHUNK) {
+            N = COLL_CHUNK;
+        }
+        for (I = 0; I < N; ++I) {
+            if (Item == Items[I]) {
+                /* Found */
+                return (int)(Base + I);
+            }
         }
     }
 
@@ -186,7 +292,7 @@ void CollDelete (Collection* C, unsigned Index)
 
     /* Remove the item pointer */
     --C->Count;
-    memmove (C->Items+Index, C->Items+Index+1, (C->Count-Index) * sizeof (void*));
+    MoveItems (C, Index, C, Index+1, C->Count-Index);
 }
 
 
@@ -202,7 +308,7 @@ void CollDeleteItem (Collection* C, const void* Item)
 
     /* Delete the item with this index */
     --C->Count;
-    memmove (C->Items+Index, C->Items+Index+1, (C->Count-Index) * sizeof (void*));
+    MoveItems (C, Index, C, Index+1, C->Count-Index);
 }
 
 
@@ -216,25 +322,32 @@ void CollReplaceExpand (Collection* C, void* Item, unsigned Index)
 {
     if (Index < C->Count) {
         /* Collection is already large enough */
-        C->Items[Index] = Item;
+        COLL_ITEM (C, Index) = Item;
     } else {
-        /* Must expand the collection */
+        /* Must expand the collection: doubled while one array, to the
+        ** index's chunk after (oocc)
+        */
         unsigned Size = C->Size;
         if (Size == 0) {
             Size = 4;
         }
-        while (Index >= Size) {
+        while (Index >= Size && Size < COLL_CHUNK) {
             Size *= 2;
+        }
+        if (Index >= Size) {
+            Size = Index + 1;
         }
         CollGrow (C, Size);
 
         /* Fill up unused slots with NULL */
         while (C->Count < Index) {
-            C->Items[C->Count++] = 0;
+            COLL_ITEM (C, C->Count) = 0;
+            ++C->Count;
         }
 
         /* Fill in the item */
-        C->Items[C->Count++] = Item;
+        COLL_ITEM (C, C->Count) = Item;
+        ++C->Count;
     }
 }
 
@@ -272,8 +385,7 @@ void CollMoveMultiple (Collection* C, unsigned Start, unsigned Count, unsigned T
 ** to higher indices.
 */
 {
-    void** TmpItems;
-    unsigned Bytes;
+    Collection TmpItems;
 
     /* Check the range */
     PRECONDITION (Start < C->Count && Start + Count <= C->Count && Target <= C->Count);
@@ -283,14 +395,14 @@ void CollMoveMultiple (Collection* C, unsigned Start, unsigned Count, unsigned T
         return;
     }
 
-    /* Calculate the raw memory space used by the items to move */
-    Bytes = Count * sizeof (void*);
-
-    /* Allocate temporary storage for the items */
-    TmpItems = xmalloc (Bytes);
+    /* Allocate temporary storage for the items: a collection, in chunks
+    ** if it must be (oocc)
+    */
+    InitCollection (&TmpItems);
+    CollGrow (&TmpItems, Count);
 
     /* Copy the items we have to move to the temporary storage */
-    memcpy (TmpItems, C->Items + Start, Bytes);
+    MoveItems (&TmpItems, 0, C, Start, Count);
 
     /* Check if the range has to be moved upwards or downwards. Move the
     ** existing items to their final location, so that the space needed
@@ -299,8 +411,7 @@ void CollMoveMultiple (Collection* C, unsigned Start, unsigned Count, unsigned T
     if (Target < Start) {
 
         /* Move downwards */
-        unsigned BytesToMove = (Start - Target) * sizeof (void*);
-        memmove (C->Items+Target+Count, C->Items+Target, BytesToMove);
+        MoveItems (C, Target+Count, C, Target, Start - Target);
 
     } else if (Target < Start + Count) {
 
@@ -311,18 +422,17 @@ void CollMoveMultiple (Collection* C, unsigned Start, unsigned Count, unsigned T
 
         /* Move upwards */
         unsigned ItemsToMove = (Target - Start - Count);
-        unsigned BytesToMove = ItemsToMove * sizeof (void*);
-        memmove (C->Items+Start, C->Items+Target-ItemsToMove, BytesToMove);
+        MoveItems (C, Start, C, Target-ItemsToMove, ItemsToMove);
 
         /* Adjust the target index */
         Target -= Count;
     }
 
     /* Move the old items to their final location */
-    memcpy (C->Items + Target, TmpItems, Bytes);
+    MoveItems (C, Target, &TmpItems, 0, Count);
 
     /* Delete the temporary item space */
-    xfree (TmpItems);
+    DoneCollection (&TmpItems);
 }
 
 
@@ -332,34 +442,31 @@ static void QuickSort (Collection* C, int Lo, int Hi,
                        void* Data)
 /* Internal recursive sort function. */
 {
-    /* Get a pointer to the items */
-    void** Items = C->Items;
-
-    /* Quicksort */
+    /* Quicksort (oocc: its items by COLL_ITEM, which knows chunks) */
     while (Hi > Lo) {
         int I = Lo + 1;
         int J = Hi;
         while (I <= J) {
-            while (I <= J && Compare (Data, Items[Lo], Items[I]) >= 0) {
+            while (I <= J && Compare (Data, COLL_ITEM (C, Lo), COLL_ITEM (C, I)) >= 0) {
                 ++I;
             }
-            while (I <= J && Compare (Data, Items[Lo], Items[J]) < 0) {
+            while (I <= J && Compare (Data, COLL_ITEM (C, Lo), COLL_ITEM (C, J)) < 0) {
                 --J;
             }
             if (I <= J) {
                 /* Swap I and J */
-                void* Tmp = Items[I];
-                Items[I]  = Items[J];
-                Items[J]  = Tmp;
+                void* Tmp = COLL_ITEM (C, I);
+                COLL_ITEM (C, I) = COLL_ITEM (C, J);
+                COLL_ITEM (C, J) = Tmp;
                 ++I;
                 --J;
             }
         }
         if (J != Lo) {
             /* Swap J and Lo */
-            void* Tmp = Items[J];
-            Items[J]  = Items[Lo];
-            Items[Lo] = Tmp;
+            void* Tmp = COLL_ITEM (C, J);
+            COLL_ITEM (C, J)  = COLL_ITEM (C, Lo);
+            COLL_ITEM (C, Lo) = Tmp;
         }
         if (J > (Hi + Lo) / 2) {
             QuickSort (C, J + 1, Hi, Compare, Data);
@@ -383,9 +490,7 @@ void CollTransfer (Collection* Dest, const Collection* Source)
     CollGrow (Dest, Dest->Count + Source->Count);
 
     /* Copy the items */
-    memcpy (Dest->Items + Dest->Count,
-            Source->Items,
-            Source->Count * sizeof (Source->Items[0]));
+    MoveItems (Dest, Dest->Count, Source, 0, Source->Count);
 
     /* Bump the counter */
     Dest->Count += Source->Count;

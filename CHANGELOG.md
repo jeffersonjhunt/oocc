@@ -11,10 +11,15 @@ tag's Gitea release.
 - **cc65 on the OO-2, for small files** (part of oocc#2): `make oodos-tools` builds `oodos/CC65.816` beside
   CA65.816 and LD65.816, the compiler as an OODOS program, LARGE, its code split across nine banks, with OODOS's
   largest stack (16 KB). On test/oodos's C files it writes what the host's cc65 writes, and the gate checks that
-  (`test/oodos/cc.sh`'s subset). **Not yet:** the whole corpus differs from the host's in 35 places, and a
-  1,000-line program with `-O` (yacc.c) runs past its stack, so it doesn't yet build a real program on the OO-2,
-  and its time and heap aren't measured (`util/selfhost/cc65-oo2.sh` measures them once it does). Its line numbers
+  (`test/oodos/cc.sh`'s subset). **Not yet:** the whole corpus differs from the host's in places (with `-O` it
+  keeps locals in registers less often than the host, oocc#46), so it doesn't yet build a real program on the
+  OO-2 as the host does, and its heap isn't measured (`util/selfhost/cc65-oo2.sh`'s meter still fails). Its line numbers
   are 16 bits: a file of more than 65,535 lines is out of its reach (doc/oodos.md).
+- **cc65's collections past 4,096 items go in chunks** (oocc#45): on the OO-2 no block is more than a bank, so a
+  function of more than 8,192 lines of code before `-O` (const-side-effect.c's) asked for a 65,536-byte array,
+  got none, and CC65.816 overwrote bank 0 and ran off its stack. A collection now keeps more than 4,096 items in
+  chunks of 4,096 under a table, up to 61,440; a smaller one is one array as before. The host's output is
+  unchanged. `util/selfhost/cc65-oo2.sh` no longer renames the heap meter's own call to OODOS, which called itself.
 - **cc65 reads a floating-point constant without the host's `double`**: its digits go into an exact mantissa,
   scaled once, so the compiler needs no floating point of its own (oocc has none) and a constant's value doesn't
   depend on the machine it runs on. What oocc compiled is generated as before (ci/identity.sh). `src/common/fp.c`
