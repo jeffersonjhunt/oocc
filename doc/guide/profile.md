@@ -24,7 +24,7 @@ A run's files share a stem: `prog.prof`, `prog.dbg`, `prog.lbl`, `prog.map`, `pr
 Build a program to profile with `-g` and the three ld65 files:
 
 ```sh
-cl65 -g -O -C run816.cfg --dbgfile prog.dbg -Ln prog.lbl -m prog.map -o prog.bin prog.c oocc-medium.lib
+cl65 -g -O -C run816.cfg -Wl --dbgfile,prog.dbg -Ln prog.lbl -m prog.map -o prog.bin prog.c oocc-medium.lib
 ```
 
 The `.prof` and `.out` come from running it under the profiler, in run816:
@@ -34,8 +34,7 @@ run816 --profile prog.prof prog.bin > prog.out
 ```
 
 The run prints, exits and counts (`-c`) as it does without `--profile`, and the same program with the same input
-writes the same profile. For programs under OODOS, see oocc issue 52. A profile made another way (a test API `Rig`
-with the profiler on it) works the same.
+writes the same profile. A profile made another way (a test API `Rig` with the profiler on it) works the same.
 
 **Host waits.** run816 serves a program's files and console between 2,000-cycle slices, and the program spins until
 then (spec/run816-hostio.md), so a request costs whatever is left of the slice, not anything the code does. run816
@@ -44,6 +43,46 @@ gives them apart: a `hostwait CYCLES REQUESTS` line after the profile's header, 
 each instruction they fell in, after the rest. They stay in the instructions' cycles, so the totals still add up;
 `report` says how many there were, and `diff` leaves them out of its totals and its functions. An interrupt taken
 during a wait (`--irq`) is counted in it.
+
+## Under OODOS
+
+A `.816` program (built with `cl65 -t oodos -g` and the three ld65 files) is profiled as it really runs, on the
+emulated OO-2 under OODOS, by the OODOS test harness (test/oodos/harness.cpp, `oodosrun`). `-p` profiles the first
+program on the runner's list from its start to its exit line:
+
+```sh
+oodosrun -d VOLDIR -p prog.prof -l "$(sh ci/fetch-card.sh --labels)" KIT CARD VOLUME STACK
+```
+
+`-d VOLDIR` holds the program's `.816` as the list names it, and `-l` is the card's OODOS labels (`BOOT.lbl`).
+They aren't published with the card, so `ci/fetch-card.sh --labels` builds the card's kernel again, from the oodos
+commit `test/oodos/card-src.pin` names, with this tree's ca65 and ld65, and checks that it is the card's `BOOT.BIN`
+byte for byte. test/oodos/run.sh shows the rest: the kit, the card, and a volume made with the runner and a `LIST.TXT`.
+stderr gets `profile: N cycles: LINE`, the machine's cycles from the program's start to its exit line, which is the
+profile's total, and the split below. Save what the program printed as `prog.out`, for `diff`.
+
+**Where the program was loaded.** OODOS's loader gives each segment its own run of pages, owned by the program's
+ID. The harness finds each segment's run in the page allocator's table (`m_runs`, through `BOOT.lbl`) by the run's
+length and the segment's bytes from the file. It writes a `segment N ADDRESS BYTES FOFF FSIZE` line for each, and
+`report` moves the program's symbols there, so a profile under OODOS needs the program's `.dbg`. A function's
+`address` is where it ran. A helper with no symbol is named by its address at the link, the same wherever the
+program was loaded, so two runs compare by function.
+
+**Whose cycles.** The harness follows the process that is running (OODOS's `PC_CUR`). It gives every cycle to one
+of five: **the program** (its process in its own code), **OODOS on its behalf** (its process in OODOS's code: its
+calls, the file system, a switch away), **interrupts** (from the entry to the RTI, a switch made there included),
+**other processes**, and **idle**. DMA's cycles go with the instruction they were taken from. These come in a
+`split PROGRAM OODOS INTERRUPTS OTHER IDLE` line, which adds up to `total` (`report` refuses a profile where it
+doesn't), and a `process ID` line. Each instruction with some cycles not the program's own (interrupts', other
+processes', idle's) gets an `N ADDRESS CYCLES` line. `report` gives the split. `diff` leaves the last three out
+of its totals and its functions, as it does host waits.
+
+**Calls.** OODOS changes stacks at every call, interrupt and switch, and ooe-6502's profiler follows only one stack,
+so the harness counts calls itself. The program's calls are followed on its own stack and on its kernel stack, and
+kept while other processes run. Their inclusive cycles are the program's and OODOS's on its behalf: not interrupts',
+other processes' or DMA's. An interrupt is counted from its vector to its RTI. These are the profile's `C`, `X` and
+`interrupt` lines. `report --os-labels "$(sh ci/fetch-card.sh --labels)"` names OODOS's own code too. Without it,
+OODOS's code is listed as `(no symbol)`.
 
 ## The commands
 
@@ -115,6 +154,7 @@ top 20 entries (`--top N`, `--all`); `*_all` says how many there are.
 | `c_lines` | of `instructions`, the cycles in code with a C line |
 | `irqoff` | the longest stretch with interrupts off: `cycles`, `from`, `to` (null: to the end) |
 | `hostwait` | run816's host waits, in `instructions`: `cycles`, `requests` (null: the profile gives none) |
+| `oodos` | under OODOS, the split: `program`, `oodos`, `interrupts`, `other`, `idle` (they add up to `total`), and `process`, its ID (null: not under OODOS) |
 | `functions` | by own cycles: `name`, `address`, `symbol` (false for code with no symbol), `module`, `file` and `line` (a C function's), `bytes` (null when not known), `cycles`, `share`, `calls`, `inclusive` |
 | `functions_shown`, `functions_all` | how many are listed, and how many ran |
 | `lines` | C lines by cycles: `file`, `line`, `text`, `cycles`, `share`, `bytes`, `asm` (each instruction's `address`, `text`, `executions`, `cycles`) |
@@ -125,7 +165,9 @@ top 20 entries (`--top N`, `--all`); `*_all` says how many there are.
 `lines_all`.
 
 `diff`: `a`, `b`, `same_output`; when it is false, `error` (and the exit status is 2). Otherwise `cycles_a`,
-`cycles_b`, `cycles_change` (each run's total less its host waits), `hostwait_a`, `hostwait_b`, `image_a`, `image_b`, `image_change`, and `functions`: those that changed, each with
+`cycles_b`, `cycles_change` (each run's total less its host waits, and under OODOS less what isn't the program's own),
+`hostwait_a`, `hostwait_b`, `others_a`, `others_b` (under OODOS, interrupts, other processes and idle; else 0),
+`image_a`, `image_b`, `image_change`, and `functions`: those that changed, each with
 `name`, `cycles_a`, `cycles_b`, `cycles_change`, `bytes_a`, `bytes_b`, `bytes_change`; `functions_changed` counts
 them.
 
@@ -139,4 +181,9 @@ them.
 profiler) whose report adds up exactly, code with no symbol listed as such, `diff` refusing a different output and
 leaving host waits out, and the rest. run816's self-test (ci/check-run816.sh) profiles its host I/O program: the run
 unchanged by `--profile`, the same profile twice, and `report` adding up. The gate runs both for a change to
-`util/profile/` (ci/test-map.txt).
+`util/profile/` (ci/test-map.txt). Under OODOS, test_ooprof.py checks a profile moved as OODOS would load it, and
+test/oodos/profile.sh profiles test/oodos/prof.c on the card. It checks that the split adds up to the harness's
+count of the run's cycles, and that the program loaded at two different addresses gives the same report by
+function: the same own cycles, calls and bytes, and the same C lines. A function's inclusive cycles hold OODOS's
+work for it, which can depend on where the program is: its end frees its memory, found in the page allocator's
+table.

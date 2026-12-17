@@ -30,6 +30,14 @@ tag's Gitea release.
   are as without it, and the same run writes the same profile. The cycles a program spins waiting on run816's host
   I/O are given apart, and `ooprof.py diff` leaves them out. It replaces the study's sampler
   (`util/selfhost/prof.py` and `run816-profile.patch`, removed), and the gate now runs ooprof's tests.
+- **Profiles under OODOS** (oocc#52, doc/guide/profile.md): `oodosrun -p FILE -l BOOT.lbl` profiles a `.816` program
+  as it really runs on the emulated OO-2, from its start to its exit line. Each cycle goes to one of five: the
+  program, OODOS on its behalf, interrupts, other processes or idle. The five add up to the run's cycles. The
+  program's calls are followed across OODOS's stack switches. The harness finds each segment where OODOS loaded it,
+  from the page allocator's table, and `ooprof.py` names the program's functions there: the same program loaded
+  elsewhere gives the same report by function. `diff` leaves out what isn't the program's own, and `--os-labels`
+  names OODOS's code. `ci/fetch-card.sh --labels` gives the card's `BOOT.lbl`: it rebuilds the card's kernel and
+  checks it against the card's BOOT.BIN.
 
 ## 1.5.0 (2026-12-15, tag `oocc-1.5.0`)
 
