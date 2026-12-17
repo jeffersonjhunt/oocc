@@ -480,6 +480,7 @@ void PrintExprDesc (FILE* F, ExprDesc* E)
 {
     unsigned Flags;
     char     Sep;
+    char     FVal[FP_D_STRSIZE];
 
     fprintf (F, "Symbol:   %s\n", E->Sym? E->Sym->Name : "(none)");
     if (E->Type) {
@@ -492,7 +493,8 @@ void PrintExprDesc (FILE* F, ExprDesc* E)
                     "Raw type: (unknown)\n");
     }
     fprintf (F, "IVal:     0x%08lX\n", E->IVal);
-    fprintf (F, "FVal:     %f\n", FP_D_ToFloat (E->V.FVal));
+    FP_D_ToStr (FVal, sizeof (FVal), E->V.FVal);
+    fprintf (F, "FVal:     %s\n", FVal);
 
     Flags = E->Flags;
     Sep   = '(';

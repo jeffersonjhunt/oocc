@@ -115,6 +115,29 @@ static void FreeParsedArg (char* ArgBase)
 
 
 
+static int AddOffset (long* Acc, unsigned long Val, int Negative)
+/* oocc: *Acc plus Val, or minus it if Negative; 0 (and *Acc unchanged) if the
+** result is out of long's range
+*/
+{
+    /* (in unsigned long, where each room below is exact) */
+    unsigned long A = (unsigned long) *Acc;
+    if (Negative) {
+        if (Val > A - (unsigned long) LONG_MIN) {
+            return 0;
+        }
+        *Acc = (long) (A - Val);
+    } else {
+        if (Val > (unsigned long) LONG_MAX - A) {
+            return 0;
+        }
+        *Acc = (long) (A + Val);
+    }
+    return 1;
+}
+
+
+
 int ParseOpcArgStr (const char* Arg, unsigned short* ArgInfo, struct StrBuf* Name, long* Offset)
 /* Break the opcode argument string into a symbol name/label part plus an offset.
 ** Both parts are optional, but if there are any characters in the string that
@@ -129,7 +152,7 @@ int ParseOpcArgStr (const char* Arg, unsigned short* ArgInfo, struct StrBuf* Nam
     int             Negative = 0;
     int             Parentheses = 0;
     unsigned long   NumVal = 0;
-    long long       AccOffset = 0;
+    long            AccOffset = 0;
 
     if (ArgInfo != 0) {
         *ArgInfo = 0;
@@ -327,10 +350,15 @@ int ParseOpcArgStr (const char* Arg, unsigned short* ArgInfo, struct StrBuf* Nam
         /* This argument does have an offset */
         Flags |= AIF_HAS_OFFSET;
 
-        if (Negative) {
-            AccOffset -= (long long)NumVal;
-        } else {
-            AccOffset += (long long)NumVal;
+        /* oocc: add or take it, in long's range or not at all (no long long:
+        ** a sum that leaves the range fails here, not after the last term)
+        */
+        if (!AddOffset (&AccOffset, NumVal, Negative)) {
+            *Offset = 0;
+            if (ArgInfo != 0) {
+                *ArgInfo = Flags | AIF_FAILURE;
+            }
+            return 0;
         }
 
         /* See if there are more */
@@ -341,15 +369,7 @@ int ParseOpcArgStr (const char* Arg, unsigned short* ArgInfo, struct StrBuf* Nam
         }
     }
 
-    if (AccOffset > LONG_MAX || AccOffset < LONG_MIN) {
-        /* Could not convert */
-        *Offset = 0;
-        if (ArgInfo != 0) {
-            *ArgInfo = Flags | AIF_FAILURE;
-        }
-        return 0;
-    }
-    *Offset = (long)AccOffset;
+    *Offset = AccOffset;
     if (ArgInfo != 0) {
         *ArgInfo = Flags & ~AIF_FAILURE;
     }

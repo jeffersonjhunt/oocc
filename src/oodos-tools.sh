@@ -1,21 +1,23 @@
 #!/bin/sh
 # oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
-# ca65 and ld65 built as OODOS 2.x programs, CA65.816 and LD65.816 (1.5 unit 9, oocc#22): the same sources as the
-# host's tools, compiled by this tree's cc65 -t oodos -O (the LARGE model), assembled by its ca65 and linked by its
-# ld65 with lib/oodos.cfg and lib/oodos.lib, as cl65 -t oodos links a program.
+# ca65, ld65 and cc65 built as OODOS 2.x programs, CA65.816, LD65.816 and CC65.816 (1.5 unit 9, oocc#22; cc65,
+# oocc#2): the same sources as the host's tools, compiled by this tree's cc65 -t oodos -O (the LARGE model), assembled
+# by its ca65 and linked by its ld65 with lib/oodos.cfg and lib/oodos.lib, as cl65 -t oodos links a program.
 #
 # A tool is more code than a bank, and the compiler splits a file's code across banks but not a program's files, so
 # each file's code is placed in a segment of its own choosing, by --code-name: every module is compiled once into
 # CODE for its size, then the modules are packed, largest first (by name when two are the same size), each into the
 # first of CODE, CODE2 to CODE14 (oodos.cfg's code areas, LIBCODE and LIBCODE2 left to the library) with room for
-# it, at most 61,440 bytes a segment (cc65's --code-bank-limit), and compiled again into it. The packing depends only
+# it, at most 61,440 bytes a segment (cc65's --code-bank-limit), and compiled again into it. A file the compiler
+# splits itself (cc65's codeopt.c) goes in a segment with room for its first part and the ones after it, in turn,
+# with room for the rest, since the compiler names them so (CODE5's code goes on in CODE6). The packing depends only
 # on the sources and the compiler, so the same tree gives the same .816 files.
 #
 # The banner says what the host tools' says: the same version, and their BUILD_ID (or BUILD_ID from the environment).
 # No default search paths are built in (OODOS has no install folder to name): give -I, -L and the config's path.
 #
 # Usage: src/oodos-tools.sh [OUTDIR]      (from the tree's top, after make bin lib; OUTDIR is oodos/ by default)
-# Writes OUTDIR/CA65.816 and OUTDIR/LD65.816, each with a map (.map); the work is in wrk/oodos/.
+# Writes OUTDIR/CA65.816, OUTDIR/LD65.816 and OUTDIR/CC65.816, each with a map (.map); the work is in wrk/oodos/.
 set -e
 T=$(cd "$(dirname "$0")/.." && pwd)
 OUT=${1:-$T/oodos}
@@ -32,6 +34,8 @@ done
 # The modules of src/common each tool's host link takes from common.a
 common_ld65="abend addrsize alignment assertion chartype check cmdline coll consprop exprdefs fileid filetype fname
 gentype hashfunc hashtab print searchpath strbuf strpool strutil target version xmalloc xsprintf"
+common_cc65="abend addrsize chartype check cmdline coll cpu debugflag filestat fname fp hashfunc intstack mmodel print
+searchpath segnames shift strbuf strstack strutil target tgttrans version xmalloc xsprintf"
 common_ca65="abend addrsize alignment assertion bitops capability chartype check cmdline coll consprop cpu debugflag
 exprdefs filestat fname gentype hashfunc hashtab intstack mmodel print searchpath segnames shift strbuf strpool
 strutil target tgttrans version xmalloc xsprintf"
@@ -55,12 +59,21 @@ tool() {
     for c in "$@"; do
         o=$w/$(echo "${c%.c}" | tr / -).o
         cc "$c" CODE "$o"
-        echo "$("$T/bin/od65" --dump-segsize "$o" | awk '$1 == "CODE:" { print $2 }') $c" >>"$w/sizes.raw"
+        # its total, its name, then its parts: CODE's, and CODE2's on if the compiler split it (--code-bank-limit)
+        "$T/bin/od65" --dump-segsize "$o" | awk -v c="$c" '
+            $1 ~ /^CODE[0-9]*:$/ { n = substr($1, 5, length($1) - 5); p[n == "" ? 1 : n] = $2; t += $2 }
+            END { printf "%d %s", t, c; for (i = 1; i in p; i++) printf " %d", p[i]; printf "\n" }' >>"$w/sizes.raw"
     done
     sort -k1,1nr -k2,2 "$w/sizes.raw" >"$w/sizes.txt"
+    # a split file's parts go in consecutive segments, as the compiler names them (CODE5's go on in CODE6)
     awk '{
-        for (i = 1; i <= 14; i++)
-            if (u[i] + $1 <= 61440) { u[i] += $1; print (i == 1 ? "CODE" : "CODE" i), $2; next }
+        k = NF - 2
+        for (i = 1; i + k - 1 <= 14; i++) {
+            for (j = 0; j < k && u[i + j] + $(j + 3) <= 61440; j++) ;
+            if (j < k) continue
+            for (j = 0; j < k; j++) u[i + j] += $(j + 3)
+            print (i == 1 ? "CODE" : "CODE" i), $2; next
+        }
         print "no code segment has room for " $2 > "/dev/stderr"; exit 1
     }' "$w/sizes.txt" >"$w/pack.txt"
     while read -r seg c; do
@@ -73,3 +86,4 @@ tool() {
 
 tool ld65 $(cd "$T/src" && ls ld65/*.c) $(for m in $common_ld65; do echo "common/$m.c"; done)
 tool ca65 $(cd "$T/src" && ls ca65/*.c) $(for m in $common_ca65; do echo "common/$m.c"; done)
+tool cc65 $(cd "$T/src" && ls cc65/*.c) $(for m in $common_cc65; do echo "common/$m.c"; done)

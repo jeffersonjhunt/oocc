@@ -256,9 +256,12 @@ static void DoConversion (ExprDesc* Expr, const Type* NewType, int Explicit)
         ** and warn if precision is discarded.
         */
         if (IsClassFloat (OldType) && IsClassInt (NewType)) {
-            long IVal = (long)Expr->V.FVal.V;
-            if ((Expr->V.FVal.V != FP_D_FromInt(IVal).V) && !Explicit) {
-                Warning ("Floating point constant (%f) converted to integer loses precision (%ld)",Expr->V.FVal.V,IVal);
+            long IVal = FP_D_ToLong (Expr->V.FVal);
+            if (!FP_D_IsLong (Expr->V.FVal) && !Explicit) {
+                /* (oocc: the constant printed as %f prints it, common/fp.h) */
+                char Buf[FP_D_STRSIZE];
+                FP_D_ToStr (Buf, sizeof (Buf), Expr->V.FVal);
+                Warning ("Floating point constant (%s) converted to integer loses precision (%ld)", Buf, IVal);
             }
             Expr->IVal = IVal;
         }

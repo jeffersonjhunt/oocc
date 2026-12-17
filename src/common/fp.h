@@ -33,15 +33,17 @@
 
 
 
-/* The compiler must use the same floating point arithmetic as the target
-** platform, otherwise expressions will yield a different result when
-** evaluated in the compiler or on the target platform. Since writing a target
-** and source library is almost double the work, we will at least add the
-** hooks here, and define functions for a plug in library that may be added
-** at a later time. Currently we use the builtin data types of the compiler
-** that translates cc65.
-**
-** BEWARE: This code will currently only work on little endian systems!
+/* oocc: what the compiler needs of floating point, and no more (oocc#2). The
+** native back end compiles no float or double (C1), so a floating constant is
+** only ever read, negated and converted to an integer, with a warning that
+** prints it when the conversion loses its fraction. A Double is that constant
+** in integers: a 64-bit integer part and a 64-bit fraction, its sign apart,
+** made from the constant's digits (up to 19 or so are kept) as an integer,
+** then scaled by its exponent. So the compiler needs no floating point of its
+** own, and gives the same answers on every host, the 65816 among them. Its
+** integer part is exact where cc65's host double's was not (0.3e1 is 3, not
+** 3.0000000000000004), and a value of 2^63 or more isn't converted as a host
+** double was.
 */
 
 
@@ -60,17 +62,24 @@
 /*****************************************************************************/
 
 
-typedef union Float Float;
-union Float {
-    float         V;
+
+/* The limbs of a Double: 16 bits each, the least significant first; four of
+** fraction (units of 2^-64), then four of integer part
+*/
+#define FP_D_LIMBS      8
+#define FP_D_FRAC       4
+
+typedef struct Double Double;
+struct Double {
+    unsigned short  W[FP_D_LIMBS];  /* The magnitude, fraction then integer */
+    unsigned char   Neg;            /* Negative (never for zero) */
+    unsigned char   Lost;           /* Nonzero bits were lost below W[0], or above */
 };
 
-
-
-typedef union Double Double;
-union Double {
-    double        V;
-};
+/* The size of a buffer FP_D_ToStr fills: a sign, 20 digits, a point, 6 more
+** and the terminator
+*/
+#define FP_D_STRSIZE    32
 
 
 
@@ -83,56 +92,39 @@ union Double {
 size_t FP_F_Size (void);
 /* Return the size of the data type float */
 
-unsigned char* FP_F_Data (Float Val);
-/* Return the raw data of a float in a malloc'ed buffer. Free after use. */
-
-Float FP_F_Make (float Val);
-/* Make a floating point variable from a float value */
-
-Float FP_F_FromInt (long Val);
-/* Convert an integer into a floating point variable */
-
-float FP_F_ToFloat (Float Val);
-/* Convert a Float into a native float */
-
-Float FP_F_Add (Float Left, Float Right);
-/* Add two floats */
-
-Float FP_F_Sub (Float Left, Float Right);
-/* Subtract two floats */
-
-Float FP_F_Mul (Float Left, Float Right);
-/* Multiply two floats */
-
-Float FP_F_Div (Float Left, Float Right);
-/* Divide two floats */
-
 size_t FP_D_Size (void);
 /* Return the size of the data type double */
 
-unsigned char* FP_D_Data (Double Val);
-/* Return the raw data of a double in a malloc'ed buffer. Free after use. */
+Double FP_D_FromULong (unsigned long Val);
+/* An integer as a Double */
 
-Double FP_D_Make (double Val);
-/* Make a floating point variable from a float value */
+int FP_D_AddDigit (Double* Val, unsigned Digit, unsigned Base);
+/* *Val, an integer, times Base plus Digit: a constant's digits, the
+** fraction's too, make an integer, which FP_D_Scale then scales. Return 0 if
+** it has no room for another digit: *Val is unchanged, but for noting that a
+** digit other than 0 was lost.
+*/
 
-Double FP_D_FromInt (long Val);
-/* Convert an integer into a floating point variable */
+Double FP_D_Scale (Double Val, unsigned Base, int Negative, unsigned Exp);
+/* Val times Base to the power Exp, or divided by it if Negative */
 
-double FP_D_ToFloat (Double Val);
-/* Convert a Double into a native double */
+Double FP_D_Neg (Double Val);
+/* -Val */
 
-Double FP_D_Add (Double Left, Double Right);
-/* Add two floats */
+long FP_D_ToLong (Double Val);
+/* Val as a long, its fraction dropped (towards zero), its integer part taken
+** modulo the long's range as a cast from unsigned long takes it
+*/
 
-Double FP_D_Sub (Double Left, Double Right);
-/* Subtract two floats */
+int FP_D_IsLong (Double Val);
+/* Is Val an integer that a 64-bit long holds exactly, as converting it to one
+** and back would show? (The same answer whatever long's size on this host.)
+*/
 
-Double FP_D_Mul (Double Left, Double Right);
-/* Multiply two floats */
-
-Double FP_D_Div (Double Left, Double Right);
-/* Divide two floats */
+void FP_D_ToStr (char* Buf, size_t Size, Double Val);
+/* Val as printf's %f writes it: its integer part, a point and six digits,
+** rounded to nearest (a tie to even). Size is at least FP_D_STRSIZE.
+*/
 
 
 

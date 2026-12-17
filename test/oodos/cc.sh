@@ -1,0 +1,265 @@
+#!/bin/sh
+# oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
+# cc65 as an OODOS 2.x program (oocc#2): CC65.816, built by src/oodos-tools.sh, compiles C files under the pinned
+# OODOS card on the emulated OO-2, and each compile must be the host cc65's: its exit code, what it said and the
+# assembly it wrote.
+#
+# - The files, each in one of three ways by its place in the list, in turn: `-t oodos -O` (LARGE, optimised),
+#   `-t oodos` and `-O` (MEDIUM): "cd T:/" then "CC65.816 OPTIONS -I include -o out/FILE.s FILE.c", from a volume
+#   holding the files under their paths in the tree, include/, out/'s empty folders, CC65.816 and RUNNER.816.
+# - The files are dealt out to batches, the longest first, a volume and a boot each, run at once (OOCC_OODOS_JOBS,
+#   default the CPU count).
+# - The same lists, their cd lines made the host's, run by runner.c's host build with the host's cc65 (argv[0] "",
+#   as runner.c gives it, so that it searches no folder of its own) on a copy of the same tree.
+# - Every run's exit line and what it said (stdout and stderr together: OODOS has one console), and every file in
+#   out/, by name and byte, must be the host's. Each volume must be clean to fsck.oofs afterwards, and no run may
+#   hang or reach its stack's bottom.
+#
+# OOCC_OODOS_CC=subset, which ci/check.sh's oodos group runs, compiles test/oodos's C files (its programs and the
+# runner), test/corpus/val/float-const-convert.c (floating constants converted, common/fp.c) and
+# test/oocc/err/fpcast.c (a file the compiler refuses). "all", the default, adds test/corpus/ref, test/corpus/val,
+# test/corpus/misc and test/oocc/err: every C file there.
+#
+# Figures, records and not checks: CC65.816's size (file, code, data), its cycles per run (the median and the
+# largest), the deepest stack, and the time the boots took.
+#
+# Usage: test/oodos/cc.sh BINDIR [OUTDIR]     (BINDIR the host tools; OUTDIR keeps the transcripts and figures)
+set -e
+[ $# -ge 1 ] || { echo "usage: $0 BINDIR [OUTDIR]" >&2; exit 2; }
+BIN=$(cd "$1" && pwd)
+H=$(cd "$(dirname "$0")" && pwd)
+R=$(cd "$H/../.." && pwd)
+[ -f "$R/lib/oodos.lib" ] && [ -f "$R/lib/oodos.cfg" ] ||
+    { echo "no lib/oodos.lib: build it with make lib" >&2; exit 2; }
+SUBSET=${OOCC_OODOS_CC:-all}
+case $SUBSET in all | subset) ;; *) echo "$0: OOCC_OODOS_CC is all or subset, not '$SUBSET'" >&2; exit 2 ;; esac
+OOFS=$(sh "$R/ci/fetch-pin.sh" oofs)
+CARD=$(sh "$R/ci/fetch-card.sh")
+KIT=$(sh "$R/ci/fetch-card.sh" --kit)
+PIN=$(head -1 "$R/util/run816/ooe-6502.pin")
+OOE=${OOCC_CACHE:-$HOME/.cache/oocc}/ooe-6502-$PIN
+B816=$(mktemp -d "${TMPDIR:-/tmp}/oocc-cc-run816.XXXXXX")
+W=$(mktemp -d "${TMPDIR:-/tmp}/oocc-cc.XXXXXX")
+trap 'rm -rf "$W" "$B816"' EXIT
+[ -f "$OOE/.oocc-built" ] || sh "$R/ci/run816.sh" "$B816" >/dev/null
+OUT=${2:-$W/out}
+rm -rf "$OUT"/com1-*.txt "$OUT"/stack-*.txt "$OUT/differ"
+mkdir -p "$OUT"
+HOSTCC=${HOSTCC:-gcc}
+JOBS=${OOCC_OODOS_JOBS:-$(nproc 2>/dev/null || echo 4)}
+# A run's cycles: a compile of 1,000 lines with -O takes a few thousand million
+LIMIT=20000000000
+
+fail=0
+bad() { echo "FAIL: $*"; fail=$((fail + 1)); }
+
+# The harness, oofs's tools and the host runner, as asm.sh builds them
+cmake -S "$H" -B "$W/harness" -DCMAKE_BUILD_TYPE=Release -Dooe-6502_DIR="$OOE/build" >"$W/harness.log" 2>&1 &&
+    cmake --build "$W/harness" >>"$W/harness.log" 2>&1 || { cat "$W/harness.log"; echo "FAIL: the harness"; exit 1; }
+"$HOSTCC" -std=c99 -O1 -I "$OOFS/include" -I "$OOFS/lib" -I "$OOFS/host" -o "$W/mkfs.oofs" \
+    "$OOFS/cmd/mkfs.c" "$OOFS"/lib/*.c "$OOFS"/host/*.c
+"$HOSTCC" -std=c99 -O1 -I "$OOFS/include" -I "$OOFS/lib" -I "$OOFS/host" -I "$OOFS/cmd" -I "$OOFS/fuse" \
+    -o "$W/oofs" "$OOFS/cmd/oofs.c" "$OOFS/cmd/vol.c" "$OOFS/cmd/osg.c" "$OOFS/cmd/bundle.c" "$OOFS/fuse/fmap.c" \
+    "$OOFS"/lib/*.c "$OOFS"/host/*.c
+"$HOSTCC" -std=c99 -O1 -I "$OOFS/include" -I "$OOFS/lib" -I "$OOFS/host" -o "$W/fsck.oofs" \
+    "$OOFS/cmd/fsck.c" "$OOFS"/lib/*.c "$OOFS"/host/*.c
+"$HOSTCC" -O2 -D RUNNER_HOST -o "$W/runner" "$H/runner.c"
+"$BIN/cl65" -t oodos -O -o "$W/RUNNER.816" "$H/runner.c"
+
+# The program
+sh "$R/src/oodos-tools.sh" "$W/tools" >"$W/tools.log" 2>&1 ||
+    { cat "$W/tools.log"; echo "FAIL: src/oodos-tools.sh"; exit 1; }
+# Its stack, from its .816 header (bytes 16 and 17: the OODOS 2.x Programmer's Guide, chapter 6)
+STACK=$(od -An -tu2 -j16 -N2 "$W/tools/CC65.816" | tr -d ' ')
+
+# The files, relative to the tree's top
+(
+    cd "$R"
+    ls test/oodos/*.c
+    echo test/corpus/val/float-const-convert.c
+    echo test/oocc/err/fpcast.c
+    [ "$SUBSET" = subset ] || ls test/corpus/ref/*.c test/corpus/val/*.c test/corpus/misc/*.c test/oocc/err/*.c
+) | awk '!seen[$0]++' >"$W/files"
+nfiles=$(wc -l <"$W/files")
+
+# The runs: "N LINES FILE OPTIONS" a line, N counted from 1, and the options in turn
+awk '{ o = (NR % 3 == 1) ? "-t oodos -O" : (NR % 3 == 2) ? "-t oodos" : "-O"; print NR, $0, o }' "$W/files" |
+    while read -r n f o; do echo "$n $(wc -l <"$R/$f") $f $o"; done >"$W/runlist"
+
+# The lists: the runs dealt out to batches 0 to JOBS-1, the longest first, each to the batch with the least so far
+# (a run's weight its file's lines and 300 more, for the program's load), each list in the runs' order
+sort -k2,2nr -k1,1n "$W/runlist" |
+    awk -v j="$JOBS" '{ b = 0; for (i = 1; i < j; i++) if (load[i] < load[b]) b = i; load[b] += $2 + 300; print $1, b }' |
+    sort -k1,1n >"$W/batches"
+i=0
+while [ "$i" -lt "$JOBS" ]; do
+    printf '# test/oodos/cc.sh: batch %s\ncd T:/\n' "$i" >"$W/LIST$i.TXT"
+    i=$((i + 1))
+done
+awk -v w="$W" '
+    FNR == NR { batch[$1] = $2; next }
+    {
+        line = "CC65.816"
+        for (i = 4; i <= NF; i++) line = line " " $i
+        s = $3; sub(/\.c$/, ".s", s)
+        print line " -I include -o out/" s " " $3 > (w "/LIST" batch[$1] ".TXT")
+    }' "$W/batches" "$W/runlist"
+
+# The tree the compiler reads: the files and include/, and out/'s empty folders
+mkdir -p "$W/tree/out"
+cp -r "$R/include" "$W/tree/include"
+while read -r f; do
+    mkdir -p "$W/tree/$(dirname "$f")" "$W/tree/out/$(dirname "$f")"
+    cp "$R/$f" "$W/tree/$f"
+done <"$W/files"
+
+# The volume: made once, and copied for each batch with its list
+kb=$(( $(du -sk "$W/tree" | cut -f1) * 3 + $(du -sk "$W/tools/CC65.816" | cut -f1) * 2 + 2048 ))
+"$W/mkfs.oofs" -q -s "${kb}K" -b 1024 -n 4096 -L Tests -T 2026-12-04T12:00:00 "$W/BASE.IMG"
+"$W/oofs" "$W/BASE.IMG" cp "$W/tools/CC65.816" :/CC65.816
+"$W/oofs" "$W/BASE.IMG" cp "$W/RUNNER.816" :/RUNNER.816
+(cd "$W/tree" && find . -mindepth 1 -type d | sort) |
+    while read -r d; do "$W/oofs" "$W/BASE.IMG" mkdir ":/${d#./}"; done
+(cd "$W/tree" && find . -type f | sort) |
+    while read -r f; do "$W/oofs" "$W/BASE.IMG" cp "$W/tree/${f#./}" ":/${f#./}"; done
+# The host's copy, and its CC65.816: the host's cc65, with argv[0] "" as runner.c gives it
+cp -r "$W/tree" "$W/host"
+printf '#!/bin/bash\nexec -a "" "%s" "$@"\n' "$BIN/cc65" >"$W/host/CC65.816"
+chmod +x "$W/host/CC65.816"
+i=0
+while [ "$i" -lt "$JOBS" ]; do
+    cp "$W/BASE.IMG" "$W/TESTS$i.IMG"
+    "$W/oofs" "$W/TESTS$i.IMG" cp "$W/LIST$i.TXT" :/LIST.TXT
+    i=$((i + 1))
+done
+
+# The host's runs: every list, in turn, in the host's copy
+i=0
+: >"$W/host.txt"
+while [ "$i" -lt "$JOBS" ]; do
+    sed "s#^cd T:/#cd $W/host/#" "$W/LIST$i.TXT" >"$W/host/LIST$i.TXT"
+    (cd "$W/host" && "$W/runner" "LIST$i.TXT" >>"$W/host.txt" 2>&1) || true
+    i=$((i + 1))
+done
+
+# The boots, at once (bounded as suites.sh's are)
+start=$(date +%s)
+TIMEOUT=
+! command -v timeout >/dev/null 2>&1 || TIMEOUT="timeout 3600"
+i=0
+while [ "$i" -lt "$JOBS" ]; do
+    # shellcheck disable=SC2086 # TIMEOUT is words
+    $TIMEOUT "$W/harness/oodosrun" -x "$LIMIT" -v "$W/AFTER$i.IMG" "$OOE/$KIT" "$CARD" "$W/TESTS$i.IMG" \
+        "$STACK" >"$OUT/com1-$i.txt" 2>"$OUT/stack-$i.txt" ||
+        { rc=$?; [ "$rc" -eq 1 ] || echo "its exit code: $rc" >>"$OUT/stack-$i.txt"; } &
+    i=$((i + 1))
+done
+wait
+took=$(($(date +%s) - start))
+
+# What the harness said that isn't a run's figure
+grep -h -v -E "^(stack|cycles): " "$OUT"/stack-*.txt | sed 's/^/FAIL: the harness: /' >"$W/harness.said" || true
+[ ! -s "$W/harness.said" ] || { head -20 "$W/harness.said"; fail=$((fail + 1)); }
+grep -h 'reached its bottom' "$OUT"/stack-*.txt | sed 's/^/FAIL: /' >"$W/bottom" || true
+[ ! -s "$W/bottom" ] || { cat "$W/bottom"; fail=$((fail + $(wc -l <"$W/bottom"))); }
+grep -h '^runner: can' "$OUT"/com1-*.txt "$W/host.txt" | sed 's/^/FAIL: /' >"$W/nocd" || true
+[ ! -s "$W/nocd" ] || { cat "$W/nocd"; fail=$((fail + $(wc -l <"$W/nocd"))); }
+
+# Each run, by its run line (as asm.sh splits them): its exit line and what it said, the OO-2's against the host's,
+# the runs put in their order by their output file
+mkdir -p "$W/runs/oo2" "$W/runs/host"
+split() { # SIDE TRANSCRIPT...
+    o=$W/runs/$1
+    shift
+    awk -v o="$o" '
+        /^run: / { n++; f = sprintf("%s/%05d", o, n); print substr($0, 6) > (o "/index"); printf "" > f; next }
+        f != "" && match($0, /exit: (code [0-9]+ how [0-9]+|error [0-9]+|[a-z ]+, after [0-9]+ cycles)$/) {
+            printf "%s", substr($0, 1, RSTART - 1) > f; close(f); f = ""
+            print substr($0, RSTART) > (o "/exit")
+            next
+        }
+        f != "" { print > f }
+    ' "$@"
+}
+i=0
+set --
+while [ "$i" -lt "$JOBS" ]; do
+    set -- "$@" "$OUT/com1-$i.txt"
+    i=$((i + 1))
+done
+split oo2 "$@"
+split host "$W/host.txt"
+touch "$W/runs/oo2/index" "$W/runs/oo2/exit" "$W/runs/host/index" "$W/runs/host/exit"
+if ! cmp -s "$W/runs/oo2/index" "$W/runs/host/index"; then
+    bad "the OO-2 ran other commands than the host: $(diff "$W/runs/host/index" "$W/runs/oo2/index" | head -3 | tr '\n' '|')"
+fi
+paste -d'\t' "$W/runs/host/index" "$W/runs/host/exit" "$W/runs/oo2/exit" | awk -F'\t' '$2 != $3' >"$W/exits"
+[ ! -s "$W/exits" ] || { head -10 "$W/exits" | sed 's/^/FAIL: exit differs (host, OO-2): /'; fail=$((fail + 1)); }
+k=1
+while read -r line; do
+    f=$(printf '%05d' "$k")
+    cmp -s "$W/runs/oo2/$f" "$W/runs/host/$f" ||
+        bad "what it said differs: $line: $(diff "$W/runs/host/$f" "$W/runs/oo2/$f" | head -4 | tr '\n' '|')"
+    k=$((k + 1))
+done <"$W/runs/host/index"
+nruns=$((k - 1))
+[ "$nruns" -eq "$nfiles" ] || bad "$nruns runs for $nfiles files"
+
+# The files: out/ read back from each volume, merged, against the host's
+mkdir -p "$W/back/out"
+i=0
+while [ "$i" -lt "$JOBS" ]; do
+    if [ ! -s "$W/AFTER$i.IMG" ]; then
+        bad "batch $i's volume wasn't read back"
+    else
+        "$W/fsck.oofs" -n "$W/AFTER$i.IMG" >"$W/fsck$i.txt" 2>&1 ||
+            bad "batch $i's volume isn't clean: $(tr '\n' '|' <"$W/fsck$i.txt" | cut -c1-300)"
+        "$W/oofs" "$W/AFTER$i.IMG" cp -r :/out "$W/back/$i"
+        cp -r "$W/back/$i/." "$W/back/out/"
+    fi
+    i=$((i + 1))
+done
+(cd "$W/host/out" && find . -type f | sort) >"$W/files.host"
+(cd "$W/back/out" && find . -type f | sort) >"$W/files.oo2"
+cmp -s "$W/files.host" "$W/files.oo2" ||
+    bad "the OO-2 made other files than the host: $(diff "$W/files.host" "$W/files.oo2" | head -4 | tr '\n' '|')"
+nsame=0
+while read -r f; do
+    [ -f "$W/back/out/$f" ] || continue
+    if cmp -s "$W/host/out/$f" "$W/back/out/$f"; then
+        nsame=$((nsame + 1))
+    else
+        bad "out/${f#./} differs from the host's (both kept in OUTDIR/differ/)"
+        for side in host back; do
+            mkdir -p "$OUT/differ/$side/$(dirname "$f")"
+            cp "$W/$side/out/$f" "$OUT/differ/$side/$f"
+        done
+    fi
+done <"$W/files.host"
+[ -s "$W/files.host" ] || bad "no file was compared"
+
+# The figures
+hex() { awk -v h="$1" 'BEGIN { n = 0; for (i = 1; i <= length(h); i++) n = n * 16 + index("0123456789ABCDEF", substr(h, i, 1)) - 1; print n }'; }
+code=0 data=0 banks=0
+for l in $(awk '/^Segment list:/ { s = 1; next } s && NF == 0 && n > 0 { exit }
+                s && NF == 5 && $2 ~ /^[0-9A-F]+$/ { n++; print $1 ":" $4 }' "$W/tools/CC65.map"); do
+    b=$(hex "${l#*:}")
+    case ${l%%:*} in
+        RODATA | DATA | BSS) data=$((data + b)) ;;
+        STARTUP) code=$((code + b)) ;;
+        *) code=$((code + b)) banks=$((banks + 1)) ;;
+    esac
+done
+echo "CC65.816: $(wc -c <"$W/tools/CC65.816") bytes; code $code bytes in $banks banks (its own and the library's)," \
+    "data $data (RODATA, DATA, BSS); stack $STACK"
+grep -h '^cycles: ' "$OUT"/stack-*.txt >"$OUT/cycles.txt" || true
+awk '{ sub(/:$/, "", $2); print $2 }' "$OUT/cycles.txt" | sort -n |
+    awk '{ a[NR] = $1; s += $1 } END { if (NR) printf "CC65: %d runs, the median %.1f million cycles, the largest %.1f million, %.0f million in all\n", NR, a[int((NR + 1) / 2)] / 1e6, a[NR] / 1e6, s / 1e6 }'
+grep -h '^stack: ' "$OUT"/stack-*.txt | awk '{ print $2 }' | sort -n | tail -1 | sed 's/^/stack: the deepest /; s/$/ bytes/'
+echo "time: $JOBS boots at once, $took s; $nruns runs, $nsame files the host's of $(wc -l <"$W/files.host")"
+if [ "$fail" -eq 0 ]; then
+    echo "cc65 on OODOS ($SUBSET): all passed"
+else
+    echo "cc65 on OODOS ($SUBSET): $fail failed"
+    exit 1
+fi
