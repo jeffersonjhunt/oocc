@@ -231,6 +231,83 @@ class Diff(unittest.TestCase):
         self.assertIn("no output", err)
 
 
+def moved(lines, extra=()):
+    """The saved run as if OODOS had loaded it (test/oodos/harness.cpp's -p): its code's bank 1 at $050000 and its
+    library's bank 2 at $070000, a `segment` line for each, and a `split` line (all of it the program's, but for
+    `extra`'s (address, cycles) of other processes' in that instruction, its N line)."""
+
+    def at(a):
+        a = int(a, 16)
+        return "%06X" % (a + 0x040000 if a >> 16 == 1 else a + 0x050000 if a >> 16 == 2 else a)
+
+    out = []
+    total = header(lines, "total") + sum(c for _, c in extra)
+    for l in lines:
+        f = l.split()
+        if l.startswith("total "):
+            l = "total %d" % total
+        elif l.startswith("irqoff "):
+            l += "\nsplit %d 0 0 %d 0\nprocess 4\nsegment 0 050000 65536 0 65536\nsegment 1 070000 4320 65536 4320" % (
+                total - sum(c for _, c in extra), sum(c for _, c in extra))
+        elif f and f[0] == "I":
+            more = sum(c for a, c in extra if a == int(f[1], 16))
+            l = "I %s %s %s %d" % (at(f[1]), f[2], f[3], int(f[4]) + more)
+        elif f and f[0] == "C":
+            l = "C %s %s %s %s" % (at(f[1]), at(f[2]), f[3], f[4])
+        elif f and f[0] == "X":
+            l = "X %s %s %s %s" % (f[1], at(f[2]), f[3], f[4])
+        out.append(l)
+    return out + ["N %s %d" % (at("%06X" % a), c) for a, c in extra]
+
+
+class UnderOodos(unittest.TestCase):
+    def setUp(self):
+        self.a, self.b = Scratch("a"), Scratch("b")
+
+    def tearDown(self):
+        self.a.close()
+        self.b.close()
+
+    def test_the_program_is_found_where_it_was_loaded(self):
+        self.b.edit(".prof", moved)
+        ra, rb = (json.loads(call("report", x.stem, "--all", "--json")[1]) for x in (self.a, self.b))
+        self.assertEqual(rb["oodos"], {"program": rb["total"], "oodos": 0, "interrupts": 0, "other": 0, "idle": 0,
+                                       "process": 4})
+
+        def by_name(r):
+            return {f["name"]: (f["cycles"], f["calls"], f["inclusive"], f["bytes"]) for f in r["functions"]}
+        self.assertEqual(by_name(ra), by_name(rb))
+        self.assertIn("triple", by_name(rb))
+        self.assertEqual([(x["file"], x["line"], x["cycles"]) for x in ra["lines"]],
+                         [(x["file"], x["line"], x["cycles"]) for x in rb["lines"]])
+        triple = next(f for f in rb["functions"] if f["name"] == "triple")
+        self.assertEqual(int(triple["address"], 16) >> 16, 5)
+
+    def test_other_processes_cycles_are_left_out_of_diff(self):
+        self.b.edit(".prof", lambda lines: moved(lines, [(0x010070, 300)]))
+        status, out, _ = call("report", self.b.stem, "--json", "--all")
+        self.assertEqual(status, 0)
+        self.assertEqual(json.loads(out)["oodos"]["other"], 300)
+        status, out, _ = call("diff", self.a.stem, self.b.stem, "--json")
+        self.assertEqual(status, 0)
+        r = json.loads(out)
+        self.assertEqual((r["cycles_change"], r["functions_changed"]), (0, 0))
+        self.assertEqual((r["others_a"], r["others_b"]), (0, 300))
+
+    def test_a_split_that_doesn_t_add_up_is_refused(self):
+        self.b.edit(".prof", lambda lines: [l.replace("\nsplit ", "\nsplit 1") for l in moved(lines)])
+        status, _, err = call("report", self.b.stem)
+        self.assertEqual(status, 1)
+        self.assertIn("split", err)
+
+    def test_it_needs_the_debug_file(self):
+        self.b.edit(".prof", moved)
+        os.remove(self.b.stem + ".dbg")
+        status, _, err = call("report", self.b.stem)
+        self.assertEqual(status, 1)
+        self.assertIn("needs the debug file", err)
+
+
 class HotSequences(unittest.TestCase):
     def test_sequences_are_ranked_by_their_cycles(self):
         status, out, _ = call("hot-sequences", RUN, "--json", "--all")
