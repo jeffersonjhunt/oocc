@@ -23,6 +23,7 @@
 #           alone); oo2-lib oo2-s1; oodos-ld65 oodos-run oodos-osh oodos-asm oodos-cc
 #   models  medium large: NAME@medium, NAME@large for a group or suite with steps in that model
 #   run816  run816 built and its self-test (it is built for any native suite or diff anyway)
+#   profile util/profile's tests (ooprof.py's), a few seconds
 #   none    only the quick steps, which always run: checkstyle, sorted, bin with -Werror, the banner, this map's check
 #   full    everything, as ci/check.sh with no argument runs it (a change to check.sh itself)
 #
@@ -125,8 +126,8 @@ util/run816/oofs.pin             oo2-s1 oodos-run oodos-asm oodos-cc oodos-suite
 util/run816/                     run816 native diff
 # the study's measuring aids (plans/oocc-on-oo2.md), which no check runs
 util/selfhost/                   none
-# the profile reports (doc/guide/profile.md): their tests, util/profile/test/test_ooprof.py, are run by hand
-util/profile/                    none
+# the profile reports (doc/guide/profile.md): their tests, and run816's self-test, which reads a profile with them
+util/profile/                    profile run816
 
 # --- oocc's suites
 test/oocc/c/                     run large split

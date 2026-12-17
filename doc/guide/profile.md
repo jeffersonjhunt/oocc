@@ -27,9 +27,23 @@ Build a program to profile with `-g` and the three ld65 files:
 cl65 -g -O -C run816.cfg --dbgfile prog.dbg -Ln prog.lbl -m prog.map -o prog.bin prog.c oocc-medium.lib
 ```
 
-The `.prof` and `.out` come from running it under the profiler: run816's `--profile` (oocc issue 51) and, for
-programs under OODOS, oocc issue 52. A profile made another way (a test API `Rig` with the profiler on it) works the
-same.
+The `.prof` and `.out` come from running it under the profiler, in run816:
+
+```sh
+run816 --profile prog.prof prog.bin > prog.out
+```
+
+The run prints, exits and counts (`-c`) as it does without `--profile`, and the same program with the same input
+writes the same profile. For programs under OODOS, see oocc issue 52. A profile made another way (a test API `Rig`
+with the profiler on it) works the same.
+
+**Host waits.** run816 serves a program's files and console between 2,000-cycle slices, and the program spins until
+then (spec/run816-hostio.md), so a request costs whatever is left of the slice, not anything the code does. run816
+counts those cycles, from the write that sets the mailbox's `go` byte to the first read that finds it clear, and
+gives them apart: a `hostwait CYCLES REQUESTS` line after the profile's header, and a `W ADDRESS CYCLES` line for
+each instruction they fell in, after the rest. They stay in the instructions' cycles, so the totals still add up;
+`report` says how many there were, and `diff` leaves them out of its totals and its functions. An interrupt taken
+during a wait (`--irq`) is counted in it.
 
 ## The commands
 
@@ -100,6 +114,7 @@ top 20 entries (`--top N`, `--all`); `*_all` says how many there are.
 | `no_symbol` | of `instructions`, the cycles in code with no symbol |
 | `c_lines` | of `instructions`, the cycles in code with a C line |
 | `irqoff` | the longest stretch with interrupts off: `cycles`, `from`, `to` (null: to the end) |
+| `hostwait` | run816's host waits, in `instructions`: `cycles`, `requests` (null: the profile gives none) |
 | `functions` | by own cycles: `name`, `address`, `symbol` (false for code with no symbol), `module`, `file` and `line` (a C function's), `bytes` (null when not known), `cycles`, `share`, `calls`, `inclusive` |
 | `functions_shown`, `functions_all` | how many are listed, and how many ran |
 | `lines` | C lines by cycles: `file`, `line`, `text`, `cycles`, `share`, `bytes`, `asm` (each instruction's `address`, `text`, `executions`, `cycles`) |
@@ -110,7 +125,7 @@ top 20 entries (`--top N`, `--all`); `*_all` says how many there are.
 `lines_all`.
 
 `diff`: `a`, `b`, `same_output`; when it is false, `error` (and the exit status is 2). Otherwise `cycles_a`,
-`cycles_b`, `cycles_change`, `image_a`, `image_b`, `image_change`, and `functions`: those that changed, each with
+`cycles_b`, `cycles_change` (each run's total less its host waits), `hostwait_a`, `hostwait_b`, `image_a`, `image_b`, `image_change`, and `functions`: those that changed, each with
 `name`, `cycles_a`, `cycles_b`, `cycles_change`, `bytes_a`, `bytes_b`, `bytes_change`; `functions_changed` counts
 them.
 
@@ -121,5 +136,7 @@ them.
 ## Tests
 
 `python3 -I util/profile/test/test_ooprof.py`: a saved run of `util/profile/test/t.c` (its profile from ooe-6502's
-profiler) whose report adds up exactly, code with no symbol listed as such, `diff` refusing a different output, and
-the rest. The gate runs no suite for `util/profile/` (ci/test-map.txt): run them when you change it.
+profiler) whose report adds up exactly, code with no symbol listed as such, `diff` refusing a different output and
+leaving host waits out, and the rest. run816's self-test (ci/check-run816.sh) profiles its host I/O program: the run
+unchanged by `--profile`, the same profile twice, and `report` adding up. The gate runs both for a change to
+`util/profile/` (ci/test-map.txt).

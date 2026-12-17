@@ -55,6 +55,8 @@ class Profile:
         self.calls = {}    # (site, callee): [count, cycles]
         self.ints = {}     # (vector, handler): [count, cycles]
         self.irqoff = None # (cycles, from, to or None)
+        self.hostwait = None  # run816's host waits: (cycles, requests), or None for a profile with none given
+        self.waits = {}    # address: the host waits' cycles in that instruction's (W lines)
         try:
             f = open(path, encoding="ascii")
         except OSError as e:
@@ -89,6 +91,10 @@ class Profile:
             self.header[k] = int(f[1])
         elif k == "cpu":
             self.header[k] = f[1]
+        elif k == "hostwait":
+            self.hostwait = (int(f[1]), int(f[2]))
+        elif k == "W":
+            self.waits[int(f[1], 16)] = int(f[2])
         elif k == "irqoff":
             self.irqoff = (int(f[1]), None if f[2] == "-" else int(f[2], 16), None if f[3] == "-" else int(f[3], 16))
         # any other kind is a later version 1's: skipped
@@ -96,6 +102,11 @@ class Profile:
     @property
     def total(self):
         return self.header["total"]
+
+    @property
+    def waited(self):
+        """The host waits' cycles (run816's, doc/guide/profile.md): 0 when the profile gives none."""
+        return self.hostwait[0] if self.hostwait else 0
 
 
 def _dbg_fields(rest):
@@ -413,14 +424,16 @@ class Owners:
 # --- the reports ---------------------------------------------------------------------------------------------
 
 
-def functions_by_cycles(run):
-    """Every function that ran, its own cycles, executions of its instructions, calls and inclusive cycles."""
+def functions_by_cycles(run, less_waits=False):
+    """Every function that ran, its own cycles, executions of its instructions, calls and inclusive cycles.
+
+    less_waits: its own cycles without the host waits in them (diff's)."""
     prof, owner = run.profile, run.owner
     rows = {}
     for a, (_, runs, cycles) in prof.ins.items():
         k = owner.of(a)
         r = rows.setdefault(k, dict(owner.functions[k], cycles=0, calls=0, inclusive=0))
-        r["cycles"] += cycles
+        r["cycles"] += cycles - (min(prof.waits.get(a, 0), cycles) if less_waits else 0)
     for (site, callee), (count, cycles) in list(prof.calls.items()) + list(prof.ints.items()):
         k = owner.of(callee)
         r = rows.setdefault(k, dict(owner.functions[k], cycles=0, calls=0, inclusive=0))
@@ -499,6 +512,7 @@ def report(run, top, as_json):
             "kind": "report", "version": JSON_VERSION, "run": run.name, "cpu": prof.header.get("cpu"),
             "total": total, "dma": dma, "entry": entry, "interrupt": prof.header.get("interrupt", 0),
             "instructions": own, "no_symbol": no_symbol, "c_lines": in_lines,
+            "hostwait": {"cycles": prof.hostwait[0], "requests": prof.hostwait[1]} if prof.hostwait else None,
             "irqoff": {"cycles": irq[0], "from": hex6(irq[1]) if irq and irq[1] is not None else None,
                        "to": hex6(irq[2]) if irq and irq[2] is not None else None} if irq else None,
             "functions": [_function_json(r, total) for r in shown_f],
@@ -517,6 +531,9 @@ def report(run, top, as_json):
           % (run.name, _fmt(total), _fmt(own), _fmt(no_symbol), _fmt(entry), _fmt(dma)))
     if prof.header.get("interrupt"):
         print("  in interrupts (their entries and handlers): %s" % _fmt(prof.header["interrupt"]))
+    if prof.hostwait and prof.hostwait[1]:
+        print("  waiting on run816's host I/O: %s in %s requests (in the instructions' cycles; diff leaves them out)"
+              % (_fmt(prof.hostwait[0]), _fmt(prof.hostwait[1])))
     if irq and irq[0]:
         print("  interrupts off at most %s cycles, from %s to %s" % (_fmt(irq[0]), hex6(irq[1]),
                                                                     hex6(irq[2]) if irq[2] is not None else "the end"))
@@ -602,9 +619,11 @@ def diff(a, b, top, as_json):
                               "error": msg}, indent=1))
         print("ooprof diff: " + msg, file=sys.stderr)
         return 2
-    fa = {r["name"]: r for r in functions_by_cycles(a)}
-    fb = {r["name"]: r for r in functions_by_cycles(b)}
-    ta, tb = a.profile.total, b.profile.total
+    # run816's host waits hang on where its slices end, not on the code: left out of the totals and the functions
+    fa = {r["name"]: r for r in functions_by_cycles(a, less_waits=True)}
+    fb = {r["name"]: r for r in functions_by_cycles(b, less_waits=True)}
+    wa, wb = a.profile.waited, b.profile.waited
+    ta, tb = a.profile.total - wa, b.profile.total - wb
     ia = a.debug.image_bytes() if a.debug else None
     ib = b.debug.image_bytes() if b.debug else None
     rows = []
@@ -621,6 +640,7 @@ def diff(a, b, top, as_json):
     if as_json:
         print(json.dumps({"kind": "diff", "version": JSON_VERSION, "a": a.name, "b": b.name, "same_output": True,
                           "cycles_a": ta, "cycles_b": tb, "cycles_change": tb - ta,
+                          "hostwait_a": wa, "hostwait_b": wb,
                           "image_a": ia, "image_b": ib,
                           "image_change": ib - ia if ia is not None and ib is not None else None,
                           "functions": shown, "functions_changed": len(changed)}, indent=1))
@@ -631,6 +651,8 @@ def diff(a, b, top, as_json):
 
     print("%s -> %s: the same output" % (a.name, b.name))
     print("  cycles %s -> %s (%+d, %s)" % (_fmt(ta), _fmt(tb), tb - ta, pct(ta, tb)))
+    if wa or wb:
+        print("  (run816's host waits left out: %s and %s)" % (_fmt(wa), _fmt(wb)))
     if ia is not None and ib is not None:
         print("  image bytes %s -> %s (%+d)" % (_fmt(ia), _fmt(ib), ib - ia))
     print()

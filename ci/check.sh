@@ -190,6 +190,10 @@ step make -j"$J" bin USER_CFLAGS=-Werror QUIET=1 "$B"
 step sh ci/check-banner.sh bin
 # ca65 and ld65 for the 6502, 65C02, W65C02 and 65816: cc65's tests that need no sim65
 when asm asm make -C test/asm QUIET=1
+# the profile reports' tests (util/profile, doc/guide/profile.md): Python, no build
+if any profile; then
+    step python3 -I util/profile/test/test_ooprof.py
+fi
 # run816, for the steps that run programs on it (and for a change to run816 itself)
 if any run816 native diff run val ooclib ref misc large free irq split; then
     echo "=== the 65816 runner ($(date +%T))"
@@ -203,7 +207,7 @@ fi
 native_lib() {
     [ "$MODE" = all ] && return 0
     for n in $CHOSEN; do
-        case $n in asm | run816) ;; *) return 0 ;; esac
+        case $n in asm | run816 | profile) ;; *) return 0 ;; esac
     done
     return 1
 }

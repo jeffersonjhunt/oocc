@@ -4,7 +4,7 @@
 # exit 42, also when -x allows exactly the cycles it needs; the same program built with -D WRONG (exit 43) must be
 # rejected, so this check is seen to fail. Its -D TRAP build (a BRK) must exit 255 as a trap, and its -D SPIN
 # build must exit 254 under -x: the two ways a compiled test that crashes or hangs will fail. And --irq's IRQs
-# (util/run816/test/irq.s) are counted.
+# (util/run816/test/irq.s) are counted, and --profile changes nothing a run shows and writes the same profile twice.
 #
 # Usage: ci/check-run816.sh RUN816 BINDIR    (BINDIR holds this tree's ca65 and ld65)
 
@@ -97,5 +97,34 @@ irq 1 irq --irq 100 --irq-handler 010002
 irq 3 irq --irq 100 --irq-every 1000 --irq-handler 010002
 irq 0 masked --irq 100 --irq-every 1000 --irq-handler 010002
 "$RUN816" --irq 100 "$W/irq.bin" >/dev/null 2>&1 && fail "--irq without --irq-handler was taken" || true
-echo "run816 self-test passed; the -D WRONG build was rejected; trap 255, timeout 254; host I/O, and its check fails; --irq"
+# --profile (oocc issue 51, doc/guide/profile.md), on the host I/O self-test: the run prints, exits and counts as
+# without it; a second run writes the same profile, byte for byte; and ooprof's report of it adds up exactly, with
+# the host waits given apart
+prof() { # prof NAME [run816 options]: hostio.bin's run, its stdout in NAME.out, stderr NAME.err, exit NAME.rc
+    n=$1; shift
+    set +e
+    (cd "$W" && printf xy | "$RUN816" -c "$@" hostio.bin arg1 >"$n.out" 2>"$n.err"); echo $? >"$W/$n.rc"
+    set -e
+}
+prof plain
+prof p1 --profile p1.prof
+prof p2 --profile p2.prof
+for f in out err rc; do
+    cmp -s "$W/plain.$f" "$W/p1.$f" || fail "--profile changed run816's $f: $(cat "$W/plain.$f") / $(cat "$W/p1.$f")"
+done
+cmp -s "$W/p1.prof" "$W/p2.prof" || fail "two runs of the same program and input wrote different profiles"
+python3 -I "$(dirname "$0")/../util/profile/ooprof.py" report "$W/p1" --json --all >"$W/p1.json" ||
+    fail "ooprof report refused run816's profile"
+python3 -I -c '
+import json, sys
+r = json.load(open(sys.argv[1]))
+assert r["instructions"] + r["entry"] + r["dma"] == r["total"], "the rows do not add up to the total"
+assert sum(f["cycles"] for f in r["functions"]) == r["instructions"], "the functions do not add up"
+assert r["hostwait"] and r["hostwait"]["requests"] > 0 and 0 < r["hostwait"]["cycles"] < r["instructions"], \
+    "no host waits counted"
+w = r["hostwait"]
+print("profile: %d cycles, %d of them in %d host waits" % (r["total"], w["cycles"], w["requests"]))
+' "$W/p1.json" || fail "ooprof's report of run816's profile"
+echo "run816 self-test passed; the -D WRONG build was rejected; trap 255, timeout 254; host I/O, and its check fails;" \
+    "--irq; --profile"
 rm -rf "$W"

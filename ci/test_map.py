@@ -11,9 +11,9 @@ Each changed path and its choice go to stderr; stdout is one line, `steps NAME..
 only). A changed path with no rule exits 1: it never means "nothing to run".
 
 check: every tracked path and every untracked one not ignored (with --commit REV, REV's tree instead) matches a rule,
-and every name a rule gives is one of ci/check.sh's (its `when GROUP SUITE` lines name both), run816, none or full
-(everything, as with no argument). A name may carry a model, NAME@MODEL: NAME's steps in that model alone (a `when`
-line's model is its command's OOCC_MODEL=MODEL); it must name a step that runs in MODEL. Each `when` line's group
+and every name a rule gives is one of ci/check.sh's (its `when GROUP SUITE` lines name both), run816, profile, none or
+full (everything, as with no argument). A name may carry a model, NAME@MODEL: NAME's steps in that model alone (a
+`when` line's model is its command's OOCC_MODEL=MODEL); it must name a step that runs in MODEL. Each `when` line's group
 must be one of GROUPS, and each suite chosen by some rule (in some model, or in every one).
 
 The map and check.sh are read from the working tree, or from REV with --map REV (select) or --commit REV (check).
@@ -31,7 +31,7 @@ WHEN = re.compile(r"^\s*when ([\w-]+) ([\w-]+) (.*)$", re.M)
 MODEL = re.compile(r"\bOOCC_MODEL=(\w+)")
 # the groups a `when` line may name; its suite is a test folder's own (or the group again)
 GROUPS = {"asm", "native", "diff", "oo2", "oodos", "oodos-suites"}
-EXTRA = {"run816", "none", "full"}
+EXTRA = {"run816", "profile", "none", "full"}
 
 
 def git(*args):

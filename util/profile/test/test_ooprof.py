@@ -190,6 +190,32 @@ class Diff(unittest.TestCase):
         self.assertEqual(f["triple"]["cycles_change"], -50)
         self.assertEqual(r["functions_changed"], 1)
 
+    def waited(self, lines):  # b: 300 cycles more of run816's host waits, in triple's first instruction
+        out = []
+        for l in lines:
+            f = l.split()
+            if l.startswith("total "):
+                l = "total %d" % (int(f[1]) + 300)
+            elif l.startswith("irqoff "):
+                l += "\nhostwait 300 1"
+            elif f[:2] == ["I", "010070"]:
+                l = "I 010070 %s %s %d" % (f[2], f[3], int(f[4]) + 300)
+            out.append(l)
+        return out + ["W 010070 300"]
+
+    def test_the_host_waits_are_left_out(self):
+        self.b.edit(".prof", self.waited)
+        status, out, _ = call("report", self.b.stem, "--json", "--all")
+        self.assertEqual(status, 0)
+        r = json.loads(out)
+        self.assertEqual(r["hostwait"], {"cycles": 300, "requests": 1})
+        self.assertEqual(r["instructions"] + r["entry"] + r["dma"], r["total"])
+        status, out, _ = call("diff", self.a.stem, self.b.stem, "--json")
+        self.assertEqual(status, 0)
+        r = json.loads(out)
+        self.assertEqual((r["cycles_change"], r["functions_changed"]), (0, 0))
+        self.assertEqual((r["hostwait_a"], r["hostwait_b"]), (0, 300))
+
     def test_different_output_is_an_error_whatever_the_cycles_say(self):
         self.b.edit(".prof", self.faster)
         with open(self.b.stem + ".out", "w") as f:
