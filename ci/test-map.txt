@@ -17,10 +17,10 @@
 #           diff          test/oocc/diff.sh, -O against plain, MEDIUM at its full seed count (the owner's answer 3),
 #                         LARGE at 500
 #           oo2           test/oo2's lib and s1
-#           oodos         test/oodos's ld65, run, osh and asm
+#           oodos         test/oodos's ld65, run, osh, asm and cc
 #           oodos-suites  test/val and test/ref as OODOS programs
 #   suites  run val ooclib ref misc large free irq split (test/oocc's, in every model each runs in: large in LARGE
-#           alone); oo2-lib oo2-s1; oodos-ld65 oodos-run oodos-osh oodos-asm
+#           alone); oo2-lib oo2-s1; oodos-ld65 oodos-run oodos-osh oodos-asm oodos-cc
 #   models  medium large: NAME@medium, NAME@large for a group or suite with steps in that model
 #   run816  run816 built and its self-test (it is built for any native suite or diff anyway)
 #   none    only the quick steps, which always run: checkstyle, sorted, bin with -Werror, the banner, this map's check
@@ -67,7 +67,7 @@ ci/check-run816.sh               run816
 # chooses them itself), so a change to it chooses run816's users alone
 ci/run816.sh                     run816 native diff
 ci/fetch-pin.sh                  oo2-s1 oodos oodos-suites
-ci/fetch-card.sh                 oodos-run oodos-asm oodos-suites
+ci/fetch-card.sh                 oodos-run oodos-asm oodos-cc oodos-suites
 
 # --- the compiler: native only since the clean fork's unit 3 (plans/clean-fork.md), so all of it is the native code
 # generator's and optimiser's, the front end included
@@ -81,8 +81,8 @@ src/ca65/                        asm native oo2 oodos oodos-suites
 src/common/                      asm native diff oo2 oodos oodos-suites
 src/ar65/                        native oo2 oodos oodos-suites
 src/cl65/                        oodos oodos-suites
-# ca65 and ld65 built as OODOS programs (1.5 unit 9), which test/oodos/asm.sh builds and runs
-src/oodos-tools.sh               oodos-asm
+# ca65, ld65 and cc65 built as OODOS programs (1.5 unit 9, oocc#2), which test/oodos/asm.sh and cc.sh build and run
+src/oodos-tools.sh               oodos-asm oodos-cc
 src/od65/                        split oo2-s1 free
 src/Makefile                     asm native oo2 oodos oodos-suites
 Makefile                         asm native oo2 oodos oodos-suites
@@ -121,13 +121,15 @@ cfg/oodos-bank.cfg               oodos
 util/run816/test/                run816
 util/run816/ooe-6502.pin         run816 native diff oo2 oodos oodos-suites
 util/run816/oodos.pin            oo2-s1 oodos
-util/run816/oofs.pin             oo2-s1 oodos-run oodos-asm oodos-suites
+util/run816/oofs.pin             oo2-s1 oodos-run oodos-asm oodos-cc oodos-suites
 util/run816/                     run816 native diff
 # the study's measuring aids (plans/oocc-on-oo2.md), which no check runs
 util/selfhost/                   none
 
 # --- oocc's suites
 test/oocc/c/                     run large split
+# test/oodos/cc.sh compiles this one on the OO-2 too
+test/oocc/err/fpcast.c           run oodos-cc
 test/oocc/err/                   run
 test/oocc/abi/                   run
 test/oocc/asm/                   run
@@ -156,15 +158,16 @@ test/oo2/                        oo2
 test/oodos/suites.sh             oodos-suites
 test/oodos/osh.sh                oodos-osh
 test/oodos/asm.sh                oodos-asm
+test/oodos/cc.sh                 oodos-cc
 test/oodos/sameobj.py            oodos-asm
-test/oodos/card.pin              oodos-run oodos-asm oodos-suites
-test/oodos/harness.cpp           oodos-run oodos-asm oodos-suites
-test/oodos/CMakeLists.txt        oodos-run oodos-asm oodos-suites
+test/oodos/card.pin              oodos-run oodos-asm oodos-cc oodos-suites
+test/oodos/harness.cpp           oodos-run oodos-asm oodos-cc oodos-suites
+test/oodos/CMakeLists.txt        oodos-run oodos-asm oodos-cc oodos-suites
 test/oodos/runner.c              oodos oodos-suites
 test/oodos/first.c               oodos
 test/oodos/run.sh                oodos-run
-test/oodos/databank.c            oodos-run
-test/oodos/hang.c                oodos-run
+test/oodos/databank.c            oodos-run oodos-cc
+test/oodos/hang.c                oodos-run oodos-cc
 test/oodos/lean/                 oodos-run
 test/oodos/ld65.sh               oodos-ld65
 test/oodos/kinds*                oodos-ld65
@@ -175,6 +178,7 @@ test/oodos/*-o816.cfg            oodos-ld65
 test/oodos/                      oodos oodos-suites
 
 # --- the corpus, cc65's tests, which the native suites run; and cc65's tests of ca65 and ld65
+test/corpus/val/float-const-convert.c val oodos-suites oodos-cc
 test/corpus/val/                 val oodos-suites
 test/corpus/ref/                 ref oodos-suites
 test/corpus/misc/                misc

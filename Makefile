@@ -62,7 +62,7 @@ ifndef DESTDIR
 endif
 endif
 
-# ca65 and ld65 as OODOS programs, oodos/CA65.816 and oodos/LD65.816 (src/oodos-tools.sh; doc/oodos.md)
+# ca65, ld65 and cc65 as OODOS programs, oodos/CA65.816, LD65.816 and CC65.816 (src/oodos-tools.sh; doc/oodos.md)
 oodos-tools: lib
 	@sh src/oodos-tools.sh
 

@@ -8,6 +8,15 @@ tag's Gitea release.
 - **`--data-model` is removed** (deprecated in 1.5, oocc#38): cc65 and cl65 refuse it, the error naming the
   `--model` to use (`--data-model small` was `--model medium`, `--data-model large` was `--model large`). It is gone
   from both programs' `--help`.
+- **cc65 on the OO-2** (oocc#2): `make oodos-tools` builds `oodos/CC65.816` beside CA65.816 and LD65.816, the
+  compiler as an OODOS program, LARGE, its code split across nine banks. It writes what the host's cc65 writes, and
+  with CA65.816 and LD65.816 builds a program on the OO-2 alone (doc/oodos.md).
+- **cc65 reads a floating-point constant without the host's `double`**: its digits go into an exact mantissa,
+  scaled once, so the compiler needs no floating point of its own (oocc has none) and a constant's value doesn't
+  depend on the machine it runs on. What oocc compiled is generated as before (ci/identity.sh). `src/common/fp.c`
+  keeps only what oocc uses.
+- **cc65's flags are 32 bits**, in a type of their own each (`SymFlags`, `CGFlags`, `ExprFlags`, `StatementFlags`),
+  so the compiler is right where `unsigned` is 16 bits. The host's output is unchanged.
 
 ## 1.5.0 (2026-12-15, tag `oocc-1.5.0`)
 
