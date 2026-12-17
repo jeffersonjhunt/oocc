@@ -33,10 +33,12 @@
 
 
 
+#include <limits.h>
 #include <string.h>
 #include <ctype.h>
 
 /* common */
+#include "abend.h"
 #include "chartype.h"
 #include "strbuf.h"
 #include "va_copy.h"
@@ -115,6 +117,20 @@ void FreeStrBuf (StrBuf* B)
 
 
 
+static unsigned SB_Double (unsigned Allocated)
+/* oocc: twice Allocated, which an unsigned must hold. Where it is 16 bits
+** (on the 65816), 32,768 doubled is 0 and the rounding up would never end, so
+** a string longer than that is out of memory.
+*/
+{
+    if (Allocated > UINT_MAX / 2) {
+        AbEnd ("Out of memory - a string of more than %u bytes", Allocated);
+    }
+    return Allocated * 2;
+}
+
+
+
 void SB_Realloc (StrBuf* B, unsigned NewSize)
 /* Reallocate the string buffer space, make sure at least NewSize bytes are
 ** available.
@@ -128,7 +144,7 @@ void SB_Realloc (StrBuf* B, unsigned NewSize)
 
     /* Round up to the next power of two */
     while (NewAllocated < NewSize) {
-        NewAllocated *= 2;
+        NewAllocated = SB_Double (NewAllocated);
     }
 
     /* Reallocate the buffer. Beware: The allocated size may be zero while the
@@ -165,7 +181,7 @@ static void SB_CheapRealloc (StrBuf* B, unsigned NewSize)
 
     /* Round up to the next power of two */
     while (NewAllocated < NewSize) {
-        NewAllocated *= 2;
+        NewAllocated = SB_Double (NewAllocated);
     }
 
     /* Free the old buffer if there is one */

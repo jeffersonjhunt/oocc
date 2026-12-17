@@ -372,7 +372,8 @@ includes counted apart, has at most 65,535 lines; a `#line` past that is reporte
 largest, and a deep enough expression or statement nesting can still reach its bottom. No block of memory is more
 than a bank, so cc65's lists (its collections, a function's code among them) keep their items in chunks of
 4,096 once they have more, and a list holds at most 61,440: a function whose code, before `-O`, is more lines than
-that stops with "Out of memory".
+that stops with "Out of memory". A string is at most 32,768 bytes (its length is an `unsigned`), so a line, once
+its macros are expanded, is too: a longer one stops with "Out of memory - a string of more than 32768 bytes".
 
 `test/oodos/cc.sh` runs CC65.816 as `asm.sh` runs the assembler: each compile on the OO-2 against the same command
 run by the host's cc65 on a copy of the same files, the messages, exit and output compared. The gate runs a subset
