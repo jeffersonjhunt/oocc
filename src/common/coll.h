@@ -67,14 +67,17 @@ struct Collection {
 ** at most 16,382 pointers, and a long function's code segment needs more.
 ** A collection of COLL_CHUNK items or fewer is one array, as it always was.
 */
-#define COLL_CHUNK      4096U
+#define COLL_SHIFT      12
+#define COLL_CHUNK      (1U << COLL_SHIFT)
 
 /* oocc: the item at index I of collection C, as an lvalue (C and I are
-** evaluated more than once)
+** evaluated more than once). A shift and a mask, not / and %, which oocc
+** calls its runtime for.
 */
-#define COLL_ITEM(C, I) (*((C)->Size <= COLL_CHUNK?                        \
-                           (C)->Items + (I) :                               \
-                           (void**) (C)->Items[(I) / COLL_CHUNK] + (I) % COLL_CHUNK))
+#define COLL_ITEM(C, I) (*((C)->Size <= COLL_CHUNK?                            \
+                           (C)->Items + (I) :                                   \
+                           (void**) (C)->Items[(I) >> COLL_SHIFT] +             \
+                           ((I) & (COLL_CHUNK - 1))))
 
 /* An empty collection */
 extern const Collection EmptyCollection;

@@ -82,11 +82,11 @@ static void MoveItems (Collection* D, unsigned DI, const Collection* S,
         /* From the first item to the last */
         while (N > 0) {
             K = N;
-            if (D->Size > COLL_CHUNK && COLL_CHUNK - DI % COLL_CHUNK < K) {
-                K = COLL_CHUNK - DI % COLL_CHUNK;
+            if (D->Size > COLL_CHUNK && COLL_CHUNK - (DI & (COLL_CHUNK - 1)) < K) {
+                K = COLL_CHUNK - (DI & (COLL_CHUNK - 1));
             }
-            if (S->Size > COLL_CHUNK && COLL_CHUNK - SI % COLL_CHUNK < K) {
-                K = COLL_CHUNK - SI % COLL_CHUNK;
+            if (S->Size > COLL_CHUNK && COLL_CHUNK - (SI & (COLL_CHUNK - 1)) < K) {
+                K = COLL_CHUNK - (SI & (COLL_CHUNK - 1));
             }
             memmove (&COLL_ITEM (D, DI), &COLL_ITEM (S, SI), K * sizeof (void*));
             DI += K;
@@ -99,11 +99,11 @@ static void MoveItems (Collection* D, unsigned DI, const Collection* S,
         SI += N;
         while (N > 0) {
             K = N;
-            if ((DI - 1) % COLL_CHUNK + 1 < K) {
-                K = (DI - 1) % COLL_CHUNK + 1;
+            if (((DI - 1) & (COLL_CHUNK - 1)) + 1 < K) {
+                K = ((DI - 1) & (COLL_CHUNK - 1)) + 1;
             }
-            if ((SI - 1) % COLL_CHUNK + 1 < K) {
-                K = (SI - 1) % COLL_CHUNK + 1;
+            if (((SI - 1) & (COLL_CHUNK - 1)) + 1 < K) {
+                K = ((SI - 1) & (COLL_CHUNK - 1)) + 1;
             }
             DI -= K;
             SI -= K;
@@ -143,7 +143,7 @@ void DoneCollection (Collection* C)
     /* Free the pointer array: in chunks, each chunk and their table */
     if (C->Size > COLL_CHUNK) {
         unsigned I;
-        for (I = 0; I < C->Size / COLL_CHUNK; ++I) {
+        for (I = 0; I < (C->Size >> COLL_SHIFT); ++I) {
             xfree (C->Items[I]);
         }
     }
@@ -201,8 +201,8 @@ void CollGrow (Collection* C, unsigned Size)
         ** longer; the chunks already there are kept, and an array becomes
         ** the first chunk.
         */
-        unsigned Old = (C->Size > COLL_CHUNK)? C->Size / COLL_CHUNK : 0;
-        unsigned New = (Size - 1) / COLL_CHUNK + 1;
+        unsigned Old = (C->Size > COLL_CHUNK)? (C->Size >> COLL_SHIFT) : 0;
+        unsigned New = ((Size - 1) >> COLL_SHIFT) + 1;
         unsigned I;
         if (New > UINT_MAX / COLL_CHUNK) {
             AbEnd ("Out of memory - more than %u items in a collection",
@@ -258,12 +258,20 @@ int CollIndex (Collection* C, const void* Item)
 ** item was not found in the collection.
 */
 {
-    /* Linear search */
+    /* Linear search: a chunk at a time, if in chunks (oocc) */
     unsigned I;
-    for (I = 0; I < C->Count; ++I) {
-        if (Item == COLL_ITEM (C, I)) {
-            /* Found */
-            return (int)I;
+    unsigned Base;
+    for (Base = 0; Base < C->Count; Base += COLL_CHUNK) {
+        void** Items = &COLL_ITEM (C, Base);
+        unsigned N = C->Count - Base;
+        if (N > COLL_CHUNK) {
+            N = COLL_CHUNK;
+        }
+        for (I = 0; I < N; ++I) {
+            if (Item == Items[I]) {
+                /* Found */
+                return (int)(Base + I);
+            }
         }
     }
 
