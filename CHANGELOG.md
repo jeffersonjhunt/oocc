@@ -38,6 +38,11 @@ tag's Gitea release.
   elsewhere gives the same report by function. `diff` leaves out what isn't the program's own, and `--os-labels`
   names OODOS's code. `ci/fetch-card.sh --labels` gives the card's `BOOT.lbl`: it rebuilds the card's kernel and
   checks it against the card's BOOT.BIN.
+- **A benchmark set, its ledger and the optimizer steps' scores** (oocc#53, doc/guide/profile.md):
+  `util/bench/bench.py ledger` runs CPU-heavy programs from test/corpus in MEDIUM and LARGE, and CC65.816, CA65.816
+  and LD65.816 under OODOS, and rewrites `util/bench/ledger.json` with each one's cycles, bytes and an output hash,
+  for review as a diff. `util/bench/bench.py scores` builds the set with each optimizer step turned off in turn and
+  prints what each step gains. Both are run by hand, and report; neither is in the gate.
 
 ## 1.5.0 (2026-12-15, tag `oocc-1.5.0`)
 
