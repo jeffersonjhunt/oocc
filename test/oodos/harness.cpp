@@ -4,7 +4,7 @@
  * @brief oocc C6(a) and C6(b): programs built by cl65 -t oodos run under OODOS 2.x on the emulated OO-2
  *        (plans/c6-oodos-programs.md, part 6 and C6(b)), against ooe-6502's test API, as test/oo2's runners are.
  *
- *   oodosrun [-x CYCLES] [-d DIR] [-v FILE] KIT CARD VOLUME STACK [KEYS...]
+ *   oodosrun [-x CYCLES] [-d DIR] [-v FILE] [-p FILE -l BOOT.lbl] KIT CARD VOLUME STACK [KEYS...]
  *
  * CARD is OODOS's published card (ci/fetch-card.sh); VOLUME an OOFS image (test/oodos/run.sh and suites.sh make it
  * with mkfs.oofs and oofs, from the oofs pin), which is added to the card's FAT side as TESTS.IMG, in memory: the
@@ -44,10 +44,20 @@
  * unmounted, what was waiting written), and TESTS.IMG is read back from the card in the slot and written to FILE:
  * the volume as the last boot left it, for fsck.oofs.
  *
+ * With -p FILE (oocc issue 52, doc/guide/profile.md), the first run's program is profiled from its start to its exit
+ * line, and the profile written to FILE (oodos_profile.h: ooe-6502's cycle profile, version 1, with the time split
+ * between the program, OODOS on its behalf, interrupts, other processes and idle, its calls followed on its own
+ * stacks, and where each of its segments was loaded). -l BOOT.lbl is the card's OODOS's labels (ld65 -Ln, from the
+ * build of the card's BOOT.BIN: ci/fetch-card.sh --labels), for the page allocator's table and the CPU's current
+ * process; -d DIR gives the program's file. stderr gets "profile: N cycles: LINE" (the profile's total, the
+ * machine's cycles from the program's start to its exit line) and the split. A program whose segments aren't found
+ * is a failure (exit 1).
+ *
  * Exit 0 if the runner ran every line, none hung and none reached its stack's bottom, and the shell's prompt came
  * back; 1 if not (stdout has what the runs said, a hang's exit line with them); 2 for a bad argument.
  */
 
+#include "oodos_profile.h"
 #include "ooe/test_api.h"
 #include "sd_media.h"
 
@@ -226,7 +236,7 @@ namespace
 int main(int argc, char **argv)
 {
     uint64_t limit = 0;
-    std::string dir, volout;
+    std::string dir, volout, profile, labels;
     int a = 1;
     for (; a + 1 < argc && argv[a][0] == '-'; a += 2)
         if (std::strcmp(argv[a], "-x") == 0)
@@ -235,12 +245,39 @@ int main(int argc, char **argv)
             dir = argv[a + 1];
         else if (std::strcmp(argv[a], "-v") == 0)
             volout = argv[a + 1];
+        else if (std::strcmp(argv[a], "-p") == 0)
+            profile = argv[a + 1];
+        else if (std::strcmp(argv[a], "-l") == 0)
+            labels = argv[a + 1];
         else
             break;
-    if (argc - a < 4 || argv[a][0] == '-')
+    if (argc - a < 4 || argv[a][0] == '-' || (!profile.empty() && (labels.empty() || dir.empty())))
     {
-        std::fprintf(stderr, "usage: oodosrun [-x CYCLES] [-d DIR] [-v FILE] KIT CARD VOLUME STACK [KEYS...]\n");
+        std::fprintf(stderr, "usage: oodosrun [-x CYCLES] [-d DIR] [-v FILE] [-p FILE -l BOOT.lbl] KIT CARD VOLUME STACK "
+                             "[KEYS...]\n       (-p needs -l and -d)\n");
         return 2;
+    }
+    // -p: OODOS's labels for the page allocator's table and the CPU's record (BOOT.lbl, ld65 -Ln)
+    uint32_t m_runs = 0, m_n = 0, k_cpu = 0;
+    if (!profile.empty())
+    {
+        std::ifstream lf(labels);
+        std::string al, addr, name;
+        while (lf >> al >> addr >> name)
+        {
+            const uint32_t v = static_cast<uint32_t>(std::strtoul(addr.c_str(), nullptr, 16));
+            if (name == ".m_runs")
+                m_runs = v;
+            else if (name == ".m_n")
+                m_n = v;
+            else if (name == ".k_cpu")
+                k_cpu = v;
+        }
+        if (!m_runs || !m_n || !k_cpu)
+        {
+            std::fprintf(stderr, "oodosrun: %s has no m_runs, m_n or k_cpu: not OODOS 2.x's BOOT.lbl\n", labels.c_str());
+            return 2;
+        }
     }
     const char *kit = argv[a];
     std::vector<uint8_t> card = read_file(argv[a + 1]);
@@ -412,8 +449,39 @@ int main(int argc, char **argv)
                 return fail("the stack isn't bank 0's RAM as the harness reads it");
             rig->write_physical(bottom, std::vector<uint8_t>(s - bottom + 1, FILL));
         }
+        // -p: the first run's program, from here to its exit line
+        std::unique_ptr<oodos_profile::OodosProfiler> prof;
+        if (go && run == 0 && !profile.empty())
+        {
+            oodos_profile::Program prog;
+            std::string why = prog.read(dir + "/" + line.substr(0, sp));
+            const uint8_t id = static_cast<uint8_t>(rig->regs816().a);
+            if (why.empty())
+                why = oodos_profile::find_segments(*rig, prog, m_runs, m_n, id);
+            if (!why.empty())
+                return fail("the profile: " + why);
+            const uint32_t k_cur = k_cpu + oodos_profile::PC_CUR;
+            const uint16_t record = static_cast<uint16_t>(rig->peek_cpu(k_cur) | rig->peek_cpu(k_cur + 1) << 8);
+            prof = std::make_unique<oodos_profile::OodosProfiler>(*rig, k_cur, record, id, prog);
+            rig->set_observer(prof.get());
+        }
         const uint64_t t1 = rig->cycles();
         const bool exited = (go || ended) && within("exit: ", t1 + run_limit) && com.until("\r\n", 10);
+        if (prof)
+        {
+            rig->set_observer(nullptr);
+            const std::string why = prof->write(profile);
+            if (!why.empty())
+                return fail("the profile: " + why);
+            const uint64_t *sp5 = prof->split();
+            std::fprintf(stderr,
+                         "profile: %llu cycles: %s\nprofile: the program %llu, OODOS on its behalf %llu, interrupts %llu, "
+                         "other processes %llu, idle %llu\n",
+                         static_cast<unsigned long long>(rig->cycles() - t1), line.c_str(),
+                         static_cast<unsigned long long>(sp5[0]), static_cast<unsigned long long>(sp5[1]),
+                         static_cast<unsigned long long>(sp5[2]), static_cast<unsigned long long>(sp5[3]),
+                         static_cast<unsigned long long>(sp5[4]));
+        }
         if (go)
         {
             const std::vector<uint8_t> after = rig->read_physical(bottom, s - bottom + 1);

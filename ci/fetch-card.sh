@@ -8,7 +8,14 @@
 #
 # Usage: ci/fetch-card.sh          the card image's path
 #        ci/fetch-card.sh --kit    the kit's name (oo2/0.12): its folder in ooe-6502 at util/run816/ooe-6502.pin
+#        ci/fetch-card.sh --labels the card's OODOS's BOOT.lbl (ld65 -Ln), for oodosrun -p (oocc issue 52)
 #   OOCC_ASSETS_URL  where the bucket is served (default https://assets.oneoffendeavors.com)
+#   OODOS_URL        where --labels clones oodos from (default: origin's URL with oocc replaced by oodos)
+#
+# --labels: the card's labels aren't published with it, so its kernel is built again: oodos at the commit
+# test/oodos/card-src.pin names (the card's release), checked out once under $OOCC_CACHE and only read, its
+# oodos2/kernel made with this tree's ca65 and ld65 (bin/: make bin first). The BOOT.BIN made must be the card's,
+# byte for byte, or the labels aren't the card's and none is given. Kept beside the card once made.
 set -e
 HERE=$(cd "$(dirname "$0")/.." && pwd)
 read -r KEY SUM ISUM KIT < "$HERE/test/oodos/card.pin"
@@ -43,5 +50,51 @@ if [ ! -f "$DIR/.oocc-fetched" ]; then
         exit 1
     fi
     touch "$DIR/.oocc-fetched"
+fi
+if [ "${1:-}" = --labels ]; then
+    LBL=$DIR/kernel/BOOT.lbl
+    if [ ! -f "$DIR/kernel/.oocc-checked" ]; then
+        read -r COMMIT _ < "$HERE/test/oodos/card-src.pin"
+        case "$COMMIT" in *[!0-9a-f]*|'') echo "fetch-card.sh: a bad commit in card-src.pin" >&2; exit 2 ;; esac
+        [ -x "$HERE/bin/ca65" ] && [ -x "$HERE/bin/ld65" ] || { echo "fetch-card.sh: no bin/ca65: make bin" >&2; exit 2; }
+        SRC=$CACHE/oodos-$COMMIT
+        if [ ! -f "$SRC/.oocc-fetched" ]; then
+            URL=${OODOS_URL:-}
+            if [ -z "$URL" ]; then
+                O=$(git -C "$HERE" remote get-url origin 2>/dev/null) || { echo "fetch-card.sh: no origin: set OODOS_URL" >&2; exit 1; }
+                URL=$(echo "$O" | sed "s#/oocc\(\.git\)*\$#/oodos.git#")
+            fi
+            rm -rf "$SRC"
+            echo "fetch-card.sh: oodos $COMMIT from $URL" >&2
+            git clone -q --no-checkout "$URL" "$SRC" >&2
+            git -C "$SRC" checkout -q "$COMMIT" >&2
+            touch "$SRC/.oocc-fetched"
+        fi
+        rm -rf "$DIR/kernel"
+        make -s -C "$SRC/oodos2/kernel" OOCC="$HERE" BUILD="$DIR/kernel" >"$DIR/kernel.log" 2>&1 ||
+            { cat "$DIR/kernel.log" >&2; echo "fetch-card.sh: the card's kernel didn't build" >&2; exit 1; }
+        # The card's BOOT.BIN, from its FAT16 root (a superfloppy: no partition table), against the one made
+        python3 -I -c '
+import struct, sys
+d = open(sys.argv[1], "rb").read()
+bps, spc, rsvd, nfat, roots = struct.unpack_from("<HBHBH", d, 11)
+fat = rsvd * bps
+root = fat + nfat * struct.unpack_from("<H", d, 22)[0] * bps
+data = root + (roots * 32 + bps - 1) // bps * bps
+cs = spc * bps
+for e in range(root, root + roots * 32, 32):
+    if d[e:e + 11] == b"BOOT    BIN":
+        size, c, out = struct.unpack_from("<I", d, e + 28)[0], struct.unpack_from("<H", d, e + 26)[0], b""
+        while len(out) < size and 2 <= c < 0xFFF0:
+            out += d[data + (c - 2) * cs:data + (c - 1) * cs]
+            c = struct.unpack_from("<H", d, fat + 2 * c)[0]
+        sys.exit(0 if out[:size] == open(sys.argv[2], "rb").read() else 1)
+sys.exit(1)
+' "$IMG" "$DIR/kernel/BOOT.BIN" ||
+            { echo "fetch-card.sh: the kernel built at $COMMIT isn't the card's BOOT.BIN: no labels" >&2; exit 1; }
+        touch "$DIR/kernel/.oocc-checked"
+    fi
+    echo "$LBL"
+    exit 0
 fi
 echo "$IMG"
