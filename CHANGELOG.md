@@ -21,6 +21,10 @@ tag's Gitea release.
   keeps only what oocc uses.
 - **cc65's flags are 32 bits**, in a type of their own each (`SymFlags`, `CGFlags`, `ExprFlags`, `StatementFlags`),
   so the compiler is right where `unsigned` is 16 bits. The host's output is unchanged.
+- **A profiler's reports** (oocc#50, doc/guide/profile.md): `util/profile/ooprof.py` reads a cycle profile from
+  ooe-6502's profiler with ld65's debug file, labels and map, and gives the functions and C lines by cycles, with
+  the generated assembly (`report`), bytes by function and line (`size`), two runs compared, refusing different
+  output (`diff`), and the costliest instruction sequences (`hot-sequences`); `--json` for an agent, versioned.
 
 ## 1.5.0 (2026-12-15, tag `oocc-1.5.0`)
 

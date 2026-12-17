@@ -125,6 +125,8 @@ util/run816/oofs.pin             oo2-s1 oodos-run oodos-asm oodos-cc oodos-suite
 util/run816/                     run816 native diff
 # the study's measuring aids (plans/oocc-on-oo2.md), which no check runs
 util/selfhost/                   none
+# the profile reports (doc/guide/profile.md): their tests, util/profile/test/test_ooprof.py, are run by hand
+util/profile/                    none
 
 # --- oocc's suites
 test/oocc/c/                     run large split

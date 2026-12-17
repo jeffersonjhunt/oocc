@@ -20,6 +20,7 @@ W65C816S in native mode, with its own C library. The tools keep cc65's names. Ea
 | [ld65](ld65.md) | The linker: its options, link configs (memory areas, segments, the `bin` and `o816` formats), the configs oocc ships |
 | [cl65](cl65.md) | Compile, assemble and link in one command |
 | [ar65 and od65](ar65-od65.md) | Libraries of objects, and dumping an object file |
+| [Profiling](profile.md) | Where a program's cycles and bytes go, by function and C line, and whether a change helped: `util/profile/ooprof.py` |
 
 ## The platform
 

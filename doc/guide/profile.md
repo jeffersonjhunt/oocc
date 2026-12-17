@@ -1,0 +1,125 @@
+# Profiling: where the cycles and bytes go
+
+`util/profile/ooprof.py` says where a program's cycles go, by function and by C line, with the assembly oocc
+generated for each line; where its bytes go; and whether a change made it faster or smaller without changing what it
+does. It is for an agent (or a person) making a program, the library or the compiler's output smaller and faster.
+
+The cycles are counted exactly, not sampled: ooe-6502's cycle profiler (its `CycleProfiler`, ooe-6502 issue 33)
+watches every bus cycle of a run and writes a profile file, and ooprof reads it with the files ld65 writes. The
+counting costs the program nothing.
+
+## What it reads
+
+A run's files share a stem: `prog.prof`, `prog.dbg`, `prog.lbl`, `prog.map`, `prog.out`. `report prog` (or
+`report prog.prof`) finds them all. `--prof`, `--dbg`, `--labels` and `--map` name a file each instead.
+
+| File | Made by | Needed for |
+|---|---|---|
+| `prog.prof` | the run (ooe-6502's profile, its docs/PROFILE.md, version 1) | `report`, `diff`, `hot-sequences` |
+| `prog.dbg` | `ld65 --dbgfile prog.dbg`, with `-g` to cc65 and ca65 | C functions and lines, assembly, bytes; `size` and `hot-sequences` need it |
+| `prog.lbl` | `ld65 -Ln prog.lbl` | names for the library's functions |
+| `prog.map` | `ld65 -m prog.map` | which module each address is in, so the library's code is named correctly |
+| `prog.out` | the program's output, as the run saved it | `diff`: two runs are compared only when these are the same |
+
+Build a program to profile with `-g` and the three ld65 files:
+
+```sh
+cl65 -g -O -C run816.cfg --dbgfile prog.dbg -Ln prog.lbl -m prog.map -o prog.bin prog.c oocc-medium.lib
+```
+
+The `.prof` and `.out` come from running it under the profiler: run816's `--profile` (oocc issue 51) and, for
+programs under OODOS, oocc issue 52. A profile made another way (a test API `Rig` with the profiler on it) works the
+same.
+
+## The commands
+
+```sh
+python3 util/profile/ooprof.py report prog             # the top 20 functions and C lines, with their assembly
+python3 util/profile/ooprof.py report prog --all       # every function and line
+python3 util/profile/ooprof.py size prog               # bytes by function and C line: no run needed
+python3 util/profile/ooprof.py diff before after       # two builds' runs: cycles and bytes, if the output matches
+python3 util/profile/ooprof.py hot-sequences prog      # the costliest 2- to 6-instruction sequences
+```
+
+Each takes `--top N` (default 20), `--all`, and `--json`.
+
+**`report`** lists the functions by the cycles spent in their own code, with their share of the run, their bytes,
+how often they were called and their inclusive cycles (with what they call; a recursion counted once), then two rows
+for the cycles that are no function's: the interrupt and reset entries, and DMA. The rows always add up to the
+profile's total, exactly: `report` refuses a profile whose lines don't. Then the C lines by cycles, each with the
+instructions generated for it, their cycles and how often each ran.
+
+**Who owns an address.** A C function's bytes are its own (the debug file's scope). Other code is a module's (the
+map's), and in the module the nearest exported label or the nearest address the profile saw called. So a runtime
+helper with no exported name, such as `rt816.s`'s divide behind both `n816_udiv32` and `n816_umod32`, is listed on
+its own as `(no symbol) $020F68 in rt816.o`, and not charged to the exported label before it. Code in no module (the
+run816 ROM's) is listed as `(no symbol) bank $00`. Nothing is dropped.
+
+**`size`** needs only the `.dbg` (and the `.map` and `.lbl` for the library): the bytes in the image, each
+segment's, each function's and each C line's.
+
+**`diff A B`** compares two runs of the same program built two ways. If their `.out` files differ it says so and
+exits with 2: a change that alters the output is wrong, whatever the cycles say. A run with no `.out` can't be
+compared (exit 1). Otherwise it gives the total cycles and image bytes of each, and each function whose cycles or
+bytes changed, by the size of the change.
+
+**`hot-sequences`** finds straight-line runs of instructions (each one's next is the one after its bytes, and they
+ran equally often) in code with assembly lines in the `.dbg` (the program's own modules: the library has none), and
+ranks every window of 2 to 6 instructions, summed over the places it occurs, by cycles. `--mnemonics` groups by the
+mnemonics alone. It is where to look for a peephole pattern the optimizer could rewrite (oocc issue 54). Windows
+overlap, so a sequence's figure is not a share of the run.
+
+## The loop, for an agent
+
+1. **Profile.** Build with `-g` and the ld65 files, run under the profiler, and `report --json`. Start from the
+   functions and C lines with the largest share.
+2. **Change one thing.** One function, one line, one optimizer step or one library routine. Keep the old build's
+   files under another stem.
+3. **`diff old new`.** If it exits with 2 the output changed: the change is wrong; undo it. If the cycles or bytes
+   went the wrong way, undo it.
+4. **Keep it only if the output matches and the numbers improved.** Then go back to 1 with the new build.
+
+Judge a compiler or library change over more than one program: a change that helps one and costs others is no gain
+(the benchmark set is oocc issue 53). Never change a program's output, or a test, to make a number better.
+
+## The JSON
+
+Every command's `--json` is one object with `kind` (`report`, `size`, `diff`, `hot-sequences`) and `version`, now
+**1**. Fields are only added within a version; a version change means a field changed or went. Addresses are six hex
+digits, as in the profile. `share` is a fraction of the run's total (0.25 for a quarter). By default each list has the
+top 20 entries (`--top N`, `--all`); `*_all` says how many there are.
+
+`report`:
+
+| Field | Meaning |
+|---|---|
+| `run`, `cpu` | the run's stem and its CPU |
+| `total` | the profile's total cycles |
+| `instructions`, `entry`, `dma` | of `total`: the instructions' cycles, the interrupt and reset entries', DMA's; the three add up to `total` |
+| `interrupt` | of `total`, the cycles inside interrupts (their entries and handlers) |
+| `no_symbol` | of `instructions`, the cycles in code with no symbol |
+| `c_lines` | of `instructions`, the cycles in code with a C line |
+| `irqoff` | the longest stretch with interrupts off: `cycles`, `from`, `to` (null: to the end) |
+| `functions` | by own cycles: `name`, `address`, `symbol` (false for code with no symbol), `module`, `file` and `line` (a C function's), `bytes` (null when not known), `cycles`, `share`, `calls`, `inclusive` |
+| `functions_shown`, `functions_all` | how many are listed, and how many ran |
+| `lines` | C lines by cycles: `file`, `line`, `text`, `cycles`, `share`, `bytes`, `asm` (each instruction's `address`, `text`, `executions`, `cycles`) |
+| `lines_shown`, `lines_all` | as for functions |
+
+`size`: `build`, `image` (bytes in the output file), `segments` (each segment's `bytes` and `in_image`),
+`functions` (as `report`'s, without the cycles), `functions_all`, `lines` (`file`, `line`, `text`, `bytes`),
+`lines_all`.
+
+`diff`: `a`, `b`, `same_output`; when it is false, `error` (and the exit status is 2). Otherwise `cycles_a`,
+`cycles_b`, `cycles_change`, `image_a`, `image_b`, `image_change`, and `functions`: those that changed, each with
+`name`, `cycles_a`, `cycles_b`, `cycles_change`, `bytes_a`, `bytes_b`, `bytes_change`; `functions_changed` counts
+them.
+
+`hot-sequences`: `run`, `by` (`text` or `mnemonics`), `total`, `sequences` (each with `instructions`, `length`,
+`cycles`, `executions` of its first instruction summed over its places, `places`, `at`: up to five addresses),
+`sequences_all`.
+
+## Tests
+
+`python3 -I util/profile/test/test_ooprof.py`: a saved run of `util/profile/test/t.c` (its profile from ooe-6502's
+profiler) whose report adds up exactly, code with no symbol listed as such, `diff` refusing a different output, and
+the rest. The gate runs no suite for `util/profile/` (ci/test-map.txt): run them when you change it.
