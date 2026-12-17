@@ -2,7 +2,8 @@
  * run816: run a flat 65816 image on ooe-6502's W65C816S core, through its test API, as sim65 runs a 6502
  * program for cc65's tests. oocc C0 (U4); see plans/c0-fork-setup.md.
  *
- *   run816 [-x CYCLES] [-c] [--load ADDR] [--irq CYCLES [--irq-every N] --irq-handler ADDR] IMAGE [ARG...]
+ *   run816 [-x CYCLES] [-c] [--load ADDR] [--irq CYCLES [--irq-every N] --irq-handler ADDR] [--profile FILE]
+ *          IMAGE [ARG...]
  *
  * -x CYCLES: stop with 254 after that many cycles; 0 is no limit, as in sim65. --load ADDR is hex. A number with
  * anything after it, or too big, is refused (255).
@@ -13,6 +14,14 @@
  * and P pushed, I set, PB 0 until the JML) and returns by RTI. /IRQ is held until the CPU takes it (its fetch of
  * the native IRQ vector, as the OO-2's bridge acknowledges it), so with I set it waits; one not yet taken when
  * the next is due stays one. Without --irq, every IRQ still traps, as below.
+ *
+ * --profile FILE (oocc issue 51, doc/guide/profile.md): count the run's cycles with ooe-6502's CycleProfiler and
+ * write its profile (ooe-6502's docs/PROFILE.md, version 1) to FILE when the run ends, however it ends. The machine,
+ * the output, the exit status and -c's count are those of a run without it. run816 adds the host waits: a request's
+ * cycles from the write that sets the mailbox's `go` byte to the first read that finds it clear, which hang on where
+ * the 2,000-cycle slice ends and not on the code. They stay in the instructions' cycles (the totals still add up) and
+ * are also given apart: `hostwait CYCLES REQUESTS` after the header's lines, and `W ADDRESS CYCLES` lines at the end,
+ * each instruction's share of them. ooprof's diff leaves them out.
  *
  * The machine is a bare 65816, not an OO-2: RAM at $0000-$EFFF and in banks 1-15, an ACIA at $F000 for output,
  * and a 256-byte ROM at $FF00 that this program writes. The ROM resets into native mode with 16-bit registers,
@@ -36,6 +45,7 @@
  * oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
  */
 
+#include "cycle_profiler.h"
 #include "ooe/test_api.h"
 
 #include <cerrno>
@@ -48,6 +58,8 @@
 #include <cstring>
 #include <fstream>
 #include <iterator>
+#include <map>
+#include <sstream>
 #include <string>
 #include <unistd.h>
 #include <vector>
@@ -143,7 +155,7 @@ namespace
     {
         std::fprintf(stderr,
                      "usage: run816 [-x CYCLES] [-c] [--load ADDR] [--irq CYCLES [--irq-every N] --irq-handler ADDR]\n"
-                     "              IMAGE [ARG...]\n"
+                     "              [--profile FILE] IMAGE [ARG...]\n"
                      "  -x CYCLES          stop (exit 254) after that many cycles; 0: no limit\n"
                      "  -c                 print the cycles run on stderr\n"
                      "  --load ADDR        load and call the image at ADDR (hex, banks 1-15; default 010000)\n"
@@ -152,6 +164,7 @@ namespace
                      "  --irq-every N      and again every N cycles after it\n"
                      "  --irq-handler ADDR the image's IRQ handler (hex, 24 bits), JML'd to from the native IRQ\n"
                      "                     vector; it returns by RTI. Needed with --irq.\n"
+                     "  --profile FILE     write the run's cycle profile to FILE (doc/guide/profile.md)\n"
                      "Without --irq, any IRQ, NMI, BRK or COP traps (exit 255).\n");
         return EXIT_ERROR;
     }
@@ -488,6 +501,93 @@ namespace
         std::vector<std::string> args_;
         int fd_[HANDLES];
     };
+    // ---- --profile: the cycle profiler, and the host waits apart ------------------------------------------------
+
+    /// ooe-6502's CycleProfiler on the machine, with the mailbox's waits counted beside it: from the CPU's write that
+    /// sets `go` to its first read that finds it clear, each cycle's length (as the profiler measures it) charged to
+    /// the instruction it falls in. An interrupt taken during a wait (--irq) is in the wait.
+    class Profiler : public ooe::emu::MachineObserver
+    {
+    public:
+        void attach(const ooe::emu::Decoder &bus, const std::string &cpu, ReadCpu read) override
+        {
+            last_ = read().cycles;
+            waiting_ = false; // a new machine: no request
+            profiler_.attach(bus, cpu, std::move(read));
+        }
+        void detach() override { profiler_.detach(); }
+        void on_cycle(const ooe::emu::BusCycle &c) override
+        {
+            profiler_.on_cycle(c);
+            if (c.dma || c.master)
+                return;
+            const uint64_t length = c.cycle - last_;
+            last_ = c.cycle;
+            if (c.sync)
+                pc_ = uint32_t(c.bank) << 16 | c.addr;
+            if (waiting_)
+                waits_[pc_] += length;
+            const bool go = (uint32_t(c.bank) << 16 | c.addr) == MBOX + GO &&
+                            (c.status & ooe::emu::BusCycle::STATUS_VDA);
+            if (!go)
+                return;
+            if (c.write && c.data != 0 && !waiting_)
+            {
+                waiting_ = true;
+                ++requests_;
+            }
+            else if (!c.write && c.data == 0 && waiting_)
+                waiting_ = false;
+        }
+
+        /// The profile, the host waits added: false if it can't be written.
+        bool write(const std::string &path)
+        {
+            std::ostringstream text;
+            profiler_.write(text);
+            uint64_t waited = 0;
+            for (const auto &w : waits_)
+                waited += w.second;
+            std::ofstream out(path, std::ios::binary);
+            std::istringstream in(text.str());
+            std::string line;
+            bool added = false;
+            char buf[64];
+            while (std::getline(in, line))
+            {
+                // the header's lines come first; `hostwait` after them, before the first I, C or X line
+                if (!added && line.size() > 1 && line[1] == ' ' && (line[0] == 'I' || line[0] == 'C' || line[0] == 'X'))
+                {
+                    std::snprintf(buf, sizeof buf, "hostwait %llu %llu\n", (unsigned long long)waited,
+                                  (unsigned long long)requests_);
+                    out << buf;
+                    added = true;
+                }
+                out << line << '\n';
+            }
+            if (!added)
+            {
+                std::snprintf(buf, sizeof buf, "hostwait %llu %llu\n", (unsigned long long)waited,
+                              (unsigned long long)requests_);
+                out << buf;
+            }
+            for (const auto &w : waits_)
+            {
+                std::snprintf(buf, sizeof buf, "W %06X %llu\n", unsigned(w.first), (unsigned long long)w.second);
+                out << buf;
+            }
+            out.close();
+            return bool(out);
+        }
+
+    private:
+        ooe::emu::CycleProfiler profiler_;
+        uint64_t last_{0};
+        uint32_t pc_{0};
+        bool waiting_{false};
+        uint64_t requests_{0};
+        std::map<uint32_t, uint64_t> waits_; ///< by instruction address, in order for the file
+    };
 }
 
 int main(int argc, char **argv)
@@ -497,7 +597,7 @@ int main(int argc, char **argv)
     uint32_t load = 0x010000;
     uint64_t irq_at = NO_IRQ, irq_every = 0;
     uint32_t irq_handler = NO_HANDLER;
-    std::string image;
+    std::string image, profile;
     std::vector<std::string> args;
     for (int i = 1; i < argc; ++i)
     {
@@ -534,6 +634,12 @@ int main(int argc, char **argv)
             if (!parse(argv[++i], 16, 0xFFFFFF, v))
                 return usage();
             irq_handler = uint32_t(v);
+        }
+        else if (a == "--profile" && i + 1 < argc)
+        {
+            profile = argv[++i];
+            if (profile.empty())
+                return usage();
         }
         else if (a == "--version")
         {
@@ -588,7 +694,10 @@ int main(int argc, char **argv)
     const std::vector<uint8_t> rom = rom_for(load, irq_handler);
     const bool written = write_bytes(machine, MACHINE, std::strlen(MACHINE)) &&
                          write_bytes(romfile, rom.data(), rom.size());
+    Profiler profiler; // before the Rig: it must outlive the machine it watches
     Rig rig;
+    if (!profile.empty())
+        rig.set_observer(&profiler); // before load(): the reset is counted too
     const bool loaded = written && rig.load(machine, romfile);
     std::remove(machine.c_str());
     std::remove(romfile.c_str());
@@ -650,6 +759,11 @@ int main(int argc, char **argv)
     if (r.why == Rig::Session::Stop::Budget && rig.session().stopped())
         r.why = Rig::Session::Stop::Stopped;
     std::fflush(stdout);
+    if (!profile.empty() && !profiler.write(profile))
+    {
+        std::fprintf(stderr, "run816: can't write the profile %s\n", profile.c_str());
+        return EXIT_ERROR;
+    }
     if (print_cycles)
         std::fprintf(stderr, "%llu cycles\n", static_cast<unsigned long long>(ran));
 
