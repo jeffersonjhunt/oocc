@@ -80,10 +80,13 @@ tool() {
         [ "$seg" = CODE ] || cc "$c" "$seg" "$w/$(echo "${c%.c}" | tr / -).o"
     done <"$w/pack.txt"
     up=$(echo "$t" | tr a-z A-Z)
-    "$T/bin/ld65" -C "$T/lib/oodos.cfg" -m "$OUT/$up.map" -o "$OUT/$up.816" "$w"/*.o "$T/lib/oodos.lib"
+    "$T/bin/ld65" -C "$T/lib/oodos.cfg" ${stack:+-D __STACKSIZE__=$stack} -m "$OUT/$up.map" -o "$OUT/$up.816" \
+        "$w"/*.o "$T/lib/oodos.lib"
     echo "$up.816: $(wc -c <"$OUT/$up.816") bytes; code in $(cut -d' ' -f1 "$w/pack.txt" | sort -u | tr '\n' ' ')"
 }
 
 tool ld65 $(cd "$T/src" && ls ld65/*.c) $(for m in $common_ld65; do echo "common/$m.c"; done)
 tool ca65 $(cd "$T/src" && ls ca65/*.c) $(for m in $common_ca65; do echo "common/$m.c"; done)
-tool cc65 $(cd "$T/src" && ls cc65/*.c) $(for m in $common_cc65; do echo "common/$m.c"; done)
+# cc65 parses an expression by recursion, a level a precedence, and a statement by recursion too: its stack is
+# OODOS's most, 16,384 bytes (lib/oodos.cfg), where ca65's and ld65's are the default 4,096
+stack=16384 tool cc65 $(cd "$T/src" && ls cc65/*.c) $(for m in $common_cc65; do echo "common/$m.c"; done)

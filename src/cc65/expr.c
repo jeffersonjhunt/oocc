@@ -429,7 +429,7 @@ void LimitExprValue (ExprDesc* Expr, int WarnOverflow)
     switch (GetUnderlyingTypeCode (Expr->Type)) {
         case T_INT:
         case T_SHORT:
-            if (WarnOverflow && ((Expr->IVal < -0x8000) || (Expr->IVal > 0x7FFF))) {
+            if (WarnOverflow && ((Expr->IVal < -0x8000L) || (Expr->IVal > 0x7FFF))) {
                 Warning ("Signed integer constant overflow");
             }
             Expr->IVal = (int16_t)Expr->IVal;
