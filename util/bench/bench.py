@@ -1,0 +1,524 @@
+#!/usr/bin/env python3
+# oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
+"""bench: oocc's benchmark set, its ledger and the optimizer steps' scores (oocc issue 53, doc/guide/profile.md).
+
+    util/bench/bench.py ledger [-j N] [--keep]               run the set; rewrite util/bench/ledger.json
+    util/bench/bench.py scores [-j N] [--steps A,B] [--keep] the set with each optimizer step off in turn: a table
+
+Run from a tree with `make bin lib` done. Both build what they measure in a work folder of their own ($TMPDIR's,
+removed at the end unless --keep): the libraries from libsrc/ and, for the OODOS programs, CC65.816, CA65.816 and
+LD65.816 by src/oodos-tools.sh, all with this tree's bin/. Nothing in the tree is written but the ledger.
+
+The set: CPU-heavy programs from test/corpus, each built with -O in MEDIUM and in LARGE and run in run816, with its
+input files beside it and stdin from /dev/null; and oocc's own tools as OODOS programs, each run once on the emulated
+OO-2 under the pinned OODOS card (test/oodos/harness.cpp, oodosrun -p) on a volume holding its input. A program's
+figures:
+
+  cycles  run816: the profile's total less its host waits; under OODOS: the program's own and OODOS's on its
+          behalf (interrupts, other processes and idle left out). Both as ooprof.py diff counts them.
+  bytes   the program's segments as its link map gives them (code, read-only data and data; BSS left out), the
+          library's included: what changes when the code does, without the image's padding between banks.
+  output  the first 12 hex digits of the SHA-256 of what it printed (run816) or of the file it wrote (OODOS; an
+          object's od65 dump without its times).
+
+run816 counts the same cycles every time. Under OODOS a run's cycles vary a little, a few thousand to some tens of
+thousands in a thousand million: the OO-2's clock is the host's, and OODOS and the programs read it.
+
+ledger: the set's figures, one entry a line, sorted by name, in util/bench/ledger.json; what moved since the last is
+printed, and the diff is the review. It never fails on a figure: a program that doesn't build or run is said, and its
+entry left as it was.
+
+scores: the set built once with every step on, and once with each step oocc's optimizer and code generator name
+(StepOn in src/cc65, OOCC_OPT_OFF) turned off, the libraries and the OODOS tools included. For each step, what it
+gains: the cycles and bytes the set takes with it off, less those with it on (positive: the step saves them), by
+MEDIUM, LARGE and OODOS, over the programs the guide names; and over the held-out ones. A step whose program prints
+something else when it's off is said: turning a step off must not change what a program does.
+
+Run by hand: not in the gate. The held-out programs (HELD_OUT below) are kept out of the guide, for a check that a
+change helps beyond the programs it was tuned on.
+"""
+
+import argparse
+import concurrent.futures
+import hashlib
+import json
+import os
+import re
+import shutil
+import struct
+import subprocess
+import sys
+import tempfile
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+LEDGER = os.path.join(ROOT, "util", "bench", "ledger.json")
+ABOUT = ("oocc's benchmark set: cycles and bytes for each program and model (doc/guide/profile.md, \"Benchmarks\"). "
+         "Written by util/bench/bench.py ledger; review its diff. A record, never a check.")
+sys.dont_write_bytecode = True  # nothing written in the tree but the ledger
+sys.path.insert(0, os.path.join(ROOT, "util", "profile"))
+import ooprof  # noqa: E402  (its profile reader, so that the cycles are diff's)
+
+# The corpus's programs: (name, source under test/corpus[, models]). Each runs in MEDIUM and LARGE, with -O, unless
+# it names its models. Its folder's *.in files go beside it.
+CORPUS = [
+    ("8q", "ref/8q.c"),                    # eight queens: recursion, printf
+    ("cf", "ref/cf.c"),                    # character frequencies of cf.in: stdio, floating point
+    ("dijkstra", "ref/dijkstra.c"),        # shortest paths: arrays, loops
+    ("hanoi", "ref/hanoi.c"),              # towers of Hanoi: deep recursion
+    ("mandel", "ref/mandel.c"),            # the Mandelbrot set in fixed point: multiply and shift
+    ("pr1220", "ref/pr1220.c"),            # constant && and || in many forms, printf
+    ("sort", "ref/sort.c"),                # quicksort: recursion, pointers
+    ("switch2", "ref/switch2.c"),          # switch over every value of a type
+    ("wf1", "ref/wf1.c"),                  # word frequencies of wf1.in: structs, strings, malloc
+    ("yacc", "ref/yacc.c"),                # a yacc-made parser on yacc.in: tables
+    ("malloc", "val/lib_common_malloc.c", ("medium",)),  # the heap (in LARGE, malloc (61000) works: val.sh)
+    ("rand", "val/rand.c"),                # rand()'s sequence against its C equivalent: 32-bit arithmetic
+]
+# The OODOS programs: (name, its command line, what it writes). Their input is test/corpus/ref's yacc.c, compiled
+# without -O (cc65 -O on the OO-2 waits for oocc#45), its yacc.s (the host's cc65 -t oodos -O) assembled, and that
+# yacc.o linked, as util/selfhost/cc65-oo2.sh runs them.
+OODOS = [
+    ("CC65.816", "CC65.816 -t oodos -I include -o yacc0.s yacc.c", "yacc0.s"),
+    ("CA65.816", "CA65.816 -t oodos -I asminc -o yacc.o yacc.s", "yacc.o"),
+    ("LD65.816", "LD65.816 -C lib/oodos.cfg -o YACC.816 yacc.o lib/oodos.lib", "YACC.816"),
+]
+# Kept out of the guide (doc/guide/profile.md), for the check against tuning to the set
+HELD_OUT = {"hanoi", "wf1", "rand"}
+MODELS = ("medium", "large")
+RUN816_LIMIT = 2000000000
+
+
+def say(*a):
+    print(*a, flush=True)
+
+
+def run(cmd, cwd=None, env=None, stdin=subprocess.DEVNULL, timeout=None):
+    return subprocess.run(cmd, cwd=cwd, env=env, stdin=stdin, capture_output=True, timeout=timeout)
+
+
+def env_off(off):
+    """The environment with OOCC_OPT_OFF as given (none, for every step on)."""
+    e = dict(os.environ)
+    e.pop("OOCC_OPT_OFF", None)
+    if off:
+        e["OOCC_OPT_OFF"] = off
+    return e
+
+
+STAMP = re.compile(rb"\(\w{3} \w{3} +\d+ \d\d:\d\d:\d\d \d{4}\)$")
+
+
+def short_hash(path):
+    """The file's SHA-256's first 12 hex digits. A ca65 object's is its od65 --dump-all's, without its name and the
+    lines that give a time (when it was assembled, and its sources' times, which on the OO-2 are when they were
+    copied to the volume)."""
+    if path.endswith(".o"):
+        dump = check(run([os.path.join(ROOT, "bin", "od65"), "--dump-all", path]), "od65").stdout
+        b = b"\n".join(l for l in dump.splitlines()[1:] if not STAMP.search(l.rstrip()))
+    else:
+        with open(path, "rb") as f:
+            b = f.read()
+    return hashlib.sha256(b).hexdigest()[:12]
+
+
+class Failed(Exception):
+    pass
+
+
+def check(p, what):
+    if p.returncode != 0:
+        tail = (p.stdout + p.stderr).decode(errors="replace").strip().splitlines()[-3:]
+        raise Failed("%s: exit %d: %s" % (what, p.returncode, " | ".join(tail)))
+    return p
+
+
+# --- what every variant shares: run816, and OODOS's card, kit, labels, harness, volume tools and runner ------------
+
+class Shared:
+    def __init__(self, work, oodos):
+        self.work = work
+        self.bin = os.path.join(ROOT, "bin")
+        for f in ("bin/cc65", "bin/ca65", "bin/ld65", "bin/cl65", "lib/oocc-medium.lib", "lib/oodos.lib"):
+            if not os.path.exists(os.path.join(ROOT, f)):
+                sys.exit("bench: no %s: build it with make bin lib" % f)
+        p = run(["sh", os.path.join(ROOT, "ci", "run816.sh"), os.path.join(work, "run816")])
+        check(p, "ci/run816.sh")
+        self.run816 = p.stdout.decode().strip().splitlines()[-1]
+        self.oodos = oodos
+        if oodos:
+            self._oodos()
+
+    def _sh(self, *args):
+        return check(run(["sh"] + list(args)), " ".join(args)).stdout.decode().strip().splitlines()[-1]
+
+    def _oodos(self):
+        w = self.work
+        ci = os.path.join(ROOT, "ci")
+        oofs = self._sh(os.path.join(ci, "fetch-pin.sh"), "oofs")
+        self.card = self._sh(os.path.join(ci, "fetch-card.sh"))
+        kit = self._sh(os.path.join(ci, "fetch-card.sh"), "--kit")
+        self.labels = self._sh(os.path.join(ci, "fetch-card.sh"), "--labels")
+        pin = open(os.path.join(ROOT, "util", "run816", "ooe-6502.pin")).readline().strip()
+        ooe = os.path.join(os.environ.get("OOCC_CACHE", os.path.expanduser("~/.cache/oocc")), "ooe-6502-" + pin)
+        self.kit = os.path.join(ooe, kit)
+        h = os.path.join(ROOT, "test", "oodos")
+        check(run(["cmake", "-S", h, "-B", os.path.join(w, "harness"), "-DCMAKE_BUILD_TYPE=Release",
+                   "-Dooe-6502_DIR=" + os.path.join(ooe, "build")]), "the harness's cmake")
+        check(run(["cmake", "--build", os.path.join(w, "harness")]), "the harness's build")
+        self.harness = os.path.join(w, "harness", "oodosrun")
+        cc = os.environ.get("HOSTCC", "gcc")
+        inc = ["-I", oofs + "/include", "-I", oofs + "/lib", "-I", oofs + "/host"]
+        libs = [os.path.join(oofs, d, f) for d in ("lib", "host") for f in sorted(os.listdir(os.path.join(oofs, d)))
+                if f.endswith(".c")]
+        self.mkfs = os.path.join(w, "mkfs.oofs")
+        check(run([cc, "-std=c99", "-O1"] + inc + ["-o", self.mkfs, oofs + "/cmd/mkfs.c"] + libs), "mkfs.oofs")
+        self.oofs = os.path.join(w, "oofs")
+        check(run([cc, "-std=c99", "-O1"] + inc + ["-I", oofs + "/cmd", "-I", oofs + "/fuse", "-o", self.oofs]
+                  + [oofs + "/cmd/" + c for c in ("oofs.c", "vol.c", "osg.c", "bundle.c")]
+                  + [oofs + "/fuse/fmap.c"] + libs), "oofs")
+        self.runner = os.path.join(w, "RUNNER.816")
+        check(run([os.path.join(self.bin, "cl65"), "-t", "oodos", "-O", "-o", self.runner,
+                   os.path.join(h, "runner.c")]), "RUNNER.816")
+        # The input, the same for every variant: yacc.c, its header and include/; yacc.s and yacc.o from the host's
+        # tools (given a fixed time, which ca65 writes into the object); the tree's lib/oodos.lib and its config
+        inp = self.input = os.path.join(w, "input")
+        os.makedirs(os.path.join(inp, "lib"))
+        os.makedirs(os.path.join(inp, "asminc"))
+        shutil.copy(os.path.join(ROOT, "asminc", "longbranch.mac"), os.path.join(inp, "asminc"))
+        ref = os.path.join(ROOT, "test", "corpus", "ref")
+        for f in ("yacc.c", "common.h"):
+            shutil.copy(os.path.join(ref, f), inp)
+        shutil.copytree(os.path.join(ROOT, "include"), os.path.join(inp, "include"))
+        for f in ("oodos.lib", "oodos.cfg"):
+            shutil.copy(os.path.join(ROOT, "lib", f), os.path.join(inp, "lib"))
+        check(run([os.path.join(self.bin, "cc65"), "-t", "oodos", "-O", "-I", "include", "-o", "yacc.s", "yacc.c"],
+                  cwd=inp), "the host's cc65 on yacc.c")
+        os.utime(os.path.join(inp, "yacc.s"), (1765000000, 1765000000))
+        check(run([os.path.join(self.bin, "ca65"), "-t", "oodos", "-o", "yacc.o", "yacc.s"], cwd=inp),
+              "the host's ca65 on yacc.s")
+        self.files = sorted(os.path.relpath(os.path.join(d, f), inp)
+                            for d, _, fs in os.walk(inp) for f in fs)
+        self.dirs = sorted(os.path.relpath(os.path.join(d, s), inp) for d, ss, _ in os.walk(inp) for s in ss)
+
+
+# --- a variant: the libraries and OODOS tools built with OOCC_OPT_OFF set to its steps (none: every step on) ---------
+
+class Variant:
+    def __init__(self, shared, off):
+        self.shared = shared
+        self.off = off
+        self.name = off or "all"
+        self.dir = os.path.join(shared.work, "v-" + self.name)
+
+    def build(self):
+        """The variant's libraries, and its OODOS tools if the set has them."""
+        v = self.dir
+        os.makedirs(v)
+        for d in ("bin", "include", "cfg", "asminc"):
+            os.symlink(os.path.join(ROOT, d), os.path.join(v, d))
+        shutil.copytree(os.path.join(ROOT, "libsrc"), os.path.join(v, "libsrc"))
+        env = env_off(self.off)
+        check(run(["make", "-C", os.path.join(v, "libsrc"), "lib", "QUIET=1", "-j4"], env=env),
+              "%s: make lib" % self.name)
+        if self.shared.oodos:
+            # src/oodos-tools.sh works in its tree's wrk/: a src/ of links to the tree's, and the script itself
+            os.makedirs(os.path.join(v, "src"))
+            for e in os.listdir(os.path.join(ROOT, "src")):
+                s = os.path.join(ROOT, "src", e)
+                if e == "oodos-tools.sh":
+                    shutil.copy(s, os.path.join(v, "src", e))
+                else:
+                    os.symlink(s, os.path.join(v, "src", e))
+            check(run(["sh", os.path.join(v, "src", "oodos-tools.sh"), os.path.join(v, "tools")], env=env),
+                  "%s: src/oodos-tools.sh" % self.name)
+
+    def jobs(self):
+        out = [(self, "corpus", c[0], c[1], m) for c in CORPUS for m in (c[2] if len(c) > 2 else MODELS)]
+        if self.shared.oodos:
+            out += [(self, "oodos", n, line, written) for n, line, written in OODOS]
+        return out
+
+
+def map_bytes(path):
+    """The bytes of a link map's segments, all but BSS and ZEROPAGE (ld65 -m's "Segment list")."""
+    total = 0
+    seen = False
+    with open(path, encoding="latin-1") as f:
+        lines = iter(f)
+        for line in lines:
+            if line.startswith("Segment list:"):
+                seen = True
+                next(lines), next(lines), next(lines)
+                for row in lines:
+                    fs = row.split()
+                    if len(fs) != 5:
+                        break
+                    if fs[0] not in ("BSS", "ZEROPAGE"):
+                        total += int(fs[3], 16)
+                break
+    if not seen:
+        raise Failed("%s: no segment list" % path)
+    return total
+
+
+def corpus_run(v, name, src, model):
+    """(cycles, bytes, output) of one corpus program in one model."""
+    sh = v.shared
+    d = os.path.join(v.dir, "run", "%s@%s" % (name, model))
+    os.makedirs(d)
+    path = os.path.join(ROOT, "test", "corpus", src)
+    folder = os.path.dirname(path)
+    for f in os.listdir(folder):
+        if f.endswith(".in"):
+            shutil.copy(os.path.join(folder, f), d)
+    lib, cfg, opt = (("oocc-large.lib", "run816-large.cfg", ["--model", "large"]) if model == "large" else
+                     ("oocc-medium.lib", "run816.cfg", []))
+    env = env_off(v.off)
+    b = os.path.join(ROOT, "bin")
+    check(run([b + "/cc65", "-O"] + opt + ["-I", os.path.join(ROOT, "include"), "-I", folder, "-o", "p.s", path],
+              cwd=d, env=env), "%s@%s: cc65" % (name, model))
+    check(run([b + "/ca65", "-o", "p.o", "p.s"], cwd=d), "%s@%s: ca65" % (name, model))
+    check(run([b + "/ld65", "-C", os.path.join(v.dir, "lib", cfg), "-m", "p.map", "-o", "p.bin", "p.o",
+               os.path.join(v.dir, "lib", lib)], cwd=d), "%s@%s: ld65" % (name, model))
+    with open(os.path.join(d, "p.out"), "wb") as o:
+        p = subprocess.run([sh.run816, "-x", str(RUN816_LIMIT), "--profile", "p.prof", "p.bin"], cwd=d,
+                           stdin=subprocess.DEVNULL, stdout=o, stderr=subprocess.PIPE)
+    if p.returncode != 0:
+        raise Failed("%s@%s: run816 exit %d: %s" % (name, model, p.returncode,
+                                                    p.stderr.decode(errors="replace").strip()[-160:]))
+    prof = ooprof.Profile(os.path.join(d, "p.prof"))
+    cycles = prof.total - prof.waited
+    out = (cycles, map_bytes(os.path.join(d, "p.map")), short_hash(os.path.join(d, "p.out")))
+    shutil.rmtree(d)
+    return out
+
+
+def oodos_run(v, name, line, written):
+    """(cycles, bytes, output) of one OODOS program, run under OODOS on a volume of its own."""
+    sh = v.shared
+    d = os.path.join(v.dir, "run", name + "@oodos")
+    vol = os.path.join(d, "vol")
+    os.makedirs(vol)
+    tool = os.path.join(v.dir, "tools", name)
+    shutil.copy(tool, vol)
+    with open(os.path.join(d, "LIST.TXT"), "w") as f:
+        f.write(line + "\n")
+    img = os.path.join(d, "IN.IMG")
+    size = sum(os.path.getsize(os.path.join(sh.input, f)) for f in sh.files) + os.path.getsize(tool)
+    kb = size // 1024 * 3 + 4096
+    check(run([sh.mkfs, "-q", "-s", "%dK" % kb, "-b", "1024", "-n", "4096", "-L", "Tests", "-T",
+               "2026-12-04T12:00:00", img]), "%s: mkfs.oofs" % name)
+    for s in sh.dirs:
+        check(run([sh.oofs, img, "mkdir", ":/" + s]), "%s: oofs mkdir" % name)
+    for f in sh.files:
+        check(run([sh.oofs, img, "cp", os.path.join(sh.input, f), ":/" + f]), "%s: oofs cp" % name)
+    for f in (sh.runner, tool, os.path.join(d, "LIST.TXT")):
+        check(run([sh.oofs, img, "cp", f, ":/" + os.path.basename(f)]), "%s: oofs cp" % name)
+    with open(tool, "rb") as f:
+        stack = struct.unpack_from("<H", f.read(18), 16)[0]
+    p = run([sh.harness, "-d", vol, "-p", os.path.join(d, "p.prof"), "-l", sh.labels, "-v", os.path.join(d, "OUT.IMG"),
+             sh.kit, sh.card, img, str(stack)])
+    said = p.stdout.decode(errors="replace")
+    if p.returncode != 0 or "exit: code 0 how 0" not in said:
+        raise Failed("%s: oodosrun exit %d: %s" % (name, p.returncode,
+                                                  (said + p.stderr.decode(errors="replace")).strip()[-200:]))
+    check(run([sh.oofs, os.path.join(d, "OUT.IMG"), "cp", ":/" + written, os.path.join(d, written)]),
+          "%s: its %s from the volume" % (name, written))
+    prof = ooprof.Profile(os.path.join(d, "p.prof"))
+    cycles = prof.total - prof.waited - prof.not_own
+    out = (cycles, map_bytes(tool[:-4] + ".map"), short_hash(os.path.join(d, written)))
+    shutil.rmtree(d)
+    return out
+
+
+def measure(variants, jobs_n):
+    """{variant name: {entry name: (cycles, bytes, output) or Failed}}, every variant built and its set run."""
+    res = {v.name: {} for v in variants}
+    with concurrent.futures.ThreadPoolExecutor(jobs_n) as pool:
+        built = {pool.submit(v.build): v for v in variants}
+        runs = {}
+        for fut in concurrent.futures.as_completed(built):
+            v = built[fut]
+            try:
+                fut.result()
+            except Failed as e:
+                say("bench: %s: not built: %s" % (v.name, e))
+                for _, kind, n, _, m in v.jobs():
+                    res[v.name][n + "@" + (m if kind == "corpus" else "oodos")] = e
+                continue
+            for job in v.jobs():
+                _, kind, n, a, b = job
+                f = corpus_run if kind == "corpus" else oodos_run
+                runs[pool.submit(f, v, n, a, b)] = (v, n + "@" + (b if kind == "corpus" else "oodos"))
+        for fut in concurrent.futures.as_completed(runs):
+            v, entry = runs[fut]
+            try:
+                res[v.name][entry] = fut.result()
+            except Failed as e:
+                res[v.name][entry] = e
+    return res
+
+
+def held_out(entry):
+    return entry.split("@")[0] in HELD_OUT
+
+
+# --- the ledger ----------------------------------------------------------------------------------------------------
+
+def read_ledger():
+    if not os.path.exists(LEDGER):
+        return {}
+    with open(LEDGER, encoding="utf-8") as f:
+        return {e["name"]: e for e in json.load(f)["entries"]}
+
+
+def write_ledger(entries):
+    keys = ("name", "cycles", "bytes", "output", "held_out")
+    rows = [json.dumps({k: e[k] for k in keys}) for _, e in sorted(entries.items())]
+    with open(LEDGER, "w", encoding="utf-8") as f:
+        f.write("{\n  \"about\": %s,\n  \"entries\": [\n" % json.dumps(ABOUT))
+        f.write(",\n".join("    " + r for r in rows))
+        f.write("\n  ]\n}\n")
+
+
+def ledger(args, shared):
+    v = Variant(shared, "")
+    got = measure([v], args.jobs)[v.name]
+    old = read_ledger()
+    new = dict(old)
+    for entry, r in sorted(got.items()):
+        if isinstance(r, Failed):
+            say("  %s: %s; its entry left as it was" % (entry, r))
+            continue
+        new[entry] = {"name": entry, "cycles": r[0], "bytes": r[1], "output": r[2], "held_out": held_out(entry)}
+    for name in sorted(set(new) - set(got)):
+        say("  dropped %s: no longer in the set" % name)
+        del new[name]
+    for name in sorted(new):
+        a, b = old.get(name), new[name]
+        if not a:
+            say("  %s: new, %s cycles, %s bytes" % (name, f"{b['cycles']:,}", f"{b['bytes']:,}"))
+            continue
+        moved = []
+        for k in ("cycles", "bytes"):
+            if a[k] != b[k]:
+                moved.append("%s %s -> %s (%+.2f%%)" % (k, f"{a[k]:,}", f"{b[k]:,}", 100.0 * (b[k] - a[k]) / a[k]))
+        if a["output"] != b["output"]:
+            moved.append("its output changed")
+        if moved:
+            say("  %s: %s" % (name, "; ".join(moved)))
+    write_ledger(new)
+    say("bench: %d entries in %s" % (len(new), os.path.relpath(LEDGER, ROOT)))
+
+
+# --- the scores ----------------------------------------------------------------------------------------------------
+
+def steps():
+    """The step names StepOn() is asked about in src/cc65, in the order they first appear."""
+    names = []
+    d = os.path.join(ROOT, "src", "cc65")
+    for f in sorted(os.listdir(d)):
+        if f.endswith(".c"):
+            for n in re.findall(r'StepOn \("(\w+)"\)', open(os.path.join(d, f), encoding="latin-1").read()):
+                if n not in names:
+                    names.append(n)
+    return names
+
+
+def pct(x, base):
+    return "%+.2f%%" % (100.0 * x / base) if base else "-"
+
+
+def scores(args, shared):
+    names = args.steps.split(",") if args.steps else steps()
+    for n in names:
+        others = [m for m in steps() if m != n and n in m]
+        if others:
+            sys.exit("bench: step %s is part of %s's name: OOCC_OPT_OFF can't turn it off alone" % (n, others[0]))
+    variants = [Variant(shared, "")] + [Variant(shared, n) for n in names]
+    say("bench: the set with every step on, and with each of %d off: %s" % (len(names), ", ".join(names)))
+    res = measure(variants, args.jobs)
+    base = res["all"]
+    bad = sorted(e for e, r in base.items() if isinstance(r, Failed))
+    for e in bad:
+        say("  every step on: %s: %s" % (e, base[e]))
+    groups = [("MEDIUM", lambda e: e.endswith("@medium") and not held_out(e)),
+              ("LARGE", lambda e: e.endswith("@large") and not held_out(e)),
+              ("OODOS", lambda e: e.endswith("@oodos") and not held_out(e)),
+              ("held out", held_out)]
+    if not shared.oodos:
+        groups = [g for g in groups if g[0] != "OODOS"]
+    head = "| Step |" + "".join(" %s cycles | %s bytes |" % (g, g) for g, _ in groups) + " Notes |"
+    lines = [head, "|---|" + "---:|---:|" * len(groups) + "---|"]
+    nothing = []
+    for n in names:
+        r = res[n]
+        cells = []
+        notes = []
+        gains = []
+        for g, sel in groups:
+            es = [e for e in base if sel(e) and e not in bad]
+            ok = [e for e in es if not isinstance(r.get(e), Failed)]
+            dc = sum(r[e][0] - base[e][0] for e in ok)
+            db = sum(r[e][1] - base[e][1] for e in ok)
+            tc = sum(base[e][0] for e in ok)
+            tb = sum(base[e][1] for e in ok)
+            cells.append(" %s (%s) | %s (%s) |" % (f"{dc:,}", pct(dc, tc), f"{db:,}", pct(db, tb)))
+            if g in ("MEDIUM", "LARGE"):
+                gains += [dc, db]
+        for e in sorted(base):
+            if e in bad:
+                continue
+            if isinstance(r.get(e), Failed):
+                notes.append("%s failed: %s" % (e, r[e]))
+            elif r[e][2] != base[e][2]:
+                notes.append("%s prints something else" % e)
+        if not any(gains):
+            nothing.append(n)
+        lines.append("| %s |%s %s |" % (n, "".join(cells), "; ".join(notes)))
+    say("")
+    say("What each step gains: the set's cycles and bytes with it off, less with every step on (positive: the step")
+    say("saves them). Cycles as ooprof diff counts them; bytes, the programs' segments but BSS.")
+    say("")
+    for l in lines:
+        say(l)
+    say("")
+    totals = []
+    for g, sel in groups:
+        es = [e for e in base if sel(e) and e not in bad]
+        totals.append("%s %s cycles, %s bytes over %d" % (g, f"{sum(base[e][0] for e in es):,}",
+                                                          f"{sum(base[e][1] for e in es):,}", len(es)))
+    say("With every step on: " + "; ".join(totals) + ".")
+    if nothing:
+        say("Gaining nothing in MEDIUM or LARGE, cycles or bytes: " + ", ".join(nothing) + ".")
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    for c in ("ledger", "scores"):
+        p = sub.add_parser(c)
+        p.add_argument("-j", "--jobs", type=int, default=os.cpu_count() or 2)
+        p.add_argument("--keep", action="store_true", help="keep the work folder")
+        p.add_argument("--no-oodos", action="store_true", help="the corpus's programs alone (scores only)"
+                       if c == "scores" else argparse.SUPPRESS)
+        if c == "scores":
+            p.add_argument("--steps", help="these steps (a comma-separated list) instead of every one")
+    args = ap.parse_args()
+    if args.cmd == "ledger" and args.no_oodos:
+        sys.exit("bench: the ledger is the whole set")
+    work = tempfile.mkdtemp(prefix="oocc-bench.", dir=os.environ.get("TMPDIR"))
+    try:
+        shared = Shared(work, not args.no_oodos)
+        (ledger if args.cmd == "ledger" else scores)(args, shared)
+    except Failed as e:
+        sys.exit("bench: %s" % e)
+    finally:
+        if args.keep:
+            say("bench: the work is in %s" % work)
+        else:
+            shutil.rmtree(work, ignore_errors=True)
+
+
+if __name__ == "__main__":
+    main()
