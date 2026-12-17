@@ -778,7 +778,6 @@ static void Usage (void)
             "  --cpu type\t\t\tSet CPU type\n"
             "  --create-dep name\t\tCreate a make dependency file\n"
             "  --create-full-dep name\tCreate a full make dependency file\n"
-            "  --data-model model\t\tDeprecated: --model (small is MEDIUM, large LARGE) (oocc)\n"
             "  --data-name seg\t\tSet the name of the DATA segment\n"
             "  --debug\t\t\tDebug mode\n"
             "  --debug-info\t\t\tAdd debug info\n"
@@ -914,11 +913,17 @@ static void OptCodeName (const char* Opt attribute ((unused)), const char* Arg)
 
 
 static void OptDataModel (const char* Opt attribute ((unused)), const char* Arg)
-/* Handle the --data-model option (oocc, deprecated: --model): passed to the
-** compiler, which warns
+/* Handle the --data-model option (oocc 1.0's), removed in 1.6: refused, as the
+** compiler refuses it, naming --model (small was MEDIUM, large LARGE)
 */
 {
-    CmdAddArg2 (&CC65, "--data-model", Arg);
+    if (strcmp (Arg, "small") == 0) {
+        Error ("--data-model was removed in oocc 1.6: use --model medium (--data-model small was MEDIUM)");
+    } else if (strcmp (Arg, "large") == 0) {
+        Error ("--data-model was removed in oocc 1.6: use --model large");
+    } else {
+        Error ("--data-model was removed in oocc 1.6: use --model (medium or large)");
+    }
 }
 
 

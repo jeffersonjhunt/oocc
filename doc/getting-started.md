@@ -101,8 +101,8 @@ assembled with `ca65 -D __OOCC_LARGE__=1`. LARGE, for run816:
 cl65 -O --model large -C run816-large.cfg -o hello.bin hello.c oocc-large.lib
 ```
 
-oocc 1.0's `--data-model small` and `large` still work through 1.5, with a warning: they are `--model medium` and
-`--model large`. 1.0's `oocc.lib` is `oocc-medium.lib` from 1.5, and its `oo2.lib` `oo2-medium.lib`.
+oocc 1.0's `--data-model small` and `large` were removed in 1.6 (cc65 and cl65 refuse them): use `--model medium`
+and `--model large`. 1.0's `oocc.lib` is `oocc-medium.lib` from 1.5, and its `oo2.lib` `oo2-medium.lib`.
 
 The calling convention, the memory layout and both models are in [spec/abi-65816.md](../spec/abi-65816.md).
 

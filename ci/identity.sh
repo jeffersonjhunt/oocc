@@ -51,7 +51,8 @@ if [ "${1:-}" = --compile ]; then
     tree=$2 out=$3
     shift 3
     cd "$tree"
-    # (1.5 renamed --data-model and MEDIUM's library: oocc#15)
+    # (1.5 renamed --data-model and MEDIUM's library: oocc#15. A base from before 1.5 is built by its own cc65,
+    # which takes --data-model: 1.6's removal of it is this tree's, not the base's)
     if [ -f lib/oocc-medium.lib ]; then
         large="--model large" medium=oocc-medium
     else

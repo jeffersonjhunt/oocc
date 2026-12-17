@@ -26,7 +26,7 @@ Little-endian; no alignment: any object may be at any address. No `long long`, `
 ## The memory models
 
 Two of the ABI's three models are built: MEDIUM and LARGE (SMALL, spec section 9.11, isn't yet). `--model` chooses
-one ([cc65](cc65.md)); oocc 1.0's `--data-model small` and `large`, deprecated, are MEDIUM and LARGE.
+one ([cc65](cc65.md)); oocc 1.0's `--data-model small` and `large`, removed in 1.6, were MEDIUM and LARGE.
 
 | | MEDIUM (`--model medium`, the default) | LARGE (`--model large`; `-t oodos`'s) |
 |---|---|---|

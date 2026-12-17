@@ -28,13 +28,12 @@
 # writes to stdout must be its NAME.out exactly; unclosed.c's file, never closed, must hold what it wrote.
 # cl65 builds ret42.c for run816 in one line, its config and library named alone (found in cfg/ and lib/ beside
 # bin/) and the model by --model, and it must exit 42 (plans/clean-fork.md, unit 5's answers 3 and 4).
-# The model options (spec/abi-65816.md 9.1): cc65 -t oodos with --model medium (or the deprecated --data-model
-# small), in either order, must stop at once, saying -t oodos is LARGE (it compiled MEDIUM, and the link then failed:
-# plans/cleanup-after-1.0.md, item 4); --model small (SMALL isn't built yet) and a model that isn't one must be refused
-# too, writing nothing. With no option the model is MEDIUM, with -t oodos LARGE: each imports its marker and defines
-# its macro (__OOCC_MEDIUM__, __OOCC_LARGE__), as --model medium and large do. --data-model small and large, each
-# use, must warn that the option is deprecated, naming --model, and compile as --model medium and large do; by cl65
-# too, which passes --model and --data-model to the compiler.
+# The model options (spec/abi-65816.md 9.1): cc65 -t oodos with --model medium, in either order, must stop at once,
+# saying -t oodos is LARGE (it compiled MEDIUM, and the link then failed: plans/cleanup-after-1.0.md, item 4);
+# --model small (SMALL isn't built yet) and a model that isn't one must be refused too, writing nothing. With no option
+# the model is MEDIUM, with -t oodos LARGE: each imports its marker and defines its macro (__OOCC_MEDIUM__,
+# __OOCC_LARGE__), as --model medium and large do; cl65 passes --model to the compiler. oocc 1.0's --data-model,
+# removed in 1.6, must be refused by cc65 and cl65 alike, writing nothing, the error naming the --model to use.
 # cc65, ca65 and ld65 started by a bare name (argv[0] with no '/') that PATH doesn't find must still build ret42.c:
 # each looks for its own folder on PATH, and looped for ever when no folder held it (src/common/searchpath.c,
 # SearchPathBin). python3 starts them so, PATH an empty folder, each given 60 seconds.
@@ -425,20 +424,13 @@ refused() {
         pass=$((pass + 1))
     fi
 }
-# -t oodos is LARGE: --model medium with it (or the deprecated --data-model small), before or after, is refused
+# -t oodos is LARGE: --model medium with it, before or after, is refused
 for a in "-t oodos --model medium" "--model medium -t oodos"; do
     refused "$a" "cc65: -t oodos is the LARGE model: --model medium can't be used with it"
-done
-dep="cc65: Warning: --data-model is deprecated, and goes after oocc 1.5"
-for a in "-t oodos --data-model small" "--data-model small -t oodos"; do
-    refused "$a" "$dep: use --model medium (--data-model small is MEDIUM)
-cc65: -t oodos is the LARGE model: --data-model small can't be used with it"
 done
 # SMALL isn't built yet; a model that isn't one
 refused "--model small" "cc65: --model small: SMALL is not built: oocc 1.5 unit 6 (--model medium or large)"
 refused "--model huge" "cc65: Invalid argument for --model: 'huge' (small, medium or large)"
-refused "--data-model medium" \
-    "cc65: Invalid argument for --data-model: 'medium' (small or large; deprecated: use --model)"
 # model OPTIONS: the marker cc65 OPTIONS imports, and the model macro it defines; nothing on stderr
 model() {
     # shellcheck disable=SC2086 # options are words
@@ -458,33 +450,31 @@ for c in ":medium medium " "-t oodos:large large " "--model medium:medium medium
         fail=$((fail + 1))
     fi
 done
-# --data-model, deprecated: each use warns, naming --model, and compiles as --model's MEDIUM or LARGE does; cl65
-# passes it to the compiler, which warns, and --model too
-for m in small:medium large:large; do
-    o=${m%%:*} n=${m#*:}
+# --data-model, removed in 1.6: cc65 and cl65 refuse it, naming the --model to use, and write nothing
+gone="--data-model was removed in oocc 1.6: use --model"
+for m in "small:$gone medium (--data-model small was MEDIUM)" "large:$gone large" "medium:$gone (medium or large)"; do
+    o=${m%%:*} want=${m#*:}
+    refused "--data-model $o" "cc65: $want"
+    rm -f "$W/cl65old.s"
     # shellcheck disable=SC2086 # options are words
-    "$BIN/cc65" $OOCC_OPT --model "$n" -o "$W/new.s" "$H/c/ret42.c"
-    case $o in
-        small) want="$dep: use --model medium (--data-model small is MEDIUM)" ;;
-        large) want="$dep: use --model large" ;;
-    esac
-    # shellcheck disable=SC2086 # options are words
-    if ! msg=$("$BIN/cc65" $OOCC_OPT --data-model "$o" -o "$W/old.s" "$H/c/ret42.c" 2>&1); then
-        echo "cc65 --data-model $o: didn't compile: $msg"
+    if msg=$("$BIN/cl65" $OOCC_OPT --data-model "$o" -S -o "$W/cl65old.s" "$H/c/ret42.c" 2>&1); then
+        echo "cl65 --data-model $o: compiled, expected an error"
         fail=$((fail + 1))
-    elif [ "$msg" != "$want" ] || ! cmp -s "$W/old.s" "$W/new.s"; then
-        echo "cc65 --data-model $o: '$msg', expected '$want'; or its output isn't --model $n's"
+    elif [ "$msg" != "cl65: $want" ] || [ -e "$W/cl65old.s" ]; then
+        echo "cl65 --data-model $o: refused, but not as expected: $msg"
         fail=$((fail + 1))
     else
         pass=$((pass + 1))
     fi
+done
+# cl65 passes --model to the compiler: its output is cc65's, and nothing on stderr
+for n in medium large; do
     # shellcheck disable=SC2086 # options are words
-    msg=$("$BIN/cl65" $OOCC_OPT --data-model "$o" -S -o "$W/cl65old.s" "$H/c/ret42.c" 2>&1) || true
+    "$BIN/cc65" $OOCC_OPT --model "$n" -o "$W/new.s" "$H/c/ret42.c"
     # shellcheck disable=SC2086 # options are words
     "$BIN/cl65" $OOCC_OPT --model "$n" -S -o "$W/cl65new.s" "$H/c/ret42.c" 2>"$W/cl65new.err" || true
-    if [ "$msg" != "$want" ] || ! cmp -s "$W/cl65old.s" "$W/new.s" || ! cmp -s "$W/cl65new.s" "$W/new.s" ||
-        [ -s "$W/cl65new.err" ]; then
-        echo "cl65 --data-model $o, --model $n: '$msg' $(cat "$W/cl65new.err"), expected '$want' and --model's output"
+    if ! cmp -s "$W/cl65new.s" "$W/new.s" || [ -s "$W/cl65new.err" ]; then
+        echo "cl65 --model $n: $(cat "$W/cl65new.err"), expected cc65 --model $n's output"
         fail=$((fail + 1))
     else
         pass=$((pass + 1))

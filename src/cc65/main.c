@@ -121,7 +121,6 @@ static void Usage (void)
             "  --list-warnings\t\tList available warning types for -W\n"
             "  --local-strings\t\tEmit string literals immediately\n"
             "  --model model\t\t\tThe memory model: medium or large (oocc)\n"
-            "  --data-model model\t\tDeprecated: --model (small is MEDIUM, large LARGE) (oocc)\n"
             "  --rodata-name seg\t\tSet the name of the RODATA segment\n"
             "  --signed-chars\t\tDefault characters are signed\n"
             "  --standard std\t\tLanguage standard (c89, c99, cc65)\n"
@@ -482,22 +481,18 @@ static void OptModel (const char* Opt attribute ((unused)), const char* Arg)
 
 
 
-static void OptDataModel (const char* Opt, const char* Arg)
-/* Handle the --data-model option (oocc), deprecated through 1.5 and removed
-** in the release after (spec/abi-65816.md 9.1): small is MEDIUM (1.0's small
-** data model, not SMALL), large is LARGE. Each use warns.
+static void OptDataModel (const char* Opt attribute ((unused)), const char* Arg)
+/* Handle the --data-model option (oocc 1.0's), removed in 1.6 (spec/abi-65816.md
+** 9.1): refused, naming --model. small was MEDIUM (1.0's small data model, not
+** SMALL), large LARGE.
 */
 {
     if (strcmp (Arg, "small") == 0) {
-        fprintf (stderr, "%s: Warning: %s is deprecated, and goes after oocc 1.5: "
-                 "use --model medium (%s small is MEDIUM)\n", ProgName, Opt, Opt);
-        SetModel ("--data-model small", 0);
+        AbEnd ("--data-model was removed in oocc 1.6: use --model medium (--data-model small was MEDIUM)");
     } else if (strcmp (Arg, "large") == 0) {
-        fprintf (stderr, "%s: Warning: %s is deprecated, and goes after oocc 1.5: use --model large\n",
-                 ProgName, Opt);
-        SetModel ("--data-model large", 1);
+        AbEnd ("--data-model was removed in oocc 1.6: use --model large");
     } else {
-        AbEnd ("Invalid argument for %s: '%s' (small or large; deprecated: use --model)", Opt, Arg);
+        AbEnd ("--data-model was removed in oocc 1.6: use --model (medium or large)");
     }
 }
 
@@ -845,8 +840,8 @@ int main (int argc, char* argv[])
 
     /* oocc: OODOS's programs are LARGE only; a MEDIUM one would compile, then
     ** fail to link with oodos.lib (plans/cleanup-after-1.0.md, item 4;
-    ** spec/abi-65816.md 9.1). -t oodos with --model medium (or the deprecated
-    ** --data-model small), in either order, stops here.
+    ** spec/abi-65816.md 9.1). -t oodos with --model medium, in either order,
+    ** stops here.
     */
     if (Target == TGT_OODOS && MediumGiven) {
         AbEnd ("-t oodos is the LARGE model: %s can't be used with it", MediumGiven);
