@@ -66,7 +66,7 @@
 typedef struct LabelCtrl LabelCtrl;
 struct LabelCtrl {
     long        Value;          /* Numeric value if any */
-    int         StmtFlags;      /* Collected statement flags for this label */
+    StatementFlags StmtFlags;        /* Collected statement flags for this label */
     uint8_t     Default;        /* Is this the default label? */
     uint8_t     Unreachable;    /* Label is unreachable */
     uint8_t     Warning;        /* We've output a warning for this label */
@@ -89,7 +89,7 @@ struct SwitchCtrl {
     int         Weird;          /* Flag for a weird switch that contains gotos
                                 ** or code outside of any label.
                                 */
-    int         StmtFlags;      /* Collected statement flags */
+    StatementFlags StmtFlags;        /* Collected statement flags */
     Collection  Labels;         /* Collection with all labels */
     Collection  ActiveLabels;   /* Collection with currently active labels */
 };
@@ -150,7 +150,7 @@ static void FreeLabels (SwitchCtrl* Switch)
 
 
 
-int SwitchStatement (void)
+StatementFlags SwitchStatement (void)
 /* Handle a 'switch' statement and return the corresponding SF_xxx flags */
 {
     ExprDesc    SwitchExpr;     /* Switch statement expression */
@@ -159,7 +159,7 @@ int SwitchStatement (void)
     CodeMark    SwitchCodeEnd;  /* End of switch code */
     unsigned    ExitLabel;      /* Exit label */
     unsigned    SwitchCodeLabel;/* Label for the switch code */
-    int         StmtFlags;      /* True if the last statement had a break */
+    StatementFlags StmtFlags;        /* True if the last statement had a break */
     int         RCurlyBrace;    /* True if last token is right curly brace */
     SwitchCtrl* OldSwitch;      /* Pointer to old switch control data */
     SwitchCtrl  SwitchData;     /* New switch data */
@@ -466,7 +466,7 @@ void DefaultLabel (void)
 
 
 
-void SwitchBodyStatement (struct SwitchCtrl* S, LineInfo* LI, int StmtFlags)
+void SwitchBodyStatement (struct SwitchCtrl* S, LineInfo* LI, StatementFlags StmtFlags)
 /* Helper function for flow analysis. Must be called for all statements within
 ** a switch passing the flags for special statements.
 */

@@ -120,7 +120,7 @@ static int TakePtrAdd (long* Offs)
 
 
 
-unsigned CG_AddrModeFlags (const ExprDesc* Expr)
+CGFlags CG_AddrModeFlags (const ExprDesc* Expr)
 /* Return the addressing mode flags for the given expression */
 {
     switch (ED_GetLoc (Expr)) {
@@ -138,7 +138,7 @@ unsigned CG_AddrModeFlags (const ExprDesc* Expr)
         case E_LOC_LITERAL:     return CF_LITERAL;
         case E_LOC_CODE:        return CF_CODE;
         default:
-            Internal ("CG_AddrModeFlags: Invalid location flags value: 0x%04X", Expr->Flags);
+            Internal ("CG_AddrModeFlags: Invalid location flags value: 0x%04lX", (unsigned long) Expr->Flags);
             /* NOTREACHED */
             return 0;
     }
@@ -146,7 +146,7 @@ unsigned CG_AddrModeFlags (const ExprDesc* Expr)
 
 
 
-unsigned CG_StackFlags (const ExprDesc* Expr)
+CGFlags CG_StackFlags (const ExprDesc* Expr)
 /* oocc (J1): CF_STACKARG or CF_STACKLOCAL for the address of a stack object,
 ** as its symbol is an argument or a local; neither without a symbol
 */
@@ -159,7 +159,7 @@ unsigned CG_StackFlags (const ExprDesc* Expr)
 
 
 
-unsigned CG_FarFlag (const Type* T)
+CGFlags CG_FarFlag (const Type* T)
 /* oocc 1.5: CF_FAR if an object of type T is __far, in MEDIUM, so reached by
 ** its far address (spec/abi-65816.md 9.10); else 0
 */
@@ -169,7 +169,7 @@ unsigned CG_FarFlag (const Type* T)
 
 
 
-unsigned CG_PtrType (const Type* T)
+CGFlags CG_PtrType (const Type* T)
 /* oocc 1.5: the codegen type of the pointer T (or of an array's address):
 ** CF_PTR, or CF_LONG | CF_FAR for a far one in MEDIUM
 */
@@ -179,7 +179,7 @@ unsigned CG_PtrType (const Type* T)
 
 
 
-unsigned CG_AddrType (const Type* T)
+CGFlags CG_AddrType (const Type* T)
 /* oocc 1.5: the codegen type of the address of an object of type T: CF_PTR,
 ** or CF_LONG for a __far one in MEDIUM
 */
@@ -189,7 +189,7 @@ unsigned CG_AddrType (const Type* T)
 
 
 
-unsigned FarCopyPrep (unsigned DstFar, unsigned SrcFar)
+CGFlags FarCopyPrep (CGFlags DstFar, CGFlags SrcFar)
 /* oocc 1.5: before g_copy, the source's address in the primary and the
 ** destination's on the stack: if either is far (CF_FAR, a __far object in
 ** MEDIUM), both are made far. Return CF_FAR if they were, else 0: the flag
@@ -221,10 +221,10 @@ int LongPtr (const Type* T)
 
 
 
-static unsigned CG_TypeOfBySize (unsigned Size)
+static CGFlags CG_TypeOfBySize (unsigned Size)
 /* Get the code generator replacement type of the object by its size */
 {
-    unsigned CG_Type;
+    CGFlags CG_Type;
     /* If the size is less than or equal to that of a a long, we will copy
     ** the struct using the primary register, otherwise we use memcpy.
     */
@@ -241,7 +241,7 @@ static unsigned CG_TypeOfBySize (unsigned Size)
 
 
 
-unsigned CG_TypeOf (const Type* T)
+CGFlags CG_TypeOf (const Type* T)
 /* Get the code generator base type of the object */
 {
     unsigned CG_Type;
@@ -320,7 +320,7 @@ unsigned CG_TypeOf (const Type* T)
 
 
 
-unsigned CG_CallFlags (const Type* T)
+CGFlags CG_CallFlags (const Type* T)
 /* Get the code generator flags for calling the function */
 {
     if (GetUnderlyingTypeCode (T) == T_FUNC) {
@@ -382,8 +382,8 @@ static unsigned typeadjust (ExprDesc* lhs, const ExprDesc* rhs, int NoPush)
 ** Beware: The function does only accept int types.
 */
 {
-    unsigned ltype, rtype;
-    unsigned flags;
+    CGFlags ltype, rtype;
+    CGFlags flags;
 
     /* Get the type strings */
     const Type* lhst = lhs->Type;
@@ -616,7 +616,7 @@ static void DeferDec (const ExprDesc* Expr)
 
 
 
-static unsigned PtrLowFlags (const ExprDesc* Expr)
+static CGFlags PtrLowFlags (const ExprDesc* Expr)
 /* oocc C4(e): CF_PTRLOW natively in the large data model if Expr is a data
 ** pointer stepped or added to on its low word (spec/abi-65816.md 9.5): not
 ** one at a numeric address (its long form, f:, has no LDX), whose templates
@@ -631,7 +631,7 @@ static unsigned PtrLowFlags (const ExprDesc* Expr)
 static void DoInc (ExprDesc* Expr, unsigned KeepResult)
 /* Do increment */
 {
-    unsigned Flags;
+    CGFlags Flags;
     long Val;
 
     /* Get the increment value in bytes */
@@ -707,7 +707,7 @@ static void DoInc (ExprDesc* Expr, unsigned KeepResult)
                 break;
 
             default:
-                Internal ("Invalid location in DoInc(): 0x%04X", ED_GetLoc (Expr));
+                Internal ("Invalid location in DoInc(): 0x%04lX", (unsigned long) ED_GetLoc (Expr));
         }
 
     }
@@ -718,7 +718,7 @@ static void DoInc (ExprDesc* Expr, unsigned KeepResult)
 static void DoDec (ExprDesc* Expr, unsigned KeepResult)
 /* Do decrement */
 {
-    unsigned Flags;
+    CGFlags Flags;
     long Val;
 
     /* Get the decrement value in bytes */
@@ -794,7 +794,7 @@ static void DoDec (ExprDesc* Expr, unsigned KeepResult)
                 break;
 
             default:
-                Internal ("Invalid location in DoDec(): 0x%04X", ED_GetLoc (Expr));
+                Internal ("Invalid location in DoDec(): 0x%04lX", (unsigned long) ED_GetLoc (Expr));
         }
 
     }
@@ -922,7 +922,7 @@ static unsigned FunctionArgListOpen (FuncDesc* Func, ExprDesc* ED, unsigned* Pul
     g_argframe_begin ();
 
     while (CurTok.Tok != TOK_RPAREN) {
-        unsigned Flags;
+        CGFlags Flags;
         unsigned Slot;
         int      Named = 0;
 
@@ -1052,7 +1052,7 @@ static unsigned FunctionArgList (FuncDesc* Func, ExprDesc* ED, unsigned* PullSlo
     FrameOffs = StackPtr;
 
     while (CurTok.Tok != TOK_RPAREN) {
-        unsigned Flags;
+        CGFlags Flags;
         unsigned Slot;
 
         ED_Init (&Expr);
@@ -1284,7 +1284,7 @@ static void Primary (ExprDesc* E)
 /* This is the lowest level of the expression parser. */
 {
     SymEntry* Sym;
-    unsigned Flags = E->Flags & E_MASK_KEEP_MAKE;
+    ExprFlags Flags = E->Flags & E_MASK_KEEP_MAKE;
 
     /* oocc: no variable holds the result unless it is one named here */
     E->StoreSym = 0;
@@ -1681,7 +1681,7 @@ static void StructRef (ExprDesc* Expr)
 
     if (ED_IsRVal (Expr) && ED_IsLocPrimary (Expr) && !IsTypePtr (Expr->Type)) {
 
-        unsigned Flags = 0;
+        CGFlags Flags = 0;
         unsigned BitOffs;
 
         /* Get the size of the type */
@@ -1889,7 +1889,7 @@ void Store (ExprDesc* Expr, const Type* StoreType)
 ** is NULL, use Expr->Type instead.
 */
 {
-    unsigned Flags;
+    CGFlags Flags;
 
     /* If StoreType was not given, use Expr->Type instead */
     if (StoreType == 0) {
@@ -1936,7 +1936,7 @@ void Store (ExprDesc* Expr, const Type* StoreType)
             break;
 
         default:
-            Internal ("Invalid location in Store(): 0x%04X", ED_GetLoc (Expr));
+            Internal ("Invalid location in Store(): 0x%04lX", (unsigned long) ED_GetLoc (Expr));
     }
 
     /* Assume that each one of the stores will invalidate CC */
@@ -2142,7 +2142,7 @@ static void UnaryOp (ExprDesc* Expr)
         }
 
     } else {
-        unsigned Flags;
+        CGFlags Flags;
 
         /* If not constant, we can only handle integer types */
         if (!IsClassInt (Expr->Type)) {
@@ -2369,7 +2369,7 @@ static void hie_internal (const GenDesc* Ops,   /* List of generators */
     CodeMark Mark2;
     const GenDesc* Gen;
     token_t Tok;                        /* The operator token */
-    unsigned ltype, type;
+    CGFlags ltype, type;
     int lconst;                         /* Left operand is a constant */
     int rconst;                         /* Right operand is a constant */
 
@@ -2512,7 +2512,7 @@ static void hie_internal (const GenDesc* Ops,   /* List of generators */
             ** left side onto the stack in this case, and will reverse the
             ** operation because this allows for better code.
             */
-            unsigned rtype = ltype | CF_CONST;
+            CGFlags rtype = ltype | CF_CONST;
             ltype = CG_TypeOf (Expr2.Type); /* Expr2 is now left */
             type = CF_CONST;
             if ((Gen->Flags & GEN_NOPUSH) == 0) {
@@ -2537,7 +2537,7 @@ static void hie_internal (const GenDesc* Ops,   /* List of generators */
             ** expects the lhs in the primary, remove the push of the primary
             ** now.
             */
-            unsigned rtype = CG_TypeOf (Expr2.Type);
+            CGFlags rtype = CG_TypeOf (Expr2.Type);
             type = 0;
             if (rconst) {
                 /* As above, but for the RHS. */
@@ -2587,7 +2587,7 @@ static void hie_compare (const GenDesc* Ops,    /* List of generators */
     CodeMark Mark2;
     const GenDesc* Gen;
     token_t Tok;                        /* The operator token */
-    unsigned ltype;
+    CGFlags ltype;
     int rconst;                         /* Operand is a constant */
 
 
@@ -2600,7 +2600,7 @@ static void hie_compare (const GenDesc* Ops,    /* List of generators */
         Expr2.Flags |= Expr->Flags & E_MASK_KEEP_SUBEXPR;
 
         /* Remember the generator function */
-        void (*GenFunc) (unsigned, unsigned long) = Gen->Func;
+        void (*GenFunc) (CGFlags, unsigned long) = Gen->Func;
 
         /* Remember the operator token, then skip it */
         Tok = CurTok.Tok;
@@ -2821,7 +2821,7 @@ static void hie_compare (const GenDesc* Ops,    /* List of generators */
             ** expects the lhs in the primary, remove the push of the primary
             ** now.
             */
-            unsigned flags = 0;
+            CGFlags flags = 0;
             if (rconst) {
                 flags |= CF_CONST;
                 if ((Gen->Flags & GEN_NOPUSH) != 0) {
@@ -2930,7 +2930,7 @@ static void hie_compare (const GenDesc* Ops,    /* List of generators */
                 }
 
             } else {
-                unsigned rtype = CG_TypeOf (Expr2.Type) | (flags & CF_CONST);
+                CGFlags rtype = CG_TypeOf (Expr2.Type) | (flags & CF_CONST);
                 flags |= g_typeadjust (ltype, rtype);
             }
 
@@ -3144,7 +3144,7 @@ static void IntOffs (ExprDesc* Expr)
 
 
 
-static unsigned ObjBank (const ExprDesc* Expr)
+static CGFlags ObjBank (const ExprDesc* Expr)
 /* oocc (the upstream fixes, review F1): CF_OBJBANK for an address whose
 ** offset pointer arithmetic folded outside its object (E_OBJ_BANK)
 */
@@ -3154,7 +3154,7 @@ static unsigned ObjBank (const ExprDesc* Expr)
 
 
 
-static void ScaleIndex (unsigned Flags, const Type* IdxType, long Scale, const Type* PtrType)
+static void ScaleIndex (CGFlags Flags, const Type* IdxType, long Scale, const Type* PtrType)
 /* Scale the index of a pointer's arithmetic, in the primary, by Scale, as
 ** g_scale (Flags, Scale) does. oocc: in the large data model the pointer is a
 ** long, so the index is made one first, by its own type (sign-extended if
@@ -3164,7 +3164,7 @@ static void ScaleIndex (unsigned Flags, const Type* IdxType, long Scale, const T
 */
 {
     if (LongPtr (PtrType)) {
-        unsigned F = CG_TypeOf (IdxType);
+        CGFlags F = CG_TypeOf (IdxType);
         g_reglong (F);
         g_scale (CF_LONG | (F & CF_UNSIGNED), Scale);
     } else {
@@ -3182,7 +3182,7 @@ static void parseadd (ExprDesc* Expr, int DoArrayRef)
 */
 {
     ExprDesc Expr2;
-    unsigned flags;             /* Operation flags */
+    CGFlags flags;             /* Operation flags */
     CodeMark Mark;              /* Remember code position */
     const Type* lhst;           /* Type of left hand side */
     const Type* rhst;           /* Type of right hand side */
@@ -3687,7 +3687,7 @@ static void parsesub (ExprDesc* Expr)
 */
 {
     ExprDesc Expr2;
-    unsigned flags;             /* Operation flags */
+    CGFlags flags;             /* Operation flags */
     const Type* lhst;           /* Type of left hand side */
     const Type* rhst;           /* Type of right hand side */
     CodeMark Mark1;             /* Save position of output queue */
@@ -4116,7 +4116,7 @@ static int hieAnd (ExprDesc* Expr, unsigned* TrueLab, int* TrueLabAllocated)
 ** Return true if logic AND does occur.
 */
 {
-    unsigned Flags = Expr->Flags & E_MASK_KEEP_SUBEXPR;
+    ExprFlags Flags = Expr->Flags & E_MASK_KEEP_SUBEXPR;
     int HasFalseJump = 0, HasTrueJump = 0;
     CodeMark Start;
 
@@ -4286,7 +4286,7 @@ static int hieAnd (ExprDesc* Expr, unsigned* TrueLab, int* TrueLabAllocated)
 static void hieOr (ExprDesc *Expr)
 /* Process "exp || exp". */
 {
-    unsigned Flags = Expr->Flags & E_MASK_KEEP_SUBEXPR;
+    ExprFlags Flags = Expr->Flags & E_MASK_KEEP_SUBEXPR;
     int      AndOp;             /* Did we have a && operation? */
     unsigned TrueLab;           /* Jump to this label if true */
     int      HasTrueJump = 0;
@@ -4517,7 +4517,7 @@ static void hieQuest (ExprDesc* Expr)
     int         Expr3IsNULL;    /* Expression 3 is a NULL pointer */
     Type*       ResultType;     /* Type of result */
     int         ByAddr = 0;     /* oocc: a struct's address is the result */
-    unsigned    Need = Expr->Flags & E_MASK_NEED;
+    ExprFlags    Need = Expr->Flags & E_MASK_NEED;
 
     /* oocc (H1): natively, only a "?:" that is the whole of an expression
     ** statement or a for clause (or the arm of one) may leave its arms
@@ -4540,7 +4540,7 @@ static void hieQuest (ExprDesc* Expr)
 
         /* The constant condition must be compile-time known as well */
         int ConstantCond = ED_IsConstBool (Expr);
-        unsigned Flags   = Expr->Flags & E_MASK_KEEP_RESULT;
+        ExprFlags Flags   = Expr->Flags & E_MASK_KEEP_RESULT;
 
         ED_Init (&Expr2);
         Expr2.Flags = Flags;
@@ -4993,7 +4993,7 @@ void hie1 (ExprDesc* Expr)
 void hie0 (ExprDesc *Expr)
 /* Parse comma operator. */
 {
-    unsigned Flags = Expr->Flags & E_MASK_KEEP_MAKE;
+    ExprFlags Flags = Expr->Flags & E_MASK_KEEP_MAKE;
     unsigned PrevErrorCount = ErrorCount;
     CodeMark Start, End;
     unsigned long First = CurTokNum;    /* oocc#8: the whole one's first token */
@@ -5072,7 +5072,7 @@ void Expression0 (ExprDesc* Expr)
 ** The expression is completely evaluated and all side effects complete.
 */
 {
-    unsigned Flags = Expr->Flags & E_MASK_KEEP_RESULT;
+    ExprFlags Flags = Expr->Flags & E_MASK_KEEP_RESULT;
     unsigned long First = CurTokNum;
 
     /* Only check further after the expression is evaluated */
@@ -5084,7 +5084,7 @@ void Expression0 (ExprDesc* Expr)
     }
 
     if ((Expr->Flags & Flags & E_MASK_EVAL) != (Flags & E_MASK_EVAL)) {
-        Internal ("Expression flags tampered: %08X", Flags);
+        Internal ("Expression flags tampered: %08lX", (unsigned long) Flags);
     }
 
     if (ED_YetToLoad (Expr)) {

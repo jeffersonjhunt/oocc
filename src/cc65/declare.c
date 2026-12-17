@@ -98,10 +98,10 @@ static void InitDeclSpec (DeclSpec* Spec)
 
 
 
-static unsigned ParseOneStorageClass (void)
+static SymFlags ParseOneStorageClass (void)
 /* Parse and return a storage class specifier */
 {
-    unsigned StorageClass = 0;
+    SymFlags StorageClass = 0;
 
     /* Check the storage class given */
     switch (CurTok.Tok) {
@@ -140,10 +140,10 @@ static unsigned ParseOneStorageClass (void)
 
 
 
-static unsigned ParseOneFuncSpec (void)
+static SymFlags ParseOneFuncSpec (void)
 /* Parse and return a function specifier */
 {
-    unsigned FuncSpec = 0;
+    SymFlags FuncSpec = 0;
 
     /* Check the function specifier given */
     switch (CurTok.Tok) {
@@ -173,7 +173,7 @@ static int ParseStorageClass (DeclSpec* Spec)
 */
 {
     /* Check the storage class given */
-    unsigned StorageClass = ParseOneStorageClass ();
+    SymFlags StorageClass = ParseOneStorageClass ();
 
     if (StorageClass == 0) {
         return 0;
@@ -724,7 +724,7 @@ static void ParseTypeSpec (DeclSpec* Spec, typespec_t TSFlags)
 
 
 
-static SymEntry* ForwardESU (const char* Name, unsigned Flags, unsigned* DSFlags)
+static SymEntry* ForwardESU (const char* Name, SymFlags Flags, unsigned* DSFlags)
 /* Handle an enum, struct or union forward declaration */
 {
     /* Try to find an enum/struct/union with the given name. If there is none,
@@ -796,7 +796,7 @@ static SymEntry* ParseEnumSpec (const char* Name, unsigned* DSFlags)
     unsigned long   MaxConstant = 0;
     const Type*     NewType     = 0;        /* new member type */
     const Type*     MemberType  = type_int; /* default member type */
-    unsigned        Flags       = 0;
+    SymFlags        Flags       = 0;
     unsigned        PrevErrorCount = ErrorCount;
 
 
@@ -1100,7 +1100,7 @@ static SymEntry* ParseUnionSpec (const char* Name, unsigned* DSFlags)
     SymTable* FieldTab;
     SymEntry* UnionTagEntry;
     SymEntry* Field;
-    unsigned  Flags = 0;
+    SymFlags  Flags = 0;
     unsigned  PrevErrorCount = ErrorCount;
 
 
@@ -1309,7 +1309,7 @@ static SymEntry* ParseStructSpec (const char* Name, unsigned* DSFlags)
     SymTable* FieldTab;
     SymEntry* StructTagEntry;
     SymEntry* Field;
-    unsigned  Flags = 0;
+    SymFlags  Flags = 0;
     unsigned  PrevErrorCount = ErrorCount;
 
 
@@ -2606,7 +2606,7 @@ int ParseDecl (DeclSpec* Spec, Declarator* D, declmode_t Mode)
 
 
 
-void ParseDeclSpec (DeclSpec* Spec, typespec_t TSFlags, unsigned DefStorage)
+void ParseDeclSpec (DeclSpec* Spec, typespec_t TSFlags, SymFlags DefStorage)
 /* Parse a declaration specification */
 {
     /* Initialize the DeclSpec struct */

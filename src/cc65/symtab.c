@@ -166,7 +166,7 @@ static int IsSetNeverRead (const SymEntry* Entry)
 ** volatile, const, anonymous or marked unused stay silent.
 */
 {
-    unsigned Flags = Entry->Flags;
+    SymFlags Flags = Entry->Flags;
     const Type* T = Entry->Type;
     if (!IS_Get (&WarnUnusedSetVar) || Entry->Reads != 0 ||
         !SymIsDef (Entry) || !SymIsRef (Entry) ||
@@ -191,7 +191,7 @@ static void CheckSymTable (SymTable* Tab)
     while (Entry) {
 
         /* Get the storage flags for tne entry */
-        unsigned Flags = Entry->Flags;
+        SymFlags Flags = Entry->Flags;
 
         /* Ignore typedef entries */
         if (!SymIsTypeDef (Entry)) {
@@ -729,7 +729,7 @@ static int IsDistinctRedef (const Type* lhst, const Type* rhst, typecmpcode_t Co
 }
 
 
-static int HandleSymRedefinition (SymEntry* Sym, const Type* T, unsigned Flags)
+static int HandleSymRedefinition (SymEntry* Sym, const Type* T, SymFlags Flags)
 /* Check and handle redefinition of existing symbols.
 ** Complete array sizes and function descriptors as well.
 ** Return true if there *is* an error.
@@ -737,8 +737,8 @@ static int HandleSymRedefinition (SymEntry* Sym, const Type* T, unsigned Flags)
 {
     /* Get the type info of the existing symbol */
     Type*    E_Type   = Sym->Type;
-    unsigned E_SCType = Sym->Flags & SC_TYPEMASK;
-    unsigned SCType   = Flags & SC_TYPEMASK;
+    SymFlags E_SCType = Sym->Flags & SC_TYPEMASK;
+    SymFlags SCType   = Flags & SC_TYPEMASK;
 
     /* Some symbols may be redeclared if certain requirements are met */
     if (E_SCType == SC_TYPEDEF) {
@@ -871,7 +871,7 @@ static void AddSymEntry (SymTable* T, SymEntry* S)
 
 
 
-SymEntry* AddEnumSym (const char* Name, unsigned Flags, const Type* Type, SymTable* Tab, unsigned* DSFlags)
+SymEntry* AddEnumSym (const char* Name, SymFlags Flags, const Type* Type, SymTable* Tab, unsigned* DSFlags)
 /* Add an enum tag entry and return it */
 {
     SymTable* CurTagTab = TagTab;
@@ -948,12 +948,12 @@ SymEntry* AddEnumSym (const char* Name, unsigned Flags, const Type* Type, SymTab
 
 
 
-SymEntry* AddStructSym (const char* Name, unsigned Flags, unsigned Size, SymTable* Tab, unsigned* DSFlags)
+SymEntry* AddStructSym (const char* Name, SymFlags Flags, unsigned Size, SymTable* Tab, unsigned* DSFlags)
 /* Add a struct/union tag entry and return it */
 {
     SymTable* CurTagTab = TagTab;
     SymEntry* TagEntry;
-    unsigned  SCType = (Flags & SC_TYPEMASK);
+    SymFlags  SCType = (Flags & SC_TYPEMASK);
 
     /* SCType must be struct or union */
     PRECONDITION (SCType == SC_STRUCT || SCType == SC_UNION);
@@ -1084,7 +1084,7 @@ SymEntry* AddBitField (const char* Name, const Type* T, unsigned Offs,
 
 
 
-SymEntry* AddConstSym (const char* Name, const Type* T, unsigned Flags, long Val)
+SymEntry* AddConstSym (const char* Name, const Type* T, SymFlags Flags, long Val)
 /* Add an constant symbol to the symbol table and return it */
 {
     /* Do we have an entry with this name already? */
@@ -1117,7 +1117,7 @@ SymEntry* AddConstSym (const char* Name, const Type* T, unsigned Flags, long Val
 
 
 
-DefOrRef* AddDefOrRef (SymEntry* E, unsigned Flags)
+DefOrRef* AddDefOrRef (SymEntry* E, SymFlags Flags)
 /* Add definition or reference to the SymEntry and preserve its attributes */
 {
     DefOrRef *DOR;
@@ -1137,7 +1137,7 @@ DefOrRef* AddDefOrRef (SymEntry* E, unsigned Flags)
 
 
 
-SymEntry* AddLabelSym (const char* Name, unsigned Flags)
+SymEntry* AddLabelSym (const char* Name, SymFlags Flags)
 /* Add a C goto label to the label table */
 {
     unsigned i;
@@ -1253,7 +1253,7 @@ SymEntry* AddLabelSym (const char* Name, unsigned Flags)
 
 
 
-SymEntry* AddLocalSym (const char* Name, const Type* T, unsigned Flags, int Offs)
+SymEntry* AddLocalSym (const char* Name, const Type* T, SymFlags Flags, int Offs)
 /* Add a local or struct/union field symbol and return the symbol entry */
 {
     SymTable* Tab = (Flags & SC_STRUCTFIELD) == 0 ? SymTab : FieldTab;
@@ -1342,7 +1342,7 @@ SymEntry* AddLocalSym (const char* Name, const Type* T, unsigned Flags, int Offs
             Entry->V.A.ANumber = 0;
             Entry->V.A.Offs = 0;
         } else {
-            Internal ("Invalid flags in AddLocalSym: %04X", Flags);
+            Internal ("Invalid flags in AddLocalSym: %04lX", (unsigned long) Flags);
         }
 
         /* Add the entry to the symbol table */
@@ -1355,7 +1355,7 @@ SymEntry* AddLocalSym (const char* Name, const Type* T, unsigned Flags, int Offs
 
 
 
-SymEntry* AddGlobalSym (const char* Name, const Type* T, unsigned Flags)
+SymEntry* AddGlobalSym (const char* Name, const Type* T, SymFlags Flags)
 /* Add an external or global symbol to the symbol table and return the entry */
 {
     /* Add the new declaration to the global symbol table if no errors */
@@ -1609,17 +1609,17 @@ void EmitExternals (void)
 
     Entry = SymTab->SymHead;
     while (Entry) {
-        unsigned Flags = Entry->Flags;
+        SymFlags Flags = Entry->Flags;
         if (Entry->Owner == SymTab0 &&
             (Flags & SC_STORAGEMASK) != SC_STATIC &&
             ((Flags & SC_TYPEMASK) == SC_FUNC || (Flags & SC_TYPEMASK) == SC_NONE)) {
             /* Only defined or referenced externs */
             if (SymIsRef (Entry) && !SymIsDef (Entry)) {
                 /* An import */
-                g_defimport (Entry->Name, Flags & SC_ZEROPAGE);
+                g_defimport (Entry->Name, (Flags & SC_ZEROPAGE) != 0);
             } else if (SymIsDef (Entry) && ((Flags & SC_NOINLINEDEF) || (Flags & SC_INLINE) == 0)) {
                 /* An export */
-                g_defexport (Entry->Name, Flags & SC_ZEROPAGE);
+                g_defexport (Entry->Name, (Flags & SC_ZEROPAGE) != 0);
             }
         }
         Entry = Entry->NextSym;

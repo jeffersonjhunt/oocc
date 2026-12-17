@@ -38,13 +38,18 @@
 
 
 
+/* cc65 */
+#include "stmt.h"
+
+
+
 /*****************************************************************************/
 /*                                   Code                                    */
 /*****************************************************************************/
 
 
 
-int GotoStatement (void);
+StatementFlags GotoStatement (void);
 /* Process a goto statement and return one of the SF_xxx flags from stmt.h. */
 
 void DoLabel (void);

@@ -65,37 +65,43 @@
 ** Note^2: The actual type including the sign flag is in the lower bits, so
 ** we can mask the information and use them as a table index.
 */
-#define CF_NONE         0x0000  /* No special flags */
+/* oocc: the flags are 32 bits, more than an unsigned holds natively (16):
+** every variable, parameter and result that carries them is a CGFlags, and
+** each constant a uint32_t, so that ~ of one keeps the high bits (oocc#2)
+*/
+typedef uint32_t CGFlags;
+
+#define CF_NONE         UINT32_C(0x0000)  /* No special flags */
 
 /* Values for the actual type */
-#define CF_CHAR         0x0007  /* Operation on characters */
-#define CF_INT          0x0003  /* Operation on ints */
+#define CF_CHAR         UINT32_C(0x0007)  /* Operation on characters */
+#define CF_INT          UINT32_C(0x0003)  /* Operation on ints */
 #define CF_SHORT        CF_INT  /* Alias */
 /* oocc: a data pointer's type: an int, or natively in the large data model a
 ** long (spec/abi-65816.md 9.2). Not a constant: no case label may use it.
 */
 #define CF_PTR          (DataModelLarge? CF_LONG : CF_INT)
-#define CF_LONG         0x0001  /* Operation on longs */
-#define CF_FLOAT        0x0010  /* Operation on a float */
+#define CF_LONG         UINT32_C(0x0001)  /* Operation on longs */
+#define CF_FLOAT        UINT32_C(0x0010)  /* Operation on a float */
 
 /* Signedness */
-#define CF_UNSIGNED     0x0008  /* Value is unsigned */
+#define CF_UNSIGNED     UINT32_C(0x0008)  /* Value is unsigned */
 
 /* Masks for retrieving type information */
-#define CF_TYPEMASK     0x0017  /* Type information */
-#define CF_STYPEMASK    0x001F  /* Includes signedness */
+#define CF_TYPEMASK     UINT32_C(0x0017)  /* Type information */
+#define CF_STYPEMASK    UINT32_C(0x001F)  /* Includes signedness */
 
-#define CF_CONST        0x0040  /* Constant value available */
-#define CF_TEST         0x0080  /* Test value */
-#define CF_FIXARGC      0x0100  /* Function has fixed arg count */
-#define CF_FORCECHAR    0x0200  /* Handle chars as chars, not ints */
-#define CF_NOKEEP       0x0400  /* Value may get destroyed when storing */
+#define CF_CONST        UINT32_C(0x0040)  /* Constant value available */
+#define CF_TEST         UINT32_C(0x0080)  /* Test value */
+#define CF_FIXARGC      UINT32_C(0x0100)  /* Function has fixed arg count */
+#define CF_FORCECHAR    UINT32_C(0x0200)  /* Handle chars as chars, not ints */
+#define CF_NOKEEP       UINT32_C(0x0400)  /* Value may get destroyed when storing */
 /* oocc C4(e): natively in the large data model, the address in the primary
 ** (an indirect access's, or an address added to by g_addaddr_static) is in
 ** the data bank, so reached by its low 16 bits through DBR
 ** (spec/abi-65816.md 9.3, 9.4): exprdesc.h's E_DATA_BANK
 */
-#define CF_DATABANK     0x10000
+#define CF_DATABANK     UINT32_C(0x10000)
 /* oocc C4(e): natively in the large data model, a data pointer's arithmetic
 ** with an integer (p + i, p - i, p++, p += n) on its low word only: the bank
 ** (X, or the variable's high word) is kept, and the integer, scaled, is 16
@@ -103,13 +109,13 @@
 ** case C defines, as an object never crosses a bank and no object includes a
 ** bank's last byte, 9.3)
 */
-#define CF_PTRLOW       0x20000
+#define CF_PTRLOW       UINT32_C(0x20000)
 /* oocc, the upstream fixes (review F1): natively, an object's address with
 ** an offset outside the object (exprdesc.h's E_OBJ_BANK): loaded as 24 bits
 ** (g_getimmed) its bank is the object's, ^sym, not ^(sym+offs); as an
 ** immediate word (g_getimmed, g_addaddr_static) it is .loword's
 */
-#define CF_OBJBANK      0x40000
+#define CF_OBJBANK      UINT32_C(0x40000)
 /* oocc (J1, plans/rvalue-addr.md): natively, the address of a stack object
 ** (g_leasp, g_addaddr_local) is an argument's or a local's, as its
 ** symbol says. The function's frame of temporaries is between the two, and
@@ -117,27 +123,27 @@
 ** declared is offset 0, as the first argument is. With neither, offset 0 and
 ** up is taken for an argument's.
 */
-#define CF_STACKARG     0x80000
-#define CF_STACKLOCAL   0x100000
+#define CF_STACKARG     UINT32_C(0x80000)
+#define CF_STACKLOCAL   UINT32_C(0x100000)
 /* oocc 1.5: in MEDIUM, the address of the object accessed (in the primary, on
 ** the stack, or a numeric one) is far, 24 bits, as every address is in the
 ** large data model: the object is __far, reached by long addressing
 ** (spec/abi-65816.md 9.10). Or, with a pointer type, the pointer is a far
 ** one. Never set in LARGE.
 */
-#define CF_FAR          0x200000
+#define CF_FAR          UINT32_C(0x200000)
 
 /* Type of address */
-#define CF_ADDRMASK     0xF000  /* Bit mask of address type */
-#define CF_IMM          0x0000  /* Value is pure rvalue and has no storage */
-#define CF_ABSOLUTE     0x1000  /* Numeric absolute address */
-#define CF_EXTERNAL     0x2000  /* External */
-#define CF_LITERAL      0x7000  /* Literal */
-#define CF_PRIMARY      0x8000  /* Value is in primary register */
-#define CF_EXPR         0x9000  /* Value is addressed by primary register */
-#define CF_STATIC       0xA000  /* Local static */
-#define CF_CODE         0xB000  /* C code label location */
-#define CF_STACK        0xC000  /* Function-local auto on stack */
+#define CF_ADDRMASK     UINT32_C(0xF000)  /* Bit mask of address type */
+#define CF_IMM          UINT32_C(0x0000)  /* Value is pure rvalue and has no storage */
+#define CF_ABSOLUTE     UINT32_C(0x1000)  /* Numeric absolute address */
+#define CF_EXTERNAL     UINT32_C(0x2000)  /* External */
+#define CF_LITERAL      UINT32_C(0x7000)  /* Literal */
+#define CF_PRIMARY      UINT32_C(0x8000)  /* Value is in primary register */
+#define CF_EXPR         UINT32_C(0x9000)  /* Value is addressed by primary register */
+#define CF_STATIC       UINT32_C(0xA000)  /* Local static */
+#define CF_CODE         UINT32_C(0xB000)  /* C code label location */
+#define CF_STACK        UINT32_C(0xC000)  /* Function-local auto on stack */
 
 
 
@@ -232,13 +238,13 @@ void g_mainnoargs (void);
 
 
 
-int pop (unsigned flags);
+int pop (CGFlags flags);
 /* Pop an argument of the given size */
 
-int push (unsigned flags);
+int push (CGFlags flags);
 /* Push an argument of the given size */
 
-unsigned sizeofarg (unsigned flags);
+unsigned sizeofarg (CGFlags flags);
 /* Return the size of a function argument type that is encoded in flags */
 
 
@@ -249,34 +255,34 @@ unsigned sizeofarg (unsigned flags);
 
 
 
-void g_toslong (unsigned flags);
+void g_toslong (CGFlags flags);
 /* Make sure, the value on TOS is a long. Convert if necessary */
 
-void g_tosint (unsigned flags);
+void g_tosint (CGFlags flags);
 /* Make sure, the value on TOS is an int. Convert if necessary */
 
-void g_regint (unsigned from);
+void g_regint (CGFlags from);
 /* Convert the value in the primary register to an int (whose representation
 ** is irrelevent of signedness).
 */
 
-void g_reglong (unsigned from);
+void g_reglong (CGFlags from);
 /* Convert the value in the primary register to a long (whose representation
 ** is irrelevent of signedness).
 */
 
-unsigned g_typeadjust (unsigned lhs, unsigned rhs);
+CGFlags g_typeadjust (CGFlags lhs, CGFlags rhs);
 /* Adjust the integer operands before doing a binary operation. lhs is a flags
 ** value, that corresponds to the value on TOS, rhs corresponds to the value
 **  in (e)ax. The return value is the flags value for the resulting type.
 */
 
-unsigned g_typecast (unsigned to, unsigned from);
+CGFlags g_typecast (CGFlags to, CGFlags from);
 /* Cast the value in the primary register to the specified operand size and
 ** signedness. Return the result flags.
 */
 
-void g_scale (unsigned flags, long val);
+void g_scale (CGFlags flags, long val);
 /* Scale the value in the primary register by the given value. If val is positive,
 ** scale up, is val is negative, scale down. This function is used to scale
 ** the operands or results of pointer arithmetic by the size of the type, the
@@ -291,7 +297,7 @@ void g_scale (unsigned flags, long val);
 
 
 
-void g_enter (unsigned flags, unsigned argsize);
+void g_enter (CGFlags flags, unsigned argsize);
 /* Function prologue */
 
 void g_leave (void);
@@ -305,21 +311,21 @@ void g_leave (void);
 
 
 
-void g_getimmed (unsigned Flags, uintptr_t Val, long Offs);
+void g_getimmed (CGFlags Flags, uintptr_t Val, long Offs);
 /* Load a constant into the primary register */
 
-void g_getstatic (unsigned Flags, uintptr_t Label, long Offs);
+void g_getstatic (CGFlags Flags, uintptr_t Label, long Offs);
 /* Fetch an static memory cell into the primary register */
 
-void g_getlocal (unsigned Flags, int Offs);
+void g_getlocal (CGFlags Flags, int Offs);
 /* Fetch specified local object (local var). */
 
-void g_getind (unsigned Flags, unsigned Offs);
+void g_getind (CGFlags Flags, unsigned Offs);
 /* Fetch the specified object type indirect through the primary register
 ** into the primary register
 */
 
-void g_leasp (unsigned Flags, int Offs);
+void g_leasp (CGFlags Flags, int Offs);
 /* Fetch the address of the specified symbol into the primary register */
 
 
@@ -330,13 +336,13 @@ void g_leasp (unsigned Flags, int Offs);
 
 
 
-void g_putstatic (unsigned flags, uintptr_t label, long offs);
+void g_putstatic (CGFlags flags, uintptr_t label, long offs);
 /* Store the primary register into the specified static memory cell */
 
-void g_putlocal (unsigned Flags, int Offs, long Val);
+void g_putlocal (CGFlags Flags, int Offs, long Val);
 /* Put data into local object. */
 
-void g_putind (unsigned flags, unsigned offs);
+void g_putind (CGFlags flags, unsigned offs);
 /* Store the specified object type in the primary register at the address
 ** on the top of the stack
 */
@@ -349,10 +355,10 @@ void g_putind (unsigned flags, unsigned offs);
 
 
 
-void g_addlocal (unsigned flags, int offs);
+void g_addlocal (CGFlags flags, int offs);
 /* Add a local variable to ax */
 
-void g_addstatic (unsigned flags, uintptr_t label, long offs);
+void g_addstatic (CGFlags flags, uintptr_t label, long offs);
 /* Add a static variable to ax */
 
 
@@ -363,24 +369,24 @@ void g_addstatic (unsigned flags, uintptr_t label, long offs);
 
 
 
-void g_addeqstatic (unsigned flags, uintptr_t label, long offs,
+void g_addeqstatic (CGFlags flags, uintptr_t label, long offs,
                     unsigned long val);
 /* Emit += for a static variable */
 
-void g_addeqlocal (unsigned flags, int offs, unsigned long val);
+void g_addeqlocal (CGFlags flags, int offs, unsigned long val);
 /* Emit += for a local variable */
 
-void g_addeqind (unsigned flags, unsigned offs, unsigned long val);
+void g_addeqind (CGFlags flags, unsigned offs, unsigned long val);
 /* Emit += for the location with address in ax */
 
-void g_subeqstatic (unsigned flags, uintptr_t label, long offs,
+void g_subeqstatic (CGFlags flags, uintptr_t label, long offs,
                     unsigned long val);
 /* Emit -= for a static variable */
 
-void g_subeqlocal (unsigned flags, int offs, unsigned long val);
+void g_subeqlocal (CGFlags flags, int offs, unsigned long val);
 /* Emit -= for a local variable */
 
-void g_subeqind (unsigned flags, unsigned offs, unsigned long val);
+void g_subeqind (CGFlags flags, unsigned offs, unsigned long val);
 /* Emit -= for the location with address in ax */
 
 
@@ -391,10 +397,10 @@ void g_subeqind (unsigned flags, unsigned offs, unsigned long val);
 
 
 
-void g_addaddr_local (unsigned flags, int offs);
+void g_addaddr_local (CGFlags flags, int offs);
 /* Add the address of a local variable to ax */
 
-void g_addaddr_static (unsigned flags, uintptr_t label, long offs);
+void g_addaddr_static (CGFlags flags, uintptr_t label, long offs);
 /* Add the address of a static variable to ax */
 
 
@@ -405,33 +411,33 @@ void g_addaddr_static (unsigned flags, uintptr_t label, long offs);
 
 
 
-void g_save (unsigned flags);
+void g_save (CGFlags flags);
 /* Copy primary register to hold register. */
 
-void g_restore (unsigned flags);
+void g_restore (CGFlags flags);
 /* Copy hold register to primary. */
 
-void g_test (unsigned flags);
+void g_test (CGFlags flags);
 /* Test the value in the primary and set the condition codes */
 
-void g_push (unsigned flags, unsigned long val);
+void g_push (CGFlags flags, unsigned long val);
 /* Push the primary register or a constant value onto the stack */
 
-void g_swap (unsigned flags);
+void g_swap (CGFlags flags);
 /* Swap the primary register and the top of the stack. flags give the type
 ** of *both* values (must have same size).
 */
 
-void g_call (unsigned Flags, const char* Label, unsigned ArgSize);
+void g_call (CGFlags Flags, const char* Label, unsigned ArgSize);
 /* Call the specified subroutine name */
 
 void g_jump (unsigned Label);
 /* Jump to specified internal label number */
 
-void g_truejump (unsigned flags, unsigned label);
+void g_truejump (CGFlags flags, unsigned label);
 /* Jump to label if zero flag clear */
 
-void g_falsejump (unsigned flags, unsigned label);
+void g_falsejump (CGFlags flags, unsigned label);
 /* Jump to label if zero flag set */
 
 void g_branch (unsigned Label);
@@ -450,33 +456,33 @@ void g_drop (unsigned Space);
 void g_space (int space);
 /* Create or drop space on the stack */
 
-void g_add (unsigned flags, unsigned long val);
-void g_sub (unsigned flags, unsigned long val);
-void g_rsub (unsigned flags, unsigned long val);
-void g_mul (unsigned flags, unsigned long val);
-void g_div (unsigned flags, unsigned long val);
-void g_mod (unsigned flags, unsigned long val);
-void g_or (unsigned flags, unsigned long val);
-void g_xor (unsigned flags, unsigned long val);
-void g_and (unsigned flags, unsigned long val);
-void g_asr (unsigned flags, unsigned long val);
-void g_asl (unsigned flags, unsigned long val);
-void g_neg (unsigned flags);
-void g_bneg (unsigned flags);
-void g_com (unsigned flags);
-void g_inc (unsigned flags, unsigned long n);
-void g_dec (unsigned flags, unsigned long n);
-void g_eq (unsigned flags, unsigned long val);
-void g_ne (unsigned flags, unsigned long val);
-void g_lt (unsigned flags, unsigned long val);
-void g_le (unsigned flags, unsigned long val);
-void g_gt (unsigned flags, unsigned long val);
-void g_ge (unsigned flags, unsigned long val);
+void g_add (CGFlags flags, unsigned long val);
+void g_sub (CGFlags flags, unsigned long val);
+void g_rsub (CGFlags flags, unsigned long val);
+void g_mul (CGFlags flags, unsigned long val);
+void g_div (CGFlags flags, unsigned long val);
+void g_mod (CGFlags flags, unsigned long val);
+void g_or (CGFlags flags, unsigned long val);
+void g_xor (CGFlags flags, unsigned long val);
+void g_and (CGFlags flags, unsigned long val);
+void g_asr (CGFlags flags, unsigned long val);
+void g_asl (CGFlags flags, unsigned long val);
+void g_neg (CGFlags flags);
+void g_bneg (CGFlags flags);
+void g_com (CGFlags flags);
+void g_inc (CGFlags flags, unsigned long n);
+void g_dec (CGFlags flags, unsigned long n);
+void g_eq (CGFlags flags, unsigned long val);
+void g_ne (CGFlags flags, unsigned long val);
+void g_lt (CGFlags flags, unsigned long val);
+void g_le (CGFlags flags, unsigned long val);
+void g_gt (CGFlags flags, unsigned long val);
+void g_ge (CGFlags flags, unsigned long val);
 
 void g_res (unsigned n);
 /* Reserve static storage, n bytes */
 
-void g_defdata (unsigned flags, uintptr_t val, long offs);
+void g_defdata (CGFlags flags, uintptr_t val, long offs);
 /* Define data with the size given in flags */
 
 void g_defbytes (const void* bytes, unsigned count);
@@ -497,10 +503,10 @@ void g_initstatic (unsigned InitLabel, unsigned VarLabel, unsigned Size);
 /*                                Bit-fields                                 */
 /*****************************************************************************/
 
-void g_testbitfield (unsigned Flags, unsigned BitOffs, unsigned BitWidth);
+void g_testbitfield (CGFlags Flags, unsigned BitOffs, unsigned BitWidth);
 /* Test bit-field in primary. */
 
-void g_extractbitfield (unsigned Flags, unsigned FullWidthFlags, int IsSigned,
+void g_extractbitfield (CGFlags Flags, CGFlags FullWidthFlags, int IsSigned,
                         unsigned BitOffs, unsigned BitWidth);
 /* Extract bits from bit-field in primary. */
 
@@ -559,8 +565,8 @@ int HiddenRet (const Type* FuncType);
 */
 
 void g_pullfirst (unsigned Slot);
-void g_copy (unsigned Flags, unsigned Size);
-void g_copylocal (unsigned Flags, unsigned Size, int Offs);
+void g_copy (CGFlags Flags, unsigned Size);
+void g_copylocal (CGFlags Flags, unsigned Size, int Offs);
 /* 1.5: a struct or union argument of another size than 1, 2 or 4 bytes,
 ** copied from the address in the primary into its slot
 */
@@ -569,11 +575,11 @@ void g_copylocal (unsigned Flags, unsigned Size, int Offs);
 void g_callind (unsigned PullSlot, unsigned ArgSize, int RetTmp);
 /* C1(e) */
 unsigned g_argframe_begin (void);
-void g_argframe_put (unsigned Flags, unsigned At);
+void g_argframe_put (CGFlags Flags, unsigned At);
 void g_argframe_end (unsigned Size);
-void g_argframe_copy (unsigned Flags, unsigned Size, unsigned At);
+void g_argframe_copy (CGFlags Flags, unsigned Size, unsigned At);
 /* H2 */
-void g_tmpaddr (unsigned Flags);
+void g_tmpaddr (CGFlags Flags);
 const char* g_tmpname (void);
 /* 1.5: a struct result's space */
 unsigned g_tmpspace (unsigned Size);

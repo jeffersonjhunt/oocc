@@ -38,6 +38,11 @@
 
 
 
+/* cc65 */
+#include "stmt.h"
+
+
+
 /*****************************************************************************/
 /*                                   Data                                    */
 /*****************************************************************************/
@@ -55,7 +60,7 @@ struct SwitchCtrl;
 
 
 
-int SwitchStatement (void);
+StatementFlags SwitchStatement (void);
 /* Handle a 'switch' statement and return the corresponding SF_xxx flags */
 
 void CaseLabel (void);
@@ -64,7 +69,7 @@ void CaseLabel (void);
 void DefaultLabel (void);
 /* Handle a default label */
 
-void SwitchBodyStatement (struct SwitchCtrl* Switch, LineInfo* LI, int RetFlags);
+void SwitchBodyStatement (struct SwitchCtrl* Switch, LineInfo* LI, StatementFlags RetFlags);
 /* Helper function for flow analysis. Must be called for all statements within
 ** a switch passing the flags for special statements.
 */

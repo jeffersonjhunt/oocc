@@ -41,6 +41,7 @@
 
 
 #include <stdio.h>
+#include <stdint.h>
 
 /* common */
 #include "coll.h"
@@ -69,54 +70,60 @@ struct CodeEntry;
 
 
 
-/* Symbol types and flags */
-#define SC_NONE         0x0000U         /* Nothing */
+/* Symbol types and flags. oocc: they are 32 bits, more than an unsigned holds
+** natively (16): every variable, parameter and field that carries them is a
+** SymFlags, and each constant a uint32_t, so that ~ of one keeps the high
+** bits (oocc#2)
+*/
+typedef uint32_t SymFlags;
+
+#define SC_NONE         UINT32_C(0x0000)         /* Nothing */
 
 /* Types of symbols */
-#define SC_STRUCT       0x0001U         /* Struct tag */
-#define SC_UNION        0x0002U         /* Union tag */
-#define SC_ENUM         0x0003U         /* Enum tag */
-#define SC_LABEL        0x0004U         /* A goto code label */
-#define SC_BITFIELD     0x0005U         /* A bit-field inside a struct or union */
-#define SC_TYPEDEF      0x0006U         /* A typedef */
-#define SC_ENUMERATOR   0x0007U         /* An enumerator */
+#define SC_STRUCT       UINT32_C(0x0001)         /* Struct tag */
+#define SC_UNION        UINT32_C(0x0002)         /* Union tag */
+#define SC_ENUM         UINT32_C(0x0003)         /* Enum tag */
+#define SC_LABEL        UINT32_C(0x0004)         /* A goto code label */
+#define SC_BITFIELD     UINT32_C(0x0005)         /* A bit-field inside a struct or union */
+#define SC_TYPEDEF      UINT32_C(0x0006)         /* A typedef */
+#define SC_ENUMERATOR   UINT32_C(0x0007)         /* An enumerator */
 
 /* Note: These symbol types might be checked as bit-flags occasionally.
 **       So don't share their unique bits with other symbol types.
 */
-#define SC_FUNC         0x0008U         /* A function */
-#define SC_ARRAY        0x0010U         /* UNUSED: An array */
-#define SC_TYPEMASK     0x001FU         /* Mask for symbol types all above */
+#define SC_FUNC         UINT32_C(0x0008)         /* A function */
+#define SC_ARRAY        UINT32_C(0x0010)         /* UNUSED: An array */
+#define SC_TYPEMASK     UINT32_C(0x001F)         /* Mask for symbol types all above */
 
 /* Additional property of the symbols */
-#define SC_CONST        0x0020U         /* A numeric constant with a type */
-#define SC_STRUCTFIELD  0x0040U         /* A struct or union field */
-#define SC_PARAM        0x0080U         /* A function parameter */
-#define SC_DEFTYPE      0x0100U         /* An old-style parameter with default type (=int) */
+#define SC_CONST        UINT32_C(0x0020)         /* A numeric constant with a type */
+#define SC_STRUCTFIELD  UINT32_C(0x0040)         /* A struct or union field */
+#define SC_PARAM        UINT32_C(0x0080)         /* A function parameter */
+#define SC_DEFTYPE      UINT32_C(0x0100)         /* An old-style parameter with default type (=int) */
 
 /* Address property of the symbol */
-#define SC_ZEROPAGE     0x0200U         /* Symbol marked as on zeropage */
+#define SC_ZEROPAGE     UINT32_C(0x0200)         /* Symbol marked as on zeropage */
 
 /* Additional attributes of the symbol */
-#define SC_HAVEALIGN    0x0400U         /* UNUSED: Symbol has special alignment */
-#define SC_HAVEATTR     0x0800U         /* Symbol has attributes */
+#define SC_HAVEALIGN    UINT32_C(0x0400)         /* UNUSED: Symbol has special alignment */
+#define SC_HAVEATTR     UINT32_C(0x0800)         /* Symbol has attributes */
 
 /* Special property of declaration */
-#define SC_TU_STORAGE   0x1000U         /* Symbol has allocated storage in the TU */
-#define SC_ASSIGN_INIT  0x2000U         /* Symbol is to be initialized with assignment code */
+#define SC_TU_STORAGE   UINT32_C(0x1000)         /* Symbol has allocated storage in the TU */
+#define SC_ASSIGN_INIT  UINT32_C(0x2000)         /* Symbol is to be initialized with assignment code */
 
-#define SC_ALIAS        0x4000U         /* Symbol is an alias */
-#define SC_FICTITIOUS   0x8000U         /* Symbol is fictitious (for error recovery) */
-#define SC_HAVEFAM      0x010000U       /* Struct/union has a Flexible Array Member */
-#define SC_HAVECONST    0x020000U       /* Struct/union has a const member */
+#define SC_ALIAS        UINT32_C(0x4000)         /* Symbol is an alias */
+#define SC_FICTITIOUS   UINT32_C(0x8000)         /* Symbol is fictitious (for error recovery) */
+#define SC_HAVEFAM      UINT32_C(0x010000)       /* Struct/union has a Flexible Array Member */
+#define SC_HAVECONST    UINT32_C(0x020000)       /* Struct/union has a const member */
 
 /* Status of the symbol */
-#define SC_DEF          0x040000U       /* Symbol is defined */
-#define SC_REF          0x080000U       /* Symbol is referenced */
-#define SC_GOTO         0x100000U       /* Symbol is destination of a goto */
-#define SC_GOTO_IND     0x200000U       /* Symbol is destination of an indirect goto */
-#define SC_LOCALSCOPE   0x400000U       /* Symbol is invisible in file scope */
-#define SC_NOINLINEDEF  0x800000U       /* Symbol may never have an inline definition */
+#define SC_DEF          UINT32_C(0x040000)       /* Symbol is defined */
+#define SC_REF          UINT32_C(0x080000)       /* Symbol is referenced */
+#define SC_GOTO         UINT32_C(0x100000)       /* Symbol is destination of a goto */
+#define SC_GOTO_IND     UINT32_C(0x200000)       /* Symbol is destination of an indirect goto */
+#define SC_LOCALSCOPE   UINT32_C(0x400000)       /* Symbol is invisible in file scope */
+#define SC_NOINLINEDEF  UINT32_C(0x800000)       /* Symbol may never have an inline definition */
 
 /* To figure out the linkage of an object or function symbol Sym:
 ** - external linkage:
@@ -145,21 +152,21 @@ struct CodeEntry;
 **
 ** Note: SC_TYPEDEF can be also used as a flag.
 */
-#define SC_AUTO         0x01000000U     /* Auto storage class */
-#define SC_REGISTER     0x02000000U     /* Register storage class */
-#define SC_STATIC       0x03000000U     /* Static storage class */
-#define SC_EXTERN       0x04000000U     /* Extern storage class */
-#define SC_THREAD       0x08000000U     /* UNSUPPORTED: Thread-local storage class */
-#define SC_STORAGEMASK  0x0F000000U     /* Storage type mask */
+#define SC_AUTO         UINT32_C(0x01000000)     /* Auto storage class */
+#define SC_REGISTER     UINT32_C(0x02000000)     /* Register storage class */
+#define SC_STATIC       UINT32_C(0x03000000)     /* Static storage class */
+#define SC_EXTERN       UINT32_C(0x04000000)     /* Extern storage class */
+#define SC_THREAD       UINT32_C(0x08000000)     /* UNSUPPORTED: Thread-local storage class */
+#define SC_STORAGEMASK  UINT32_C(0x0F000000)     /* Storage type mask */
 
 /* Function specifiers */
-#define SC_INLINE       0x10000000U     /* Inline function */
-#define SC_NORETURN     0x20000000U     /* Noreturn function */
+#define SC_INLINE       UINT32_C(0x10000000)     /* Inline function */
+#define SC_NORETURN     UINT32_C(0x20000000)     /* Noreturn function */
 
 /* oocc: an object declared register, which natively is an auto: C forbids
 ** taking its address (plans/clean-fork.md, unit 3)
 */
-#define SC_REGDECL      0x40000000U     /* Declared register */
+#define SC_REGDECL      UINT32_C(0x40000000)     /* Declared register */
 
 
 
@@ -168,7 +175,7 @@ typedef struct DefOrRef DefOrRef;
 struct DefOrRef {
     unsigned            Line;
     size_t              LocalsBlockId;
-    unsigned            Flags;
+    SymFlags            Flags;
     int                 StackPtr;
     unsigned            Depth;
     unsigned            LateSP_Label;
@@ -182,7 +189,7 @@ struct SymEntry {
     SymEntry*                   PrevSym;  /* Previous symbol in dl list */
     SymEntry*                   NextSym;  /* Next symbol double linked list */
     struct SymTable*            Owner;    /* Symbol table the symbol is in */
-    unsigned                    Flags;    /* Symbol flags */
+    SymFlags                    Flags;    /* Symbol flags */
     Type*                       Type;     /* Symbol type */
     Collection*                 Attr;     /* Attribute list if any */
     char*                       AsmName;  /* Assembler name if any */
@@ -247,7 +254,7 @@ struct SymEntry {
 
 
 
-SymEntry* NewSymEntry (const char* Name, unsigned Flags);
+SymEntry* NewSymEntry (const char* Name, SymFlags Flags);
 /* Create a new symbol table with the given name */
 
 void FreeSymEntry (SymEntry* E);

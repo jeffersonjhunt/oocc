@@ -66,8 +66,8 @@ void ShiftExpr (struct ExprDesc* Expr)
     token_t Tok;                        /* The operator token */
     const Type* ResultType;             /* Type of the result */
     unsigned ExprBits;                  /* Bits of the lhs operand */
-    unsigned GenFlags;                  /* Generator flags */
-    unsigned ltype;
+    CGFlags GenFlags;                  /* Generator flags */
+    CGFlags ltype;
     int lconst;                         /* Operand is a constant */
     int rconst;                         /* Operand is a constant */
 

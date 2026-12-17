@@ -38,6 +38,10 @@
 
 
 
+#include <stdint.h>
+
+
+
 /*****************************************************************************/
 /*                                   Data                                    */
 /*****************************************************************************/
@@ -55,43 +59,47 @@
 ** There are some additional flags that tell if the statement parsed was
 ** preceeded by at least one label.
 */
-enum {
-    SF_NONE             = 0x0000,
+/* oocc: the flags are 32 bits, more than an unsigned holds natively (16):
+** every variable, parameter and result that carries them is a StatementFlags, and
+** each constant a uint32_t (oocc#2)
+*/
+typedef uint32_t StatementFlags;
 
-    /* Flags for special statements that cause the next statement to be
-    ** unreachable. They are only return as long as the condition is true.
-    ** Please note that a statement function can return more than one of
-    ** these flags set. For example for an "if" that has "return" in one
-    ** branch and "continue" in another.
-    */
-    SF_RETURN           = 0x00001,      /* Code definitely returns */
-    SF_BREAK            = 0x00002,      /* Code definitely breaks */
-    SF_GOTO             = 0x00004,      /* Code definitely jumps */
-    SF_CONTINUE         = 0x00008,      /* Code definitely continues */
-    SF_OTHER            = 0x00010,      /* Endless loop, terminating func */
-    SF_MASK_UNREACH     = 0x000FF,      /* Following code is unreachable */
+#define SF_NONE                  UINT32_C(0x0000)
 
-    /* Flags for the occurance of any of the conditions from above. Statements
-    ** will clear whatever is no longer valid when exiting. A while loop, for
-    ** example will never return SF_ANY_BREAK or SF_ANY_CONTINUE since that was
-    ** handled inside the loop.
-    */
-    SF_ANY_RETURN       = 0x00100,      /* Code contains a return statement */
-    SF_ANY_BREAK        = 0x00200,      /* Code contains a break statement */
-    SF_ANY_GOTO         = 0x00400,      /* Code contains a goto statement */
-    SF_ANY_CONTINUE     = 0x00800,      /* Code contains a continue statement */
-    SF_ANY_OTHER        = 0x01000,      /* Code contains endless loop etc. */
-    SF_MASK_ANY         = 0x0FF00,      /* Code contains any of the above */
+/* Flags for special statements that cause the next statement to be
+** unreachable. They are only return as long as the condition is true.
+** Please note that a statement function can return more than one of
+** these flags set. For example for an "if" that has "return" in one
+** branch and "continue" in another.
+*/
+#define SF_RETURN                UINT32_C(0x00001)       /* Code definitely returns */
+#define SF_BREAK                 UINT32_C(0x00002)       /* Code definitely breaks */
+#define SF_GOTO                  UINT32_C(0x00004)       /* Code definitely jumps */
+#define SF_CONTINUE              UINT32_C(0x00008)       /* Code definitely continues */
+#define SF_OTHER                 UINT32_C(0x00010)       /* Endless loop, terminating func */
+#define SF_MASK_UNREACH          UINT32_C(0x000FF)       /* Following code is unreachable */
 
-    /* Flags for labels */
-    SF_LABEL_GOTO       = 0x10000,      /* Statement preceeded by goto label */
-    SF_LABEL_CASE       = 0x20000,      /* Statement preceeded by case label */
-    SF_LABEL_DEFAULT    = 0x40000,      /* Statement preceeded by default label */
-    SF_MASK_LABEL       = 0x70000,      /* Mask for any label */
+/* Flags for the occurance of any of the conditions from above. Statements
+** will clear whatever is no longer valid when exiting. A while loop, for
+** example will never return SF_ANY_BREAK or SF_ANY_CONTINUE since that was
+** handled inside the loop.
+*/
+#define SF_ANY_RETURN            UINT32_C(0x00100)       /* Code contains a return statement */
+#define SF_ANY_BREAK             UINT32_C(0x00200)       /* Code contains a break statement */
+#define SF_ANY_GOTO              UINT32_C(0x00400)       /* Code contains a goto statement */
+#define SF_ANY_CONTINUE          UINT32_C(0x00800)       /* Code contains a continue statement */
+#define SF_ANY_OTHER             UINT32_C(0x01000)       /* Code contains endless loop etc. */
+#define SF_MASK_ANY              UINT32_C(0x0FF00)       /* Code contains any of the above */
 
-    /* And a flag to mark an empty statement */
-    SF_EMPTY            = 0x80000,      /* Empty statement */
-};
+/* Flags for labels */
+#define SF_LABEL_GOTO            UINT32_C(0x10000)       /* Statement preceeded by goto label */
+#define SF_LABEL_CASE            UINT32_C(0x20000)       /* Statement preceeded by case label */
+#define SF_LABEL_DEFAULT         UINT32_C(0x40000)       /* Statement preceeded by default label */
+#define SF_MASK_LABEL            UINT32_C(0x70000)       /* Mask for any label */
+
+/* And a flag to mark an empty statement */
+#define SF_EMPTY                 UINT32_C(0x80000)       /* Empty statement */
 
 /* Forward */
 struct SwitchCtrl;
@@ -104,49 +112,49 @@ struct SwitchCtrl;
 
 
 
-static inline int SF_Break (int F)
+static inline StatementFlags SF_Break (StatementFlags F)
 /* Return just the "break" flag in F */
 {
     return (F & SF_BREAK);
 }
 
-static inline int SF_Continue (int F)
+static inline StatementFlags SF_Continue (StatementFlags F)
 /* Return just the "continue" flag in F */
 {
     return (F & SF_CONTINUE);
 }
 
-static inline int SF_Unreach (int F)
+static inline StatementFlags SF_Unreach (StatementFlags F)
 /* Return just the "unreachable" part of the given flags */
 {
     return (F & SF_MASK_UNREACH);
 }
 
-static inline int SF_Any_Break (int F)
+static inline StatementFlags SF_Any_Break (StatementFlags F)
 /* Check if there was any "break" statement */
 {
     return (F & SF_ANY_BREAK);
 }
 
-static inline int SF_Any_Goto (int F)
+static inline StatementFlags SF_Any_Goto (StatementFlags F)
 /* Check if there was any "goto" statement */
 {
     return (F & SF_ANY_GOTO);
 }
 
-static inline int SF_Any (int F)
+static inline StatementFlags SF_Any (StatementFlags F)
 /* Return just the "any" part of the given flags */
 {
     return (F & SF_MASK_ANY);
 }
 
-static inline int SF_Label (int F)
+static inline StatementFlags SF_Label (StatementFlags F)
 /* Return just the "label" part of the given flags */
 {
     return (F & SF_MASK_LABEL);
 }
 
-static inline int SF_Empty (int F)
+static inline StatementFlags SF_Empty (StatementFlags F)
 /* Check if this is the empty statement */
 {
     return (F & SF_EMPTY);
@@ -160,12 +168,12 @@ static inline int SF_Empty (int F)
 
 
 
-int StatementBlock (struct SwitchCtrl* Switch);
+StatementFlags StatementBlock (struct SwitchCtrl* Switch);
 /* Parse multiple statements within curly braces checking for unreachable
 ** code. Returns the SF_xxx flags for the last statement.
 */
 
-int AnyStatement (int* PendingToken, struct SwitchCtrl* Switch);
+StatementFlags AnyStatement (int* PendingToken, struct SwitchCtrl* Switch);
 /* Statement parser. Returns one of the SF_xxx flags describing if the
 ** statement does a return/break. If the PendingToken pointer is not NULL,
 ** the function will not skip the terminating token of the statement (closing

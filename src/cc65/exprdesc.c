@@ -126,7 +126,7 @@ const char* ED_GetLabelName (const ExprDesc* Expr, long Offs)
             break;
 
         default:
-            Internal ("Invalid location in ED_GetLabelName: 0x%04X", ED_GetLoc (Expr));
+            Internal ("Invalid location in ED_GetLabelName: 0x%04lX", (unsigned long) ED_GetLoc (Expr));
     }
 
     /* Return a pointer to the static buffer */
@@ -478,7 +478,7 @@ const Type* ReplaceType (ExprDesc* Expr, const Type* NewType)
 void PrintExprDesc (FILE* F, ExprDesc* E)
 /* Print an ExprDesc */
 {
-    unsigned Flags;
+    ExprFlags Flags;
     char     Sep;
     char     FVal[FP_D_STRSIZE];
 
@@ -498,7 +498,7 @@ void PrintExprDesc (FILE* F, ExprDesc* E)
 
     Flags = E->Flags;
     Sep   = '(';
-    fprintf (F, "Flags:    0x%04X ", Flags);
+    fprintf (F, "Flags:    0x%04lX ", (unsigned long) Flags);
     if ((Flags & E_MASK_LOC) == E_LOC_NONE) {
         fprintf (F, "%cE_LOC_NONE", Sep);
         Flags &= ~E_LOC_NONE;
@@ -565,7 +565,7 @@ void PrintExprDesc (FILE* F, ExprDesc* E)
         Sep = ',';
     }
     if (Flags) {
-        fprintf (F, "%c,0x%04X", Sep, Flags);
+        fprintf (F, "%c,0x%04lX", Sep, (unsigned long) Flags);
         Sep = ',';
     }
     if (Sep != '(') {
