@@ -25,6 +25,11 @@ tag's Gitea release.
   ooe-6502's profiler with ld65's debug file, labels and map, and gives the functions and C lines by cycles, with
   the generated assembly (`report`), bytes by function and line (`size`), two runs compared, refusing different
   output (`diff`), and the costliest instruction sequences (`hot-sequences`); `--json` for an agent, versioned.
+- **`run816 --profile FILE`** (oocc#51, doc/guide/profile.md): any program run816 runs is profiled with one option,
+  by ooe-6502's cycle profiler (the `ooe-6502.pin` moves to 531d0dc for it); the output, exit status and `-c` count
+  are as without it, and the same run writes the same profile. The cycles a program spins waiting on run816's host
+  I/O are given apart, and `ooprof.py diff` leaves them out. It replaces the study's sampler
+  (`util/selfhost/prof.py` and `run816-profile.patch`, removed), and the gate now runs ooprof's tests.
 
 ## 1.5.0 (2026-12-15, tag `oocc-1.5.0`)
 
