@@ -1,0 +1,270 @@
+Modules list:
+-------------
+t.o:
+    CODE              Offs=000000  Size=0000C9  Align=00001  Fill=0000
+lib/oocc-medium.lib(errno.o):
+    DATA              Offs=000000  Size=000002  Align=00001  Fill=0000
+    LIBCODE           Offs=000000  Size=000004  Align=00001  Fill=0000
+lib/oocc-medium.lib(_OOCLIB_closeall.o):
+    LIBCODE           Offs=000004  Size=00003A  Align=00001  Fill=0000
+lib/oocc-medium.lib(_OOCLIB_getstream.o):
+    LIBCODE           Offs=00003E  Size=000057  Align=00001  Fill=0000
+lib/oocc-medium.lib(_OOCLIB_isstream.o):
+    LIBCODE           Offs=000095  Size=000053  Align=00001  Fill=0000
+lib/oocc-medium.lib(_OOCLIB_prepwrite.o):
+    LIBCODE           Offs=0000E8  Size=000073  Align=00001  Fill=0000
+lib/oocc-medium.lib(fclose.o):
+    LIBCODE           Offs=00015B  Size=00009B  Align=00001  Fill=0000
+lib/oocc-medium.lib(fputc.o):
+    LIBCODE           Offs=0001F6  Size=00009E  Align=00001  Fill=0000
+lib/oocc-medium.lib(putchar.o):
+    LIBCODE           Offs=000294  Size=000012  Align=00001  Fill=0000
+lib/oocc-medium.lib(exit.o):
+    BSS               Offs=000000  Size=0000A0  Align=00001  Fill=0000
+    DATA              Offs=000002  Size=000002  Align=00001  Fill=0000
+    LIBCODE           Offs=0002A6  Size=000033  Align=00001  Fill=0000
+lib/oocc-medium.lib(_Exit.o):
+    BSS               Offs=0000A0  Size=000004  Align=00001  Fill=0000
+    LIBCODE           Offs=0002D9  Size=000024  Align=00001  Fill=0000
+lib/oocc-medium.lib(_OOCLIB_close.o):
+    LIBCODE           Offs=0002FD  Size=000007  Align=00001  Fill=0000
+lib/oocc-medium.lib(_OOCLIB_Exit.o):
+    LIBCODE           Offs=000304  Size=000007  Align=00001  Fill=0000
+lib/oocc-medium.lib(_OOCLIB_flushbuffer.o):
+    LIBCODE           Offs=00030B  Size=000118  Align=00001  Fill=0000
+lib/oocc-medium.lib(_OOCLIB_remove.o):
+    LIBCODE           Offs=000423  Size=000007  Align=00001  Fill=0000
+lib/oocc-medium.lib(_OOCLIB_stdinit.o):
+    BSS               Offs=0000A4  Size=000300  Align=00001  Fill=0000
+    DATA              Offs=000004  Size=00004D  Align=00001  Fill=0000
+lib/oocc-medium.lib(sys.o):
+    BSS               Offs=0003A4  Size=000116  Align=00001  Fill=0000
+    LIBCODE           Offs=00042A  Size=00036A  Align=00001  Fill=0000
+lib/oocc-medium.lib(heap.o):
+    BSS               Offs=0004BA  Size=000004  Align=00001  Fill=0000
+    LIBCODE           Offs=000794  Size=000717  Align=00001  Fill=0000
+lib/oocc-medium.lib(crt0.o):
+    RODATA            Offs=000000  Size=000004  Align=00001  Fill=0000
+    BSS               Offs=0004BE  Size=000002  Align=00001  Fill=0000
+    STARTUP           Offs=000000  Size=000070  Align=00001  Fill=0000
+lib/oocc-medium.lib(rt816.o):
+    LIBCODE           Offs=000EAB  Size=000199  Align=00001  Fill=0000
+lib/oocc-medium.lib(host.o):
+    LIBCODE           Offs=001044  Size=00003E  Align=00001  Fill=0000
+lib/oocc-medium.lib(memcpy.o):
+    LIBCODE           Offs=001082  Size=000010  Align=00001  Fill=0000
+lib/oocc-medium.lib(memmove.o):
+    LIBCODE           Offs=001092  Size=000031  Align=00001  Fill=0000
+lib/oocc-medium.lib(memset.o):
+    LIBCODE           Offs=0010C3  Size=00001D  Align=00001  Fill=0000
+
+
+Segment list:
+-------------
+Name                   Start     End    Size  Align
+----------------------------------------------------
+RODATA                001000  001003  000004  00001
+DATA                  001004  001054  000051  00001
+BSS                   001055  001514  0004C0  00001
+STARTUP               010000  01006F  000070  00001
+CODE                  010070  010138  0000C9  00001
+LIBCODE               020000  0210DF  0010E0  00001
+
+
+Exports list by name:
+---------------------
+__BSS_RUN__               001055 RLA    __BSS_SIZE__              0004C0 REA    
+__DATA_LOAD__             0210E4 RLA    __DATA_RUN__              001004 RLA    
+__DATA_SIZE__             000051 REA    __Exit                    0202D9 RLA    
+__OOCLIB_Exit             020304 RLA    __OOCLIB_close            0202FD RLA    
+__OOCLIB_closeall         020004 RLA    __OOCLIB_closeall_hook    0010F5 RLA    
+__OOCLIB_errno_func       020000 RLA    __OOCLIB_filelist         001053 RLA    
+__OOCLIB_flushbuffer      02030B RLA    __OOCLIB_getstream        02003E RLA    
+__OOCLIB_isstream         020095 RLA    __OOCLIB_prepwrite        0200E8 RLA    
+__OOCLIB_remove           020423 RLA    __OOCLIB_serr             001008 RLA    
+__OOCLIB_sin              00103A RLA    __OOCLIB_sout             001021 RLA    
+__RAM0_SIZE__             00C000 REA    __RAM0_START__            001000 RLA    
+__RODATA_LOAD__           0210E0 RLA    __RODATA_RUN__            001000 RLA    
+__RODATA_SIZE__           000004 REA    __STARTUP__               000001 REA    
+__callr0                  021036 RLA    __oocc_argbuf             0013F9 RLA    
+__oocc_args               020652 RLA    __oocc_close              0204CA RLA    
+__oocc_exit               01004F RLA    __oocc_host               021044 RLA    
+__oocc_model_medium       000001 REA    __oocc_remove             0205BE RLA    
+__oocc_write              02042A RLA    _exit                     0202A6 RLA    
+_fclose                   02015B RLA    _fputc                    0201F6 RLA    
+_free                     020934 RLA    _main                     0100D7 RLA    
+_memcpy                   021082 RLA    _memmove                  021092 RLA    
+_memset                   0210C3 RLA    _oocc_heap_hi             001002 RLA    
+_oocc_heap_lo             001000 RLA    _putchar                  020294 RLA    
+n816_mul16                020EAB RLA    n816_mul32                020F3C RLA    
+n816_udiv16               020F02 RLA    n816_udiv32               020FD0 RLA    
+n816_umod32               020FDC RLA    
+
+
+Exports list by value:
+----------------------
+__STARTUP__               000001 REA    __oocc_model_medium       000001 REA    
+__RODATA_SIZE__           000004 REA    __DATA_SIZE__             000051 REA    
+__BSS_SIZE__              0004C0 REA    __RAM0_START__            001000 RLA    
+__RODATA_RUN__            001000 RLA    _oocc_heap_lo             001000 RLA    
+_oocc_heap_hi             001002 RLA    __DATA_RUN__              001004 RLA    
+__OOCLIB_serr             001008 RLA    __OOCLIB_sout             001021 RLA    
+__OOCLIB_sin              00103A RLA    __OOCLIB_filelist         001053 RLA    
+__BSS_RUN__               001055 RLA    __OOCLIB_closeall_hook    0010F5 RLA    
+__oocc_argbuf             0013F9 RLA    __RAM0_SIZE__             00C000 REA    
+__oocc_exit               01004F RLA    _main                     0100D7 RLA    
+__OOCLIB_errno_func       020000 RLA    __OOCLIB_closeall         020004 RLA    
+__OOCLIB_getstream        02003E RLA    __OOCLIB_isstream         020095 RLA    
+__OOCLIB_prepwrite        0200E8 RLA    _fclose                   02015B RLA    
+_fputc                    0201F6 RLA    _putchar                  020294 RLA    
+_exit                     0202A6 RLA    __Exit                    0202D9 RLA    
+__OOCLIB_close            0202FD RLA    __OOCLIB_Exit             020304 RLA    
+__OOCLIB_flushbuffer      02030B RLA    __OOCLIB_remove           020423 RLA    
+__oocc_write              02042A RLA    __oocc_close              0204CA RLA    
+__oocc_remove             0205BE RLA    __oocc_args               020652 RLA    
+_free                     020934 RLA    n816_mul16                020EAB RLA    
+n816_udiv16               020F02 RLA    n816_mul32                020F3C RLA    
+n816_udiv32               020FD0 RLA    n816_umod32               020FDC RLA    
+__callr0                  021036 RLA    __oocc_host               021044 RLA    
+_memcpy                   021082 RLA    _memmove                  021092 RLA    
+_memset                   0210C3 RLA    __RODATA_LOAD__           0210E0 RLA    
+__DATA_LOAD__             0210E4 RLA    
+
+
+Imports list:
+-------------
+__BSS_RUN__ ([linker generated]):
+    crt0.o                    crt0.s:53
+__BSS_SIZE__ ([linker generated]):
+    crt0.o                    crt0.s:53
+__DATA_LOAD__ ([linker generated]):
+    crt0.o                    crt0.s:52
+__DATA_RUN__ ([linker generated]):
+    crt0.o                    crt0.s:52
+__DATA_SIZE__ ([linker generated]):
+    crt0.o                    crt0.s:52
+__Exit (_Exit.o):
+    exit.o                    ../libwrk/oocc/exit.s:24
+__OOCLIB_Exit (_OOCLIB_Exit.o):
+    _Exit.o                   ../libwrk/oocc/_Exit.s:25
+__OOCLIB_close (_OOCLIB_close.o):
+    fclose.o                  ../libwrk/oocc/fclose.s:30
+__OOCLIB_closeall (_OOCLIB_closeall.o):
+    _OOCLIB_prepwrite.o       ../libwrk/oocc/_OOCLIB_prepwrite.s:24
+__OOCLIB_closeall_hook (_Exit.o):
+    _OOCLIB_prepwrite.o       ../libwrk/oocc/_OOCLIB_prepwrite.s:25
+__OOCLIB_errno_func (errno.o):
+    _OOCLIB_getstream.o       ../libwrk/oocc/_OOCLIB_getstream.s:25
+    heap.o                    ../libwrk/oocc/heap.s:23
+    _OOCLIB_prepwrite.o       ../libwrk/oocc/_OOCLIB_prepwrite.s:26
+    sys.o                     ../libwrk/oocc/sys.s:23
+__OOCLIB_filelist (_OOCLIB_stdinit.o):
+    _OOCLIB_isstream.o        ../libwrk/oocc/_OOCLIB_isstream.s:24
+    _OOCLIB_getstream.o       ../libwrk/oocc/_OOCLIB_getstream.s:26
+    _OOCLIB_closeall.o        ../libwrk/oocc/_OOCLIB_closeall.s:25
+__OOCLIB_flushbuffer (_OOCLIB_flushbuffer.o):
+    fclose.o                  ../libwrk/oocc/fclose.s:29
+    fputc.o                   ../libwrk/oocc/fputc.s:25
+__OOCLIB_getstream (_OOCLIB_getstream.o):
+    fclose.o                  ../libwrk/oocc/fclose.s:23
+__OOCLIB_isstream (_OOCLIB_isstream.o):
+    _OOCLIB_getstream.o       ../libwrk/oocc/_OOCLIB_getstream.s:23
+__OOCLIB_prepwrite (_OOCLIB_prepwrite.o):
+    fputc.o                   ../libwrk/oocc/fputc.s:23
+__OOCLIB_remove (_OOCLIB_remove.o):
+    fclose.o                  ../libwrk/oocc/fclose.s:31
+__OOCLIB_serr (_OOCLIB_stdinit.o):
+    fclose.o                  ../libwrk/oocc/fclose.s:26
+__OOCLIB_sin (_OOCLIB_stdinit.o):
+    fclose.o                  ../libwrk/oocc/fclose.s:24
+__OOCLIB_sout (_OOCLIB_stdinit.o):
+    fclose.o                  ../libwrk/oocc/fclose.s:25
+    putchar.o                 ../libwrk/oocc/putchar.s:23
+__RAM0_SIZE__ ([linker generated]):
+    crt0.o                    crt0.s:49
+__RAM0_START__ ([linker generated]):
+    crt0.o                    crt0.s:49
+__RODATA_LOAD__ ([linker generated]):
+    crt0.o                    crt0.s:51
+__RODATA_RUN__ ([linker generated]):
+    crt0.o                    crt0.s:51
+__RODATA_SIZE__ ([linker generated]):
+    crt0.o                    crt0.s:51
+__STARTUP__ (crt0.o):
+    t.o                       t.s:28
+__callr0 (rt816.o):
+    _Exit.o                   ../libwrk/oocc/_Exit.s:59
+    exit.o                    ../libwrk/oocc/exit.s:76
+    crt0.o                    crt0.s:43
+__oocc_argbuf (sys.o):
+    crt0.o                    crt0.s:45
+__oocc_args (sys.o):
+    crt0.o                    crt0.s:45
+__oocc_close (sys.o):
+    _OOCLIB_close.o           ../libwrk/oocc/_OOCLIB_close.s:24
+__oocc_exit (crt0.o):
+    _OOCLIB_Exit.o            ../libwrk/oocc/_OOCLIB_Exit.s:24
+__oocc_host (host.o):
+    sys.o                     ../libwrk/oocc/sys.s:34
+__oocc_model_medium (crt0.o):
+    _OOCLIB_isstream.o        ../libwrk/oocc/_OOCLIB_isstream.s:21
+    _OOCLIB_getstream.o       ../libwrk/oocc/_OOCLIB_getstream.s:21
+    memset.o                  string/memset.s:23
+    memcpy.o                  string/memcpy.s:23
+    heap.o                    ../libwrk/oocc/heap.s:21
+    _OOCLIB_remove.o          ../libwrk/oocc/_OOCLIB_remove.s:21
+    _OOCLIB_close.o           ../libwrk/oocc/_OOCLIB_close.s:21
+    fclose.o                  ../libwrk/oocc/fclose.s:21
+    _OOCLIB_closeall.o        ../libwrk/oocc/_OOCLIB_closeall.s:21
+    _OOCLIB_prepwrite.o       ../libwrk/oocc/_OOCLIB_prepwrite.s:21
+    errno.o                   ../libwrk/oocc/errno.s:21
+    memmove.o                 string/memmove.s:24
+    host.o                    sys/host.s:21
+    sys.o                     ../libwrk/oocc/sys.s:21
+    _OOCLIB_flushbuffer.o     ../libwrk/oocc/_OOCLIB_flushbuffer.s:21
+    _OOCLIB_Exit.o            ../libwrk/oocc/_OOCLIB_Exit.s:21
+    _Exit.o                   ../libwrk/oocc/_Exit.s:21
+    exit.o                    ../libwrk/oocc/exit.s:21
+    fputc.o                   ../libwrk/oocc/fputc.s:21
+    _OOCLIB_stdinit.o         ../libwrk/oocc/_OOCLIB_stdinit.s:21
+    putchar.o                 ../libwrk/oocc/putchar.s:21
+    t.o                       t.s:21
+__oocc_remove (sys.o):
+    _OOCLIB_remove.o          ../libwrk/oocc/_OOCLIB_remove.s:24
+__oocc_write (sys.o):
+    _OOCLIB_flushbuffer.o     ../libwrk/oocc/_OOCLIB_flushbuffer.s:25
+_exit (exit.o):
+    crt0.o                    crt0.s:44
+_fclose (fclose.o):
+    _OOCLIB_closeall.o        ../libwrk/oocc/_OOCLIB_closeall.s:24
+_fputc (fputc.o):
+    putchar.o                 ../libwrk/oocc/putchar.s:24
+_free (heap.o):
+    fclose.o                  ../libwrk/oocc/fclose.s:28
+_main (t.o):
+    crt0.o                    crt0.s:44
+_memcpy (memcpy.o):
+    heap.o                    ../libwrk/oocc/heap.s:24
+_memmove (memmove.o):
+    _OOCLIB_flushbuffer.o     ../libwrk/oocc/_OOCLIB_flushbuffer.s:23
+_memset (memset.o):
+    heap.o                    ../libwrk/oocc/heap.s:25
+_oocc_heap_hi (crt0.o):
+    heap.o                    ../libwrk/oocc/heap.s:34
+_oocc_heap_lo (crt0.o):
+    heap.o                    ../libwrk/oocc/heap.s:33
+_putchar (putchar.o):
+    t.o                       t.s:32
+n816_mul16 (rt816.o):
+    heap.o                    ../libwrk/oocc/heap.s:1117
+    t.o                       t.s:217
+    t.o                       t.s:217
+n816_mul32 (rt816.o):
+    t.o                       t.s:217
+n816_udiv16 (rt816.o):
+    heap.o                    ../libwrk/oocc/heap.s:1117
+n816_udiv32 (rt816.o):
+    t.o                       t.s:217
+n816_umod32 (rt816.o):
+    t.o                       t.s:217
+
