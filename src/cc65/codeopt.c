@@ -70,6 +70,7 @@
 
 
 
+#include <limits.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -2114,7 +2115,11 @@ static unsigned OptRegTrack (CodeSeg* S)
 
 int HighRegs = 0;
 
-#define SP_UNK          (-100000)       /* a depth not known */
+/* A depth or key not known: an int's, as the arrays it is kept in are, so that
+** a 16-bit int (CC65.816's) holds it as it is (oocc#46: -100000, kept as
+** 31,072 and compared as -100000, was never found, and nothing moved)
+*/
+#define SP_UNK          INT_MIN
 #define SP_MAXWORDS     64
 
 typedef struct {
