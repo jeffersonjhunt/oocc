@@ -164,7 +164,7 @@ A program that calls one of them fails to link against this library alone ("Unre
 pulling in a system layer. `test/oocc/free/link.sh` checks that every import of every module is met within the
 library.
 
-**Linking it.** Compile with `cc65 --model large` (oocc 1.0: `--data-model large`, deprecated in 1.5), and link with your own config and entry:
+**Linking it.** Compile with `cc65 --model large` (oocc 1.0's `--data-model large`, removed in 1.6), and link with your own config and entry:
 
 ```
 ld65 -C oofs.cfg -o OOFS.BIN head.o fs.o cpm.o ... lib/oocc-free-large.lib
