@@ -3,6 +3,12 @@
 oocc's releases, newest first, and what has changed on main since the last. Each release's full notes are on its
 tag's Gitea release.
 
+## Unreleased (1.6)
+
+- **`--data-model` is removed** (deprecated in 1.5, oocc#38): cc65 and cl65 refuse it, the error naming the
+  `--model` to use (`--data-model small` was `--model medium`, `--data-model large` was `--model large`). It is gone
+  from both programs' `--help`.
+
 ## 1.5.0 (2026-12-15, tag `oocc-1.5.0`)
 
 Since 1.0.0: the memory models by name (MEDIUM and LARGE), `__far`, structs passed and returned by value of any
