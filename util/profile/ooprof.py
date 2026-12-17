@@ -12,7 +12,10 @@ ld65 debug file (--dbgfile), label file (-Ln) and map (-m). The guide is doc/gui
 
 RUN and BUILD name a program's files by their common stem: RUN.prof (the profile), RUN.dbg, RUN.lbl, RUN.map and
 RUN.out (its output, for diff). `t` or `t.prof` both mean t.prof, t.dbg and the rest. --prof, --dbg, --labels and
---map name a file each instead.
+--map name a file each instead; --os-labels adds another's labels at their own addresses (OODOS's BOOT.lbl).
+
+A profile made under OODOS (test/oodos/harness.cpp's -p) says where each segment of the program was loaded: the
+program's symbols are moved there, and its debug file is needed for it.
 
 Exit status: 0, 1 for a usage or input error, 2 when diff's two outputs differ.
 """
@@ -30,6 +33,8 @@ JSON_VERSION = 1     # its own --json output (doc/guide/profile.md, "The JSON")
 TOP = 20
 
 NO_SYMBOL = "(no symbol)"
+SPLIT_NAMES = ("program", "oodos", "interrupts", "other", "idle")  # the `split` line's, in its order
+SPLIT_TEXT = ("the program", "OODOS on its behalf", "interrupts", "other processes", "idle")
 ENTRY_ROW = "(interrupt and reset entries)"
 DMA_ROW = "(DMA)"
 
@@ -57,6 +62,10 @@ class Profile:
         self.irqoff = None # (cycles, from, to or None)
         self.hostwait = None  # run816's host waits: (cycles, requests), or None for a profile with none given
         self.waits = {}    # address: the host waits' cycles in that instruction's (W lines)
+        self.split = None  # under OODOS: (program, OODOS on its behalf, interrupts, other processes, idle)
+        self.process = None  # under OODOS: the program's process ID
+        self.segments = []  # under OODOS: (n, address, bytes, file offset, file bytes) of each .816 segment
+        self.others = {}   # under OODOS: address: the cycles in that instruction's not the program's own (N lines)
         try:
             f = open(path, encoding="ascii")
         except OSError as e:
@@ -95,6 +104,16 @@ class Profile:
             self.hostwait = (int(f[1]), int(f[2]))
         elif k == "W":
             self.waits[int(f[1], 16)] = int(f[2])
+        elif k == "split":
+            self.split = tuple(int(x) for x in f[1:6])
+            if len(self.split) != 5:
+                raise ValueError
+        elif k == "process":
+            self.process = int(f[1])
+        elif k == "segment":
+            self.segments.append((int(f[1]), int(f[2], 16), int(f[3]), int(f[4]), int(f[5])))
+        elif k == "N":
+            self.others[int(f[1], 16)] = int(f[2])
         elif k == "irqoff":
             self.irqoff = (int(f[1]), None if f[2] == "-" else int(f[2], 16), None if f[3] == "-" else int(f[3], 16))
         # any other kind is a later version 1's: skipped
@@ -108,6 +127,15 @@ class Profile:
         """The host waits' cycles (run816's, doc/guide/profile.md): 0 when the profile gives none."""
         return self.hostwait[0] if self.hostwait else 0
 
+    @property
+    def not_own(self):
+        """Under OODOS, the cycles not the program's own (interrupts', other processes', idle's): else 0."""
+        return sum(self.split[2:]) if self.split else 0
+
+    def left_out(self, a):
+        """The cycles of the instruction at `a` that diff leaves out: host waits, and under OODOS not the program's."""
+        return self.waits.get(a, 0) + self.others.get(a, 0)
+
 
 def _dbg_fields(rest):
     """ld65's `key=value,key=value` (values may be quoted strings with commas)."""
@@ -119,9 +147,10 @@ def _dbg_fields(rest):
 
 
 class Debug:
-    """ld65's --dbgfile: segments, spans, files, lines, scopes and symbols."""
+    """ld65's --dbgfile: segments, spans, files, lines, scopes and symbols. `moved` (a Relocation): the program's
+    segments where they were loaded."""
 
-    def __init__(self, path):
+    def __init__(self, path, moved=None):
         self.path = path
         self.dir = os.path.dirname(path)
         self.segs = {}   # id: dict(name, start, size, out)
@@ -144,7 +173,7 @@ class Debug:
                 i = int(d["id"])
                 if kind == "seg":
                     self.segs[i] = {"name": d["name"], "start": int(d["start"], 16), "size": int(d["size"], 16),
-                                    "out": "oname" in d}
+                                    "out": "oname" in d, "ooffs": int(d["ooffs"]) if "ooffs" in d else None}
                 elif kind == "span":
                     spans[i] = (int(d["seg"]), int(d["start"]), int(d["size"]))
                 elif kind == "file":
@@ -158,6 +187,13 @@ class Debug:
                     syms[i] = d
                 elif kind == "csym":
                     csyms[i] = d
+
+        if moved:
+            moved.learn(self.segs.values())
+            for sg in self.segs.values():
+                at = moved.at(sg["start"]) if sg["size"] else None
+                if at is not None:
+                    sg["start"] = at
 
         def where(span_id):
             seg, start, size = spans[span_id]
@@ -203,7 +239,10 @@ class Debug:
         self.labels = []
         for d in syms.values():
             if d.get("type") == "lab" and "val" in d and "seg" in d and not _local(d["name"]):
-                self.labels.append((int(d["val"], 16), d["name"]))
+                a = int(d["val"], 16)
+                a = moved.at(a) if moved else a
+                if a is not None:
+                    self.labels.append((a, d["name"]))
 
     def image_bytes(self):
         return sum(s["size"] for s in self.segs.values() if s["out"])
@@ -239,8 +278,44 @@ def _linker_symbol(name):
     return bool(re.match(r"^__\w+_(LOAD|RUN|SIZE|START|LAST|FILEOFFS)__$", name)) or name.startswith("__STACK")
 
 
-def read_labels(path):
-    """ld65's -Ln file: `al ADDRESS .name`."""
+class Relocation:
+    """Under OODOS, where each segment of the program was loaded (the profile's `segment` lines), and so where an
+    address it was linked at is. A .816 segment is found in the debug file by where its bytes are in the file (each
+    debug segment's `ooffs`): its link address is that segment's less its offset in it."""
+
+    def __init__(self, segments):
+        self.segments = segments  # (n, address, bytes, file offset, file bytes)
+        self.link = {}            # n: its link address
+
+    def learn(self, dbg_segs):
+        for sg in dbg_segs:
+            if sg["ooffs"] is None or not sg["size"]:
+                continue
+            for n, _, _, foff, fsize in self.segments:
+                if foff <= sg["ooffs"] < foff + fsize:
+                    self.link.setdefault(n, sg["start"] - (sg["ooffs"] - foff))
+        if not self.link:
+            raise InputError("the debug file has none of the program's segments: is it this program's?")
+
+    def at(self, a):
+        """Where the address `a` the program was linked at was loaded, or None if in none of its segments."""
+        for n, load, size, _, _ in self.segments:
+            link = self.link.get(n)
+            if link is not None and link <= a < link + size:
+                return load + (a - link)
+        return None
+
+    def linked(self, a):
+        """The address the program was linked at for `a`, where it was loaded: `a` if in none of its segments."""
+        for n, load, size, _, _ in self.segments:
+            link = self.link.get(n)
+            if link is not None and load <= a < load + size:
+                return link + (a - load)
+        return a
+
+
+def read_labels(path, moved=None):
+    """ld65's -Ln file: `al ADDRESS .name` (`moved`: the program's, where it was loaded)."""
     out = []
     try:
         f = open(path, encoding="utf-8", errors="replace")
@@ -252,7 +327,10 @@ def read_labels(path):
             if len(p) >= 3 and p[0] == "al":
                 name = p[2].lstrip(".")
                 if not _local(name) and not _linker_symbol(name):
-                    out.append((int(p[1], 16), name))
+                    a = int(p[1], 16)
+                    a = moved.at(a) if moved else a
+                    if a is not None:
+                        out.append((a, name))
     return out
 
 
@@ -261,8 +339,9 @@ def code_segment(name):
     return "CODE" in name or name in ("STARTUP", "ONCE")
 
 
-def read_map(path):
-    """ld65's -m map: the modules, each code segment's part of them, as absolute address ranges."""
+def read_map(path, moved=None):
+    """ld65's -m map: the modules, each code segment's part of them, as absolute address ranges (`moved`: the
+    program's, where it was loaded)."""
     try:
         f = open(path, encoding="utf-8", errors="replace")
     except OSError as e:
@@ -293,7 +372,10 @@ def read_map(path):
     out = []
     for module, seg, offs, size in mods:
         if seg in seg_start and size and code_segment(seg):
-            out.append((seg_start[seg] + offs, size, module, seg))
+            a = seg_start[seg] + offs
+            a = moved.at(a) if moved else a
+            if a is not None:
+                out.append((a, size, module, seg))
     return sorted(out)
 
 
@@ -303,7 +385,7 @@ def read_map(path):
 class Run:
     """A program's files by their stem, read as far as they exist."""
 
-    def __init__(self, stem, prof=None, dbg=None, labels=None, map_=None, need_profile=True):
+    def __init__(self, stem, prof=None, dbg=None, labels=None, map_=None, need_profile=True, os_labels=()):
         if stem.endswith(".prof"):
             stem = stem[:-5]
         self.stem = stem
@@ -320,11 +402,18 @@ class Run:
             raise InputError("%s.prof: no profile" % stem)
         self.profile = Profile(prof) if prof else None
         dbg = pick(dbg, ".dbg")
-        self.debug = Debug(dbg) if dbg else None
+        moved = self.moved = None
+        if self.profile and self.profile.segments:  # under OODOS: the program's symbols where it was loaded
+            if not dbg:
+                raise InputError("%s.dbg: a profile under OODOS needs the debug file (ld65 --dbgfile), to find the "
+                                 "program where it was loaded" % stem)
+            moved = self.moved = Relocation(self.profile.segments)
+        self.debug = Debug(dbg, moved) if dbg else None
         lbl = pick(labels, ".lbl")
-        self.labels = read_labels(lbl) if lbl else []
+        self.labels = read_labels(lbl, moved) if lbl else []
         mp = pick(map_, ".map")
-        self.modules = read_map(mp) if mp else []
+        self.modules = read_map(mp, moved) if mp else []
+        self.os_labels = [x for path in os_labels for x in read_labels(path)]
         out = stem + ".out"
         self.output_path = out if os.path.isfile(out) else None
         if not need_profile and not self.debug:
@@ -353,7 +442,7 @@ class Owners:
                                      "file": dbg.files.get(file_id) if file_id is not None else None, "line": line,
                                      "module": None, "symbol": True}
         names = {}
-        for a, n in (dbg.labels if dbg else []) + run.labels:
+        for a, n in (dbg.labels if dbg else []) + run.labels + run.os_labels:
             names.setdefault(a, n)
         callees = set()
         if run.profile:
@@ -374,13 +463,14 @@ class Owners:
                 end = b[j + 1] if j + 1 < len(b) else start + size
                 if a in names:
                     name, sym = names[a], True
-                else:
-                    name, sym = "%s $%s in %s" % (NO_SYMBOL, hex6(a), module), False
+                else:  # (named by its address at the link, the same wherever OODOS loaded it)
+                    name, sym = "%s $%s in %s" % (NO_SYMBOL, hex6(run.moved.linked(a) if run.moved else a),
+                                                  module), False
                 self.functions.setdefault(a, {"name": name, "address": a, "bytes": end - a, "file": None,
                                               "line": None, "module": module, "symbol": sym})
         # Outside every module: callees, and with no map, labels, by bank. With a map, a label outside the modules'
         # code (an equate, data) owns no code.
-        loose = callees if self.mods else set(names) | callees
+        loose = callees | {a for a, _ in run.os_labels} if self.mods else set(names) | callees
         self.loose = sorted(a for a in loose if self._module(a) is None and self._in_scope(a) is None)
         self.names = names
 
@@ -427,13 +517,14 @@ class Owners:
 def functions_by_cycles(run, less_waits=False):
     """Every function that ran, its own cycles, executions of its instructions, calls and inclusive cycles.
 
-    less_waits: its own cycles without the host waits in them (diff's)."""
+    less_waits: its own cycles without the host waits in them, nor under OODOS the cycles not the program's own
+    (diff's)."""
     prof, owner = run.profile, run.owner
     rows = {}
     for a, (_, runs, cycles) in prof.ins.items():
         k = owner.of(a)
         r = rows.setdefault(k, dict(owner.functions[k], cycles=0, calls=0, inclusive=0))
-        r["cycles"] += cycles - (min(prof.waits.get(a, 0), cycles) if less_waits else 0)
+        r["cycles"] += cycles - (min(prof.left_out(a), cycles) if less_waits else 0)
     for (site, callee), (count, cycles) in list(prof.calls.items()) + list(prof.ints.items()):
         k = owner.of(callee)
         r = rows.setdefault(k, dict(owner.functions[k], cycles=0, calls=0, inclusive=0))
@@ -501,6 +592,10 @@ def report(run, top, as_json):
     if own + entry + dma != total:
         raise InputError("%s: its instructions' cycles (%d), entries (%d) and DMA (%d) don't add up to its total (%d)"
                          % (prof.path, own, entry, dma, total))
+    split = prof.split
+    if split and sum(split) != total:
+        raise InputError("%s: its split under OODOS (%d) doesn't add up to its total (%d)" % (prof.path, sum(split),
+                                                                                           total))
     lines = sorted((r for r in c_lines(run) if r["cycles"]), key=lambda r: -r["cycles"])
     shown_f = funcs if top is None else funcs[:top]
     shown_l = lines if top is None else lines[:top]
@@ -513,6 +608,7 @@ def report(run, top, as_json):
             "total": total, "dma": dma, "entry": entry, "interrupt": prof.header.get("interrupt", 0),
             "instructions": own, "no_symbol": no_symbol, "c_lines": in_lines,
             "hostwait": {"cycles": prof.hostwait[0], "requests": prof.hostwait[1]} if prof.hostwait else None,
+            "oodos": dict(zip(SPLIT_NAMES, split), process=prof.process) if split else None,
             "irqoff": {"cycles": irq[0], "from": hex6(irq[1]) if irq and irq[1] is not None else None,
                        "to": hex6(irq[2]) if irq and irq[2] is not None else None} if irq else None,
             "functions": [_function_json(r, total) for r in shown_f],
@@ -534,6 +630,10 @@ def report(run, top, as_json):
     if prof.hostwait and prof.hostwait[1]:
         print("  waiting on run816's host I/O: %s in %s requests (in the instructions' cycles; diff leaves them out)"
               % (_fmt(prof.hostwait[0]), _fmt(prof.hostwait[1])))
+    if split:
+        print("  under OODOS, process %s: %s (diff leaves out the last three)" % (
+            prof.process, ", ".join("%s %s (%.1f%%)" % (SPLIT_TEXT[i], _fmt(n), 100.0 * n / total if total else 0)
+                                    for i, n in enumerate(split))))
     if irq and irq[0]:
         print("  interrupts off at most %s cycles, from %s to %s" % (_fmt(irq[0]), hex6(irq[1]),
                                                                     hex6(irq[2]) if irq[2] is not None else "the end"))
@@ -619,11 +719,13 @@ def diff(a, b, top, as_json):
                               "error": msg}, indent=1))
         print("ooprof diff: " + msg, file=sys.stderr)
         return 2
-    # run816's host waits hang on where its slices end, not on the code: left out of the totals and the functions
+    # run816's host waits hang on where its slices end, not on the code; under OODOS, interrupts, other processes and
+    # idle aren't the program's: all left out of the totals and the functions
     fa = {r["name"]: r for r in functions_by_cycles(a, less_waits=True)}
     fb = {r["name"]: r for r in functions_by_cycles(b, less_waits=True)}
     wa, wb = a.profile.waited, b.profile.waited
-    ta, tb = a.profile.total - wa, b.profile.total - wb
+    oa, ob = a.profile.not_own, b.profile.not_own
+    ta, tb = a.profile.total - wa - oa, b.profile.total - wb - ob
     ia = a.debug.image_bytes() if a.debug else None
     ib = b.debug.image_bytes() if b.debug else None
     rows = []
@@ -640,7 +742,7 @@ def diff(a, b, top, as_json):
     if as_json:
         print(json.dumps({"kind": "diff", "version": JSON_VERSION, "a": a.name, "b": b.name, "same_output": True,
                           "cycles_a": ta, "cycles_b": tb, "cycles_change": tb - ta,
-                          "hostwait_a": wa, "hostwait_b": wb,
+                          "hostwait_a": wa, "hostwait_b": wb, "others_a": oa, "others_b": ob,
                           "image_a": ia, "image_b": ib,
                           "image_change": ib - ia if ia is not None and ib is not None else None,
                           "functions": shown, "functions_changed": len(changed)}, indent=1))
@@ -653,6 +755,8 @@ def diff(a, b, top, as_json):
     print("  cycles %s -> %s (%+d, %s)" % (_fmt(ta), _fmt(tb), tb - ta, pct(ta, tb)))
     if wa or wb:
         print("  (run816's host waits left out: %s and %s)" % (_fmt(wa), _fmt(wb)))
+    if oa or ob:
+        print("  (under OODOS, interrupts, other processes and idle left out: %s and %s)" % (_fmt(oa), _fmt(ob)))
     if ia is not None and ib is not None:
         print("  image bytes %s -> %s (%+d)" % (_fmt(ia), _fmt(ib), ib - ia))
     print()
@@ -741,6 +845,8 @@ def main(argv=None):
             p.add_argument("--dbg", help="ld65's --dbgfile, if not RUN.dbg")
             p.add_argument("--labels", help="ld65's -Ln file, if not RUN.lbl")
             p.add_argument("--map", help="ld65's -m map, if not RUN.map")
+            p.add_argument("--os-labels", action="append", default=[], metavar="FILE",
+                           help="another's ld65 -Ln labels, at their own addresses (OODOS's BOOT.lbl); repeatable")
 
     p = sub.add_parser("report", help="where the cycles go")
     p.add_argument("run")
@@ -761,7 +867,8 @@ def main(argv=None):
     try:
         if args.command == "diff":
             return diff(Run(args.a), Run(args.b), top, args.json)
-        run = Run(args.run, args.prof, args.dbg, args.labels, args.map, need_profile=args.command != "size")
+        run = Run(args.run, args.prof, args.dbg, args.labels, args.map, need_profile=args.command != "size",
+                  os_labels=args.os_labels)
         if args.command == "report":
             return report(run, top, args.json)
         if args.command == "size":

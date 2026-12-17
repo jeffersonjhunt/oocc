@@ -17,10 +17,10 @@
 #           diff          test/oocc/diff.sh, -O against plain, MEDIUM at its full seed count (the owner's answer 3),
 #                         LARGE at 500
 #           oo2           test/oo2's lib and s1
-#           oodos         test/oodos's ld65, run, osh, asm and cc
+#           oodos         test/oodos's ld65, run, osh, asm, cc and prof
 #           oodos-suites  test/val and test/ref as OODOS programs
 #   suites  run val ooclib ref misc large free irq split (test/oocc's, in every model each runs in: large in LARGE
-#           alone); oo2-lib oo2-s1; oodos-ld65 oodos-run oodos-osh oodos-asm oodos-cc
+#           alone); oo2-lib oo2-s1; oodos-ld65 oodos-run oodos-osh oodos-asm oodos-cc oodos-prof
 #   models  medium large: NAME@medium, NAME@large for a group or suite with steps in that model
 #   run816  run816 built and its self-test (it is built for any native suite or diff anyway)
 #   profile util/profile's tests (ooprof.py's), a few seconds
@@ -68,7 +68,7 @@ ci/check-run816.sh               run816
 # chooses them itself), so a change to it chooses run816's users alone
 ci/run816.sh                     run816 native diff
 ci/fetch-pin.sh                  oo2-s1 oodos oodos-suites
-ci/fetch-card.sh                 oodos-run oodos-asm oodos-cc oodos-suites
+ci/fetch-card.sh                 oodos-run oodos-asm oodos-cc oodos-suites oodos-prof
 
 # --- the compiler: native only since the clean fork's unit 3 (plans/clean-fork.md), so all of it is the native code
 # generator's and optimiser's, the front end included
@@ -127,7 +127,7 @@ util/run816/                     run816 native diff
 # the study's measuring aids (plans/oocc-on-oo2.md), which no check runs
 util/selfhost/                   none
 # the profile reports (doc/guide/profile.md): their tests, and run816's self-test, which reads a profile with them
-util/profile/                    profile run816
+util/profile/                    profile run816 oodos-prof
 
 # --- oocc's suites
 test/oocc/c/                     run large split
@@ -164,8 +164,13 @@ test/oodos/asm.sh                oodos-asm
 test/oodos/cc.sh                 oodos-cc
 test/oodos/sameobj.py            oodos-asm
 test/oodos/card.pin              oodos-run oodos-asm oodos-cc oodos-suites
-test/oodos/harness.cpp           oodos-run oodos-asm oodos-cc oodos-suites
-test/oodos/CMakeLists.txt        oodos-run oodos-asm oodos-cc oodos-suites
+test/oodos/harness.cpp           oodos-run oodos-asm oodos-cc oodos-suites oodos-prof
+test/oodos/oodos_profile.h       oodos-run oodos-asm oodos-cc oodos-suites oodos-prof
+test/oodos/CMakeLists.txt        oodos-run oodos-asm oodos-cc oodos-suites oodos-prof
+# oodosrun -p (oocc issue 52): its test, its program, and the commit of oodos the card was built from (its labels)
+test/oodos/profile.sh            oodos-prof
+test/oodos/prof.c                oodos-prof
+test/oodos/card-src.pin          oodos-prof
 test/oodos/runner.c              oodos oodos-suites
 test/oodos/first.c               oodos
 test/oodos/run.sh                oodos-run
