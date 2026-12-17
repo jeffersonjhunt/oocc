@@ -1,0 +1,117 @@
+#!/bin/sh
+# oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
+# oodosrun -p (oocc issue 52, doc/guide/profile.md): a program profiled under OODOS 2.x, on the card card.pin names,
+# with the card's labels (ci/fetch-card.sh --labels). PROF.816 (prof.c, built with the debug file, the labels and
+# the map) runs twice, each time on a volume of its own: once after the runner as run.sh builds it, and once after
+# a runner with 8 KB more data, so that OODOS loads the program somewhere else. Then:
+#
+#   - each run's split (the program, OODOS on its behalf, interrupts, other processes, idle) adds up exactly to the
+#     harness's own count of the run's cycles, from the program's start to its exit line, and to the profile's total
+#     (ooprof's report refuses a profile whose split doesn't);
+#   - the program was loaded at different addresses the two times, and ooprof's report gives the same by function
+#     for the program's own code: each function's own cycles, calls and bytes, and each C line's cycles. (A
+#     function's inclusive cycles hold OODOS's work for it, which can depend on where the program is: its end frees
+#     its memory, found in the page allocator's table.)
+#   - ooprof's diff of the two runs finds their output the same.
+#
+# Usage: test/oodos/profile.sh BINDIR
+set -e
+[ $# -ge 1 ] || { echo "usage: $0 BINDIR" >&2; exit 2; }
+BIN=$(cd "$1" && pwd)
+H=$(cd "$(dirname "$0")" && pwd)
+R=$(cd "$H/../.." && pwd)
+[ -f "$R/lib/oodos.lib" ] && [ -f "$R/lib/oodos.cfg" ] ||
+    { echo "no lib/oodos.lib: build it with make lib" >&2; exit 2; }
+OOFS=$(sh "$R/ci/fetch-pin.sh" oofs)
+CARD=$(sh "$R/ci/fetch-card.sh")
+KIT=$(sh "$R/ci/fetch-card.sh" --kit)
+LBL=$(sh "$R/ci/fetch-card.sh" --labels)
+PIN=$(head -1 "$R/util/run816/ooe-6502.pin")
+OOE=${OOCC_CACHE:-$HOME/.cache/oocc}/ooe-6502-$PIN
+W=$(mktemp -d "${TMPDIR:-/tmp}/oocc-oodos-profile.XXXXXX")
+trap 'rm -rf "$W"' EXIT
+[ -f "$OOE/.oocc-built" ] || sh "$R/ci/run816.sh" "$W/run816" >/dev/null
+HOSTCC=${HOSTCC:-gcc}
+
+cmake -S "$H" -B "$W/harness" -DCMAKE_BUILD_TYPE=Release -Dooe-6502_DIR="$OOE/build" >"$W/harness.log" 2>&1 &&
+    cmake --build "$W/harness" >>"$W/harness.log" 2>&1 || { cat "$W/harness.log"; echo "FAIL: the harness"; exit 1; }
+"$HOSTCC" -std=c99 -O1 -I "$OOFS/include" -I "$OOFS/lib" -I "$OOFS/host" -o "$W/mkfs.oofs" \
+    "$OOFS/cmd/mkfs.c" "$OOFS"/lib/*.c "$OOFS"/host/*.c
+"$HOSTCC" -std=c99 -O1 -I "$OOFS/include" -I "$OOFS/lib" -I "$OOFS/host" -I "$OOFS/cmd" -I "$OOFS/fuse" \
+    -o "$W/oofs" "$OOFS/cmd/oofs.c" "$OOFS/cmd/vol.c" "$OOFS/cmd/osg.c" "$OOFS/cmd/bundle.c" "$OOFS/fuse/fmap.c" \
+    "$OOFS"/lib/*.c "$OOFS"/host/*.c
+
+# The program, with its debug file, labels and map; the two runners
+mkdir -p "$W/a" "$W/b"
+"$BIN/cl65" -t oodos -O -g -Wl --dbgfile,"$W/prof.dbg" -Ln "$W/prof.lbl" -m "$W/prof.map" -o "$W/PROF.816" \
+    "$H/prof.c"
+"$BIN/cl65" -t oodos -O -o "$W/a/RUNNER.816" "$H/runner.c"
+printf '\t.segment "RODATA"\n\t.res 8192\n' >"$W/pad.s"
+"$BIN/cl65" -t oodos -O -o "$W/b/RUNNER.816" "$H/runner.c" "$W/pad.s"
+STACK=$(od -An -tu2 -j16 -N2 "$W/PROF.816" | tr -d ' ')
+for v in a b; do
+    cp "$W/PROF.816" "$W/$v/PROF.816"
+    printf 'PROF.816\n' >"$W/$v/LIST.TXT"
+    "$W/mkfs.oofs" -q -s 1024K -b 1024 -n 4096 -L Tests -T 2026-12-04T12:00:00 "$W/$v.img"
+    for f in RUNNER.816 PROF.816 LIST.TXT; do "$W/oofs" "$W/$v.img" cp "$W/$v/$f" ":/$f"; done
+    for f in dbg lbl map; do cp "$W/prof.$f" "$W/$v/prof.$f"; done
+    if ! "$W/harness/oodosrun" -d "$W/$v" -p "$W/$v/prof.prof" -l "$LBL" "$OOE/$KIT" "$CARD" "$W/$v.img" "$STACK" \
+        >"$W/$v/com1.txt" 2>"$W/$v/harness.txt"; then
+        cat "$W/$v/com1.txt" "$W/$v/harness.txt"
+        echo "FAIL: oodosrun -p, run $v"
+        exit 1
+    fi
+    sed -n '/^run: /,/^exit: /p' "$W/$v/com1.txt" | sed '1d;$d' >"$W/$v/prof.out"
+    python3 -I "$R/util/profile/ooprof.py" report "$W/$v/prof" --all --json >"$W/$v/report.json" ||
+        { echo "FAIL: ooprof report, run $v"; exit 1; }
+done
+grep -qx 'fib 610, hash 36ee1ae7, 7' "$W/a/prof.out" || { cat "$W/a/com1.txt"; echo "FAIL: PROF.816's output"; exit 1; }
+
+python3 -I - "$W/a" "$W/b" <<'EOF'
+import json, re, sys
+
+def run(d):
+    r = json.load(open(d + "/report.json"))
+    said = open(d + "/harness.txt").read()
+    m = re.search(r"^profile: (\d+) cycles: PROF\.816$", said, re.M)
+    assert m, "%s: the harness said no profile line" % d
+    segs = [l.split()[2] for l in open(d + "/prof.prof") if l.startswith("segment ")]
+    return r, int(m.group(1)), segs
+
+ok = True
+(ra, na, sa), (rb, nb, sb) = run(sys.argv[1]), run(sys.argv[2])
+for name, r, n in (("a", ra, na), ("b", rb, nb)):
+    s = r["oodos"]
+    split = sum(s[k] for k in ("program", "oodos", "interrupts", "other", "idle"))
+    print("run %s: %d cycles from the program's start to its exit line; the split: the program %d, OODOS %d, "
+          "interrupts %d, other processes %d, idle %d" % (name, n, s["program"], s["oodos"], s["interrupts"],
+                                                         s["other"], s["idle"]))
+    if not (split == r["total"] == n):
+        print("FAIL: run %s's split (%d) and total (%d) aren't the harness's %d cycles" % (name, split, r["total"], n))
+        ok = False
+print("loaded at: %s and %s" % (" ".join(sa), " ".join(sb)))
+if sa == sb:
+    print("FAIL: the program was loaded at the same addresses both times: the second runner moved nothing")
+    ok = False
+
+def own(r):  # the program's functions (its debug file's or its map's), and its C lines
+    return ({f["name"]: (f["cycles"], f["calls"], f["bytes"]) for f in r["functions"] if f["module"] or f["file"]},
+            {(x["file"], x["line"]): x["cycles"] for x in r["lines"]})
+
+(fa, la), (fb, lb) = own(ra), own(rb)
+if "fib" not in fa or fa["fib"][1] != 1973:
+    print("FAIL: fib isn't named, or not called 1,973 times: %r" % (fa.get("fib"),))
+    ok = False
+for k in sorted(set(fa) | set(fb)):
+    if fa.get(k) != fb.get(k):
+        print("FAIL: %s: %r loaded one way, %r the other" % (k, fa.get(k), fb.get(k)))
+        ok = False
+if la != lb:
+    print("FAIL: the C lines' cycles differ between the two loads")
+    ok = False
+print("the program's %d functions and %d C lines: the same at both addresses" % (len(fa), len(la)))
+sys.exit(0 if ok else 1)
+EOF
+python3 -I "$R/util/profile/ooprof.py" diff "$W/a/prof" "$W/b/prof" >"$W/diff.txt" ||
+    { cat "$W/diff.txt"; echo "FAIL: ooprof diff of the two runs"; exit 1; }
+echo "oodosrun -p: the split adds up to the run's cycles; the same report by function at two load addresses"
