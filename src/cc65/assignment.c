@@ -157,7 +157,7 @@ void DoIncDecBitField (ExprDesc* Expr, long Val, unsigned KeepResult)
 {
     int         AddrSP;
     CGFlags    Flags;                  /* Internal codegen flags */
-    unsigned    Mask;
+    uint32_t    Mask;                   /* oocc: 32 bits on both, as the host's unsigned */
     CGFlags    ChunkFlags;
     const Type* ChunkType;
 
@@ -178,7 +178,7 @@ void DoIncDecBitField (ExprDesc* Expr, long Val, unsigned KeepResult)
     AddrSP = StackPtr;
 
     /* Get bit mask to limit the range of the value */
-    Mask = (0x0001U << Expr->Type->A.B.Width) - 1U;
+    Mask = (UINT32_C (0x0001) << Expr->Type->A.B.Width) - 1U;
 
     /* Fetch the lhs into the primary register if needed */
     LoadExpr (CF_NONE, Expr);
@@ -240,7 +240,7 @@ static void OpAssignBitField (const GenDesc* Gen, ExprDesc* Expr, const char* Op
     ExprDesc Expr2;
     CodeMark PushPos;
     int      AddrSP;
-    unsigned Mask;
+    uint32_t Mask;                      /* oocc: 32 bits on both, as the host's unsigned */
     CGFlags Flags;
     CGFlags ChunkFlags;
     const Type* ChunkType;
@@ -265,7 +265,7 @@ static void OpAssignBitField (const GenDesc* Gen, ExprDesc* Expr, const char* Op
     AddrSP = StackPtr;
 
     /* Get bit mask to limit the range of the value */
-    Mask = (0x0001U << Expr->Type->A.B.Width) - 1U;
+    Mask = (UINT32_C (0x0001) << Expr->Type->A.B.Width) - 1U;
 
     if (Gen != 0) {
 
@@ -298,7 +298,7 @@ static void OpAssignBitField (const GenDesc* Gen, ExprDesc* Expr, const char* Op
         if (Gen == 0) {
 
             /* Get the value and apply the mask */
-            unsigned Val = (unsigned)(Expr2.IVal & Mask);
+            uint32_t Val = (uint32_t)(Expr2.IVal & Mask);
 
             /* Load the whole data chunk containing the bits to be changed */
             LoadExpr (ChunkFlags, Expr);
