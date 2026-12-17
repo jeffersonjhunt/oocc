@@ -6,7 +6,8 @@
 #
 # - The files, each in one of three ways by its place in the list, in turn: `-t oodos -O` (LARGE, optimised),
 #   `-t oodos` and `-O` (MEDIUM): "cd T:/" then "CC65.816 OPTIONS -I include -o out/FILE.s FILE.c", from a volume
-#   holding the files under their paths in the tree, include/, out/'s empty folders, CC65.816 and RUNNER.816.
+#   holding the files under their paths in the tree, the headers in their folders (yacc.c's common.h), include/,
+#   out/'s empty folders, CC65.816 and RUNNER.816.
 # - The files are dealt out to batches, the longest first, a volume and a boot each, run at once (OOCC_OODOS_JOBS,
 #   default the CPU count).
 # - The same lists, their cd lines made the host's, run by runner.c's host build with the host's cc65 (argv[0] "",
@@ -105,13 +106,19 @@ awk -v w="$W" '
         print line " -I include -o out/" s " " $3 > (w "/LIST" batch[$1] ".TXT")
     }' "$W/batches" "$W/runlist"
 
-# The tree the compiler reads: the files and include/, and out/'s empty folders
+# The tree the compiler reads: the files, the headers in their folders (which they include as "common.h"), and
+# include/, and out/'s empty folders
 mkdir -p "$W/tree/out"
 cp -r "$R/include" "$W/tree/include"
 while read -r f; do
     mkdir -p "$W/tree/$(dirname "$f")" "$W/tree/out/$(dirname "$f")"
     cp "$R/$f" "$W/tree/$f"
 done <"$W/files"
+sed 's#/[^/]*$##' "$W/files" | sort -u | while read -r d; do
+    for h in "$R/$d"/*.h; do
+        [ ! -f "$h" ] || cp "$h" "$W/tree/$d/"
+    done
+done
 
 # The volume: made once, and copied for each batch with its list
 kb=$(( $(du -sk "$W/tree" | cut -f1) * 3 + $(du -sk "$W/tools/CC65.816" | cut -f1) * 2 + 2048 ))
