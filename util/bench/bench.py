@@ -304,7 +304,8 @@ def oodos_run(v, name, line, written):
     with open(os.path.join(d, "LIST.TXT"), "w") as f:
         f.write(line + "\n")
     img = os.path.join(d, "IN.IMG")
-    kb = sum(os.path.getsize(os.path.join(sh.input, f)) for f in sh.files) // 1024 * 3 + os.path.getsize(tool) // 1024 * 3 + 4096
+    size = sum(os.path.getsize(os.path.join(sh.input, f)) for f in sh.files) + os.path.getsize(tool)
+    kb = size // 1024 * 3 + 4096
     check(run([sh.mkfs, "-q", "-s", "%dK" % kb, "-b", "1024", "-n", "4096", "-L", "Tests", "-T",
                "2026-12-04T12:00:00", img]), "%s: mkfs.oofs" % name)
     for s in sh.dirs:
