@@ -57,11 +57,16 @@ cmake -S "$H" -B "$W/harness" -DCMAKE_BUILD_TYPE=Release -Dooe-6502_DIR="$OOE/bu
 # The programs, and each linked again with the heap meter
 sh "$R/src/oodos-tools.sh" "$W/tools" >"$W/tools.log" 2>&1 || { cat "$W/tools.log"; exit 1; }
 mkdir -p "$W/meter" "$W/vol/lib"
-# (heap.c as libsrc/Makefile builds it, each program linked as src/oodos-tools.sh links it, with its stack)
+# (heap.c as libsrc/Makefile builds it, each program linked as src/oodos-tools.sh links it, with its stack). Only
+# heap.c's calls are renamed: the meter's own call to oodos_callp, renamed too, would be a call to itself, with no
+# end (oocc#45)
 for c in "$R/libsrc/oodos/heap.c" "$S/heapmeter.c"; do
     o=$W/meter/$(basename "$c" .c)
+    meter=
+    [ "$c" = "$S/heapmeter.c" ] || meter="-D oodos_callp=meter_callp"
+    # shellcheck disable=SC2086 # meter is words
     "$BIN/cc65" -O --code-name LIBCODE -I "$R/include" -I "$R/libsrc/sys" --model large -D __OOCC_LARGE__=1 \
-        -D __OODOS__=1 -D oodos_callp=meter_callp -o "$o.s" "$c"
+        -D __OODOS__=1 $meter -o "$o.s" "$c"
     "$BIN/ca65" -o "$o.o" "$o.s"
 done
 for t in cc65 ca65 ld65; do
