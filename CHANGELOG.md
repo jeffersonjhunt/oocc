@@ -3,48 +3,57 @@
 oocc's releases, newest first, and what has changed on main since the last. Each release's full notes are on its
 tag's Gitea release.
 
-## Unreleased (1.6)
+## 1.6.0 (2026-12-17, tag `oocc-1.6.0`)
+
+Since 1.5.0: cc65 runs on the OO-2 and compiles cc65's whole test corpus as the host's cc65 does, `--data-model` is
+gone, and a profiler, a heap measure and a benchmark set report what oocc's code costs. What 1.5.0 compiled is
+generated as before: each change to cc65's source for the OO-2 leaves the host's output unchanged (ci/identity.sh).
 
 - **`--data-model` is removed** (deprecated in 1.5, oocc#38): cc65 and cl65 refuse it, the error naming the
   `--model` to use (`--data-model small` was `--model medium`, `--data-model large` was `--model large`). It is gone
   from both programs' `--help`.
-- **cc65 on the OO-2, for small files** (part of oocc#2): `make oodos-tools` builds `oodos/CC65.816` beside
-  CA65.816 and LD65.816, the compiler as an OODOS program, LARGE, its code split across nine banks, with OODOS's
-  largest stack (16 KB). On test/oodos's C files it writes what the host's cc65 writes, and the gate checks that
-  (`test/oodos/cc.sh`'s subset). Its line numbers are 16 bits: a file of more than 65,535 lines is out of its
-  reach (doc/oodos.md).
-- **The heap measured from outside** (oocc#61): `oodosrun -m` reports the most pages (and bytes) each program held
-  from `MEM_ALLOC` at once, read from OODOS's page allocator's table through the card's labels, as `MEM_INFO`
-  counts it, with nothing linked into the program: a run takes the same cycles measured or not
-  (doc/guide/profile.md). `util/selfhost/cc65-oo2.sh` uses it and runs `make oodos-tools`' programs as they are;
-  `util/selfhost/heapmeter.c`, which called `MEM_INFO` from inside the `MEM_ALLOC` path and changed the run it
-  measured, is removed. `test/oodos/profile.sh` checks the count against a small program's own by `MEM_INFO`.
-- **cc65 on the OO-2 reads `inline` and bit-fields as the host's does** (oocc#47): three values were `unsigned`,
-  16 bits on the 65816, where they need 32. `inline` was read and dropped, so an inline function was refused; a
-  struct initializer's bit-fields stopped the compile at the first `long` one over 16 bits ("Check failed:
-  SI.ValBits"); and storing to a bit-field over 16 bits cleared the other bits of its high word. They are now
-  32 bits on both. The host's output is unchanged.
-- **cc65 on the OO-2 keeps locals in r4-r7 as the host's does** (oocc#46): the optimiser's register promotion marked
-  a stack depth it didn't know with -100000 in an `int`, which a 16-bit `int` keeps as 31,072, so the mark was never
-  found and CC65.816 moved no local into r4-r7. The mark is now `INT_MIN`. The host's output is unchanged; on the
-  OO-2, yacc.c with `-O` is now the host's byte for byte.
-- **cc65 on the OO-2 refuses a line too long for it** (oocc#48): a string buffer grew by doubling an `unsigned`,
-  which on the 65816 wraps to 0 past 32,768 bytes, so compiling a line whose macros expanded to more (bigfunc.c,
-  139,267 bytes) never ended. It now stops with "Out of memory - a string of more than 32768 bytes", a limit in
-  doc/oodos.md, and `test/oodos/cc.sh` expects that of bigfunc.c, the corpus's one difference from the host. cc.sh
-  also copies the headers in its files' folders (yacc.c's common.h), and allows a run 40,000 million cycles (the
-  longest, compare-rev32.c with `-O`, takes about 27,500 million). The host's output is unchanged.
-- **cc65's collections past 4,096 items go in chunks** (oocc#45): on the OO-2 no block is more than a bank, so a
-  function of more than 8,192 lines of code before `-O` (const-side-effect.c's) asked for a 65,536-byte array,
-  got none, and CC65.816 overwrote bank 0 and ran off its stack. A collection now keeps more than 4,096 items in
-  chunks of 4,096 under a table, up to 61,440; a smaller one is one array as before. The host's output is
-  unchanged. `util/selfhost/cc65-oo2.sh` no longer renames the heap meter's own call to OODOS, which called itself.
-- **cc65 reads a floating-point constant without the host's `double`**: its digits go into an exact mantissa,
-  scaled once, so the compiler needs no floating point of its own (oocc has none) and a constant's value doesn't
-  depend on the machine it runs on. What oocc compiled is generated as before (ci/identity.sh). `src/common/fp.c`
-  keeps only what oocc uses.
-- **cc65's flags are 32 bits**, in a type of their own each (`SymFlags`, `CGFlags`, `ExprFlags`, `StatementFlags`),
-  so the compiler is right where `unsigned` is 16 bits. The host's output is unchanged.
+
+- **cc65 on the OO-2** (oocc#2, doc/oodos.md): `make oodos-tools` builds `oodos/CC65.816` beside CA65.816 and
+  LD65.816: the compiler as an OODOS program, from the same sources as the host's, LARGE, its code split across nine
+  banks, linked with OODOS's largest stack (16 KB). Over cc65's whole test corpus it writes what the host's cc65
+  writes, byte for byte, with the same messages and exit, but for one file past a limit below.
+  - **Its limits**, where the host has none: a source file has at most 65,535 lines (line numbers are 16 bits
+    there; a `#line` past that is reported wrong). A string has at most 32,768 bytes, and so has a line once its
+    macros are expanded: a longer one stops with "Out of memory - a string of more than 32768 bytes" (bigfunc.c's
+    one line of 139,267 bytes stops so, where the host refuses its function for its size). A list (a function's
+    code among them) has at most 61,440 items, so a function of more lines than that before `-O` is out of memory.
+    A deep enough nesting can still reach the stack's bottom.
+  - **The checks:** `test/oodos/cc.sh` runs each compile on the OO-2 and the same command with the host's cc65, and
+    compares their messages, exit and output; it expects bigfunc.c's limit and checks that message. The gate runs a
+    subset (test/oodos's C files and two of the corpus's, `OOCC_OODOS_CC=subset`); `OOCC_OODOS_CC=all`, the
+    default, is the whole corpus, about half an hour on 16 CPUs. cc.sh copies the headers in its files' folders
+    (yacc.c's common.h) and allows a run 40,000 million cycles. `util/selfhost/cc65-oo2.sh` compiles, assembles and
+    links test/corpus/ref/yacc.c on the OO-2 and reports each step's cycles, heap and stack: run by hand, outside
+    the gate. Its assembly step now gives ca65 `-I asminc`, without which neither side's ca65 got past yacc.s's
+    `.macpack longbranch`.
+  - **What it took:** cc65's source kept values in `unsigned` and `int` that need more than 16 bits, which they are
+    on the 65816. Each is fixed in the source, and the host's output is unchanged:
+    - **cc65's flags are 32 bits**, in a type of their own each (`SymFlags`, `CGFlags`, `ExprFlags`,
+      `StatementFlags`): the symbol, code generator, expression and statement flags pass 0xFFFF, and CC65.816 lost
+      their high bits ("Invalid flags in AddLocalSym").
+    - **A floating-point constant is read without the host's `double`**: its digits go into an exact mantissa,
+      scaled once, so the compiler needs no floating point of its own (oocc has none) and a constant's value doesn't
+      depend on the machine it runs on. `src/common/fp.c` keeps only what oocc uses.
+    - **A signed constant's range** is checked against `-0x8000L`: a 16-bit `-0x8000` is 32,768, and every negative
+      constant was "Signed integer constant overflow".
+    - **Collections past 4,096 items go in chunks** (oocc#45): no block on the OO-2 is more than a bank, so a
+      function of more than 8,192 lines of code before `-O` (const-side-effect.c's) asked for a 65,536-byte array,
+      got none, and CC65.816 overwrote bank 0 and ran off its stack. A collection now keeps more than 4,096 items in
+      chunks of 4,096 under a table, up to 61,440; a smaller one is one array as before.
+    - **Register promotion** (oocc#46): the optimiser marked a stack depth it didn't know with -100000 in an `int`,
+      which a 16-bit `int` keeps as 31,072, so CC65.816 moved no local into r4-r7. The mark is now `INT_MIN`.
+    - **`inline` and bit-fields** (oocc#47): three values were `unsigned` where they need 32 bits. `inline` was read
+      and dropped, so an inline function was refused; a struct initializer's bit-fields stopped the compile at the
+      first `long` one over 16 bits ("Check failed: SI.ValBits"); and storing to a bit-field over 16 bits cleared
+      the other bits of its high word.
+    - **A string too long** (oocc#48): a string buffer grew by doubling an `unsigned`, which wraps to 0 past 32,768
+      bytes, so a line longer than that never finished compiling; it now stops with the message above.
+
 - **A profiler's reports** (oocc#50, doc/guide/profile.md): `util/profile/ooprof.py` reads a cycle profile from
   ooe-6502's profiler with ld65's debug file, labels and map, and gives the functions and C lines by cycles, with
   the generated assembly (`report`), bytes by function and line (`size`), two runs compared, refusing different
@@ -62,6 +71,12 @@ tag's Gitea release.
   elsewhere gives the same report by function. `diff` leaves out what isn't the program's own, and `--os-labels`
   names OODOS's code. `ci/fetch-card.sh --labels` gives the card's `BOOT.lbl`: it rebuilds the card's kernel and
   checks it against the card's BOOT.BIN.
+- **The heap measured from outside** (oocc#61, doc/guide/profile.md): `oodosrun -m` reports the most pages (and
+  bytes) each program held from `MEM_ALLOC` at once, read from OODOS's page allocator's table through the card's
+  labels, as `MEM_INFO` counts it, with nothing linked into the program: a run takes the same cycles measured or
+  not. `util/selfhost/cc65-oo2.sh` uses it and runs `make oodos-tools`' programs as they are;
+  `util/selfhost/heapmeter.c`, which called `MEM_INFO` from inside the `MEM_ALLOC` path and changed the run it
+  measured, is removed. `test/oodos/profile.sh` checks the count against a small program's own by `MEM_INFO`.
 - **A benchmark set, its ledger and the optimizer steps' scores** (oocc#53, doc/guide/profile.md):
   `util/bench/bench.py ledger` runs CPU-heavy programs from test/corpus in MEDIUM and LARGE, and CC65.816, CA65.816
   and LD65.816 under OODOS, and rewrites `util/bench/ledger.json` with each one's cycles, bytes and an output hash,
@@ -73,8 +88,8 @@ tag's Gitea release.
   the command line where 2.3 and later put it and checks the rest of the start state, the pattern stays above the
   stack's guard, and the volume is unmounted with `-D`. `test/oodos/card.pin` moves to OODOS 2.9 (kit oo2/0.12) and
   names both the gzip's and the image's sha256, each checked by `ci/fetch-card.sh`, with the kit (`--kit`); the
-  `ooe-6502.pin` moves to 470dd16, which has that kit. `test/oodos/run.sh` now fails a run whose start isn't found,
-  where before it ran unwatched.
+  `ooe-6502.pin` moved to 470dd16 for that kit (and on to 531d0dc for the profiler, above). `test/oodos/run.sh`
+  now fails a run whose start isn't found, where before it ran unwatched.
 - **spec/abi-65816.md 9.11 records the owner's decision on SMALL** (2026-12-13): it stays planned and is built
   later (oocc#33).
 
