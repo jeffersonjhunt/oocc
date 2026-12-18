@@ -86,26 +86,30 @@ static char*    Reserve;        /* The arenas to come, of the last run taken */
 static unsigned ReservePages;   /* Its pages: a multiple of 16 */
 static unsigned RunPages = ARENA_PAGES;     /* The next run's pages, anywhere */
 
+/* The bitmap's steps by table, not by shifts (oocc issue 80, design A): a
+** shift by a variable is a loop on the 65816. Bit[n] is bit n of a word, and
+** 0 - Bit[n] the bits from n up; Low[n] is the lowest bit set in a nibble n.
+*/
+static const unsigned Bit[16] = {
+    0x0001u, 0x0002u, 0x0004u, 0x0008u, 0x0010u, 0x0020u, 0x0040u, 0x0080u,
+    0x0100u, 0x0200u, 0x0400u, 0x0800u, 0x1000u, 0x2000u, 0x4000u, 0x8000u
+};
+static const unsigned char Low[16] = { 0, 0, 1, 0, 2, 0, 1, 0, 3, 0, 1, 0, 2, 0, 1, 0 };
+
+/* The small helpers as macros, without a call's cost (issue 80): At(P, n),
+** the block n bytes after P (within P's bank); SizeOf(B), a block's size;
+** CLASS(S), Class(S) with its commonest case, a block under 256 bytes, in
+** line (S a plain variable: it is read more than once)
+*/
+#define At(P, Offset)   ((Block*) ((char*) (P) + (Offset)))
+#define SizeOf(B)       ((B)->Head & SIZE_MASK)
+#define CLASS(S)        ((S) < 256u? (S) >> 3 : Class (S))
+
 
 
 static unsigned long Addr (const void* P)
 {
     return (unsigned long) P;
-}
-
-
-
-static Block* At (const void* P, unsigned Offset)
-/* The block Offset bytes after P (within P's bank) */
-{
-    return (Block*) ((char*) P + Offset);
-}
-
-
-
-static unsigned SizeOf (const Block* B)
-{
-    return B->Head & SIZE_MASK;
 }
 
 
@@ -168,7 +172,7 @@ static void Insert (Block* B, unsigned Size)
 ** Its neighbour before it is never free (free blocks are always joined).
 */
 {
-    unsigned C = Class (Size);
+    unsigned C = CLASS (Size);
     Block*   N = Lists[C];
 
     B->Head = Size | FREE;
@@ -177,9 +181,10 @@ static void Insert (Block* B, unsigned Size)
     B->Next = N;
     if (N != 0) {
         N->Prev = B;
+    } else {
+        Map[C >> 4] |= Bit[C & 15u];    /* a list that had none: its bit */
     }
     Lists[C] = B;
-    Map[C >> 4] |= 1u << (C & 15u);
 }
 
 
@@ -187,15 +192,22 @@ static void Insert (Block* B, unsigned Size)
 static void Unlink (Block* B)
 /* A free block B out of its list */
 {
-    unsigned C = Class (SizeOf (B));
+    Block*   P = B->Prev;
+    Block*   N = B->Next;
+    unsigned C;
 
-    if (B->Prev != 0) {
-        B->Prev->Next = B->Next;
-    } else if ((Lists[C] = B->Next) == 0) {
-        Map[C >> 4] &= ~(1u << (C & 15u));
+    if (P != 0) {
+        P->Next = N;
+    } else {
+        /* The list's head: its class only now */
+        C = SizeOf (B);
+        C = CLASS (C);
+        if ((Lists[C] = N) == 0) {
+            Map[C >> 4] &= ~Bit[C & 15u];
+        }
     }
-    if (B->Next != 0) {
-        B->Next->Prev = B->Prev;
+    if (N != 0) {
+        N->Prev = P;
     }
 }
 
@@ -210,19 +222,24 @@ static Block* Above (unsigned C)
     if (C >= CLASSES) {
         return 0;
     }
-    Bits = Map[W] & (0xFFFFu << (C & 15u));
+    Bits = Map[W] & (0u - Bit[C & 15u]);
     while (Bits == 0) {
         if (++W == MAP_WORDS) {
             return 0;
         }
         Bits = Map[W];
     }
+    /* Its lowest bit set: by byte, by nibble, then the nibble's by Low */
     C = W << 4;
-    while ((Bits & 1u) == 0) {
-        Bits >>= 1;
-        ++C;
+    if ((Bits & 0xFFu) == 0) {
+        Bits >>= 8;
+        C += 8;
     }
-    return Lists[C];
+    if ((Bits & 0x0Fu) == 0) {
+        Bits >>= 4;
+        C += 4;
+    }
+    return Lists[C + Low[Bits & 15u]];
 }
 
 
@@ -230,7 +247,7 @@ static Block* Above (unsigned C)
 static Block* Find (unsigned Need)
 /* A free block of at least Need bytes, or 0 if there is none */
 {
-    unsigned C = Class (Need);
+    unsigned C = CLASS (Need);
     unsigned n;
     Block*   B;
 
@@ -283,8 +300,9 @@ static void Release (Block* B, unsigned Size)
 
     if ((N->Head & FREE) != 0) {
         Unlink (N);
-        Size += SizeOf (N);
-        N = At (N, SizeOf (N));
+        Prev = SizeOf (N);
+        Size += Prev;
+        N = At (N, Prev);
     }
     if ((B->Head & PREV_FREE) != 0) {
         Prev = ((unsigned*) B)[-1];
@@ -446,14 +464,21 @@ static size_t OwnRoom (const void* Ptr)
 
 void* malloc (size_t Size)
 {
-    unsigned Need = ArenaNeed (Size);
+    unsigned Need;
     Block*   B;
 
+    /* ArenaNeed (Size) in line (issue 80): an arena's block for up to
+    ** ARENA_MAX - HDR bytes, else a block of its own
+    */
     if (Size == 0) {
         return 0;
     }
-    if (Need == 0) {
+    if (Size > ARENA_MAX - HDR) {
         return Own (Size, 1);
+    }
+    Need = (Size + HDR + 1) & ~1u;
+    if (Need < MIN_BLOCK) {
+        Need = MIN_BLOCK;
     }
     if ((B = Find (Need)) == 0) {
         if (NewArena (Need) == 0) {

@@ -5,6 +5,13 @@ tag's Gitea release.
 
 ## Unreleased (1.7)
 
+- **OODOS's malloc and free take cheaper steps** (oocc#80, design A): `libsrc/oodos/heap.c` updates its bitmap of
+  size classes from a table of bit masks instead of shifting by a variable (a loop on the 65816), finds the lowest
+  class set by a nibble table instead of a bit-by-bit loop, sets a list's bit only when the list was empty, works out
+  a block's class in `Unlink` only when it heads its list, and has `At`, `SizeOf`, the common case of `Class` and
+  malloc's size check in line, not as calls. The algorithm is the same: every block is at the address it was. The
+  set: CA65.816 6.1% faster, LD65.816 6.6%, CC65.816 3.1%.
+
 - **The OODOS card moves to 2.11** (oocc#81): `test/oodos/card.pin` names OODOS 2.11's card (kit oo2/0.12, as
   before) and `test/oodos/card-src.pin` the `oodos-2.11` tag, so the OODOS suites run on the current kernel and the
   benchmark set builds OOFS.BIN, DIR and COPY from current sources. `util/bench/bench.py` no longer rewrites
