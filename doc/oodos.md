@@ -16,20 +16,19 @@ cl65 -t oodos -O -o HELLO.816 hello.c
 - it links with `lib/oodos.lib` by `cfg/oodos.cfg`;
 - ld65 writes the `.816` itself.
 
-Without `-o`, the program is named after the first source file, with `.816`. An object compiled for the small data
-model doesn't link.
+Without `-o`, the program is named after the first source file, with `.816`. An object compiled for MEDIUM doesn't
+link.
 
 Every OODOS call is available through `<oodos.h>`, for what C's library doesn't do: `oodos_call(fn, arg)` and
 `oodos_callp(fn, pointer)` return 0 or OODOS's error, leaving A and X in `oodos_a` and `oodos_x`.
 
 **`<oodos.h>` beside oodos's `os.h`.** A program may include both, in either order. Each macro they share (the
-function numbers, the errors, the flags: 68 at oodos fb60b5c) is spelled in `<oodos.h>` exactly as `os.h` spells
+function numbers, the errors, the flags) is spelled in `<oodos.h>` exactly as `os.h` spells
 it, `0x0001u` and so on, so the second definition is identical to the first and not an error. The values are
 `unsigned int`, as `os.h`'s are. oocc's own names (`oodos_call`, `oodos_callp`, `oodos_a`, `oodos_x`,
 `struct oodos_*`) are not in `os.h`. `test/oodos/osh.sh` checks this against the pinned oodos's `os.h`
-(`util/run816/oodos.pin`); that pin predates S12f's memory calls, so it checks 62 of the 68 today, and
-`MEM_ALLOC`, `MEM_FREE`, `MEM_INFO`, `MAF_CROSS`, `MAF_BANK` and `MAF_INBANK` follow fb60b5c's spelling until the
-pin moves.
+(`util/run816/oodos.pin`): every macro `<oodos.h>` defines is there, spelled the same, but for the few names
+`<oodos.h>` has ahead of the pin (osh.sh's `PENDING`), which are checked once the pin has them.
 
 ## What a program links
 
@@ -149,6 +148,8 @@ links `lib/oocc-free-large.lib` (spec/abi-65816.md 9.7, "The freestanding librar
 - the runtime helpers the compiler calls (`rt816`: multiply, divide and modulo, and `__callr0` for calls through a
   pointer);
 - `memcpy`'s, `memmove`'s and `memset`'s block-move stub, built on the stack for each call;
+- `<far.h>`'s functions (`_fmemchr`, `_fmemcmp`, `_fmemcpy`, `_fmemmove`, `_fmemset`, `_fstrcat`, `_fstrchr`,
+  `_fstrcmp`, `_fstrcpy`, `_fstrlen`, `_fstrncat`, `_fstrncmp`, `_fstrncpy`, `_fstrrchr`, `_fstrstr`), from 1.5;
 - a module exporting `__oocc_model_large`, the large model's mark (9.1), which a crt0 exports otherwise.
 
 Nothing else. **Left out until oodos asks**,
@@ -192,15 +193,15 @@ part: DBR is the calling C's data bank, D a direct page of its own (an interrupt
 stack in bank 0. `test/oocc/free/run.sh` holds it under run816, with D at $2A00, DBR bank 3 and buffers in four
 other banks, and with a long `memcpy` interrupted by run816's `--irq`.
 
-**MEDIUM's, `lib/oocc-free-medium.lib`** (from 1.5), is the same for an image whose C is MEDIUM (an OODOS program
-never is: spec section 2): the same functions, compiled for MEDIUM, and a module exporting MEDIUM's marker,
-`__oocc_model_medium`, and its alias `__oocc_model_small` (9.1). Compile with no model option (or `--model medium`).
-The caller's part is MEDIUM's: DBR is 0 and the data in bank 0, as at every MEDIUM call, D a direct page of its own,
-and the stack in bank 0. Its `memcpy`, `memmove` and `memset` move within bank 0 by an `MVN` or `MVP` in the
-library's code, so they need no stub and the stack needn't be executable; an interrupted move goes on when the
-handler returns, so they too may be called from a handler that interrupted another call to them.
-`test/oocc/free/run.sh` holds it in MEDIUM too (`OOCC_MODEL=medium`, `free-medium.cfg`): D at $2A00, the buffers in
-four 8 KB windows of bank 0, and the long `memcpy` interrupted.
+**MEDIUM's, `lib/oocc-free-medium.lib`** (from 1.5), is the same for an image whose C is MEDIUM (an OODOS program never
+is: spec section 2): the same functions, compiled for MEDIUM (`<far.h>`'s are LARGE's routines), and a module exporting
+MEDIUM's marker, `__oocc_model_medium`, and its alias `__oocc_model_small` (9.1). Compile with no model option (or
+`--model medium`). The caller's part is MEDIUM's: DBR is 0 and the data in bank 0, as at every MEDIUM call, D a direct
+page of its own, and the stack in bank 0. Its `memcpy`, `memmove` and `memset` move within bank 0 by an `MVN` or `MVP`
+in the library's code, so they need no stub and the stack needn't be executable; an interrupted move goes on when the
+handler returns, so they too may be called from a handler that interrupted another call to them. `test/oocc/free/run.sh`
+holds it in MEDIUM too (`OOCC_MODEL=medium`, `free-medium.cfg`): D at $2A00, the buffers in four 8 KB windows of bank 0,
+and the long `memcpy` interrupted.
 
 ## Pointers and banks
 
@@ -212,12 +213,12 @@ that steps from one bank's memory into another's isn't.
 ld65 gives a data segment that is a whole number of pages one byte more, so that no object ends on its bank's last
 byte wherever OODOS loads it (spec 9.3); a segment of exactly a bank of BSS is the one exception (below).
 
-**In hand-written assembly**, ld65 finds what to relocate by linking each field again with every segment moved a
-page, a bank and to the last page of its bank (a bank-aligned segment only a bank and two banks, the only places the
-loader puts it). A field that uses an address other than as a high byte, a bank byte or a 24-bit address can look
-constant at all of those, and be written unrelocated: `^sym >> 1` is one, for a page-aligned `sym` (for a
-bank-aligned one, moved two banks, it changes and is refused). Compiler output never does this, and mk816.py has the
-same limit.
+**In hand-written assembly**, ld65 finds what to relocate by linking each field again with every segment moved a page, a
+bank and to the last page of its bank (a bank-aligned segment only a bank and two banks, the only places the loader puts
+it). A field that uses an address other than as a high byte, a bank byte or a 24-bit address can look constant at all of
+those, and be written unrelocated: `^sym >> 1` is one, for a page-aligned `sym` (for a bank-aligned one, moved two
+banks, it changes and is refused). Compiler output never does this, and mk816.py (oodos's retired writer, at the pinned
+oodos) has the same limit.
 
 ## Bank-aligned programs: --bank-align
 
@@ -289,15 +290,17 @@ and relocates (`start` is only the link's address; it must be on a page). An emp
   ld65 itself only warns of). `align_load` doesn't apply: a `.816` segment is loaded where it runs, so a segment
   with different `load` and `run` areas is refused.
 
-- **Size and the pad.** An area holds at most a bank. **Every `rw` area whose bytes in memory are whole pages gets
-  one byte of BSS more** (spec 9.3, above), so such an area is at most 65,535 bytes. That includes an area holding
-  the entry, code and data together: its `.816` segment is then one byte bigger than oodos's `mk816.py` writes for
-  the same layout. The one exception is an area of exactly 65,536 bytes of BSS alone (none of it in the file) that
-  no C module has bytes in: a buffer of a whole bank, for hand-written assembly, isn't padded. A whole bank of C's
-  BSS is padded, and so refused ("holds 65537 bytes"), since its last object's end would wrap to the bank's start.
+- **Size and the pad.** An area holds at most a bank. **Every `rw` area whose bytes in memory are whole pages gets one
+  byte of BSS more** (spec 9.3, above), so such an area is at most 65,535 bytes. That includes an area holding the
+  entry, code and data together: its `.816` segment is then one byte bigger than oodos's `mk816.py` (retired, at the
+  pinned oodos) writes for the same layout. The one exception is an area of exactly 65,536 bytes of BSS alone (none of
+  it in the file) that no C module has bytes in: a buffer of a whole bank, for hand-written assembly, isn't padded. A
+  whole bank of C's BSS is padded, and so refused ("holds 65537 bytes"), since its last object's end would wrap to the
+  bank's start.
 
 `test/oodos/ld65.sh` builds oodos's own ca65 programs this way (`test/oodos/prog1-o816.cfg` and `prog816-o816.cfg`),
-and compares them with oodos's `mk816.py`'s.
+and compares them with oodos's `mk816.py`'s, at the pinned oodos (oodos has since retired it: oocc's ld65 writes
+every `.816`).
 
 ## ca65 and ld65 on the OO-2
 
@@ -391,9 +394,10 @@ programs measured are the ones `make oodos-tools` builds and their runs are unch
 `cl65 -t oodos -O`, on the pinned OODOS card in the emulated OO-2. RUNNER.816 runs them by `PROC_RUN`. They are compared as the native suites
 compare them: exit 0, and `test/corpus/ref`'s output against gcc's.
 
-- **Skips.** The large model's own skips (`val.sh --skips`, `ref.sh --skips`), with OODOS's two lists:
+- **Skips.** The large model's own skips (`val.sh --skips`, `ref.sh --skips`), with OODOS's three lists:
   - Four heap tests are run and must still fail, since OODOS's heap meets the allocation they expect to fail.
   - pptest3, whose result depends on a stray bank, isn't run.
+  - bss-name-decl, whose result depends on where the loader puts the data segment in its bank, isn't run.
 - **Batches.** The programs go in batches, a volume and a boot each, run at once. A run has 1,000,000,000 cycles.
   A hang is reported, and the harness boots again and goes on.
 - **fsck.** Each volume is unmounted after its runs and must be clean to `fsck.oofs`.

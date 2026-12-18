@@ -6,8 +6,8 @@ Contributing.md, which oocc no longer carries; the code from cc65 is written thi
 ## What the checks enforce
 
 `make checkstyle` and `make sorted` run the scripts in `ci/style/`; `ci/check.sh` runs both on every check. They
-look at `.c`, `.h`, `.s`, `.inc`, `.cfg`, `.mac`, `.asm` and `Makefile` sources (test/ is left out of
-the spaces check).
+look at `.c`, `.h`, `.s`, `.inc`, `.cfg`, `.mac`, `.asm`, `.md` and `Makefile` sources (test/ is left out of
+the spaces and TABs checks).
 
 - **Line endings:** LF only (`lineendings.sh`).
 - **No TABs:** they are expanded to spaces (`tabs.sh`).
@@ -17,7 +17,6 @@ the spaces check).
   mounts report every file as executable.
 - **Sorted tables:** the tables the compiler and assembler search with `bsearch`, between `/* BEGIN SORTED.SH */`
   and `/* END SORTED.SH */` and in the opcode table, stay sorted (`sorted.sh`, `sorted_opcodes.sh`).
-- **No 6502 module uses `sp`** (`make checksp`, `checksp.sh`, over the 6502 libraries' objects).
 
 ## The essentials
 
