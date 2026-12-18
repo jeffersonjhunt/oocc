@@ -146,7 +146,6 @@ test/oocc/free/free-medium.cfg   free@medium
 test/oocc/free/free-large.cfg    free@large
 test/oocc/free/                  free
 test/oocc/irq/                   irq
-test/oocc/measure/farmove_a.s    oo2-lib@large
 test/oocc/measure/               none
 test/oocc/run.sh                 run
 test/oocc/val.sh                 val oodos-suites

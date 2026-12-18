@@ -238,14 +238,16 @@ grep -q 'oodosrun: a hang, after [0-9]* cycles (the CPU stopped at [0-9A-F:]*): 
     "$OUT/hang-err.txt" || { echo "FAIL: the stopped CPU isn't stderr's hang line"; fail=1; }
 grep -q '^exit: code 42 how 0$' "$OUT/hang.txt" || { echo "FAIL: FIRST.816 didn't run after the hangs"; fail=1; }
 
-# (an exit line ends a line: it starts one unless the program's output had no newline at its end)
+# Every line of LIST.TXT run and ended (an exit line ends a line: it starts one unless the program's output had no
+# newline at its end)
+listed=$(grep -c '^[^#]' "$W/LIST.TXT")
 runs=$(grep -c 'exit: code [0-9]* how [0-9]*$' "$OUT/com1.txt" || true)
-[ "$runs" -eq 29 ] || { echo "FAIL: $runs runs ended, not 29"; fail=1; }
+[ "$runs" -eq "$listed" ] || { echo "FAIL: $runs runs ended, not LIST.TXT's $listed"; fail=1; }
 # Each run's start found (its stack line): a start the harness misses is run with no stack watch, and a false one
 # fills a stack that isn't the program's (on OODOS 2.3 and later the start check looked for the command line in
 # bank 0, found no start, and filled the runner's stack and guard instead)
 starts=$(grep -c '^stack: [0-9]* bytes of [0-9]*: ' "$OUT/stack.txt" || true)
-[ "$starts" -eq 29 ] || { echo "FAIL: $starts runs' starts found, not 29"; fail=1; }
+[ "$starts" -eq "$listed" ] || { echo "FAIL: $starts runs' starts found, not LIST.TXT's $listed"; fail=1; }
 rm -rf "$W"
 if [ "$fail" -eq 0 ]; then echo "OODOS programs: $runs runs, COM1 the host's; SPLIT.816 $ncode code segments, SPLIT9.816 $ncode9; $hangs hangs reported and gone on from"; else echo "OODOS programs: FAILED"; fi
 [ "$fail" -eq 0 ]

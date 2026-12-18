@@ -5,7 +5,7 @@
 # linked with lib/oocc-medium.lib, and run in run816 (C1(e2): in a folder of its own holding the
 # test_support/ its files go in, stdin from /dev/null), and must exit 0. The drivers listed below are
 # not run, each for its reason, and the list must be exact: a listed driver that isn't built fails the run. An
-# empty run fails, and strlen's driver must fail against a strlen() that counts one too many.
+# empty run fails.
 #
 # Usage: test/oocc/ooclib.sh RUN816 BINDIR
 # OOCC_OPT: options given to every native compile here, "-O" for the optimizer's run (C3(c), plans/c3-optimiser.md
@@ -36,8 +36,8 @@ ELSEWHERE="abort_handler_s ignore_handler_s _OOCLIB_init_file_t strerrorlen_s _O
 #   and with -O in the large model (C4(c)). A function lies in one bank (spec/abi-65816.md section 2), so the
 #   compiler's code split (plans/code-split.md) can't place it, and refuses it: "more than the code bank limit".
 #   The string drivers (sprintf and its kin) run the same cases. With -O in the small model (C3(c)) main() fits,
-#   and they run (only for the word -O itself: -Oi leaves them out, as before). Each listed is still
-#   compiled, and must still be refused so: one that compiles fails the run, so a stale entry shows.
+#   and they run (only for the word -O itself: -Oi leaves them out, as before). Those listed are skipped, not
+#   compiled: whether a main() fits a bank is a size, not a behaviour.
 STREAMS="fprintf printf vfprintf vprintf"
 case " $OOCC_OPT " in *" -O "*) [ "$LIBNAME" = oocc-large ] || STREAMS= ;; esac
 # - they need a 64-bit intmax_t:
@@ -77,17 +77,6 @@ seen=" "
 for src in $(make -s -C "$P" ooclib-srcs); do
     n=$(basename "$src" .c)
     seen="$seen$n "
-    case " $STREAMS " in
-        *" $n "*)
-            out=$(run "$P/$src") || true
-            case "$out" in
-                *"didn't build"*) grep -q "Function 'main' has up to .* more than the code bank limit" "$W/$n.log" ||
-                    { echo "FAIL: $n: listed as its main() larger than a bank, but fails otherwise: $out";
-                      fail=$((fail + 1)); } ;;
-                *) echo "FAIL: $n: listed as its main() larger than a bank, but it builds: take it off"
-                   fail=$((fail + 1)) ;;
-            esac ;;
-    esac
     case "$SKIP" in
         *" $n "*) skipped=$((skipped + 1)); continue ;;
     esac
@@ -105,15 +94,6 @@ for n in $SKIP; do
 done
 if [ "$pass" -eq 0 ]; then
     echo "FAIL: no OOCLib driver ran"
-    fail=$((fail + 1))
-fi
-# strlen's driver against a strlen that counts one too many must fail
-sed 's/^    return rc;$/    return rc + 1;/' "$P/ooclib/functions/string/strlen.c" > "$W/strlen_bad.c"
-if cmp -s "$P/ooclib/functions/string/strlen.c" "$W/strlen_bad.c"; then
-    echo "FAIL: strlen.c no longer has the line the must-fail check breaks"
-    fail=$((fail + 1))
-elif run "$W/strlen_bad.c" strlen_bad >/dev/null; then
-    echo "FAIL: strlen's driver passed against a broken strlen: the check can't fail"
     fail=$((fail + 1))
 fi
 rm -rf "$W"

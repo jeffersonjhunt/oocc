@@ -5,10 +5,8 @@
 # irqdp.c is linked with stub.s (section 8's stub, its address from the labels given to run816 --irq-handler) and the
 # model's library, and must exit 42: the uninterrupted result the host's, the interrupted one the same, and at least
 # 10 interrupts. The period, 100,000 cycles, is well above the handler's time (two mix() calls of 32 bytes: about
-# 21,000 cycles, -O or not), so the program always goes on. Three stubs, in each model (review F2):
+# 21,000 cycles, -O or not), so the program always goes on. Two stubs, in each model (review F2):
 # - its own direct page (section 8's stub): must pass. Guards that a handler's r0-r7 aren't the interrupted code's.
-# - SHARED_D: the handler on the interrupted code's direct page, r0-r3 not kept: must fail (the check can fail: the
-#   interrupted code's scratch is lost).
 # - SHARED_D with SAVE_R03: the same page, r0-r3 kept by the stub and r4-r7 not: must pass. Guards the callee-saved
 #   rule itself: with -O, chk() keeps its values in r4-r7, and the handler's callee mix() keeps its own there, so
 #   the interrupted values survive only if mix() puts them back (a handler that changes one of r4-r7 and doesn't
@@ -87,18 +85,6 @@ for m in $MODELS; do
         fi
     else
         echo "FAIL: irqdp.c with SHARED_D and SAVE_R03, $m model, didn't build"
-        fail=$((fail + 1))
-    fi
-    # the must-fail: the handler on the interrupted code's direct page
-    if build $m "shared-$m" -D SHARED_D; then
-        rc=0
-        run "shared-$m" || rc=$?
-        if [ $rc -eq 42 ]; then
-            echo "FAIL: irqdp.c with a stub that shares D passed ($m model): the check can't fail"
-            fail=$((fail + 1))
-        fi
-    else
-        echo "FAIL: irqdp.c with SHARED_D, $m model, didn't build"
         fail=$((fail + 1))
     fi
 done

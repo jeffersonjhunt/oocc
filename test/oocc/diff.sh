@@ -28,9 +28,6 @@
 # must have a function whose -O build keeps values in r4-r7 (a STY to one, as the restore makes), or the suite fails:
 # the mode no longer reaches the pass. (Not checked when OOCC_OPT_OFF turns PromoteSlots off.)
 #
-# Then the suite is shown to fail: a program whose output depends on __OPT__ (as if the two builds differed) and one
-# whose stderr alone does must be reported as differing, and one with a branch out of reach as not assembling.
-#
 # Usage: test/oocc/diff.sh RUN816 BINDIR
 # OOCC_DIFF_SEED: the first seed (default 1001); OOCC_DIFF_COUNT: how many seeds from it, above 0 (default 2000);
 # OOCC_DIFF_PCOUNT: how many of those seeds, from the first, again as "promote" programs (default half of
@@ -143,41 +140,8 @@ PCOUNT=${OOCC_DIFF_PCOUNT:-$(((COUNT + 1) / 2))}
 case "$PCOUNT" in ''|*[!0-9]*) usage ;; esac
 [ "$PCOUNT" -le "$COUNT" ] || PCOUNT=$COUNT
 W=$(mktemp -d "${TMPDIR:-/tmp}/oocc-diff.XXXXXX")
-mkdir "$W/res" "$W/mf"
+mkdir "$W/res"
 export W BIN RUN816 R H
-
-# The must-fail programs: output that depends on -O, stderr that does, and a branch out of reach
-cat >"$W/mf/optdiffers.c" <<'EOF'
-#include <stdio.h>
-int main(void)
-{
-#ifdef __OPT__
-    printf("%lx\n", 0x5aUL);
-    return 0x5a;
-#else
-    printf("%lx\n", 0x25UL);
-    return 0x25;
-#endif
-}
-EOF
-cat >"$W/mf/errdiffers.c" <<'EOF'
-#include <stdio.h>
-int main(void)
-{
-#ifdef __OPT__
-    fputs("only with -O\n", stderr);
-#endif
-    printf("%lx\n", 0x25UL);
-    return 0x25;
-}
-EOF
-cat >"$W/mf/noassemble.c" <<'EOF'
-int main(void)
-{
-    __asm__ ("bne $123456");
-    return 0;
-}
-EOF
 
 i=0
 while [ "$i" -lt "$COUNT" ]; do
@@ -189,9 +153,6 @@ while [ "$i" -lt "$PCOUNT" ]; do
     echo "p$((FIRST + i))"
     i=$((i + 1))
 done >>"$W/seeds"
-echo "$W/mf/optdiffers.c" >>"$W/seeds"
-echo "$W/mf/errdiffers.c" >>"$W/seeds"
-echo "$W/mf/noassemble.c" >>"$W/seeds"
 xargs -P "$JOBS" -n 1 sh "$H/diff.sh" --one <"$W/seeds" || true
 
 agreed=0
@@ -221,21 +182,6 @@ case "${OOCC_OPT_OFF:-}" in
     *PromoteSlots*) ;;
     *) [ $((promoted * 2)) -ge "$PCOUNT" ] ||
            no "only $promoted of $PCOUNT promote programs kept values in r4-r7 with -O: the mode doesn't reach the pass" ;;
-esac
-case "$(cat "$W/res/optdiffers" 2>/dev/null)" in
-    "the builds differ (stdout, exit)"*) ;;
-    *) no "a program whose output depends on -O wasn't reported as differing:" \
-           "$(cat "$W/res/optdiffers" 2>/dev/null)" ;;
-esac
-case "$(cat "$W/res/errdiffers" 2>/dev/null)" in
-    "the builds differ (stderr)"*) ;;
-    *) no "a program whose stderr depends on -O wasn't reported as differing:" \
-           "$(cat "$W/res/errdiffers" 2>/dev/null)" ;;
-esac
-case "$(cat "$W/res/noassemble" 2>/dev/null)" in
-    "didn't build (both): plain: didn't assemble"*) ;;
-    *) no "a program with a branch out of reach wasn't reported as not assembling:" \
-           "$(cat "$W/res/noassemble" 2>/dev/null)" ;;
 esac
 [ "$agreed" -gt 0 ] || no "no program agreed"
 

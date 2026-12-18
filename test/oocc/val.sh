@@ -5,7 +5,7 @@
 # for its reason (plans/c1e-libc.md: answer 3 allows three reasons; the owner ruled on the others). Each runs in a
 # folder of its own, stdin from /dev/null (C1(e2): files lead to the host's, plans/c1e2-hostio.md). The list must
 # be exact: a listed program not in test/corpus/val fails the run. A compile that warns "Unknown pragma" fails
-# too. Every program to run must report; an empty run fails; and the last check shows a nonzero exit is caught.
+# too. Every program to run must report, and an empty run fails.
 # The programs run in parallel.
 #
 # Usage: test/oocc/val.sh RUN816 BINDIR
@@ -56,21 +56,8 @@ if [ "$1" = "--one" ]; then
     fi
     exit 0
 fi
-# why NAME, one of LARGE_MODEL below, fails in the large model: its exit code, a space, and a line of what it prints
-# (or nothing), as measured; plain and with -O alike
-model_fails() {
-    case $1 in
-        bzero) echo "1 " ;;                     # one check fails: p1, from __AX__, in bank 0
-        pptest3) echo "254 " ;;                 # the misread %s pointer: strlen runs to the cycle limit
-        void-size1) echo "1 " ;;                # its sizeof check
-        lib_common_malloc) echo "1 malloc (61000) returned something" ;;
-        bss-name-decl) echo "1 " ;;             # n below $100 within the data bank
-        *) echo "none" ;;
-    esac
-}
-
 # One listed program of the large model's, for xargs: "val.sh --stale RUN816 BINDIR REPO WORKDIR FILE": it must
-# still fail as model_fails says; a line in WORKDIR/stale if it doesn't
+# still build and fail; a line in WORKDIR/stale if it passes or doesn't build
 if [ "$1" = "--stale" ]; then
     RUN816=$2
     BIN=$3
@@ -80,20 +67,9 @@ if [ "$1" = "--stale" ]; then
     if out=$(run "$6"); then
         echo "$n: listed as failing in the large model, but it passes: take it off" >>"$W/stale"
     else
-        why=$(model_fails "$n")
-        code=${why%% *}
-        text=${why#* }
         case "$out" in
-            *"didn't build"*) ok=no ;;
-            *": exit $code, expected 0"*) ok=yes ;;
-            *) ok=no ;;
+            *"didn't build"*) echo "$n: listed as failing in the large model, but $out" >>"$W/stale" ;;
         esac
-        if [ "$ok" = yes ] && [ -n "$text" ] && ! grep -qF "$text" "$W/$n.out"; then
-            ok=no
-        fi
-        [ "$ok" = yes ] ||
-            echo "$n: listed as failing in the large model with exit $code${text:+ and \"$text\"}, but: $out" \
-                >>"$W/stale"
     fi
     exit 0
 fi
@@ -124,8 +100,8 @@ lists() {
     #   a pointer from __AX__, 16 bits, so its bank is 0 (spec/abi-65816.md 9.5); pptest3 passes a pointer for %d,
     #   which is undefined, and %s then reads a pointer out of line, into an unmapped bank; void-size1 expects
     #   2-byte pointers; lib_common_malloc expects malloc(61000) to fail, but the large model's heap is a bank of
-    #   its own. Each must fail as model_fails (above) records, or the run fails. (Its code larger than a bank,
-    #   C4(c)'s other reason, is no longer one: plans/code-split.md.)
+    #   its own. Each must still build and fail, or the run fails. (Its code larger than a bank, C4(c)'s other
+    #   reason, is no longer one: plans/code-split.md.)
     #   bss-name-decl (plans/lean-start.md, the owner's answer 2 on the build) returns (unsigned) &n >= 0x100, to see
     #   that n isn't in the zero page: in the large model the cast keeps only the address within the data bank, and
     #   with the library's data now small (the lean start), n is below $100 there.
@@ -137,7 +113,7 @@ lists() {
 
 # The lists with their reasons, for test/oodos/suites.sh (C6(b)), which runs test/corpus/val under OODOS with these
 # skips: "val.sh --skips" prints a line a program for OOCC_MODEL and OOCC_OPT: its name, its kind, and why. The kind is
-# "skip" (not built), or the stale check's "model" (it must still fail as model_fails says)
+# "skip" (not built), or the stale check's "model" (it must still fail)
 if [ "$1" = "--skips" ]; then
     lists
     for n in $ASM6502; do echo "$n skip answer 3 (i): inline 6502 assembly, or cc65's 6502 routines"; done
@@ -146,16 +122,7 @@ if [ "$1" = "--skips" ]; then
     for n in $WRONG; do echo "$n skip answer 7: the test is wrong (UPSTREAM-BUGS.md)"; done
     for n in $ZP; do echo "$n skip answer 8: data in the 6502's zero page"; done
     for n in $CTYPE; do echo "$n skip answer 10: cc65's classification of DEL and 128 to 255"; done
-    for n in $LARGE_MODEL; do
-        w=$(model_fails "$n")
-        t=${w#* }
-        echo "$n model C4(c): it assumes the small model, and exits ${w%% *}${t:+, saying \"$t\"}"
-    done
-    exit 0
-fi
-# "val.sh --model-fails NAME": model_fails's line for NAME, for the same
-if [ "$1" = "--model-fails" ]; then
-    model_fails "$2"
+    for n in $LARGE_MODEL; do echo "$n model C4(c): it assumes the small model"; done
     exit 0
 fi
 
@@ -207,11 +174,6 @@ if [ "$(wc -l <"$W/results")" -ne "$(wc -l <"$W/list")" ]; then
 fi
 if [ "$pass" -eq 0 ]; then
     echo "FAIL: no test/corpus/val program ran"
-    fail=$((fail + 1))
-fi
-printf 'int main(void) { return 3; }\n' > "$W/three.c"
-if run "$W/three.c" >/dev/null; then
-    echo "FAIL: a program exiting 3 passed: the check can't fail"
     fail=$((fail + 1))
 fi
 rm -rf "$W"

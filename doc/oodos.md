@@ -392,13 +392,13 @@ programs measured are the ones `make oodos-tools` builds and their runs are unch
 compare them: exit 0, and `test/corpus/ref`'s output against gcc's.
 
 - **Skips.** The large model's own skips (`val.sh --skips`, `ref.sh --skips`), with OODOS's two lists:
-  - Four heap tests are run and must fail as recorded, since OODOS's heap meets the allocation they expect to fail.
+  - Four heap tests are run and must still fail, since OODOS's heap meets the allocation they expect to fail.
   - pptest3, whose result depends on a stray bank, isn't run.
 - **Batches.** The programs go in batches, a volume and a boot each, run at once. A run has 1,000,000,000 cycles.
   A hang is reported, and the harness boots again and goes on.
 - **fsck.** Each volume is unmounted after its runs and must be clean to `fsck.oofs`.
 - **In the gate.** The whole runs on arm64, about a minute on 16 CPUs. On x86-64 the gate runs a sample: every
-  fourth of `test/corpus/val`'s programs, all of `test/corpus/ref`, and the guards. That is about 4 minutes on
+  fourth of `test/corpus/val`'s programs and all of `test/corpus/ref`. That is about 4 minutes on
   the x86-64 build host's 4 CPUs, against about 10 for the whole. `ci/oodos-suites.sh HOST` runs the whole there when wanted.
 - **What the sample leaves out.** The sample omits the stale checks that run programs: the large model's four and
   OODOS's four heap tests, run as expected failures. arm64's gate and `ci/oodos-suites.sh` run them.

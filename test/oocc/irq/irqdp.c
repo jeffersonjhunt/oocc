@@ -12,7 +12,7 @@
 ** the host's: chk()'s values lost across its call to mix(), without any interrupt).
 ** What each stub guards (review F2):
 ** - its own direct page (spec 8's stub): passes. A handler's r0-r7 are its own, not the interrupted code's.
-** - SHARED_D, on the interrupted code's page, r0-r3 not kept: must fail, so the check can see lost scratch.
+** - SHARED_D, on the interrupted code's page, r0-r3 not kept: fails, the scratch lost (run.sh doesn't run it).
 ** - SHARED_D and SAVE_R03, r0-r3 kept by the stub and r4-r7 not: passes only if the handler and its callees put
 **   back every r4-r7 they change (spec 5), mix() as PromoteSlots makes it. Seen to fail (1, both models) with a
 **   handler that changes r7 and doesn't put it back, which the first stub passes.

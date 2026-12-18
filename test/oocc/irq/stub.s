@@ -3,8 +3,8 @@
 ; (9.8 in the large model): run816 --irq-handler names irq_stub, the native IRQ vector's target. It keeps A, X, Y,
 ; DBR and D on the interrupted code's stack, gives the handler a direct page of its own (IRQPAGE: r0-r7 its own, not
 ; the interrupted code's) and DBR (0, or the large model's data bank), calls handler() by JSL, and puts it all back.
-; Assembled with -D SHARED_D, it leaves D as the interrupted code had it: the must-fail variant, which run.sh
-; requires to fail (the handler's r0-r3 are then the interrupted code's). With -D SAVE_R03 as well, it keeps r0-r3
+; Assembled with -D SHARED_D, it leaves D as the interrupted code had it, which fails alone (the handler's r0-r3
+; are then the interrupted code's), so run.sh doesn't run it so. With -D SAVE_R03 as well, it keeps r0-r3
 ; (16 bytes) on the stack around the call, and nothing of r4-r7: run.sh requires that to pass, so r4-r7 survive an
 ; interrupt on the interrupted code's own direct page by the callee-saved rule alone (spec 5), the handler's callees
 ; putting back what they use (review F2).
