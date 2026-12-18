@@ -1,7 +1,8 @@
 /* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
 /*
 ** prof.c: test/oodos/profile.sh's program, profiled under OODOS (oodosrun -p): a little work in a few functions, a
-** recursion among them, and a line of output, the same however it is loaded.
+** recursion among them, a block move (memcpy's stub on the stack, in LARGE), and a line of output, the same however
+** it is loaded.
 */
 #include <stdio.h>
 #include <string.h>
@@ -20,7 +21,7 @@ static unsigned long sum (const unsigned char* p, unsigned n)
     return s;
 }
 
-static unsigned char buf[600];
+static unsigned char buf[600], copy[600];
 
 static void fill (unsigned seed)
 {
@@ -37,7 +38,8 @@ int main (void)
     unsigned long h = 0;
     for (i = 0; i < 4; ++i) {
         fill (i);
-        h ^= sum (buf, sizeof buf);
+        memcpy (copy, buf, sizeof buf);
+        h ^= sum (copy, sizeof copy);
     }
     printf ("fib %u, hash %08lx, %u\n", fib (15), h, (unsigned) strlen ("profile"));
     return 0;

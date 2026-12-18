@@ -64,12 +64,14 @@ profile's total, and the split below. Save what the program printed as `prog.out
 **Where the program was loaded.** OODOS's loader gives each segment its own run of pages, owned by the program's
 ID. The harness finds each segment's run in the page allocator's table (`m_runs`, through `BOOT.lbl`) by the run's
 length and the segment's bytes from the file. It writes a `segment N ADDRESS BYTES FOFF FSIZE` line for each, and
-`report` moves the program's symbols there, so a profile under OODOS needs the program's `.dbg`. A function's
+`report` moves the program's symbols there, so a profile under OODOS needs the program's `.dbg`. And a `stack ADDRESS
+BYTES` line, the program's own stack: in LARGE, `memcpy`, `memmove` and `memset` build a block-move stub there and
+run it (libsrc/string/farmove.inc), and `report` lists that code as `(block-move stubs on the stack)`. A function's
 `address` is where it ran. A helper with no symbol is named by its address at the link, the same wherever the
 program was loaded, so two runs compare by function.
 
 **Whose cycles.** The harness follows the process that is running (OODOS's `PC_CUR`). It gives every cycle to one
-of five: **the program** (its process in its own code), **OODOS on its behalf** (its process in OODOS's code: its
+of five: **the program** (its process in its own code, its stubs on its stack among it), **OODOS on its behalf** (its process in OODOS's code: its
 calls, the file system, a switch away), **interrupts** (from the entry to the RTI, a switch made there included),
 **other processes**, and **idle**. DMA's cycles go with the instruction they were taken from. These come in a
 `split PROGRAM OODOS INTERRUPTS OTHER IDLE` line, which adds up to `total` (`report` refuses a profile where it
