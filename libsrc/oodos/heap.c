@@ -37,6 +37,18 @@
 ** asking OODOS for an arena. So every block that fits is still found (as
 ** _heapmaxavail promises), and the walks the arenas once needed are gone.
 **
+** The top (oocc issue 80, design B): one free block at an arena's end is
+** kept out of the lists, and the heap remembers where it starts and its
+** size. Most blocks the tools take are new, and they come from the top by
+** moving its start, not by taking a list's block, splitting it and putting
+** the rest in another list. malloc() takes the top when no list from its
+** own class up has a block, as if it were larger than any; a new arena's
+** free block is the top, and so is a list's block at an arena's end that
+** malloc() takes, the top before either going to its list. A block freed
+** next to the top joins it, and realloc() grows a block next to it into
+** it. The top's header is kept, as a free block's, but not its foot: the
+** end of its arena follows it, which is never freed.
+**
 ** No block includes a bank's last byte (spec/abi-65816.md 9.3): an arena
 ** that ends at a bank's end leaves its last 2 bytes out, and a block of its
 ** own is taken a byte longer than it needs, so malloc(65529) is a whole bank
@@ -85,6 +97,8 @@ static unsigned Map[MAP_WORDS]; /* A bit a class: its list has a block */
 static char*    Reserve;        /* The arenas to come, of the last run taken */
 static unsigned ReservePages;   /* Its pages: a multiple of 16 */
 static unsigned RunPages = ARENA_PAGES;     /* The next run's pages, anywhere */
+static Block*   Top;            /* The top: an arena's free end, in no list, or 0 */
+static unsigned TopSize;        /* Its bytes, at least MIN_BLOCK (0 with no top) */
 
 /* The bitmap's steps by table, not by shifts (oocc issue 80, design A): a
 ** shift by a variable is a loop on the 65816. Bit[n] is bit n of a word, and
@@ -244,25 +258,13 @@ static Block* Above (unsigned C)
 
 
 
-static Block* Find (unsigned Need)
-/* A free block of at least Need bytes, or 0 if there is none */
+static Block* Walk (unsigned Need, unsigned C)
+/* A free block of at least Need bytes in its class C's list, walked to its
+** end, or 0 if there is none
+*/
 {
-    unsigned C = CLASS (Need);
-    unsigned n;
     Block*   B;
 
-    /* The first few of its own list, then any larger list's first: every
-    ** block in a higher class is larger than Need. Its own list to its end
-    ** only when nothing else would do.
-    */
-    for (B = Lists[C], n = 0; B != 0 && n < 4; B = B->Next, ++n) {
-        if (SizeOf (B) >= Need) {
-            return B;
-        }
-    }
-    if ((B = Above (C + 1)) != 0) {
-        return B;
-    }
     for (B = Lists[C]; B != 0; B = B->Next) {
         if (SizeOf (B) >= Need) {
             return B;
@@ -292,13 +294,44 @@ static void* Take (Block* B, unsigned Need)
 
 
 
+static void* TopCut (Block* B, unsigned Size, unsigned Need)
+/* B, Size bytes to its arena's end (the top's, or a block in use and the
+** top after it), made Need bytes long: the rest is the top, or B's if it
+** is too small to be a block. The caller's bytes.
+*/
+{
+    unsigned Rest = Size - Need;
+    unsigned Prev = B->Head & PREV_FREE;
+
+    if (Rest >= MIN_BLOCK) {
+        B->Head = Need | Prev;
+        Top = At (B, Need);
+        TopSize = Rest;
+        Top->Head = Rest | FREE;
+    } else {
+        B->Head = Size | Prev;
+        At (B, Size)->Head &= ~PREV_FREE;
+        Top = 0;
+        TopSize = 0;
+    }
+    return (char*) B + HDR;
+}
+
+
+
 static void Release (Block* B, unsigned Size)
-/* The block B in use, Size bytes, free: joined to its free neighbours */
+/* The block B in use, Size bytes, free: joined to its free neighbours. One
+** next to the top joins it, and the top moves down to start where it does.
+*/
 {
     Block*   N = At (B, Size);
     unsigned Prev;
+    int      ToTop = 0;
 
-    if ((N->Head & FREE) != 0) {
+    if (N == Top) {
+        ToTop = 1;
+        Size += TopSize;
+    } else if ((N->Head & FREE) != 0) {
         Unlink (N);
         Prev = SizeOf (N);
         Size += Prev;
@@ -309,6 +342,12 @@ static void Release (Block* B, unsigned Size)
         B = (Block*) ((char*) B - Prev);
         Unlink (B);
         Size += Prev;
+    }
+    if (ToTop) {
+        Top = B;
+        TopSize = Size;
+        B->Head = Size | FREE;
+        return;
     }
     Insert (B, Size);
     N->Head |= PREV_FREE;
@@ -357,7 +396,8 @@ static int ArenaPages (struct oodos_mem_alloc* B, unsigned Need)
 
 
 static int NewArena (unsigned Need)
-/* An arena that holds a block of Need bytes, its one free block in its list:
+/* An arena that holds a block of Need bytes, its one free block the top
+** (the top before it, if any, to its list):
 ** from the reserve if it has one, else from the data bank (DataBankPages),
 ** else a run of RunPages anywhere, or as many halved as OODOS can give, whose
 ** pages past the first arena's are the reserve. 0 if OODOS has none.
@@ -399,9 +439,13 @@ static int NewArena (unsigned Need)
     if ((Addr (A) & 0xFFFFUL) + Pages * 256u == 0x10000UL) {
         End -= 2u;
     }
-    At (A, End)->Head = 0;
-    Insert (At (A, ARENA_HEAD), End - ARENA_HEAD);
     At (A, End)->Head = PREV_FREE;
+    if (Top != 0) {
+        Insert (Top, TopSize);
+    }
+    Top = At (A, ARENA_HEAD);
+    TopSize = End - ARENA_HEAD;
+    Top->Head = TopSize | FREE;
     return 1;
 }
 
@@ -465,6 +509,8 @@ static size_t OwnRoom (const void* Ptr)
 void* malloc (size_t Size)
 {
     unsigned Need;
+    unsigned C;
+    unsigned n;
     Block*   B;
 
     /* ArenaNeed (Size) in line (issue 80): an arena's block for up to
@@ -480,14 +526,46 @@ void* malloc (size_t Size)
     if (Need < MIN_BLOCK) {
         Need = MIN_BLOCK;
     }
-    if ((B = Find (Need)) == 0) {
-        if (NewArena (Need) == 0) {
-            errno = ENOMEM;
-            return 0;
+    /* The first few of its own class's list; then the first of the next
+    ** list up that has one (every block in a higher class is larger than
+    ** Need), which becomes the top if it is an arena's free end; then the
+    ** top, cut by moving its start; its own list to its end only when
+    ** nothing else would do; and only then a new arena, the top from then
+    */
+    C = CLASS (Need);
+    for (B = Lists[C], n = 0; B != 0 && n < 4; B = B->Next, ++n) {
+        if (SizeOf (B) >= Need) {
+            return Take (B, Need);
         }
-        B = Find (Need);
     }
-    return Take (B, Need);
+    if ((B = Above (C + 1)) != 0) {
+        n = SizeOf (B);
+        if (SizeOf (At (B, n)) == 0) {
+            /* An arena's free end: the top, the top before it to its list
+            ** (as a new arena would be: a heap whose arenas are all free
+            ** again then takes them as it took them new)
+            */
+            Unlink (B);
+            if (Top != 0) {
+                Insert (Top, TopSize);
+            }
+            Top = B;
+            TopSize = n;
+            return TopCut (B, n, Need);
+        }
+        return Take (B, Need);
+    }
+    if (Top != 0 && TopSize >= Need) {
+        return TopCut (Top, TopSize, Need);
+    }
+    if ((B = Walk (Need, C)) != 0) {
+        return Take (B, Need);
+    }
+    if (NewArena (Need) == 0) {
+        errno = ENOMEM;
+        return 0;
+    }
+    return TopCut (Top, TopSize, Need);
 }
 
 
@@ -575,9 +653,16 @@ void* realloc (void* Ptr, size_t Size)
             Trim (B, Need);
             return Ptr;
         }
-        /* Grow in place, into a free block after it */
+        /* Grow in place, into the top if it is next (what is left is still
+        ** the top), else into a free block after it
+        */
         N = At (B, SizeOf (B));
-        if (Need != 0 && (N->Head & FREE) != 0 && (unsigned long) SizeOf (B) + SizeOf (N) >= Need) {
+        if (N == Top) {
+            if (Need != 0 && (unsigned long) SizeOf (B) + TopSize >= Need) {
+                TopCut (B, SizeOf (B) + TopSize, Need);
+                return Ptr;
+            }
+        } else if (Need != 0 && (N->Head & FREE) != 0 && (unsigned long) SizeOf (B) + SizeOf (N) >= Need) {
             Unlink (N);
             B->Head += SizeOf (N);
             At (B, SizeOf (B))->Head &= ~PREV_FREE;
@@ -660,9 +745,10 @@ int posix_memalign (void** MemPtr, size_t Align, size_t Size)
 
 
 size_t __heapmemavail (void)
-/* The bytes free in the arenas, headers included, as cc65's counts its free
-** blocks: a total, not a request malloc() can meet (cc65's doc says as much),
-** and none of OODOS's memory, which malloc() has yet to ask for
+/* The bytes free in the arenas, headers included, the top's too, as cc65's
+** counts its free blocks: a total, not a request malloc() can meet (cc65's
+** doc says as much), and none of OODOS's memory, which malloc() has yet to
+** ask for
 */
 {
     size_t   Sum = 0;
@@ -674,7 +760,7 @@ size_t __heapmemavail (void)
             Sum += SizeOf (B);
         }
     }
-    return Sum;
+    return Sum + TopSize;
 }
 
 
@@ -696,8 +782,9 @@ size_t __heapmaxavail (void)
     unsigned C;
     Block*   B;
 
-    for (C = 0; C < CLASSES; ++C) {
-        for (B = Lists[C]; B != 0; B = B->Next) {
+    /* The lists' blocks, and last (C == CLASSES) the top */
+    for (C = 0; C <= CLASSES; ++C) {
+        for (B = C < CLASSES? Lists[C] : Top; B != 0; B = C < CLASSES? B->Next : 0) {
             Room = SizeOf (B);
             if (Room > ARENA_MAX) {
                 Room = ARENA_MAX;

@@ -5,6 +5,16 @@ tag's Gitea release.
 
 ## Unreleased (1.7)
 
+- **OODOS's malloc cuts new blocks from the top** (oocc#80, design B): `libsrc/oodos/heap.c` keeps one free block at
+  an arena's end, the top, out of the size-class lists. malloc takes a new block from the top by moving its start.
+  Before, it took the arena's free tail from a list, split it and put the rest back in another list. The top is used
+  when no list from the block's own class up has one, as if it were larger than any. A new arena's free block becomes
+  the top, and so does a list's block at an arena's end that malloc takes. A free next to the top moves it back, and
+  realloc grows the block before it in place. `_heapmemavail` and `_heapmaxavail` count it. What C programs see is
+  unchanged. A new test, HEAPTOP (`test/oodos/lean/heaptop.c`, in `test/oodos/run.sh`, whose volume grows to 2 MB to
+  hold it), checks the top's cases. The set: CA65.816 7.4% faster, LD65.816 6.7%, CC65.816 3.7%; the heap's peak
+  pages are as they were, LD65.816's 7 more out of 7,590.
+
 - **OODOS's malloc and free take cheaper steps** (oocc#80, design A): `libsrc/oodos/heap.c` updates its bitmap of
   size classes from a table of bit masks instead of shifting by a variable (a loop on the 65816), finds the lowest
   class set by a nibble table instead of a bit-by-bit loop, sets a list's bit only when the list was empty, works out
