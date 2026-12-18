@@ -3,7 +3,13 @@
 oocc's releases, newest first, and what has changed on main since the last. Each release's full notes are on its
 tag's Gitea release.
 
-## Unreleased (1.7)
+## 1.7.0 (2026-12-18, tag `oocc-1.7.0`)
+
+Since 1.6.0: faster code, found with 1.6's profiler and benchmark set. The runtime's 32-bit divide, an unsigned `%`
+by a power of two, and OODOS's malloc and free cost fewer cycles: on the set, CA65.816 is 16.8% faster, LD65.816
+12.8%, CC65.816 10.3%, the shell's DIR 10.0% and the MEDIUM and LARGE programs up to 28%. The set now has
+OOFS.BIN, DIR and COPY, OODOS cycle figures are exact, and the tests run on OODOS 2.11. What 1.6.0 compiled is
+generated as before, but an unsigned `%` by a power of two; the divide and the heap give the same results as before.
 
 - **OODOS's malloc cuts new blocks from the top** (oocc#80, design B): `libsrc/oodos/heap.c` keeps one free block at
   an arena's end, the top, out of the size-class lists. malloc takes a new block from the top by moving its start.
