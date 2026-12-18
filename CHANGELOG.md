@@ -17,6 +17,13 @@ tag's Gitea release.
   four run against them (`test/oocc/ooclib.sh`), and `strrchr`'s has a case for a character that isn't there. In
   EDIT's P6 profile (oocc#88) the four cost 4.6 M cycles, not 16.6 M: EDIT's busy cycles 159.6 M to 147.6 M (−7.5%),
   its start and loading a 40 KB file 3.3 s to 2.2 s.
+- **No divide in `fread` for one element, nor in `calloc` for small factors** (oocc#91): `fread (&x, 2, 1, fp)`
+  divided twice, about 590 cycles each: once to check for overflow and once for the count it returns. With `nmemb` 1
+  there can be no overflow, and the count is 1 if the element was read whole, else 0. `calloc` (both heaps) skips its
+  overflow divide when both factors are below 256. `fwrite` had no divide. What they return is as before; `fread`'s
+  driver gains a whole and a cut-short single element, and `test/oocc/c/heap.c` a `calloc (256, 256)` that
+  overflows. In Basic's IDE's P6 profile (oocc#88) the 16-bit divide's 3,384 calls become 1: its busy cycles fall
+  from 34.3 M to 32.2 M (−6.1%), and its start from 1.13 s to 0.93 s. EDIT's busy cycles fall by 0.8%.
 
 ## 1.7.0 (2026-12-18, tag `oocc-1.7.0`)
 
