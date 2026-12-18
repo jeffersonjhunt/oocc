@@ -5,6 +5,11 @@ tag's Gitea release.
 
 ## Unreleased (1.8)
 
+- **The profiler counts the block-move stubs as the program's** (oocc#93): in LARGE, `memcpy`, `memmove` and `memset`
+  run a stub they build on the program's stack. oodosrun's `-p` counted it as OODOS's, and `report --os-labels`
+  named it after the nearest OODOS label (`mg_p`). The harness now counts code on the program's own stack as the
+  program's and writes a `stack` line, and ooprof lists it as `(block-move stubs on the stack)`. Nothing runs faster;
+  the split is right: in EDIT's P6 profile (oocc#88), OODOS on EDIT's behalf is 4.8 M cycles, not 27.1 M.
 - **`strchr`, `strrchr`, `strcpy` and `memchr` in assembly** (oocc#90): `libsrc/string/`, in both models, as
   `memcpy` and `memmove` are, in place of PDCLib's C loops (48 to 65 cycles a character): a loop with 8-bit A, about
   17 to 19 cycles a character; `strrchr` now goes through the string once. `<far.h>`'s `_fstrchr`, `_fstrrchr`,

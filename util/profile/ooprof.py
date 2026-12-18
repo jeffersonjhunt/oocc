@@ -15,7 +15,8 @@ RUN.out (its output, for diff). `t` or `t.prof` both mean t.prof, t.dbg and the 
 --map name a file each instead; --os-labels adds another's labels at their own addresses (OODOS's BOOT.lbl).
 
 A profile made under OODOS (test/oodos/harness.cpp's -p) says where each segment of the program was loaded: the
-program's symbols are moved there, and its debug file is needed for it.
+program's symbols are moved there, and its debug file is needed for it. It says where the program's stack is too:
+code run there is the block-move stubs oocc's memcpy, memmove and memset build on it in LARGE, named STUBS.
 
 Exit status: 0, 1 for a usage or input error, 2 when diff's two outputs differ.
 """
@@ -37,6 +38,7 @@ SPLIT_NAMES = ("program", "oodos", "interrupts", "other", "idle")  # the `split`
 SPLIT_TEXT = ("the program", "OODOS on its behalf", "interrupts", "other processes", "idle")
 ENTRY_ROW = "(interrupt and reset entries)"
 DMA_ROW = "(DMA)"
+STUBS = "(block-move stubs on the stack)"  # under OODOS, code run on the program's stack (libsrc/string/farmove.inc)
 
 
 class InputError(Exception):
@@ -65,6 +67,7 @@ class Profile:
         self.split = None  # under OODOS: (program, OODOS on its behalf, interrupts, other processes, idle)
         self.process = None  # under OODOS: the program's process ID
         self.segments = []  # under OODOS: (n, address, bytes, file offset, file bytes) of each .816 segment
+        self.stack = None  # under OODOS: the program's own stack, (address, bytes)
         self.others = {}   # under OODOS: address: the cycles in that instruction's not the program's own (N lines)
         try:
             f = open(path, encoding="ascii")
@@ -112,6 +115,8 @@ class Profile:
             self.process = int(f[1])
         elif k == "segment":
             self.segments.append((int(f[1]), int(f[2], 16), int(f[3]), int(f[4]), int(f[5])))
+        elif k == "stack":
+            self.stack = (int(f[1], 16), int(f[2]))
         elif k == "N":
             self.others[int(f[1], 16)] = int(f[2])
         elif k == "irqoff":
@@ -473,6 +478,7 @@ class Owners:
         loose = callees | {a for a, _ in run.os_labels} if self.mods else set(names) | callees
         self.loose = sorted(a for a in loose if self._module(a) is None and self._in_scope(a) is None)
         self.names = names
+        self.stack = run.profile.stack if run.profile else None
 
     def _in_scope(self, a):
         i = bisect.bisect_right(self.scope_starts, a) - 1
@@ -495,6 +501,11 @@ class Owners:
         if m is not None:
             b = self.bounds[m]
             return b[bisect.bisect_right(b, a) - 1]
+        if self.stack and self.stack[0] <= a < self.stack[0] + self.stack[1]:  # the program's code on its stack
+            if "stubs" not in self.functions:
+                self.functions["stubs"] = {"name": STUBS, "address": self.stack[0], "bytes": None, "file": None,
+                                           "line": None, "module": None, "symbol": False}
+            return "stubs"
         i = bisect.bisect_right(self.loose, a) - 1
         if i >= 0 and self.loose[i] >> 16 == a >> 16:
             start = self.loose[i]
