@@ -3,6 +3,14 @@
 oocc's releases, newest first, and what has changed on main since the last. Each release's full notes are on its
 tag's Gitea release.
 
+## Unreleased (1.8)
+
+- **The profiler counts the block-move stubs as the program's** (oocc#93): in LARGE, `memcpy`, `memmove` and `memset`
+  run a stub they build on the program's stack. oodosrun's `-p` counted it as OODOS's, and `report --os-labels`
+  named it after the nearest OODOS label (`mg_p`). The harness now counts code on the program's own stack as the
+  program's and writes a `stack` line, and ooprof lists it as `(block-move stubs on the stack)`. Nothing runs faster;
+  the split is right: in EDIT's P6 profile (oocc#88), OODOS on EDIT's behalf is 4.8 M cycles, not 27.1 M.
+
 ## 1.7.0 (2026-12-18, tag `oocc-1.7.0`)
 
 Since 1.6.0: faster code, found with 1.6's profiler and benchmark set. The runtime's 32-bit divide, an unsigned `%`

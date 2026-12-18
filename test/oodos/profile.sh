@@ -12,6 +12,8 @@
 #     for the program's own code: each function's own cycles, calls and bytes, and each C line's cycles. (A
 #     function's inclusive cycles hold OODOS's work for it, which can depend on where the program is: its end frees
 #     its memory, found in the page allocator's table.)
+#   - memcpy's block-move stub, which LARGE builds and runs on the program's stack, is the program's, under its own
+#     name in ooprof's report (oocc issue 93), not OODOS's;
 #   - ooprof's diff of the two runs finds their output the same.
 #
 # And oodosrun -m (oocc issue 61): PAGES.816 (pages.c) takes blocks from OODOS and gives them back, counting the most
@@ -118,6 +120,28 @@ if la != lb:
     print("FAIL: the C lines' cycles differ between the two loads")
     ok = False
 print("the program's %d functions and %d C lines: the same at both addresses" % (len(fa), len(la)))
+for name, d, r in (("a", sys.argv[1], ra), ("b", sys.argv[2], rb)):  # memcpy's stub (oocc issue 93)
+    # The program's split is its own instructions' cycles (less the N lines', not its own), in its segments and on
+    # its stack, and the DMA taken from them: so the stub's are in it, not OODOS's.
+    code, ins, notown = [], {}, {}
+    for l in open(d + "/prof.prof"):
+        f = l.split()
+        if f and f[0] in ("segment", "stack"):
+            a, n = int(f[-4 if f[0] == "segment" else 1], 16), int(f[-3 if f[0] == "segment" else 2])
+            code.append((a, a + n))
+        elif f and f[0] == "I":
+            ins[int(f[1], 16)] = int(f[4])
+        elif f and f[0] == "N":
+            notown[int(f[1], 16)] = int(f[2])
+    own = sum(c - notown.get(a, 0) for a, c in ins.items() if any(lo <= a < hi for lo, hi in code))
+    stubs = [f for f in r["functions"] if f["name"] == "(block-move stubs on the stack)"]
+    if not stubs or stubs[0]["cycles"] == 0:
+        print("FAIL: run %s: no cycles in memcpy's stub on the stack, by that name" % name)
+        ok = False
+    elif not r["oodos"]["program"] - r["dma"] <= own <= r["oodos"]["program"]:
+        print("FAIL: run %s: the program's split (%d) isn't its code's and its stack's cycles (%d): the stub's "
+              "(%d) aren't the program's" % (name, r["oodos"]["program"], own, stubs[0]["cycles"]))
+        ok = False
 sys.exit(0 if ok else 1)
 EOF
 python3 -I "$R/util/profile/ooprof.py" diff "$W/a/prof" "$W/b/prof" >"$W/diff.txt" ||
