@@ -18,7 +18,9 @@
  *   to say whose they were. Each instruction's are the program's (the program's process running its own code), OODOS's
  *   on its behalf (that process in any other code: OODOS's calls, its file system, its switches), the interrupts'
  *   (an interrupt's entry, and everything until its RTI, the switch it may make included), another process's, or
- *   idle's (no process: OODOS's idle context); DMA's go with the instruction they were taken from. The process is
+ *   idle's (no process: OODOS's idle context); DMA's go with the instruction they were taken from. The program's own
+ *   code includes what it runs on its own stack: the block-move stubs that oocc's memcpy, memmove and memset build
+ *   there in LARGE (libsrc/string/farmove.inc), which are in none of its segments. The process is
  *   the CPU's PC_CUR (kernel.inc), followed by its writes on the bus. CycleProfiler's calls and interrupts follow
  *   one stack, which OODOS changes at every call, interrupt and switch, so this counts them instead: the program's
  *   calls on its own stacks (its stack, and its kernel stack while OODOS works for it), with the cycles of the
@@ -27,7 +29,8 @@
  *
  * The profile adds, as version 1 allows: `split PROGRAM OODOS INTERRUPTS OTHER IDLE` (the five add up to `total`),
  * `segment N ADDRESS BYTES FOFF FSIZE` (the .816's segment N, loaded at ADDRESS, its bytes in memory, and where its
- * bytes are in the file and how many: ooprof finds the debug file's segments by them), `process ID`, and an
+ * bytes are in the file and how many: ooprof finds the debug file's segments by them), `stack ADDRESS BYTES` (the
+ * program's own stack, in bank 0: ooprof names the code run there as the block-move stubs), `process ID`, and an
  * `N ADDRESS CYCLES` line for each instruction some of whose cycles weren't the program's own (interrupts', other
  * processes', idle's): ooprof's diff leaves those out.
  */
@@ -311,6 +314,8 @@ namespace oodos_profile
                                       unsigned(segs_[i].msize), unsigned(segs_[i].foff), unsigned(segs_[i].fsize));
                         out << b;
                     }
+                    std::snprintf(b, sizeof b, "stack %06X %u\n", unsigned(stack_lo_), unsigned(stack_hi_ - stack_lo_));
+                    out << b;
                     added = true;
                 }
                 out << line << '\n';
@@ -362,12 +367,13 @@ namespace oodos_profile
         };
         static uint64_t key(uint32_t a, uint32_t b) { return uint64_t(a) << 32 | b; }
 
+        /// The program's code: its segments, and its own stack (bank 0), where its block moves run their stubs
         bool in_program(uint32_t a) const
         {
             for (const auto &s : segs_)
                 if (a >= s.base && a < s.base + s.msize)
                     return true;
-            return false;
+            return a < 0x10000 && stack_of(uint16_t(a)) == 0;
         }
         /// The program's stack S is on: 0 its own, 1 its kernel stack, 2 neither (a switch's moment)
         int stack_of(uint16_t s) const
