@@ -68,6 +68,16 @@ tag's Gitea release.
   for review as a diff. `util/bench/bench.py scores` builds the set with each optimizer step turned off in turn and
   prints what each step gains. Both are run by hand, and report; neither is in the gate.
 
+- **test/oodos runs on a current OODOS card** (oocc#5, #6): the harness's check for a program's start, its stack
+  pattern and its unmount were OODOS 2.2's, so the tests stayed pinned to the 2.2 card. The start check now reads
+  the command line where 2.3 and later put it and checks the rest of the start state, the pattern stays above the
+  stack's guard, and the volume is unmounted with `-D`. `test/oodos/card.pin` moves to OODOS 2.9 (kit oo2/0.12) and
+  names both the gzip's and the image's sha256, each checked by `ci/fetch-card.sh`, with the kit (`--kit`); the
+  `ooe-6502.pin` moves to 470dd16, which has that kit. `test/oodos/run.sh` now fails a run whose start isn't found,
+  where before it ran unwatched.
+- **spec/abi-65816.md 9.11 records the owner's decision on SMALL** (2026-12-13): it stays planned and is built
+  later (oocc#33).
+
 ## 1.5.0 (2026-12-15, tag `oocc-1.5.0`)
 
 Since 1.0.0: the memory models by name (MEDIUM and LARGE), `__far`, structs passed and returned by value of any
