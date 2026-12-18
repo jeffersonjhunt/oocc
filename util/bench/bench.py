@@ -245,11 +245,6 @@ class Shared:
         self.cmd_src = {c: [os.path.join(o2, f) for f in said[i].split() if not f.endswith(".h")]
                         for i, c in enumerate(COMMANDS)}
         self.cmd_stack = said[-1].strip()
-        # oodos2/fs/Makefile before oodos 2.11 asks for --data-model large, which oocc 1.6 took out for its new
-        # name, --model large: read after it, this changes the name and nothing else (a no-op on a later Makefile)
-        self.fs_mk = os.path.join(self.work, "fs-model.mk")
-        with open(self.fs_mk, "w") as f:
-            f.write("CFLAGS := $(subst --data-model ,--model ,$(CFLAGS))\n")
 
 
 def fetch(cache, name, commit):
@@ -365,7 +360,7 @@ class Variant:
         sh, v = self.shared, self.dir
         o2 = os.path.join(sh.oodos_src, "oodos2")
         fs = os.path.join(v, "oofsbin")
-        check(run(["make", "-C", os.path.join(o2, "fs"), "-f", "Makefile", "-f", sh.fs_mk, "OOCC=" + v,
+        check(run(["make", "-C", os.path.join(o2, "fs"), "OOCC=" + v,
                    "OOFS=" + sh.liboofs, "OUT=" + fs], env=env), "%s: OOFS.BIN" % self.name)
         self.oofs_map = os.path.join(fs, "OOFS.map")
         self.oofs_code = map_ranges(self.oofs_map, ("HEAD", "CODE", "CODE2", "CODE3", "CODE4", "LIBCODE"))
