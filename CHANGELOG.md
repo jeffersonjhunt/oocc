@@ -11,6 +11,11 @@ tag's Gitea release.
   1,120,422 or 1,120,732). It is the default, not an option: every caller is a test or a measurement and none needs
   the date. `util/bench/bench.py`'s OODOS figures and `util/selfhost/cc65-oo2.sh`'s are exact with it.
 
+- **An unsigned `%` by a power of two is a mask** (oocc#54): under `-O`, `x % 2^k` with `x` unsigned (16 or 32
+  bits, k from 1 to the width less 1) compiles to `x & (2^k - 1)`, not a call to the runtime's remainder. A signed
+  `%`, another constant and a divisor in a variable are as before. The step is `ModMask` (`OOCC_OPT_OFF=ModMask`
+  turns it off). The set: CC65.816 1.7% faster, CA65.816 1.6%, DIR 4.7%, COPY 0.7%, OOFS.BIN 0.9%, mandel 1.9%.
+
 - **32-bit divide and modulo by a divisor of 16 bits, up to 3.7 times faster** (oocc#54): the runtime's divide
   (libsrc/rt816.s), the costliest code in the benchmark set's profile (printf's digits, hash tables), divides a
   divisor of 1 to $FFFF a word at a time in 16-bit steps, and skips the high word's when it is below the divisor.

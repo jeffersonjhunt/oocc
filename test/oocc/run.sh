@@ -10,6 +10,7 @@
 # DeadScratch's table of what each runtime helper reads must name rt816.s's helpers, and each helper's result must
 # not change with the bytes of r0-r3 outside its entry (oocc#8, F4).
 # Under -O, c/signloop.c's signed loops must have no PHA with a PLA straight after it (oocc#8, F3).
+# Under -O, c/modmask.c's unsigned remainders by a power of two must call no remainder helper (oocc#54, ModMask).
 # test/oocc/abi/calls.s, the convention's call sequences by hand, must exit 42 too.
 # test/oocc/asm/emptydef.s, ca65's `.define X ()' (plans/o816-layouts.md, answer 4), must assemble to cc65 2.19's
 # bytes, beside a `.define' with parameters, one without a list and a classic `.macro', unchanged.
@@ -165,6 +166,15 @@ case " $OOCC_OPT " in
             pass=$((pass + 1))
         else
             echo "c/signloop.c, -O: a PHA and PLA left together in ${got:-(no signloop.s)}"
+            fail=$((fail + 1))
+        fi
+        # oocc#54, ModMask: modmask.c's unsigned remainders by 2^k are masks, with no remainder helper called
+        if [ -f "$W/modmask.s" ] && ! awk '/^\.proc\t_applied/ { p = 1 } /^\.endproc/ { p = 0 }
+                p && /n816_[us]mod/ { found = 1 } END { exit !found }' "$W/modmask.s" &&
+            grep -q '^\.proc.*_applied' "$W/modmask.s"; then
+            pass=$((pass + 1))
+        else
+            echo "c/modmask.c, -O: applied() calls a remainder helper (or no modmask.s)"
             fail=$((fail + 1))
         fi ;;
 esac

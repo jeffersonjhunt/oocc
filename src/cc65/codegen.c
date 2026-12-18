@@ -1270,6 +1270,22 @@ void g_div (CGFlags Flags, unsigned long Val)
 void g_mod (CGFlags Flags, unsigned long Val)
 /* Primary = TOS % Primary, or Primary % Val */
 {
+    /* ModMask (oocc#54), under -O: an unsigned remainder by a constant 2^k,
+    ** 0 < k < the width, is its low k bits, x & (2^k - 1): for any unsigned
+    ** x, x = (x >> k) * 2^k + (x & (2^k - 1)), the last below 2^k. Not a
+    ** signed one (-7 % 8 is -7, -7 & 7 is 1), not another constant, not a
+    ** divisor in a variable.
+    */
+    if ((Flags & CF_CONST) && (Flags & CF_UNSIGNED) && Log2 (Val, Flags) > 0 &&
+        IS_Get (&Optimize) && StepOn ("ModMask")) {
+        if (IsL (Flags)) {
+            LongLogicConst (Val - 1, "and");
+        } else {
+            Extend (Flags);
+            AddCodeLine ("and #$%04X", (unsigned) (Val - 1));
+        }
+        return;
+    }
     if (IsL (Flags)) {
         LongHelper (Flags, Val, (Flags & CF_UNSIGNED)? "n816_umod32" : "n816_smod32");
     } else {
