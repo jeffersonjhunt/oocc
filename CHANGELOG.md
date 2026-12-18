@@ -11,6 +11,12 @@ tag's Gitea release.
   1,120,422 or 1,120,732). It is the default, not an option: every caller is a test or a measurement and none needs
   the date. `util/bench/bench.py`'s OODOS figures and `util/selfhost/cc65-oo2.sh`'s are exact with it.
 
+- **32-bit divide and modulo by a divisor of 16 bits, up to 3.7 times faster** (oocc#54): the runtime's divide
+  (libsrc/rt816.s), the costliest code in the benchmark set's profile (printf's digits, hash tables), divides a
+  divisor of 1 to $FFFF a word at a time in 16-bit steps, and skips the high word's when it is below the divisor.
+  The results are the same, bit for bit. The set: MEDIUM and LARGE programs 2.6 to 28% faster, CC65.816 2.3%,
+  CA65.816 2.8%, DIR 3.7%; 62 bytes more in each program's runtime.
+
 - **OOFS.BIN, DIR and COPY join the benchmark set** (oocc#34, for oocc#54): `util/bench/bench.py` builds OOFS.BIN
   and the shell's DIR and COPY with this tree's tools, by oodos's Makefiles, from oodos's sources at the card's
   commit, and runs every OODOS program in the set on a copy of the card with that OOFS.BIN. DIR lists `include/`

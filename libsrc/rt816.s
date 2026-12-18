@@ -137,7 +137,31 @@ n816_mul32:
         rtl
 
 ; r2 = r2 / r0, r1 = r2 % r0, unsigned
-udiv32: stz     r1
+;
+; A divisor of 1 to $FFFF (oocc#54: the costliest code in the benchmark set's profile was this loop, a third of it
+; printf's digits, divided by 10) is divided a word at a time, each word's bits in 16-bit steps: the high word by
+; it, then the remainder and the low word, the remainder kept below the divisor, so one word. A high word below the
+; divisor skips the first half: its quotient is 0 and it is the remainder. The results are the 32-bit loop's, bit
+; for bit: the same long division, done in 16 bits because nothing above them can be set. 0 and a divisor past
+; 16 bits take the 32-bit loop (0 gives $FFFFFFFF and the dividend, as before).
+udiv32: lda     r0+2
+        bne     @long
+        lda     r0
+        beq     @long
+        stz     r1+2
+        lda     r2+2
+        cmp     r0
+        bcs     @high
+        sta     r1                      ; high < divisor: the quotient's high word 0, the remainder the high word
+        stz     r2+2
+        bra     @low
+@high:  stz     r1
+        ldx     #r2+2                   ; the high word's 16 steps
+        jsr     udivw
+@low:   ldx     #r2                     ; the low word's
+        jsr     udivw
+        rts
+@long:  stz     r1
         stz     r1+2
         ldy     #32
 @loop:  asl     r2
@@ -154,6 +178,23 @@ udiv32: stz     r1
         sta     r1+2
         stx     r1
         inc     r2                      ; bit 0 is clear after the ASL
+@next:  dey
+        bne     @loop
+        rts
+
+; The word at 0,x (on the direct page) divided by r0 (1 to $FFFF), r1 (below r0) the remainder so far: the word
+; becomes the quotient and r1 the remainder. A step's shifted remainder can reach 17 bits, the carry its 17th; it is
+; then at least r0, and the subtraction's 16 bits are right.
+udivw:  ldy     #16
+@loop:  asl     z:0,x
+        rol     r1
+        lda     r1
+        bcs     @sub
+        cmp     r0
+        bcc     @next
+@sub:   sbc     r0                      ; C is set either way
+        sta     r1
+        inc     z:0,x                   ; bit 0 is clear after the ASL
 @next:  dey
         bne     @loop
         rts
