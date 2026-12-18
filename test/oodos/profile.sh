@@ -16,7 +16,8 @@
 #
 # And oodosrun -m (oocc issue 61): PAGES.816 (pages.c) takes blocks from OODOS and gives them back, counting the most
 # it held from MEM_INFO, and is run with -m and -p both (the profiler on the heap meter): the harness's heap line,
-# read from outside, must be the program's own count.
+# read from outside, must be the program's own count. And run again, the same: the two runs' cycles must be the same
+# (oocc issue 59: the harness's clock starts at a fixed time, not the host's, so identical runs count the same cycles).
 #
 # Usage: test/oodos/profile.sh BINDIR
 set -e
@@ -141,5 +142,17 @@ if [ "$seen" != "$1 $2 $(($1 * 256))" ] || [ "$1" -lt 8 ] || [ "$2" -lt 2 ]; the
     echo "FAIL: oodosrun -m's heap ($seen) isn't PAGES.816's own count by MEM_INFO ($said)"
     exit 1
 fi
+# Again, the same run: the same cycles, from the key and from the program's start (the fixed clock, oocc issue 59)
+"$W/harness/oodosrun" -d "$W/c" -p "$W/c/again.prof" -m -l "$LBL" "$OOE/$KIT" "$CARD" "$W/c.img" \
+    "$(od -An -tu2 -j16 -N2 "$W/c/PAGES.816" | tr -d ' ')" >"$W/c/again.txt" 2>"$W/c/again-harness.txt" ||
+    { cat "$W/c/again.txt" "$W/c/again-harness.txt"; echo "FAIL: oodosrun -m -p, PAGES.816 again"; exit 1; }
+once=$(grep -E '^(cycles|profile): [0-9]+' "$W/c/harness.txt")
+again=$(grep -E '^(cycles|profile): [0-9]+' "$W/c/again-harness.txt")
+if [ -z "$once" ] || [ "$once" != "$again" ]; then
+    printf '%s\n--\n%s\n' "$once" "$again"
+    echo "FAIL: PAGES.816 run twice counted different cycles: the harness's clock isn't fixed"
+    exit 1
+fi
+echo "oodosrun: PAGES.816 run twice, the same cycles both times ($(echo "$once" | sed -n 's/^cycles: \([0-9]*\):.*/\1/p'))"
 echo "oodosrun -m: PAGES.816 held at most $1 pages in $2 blocks, by MEM_INFO from inside and by the table from outside"
 echo "oodosrun -p: the split adds up to the run's cycles; the same report by function at two load addresses"

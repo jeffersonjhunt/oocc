@@ -58,6 +58,12 @@
  * the run is the same, cycle for cycle, measured or not. stderr gets "heap: N pages (B bytes) at most, in K blocks at
  * most: LINE" for each run that started.
  *
+ * The clock (oocc issue 59): each boot's machine starts with its DS3231 at 2026-12-04 12:00:00, 0 ms into the second,
+ * not at the host's time, and it runs on the machine's own cycles from there. OODOS and the programs read the clock (its
+ * second's tick, the time a file is written), so with the host's time a run's cycles would vary between identical runs;
+ * with the same start they are the same every run, as run816's are. Every caller here is a test or a measurement, and
+ * none needs the date, so it is the default, not an option.
+ *
  * Exit 0 if the runner ran every line, none hung and none reached its stack's bottom, and the shell's prompt came
  * back; 1 if not (stdout has what the runs said, a hang's exit line with them); 2 for a bad argument.
  */
@@ -82,6 +88,9 @@ using namespace ooe::test_api;
 
 namespace
 {
+    /// The machine's clock at each boot (oocc issue 59): 2026-12-04 12:00:00, as the tests' volumes' (mkfs.oofs -T)
+    constexpr int64_t FIXED_TIME = 1796385600;
+
     std::vector<uint8_t> read_file(const char *path)
     {
         std::ifstream f(path, std::ios::binary);
@@ -330,6 +339,7 @@ int main(int argc, char **argv)
         media = std::make_shared<ooe::emu::MemoryMedia>(card, "card");
         if (!rig->load_kit(kit) || !rig->insert_sd(media))
             return rig->error();
+        rig->session().set_rtc_time(ooe::emu::Ds3231::from_seconds(FIXED_TIME), 0); // before it runs a cycle
         if (!com.until("SYSTEM:/> ", 60))
             return "no shell prompt";
         rig->type("MOUNT T: TESTS.IMG\r");

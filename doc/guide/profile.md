@@ -95,7 +95,12 @@ oodosrun -m -l "$(sh ci/fetch-card.sh --labels)" KIT CARD VOLUME STACK
 stderr gets `heap: N pages (B bytes) at most, in K blocks at most: LINE` for each run. The harness reads it from
 outside: whenever OODOS has written to the page allocator's table, it sums the program's `MF_PROG` runs there at the
 next instruction the program fetches from its own code. Nothing is linked into the program and nothing is called,
-so a run takes the same cycles measured or not. `-m` and `-p` may be given together. `util/selfhost/cc65-oo2.sh`
+so a run takes the same cycles measured or not. `-m` and `-p` may be given together.
+
+**Repeatability.** oodosrun starts each boot's clock at 2026-12-04 12:00:00, 0 ms into the second, and the clock
+runs on the machine's cycles from there (oocc#59). OODOS and the programs read it (its second's tick, a file's time),
+so with the host's time a run's cycles moved a little from run to run; with the fixed start the same run counts the
+same cycles every time, its profile and heap with them. A program that prints the date sees that one. `util/selfhost/cc65-oo2.sh`
 reports each step's heap this way.
 
 ## The commands
@@ -166,8 +171,8 @@ they check that a change helps beyond the programs it was tuned on. Don't tune t
 For each program and model it gives:
 
 - **cycles:** in run816, the profile's total less its host waits; under OODOS, the program's own and OODOS's on its
-  behalf. Both as `diff` counts them. run816's are the same every run. Under OODOS a run's vary a little, some
-  thousands in a thousand million: the OO-2's clock is the host's, and OODOS and the programs read it.
+  behalf. Both as `diff` counts them. Both are the same every run: oodosrun starts the OO-2's clock at a fixed
+  time, not the host's (oocc#59), since OODOS and the programs read it.
 - **bytes:** the program's segments in its link map, code, read-only data and data (BSS left out), the library's
   included.
 - **output:** a short hash of what the program printed (under OODOS, of the file it wrote; an object's without the
