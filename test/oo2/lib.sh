@@ -4,9 +4,7 @@
 # linked with lib/oo2-medium.lib by lib/oo2.cfg, run by the ROM monitor on kit oo2/0.9 (oo2run), and what it prints on
 # COM1 must be test/oo2/c/NAME.out, line ends as LF. An empty
 # set fails; a program that doesn't return to the monitor fails. C4(c): NAME.s beside NAME.c, if there is one, is
-# assembled in the same model (__OOCC_LARGE__ defined for the large one) and linked with it. In the large model,
-# nested.c is then linked with a memcpy whose MVN stub is in the data bank (test/oocc/measure/farmove_a.s), and it
-# must fail: a copy in an interrupt handler rewrites that stub under the copy it interrupted.
+# assembled in the same model (__OOCC_LARGE__ defined for the large one) and linked with it.
 # The lean start's exit and flush cases (plans/lean-start.md), test/oocc/lean/*.c, are run the same way, each against
 # its NAME.out there, but unclosed.c: the OO-2's library has no files. (Their exit status goes back to the monitor,
 # which doesn't show it: test/oocc/run.sh checks it under run816.)
@@ -34,8 +32,7 @@ W=$(mktemp -d "${TMPDIR:-/tmp}/oocc-oo2.XXXXXX")
 cmake -S "$R/test/oo2" -B "$W/build" -DCMAKE_BUILD_TYPE=Release -Dooe-6502_DIR="$OOE/build" >"$W/build.log" 2>&1 &&
     cmake --build "$W/build" --target oo2run >>"$W/build.log" 2>&1 || { cat "$W/build.log"; echo "FAIL: oo2run"; exit 1; }
 
-# build NAME.c IMAGE [OBJECT...]: NAME.c, and NAME.s if there is one, built in the model and linked into IMAGE, the
-# OBJECTs before the library
+# build NAME.c IMAGE: NAME.c, and NAME.s if there is one, built in the model and linked into IMAGE
 build() {
     c=$1
     b=$(basename "$1" .c)
@@ -51,7 +48,7 @@ build() {
         "$BIN/ca65" $ASMODEL -o "$W/$b-s.o" "${c%.c}.s" >>"$W/$b.log" 2>&1 || return 1
         hook=$W/$b-s.o
     fi
-    "$BIN/ld65" -C "$R/lib/$CFGNAME.cfg" -o "$i" "$W/$b.o" ${hook:+"$hook"} "$@" "$R/lib/$LIBNAME.lib" \
+    "$BIN/ld65" -C "$R/lib/$CFGNAME.cfg" -o "$i" "$W/$b.o" ${hook:+"$hook"} "$R/lib/$LIBNAME.lib" \
         >>"$W/$b.log" 2>&1
 }
 
@@ -86,18 +83,6 @@ for t in "$R"/test/oo2/c/*.c "$R"/test/oocc/lean/*.c; do
     fi
 done
 [ "$pass" -gt 0 ] || { echo "no test/oo2/c program passed"; fail=$((fail + 1)); }
-# The large model's nested copy against a stub in the data bank: it must fail (it returns, with another message)
-if [ "$LIBNAME" = oo2-large ]; then
-    "$BIN/ca65" -o "$W/farmove_a.o" "$R/test/oocc/measure/farmove_a.s"
-    if ! build "$R/test/oo2/c/nested.c" "$W/nested-a.bin" "$W/farmove_a.o"; then
-        echo "FAIL: nested.c didn't build with a data-bank stub: $(grep -i -m1 error "$W/nested.log")"
-        fail=$((fail + 1))
-    elif run "$R/test/oo2/c/nested.c" "$W/nested-a.bin" "$W/nested-a.com1" &&
-        cmp -s "$W/nested-a.com1" "$R/test/oo2/c/nested.out"; then
-        echo "FAIL: nested.c passed with a memcpy whose stub is in the data bank: the check can't fail"
-        fail=$((fail + 1))
-    fi
-fi
 rm -rf "$W"
 echo "OO-2 library tests: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

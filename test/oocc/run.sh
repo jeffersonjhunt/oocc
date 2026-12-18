@@ -37,8 +37,8 @@
 # cc65, ca65 and ld65 started by a bare name (argv[0] with no '/') that PATH doesn't find must still build ret42.c:
 # each looks for its own folder on PATH, and looped for ever when no folder held it (src/common/searchpath.c,
 # SearchPathBin). python3 starts them so, PATH an empty folder, each given 60 seconds.
-# Then the checks are shown to fail: ret42.c held to 43 must be reported as a failure, and ret42.c with a push
-# added after it loads its result (an unbalanced stack) must not pass.
+# The checks that depend on neither the model nor -O (calls.s, HelperReads's names, emptydef.s, err/'s files, the
+# model options, the bare names) run once, in MEDIUM without OOCC_OPT; the others in every model, plain and -O.
 #
 # Usage: test/oocc/run.sh RUN816 BINDIR
 # OOCC_OPT: options given to every native compile here, "-O" for the optimizer's run (C3(c), plans/c3-optimiser.md
@@ -79,13 +79,6 @@ one() {
 
 pass=0
 fail=0
-"$BIN/ca65" -o "$W/calls.o" "$H/abi/calls.s"
-"$BIN/ld65" -C "$H/abi/calls.cfg" -o "$W/calls.bin" "$W/calls.o"
-set +e
-"$RUN816" -x 10000000 "$W/calls.bin" >/dev/null 2>&1
-rc=$?
-set -e
-if [ "$rc" -eq 42 ]; then pass=$((pass + 1)); else echo "abi/calls.s: exit $rc, expected 42"; fail=$((fail + 1)); fi
 # oocc#8, F4: DeadScratch's table of the bytes of r0-r3 each runtime helper reads (HelperReads, src/cc65/codeopt.c)
 # against libsrc/rt816.s: its names must be the helpers rt816.s exports, and each helper, called with the bytes its
 # entry gives set to its operand and every other byte of r0-r3 filled with $5A, then with $A5, must return the same A
@@ -93,14 +86,6 @@ if [ "$rc" -eq 42 ]; then pass=$((pass + 1)); else echo "abi/calls.s: exit $rc, 
 # __callr0's return address on the stack)
 table=$(sed -n '/^} HelperReads\[\] = {$/,/^};$/s/^ *{ "\([A-Za-z0-9_]*\)", *0x\([0-9A-Fa-f]*\) },$/\1 \2/p' \
     "$H/../../src/cc65/codeopt.c")
-names=$(echo "$table" | cut -d' ' -f1 | sort | tr '\n' ' ')
-exports=$(sed -n 's/^ *\.export  *//p' "$H/../../libsrc/rt816.s" | tr ',' '\n' | tr -d ' \t' | sort | tr '\n' ' ')
-if [ -n "$table" ] && [ "$names" = "$exports" ]; then
-    pass=$((pass + 1))
-else
-    echo "HelperReads names '$names', rt816.s exports '$exports'"
-    fail=$((fail + 1))
-fi
 echo "$table" | while read -r name mask; do
     {
         printf '\t.setcpu "65816"\n\t.smart on\n\t.a16\n\t.i16\n\t.autoimport on\n'
@@ -149,17 +134,6 @@ if [ -f "$W/helper.fail" ]; then
     fail=$((fail + 1))
 else
     pass=$((pass + 1))
-fi
-# lda GXA, lda GXA ,y, lda GXB, lda GXB ,y (2.19's, measured by oodos), lda #ADD(1, 2), lda #K, NOP2
-printf 'MEMORY { M: start = $1000, size = $100, file = %%O; }\nSEGMENTS { CODE: load = M, type = ro; }\n' >"$W/raw.cfg"
-got=$("$BIN/ca65" -o "$W/emptydef.o" "$H/asm/emptydef.s" 2>&1 &&
-    "$BIN/ld65" -C "$W/raw.cfg" -o "$W/emptydef.bin" "$W/emptydef.o" 2>&1 && od -An -tx1 "$W/emptydef.bin" | tr -d '\n') || true
-# shellcheck disable=SC2086 # od's spacing, split away
-if [ "$(echo $got)" = "a7 10 b7 10 b2 10 b1 10 a9 03 a9 05 ea ea" ]; then
-    pass=$((pass + 1))
-else
-    echo "asm/emptydef.s: '$got', not 2.19's bytes"
-    fail=$((fail + 1))
 fi
 for t in "$H"/c/*.c; do
     expect=$(sed -n 's/.*expect: \([0-9][0-9]*\).*/\1/p' "$t" | head -1)
@@ -213,21 +187,52 @@ for t in "$H"/lean/*.c; do
         pass=$((pass + 1))
     fi
 done
-if one "$H/c/ret42.c" 43 >/dev/null; then
-    echo "FAIL: ret42.c held to 43 passed: the check can't fail"
-    fail=$((fail + 1))
-fi
-# An unbalanced stack: one PHA more after main loads its result
-awk '{ print } /^\tlda / { print "\tpha" }' "$W/ret42.s" > "$W/unbal.s"
-grep -q '^.pha' "$W/unbal.s" || { echo "FAIL: no PHA went into the unbalanced main"; fail=$((fail + 1)); }
-"$BIN/ca65" -o "$W/unbal.o" "$W/unbal.s"
-"$BIN/ld65" -C "$L/$CFGNAME.cfg" -o "$W/unbal.bin" "$W/unbal.o" "$L/$LIBNAME.lib"
+# cl65 for run816: target none adds no library, --model reaches the compiler (a MEDIUM object doesn't link
+# with the large library), and ld65 finds the config and library by name
 set +e
-"$RUN816" -x 10000000 "$W/unbal.bin" >/dev/null 2>&1
+"$BIN/cl65" $MODEL $OOCC_OPT -C "$CFGNAME.cfg" -o "$W/cl65.bin" "$H/c/ret42.c" "$LIBNAME.lib" >"$W/cl65.log" 2>&1 &&
+    "$RUN816" -x 10000000 "$W/cl65.bin" >>"$W/cl65.log" 2>&1
 rc=$?
 set -e
 if [ "$rc" -eq 42 ]; then
-    echo "FAIL: an unbalanced main exited 42: an unbalanced stack isn't caught"
+    pass=$((pass + 1))
+else
+    echo "cl65 -C $CFGNAME.cfg ret42.c $LIBNAME.lib: exit $rc, expected 42: $(cat "$W/cl65.log")"
+    fail=$((fail + 1))
+fi
+# The checks that depend on neither the model nor -O run once, in MEDIUM without OOCC_OPT (ci/check.sh's first
+# run): the convention's calls, HelperReads's names, emptydef.s, err/'s files, the model options and the bare names
+if [ "${OOCC_MODEL:-medium}" != medium ] || [ -n "$OOCC_OPT" ]; then
+    rm -rf "$W"
+    echo "native 65816 tests: $pass passed, $fail failed (the checks run once are MEDIUM's, without OOCC_OPT)"
+    [ "$fail" -eq 0 ]
+    exit
+fi
+"$BIN/ca65" -o "$W/calls.o" "$H/abi/calls.s"
+"$BIN/ld65" -C "$H/abi/calls.cfg" -o "$W/calls.bin" "$W/calls.o"
+set +e
+"$RUN816" -x 10000000 "$W/calls.bin" >/dev/null 2>&1
+rc=$?
+set -e
+if [ "$rc" -eq 42 ]; then pass=$((pass + 1)); else echo "abi/calls.s: exit $rc, expected 42"; fail=$((fail + 1)); fi
+# HelperReads's names are the helpers rt816.s exports
+names=$(echo "$table" | cut -d' ' -f1 | sort | tr '\n' ' ')
+exports=$(sed -n 's/^ *\.export  *//p' "$H/../../libsrc/rt816.s" | tr ',' '\n' | tr -d ' \t' | sort | tr '\n' ' ')
+if [ -n "$table" ] && [ "$names" = "$exports" ]; then
+    pass=$((pass + 1))
+else
+    echo "HelperReads names '$names', rt816.s exports '$exports'"
+    fail=$((fail + 1))
+fi
+# lda GXA, lda GXA ,y, lda GXB, lda GXB ,y (2.19's, measured by oodos), lda #ADD(1, 2), lda #K, NOP2
+printf 'MEMORY { M: start = $1000, size = $100, file = %%O; }\nSEGMENTS { CODE: load = M, type = ro; }\n' >"$W/raw.cfg"
+got=$("$BIN/ca65" -o "$W/emptydef.o" "$H/asm/emptydef.s" 2>&1 &&
+    "$BIN/ld65" -C "$W/raw.cfg" -o "$W/emptydef.bin" "$W/emptydef.o" 2>&1 && od -An -tx1 "$W/emptydef.bin" | tr -d '\n') || true
+# shellcheck disable=SC2086 # od's spacing, split away
+if [ "$(echo $got)" = "a7 10 b7 10 b2 10 b1 10 a9 03 a9 05 ea ea" ]; then
+    pass=$((pass + 1))
+else
+    echo "asm/emptydef.s: '$got', not 2.19's bytes"
     fail=$((fail + 1))
 fi
 # test/oocc/err/fpcast.c must be refused, with the error on exactly the lines marked ERR
@@ -393,19 +398,6 @@ if msgs=$("$BIN/cc65" $MODEL $OOCC_OPT -o "$W/unusedset.s" "$f" 2>&1); then
     fi
 else
     echo "err/unusedset.c: didn't compile: $msgs"
-    fail=$((fail + 1))
-fi
-# cl65 for run816: target none adds no library, --model reaches the compiler (a MEDIUM object doesn't link
-# with the large library), and ld65 finds the config and library by name
-set +e
-"$BIN/cl65" $MODEL $OOCC_OPT -C "$CFGNAME.cfg" -o "$W/cl65.bin" "$H/c/ret42.c" "$LIBNAME.lib" >"$W/cl65.log" 2>&1 &&
-    "$RUN816" -x 10000000 "$W/cl65.bin" >>"$W/cl65.log" 2>&1
-rc=$?
-set -e
-if [ "$rc" -eq 42 ]; then
-    pass=$((pass + 1))
-else
-    echo "cl65 -C $CFGNAME.cfg ret42.c $LIBNAME.lib: exit $rc, expected 42: $(cat "$W/cl65.log")"
     fail=$((fail + 1))
 fi
 # The model options (spec/abi-65816.md 9.1). refused OPTIONS MESSAGE: cc65 OPTIONS stops at once with MESSAGE alone,

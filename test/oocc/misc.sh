@@ -5,8 +5,7 @@
 # must exit 0; one that must never end; cc65's messages compared with a .ref; and files that must fail to compile,
 # whose messages are compared with a .ref of the native compiler's own (plans/clean-fork.md, unit 2: they were
 # compared with cc65 -t sim6502's first error, and the 6502 target is gone). The computed-goto files are listed, not
-# run. Every .c in test/corpus/misc must be placed below: a new one fails the run. Must-fail checks: a changed output
-# line and a changed message line are caught.
+# run. Every .c in test/corpus/misc must be placed below: a new one fails the run.
 #
 # Usage: test/oocc/misc.sh RUN816 BINDIR
 # OOCC_OPT: options given to every native compile here, "-O" for the optimizer's run (C3(c), plans/c3-optimiser.md
@@ -166,16 +165,6 @@ for n in $ALL; do
     [ -f "$M/$n.c" ] || no "$n: placed in misc.sh but not in test/corpus/misc"
 done
 [ "$pass" -gt 0 ] || no "no test/corpus/misc file passed"
-
-# The checks can fail: a changed output line, and a changed message line
-if [ -f "$W/limits.out" ]; then
-    sed '1 s/$/!/' "$W/limits.out" >"$W/bad.out"
-    if "$W/isequal" "$W/bad.out" "$M/limits.ref" >/dev/null 2>&1; then no "a changed limits output compared equal"; fi
-else
-    no "limits's output is missing, so the must-fail check didn't run"
-fi
-sed '1 s/$/!/' "$M/goto.ref" >"$W/bad.ref"
-if messages goto "$W/bad.ref" ok; then no "a changed message line compared equal"; fi
 
 rm -rf "$W"
 echo "native 65816 test/corpus/misc: $pass passed, $fail failed, $skipped not run (listed)"

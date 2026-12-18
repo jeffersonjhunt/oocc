@@ -8,9 +8,7 @@
 ** the key comes. Each copy fills dst from one of two sources in turn, so a copy cut short leaves the other
 ** source's bytes behind. The large model copies 24 KB from bank 6 or 8 to bank 7 (its data is in bank 4 and its
 ** heap in bank 5, oo2-large.cfg) and the handler 16 bytes within bank 9; the small model, whose pointers reach
-** bank 0 only, copies 6 KB there (its MVN has its banks fixed, so it was never at risk). lib.sh also links this,
-** in the large model, with a memcpy whose stub is in the data bank (test/oocc/measure/farmove_a.s), and it must
-** fail. */
+** bank 0 only, copies 6 KB there (its MVN has its banks fixed, so it was never at risk). */
 #include <stdio.h>
 #include <string.h>
 

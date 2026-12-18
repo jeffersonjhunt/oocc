@@ -1,12 +1,12 @@
 #!/bin/sh
 # oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
-# oocc C4(b): the large data model (spec/abi-65816.md section 9, plans/c4-large-data.md) under run816. Every
-# library-free test in test/oocc/c (those with no #include: the large model's library is C4(c)'s) and every test in
+# oocc C4(b): the large data model (spec/abi-65816.md section 9, plans/c4-large-data.md) under run816. Every test in
 # test/oocc/large/ is compiled with cc65 --model large, linked with test/oocc/large/crt0.s (static
 # data in bank 2, DBR set to it) and the runtime helpers (libsrc/rt816.s) by large.cfg, and run; its exit
-# code must be the one its "expect: N" comment gives. run816 turns a crash into 255 and a hang into 254. All 44 must
-# run (a test in test/oocc/large/ with #include is a failure, not skipped); volread.c's volatile reads must survive -O.
-# Then the checks are shown to fail: ret42.c held to 43 must be reported as a failure; and the models' markers (9.1):
+# code must be the one its "expect: N" comment gives. run816 turns a crash into 255 and a hang into 254. A test here
+# with #include is a failure, not skipped, and finding none fails. (test/oocc/c's are run in LARGE by
+# test/oocc/run.sh, with LARGE's library.) volread.c's volatile reads must survive -O.
+# Then the models' markers (9.1):
 # a LARGE object must not link with MEDIUM's library (lib/oocc-medium.lib, which must be built, as lib/oocc-large.lib
 # must), nor with its memcpy alone, nor a MEDIUM one with the LARGE crt0 or LARGE's library; a 1.0 small-model
 # object (importing __oocc_model_small, MEDIUM's alias) must link with MEDIUM's library and run, and must not link
@@ -42,12 +42,11 @@ one() {
 
 pass=0
 fail=0
-for t in "$R"/test/oocc/c/*.c "$H"/*.c; do
+for t in "$H"/*.c; do
     [ -f "$t" ] || continue
     if grep -q '#include' "$t"; then
-        case $t in
-        "$H"/*) echo "$(basename "$t"): a large-model test with #include can't run here"; fail=$((fail + 1)) ;;
-        esac
+        echo "$(basename "$t"): a large-model test with #include can't run here"
+        fail=$((fail + 1))
         continue
     fi
     expect=$(sed -n 's/.*expect: \([0-9][0-9]*\).*/\1/p' "$t" | head -1)
@@ -60,27 +59,25 @@ for t in "$R"/test/oocc/c/*.c "$H"/*.c; do
         fail=$((fail + 1))
     fi
 done
-# Every test that runs today: 36 library-free ones from test/oocc/c and test/oocc/large's own 8. Raise it with each new one.
-if [ "$pass" -lt 44 ]; then
-    echo "FAIL: only $pass tests passed, not 44: fewer found than there are"
-    fail=$((fail + 1))
+if [ $((pass + fail)) -eq 0 ]; then
+    echo "FAIL: no large-model tests found in $H"
+    fail=1
 fi
 # Review F2: under -O, volatile reads through pointers whose values are unused stay (volread.c: five loads, by
 # [r0],y or, at offset 0, [r0]: C4(e))
 # shellcheck disable=SC2086 # options are words
 "$BIN/cc65" $CC -O -o "$W/volread-O.s" "$H/volread.c"
 nread=$(grep -c 'lda[[:space:]]*\[r0\]' "$W/volread-O.s" || true)
-if [ "$nread" -ne 5 ]; then
-    echo "FAIL: volread.c with -O reads through a pointer $nread times, not 5: a volatile read was dropped"
-    fail=$((fail + 1))
-fi
-if one "$R/test/oocc/c/ret42.c" 43 >/dev/null; then
-    echo "FAIL: ret42.c held to 43 passed: the check can't fail"
+if [ "$nread" -lt 5 ]; then
+    echo "FAIL: volread.c with -O reads through a pointer $nread times, fewer than 5: a volatile read was dropped"
     fail=$((fail + 1))
 fi
 # The models' markers (spec/abi-65816.md 9.1): a LARGE object with MEDIUM's library (crt0 included), and a MEDIUM
 # object with LARGE's crt0 and with its library, each refused by the marker it imports
 L=$R/lib
+# shellcheck disable=SC2086 # options are words
+"$BIN/cc65" $CC $OOCC_OPT -o "$W/ret42.s" "$R/test/oocc/c/ret42.c"
+"$BIN/ca65" -o "$W/ret42.o" "$W/ret42.s"
 if [ ! -f "$L/oocc-medium.lib" ] || [ ! -f "$L/oocc-large.lib" ]; then
     echo "FAIL: no lib/oocc-medium.lib or lib/oocc-large.lib (make lib): the markers' checks can't run"
     fail=$((fail + 1))

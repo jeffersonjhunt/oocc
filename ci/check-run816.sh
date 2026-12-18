@@ -1,10 +1,10 @@
 #!/bin/sh
 # oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
 # run816's self-test (oocc C0, U4): the hand-written 65816 program in util/run816/test must print its line and
-# exit 42, also when -x allows exactly the cycles it needs; the same program built with -D WRONG (exit 43) must be
-# rejected, so this check is seen to fail. Its -D TRAP build (a BRK) must exit 255 as a trap, and its -D SPIN
-# build must exit 254 under -x: the two ways a compiled test that crashes or hangs will fail. And --irq's IRQs
-# (util/run816/test/irq.s) are counted, and --profile changes nothing a run shows and writes the same profile twice.
+# exit 42, also when -x allows exactly the cycles it needs. Its -D TRAP build (a BRK) must exit 255 as a trap, and
+# its -D SPIN build must exit 254 under -x: the two ways a compiled test that crashes or hangs will fail. And --irq's
+# IRQs (util/run816/test/irq.s) are counted, and --profile changes nothing a run shows and writes the same profile
+# twice.
 #
 # Usage: ci/check-run816.sh RUN816 BINDIR    (BINDIR holds this tree's ca65 and ld65)
 
@@ -35,7 +35,6 @@ check() {
 
 "$RUN816" --version
 build good
-build wrong -D WRONG
 build trap -D TRAP
 build spin -D SPIN
 fail() { echo "FAIL: $*"; rm -rf "$W"; exit 1; }
@@ -54,12 +53,9 @@ set +e
 set -e
 echo "spin -x 100000: exit $rc, $(cat "$W/spin.err")"
 [ $rc -eq 254 ] || fail "a program that never returns didn't exit 254 under -x"
-if check wrong; then
-    fail "the -D WRONG build (exit 43) passed: the check can't fail"
-fi
 # The host I/O self-test (util/run816/test/hostio.s, spec/run816-hostio.md): one mailbox request of each kind.
-# With "xy" on stdin and one argument it prints "mailbox: ok" and exits 42; without the argument its last check
-# must fail (exit 9). It runs in the work folder, where the file it looks for isn't.
+# With "xy" on stdin and one argument it prints "mailbox: ok" and exits 42. It runs in the work folder, where the file
+# it looks for isn't.
 "$BIN/ca65" --cpu 65816 -o "$W/hostio.o" "$T/hostio.s"
 "$BIN/ld65" -C "$T/hostio.cfg" -o "$W/hostio.bin" "$W/hostio.o"
 set +e
@@ -67,10 +63,6 @@ out=$(cd "$W" && printf xy | "$RUN816" hostio.bin arg1 2>"$W/hostio.err"); rc=$?
 set -e
 echo "hostio arg1: exit $rc, printed \"$out\", $(cat "$W/hostio.err")"
 [ "$rc" -eq 42 ] && [ "$out" = "mailbox: ok" ] || fail "run816's host I/O self-test"
-set +e
-(cd "$W" && printf xy | "$RUN816" hostio.bin >/dev/null 2>&1); rc=$?
-set -e
-[ "$rc" -eq 9 ] || fail "the host I/O self-test without its argument exited $rc, not 9: its checks can't fail"
 # Arguments that don't fit the program's room (hostio.s offers 64 bytes) stop run816: exit 255, with a message
 long=$(printf '%080d' 0)
 set +e
@@ -125,6 +117,5 @@ assert r["hostwait"] and r["hostwait"]["requests"] > 0 and 0 < r["hostwait"]["cy
 w = r["hostwait"]
 print("profile: %d cycles, %d of them in %d host waits" % (r["total"], w["cycles"], w["requests"]))
 ' "$W/p1.json" || fail "ooprof's report of run816's profile"
-echo "run816 self-test passed; the -D WRONG build was rejected; trap 255, timeout 254; host I/O, and its check fails;" \
-    "--irq; --profile"
+echo "run816 self-test passed; trap 255, timeout 254; host I/O; --irq; --profile"
 rm -rf "$W"

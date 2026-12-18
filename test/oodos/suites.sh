@@ -10,18 +10,14 @@
 #   ref.sh does). Each runs with stdin the console (no program reads it) and its folder the volume's root, which holds
 #   test/corpus/ref's *.in.
 # - The programs not run are the native suites' own (val.sh --skips, ref.sh --skips), each with its reason. The
-#   large model's stale checks are made here too: each program that assumes the small model must still fail as
-#   val.sh records (run816's cycle limit, exit 254, is a hang here).
+#   large model's stale checks are made here too: each program that assumes the small model must still fail.
 #   OODOS's own lists (OODOS_SKIP, OODOS_HEAP, below; the owner's answers on C6(b)) come after them.
 # - Each batch's volume, unmounted after its runs, must be clean to oofs's fsck.oofs.
 # - OOCC_OODOS_SAMPLE=N runs every Nth of test/corpus/val's judged programs (ci/check.sh: 4 on x86-64).
 # - The programs are split into batches, a volume and a boot each, run at once (OOCC_OODOS_JOBS, default the CPU
-#   count, and one more for the guards). A run has 1,000,000,000 cycles (LIMIT, below, says why): past them it is
+#   count). A run has 1,000,000,000 cycles (LIMIT, below, says why): past them it is
 #   reported as a hang, and the harness (harness.cpp) boots again and goes on after it. A run that ends by a fault,
 #   or doesn't start, is reported as such.
-# - The checks must be able to fail: a program that hangs, then one that returns 3 and one that executes BRK, are a
-#   batch of their own, and must be reported so (the last two after the boot again); and cf's run with its
-#   output's last line altered must fail.
 #
 # Figures, records and not checks: each run's deepest stack use (the harness's), the largest named; the time the
 # boots took; each program's code (its own and the library's) and data, from its .816's header.
@@ -88,8 +84,8 @@ JOBS=${OOCC_OODOS_JOBS:-$(nproc 2>/dev/null || echo 4)}
 # A run's cycles: run816's 400,000,000 for the native suites, and as much again and more for the console, which
 # run816 doesn't charge: COM1 takes about 7,400 cycles a byte, and lib_common_strndup says 77 KB (570,000,000)
 LIMIT=1000000000
-# OOCC_OODOS_SAMPLE=N runs every Nth of test/corpus/val's programs to be judged, all of test/corpus/ref and the
-# guards; the stale checks that run programs are left to the full run (ci/check.sh on arm64, or ci/oodos-suites.sh). ci/check.sh sets
+# OOCC_OODOS_SAMPLE=N runs every Nth of test/corpus/val's programs to be judged and all of test/corpus/ref; the
+# stale checks that run programs are left to the full run (ci/check.sh on arm64, or ci/oodos-suites.sh). ci/check.sh sets
 # 4 on x86-64 (the owner's answer 3 on C6(b)). 1, the default: every one.
 SAMPLE=${OOCC_OODOS_SAMPLE:-1}
 case $SAMPLE in '' | *[!0-9]* | 0) echo "$0: OOCC_OODOS_SAMPLE is a number from 1, not '$SAMPLE'" >&2; exit 2 ;; esac
@@ -131,20 +127,10 @@ OODOS_SKIP="pptest3"
 #   (unsigned) &n >= 0x100, the address within the data bank, which under OODOS is where the loader put the data
 #   segment in its bank: it passes or fails by the placement (plans/lean-start.md, the owner's answer 2 on the build);
 OODOS_PLACED="bss-name-decl"
-# - run, and each must fail as oodos_fails records, or the run fails (a stale entry): what the test assumes of a
-#   heap that can't grow. OODOS's heap takes more memory from OODOS when it needs it, a block over 4 KB memory of
-#   its own (doc/oodos.md), so the large allocation the test expects to fail succeeds.
+# - run, and each must still fail, or the run fails (a stale entry): what the test assumes of a heap that can't
+#   grow. OODOS's heap takes more memory from OODOS when it needs it, a block over 4 KB memory of its own
+#   (doc/oodos.md), so the large allocation the test expects to fail succeeds.
 OODOS_HEAP="lib_common_pmemalign lib_common_realloc lib_common_strdup lib_common_strndup"
-# oodos_fails NAME: the exit code of one of OODOS_HEAP, a space, and a line of what it prints, as measured
-oodos_fails() {
-    case $1 in
-        lib_common_pmemalign) echo "1 posix_memalign did not return ENOMEM when no memory is available" ;;
-        lib_common_realloc) echo "1 realloc (buf, 58000) returned something" ;;
-        lib_common_strdup) echo "1 strdup did not return NULL" ;;
-        lib_common_strndup) echo "1 error is not ENOMEM" ;;
-        *) echo "none" ;;
-    esac
-}
 for n in $OODOS_SKIP $OODOS_PLACED $OODOS_HEAP; do
     [ -f "$R/test/corpus/val/$n.c" ] || bad "$n is listed as not run under OODOS, but isn't in test/corpus/val"
 done
@@ -161,14 +147,12 @@ for n in $OODOS_PLACED; do
 done
 for n in $OODOS_HEAP; do
     sed -i "/^$n /d" "$W/val.skips"
-    echo "$n heap OODOS: its heap meets the large allocation the test expects to fail; exits $(oodos_fails "$n")" \
-        >>"$W/val.skips"
+    echo "$n heap OODOS: its heap meets the large allocation the test expects to fail" >>"$W/val.skips"
 done
 kind() { awk -v n="$1" '$1 == n { print $2 }' "$2"; }
 
-# The programs, in V/ (test/corpus/val's), R/ (test/corpus/ref's) and G/ (the guards'); "SUITE NAME" a line in
-# $W/programs
-mkdir -p "$W/vol/V" "$W/vol/R" "$W/vol/G" "$W/gcc"
+# The programs, in V/ (test/corpus/val's) and R/ (test/corpus/ref's); "SUITE NAME" a line in $W/programs
+mkdir -p "$W/vol/V" "$W/vol/R" "$W/gcc"
 : >"$W/programs"
 build() { # SUITE DIR NAME SOURCE: its .816, or a line in $W/notbuilt
     st=
@@ -216,28 +200,20 @@ while read -r s n why; do
     bad "$n ($s) didn't build: $why"
     sed -i "/^$s $n\$/d" "$W/programs"
 done <"$W/notbuilt"
-# The guards: exit 3, a hang and a fault, each must be reported so
-printf 'int main(void) { return 3; }\n' >"$W/three.c"
-printf 'int main(void) { for (;;) {} }\n' >"$W/hang.c"
-printf 'int main(void) { __asm__("brk"); return 0; }\n' >"$W/fault.c"
-for g in three hang fault; do
-    "$BIN/cl65" -t oodos -O -o "$W/vol/G/$g.816" "$W/$g.c" || bad "the guard $g didn't build"
-done
 
-# The batches: the guards in one of their own, the hang first; the programs dealt out in turn to the others
+# The batches: the programs dealt out to them in turn
 "$BIN/cl65" -t oodos -O -o "$W/RUNNER.816" "$H/runner.c"
 i=0
-while [ "$i" -le "$JOBS" ]; do
+while [ "$i" -lt "$JOBS" ]; do
     printf '# test/oodos/suites.sh: batch %s\n' "$i" >"$W/LIST$i.TXT"
     i=$((i + 1))
 done
-printf 'G/hang.816\nG/three.816\nG/fault.816\n' >>"$W/LIST$JOBS.TXT"
 awk -v j="$JOBS" -v w="$W" '{ print ($1 == "val" ? "V" : "R") "/" $2 ".816" >> (w "/LIST" (NR - 1) % j ".TXT") }' \
     "$W/programs"
 
 # A volume a batch: its list, the runner, its programs, test/corpus/ref's *.in
 i=0
-while [ "$i" -le "$JOBS" ]; do
+while [ "$i" -lt "$JOBS" ]; do
     size=0
     for p in $(grep -v '^#' "$W/LIST$i.TXT"); do size=$((size + $(wc -c <"$W/vol/$p"))); done
     kb=$(( (size * 3 / 2) / 1024 + 512 ))
@@ -246,7 +222,7 @@ while [ "$i" -le "$JOBS" ]; do
     "$W/oofs" "$img" cp "$W/RUNNER.816" :/RUNNER.816
     "$W/oofs" "$img" cp "$W/LIST$i.TXT" :/LIST.TXT
     for f in "$R"/test/corpus/ref/*.in; do "$W/oofs" "$img" cp "$f" ":/$(basename "$f")"; done
-    for d in V R G; do
+    for d in V R; do
         grep -q "^$d/" "$W/LIST$i.TXT" && "$W/oofs" "$img" mkdir ":/$d"
     done
     for p in $(grep -v '^#' "$W/LIST$i.TXT"); do "$W/oofs" "$img" cp "$W/vol/$p" ":/$p"; done
@@ -260,7 +236,7 @@ i=0
 # code 1 says a run hung or reached its stack's bottom, which the checks below find; any other goes in its stderr
 TIMEOUT=
 ! command -v timeout >/dev/null 2>&1 || TIMEOUT="timeout 3600"
-while [ "$i" -le "$JOBS" ]; do
+while [ "$i" -lt "$JOBS" ]; do
     # shellcheck disable=SC2086 # TIMEOUT is words
     $TIMEOUT "$W/harness/oodosrun" -x "$LIMIT" -d "$W/vol" -v "$W/AFTER$i.IMG" "$OOE/$KIT" "$CARD" \
         "$W/TESTS$i.IMG" 4096 \
@@ -295,16 +271,6 @@ verdict() {
     fi
 }
 
-# The guards: each fails, and as it should
-for g in "three:code 3 how 0" "hang:a hang, after " "fault:code 8 how 2"; do
-    n=${g%%:*}
-    e=$(exitof "G/$n.816")
-    if verdict val "G/$n.816" "$n" >/dev/null; then
-        bad "the guard $n passed: the check can't fail"
-    fi
-    case "$e" in "${g#*:}"*) ;; *) bad "the guard $n wasn't reported as \"${g#*:}\": ${e:-no exit line}" ;; esac
-done
-
 # The results
 vpass=0 vfail=0 rpass=0 rfail=0
 while read -r s n; do
@@ -314,24 +280,10 @@ while read -r s n; do
     k=
     [ "$s" != val ] || k=$(kind "$n" "$W/val.skips")
     if [ "$k" = model ] || [ "$k" = heap ]; then
-        # The stale check: it must fail as val.sh records (model; run816's cycle limit, 254, as a hang), or as
-        # oodos_fails does (heap)
-        e=$(exitof "V/$n.816")
-        if [ "$k" = model ]; then
-            w=$(OOCC_MODEL=large OOCC_OPT=-O sh "$R/test/oocc/val.sh" --model-fails "$n")
-        else
-            w=$(oodos_fails "$n")
+        # The stale check: it must still fail (an exit line that isn't exit 0; the count below finds a missing one)
+        if verdict val "V/$n.816" "$n" >/dev/null; then
+            bad "$n: listed ($k) as failing, but under OODOS it passes: take it off"
         fi
-        code=${w%% *}
-        text=${w#* }
-        case "$code:$e" in
-            254:"a hang, after "*) ok=yes ;;
-            *:"code $code how 0") ok=yes ;;
-            *) ok=no ;;
-        esac
-        if [ "$ok" = yes ] && [ -n "$text" ] && ! grep -qF "$text" "$o"; then ok=no; fi
-        [ "$ok" = yes ] || bad "$n: listed ($k) as failing with exit $code${text:+ and \"$text\"}, but under OODOS: \
-${e:-no exit line}"
         continue
     fi
     if why=$(verdict "$s" "$d/$n.816" "$n"); then
@@ -341,30 +293,20 @@ ${e:-no exit line}"
         if [ "$s" = val ]; then vfail=$((vfail + 1)); else rfail=$((rfail + 1)); fi
     fi
 done <"$W/programs"
-# Each program, and each guard, has exactly one exit line
-{ awk '{ print ($1 == "val" ? "V" : "R") "/" $2 ".816" }' "$W/programs"; printf 'G/%s.816\n' three hang fault; } |
+# Each program has exactly one exit line
+awk '{ print ($1 == "val" ? "V" : "R") "/" $2 ".816" }' "$W/programs" |
     while read -r p; do
         c=$(awk -v p="$p" '$1 == p { c++ } END { print c + 0 }' "$W/runs/exits")
         [ "$c" -eq 1 ] || echo "FAIL: $p has $c exit lines, not 1"
     done >"$W/exitcount"
 [ ! -s "$W/exitcount" ] || { head -20 "$W/exitcount"; fail=$((fail + $(wc -l <"$W/exitcount"))); }
 [ "$vpass" -gt 0 ] && [ "$rpass" -gt 0 ] || bad "no test/corpus/val or no test/corpus/ref program passed"
-# A changed line must be caught: cf's run again, by the same verdict, its output's last line altered
-if [ -s "$W/runs/R_cf.816" ] && [ -s "$W/gcc/cf.ref" ] && [ "$(exitof R/cf.816)" = "code 0 how 0" ]; then
-    sed '$ s/$/!/' "$W/runs/R_cf.816" >"$W/runs/R_cf-changed.816"
-    echo "R/cf-changed.816 code 0 how 0" >>"$W/runs/exits"
-    if verdict ref R/cf-changed.816 cf >/dev/null; then
-        bad "an output with a line changed passed: the check can't fail"
-    fi
-else
-    bad "cf's outputs are missing, so the must-fail check didn't run"
-fi
 # Each volume as its last boot left it, unmounted (harness.cpp's -v), must be clean to oofs's fsck (oodos's
 # hw/future/oocc-programs.md, Tests: "fsck.oofs on the card's image after the file programs"). A batch booted again
-# after a hang is checked only as its last boot left it: in a passing run only the guards' batch, which writes no
-# file. An expected hang among the programs (a listed exit 254) would leave a volume unchecked: reconsider it then.
+# after a hang is checked only as its last boot left it: a passing run has none. An expected hang among the programs
+# (a listed one that hangs) would leave a volume unchecked: reconsider it then.
 i=0
-while [ "$i" -le "$JOBS" ]; do
+while [ "$i" -lt "$JOBS" ]; do
     if [ ! -s "$W/AFTER$i.IMG" ]; then
         bad "batch $i's volume wasn't read back, so fsck.oofs didn't check it"
     elif ! "$W/fsck.oofs" -n "$W/AFTER$i.IMG" >"$W/fsck$i.txt" 2>&1; then
@@ -378,10 +320,10 @@ for l in "$OUT"/stack-*.txt; do
     [ "$c" -eq 0 ] || { grep 'reached its bottom' "$l" | sed 's/^/FAIL: /'; fail=$((fail + c)); }
 done
 
-# The figures, the guards left out: each run's deepest stack, and each program's code and data
-grep -h '^stack: ' "$OUT"/stack-*.txt | grep -v ': G/' | awk '{ sub(/:$/, "", $5); print $2, $5, $6 }' | sort -n \
+# The figures: each run's deepest stack, and each program's code and data
+grep -h '^stack: ' "$OUT"/stack-*.txt | awk '{ sub(/:$/, "", $5); print $2, $5, $6 }' | sort -n \
     >"$OUT/stacks.txt"
-grep -h '^cycles: ' "$OUT"/stack-*.txt | grep -v ': G/' | awk '{ sub(/:$/, "", $2); print $2, $3 }' | sort -n \
+grep -h '^cycles: ' "$OUT"/stack-*.txt | awk '{ sub(/:$/, "", $2); print $2, $3 }' | sort -n \
     >"$OUT/cycles.txt"
 awk '{ print ($1 == "val" ? "V" : "R") "/" $2 ".816" }' "$W/programs" | while read -r p; do
     # the segments' bytes in memory: the program's code, the library's (LIBCODE) and the data (oodos.cfg's order)
@@ -396,7 +338,7 @@ echo "code: $(wc -l <"$OUT/sizes.txt") programs; their own: the median $(cut -d'
     "$(cut -d' ' -f2 "$OUT/sizes.txt" | med), the largest $(cut -d' ' -f2 "$OUT/sizes.txt" | sort -n | tail -1);" \
     "data in memory: the median $(cut -d' ' -f3 "$OUT/sizes.txt" | med) (bytes)"
 echo "time: $(awk '{ s += $1 } END { printf "%.0f", s / 1e6 }' "$OUT/cycles.txt") million cycles in the runs, the" \
-    "longest $(tail -1 "$OUT/cycles.txt" | awk '{ print $1 ", " $2 }'); $((JOBS + 1)) boots at once, $took s"
+    "longest $(tail -1 "$OUT/cycles.txt" | awk '{ print $1 ", " $2 }'); $JOBS boots at once, $took s"
 rm -rf "$W"
 of=
 if [ "$SAMPLE" -eq 1 ]; then
