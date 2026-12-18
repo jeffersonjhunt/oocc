@@ -6,7 +6,8 @@
 #
 # - The files, each in one of three ways by its place in the list, in turn: `-t oodos -O` (LARGE, optimised),
 #   `-t oodos` and `-O` (MEDIUM): "cd T:/" then "CC65.816 OPTIONS -I include -o out/FILE.s FILE.c", from a volume
-#   holding the files under their paths in the tree, include/, out/'s empty folders, CC65.816 and RUNNER.816.
+#   holding the files under their paths in the tree, the headers in their folders (yacc.c's common.h), include/,
+#   out/'s empty folders, CC65.816 and RUNNER.816.
 # - The files are dealt out to batches, the longest first, a volume and a boot each, run at once (OOCC_OODOS_JOBS,
 #   default the CPU count).
 # - The same lists, their cd lines made the host's, run by runner.c's host build with the host's cc65 (argv[0] "",
@@ -19,6 +20,11 @@
 # runner), test/corpus/val/float-const-convert.c (floating constants converted, common/fp.c) and
 # test/oocc/err/fpcast.c (a file the compiler refuses). "all", the default, adds test/corpus/ref, test/corpus/val,
 # test/corpus/misc and test/oocc/err: every C file there.
+#
+# One run there is expected to differ, by a limit doc/oodos.md gives: test/oocc/err/bigfunc.c's body is one line of
+# 139,267 bytes once its macros are expanded, more than a string can be in CC65.816 (32,768 bytes), so on the OO-2
+# it must say "cc65: Out of memory - a string of more than 32768 bytes" and exit 1 where the host refuses its
+# function. That run is checked against that, as strictly as any other against the host's, and named as expected.
 #
 # Figures, records and not checks: CC65.816's size (file, code, data), its cycles per run (the median and the
 # largest), the deepest stack, and the time the boots took.
@@ -47,8 +53,9 @@ rm -rf "$OUT"/com1-*.txt "$OUT"/stack-*.txt "$OUT/differ"
 mkdir -p "$OUT"
 HOSTCC=${HOSTCC:-gcc}
 JOBS=${OOCC_OODOS_JOBS:-$(nproc 2>/dev/null || echo 4)}
-# A run's cycles: a compile of 1,000 lines with -O takes a few thousand million
-LIMIT=20000000000
+# A run's cycles: a compile of 1,000 lines with -O takes a few thousand million, and the corpus's longest
+# (compare-rev32.c with -O) about 27,500 million
+LIMIT=40000000000
 
 fail=0
 bad() { echo "FAIL: $*"; fail=$((fail + 1)); }
@@ -105,13 +112,19 @@ awk -v w="$W" '
         print line " -I include -o out/" s " " $3 > (w "/LIST" batch[$1] ".TXT")
     }' "$W/batches" "$W/runlist"
 
-# The tree the compiler reads: the files and include/, and out/'s empty folders
+# The tree the compiler reads: the files, the headers in their folders (which they include as "common.h"), and
+# include/, and out/'s empty folders
 mkdir -p "$W/tree/out"
 cp -r "$R/include" "$W/tree/include"
 while read -r f; do
     mkdir -p "$W/tree/$(dirname "$f")" "$W/tree/out/$(dirname "$f")"
     cp "$R/$f" "$W/tree/$f"
 done <"$W/files"
+sed 's#/[^/]*$##' "$W/files" | sort -u | while read -r d; do
+    for h in "$R/$d"/*.h; do
+        [ ! -f "$h" ] || cp "$h" "$W/tree/$d/"
+    done
+done
 
 # The volume: made once, and copied for each batch with its list
 kb=$(( $(du -sk "$W/tree" | cut -f1) * 3 + $(du -sk "$W/tools/CC65.816" | cut -f1) * 2 + 2048 ))
@@ -145,7 +158,7 @@ done
 # The boots, at once (bounded as suites.sh's are)
 start=$(date +%s)
 TIMEOUT=
-! command -v timeout >/dev/null 2>&1 || TIMEOUT="timeout 3600"
+! command -v timeout >/dev/null 2>&1 || TIMEOUT="timeout 7200"
 i=0
 while [ "$i" -lt "$JOBS" ]; do
     # shellcheck disable=SC2086 # TIMEOUT is words
@@ -190,6 +203,18 @@ done
 split oo2 "$@"
 split host "$W/host.txt"
 touch "$W/runs/oo2/index" "$W/runs/oo2/exit" "$W/runs/host/index" "$W/runs/host/exit"
+# expected FILE EXIT SAID: the run of FILE, if there is one, must exit and say these on the OO-2, not the host's
+expected() {
+    k=$(awk -v f=" $1" 'substr($0, length($0) - length(f) + 1) == f { print NR; exit }' "$W/runs/host/index")
+    [ -n "$k" ] || return 0
+    printf '%s\n' "$3" >"$W/runs/host/$(printf '%05d' "$k")"
+    awk -v k="$k" -v e="$2" 'NR == k { $0 = e } { print }' "$W/runs/host/exit" >"$W/exit.new"
+    mv "$W/exit.new" "$W/runs/host/exit"
+    echo "expected: $(sed -n "${k}p" "$W/runs/host/index"): the OO-2's string limit (doc/oodos.md)"
+    nexpected=$((nexpected + 1))
+}
+nexpected=0
+expected test/oocc/err/bigfunc.c "exit: code 1 how 0" "cc65: Out of memory - a string of more than 32768 bytes"
 if ! cmp -s "$W/runs/oo2/index" "$W/runs/host/index"; then
     bad "the OO-2 ran other commands than the host: $(diff "$W/runs/host/index" "$W/runs/oo2/index" | head -3 | tr '\n' '|')"
 fi
@@ -258,7 +283,11 @@ awk '{ sub(/:$/, "", $2); print $2 }' "$OUT/cycles.txt" | sort -n |
 grep -h '^stack: ' "$OUT"/stack-*.txt | awk '{ print $2 }' | sort -n | tail -1 | sed 's/^/stack: the deepest /; s/$/ bytes/'
 echo "time: $JOBS boots at once, $took s; $nruns runs, $nsame files the host's of $(wc -l <"$W/files.host")"
 if [ "$fail" -eq 0 ]; then
-    echo "cc65 on OODOS ($SUBSET): all passed"
+    if [ "$nexpected" -eq 0 ]; then
+        echo "cc65 on OODOS ($SUBSET): all passed"
+    else
+        echo "cc65 on OODOS ($SUBSET): all passed ($nexpected run as expected by a documented limit)"
+    fi
 else
     echo "cc65 on OODOS ($SUBSET): $fail failed"
     exit 1

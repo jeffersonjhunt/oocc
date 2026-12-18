@@ -358,10 +358,9 @@ pointers holds at most 16,382) limits one source file to roughly 25-45 KB of cod
 
 `make oodos-tools` builds `oodos/CC65.816` too: the compiler, from the same sources as the host's, linked the same
 way (LARGE, its code in nine banks of its own and the library's), with OODOS's largest stack, 16,384 bytes. Its
-flags are 32 bits in types of their own, so they keep their high bits where `unsigned` is 16. It is for small files
-so far: on test/oodos's C files it writes what the host's cc65 writes, and `test/oodos/cc.sh` checks that, but over
-the whole of cc65's test corpus it still differs from the host in places (with `-O`, it keeps locals in registers
-less often than the host does). As with ca65, no search path is built in: give `-I` the folder of `include/`.
+flags are 32 bits in types of their own, so they keep their high bits where `unsigned` is 16. Over cc65's test
+corpus it writes what the host's cc65 writes, but for one file past a limit below, and `test/oodos/cc.sh` checks
+that. As with ca65, no search path is built in: give `-I` the folder of `include/`.
 
 ```
 CC65.816 -t oodos -I T:/OOCC/INCLUDE -o HELLO.S HELLO.C
@@ -372,12 +371,16 @@ includes counted apart, has at most 65,535 lines; a `#line` past that is reporte
 largest, and a deep enough expression or statement nesting can still reach its bottom. No block of memory is more
 than a bank, so cc65's lists (its collections, a function's code among them) keep their items in chunks of
 4,096 once they have more, and a list holds at most 61,440: a function whose code, before `-O`, is more lines than
-that stops with "Out of memory".
+that stops with "Out of memory". A string is at most 32,768 bytes (its length is an `unsigned`), so a line, once
+its macros are expanded, is too: a longer one stops with "Out of memory - a string of more than 32768 bytes".
+test/oocc/err/bigfunc.c, whose body expands to one line of 139,267 bytes, stops so where the host refuses its
+function for its size.
 
 `test/oodos/cc.sh` runs CC65.816 as `asm.sh` runs the assembler: each compile on the OO-2 against the same command
 run by the host's cc65 on a copy of the same files, the messages, exit and output compared. The gate runs a subset
 (`OOCC_OODOS_CC=subset`: test/oodos's C files and two of the corpus's, 7 runs, about a minute and a half on 16
-CPUs); `OOCC_OODOS_CC=all` adds the corpus, about half an hour there. `util/selfhost/cc65-oo2.sh` compiles,
+CPUs); `OOCC_OODOS_CC=all` adds the corpus, about half an hour there. Its one expected difference is bigfunc.c's,
+by the string limit above: cc.sh checks that run against that message and says it ran as expected. `util/selfhost/cc65-oo2.sh` compiles,
 assembles and links test/corpus/ref/yacc.c on the OO-2 and reports each step's time, heap and stack: run by hand,
 outside the gate.
 
