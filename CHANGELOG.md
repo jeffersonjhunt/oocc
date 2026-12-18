@@ -14,6 +14,11 @@ tag's Gitea release.
   (`test/oodos/cc.sh`'s subset). **Not yet:** its heap isn't measured (`util/selfhost/cc65-oo2.sh`'s meter
   still fails). Its line numbers
   are 16 bits: a file of more than 65,535 lines is out of its reach (doc/oodos.md).
+- **cc65 on the OO-2 reads `inline` and bit-fields as the host's does** (oocc#47): three values were `unsigned`,
+  16 bits on the 65816, where they need 32. `inline` was read and dropped, so an inline function was refused; a
+  struct initializer's bit-fields stopped the compile at the first `long` one over 16 bits ("Check failed:
+  SI.ValBits"); and storing to a bit-field over 16 bits cleared the other bits of its high word. They are now
+  32 bits on both. The host's output is unchanged.
 - **cc65 on the OO-2 keeps locals in r4-r7 as the host's does** (oocc#46): the optimiser's register promotion marked
   a stack depth it didn't know with -100000 in an `int`, which a 16-bit `int` keeps as 31,072, so the mark was never
   found and CC65.816 moved no local into r4-r7. The mark is now `INT_MIN`. The host's output is unchanged; on the

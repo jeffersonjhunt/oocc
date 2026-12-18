@@ -80,7 +80,10 @@ typedef struct StructInitData StructInitData;
 struct StructInitData {
     unsigned    Size;                   /* Size of struct */
     unsigned    Offs;                   /* Current offset in struct */
-    unsigned    BitVal;                 /* Summed up bit-field value */
+    uint32_t    BitVal;                 /* Summed up bit-field value (oocc: the
+                                        ** host's 32 bits, an unsigned's 16 on
+                                        ** the 65816)
+                                        */
     unsigned    ValBits;                /* Valid bits in Val */
 };
 

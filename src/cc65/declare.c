@@ -200,8 +200,10 @@ static int ParseFuncSpecClass (DeclSpec* Spec)
 ** was duplicated or disallowed.
 */
 {
-    /* Check the function specifiers given */
-    unsigned FuncSpec = ParseOneFuncSpec ();
+    /* Check the function specifiers given (oocc: a SymFlags, as SC_INLINE
+    ** and SC_NORETURN are above an int's 16 bits on the 65816)
+    */
+    SymFlags FuncSpec = ParseOneFuncSpec ();
 
     if (FuncSpec == 0) {
         return 0;
