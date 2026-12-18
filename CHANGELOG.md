@@ -51,6 +51,23 @@ tag's Gitea release.
   (every folder, sorted), COPY copies it whole; `OOFS.BIN@oodos` is the cycles in OOFS.BIN's code over all the OODOS
   runs. So the optimizer's work is judged on what users of OODOS wait on, not only on the compiler's own tools.
 
+- **`test/oodos/sameobj.py` leaves out the source files' recorded times** (oocc#66): ca65 records each source
+  file's last-changed time in an object's file table, so an object assembled on the OO-2 differed from the host's
+  there even when its code was the same (`util/selfhost/cc65-oo2.sh`'s yacc.o). Those times are now left out, as
+  the assembly's own time was.
+- **The tests guard real failures only** (oocc#72, the test audit): the must-fail demonstrations run as standing
+  steps (a program held to the wrong exit, a checker fed an altered line, a stub built to fail) are gone: run every
+  gate, they guarded nothing. So are the hand-kept figures: `test/oodos/run.sh` counts LIST.TXT's lines,
+  `test/oocc/large/run.sh` no longer counts its programs, and `ci/check-banner.sh` reads the version from
+  `src/common/version.c`. The checks that depend on neither the model nor `-O` run once, not in all four runs, and
+  a stale list's programs must still fail, not with a measured exit and message. volread.c's volatile loads under
+  `-O` are still exactly five: a read added is as wrong as one dropped.
+- **The docs match the code** (oocs#21, the documentation audit): doc/oodos.md's oodos pin and name check, the
+  freestanding libraries' `<far.h>` functions, MEDIUM where "the small data model" was, oodos's retired `mk816.py`
+  and the three OODOS skip lists; doc/style.md's checks; doc/release/PROCEDURE.md's banner check, gate lock and
+  merge (a pull request the owner merges); spec/run816-hostio.md's data banks in LARGE; and spec/abi-65816.md's
+  SMALL, measured and kept planned.
+
 ## 1.6.0 (2026-12-17, tag `oocc-1.6.0`)
 
 Since 1.5.0: cc65 runs on the OO-2 and compiles cc65's whole test corpus as the host's cc65 does, `--data-model` is
