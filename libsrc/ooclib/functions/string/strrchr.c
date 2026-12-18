@@ -41,6 +41,7 @@ int main( void )
     TESTCASE( strrchr( abcde, 'e' ) == &abcde[4] );
     TESTCASE( strrchr( abcde, 'a' ) == &abcde[0] );
     TESTCASE( strrchr( abccd, 'c' ) == &abccd[3] );
+    TESTCASE( strrchr( abccd, 'x' ) == NULL );
     return TEST_RESULTS;
 }
 

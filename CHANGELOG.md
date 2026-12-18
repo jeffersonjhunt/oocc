@@ -10,6 +10,13 @@ tag's Gitea release.
   named it after the nearest OODOS label (`mg_p`). The harness now counts code on the program's own stack as the
   program's and writes a `stack` line, and ooprof lists it as `(block-move stubs on the stack)`. Nothing runs faster;
   the split is right: in EDIT's P6 profile (oocc#88), OODOS on EDIT's behalf is 4.8 M cycles, not 27.1 M.
+- **`strchr`, `strrchr`, `strcpy` and `memchr` in assembly** (oocc#90): `libsrc/string/`, in both models, as
+  `memcpy` and `memmove` are, in place of PDCLib's C loops (48 to 65 cycles a character): a loop with 8-bit A, about
+  17 to 19 cycles a character; `strrchr` now goes through the string once. `<far.h>`'s `_fstrchr`, `_fstrrchr`,
+  `_fstrcpy` and `_fmemchr` for MEDIUM are the same routines. What they return is as before; PDCLib's tests for the
+  four run against them (`test/oocc/ooclib.sh`), and `strrchr`'s has a case for a character that isn't there. In
+  EDIT's P6 profile (oocc#88) the four cost 4.6 M cycles, not 16.6 M: EDIT's busy cycles 159.6 M to 147.6 M (−7.5%),
+  its start and loading a 40 KB file 3.3 s to 2.2 s.
 
 ## 1.7.0 (2026-12-18, tag `oocc-1.7.0`)
 
