@@ -3,7 +3,13 @@
 oocc's releases, newest first, and what has changed on main since the last. Each release's full notes are on its
 tag's Gitea release.
 
-## Unreleased (1.7)
+## 1.7.0 (2026-12-18, tag `oocc-1.7.0`)
+
+Since 1.6.0: faster code, found with 1.6's profiler and benchmark set. The runtime's 32-bit divide, an unsigned `%`
+by a power of two, and OODOS's malloc and free cost fewer cycles: on the set, CA65.816 is 16.8% faster, LD65.816
+12.8%, CC65.816 10.3%, the shell's DIR 10.0% and the MEDIUM and LARGE programs up to 28%. The set now has
+OOFS.BIN, DIR and COPY, OODOS cycle figures are exact, and the tests run on OODOS 2.11. What 1.6.0 compiled is
+generated as before, but an unsigned `%` by a power of two; the divide and the heap give the same results as before.
 
 - **OODOS's malloc cuts new blocks from the top** (oocc#80, design B): `libsrc/oodos/heap.c` keeps one free block at
   an arena's end, the top, out of the size-class lists. malloc takes a new block from the top by moving its start.
@@ -50,6 +56,23 @@ tag's Gitea release.
   commit, and runs every OODOS program in the set on a copy of the card with that OOFS.BIN. DIR lists `include/`
   (every folder, sorted), COPY copies it whole; `OOFS.BIN@oodos` is the cycles in OOFS.BIN's code over all the OODOS
   runs. So the optimizer's work is judged on what users of OODOS wait on, not only on the compiler's own tools.
+
+- **`test/oodos/sameobj.py` leaves out the source files' recorded times** (oocc#66): ca65 records each source
+  file's last-changed time in an object's file table, so an object assembled on the OO-2 differed from the host's
+  there even when its code was the same (`util/selfhost/cc65-oo2.sh`'s yacc.o). Those times are now left out, as
+  the assembly's own time was.
+- **The tests guard real failures only** (oocc#72, the test audit): the must-fail demonstrations run as standing
+  steps (a program held to the wrong exit, a checker fed an altered line, a stub built to fail) are gone: run every
+  gate, they guarded nothing. So are the hand-kept figures: `test/oodos/run.sh` counts LIST.TXT's lines,
+  `test/oocc/large/run.sh` no longer counts its programs, and `ci/check-banner.sh` reads the version from
+  `src/common/version.c`. The checks that depend on neither the model nor `-O` run once, not in all four runs, and
+  a stale list's programs must still fail, not with a measured exit and message. volread.c's volatile loads under
+  `-O` are still exactly five: a read added is as wrong as one dropped.
+- **The docs match the code** (oocs#21, the documentation audit): doc/oodos.md's oodos pin and name check, the
+  freestanding libraries' `<far.h>` functions, MEDIUM where "the small data model" was, oodos's retired `mk816.py`
+  and the three OODOS skip lists; doc/style.md's checks; doc/release/PROCEDURE.md's banner check, gate lock and
+  merge (a pull request the owner merges); spec/run816-hostio.md's data banks in LARGE; and spec/abi-65816.md's
+  SMALL, measured and kept planned.
 
 ## 1.6.0 (2026-12-17, tag `oocc-1.6.0`)
 
