@@ -68,8 +68,8 @@ fi
 # shellcheck disable=SC2086 # options are words
 "$BIN/cc65" $CC -O -o "$W/volread-O.s" "$H/volread.c"
 nread=$(grep -c 'lda[[:space:]]*\[r0\]' "$W/volread-O.s" || true)
-if [ "$nread" -lt 5 ]; then
-    echo "FAIL: volread.c with -O reads through a pointer $nread times, fewer than 5: a volatile read was dropped"
+if [ "$nread" -ne 5 ]; then
+    echo "FAIL: volread.c with -O reads through a pointer $nread times, not 5: a volatile read was dropped or added"
     fail=$((fail + 1))
 fi
 # The models' markers (spec/abi-65816.md 9.1): a LARGE object with MEDIUM's library (crt0 included), and a MEDIUM
