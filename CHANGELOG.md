@@ -11,9 +11,14 @@ tag's Gitea release.
 - **cc65 on the OO-2, for small files** (part of oocc#2): `make oodos-tools` builds `oodos/CC65.816` beside
   CA65.816 and LD65.816, the compiler as an OODOS program, LARGE, its code split across nine banks, with OODOS's
   largest stack (16 KB). On test/oodos's C files it writes what the host's cc65 writes, and the gate checks that
-  (`test/oodos/cc.sh`'s subset). **Not yet:** its heap isn't measured (`util/selfhost/cc65-oo2.sh`'s meter
-  still fails). Its line numbers
-  are 16 bits: a file of more than 65,535 lines is out of its reach (doc/oodos.md).
+  (`test/oodos/cc.sh`'s subset). Its line numbers are 16 bits: a file of more than 65,535 lines is out of its
+  reach (doc/oodos.md).
+- **The heap measured from outside** (oocc#61): `oodosrun -m` reports the most pages (and bytes) each program held
+  from `MEM_ALLOC` at once, read from OODOS's page allocator's table through the card's labels, as `MEM_INFO`
+  counts it, with nothing linked into the program: a run takes the same cycles measured or not
+  (doc/guide/profile.md). `util/selfhost/cc65-oo2.sh` uses it and runs `make oodos-tools`' programs as they are;
+  `util/selfhost/heapmeter.c`, which called `MEM_INFO` from inside the `MEM_ALLOC` path and changed the run it
+  measured, is removed. `test/oodos/profile.sh` checks the count against a small program's own by `MEM_INFO`.
 - **cc65 on the OO-2 reads `inline` and bit-fields as the host's does** (oocc#47): three values were `unsigned`,
   16 bits on the 65816, where they need 32. `inline` was read and dropped, so an inline function was refused; a
   struct initializer's bit-fields stopped the compile at the first `long` one over 16 bits ("Check failed:

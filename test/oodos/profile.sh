@@ -14,6 +14,10 @@
 #     its memory, found in the page allocator's table.)
 #   - ooprof's diff of the two runs finds their output the same.
 #
+# And oodosrun -m (oocc issue 61): PAGES.816 (pages.c) takes blocks from OODOS and gives them back, counting the most
+# it held from MEM_INFO, and is run with -m and -p both (the profiler on the heap meter): the harness's heap line,
+# read from outside, must be the program's own count.
+#
 # Usage: test/oodos/profile.sh BINDIR
 set -e
 [ $# -ge 1 ] || { echo "usage: $0 BINDIR" >&2; exit 2; }
@@ -114,4 +118,28 @@ sys.exit(0 if ok else 1)
 EOF
 python3 -I "$R/util/profile/ooprof.py" diff "$W/a/prof" "$W/b/prof" >"$W/diff.txt" ||
     { cat "$W/diff.txt"; echo "FAIL: ooprof diff of the two runs"; exit 1; }
+# -m: PAGES.816's heap, from outside and from inside
+mkdir -p "$W/c"
+"$BIN/cl65" -t oodos -O -o "$W/c/PAGES.816" "$H/pages.c"
+printf 'PAGES.816\n' >"$W/c/LIST.TXT"
+"$W/mkfs.oofs" -q -s 1024K -b 1024 -n 4096 -L Tests -T 2026-12-04T12:00:00 "$W/c.img"
+for f in PAGES.816 LIST.TXT; do "$W/oofs" "$W/c.img" cp "$W/c/$f" ":/$f"; done
+"$W/oofs" "$W/c.img" cp "$W/a/RUNNER.816" :/RUNNER.816
+if ! "$W/harness/oodosrun" -d "$W/c" -p "$W/c/pages.prof" -m -l "$LBL" "$OOE/$KIT" "$CARD" "$W/c.img" \
+    "$(od -An -tu2 -j16 -N2 "$W/c/PAGES.816" | tr -d ' ')" >"$W/c/com1.txt" 2>"$W/c/harness.txt"; then
+    cat "$W/c/com1.txt" "$W/c/harness.txt"
+    echo "FAIL: oodosrun -m -p"
+    exit 1
+fi
+said=$(sed -n 's/^pages \([0-9]*\) blocks \([0-9]*\)$/\1 \2/p' "$W/c/com1.txt")
+seen=$(sed -n 's/^heap: \([0-9]*\) pages (\([0-9]*\) bytes) at most, in \([0-9]*\) blocks at most: PAGES\.816$/\1 \3 \2/p' \
+    "$W/c/harness.txt")
+set -- $said
+case "$said" in *[0-9]*) ;; *) cat "$W/c/com1.txt"; echo "FAIL: PAGES.816 said no count"; exit 1 ;; esac
+if [ "$seen" != "$1 $2 $(($1 * 256))" ] || [ "$1" -lt 8 ] || [ "$2" -lt 2 ]; then
+    cat "$W/c/com1.txt" "$W/c/harness.txt"
+    echo "FAIL: oodosrun -m's heap ($seen) isn't PAGES.816's own count by MEM_INFO ($said)"
+    exit 1
+fi
+echo "oodosrun -m: PAGES.816 held at most $1 pages in $2 blocks, by MEM_INFO from inside and by the table from outside"
 echo "oodosrun -p: the split adds up to the run's cycles; the same report by function at two load addresses"

@@ -4,7 +4,7 @@
  * @brief oocc C6(a) and C6(b): programs built by cl65 -t oodos run under OODOS 2.x on the emulated OO-2
  *        (plans/c6-oodos-programs.md, part 6 and C6(b)), against ooe-6502's test API, as test/oo2's runners are.
  *
- *   oodosrun [-x CYCLES] [-d DIR] [-v FILE] [-p FILE -l BOOT.lbl] KIT CARD VOLUME STACK [KEYS...]
+ *   oodosrun [-x CYCLES] [-d DIR] [-v FILE] [-p FILE] [-m] [-l BOOT.lbl] KIT CARD VOLUME STACK [KEYS...]
  *
  * CARD is OODOS's published card (ci/fetch-card.sh); VOLUME an OOFS image (test/oodos/run.sh and suites.sh make it
  * with mkfs.oofs and oofs, from the oofs pin), which is added to the card's FAT side as TESTS.IMG, in memory: the
@@ -53,10 +53,16 @@
  * machine's cycles from the program's start to its exit line) and the split. A program whose segments aren't found
  * is a failure (exit 1).
  *
+ * With -m (oocc issue 61, oodos_heap.h), each run's program is watched from its start to its exit line for what it
+ * holds from MEM_ALLOC, read from the page allocator's table (-l BOOT.lbl), as MEM_INFO counts it but from outside:
+ * the run is the same, cycle for cycle, measured or not. stderr gets "heap: N pages (B bytes) at most, in K blocks at
+ * most: LINE" for each run that started.
+ *
  * Exit 0 if the runner ran every line, none hung and none reached its stack's bottom, and the shell's prompt came
  * back; 1 if not (stdout has what the runs said, a hang's exit line with them); 2 for a bad argument.
  */
 
+#include "oodos_heap.h"
 #include "oodos_profile.h"
 #include "ooe/test_api.h"
 #include "sd_media.h"
@@ -237,9 +243,12 @@ int main(int argc, char **argv)
 {
     uint64_t limit = 0;
     std::string dir, volout, profile, labels;
+    bool heap = false;
     int a = 1;
     for (; a + 1 < argc && argv[a][0] == '-'; a += 2)
-        if (std::strcmp(argv[a], "-x") == 0)
+        if (std::strcmp(argv[a], "-m") == 0)
+            heap = true, --a; // (no value)
+        else if (std::strcmp(argv[a], "-x") == 0)
             limit = std::strtoull(argv[a + 1], nullptr, 0);
         else if (std::strcmp(argv[a], "-d") == 0)
             dir = argv[a + 1];
@@ -251,21 +260,25 @@ int main(int argc, char **argv)
             labels = argv[a + 1];
         else
             break;
-    if (argc - a < 4 || argv[a][0] == '-' || (!profile.empty() && (labels.empty() || dir.empty())))
+    if (argc - a < 4 || argv[a][0] == '-' || (!profile.empty() && (labels.empty() || dir.empty())) ||
+        (heap && labels.empty()))
     {
-        std::fprintf(stderr, "usage: oodosrun [-x CYCLES] [-d DIR] [-v FILE] [-p FILE -l BOOT.lbl] KIT CARD VOLUME STACK "
-                             "[KEYS...]\n       (-p needs -l and -d)\n");
+        std::fprintf(stderr, "usage: oodosrun [-x CYCLES] [-d DIR] [-v FILE] [-p FILE] [-m] [-l BOOT.lbl] KIT CARD VOLUME "
+                             "STACK [KEYS...]\n       (-p needs -l and -d, -m needs -l)\n");
         return 2;
     }
-    // -p: OODOS's labels for the page allocator's table and the CPU's record (BOOT.lbl, ld65 -Ln)
-    uint32_t m_runs = 0, m_n = 0, k_cpu = 0;
-    if (!profile.empty())
+    // -p and -m: OODOS's labels for the page allocator's table, where it ends (the next label above it), and the
+    // CPU's record (BOOT.lbl, ld65 -Ln)
+    uint32_t m_runs = 0, m_n = 0, m_end = 0, k_cpu = 0;
+    if (!labels.empty())
     {
         std::ifstream lf(labels);
         std::string al, addr, name;
+        std::vector<uint32_t> all;
         while (lf >> al >> addr >> name)
         {
             const uint32_t v = static_cast<uint32_t>(std::strtoul(addr.c_str(), nullptr, 16));
+            all.push_back(v);
             if (name == ".m_runs")
                 m_runs = v;
             else if (name == ".m_n")
@@ -273,7 +286,10 @@ int main(int argc, char **argv)
             else if (name == ".k_cpu")
                 k_cpu = v;
         }
-        if (!m_runs || !m_n || !k_cpu)
+        for (const uint32_t v : all)
+            if (v > m_runs && (!m_end || v < m_end))
+                m_end = v;
+        if (!m_runs || !m_n || !k_cpu || !m_end)
         {
             std::fprintf(stderr, "oodosrun: %s has no m_runs, m_n or k_cpu: not OODOS 2.x's BOOT.lbl\n", labels.c_str());
             return 2;
@@ -463,13 +479,23 @@ int main(int argc, char **argv)
             const uint32_t k_cur = k_cpu + oodos_profile::PC_CUR;
             const uint16_t record = static_cast<uint16_t>(rig->peek_cpu(k_cur) | rig->peek_cpu(k_cur + 1) << 8);
             prof = std::make_unique<oodos_profile::OodosProfiler>(*rig, k_cur, record, id, prog);
-            rig->set_observer(prof.get());
         }
+        // -m: each run's program, from here to its exit line (the profiler, if -p, on the meter)
+        std::unique_ptr<oodos_heap::HeapMeter> meter;
+        if (go && heap)
+            meter = std::make_unique<oodos_heap::HeapMeter>(m_n, m_runs, m_end,
+                                                            static_cast<uint8_t>(rig->regs816().a), prof.get());
+        if (meter || prof)
+            rig->set_observer(meter ? static_cast<ooe::emu::MachineObserver *>(meter.get()) : prof.get());
         const uint64_t t1 = rig->cycles();
         const bool exited = (go || ended) && within("exit: ", t1 + run_limit) && com.until("\r\n", 10);
+        if (meter || prof)
+            rig->set_observer(nullptr);
+        if (meter)
+            std::fprintf(stderr, "heap: %u pages (%lu bytes) at most, in %u blocks at most: %s\n", meter->pages(),
+                         static_cast<unsigned long>(meter->pages()) * 256, meter->blocks(), line.c_str());
         if (prof)
         {
-            rig->set_observer(nullptr);
             const std::string why = prof->write(profile);
             if (!why.empty())
                 return fail("the profile: " + why);
