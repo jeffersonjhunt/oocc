@@ -84,11 +84,17 @@ for t in ca65 ld65; do
         >"$W/host/$(echo "$t" | tr a-z A-Z).816"
 done
 chmod +x "$W/host"/*.816
-# voltimes IMAGE: the host's files given the volume's times (OODOS's local time, which its stat counts as UTC):
-# ca65 writes its sources' times into its object
+# voltimes IMAGE [FOLDER]: the host's files given the volume's times (OODOS's local time, which its stat counts as
+# UTC), the root's and every folder's below it: ca65 writes its sources' times into its object, the .macpack's from
+# asminc/ among them (oocc#66)
 voltimes() {
-    "$W/oofs" "$1" ls -l ":/" | awk '$NF !~ /\/$/ { print $5 "T" $6, $NF }' |
-        while read -r t n; do [ ! -f "$W/host/$n" ] || TZ=UTC touch -d "$t" "$W/host/$n"; done
+    "$W/oofs" "$1" ls -l ":/$2" | awk '{ print $5 "T" $6, $NF }' |
+        while read -r t n; do
+            case "$n" in
+            */) voltimes "$1" "$2$n" ;;
+            *) [ ! -f "$W/host/$2$n" ] || TZ=UTC touch -d "$t" "$W/host/$2$n" ;;
+            esac
+        done
 }
 voltimes "$W/IMG0"
 
