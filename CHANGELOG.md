@@ -5,6 +5,25 @@ tag's Gitea release.
 
 ## Unreleased (1.8)
 
+- **The profiler counts the block-move stubs as the program's** (oocc#93): in LARGE, `memcpy`, `memmove` and `memset`
+  run a stub they build on the program's stack. oodosrun's `-p` counted it as OODOS's, and `report --os-labels`
+  named it after the nearest OODOS label (`mg_p`). The harness now counts code on the program's own stack as the
+  program's and writes a `stack` line, and ooprof lists it as `(block-move stubs on the stack)`. Nothing runs faster;
+  the split is right: in EDIT's P6 profile (oocc#88), OODOS on EDIT's behalf is 4.8 M cycles, not 27.1 M.
+- **`strchr`, `strrchr`, `strcpy` and `memchr` in assembly** (oocc#90): `libsrc/string/`, in both models, as
+  `memcpy` and `memmove` are, in place of PDCLib's C loops (48 to 65 cycles a character): a loop with 8-bit A, about
+  17 to 19 cycles a character; `strrchr` now goes through the string once. `<far.h>`'s `_fstrchr`, `_fstrrchr`,
+  `_fstrcpy` and `_fmemchr` for MEDIUM are the same routines. What they return is as before; PDCLib's tests for the
+  four run against them (`test/oocc/ooclib.sh`), and `strrchr`'s has a case for a character that isn't there. In
+  EDIT's P6 profile (oocc#88) the four cost 4.6 M cycles, not 16.6 M: EDIT's busy cycles 159.6 M to 147.6 M (−7.5%),
+  its start and loading a 40 KB file 3.3 s to 2.2 s.
+- **No divide in `fread` for one element, nor in `calloc` for small factors** (oocc#91): `fread (&x, 2, 1, fp)`
+  divided twice, about 590 cycles each: once to check for overflow and once for the count it returns. With `nmemb` 1
+  there can be no overflow, and the count is 1 if the element was read whole, else 0. `calloc` (both heaps) skips its
+  overflow divide when both factors are below 256. `fwrite` had no divide. What they return is as before; `fread`'s
+  driver gains a whole and a cut-short single element, and `test/oocc/c/heap.c` a `calloc (256, 256)` that
+  overflows. In Basic's IDE's P6 profile (oocc#88) the 16-bit divide's 3,384 calls become 1: its busy cycles fall
+  from 34.3 M to 32.2 M (−6.1%), and its start from 1.13 s to 0.93 s. EDIT's busy cycles fall by 0.8%.
 - **Fewer passes in the runtime's 16-bit multiply and divide for small operands** (oocc#92): `n816_mul16` makes a
   pass for each bit of its multiplier, up to the highest bit set. The multiplier is now the smaller operand, so an
   operand below 256 takes 8 passes at most; in the P6 profiles (oocc#88) it is 3 on average, where it was 5. The

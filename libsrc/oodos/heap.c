@@ -594,7 +594,8 @@ void* calloc (size_t Count, size_t Size)
     void*  Ptr;
     size_t Total = Count * Size;
 
-    if (Size != 0 && Total / Size != Count) {
+    /* Two factors below 256 can't overflow: no divide for them (oocc#91) */
+    if ((Count | Size) > 0xFF && Size != 0 && Total / Size != Count) {
         errno = ENOMEM;
         return 0;
     }

@@ -69,6 +69,7 @@ int main(void)
     errno = 0;
     if (malloc(0xFFF8u) != 0 || errno != ENOMEM) return 9;
     if (calloc(0x1000u, 0x20u) != 0) return 10;        /* 0x20000 bytes: the product overflows */
+    if (calloc(0x100u, 0x100u) != 0) return 10;        /* 0x10000 bytes: just over, from two factors of 256 */
 
     /* calloc clears; realloc keeps */
     a = malloc(64);

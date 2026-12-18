@@ -12,7 +12,8 @@
 #   conio/                  conio stubs for programs that clear the screen or wait for a key
 #   crt0.s, rt816.s         the startup code and the runtime helpers the code generator calls
 #   setjmp.s                setjmp() and longjmp()
-#   string/                 C3(a): memcpy(), memmove(), memset() and memcmp() in assembly, PDCLib's C out
+#   string/                 C3(a): memcpy(), memmove(), memset() and memcmp() in assembly, PDCLib's C out; 1.8:
+#                           memchr(), strchr(), strrchr() and strcpy() too (oocc#90)
 #   far/                    1.5: <far.h>'s _fmemchr() to _fstrstr(), LARGE's routines for MEDIUM; far/large/, LARGE's
 #   oo2/                    C2: the OO-2's startup and system layer, for images its ROM monitor calls
 #   oodos/                  C6(a): OODOS 2.x's startup, system layer, heap and fopen modes, for cl65 -t oodos
@@ -83,7 +84,7 @@ CFLAGS  := -O --code-name LIBCODE -I $(TOP)/include -I sys
 # OOCLib is C99; cc65's own sources (time/) want cc65's mode, which declares _tz
 OOCLIB_FLAGS := --standard c99
 
-# OOCLib's functions are all built but for these four, which the library has in assembly (string/, C3(a)); their
+# OOCLib's functions are all built but for these, which the library has in assembly (string/, C3(a)); their
 # files stay for their test drivers (test/oocc/ooclib.sh). What PDCLib had that oocc doesn't build (floating point,
 # long long, the 8-byte structs by value, dlmalloc, its time functions and tzcode, rand()) went in the clean fork's
 # unit 6 (plans/clean-fork.md): see ooclib/README.md
@@ -92,6 +93,10 @@ OOCLIB_OUT += ooclib/functions/string/memcpy.c
 OOCLIB_OUT += ooclib/functions/string/memmove.c
 OOCLIB_OUT += ooclib/functions/string/memset.c
 OOCLIB_OUT += ooclib/functions/string/memcmp.c
+OOCLIB_OUT += ooclib/functions/string/memchr.c
+OOCLIB_OUT += ooclib/functions/string/strchr.c
+OOCLIB_OUT += ooclib/functions/string/strrchr.c
+OOCLIB_OUT += ooclib/functions/string/strcpy.c
 
 C_SRCS :=                                                                                                     \
     $(filter-out $(OOCLIB_OUT),$(wildcard ooclib/functions/*/*.c))                                            \
@@ -103,7 +108,8 @@ C_SRCS :=                                                                       
     $(wildcard conio/*.c)
 
 # Assembled once per model, but for the model-free rt816.s (MODEL_FREE), assembled once, into MEDIUM's folder
-S_SRCS := crt0.s rt816.s setjmp.s sys/host.s string/memcpy.s string/memmove.s string/memset.s string/memcmp.s
+S_SRCS := crt0.s rt816.s setjmp.s sys/host.s string/memcpy.s string/memmove.s string/memset.s string/memcmp.s \
+          string/memchr.s string/strchr.s string/strrchr.s string/strcpy.s
 MODEL_FREE := rt816.s
 
 # One object per source, named by its file (ar65 keeps modules by name, so no two sources share one)

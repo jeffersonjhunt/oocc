@@ -28,8 +28,8 @@ size_t fread( void * _OOCLIB_restrict ptr, size_t size, size_t nmemb, struct _OO
     }
 
     /* oocc: the bytes asked for, all the elements' together; an object is at most SIZE_MAX bytes, so no more
-       elements than fit in that are read */
-    if ( size != 1 && nmemb > ( size_t )-1 / size )
+       elements than fit in that are read (one element always fits: no divide for it, oocc#91) */
+    if ( size != 1 && nmemb != 1 && nmemb > ( size_t )-1 / size )
     {
         nmemb = ( size_t )-1 / size;
     }
@@ -75,7 +75,8 @@ size_t fread( void * _OOCLIB_restrict ptr, size_t size, size_t nmemb, struct _OO
 
     _OOCLIB_UNLOCK( stream->mtx );
 
-    return size == 1 ? done : done / size;
+    /* oocc: the whole elements read; for one element, no divide (oocc#91) */
+    return size == 1 ? done : nmemb == 1 ? ( done == total ) : done / size;
 }
 
 #endif
@@ -150,6 +151,10 @@ int main( void )
         TESTCASE( fread( back, 7, 100, fh ) == 57 );
         TESTCASE( memcmp( back, big + 600, 400 ) == 0 );
         TESTCASE( feof( fh ) && fgetc( fh ) == EOF );
+        /* oocc#91: one element, counted without a divide: whole, and cut short */
+        TESTCASE( fseek( fh, 980, SEEK_SET ) == 0 && fread( back, 20, 1, fh ) == 1 );
+        TESTCASE( memcmp( back, big + 980, 20 ) == 0 );
+        TESTCASE( fseek( fh, 990, SEEK_SET ) == 0 && fread( back, 20, 1, fh ) == 0 );
         TESTCASE( fclose( fh ) == 0 );
     }
     return TEST_RESULTS;
