@@ -46,7 +46,7 @@ SKIP=" $(echo $ELSEWHERE $STREAMS $INTMAX64) "
 
 # The functions the library has in assembly (libsrc/string/, C3(a)): their drivers are built with
 # -DREGTEST, which leaves out OOCLib's C copy of the function, so they test the library's.
-ASM="memcpy memmove memset memcmp"
+ASM="memcpy memmove memset memcmp memchr strchr strrchr strcpy"
 
 # run SRC [NAME]: 0 if SRC's driver built and exited 0; the reason otherwise
 run() {

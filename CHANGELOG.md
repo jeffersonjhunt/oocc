@@ -3,6 +3,16 @@
 oocc's releases, newest first, and what has changed on main since the last. Each release's full notes are on its
 tag's Gitea release.
 
+## Unreleased (1.8)
+
+- **`strchr`, `strrchr`, `strcpy` and `memchr` in assembly** (oocc#90): `libsrc/string/`, in both models, as
+  `memcpy` and `memmove` are, in place of PDCLib's C loops (48 to 65 cycles a character): a loop with 8-bit A, about
+  17 to 19 cycles a character; `strrchr` now goes through the string once. `<far.h>`'s `_fstrchr`, `_fstrrchr`,
+  `_fstrcpy` and `_fmemchr` for MEDIUM are the same routines. What they return is as before; PDCLib's tests for the
+  four run against them (`test/oocc/ooclib.sh`), and `strrchr`'s has a case for a character that isn't there. In
+  EDIT's P6 profile (oocc#88) the four cost 4.6 M cycles, not 16.6 M: EDIT's busy cycles 159.6 M to 147.6 M (−7.5%),
+  its start and loading a 40 KB file 3.3 s to 2.2 s.
+
 ## 1.7.0 (2026-12-18, tag `oocc-1.7.0`)
 
 Since 1.6.0: faster code, found with 1.6's profiler and benchmark set. The runtime's 32-bit divide, an unsigned `%`
