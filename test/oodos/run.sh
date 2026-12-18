@@ -34,7 +34,11 @@
 # (test/oodos/lean/heaprand.c) runs a random mix of malloc, calloc, realloc, posix_memalign and free twice, each
 # block's bytes checked, and the heap must hold the same from OODOS after both. MEMGAP (test/oodos/lean/memgap.c)
 # takes posix_memalign's blocks of 1 to 10 bytes at alignments 16 to 256 from every start a block can have (HEAPRAND
-# at seed 7 found such a block trimmed past its arena), and the heap must come back as it was. GETCMIX
+# at seed 7 found such a block trimmed past its arena), and the heap must come back as it was. HEAPTOP
+# (test/oodos/lean/heaptop.c; oocc#80) checks the heap's top, the arena's free end that malloc cuts its blocks from:
+# a free next to it moves it back, realloc grows into it in place, posix_memalign next to it gives its gap and end
+# back, _heapmaxavail is exact with it partly used, malloc(0) and free(0) change nothing, and ENOMEM leaves the heap
+# usable. GETCMIX
 # (test/oodos/lean/getcmix.c) reads a 7,000-byte file by getc, fgetc, fread, fgets and ungetc in turn, across its
 # buffer's refills, every byte and ftell checked, then EOF, feof, ferror, ungetc and clearerr at its end.
 #
@@ -139,6 +143,7 @@ LEAN/MEMALIGN.816
 LEAN/HEAPMAX.816
 LEAN/HEAPRAND.816
 LEAN/MEMGAP.816
+LEAN/HEAPTOP.816
 LEAN/GETCMIX.816
 DATABANK.816
 BANKS.816
@@ -146,7 +151,7 @@ LIST
 echo in >"$W/IN.TXT"
 
 # The volume
-"$W/mkfs.oofs" -q -s 1024K -b 1024 -n 2048 -L Tests -T 2026-12-04T12:00:00 "$W/TESTS.IMG"
+"$W/mkfs.oofs" -q -s 2048K -b 1024 -n 2048 -L Tests -T 2026-12-04T12:00:00 "$W/TESTS.IMG"
 for f in RUNNER.816 FIRST.816 POSIX.816 SPLIT.816 SPLIT9.816 DATABANK.816 BANKS.816 LIST.TXT; do "$W/oofs" "$W/TESTS.IMG" cp "$W/$f" ":/$f"; done
 "$W/oofs" "$W/TESTS.IMG" mkdir :/DIR
 "$W/oofs" "$W/TESTS.IMG" cp "$W/IN.TXT" :/DIR/IN.TXT
