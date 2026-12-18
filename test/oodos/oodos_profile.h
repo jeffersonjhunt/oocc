@@ -49,7 +49,7 @@
 
 namespace oodos_profile
 {
-    // OODOS 2.x's kernel.inc (2.9): the process record's fields, the per-CPU record's and the page allocator's run
+    // OODOS 2.x's kernel.inc (2.9 to 2.11): the process record's fields, the per-CPU record's and the page allocator's run
     constexpr uint32_t PC_CUR = 2;    ///< the CPU's current process's record (bank 1), 0 idle
     constexpr uint32_t PR_ID = 2;     ///< the record's owner ID
     constexpr uint32_t PR_STACK = 6;  ///< its bank 0 stack's lowest address

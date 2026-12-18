@@ -5,6 +5,12 @@ tag's Gitea release.
 
 ## Unreleased (1.7)
 
+- **The OODOS card moves to 2.11** (oocc#81): `test/oodos/card.pin` names OODOS 2.11's card (kit oo2/0.12, as
+  before) and `test/oodos/card-src.pin` the `oodos-2.11` tag, so the OODOS suites run on the current kernel and the
+  benchmark set builds OOFS.BIN, DIR and COPY from current sources. `util/bench/bench.py` no longer rewrites
+  `--data-model` as `--model` for oodos's `fs/Makefile`: 2.11's says `--model`. The ledger is re-baselined on the
+  new card: a new kernel's figures, not the compiler's.
+
 - **OODOS cycle figures are exact** (oocc#59): `oodosrun` (test/oodos/harness.cpp) starts each boot's clock at
   2026-12-04 12:00:00 instead of the host's time, and it runs on the machine's cycles from there, so identical runs
   count identical cycles, as run816's do. Before, a run's count moved with where the host's second fell (PAGES.816:
