@@ -11,9 +11,8 @@ tag's Gitea release.
 - **cc65 on the OO-2, for small files** (part of oocc#2): `make oodos-tools` builds `oodos/CC65.816` beside
   CA65.816 and LD65.816, the compiler as an OODOS program, LARGE, its code split across nine banks, with OODOS's
   largest stack (16 KB). On test/oodos's C files it writes what the host's cc65 writes, and the gate checks that
-  (`test/oodos/cc.sh`'s subset). **Not yet:** the whole corpus differs from the host's in places (bitfields,
-  `inline` errors, a function over a bank), so it doesn't yet build a real program on the
-  OO-2 as the host does, and its heap isn't measured (`util/selfhost/cc65-oo2.sh`'s meter still fails). Its line numbers
+  (`test/oodos/cc.sh`'s subset). **Not yet:** its heap isn't measured (`util/selfhost/cc65-oo2.sh`'s meter
+  still fails). Its line numbers
   are 16 bits: a file of more than 65,535 lines is out of its reach (doc/oodos.md).
 - **cc65 on the OO-2 keeps locals in r4-r7 as the host's does** (oocc#46): the optimiser's register promotion marked
   a stack depth it didn't know with -100000 in an `int`, which a 16-bit `int` keeps as 31,072, so the mark was never
@@ -22,9 +21,9 @@ tag's Gitea release.
 - **cc65 on the OO-2 refuses a line too long for it** (oocc#48): a string buffer grew by doubling an `unsigned`,
   which on the 65816 wraps to 0 past 32,768 bytes, so compiling a line whose macros expanded to more (bigfunc.c,
   139,267 bytes) never ended. It now stops with "Out of memory - a string of more than 32768 bytes", a limit in
-  doc/oodos.md. bigfunc.c's function, still too big for a bank, is written in lines of 256 statements, so the OO-2
-  refuses it as the host does. `test/oodos/cc.sh` copies the headers in its files' folders (yacc.c's common.h). The
-  host's output is unchanged.
+  doc/oodos.md, and `test/oodos/cc.sh` expects that of bigfunc.c, the corpus's one difference from the host. cc.sh
+  also copies the headers in its files' folders (yacc.c's common.h), and allows a run 40,000 million cycles (the
+  longest, compare-rev32.c with `-O`, takes about 27,500 million). The host's output is unchanged.
 - **cc65's collections past 4,096 items go in chunks** (oocc#45): on the OO-2 no block is more than a bank, so a
   function of more than 8,192 lines of code before `-O` (const-side-effect.c's) asked for a 65,536-byte array,
   got none, and CC65.816 overwrote bank 0 and ran off its stack. A collection now keeps more than 4,096 items in
