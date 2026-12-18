@@ -169,11 +169,12 @@ test/oodos/harness.cpp           oodos-run oodos-asm oodos-cc oodos-suites oodos
 test/oodos/oodos_profile.h       oodos-run oodos-asm oodos-cc oodos-suites oodos-prof
 test/oodos/oodos_heap.h          oodos-run oodos-asm oodos-cc oodos-suites oodos-prof
 test/oodos/CMakeLists.txt        oodos-run oodos-asm oodos-cc oodos-suites oodos-prof
-# oodosrun -p (oocc issue 52) and -m (oocc issue 61): their test, its programs, and the commit of oodos the card was
-# built from (its labels)
+# oodosrun -p (oocc issue 52), -m (oocc issue 61) and -k (oocc issue 88): their test, its programs, and the commit
+# of oodos the card was built from (its labels)
 test/oodos/profile.sh            oodos-prof
 test/oodos/prof.c                oodos-prof
 test/oodos/pages.c               oodos-prof
+test/oodos/keys.c                oodos-prof
 test/oodos/card-src.pin          oodos-prof
 test/oodos/runner.c              oodos oodos-suites
 test/oodos/first.c               oodos

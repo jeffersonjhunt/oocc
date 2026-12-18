@@ -18,6 +18,10 @@
 # it held from MEM_INFO, and is run with -m and -p both (the profiler on the heap meter): the harness's heap line,
 # read from outside, must be the program's own count.
 #
+# And oodosrun -k (oocc issue 88): KEYS.816 (keys.c) reads a line from the console, and a key script types it on the
+# USB card's keyboard (text, a key with Shift held, Enter): the program must say the line back, and the harness that
+# it played the whole script.
+#
 # Usage: test/oodos/profile.sh BINDIR
 set -e
 [ $# -ge 1 ] || { echo "usage: $0 BINDIR" >&2; exit 2; }
@@ -141,5 +145,26 @@ if [ "$seen" != "$1 $2 $(($1 * 256))" ] || [ "$1" -lt 8 ] || [ "$2" -lt 2 ]; the
     echo "FAIL: oodosrun -m's heap ($seen) isn't PAGES.816's own count by MEM_INFO ($said)"
     exit 1
 fi
+# -k: KEYS.816's line, typed on the USB keyboard by a key script (Caps Lock is on from power-up: letters swapped)
+mkdir -p "$W/k"
+"$BIN/cl65" -t oodos -O -o "$W/k/KEYS.816" "$H/keys.c"
+printf 'KEYS.816\n' >"$W/k/LIST.TXT"
+printf '# Hello, keys! and Enter\nwait 200\ntype hELLO, KEYS\nkey E1+1E\nwait 100\nkey 28\n' >"$W/k/keys.txt"
+"$W/mkfs.oofs" -q -s 1024K -b 1024 -n 4096 -L Tests -T 2026-12-04T12:00:00 "$W/k.img"
+for f in KEYS.816 LIST.TXT; do "$W/oofs" "$W/k.img" cp "$W/k/$f" ":/$f"; done
+"$W/oofs" "$W/k.img" cp "$W/a/RUNNER.816" :/RUNNER.816
+if ! "$W/harness/oodosrun" -d "$W/k" -k "$W/k/keys.txt" "$OOE/$KIT" "$CARD" "$W/k.img" \
+    "$(od -An -tu2 -j16 -N2 "$W/k/KEYS.816" | tr -d ' ')" >"$W/k/com1.txt" 2>"$W/k/harness.txt"; then
+    cat "$W/k/com1.txt" "$W/k/harness.txt"
+    echo "FAIL: oodosrun -k"
+    exit 1
+fi
+if ! grep -qx 'keys: Hello, keys!' "$W/k/com1.txt" ||
+    ! grep -qx 'keys: 3 of 3 lines played: KEYS.816' "$W/k/harness.txt"; then
+    cat "$W/k/com1.txt" "$W/k/harness.txt"
+    echo "FAIL: oodosrun -k: KEYS.816 didn't say the line the script typed, or the script wasn't all played"
+    exit 1
+fi
+echo "oodosrun -k: KEYS.816 read the line a key script typed on the USB keyboard"
 echo "oodosrun -m: PAGES.816 held at most $1 pages in $2 blocks, by MEM_INFO from inside and by the table from outside"
 echo "oodosrun -p: the split adds up to the run's cycles; the same report by function at two load addresses"

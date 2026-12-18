@@ -97,6 +97,17 @@ outside: whenever OODOS has written to the page allocator's table, it sums the p
 next instruction the program fetches from its own code. Nothing is linked into the program and nothing is called,
 so a run takes the same cycles measured or not. `-m` and `-p` may be given together.
 
+**A program that reads the keyboard.** `-k SCRIPT` types keys on the USB card's keyboard for the first program on
+the list, from its start, each line at its time on the machine's clock: `wait MS`, `key [MOD+]...USAGE` (a key by its
+HID usage in hex, modifiers held around it: `key E2+09` is Alt+F), `type TEXT` and `screen` (the screen's text to
+stderr, to see where the script has got to). A program that takes the keyboard for itself, such as EDIT or Basic's
+IDE on D-Flat, is profiled doing what a user does, and the same script gives the same run, cycle for cycle
+(test/oodos/harness.cpp says the rest):
+
+```sh
+oodosrun -d VOLDIR -p prog.prof -l "$(sh ci/fetch-card.sh --labels)" -k keys.txt KIT CARD VOLUME STACK
+```
+
 **Repeatability.** oodosrun starts each boot's clock at 2026-12-04 12:00:00, 0 ms into the second, and the clock
 runs on the machine's cycles from there (oocc#59). OODOS and the programs read it (its second's tick, a file's time),
 so with the host's time a run's cycles moved a little from run to run; with the fixed start the same run counts the

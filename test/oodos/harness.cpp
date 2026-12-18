@@ -4,7 +4,7 @@
  * @brief oocc C6(a) and C6(b): programs built by cl65 -t oodos run under OODOS 2.x on the emulated OO-2
  *        (plans/c6-oodos-programs.md, part 6 and C6(b)), against ooe-6502's test API, as test/oo2's runners are.
  *
- *   oodosrun [-x CYCLES] [-d DIR] [-v FILE] [-p FILE] [-m] [-l BOOT.lbl] KIT CARD VOLUME STACK [KEYS...]
+ *   oodosrun [-x CYCLES] [-d DIR] [-v FILE] [-p FILE] [-m] [-l BOOT.lbl] [-k SCRIPT] KIT CARD VOLUME STACK [KEYS...]
  *
  * CARD is OODOS's published card (ci/fetch-card.sh); VOLUME an OOFS image (test/oodos/run.sh and suites.sh make it
  * with mkfs.oofs and oofs, from the oofs pin), which is added to the card's FAT side as TESTS.IMG, in memory: the
@@ -57,6 +57,24 @@
  * holds from MEM_ALLOC, read from the page allocator's table (-l BOOT.lbl), as MEM_INFO counts it but from outside:
  * the run is the same, cycle for cycle, measured or not. stderr gets "heap: N pages (B bytes) at most, in K blocks at
  * most: LINE" for each run that started.
+ *
+ * With -k SCRIPT (oocc issue 88), the first run's program is given keys on the USB card's keyboard, as a user types
+ * them to a program that reads the keyboard itself (D-Flat's EDIT and Basic's IDE: INO_TAKE): SCRIPT's lines are
+ * played from the program's start, each at its time on the machine's clock, so the same script gives the same run,
+ * cycle for cycle. A line is one of
+ *
+ *     wait MS              MS milliseconds of the machine's time before the next line
+ *     key [MOD+]...USAGE   a key pressed and let go (its HID usage, in hex), each MOD (a modifier's usage: E0 Ctrl,
+ *                          E1 Shift, E2 Alt) held down around it: "key E2+09" is Alt+F
+ *     type TEXT            TEXT typed (the test API's type_usb: US keys; \r Enter, \t Tab, \b Backspace, \e Escape)
+ *     screen               the screen's text to stderr, between "screen:" and "screen." lines (the test API's
+ *                          screen_text, read with no bus cycle): to see where a script has got to while writing it
+ *
+ * and blank lines and lines that start with '#' are skipped. The key changes go into the card's queue, which gives them
+ * to the machine at the keyboard's pace, so a line's keys are typed after the last line's, whatever the waits. stderr
+ * gets "keys: N of M lines played: LINE" once the run has ended, counting the key, type and screen lines: a program
+ * that ends before its script does leaves the rest unplayed. The kit's keyboard starts with Caps Lock on, as the
+ * OO-2's does, so a letter typed comes out in the other case.
  *
  * The clock (oocc issue 59): each boot's machine starts with its DS3231 at 2026-12-04 12:00:00, 0 ms into the second,
  * not at the host's time, and it runs on the machine's own cycles from there. OODOS and the programs read the clock (its
@@ -191,6 +209,82 @@ namespace
         return "it isn't on the card";
     }
 
+    /// -k: a key script's line, at its time from the program's start (machine cycles)
+    struct KeyLine
+    {
+        uint64_t at;
+        std::vector<std::pair<uint8_t, bool>> changes; // (usage, down), for a key line
+        std::string text;                              // for a type line
+        bool screen;                                   // a screen line
+    };
+
+    /// The key script at `path`, its times in cycles of a `hz` CPU, into `lines`. @return why not, or ""
+    std::string read_keys(const std::string &path, uint32_t hz, std::vector<KeyLine> &lines)
+    {
+        std::ifstream f(path);
+        if (!f)
+            return "can't read " + path;
+        std::string l;
+        uint64_t at = 0;
+        for (unsigned n = 1; std::getline(f, l); ++n)
+        {
+            if (!l.empty() && l.back() == '\r')
+                l.pop_back();
+            const size_t sp = l.find(' ');
+            const std::string word = l.substr(0, sp), rest = sp == std::string::npos ? "" : l.substr(sp + 1);
+            const std::string where = path + ":" + std::to_string(n) + ": ";
+            if (l.empty() || l[0] == '#')
+                continue;
+            if (word == "wait")
+            {
+                char *e = nullptr;
+                const unsigned long ms = std::strtoul(rest.c_str(), &e, 10);
+                if (rest.empty() || *e)
+                    return where + "wait takes milliseconds";
+                at += static_cast<uint64_t>(ms) * hz / 1000;
+            }
+            else if (word == "key")
+            {
+                std::vector<uint8_t> u;
+                for (size_t i = 0; i <= rest.size();)
+                {
+                    const size_t e = std::min(rest.find('+', i), rest.size());
+                    char *x = nullptr;
+                    const std::string h = rest.substr(i, e - i);
+                    const unsigned long v = std::strtoul(h.c_str(), &x, 16);
+                    if (h.empty() || *x || v == 0 || v > 0xFF)
+                        return where + "key takes HID usages in hex, joined by +";
+                    u.push_back(static_cast<uint8_t>(v));
+                    i = e + 1;
+                }
+                KeyLine k{at, {}, "", false};
+                for (const uint8_t m : u)
+                    k.changes.emplace_back(m, true);
+                for (size_t i = u.size(); i-- > 0;)
+                    k.changes.emplace_back(u[i], false);
+                lines.push_back(k);
+            }
+            else if (word == "type" && !rest.empty())
+            {
+                std::string t;
+                for (size_t i = 0; i < rest.size(); ++i)
+                    if (rest[i] == '\\' && i + 1 < rest.size() && std::strchr("rtbe\\", rest[i + 1]))
+                    {
+                        const char c = rest[++i];
+                        t += c == 'r' ? '\r' : c == 't' ? '\t' : c == 'b' ? '\b' : c == 'e' ? '\x1B' : '\\';
+                    }
+                    else
+                        t += rest[i];
+                lines.push_back(KeyLine{at, {}, t, false});
+            }
+            else if (word == "screen" && rest.empty())
+                lines.push_back(KeyLine{at, {}, "", true});
+            else
+                return where + "not a wait, key, type or screen line";
+        }
+        return "";
+    }
+
     std::string unescape(const char *k)
     {
         std::string s;
@@ -251,7 +345,7 @@ namespace
 int main(int argc, char **argv)
 {
     uint64_t limit = 0;
-    std::string dir, volout, profile, labels;
+    std::string dir, volout, profile, labels, keyscript;
     bool heap = false;
     int a = 1;
     for (; a + 1 < argc && argv[a][0] == '-'; a += 2)
@@ -267,13 +361,15 @@ int main(int argc, char **argv)
             profile = argv[a + 1];
         else if (std::strcmp(argv[a], "-l") == 0)
             labels = argv[a + 1];
+        else if (std::strcmp(argv[a], "-k") == 0)
+            keyscript = argv[a + 1];
         else
             break;
     if (argc - a < 4 || argv[a][0] == '-' || (!profile.empty() && (labels.empty() || dir.empty())) ||
         (heap && labels.empty()))
     {
-        std::fprintf(stderr, "usage: oodosrun [-x CYCLES] [-d DIR] [-v FILE] [-p FILE] [-m] [-l BOOT.lbl] KIT CARD VOLUME "
-                             "STACK [KEYS...]\n       (-p needs -l and -d, -m needs -l)\n");
+        std::fprintf(stderr, "usage: oodosrun [-x CYCLES] [-d DIR] [-v FILE] [-p FILE] [-m] [-l BOOT.lbl] [-k SCRIPT] "
+                             "KIT CARD VOLUME STACK [KEYS...]\n       (-p needs -l and -d, -m needs -l)\n");
         return 2;
     }
     // -p and -m: OODOS's labels for the page allocator's table, where it ends (the next label above it), and the
@@ -365,13 +461,31 @@ int main(int argc, char **argv)
                       unsigned(g.pbr), unsigned(g.pc));
         return std::string(at);
     };
+    // -k: the key script, played from `play_from` while `playing` (the first run), `played` of its lines so far
+    std::vector<KeyLine> script;
+    bool playing = false;
+    uint64_t play_from = 0;
+    size_t played = 0;
+    std::string key_err;
     // Run the machine until `text` comes after com.seen, or the machine's cycle count reaches `end`, or the CPU
-    // stops (cpu_stopped); "T:/> ", the shell's prompt, ends the wait too (the runner is gone). @return whether
-    // `text` came
+    // stops (cpu_stopped); "T:/> ", the shell's prompt, ends the wait too (the runner is gone). The key script's
+    // lines are given to the USB card each at its time. @return whether `text` came
     auto within = [&](const std::string &text, uint64_t end) {
         const uint64_t frame = rig->cpu_hz() / 60;
         for (;;)
         {
+            for (; playing && played < script.size() && rig->cycles() >= play_from + script[played].at; ++played)
+            {
+                bool ok = true;
+                for (const auto &c : script[played].changes)
+                    ok = ok && rig->usb_key(c.first, c.second);
+                if (!script[played].text.empty())
+                    ok = ok && rig->type_usb(script[played].text);
+                if (script[played].screen)
+                    std::fprintf(stderr, "screen:\n%sscreen.\n", rig->screen_text().c_str());
+                if (!ok && key_err.empty())
+                    key_err = rig->error();
+            }
             com.out += rig->take_output();
             const size_t f = com.out.find(text, com.seen);
             if (f != std::string::npos)
@@ -381,13 +495,25 @@ int main(int argc, char **argv)
             }
             if (com.out.find("T:/> ", com.seen) != std::string::npos || rig->cycles() >= end || cpu_stopped)
                 return false;
-            if (rig->run(std::min<uint64_t>(frame, end - rig->cycles())).why != Rig::Session::Stop::Budget)
+            uint64_t step = std::min<uint64_t>(frame, end - rig->cycles());
+            if (playing && played < script.size())
+                step = std::min<uint64_t>(step, play_from + script[played].at - rig->cycles());
+            if (rig->run(step).why != Rig::Session::Stop::Budget)
                 cpu_stopped = true; // (its output taken, and the text looked for, once more above)
         }
     };
     std::string err = boot(0);
     if (!err.empty())
         return com.rig ? fail(err) : (std::fprintf(stderr, "oodosrun: %s\n", err.c_str()), 1);
+    if (!keyscript.empty())
+    {
+        const std::string why = read_keys(keyscript, rig->cpu_hz(), script);
+        if (!why.empty())
+        {
+            std::fprintf(stderr, "oodosrun: -k: %s\n", why.c_str());
+            return 2;
+        }
+    }
 
     const uint64_t start_limit = limit ? limit : 60ULL * rig->cpu_hz();
     const uint64_t run_limit = limit ? limit : 600ULL * rig->cpu_hz();
@@ -498,7 +624,16 @@ int main(int argc, char **argv)
         if (meter || prof)
             rig->set_observer(meter ? static_cast<ooe::emu::MachineObserver *>(meter.get()) : prof.get());
         const uint64_t t1 = rig->cycles();
+        playing = go && run == 0 && !keyscript.empty();
+        play_from = t1;
         const bool exited = (go || ended) && within("exit: ", t1 + run_limit) && com.until("\r\n", 10);
+        if (playing)
+        {
+            playing = false;
+            if (!key_err.empty())
+                return fail("-k: " + key_err);
+            std::fprintf(stderr, "keys: %zu of %zu lines played: %s\n", played, script.size(), line.c_str());
+        }
         if (meter || prof)
             rig->set_observer(nullptr);
         if (meter)
