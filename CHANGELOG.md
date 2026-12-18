@@ -11,6 +11,12 @@ tag's Gitea release.
   1,120,422 or 1,120,732). It is the default, not an option: every caller is a test or a measurement and none needs
   the date. `util/bench/bench.py`'s OODOS figures and `util/selfhost/cc65-oo2.sh`'s are exact with it.
 
+- **OOFS.BIN, DIR and COPY join the benchmark set** (oocc#34, for oocc#54): `util/bench/bench.py` builds OOFS.BIN
+  and the shell's DIR and COPY with this tree's tools, by oodos's Makefiles, from oodos's sources at the card's
+  commit, and runs every OODOS program in the set on a copy of the card with that OOFS.BIN. DIR lists `include/`
+  (every folder, sorted), COPY copies it whole; `OOFS.BIN@oodos` is the cycles in OOFS.BIN's code over all the OODOS
+  runs. So the optimizer's work is judged on what users of OODOS wait on, not only on the compiler's own tools.
+
 ## 1.6.0 (2026-12-17, tag `oocc-1.6.0`)
 
 Since 1.5.0: cc65 runs on the OO-2 and compiles cc65's whole test corpus as the host's cc65 does, `--data-model` is
