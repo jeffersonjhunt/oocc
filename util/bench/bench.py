@@ -10,16 +10,25 @@ removed at the end unless --keep): the libraries from libsrc/ and, for the OODOS
 LD65.816 by src/oodos-tools.sh, all with this tree's bin/. Nothing in the tree is written but the ledger.
 
 The set: CPU-heavy programs from test/corpus, each built with -O in MEDIUM and in LARGE and run in run816, with its
-input files beside it and stdin from /dev/null; and oocc's own tools as OODOS programs, each run once on the emulated
-OO-2 under the pinned OODOS card (test/oodos/harness.cpp, oodosrun -p) on a volume holding its input. A program's
-figures:
+input files beside it and stdin from /dev/null; oocc's own tools as OODOS programs; and (oocc#34) what users of OODOS
+wait on: two of the shell's commands, DIR and COPY, and OOFS.BIN, the file system under every program's files. The
+OODOS programs are each run once on the emulated OO-2 under the pinned OODOS card (test/oodos/harness.cpp, oodosrun
+-p) on a volume holding their input, the card's OOFS.BIN replaced by one this oocc built. OOFS.BIN, DIR and COPY are
+built by this tree's tools from oodos's sources at the card's commit (test/oodos/card-src.pin: the sources the card's
+kernel was built from, so that what is built runs on it), by oodos's own Makefiles. A program's figures:
 
   cycles  run816: the profile's total less its host waits; under OODOS: the program's own and OODOS's on its
           behalf (interrupts, other processes and idle left out). Both as ooprof.py diff counts them.
   bytes   the program's segments as its link map gives them (code, read-only data and data; BSS left out), the
           library's included: what changes when the code does, without the image's padding between banks.
   output  the first 12 hex digits of the SHA-256 of what it printed (run816) or of the file it wrote (OODOS; an
-          object's od65 dump without its times).
+          object's od65 dump without its times; DIR's, what it printed; COPY's, what it printed and the files it
+          wrote), without the tools' banners (their version and commit) or the tree's path, which change with the
+          commit and the checkout, not with what the program does.
+
+OOFS.BIN's entry is a share of the OODOS programs': its cycles are those spent in its code in all their runs (the
+program's process's, as the rest), its bytes its segments' (BSS left out), its output a hash of theirs. The scores
+give it its own column, not in OODOS's.
 
 Both count the same cycles every time: oodosrun starts the OO-2's clock at a fixed time, not the host's (oocc#59), since
 OODOS and the programs read it.
@@ -31,7 +40,7 @@ entry left as it was.
 scores: the set built once with every step on, and once with each step oocc's optimizer and code generator name
 (StepOn in src/cc65, OOCC_OPT_OFF) turned off, the libraries and the OODOS tools included. For each step, what it
 gains: the cycles and bytes the set takes with it off, less those with it on (positive: the step saves them), by
-MEDIUM, LARGE and OODOS, over the programs the guide names; and over the held-out ones. A step whose program prints
+MEDIUM, LARGE, OODOS and OOFS.BIN, over the programs the guide names; and over the held-out ones. A step whose program prints
 something else when it's off is said: turning a step off must not change what a program does.
 
 Run by hand: not in the gate. The held-out programs (HELD_OUT below) are kept out of the guide, for a check that a
@@ -74,14 +83,21 @@ CORPUS = [
     ("malloc", "val/lib_common_malloc.c", ("medium",)),  # the heap (in LARGE, malloc (61000) works: val.sh)
     ("rand", "val/rand.c"),                # rand()'s sequence against its C equivalent: 32-bit arithmetic
 ]
-# The OODOS programs: (name, its command line, what it writes). Their input is test/corpus/ref's yacc.c, compiled
-# without -O (cc65 -O on the OO-2 waits for oocc#45), its yacc.s (the host's cc65 -t oodos -O) assembled, and that
-# yacc.o linked, as util/selfhost/cc65-oo2.sh runs them.
+# The OODOS programs: (name, its command line, what it writes: a file, a folder (ending in /) or None for what it
+# prints). oocc's tools' input is test/corpus/ref's yacc.c, compiled without -O (cc65 -O on the OO-2 waits for
+# oocc#45), its yacc.s (the host's cc65 -t oodos -O) assembled, and that yacc.o linked, as util/selfhost/cc65-oo2.sh
+# runs them. The commands (oocc#34) work on the same volume's include/, 43 headers in 4 folders: DIR lists it all,
+# sorted by name, and COPY copies it whole, which is mostly OOFS.BIN's work (unit 6, oocc#19).
 OODOS = [
     ("CC65.816", "CC65.816 -t oodos -I include -o yacc0.s yacc.c", "yacc0.s"),
     ("CA65.816", "CA65.816 -t oodos -I asminc -o yacc.o yacc.s", "yacc.o"),
     ("LD65.816", "LD65.816 -C lib/oodos.cfg -o YACC.816 yacc.o lib/oodos.lib", "YACC.816"),
+    ("DIR.816", "DIR.816 include -S -O:N", None),
+    ("COPY.816", "COPY.816 include incopy", "incopy/"),
 ]
+# The shell's commands in the set, built from oodos's oodos2/cmds as its Makefile builds them (CMD_SRC_NAME)
+COMMANDS = ("DIR", "COPY")
+OOFS_BIN = "OOFS.BIN@oodos"
 # Kept out of the guide (doc/guide/profile.md), for the check against tuning to the set
 HELD_OUT = {"hanoi", "wf1", "rand"}
 MODELS = ("medium", "large")
@@ -108,17 +124,22 @@ def env_off(off):
 STAMP = re.compile(rb"\(\w{3} \w{3} +\d+ \d\d:\d\d:\d\d \d{4}\)$")
 
 
+# What the tools write of their own version: their banner, "cc65 (oocc) 1.6.0 - Git abc1234", in an object's
+# options and at the top of cc65's output. It changes with every commit, so it is no part of what a program does.
+BANNER = re.compile(rb"\b(?:cc65|ca65|ld65) \(oocc\) [0-9.]+(?: - [^\"\n]*)?")
+
+
 def short_hash(path):
-    """The file's SHA-256's first 12 hex digits. A ca65 object's is its od65 --dump-all's, without its name and the
-    lines that give a time (when it was assembled, and its sources' times, which on the OO-2 are when they were
-    copied to the volume)."""
+    """The file's SHA-256's first 12 hex digits, the tools' banners left out (BANNER). A ca65 object's is its od65
+    --dump-all's, without its name and the lines that give a time (when it was assembled, and its sources' times,
+    which on the OO-2 are when they were copied to the volume)."""
     if path.endswith(".o"):
         dump = check(run([os.path.join(ROOT, "bin", "od65"), "--dump-all", path]), "od65").stdout
         b = b"\n".join(l for l in dump.splitlines()[1:] if not STAMP.search(l.rstrip()))
     else:
         with open(path, "rb") as f:
             b = f.read()
-    return hashlib.sha256(b).hexdigest()[:12]
+    return hashlib.sha256(BANNER.sub(b"", b)).hexdigest()[:12]
 
 
 class Failed(Exception):
@@ -158,6 +179,7 @@ class Shared:
         self.card = self._sh(os.path.join(ci, "fetch-card.sh"))
         kit = self._sh(os.path.join(ci, "fetch-card.sh"), "--kit")
         self.labels = self._sh(os.path.join(ci, "fetch-card.sh"), "--labels")
+        self._oodos_src()
         pin = open(os.path.join(ROOT, "util", "run816", "ooe-6502.pin")).readline().strip()
         ooe = os.path.join(os.environ.get("OOCC_CACHE", os.path.expanduser("~/.cache/oocc")), "ooe-6502-" + pin)
         self.kit = os.path.join(ooe, kit)
@@ -201,6 +223,110 @@ class Shared:
         self.dirs = sorted(os.path.relpath(os.path.join(d, s), inp) for d, ss, _ in os.walk(inp) for s in ss)
 
 
+    def _oodos_src(self):
+        """oodos at the card's commit (fetch-card.sh --labels has checked it out, under $OOCC_CACHE), liboofs at
+        that commit's OOFS_PIN, and what its Makefile says the commands are built from."""
+        cache = os.environ.get("OOCC_CACHE", os.path.expanduser("~/.cache/oocc"))
+        commit = open(os.path.join(ROOT, "test", "oodos", "card-src.pin")).readline().split()[0]
+        self.oodos_src = os.path.join(cache, "oodos-" + commit)
+        if not os.path.exists(os.path.join(self.oodos_src, ".oocc-fetched")):
+            raise Failed("no oodos %s in %s: ci/fetch-card.sh --labels checks it out" % (commit, cache))
+        m = re.search(r"^set\(OOFS_PIN ([0-9a-f]+)\)$",
+                      open(os.path.join(self.oodos_src, "test", "oo2", "CMakeLists.txt")).read(), re.M)
+        if not m:
+            raise Failed("no OOFS_PIN in oodos %s's test/oo2/CMakeLists.txt" % commit)
+        self.liboofs = fetch(cache, "oofs", m.group(1))
+        o2 = os.path.join(self.oodos_src, "oodos2")
+        names = ["print-CMD_SRC_" + c for c in COMMANDS] + ["print-SHELL_STACK"]
+        said = check(run(["make", "-s", "-C", o2, "--eval", "print-%: ; @echo $($*)"] + names),
+                     "oodos's Makefile").stdout.decode().splitlines()
+        if len(said) != len(names):
+            raise Failed("oodos's Makefile: no sources for %s" % ", ".join(COMMANDS))
+        self.cmd_src = {c: [os.path.join(o2, f) for f in said[i].split() if not f.endswith(".h")]
+                        for i, c in enumerate(COMMANDS)}
+        self.cmd_stack = said[-1].strip()
+        # oodos2/fs/Makefile before oodos 2.11 asks for --data-model large, which oocc 1.6 took out for its new
+        # name, --model large: read after it, this changes the name and nothing else (a no-op on a later Makefile)
+        self.fs_mk = os.path.join(self.work, "fs-model.mk")
+        with open(self.fs_mk, "w") as f:
+            f.write("CFLAGS := $(subst --data-model ,--model ,$(CFLAGS))\n")
+
+
+def fetch(cache, name, commit):
+    """A sibling repository checked out at a commit, once, under the cache, as ci/fetch-pin.sh does for a pin."""
+    src = os.path.join(cache, "%s-%s" % (name, commit))
+    if not os.path.exists(os.path.join(src, ".oocc-fetched")):
+        url = os.environ.get(name.upper().replace("-", "_") + "_URL")
+        if not url:
+            o = check(run(["git", "-C", ROOT, "remote", "get-url", "origin"]), "origin's URL").stdout.decode().strip()
+            url = re.sub(r"/oocc(\.git)?$", "/%s.git" % name, o)
+        shutil.rmtree(src, ignore_errors=True)
+        say("bench: %s %s from %s" % (name, commit, url))
+        check(run(["git", "clone", "-q", "--no-checkout", url, src]), "git clone %s" % name)
+        check(run(["git", "-C", src, "checkout", "-q", commit]), "git checkout %s %s" % (name, commit))
+        open(os.path.join(src, ".oocc-fetched"), "w").close()
+    return src
+
+
+FAT_NAME = re.compile(r"^[A-Z0-9_]{1,8}\.[A-Z0-9_]{0,3}$")
+
+
+def fat_replace(img, name, data):
+    """The file name in a FAT16 card's root (a superfloppy, as the card is: ci/fetch-card.sh) given data instead:
+    its clusters reused in order, more taken from the first free ones or the rest freed, in every FAT."""
+    assert FAT_NAME.match(name)
+    stem, ext = name.split(".")
+    want = (stem.ljust(8) + ext.ljust(3)).encode()
+    with open(img, "r+b") as f:
+        d = bytearray(f.read())
+        bps, spc, rsvd, nfat, roots = struct.unpack_from("<HBHBH", d, 11)
+        fsize = struct.unpack_from("<H", d, 22)[0] * bps
+        fat = rsvd * bps
+        root = fat + nfat * fsize
+        base = root + (roots * 32 + bps - 1) // bps * bps
+        cs = spc * bps
+        last = min((len(d) - base) // cs + 2, fsize // 2)
+
+        def get(c):
+            return struct.unpack_from("<H", d, fat + 2 * c)[0]
+
+        def put(c, v):
+            for i in range(nfat):
+                struct.pack_into("<H", d, fat + i * fsize + 2 * c, v)
+
+        for e in range(root, root + roots * 32, 32):
+            if bytes(d[e:e + 11]) == want:
+                break
+        else:
+            raise Failed("%s: no %s in its root" % (img, name))
+        chain = []
+        c = struct.unpack_from("<H", d, e + 26)[0]
+        while 2 <= c < 0xFFF0 and len(chain) < last:
+            chain.append(c)
+            c = get(c)
+        need = max(1, (len(data) + cs - 1) // cs)
+        for c in chain[need:]:
+            put(c, 0)
+        chain = chain[:need]
+        taken = set(chain)
+        c = 2
+        while len(chain) < need:
+            while c < last and (get(c) != 0 or c in taken):
+                c += 1
+            if c >= last:
+                raise Failed("%s: no room for %s" % (img, name))
+            chain.append(c)
+            taken.add(c)
+        for i, c in enumerate(chain):
+            put(c, chain[i + 1] if i + 1 < len(chain) else 0xFFFF)
+            piece = data[i * cs:(i + 1) * cs]
+            d[base + (c - 2) * cs:base + (c - 1) * cs] = piece + bytes(cs - len(piece))
+        struct.pack_into("<H", d, e + 26, chain[0])
+        struct.pack_into("<I", d, e + 28, len(data))
+        f.seek(0)
+        f.write(d)
+
+
 # --- a variant: the libraries and OODOS tools built with OOCC_OPT_OFF set to its steps (none: every step on) ---------
 
 class Variant:
@@ -231,12 +357,57 @@ class Variant:
                     os.symlink(s, os.path.join(v, "src", e))
             check(run(["sh", os.path.join(v, "src", "oodos-tools.sh"), os.path.join(v, "tools")], env=env),
                   "%s: src/oodos-tools.sh" % self.name)
+            self._oodos(env)
+
+    def _oodos(self, env):
+        """OOFS.BIN, on a copy of the card in place of its own, and the commands, by oodos's Makefiles with this
+        variant's tools and libraries (the variant's folder as their OOCC)."""
+        sh, v = self.shared, self.dir
+        o2 = os.path.join(sh.oodos_src, "oodos2")
+        fs = os.path.join(v, "oofsbin")
+        check(run(["make", "-C", os.path.join(o2, "fs"), "-f", "Makefile", "-f", sh.fs_mk, "OOCC=" + v,
+                   "OOFS=" + sh.liboofs, "OUT=" + fs], env=env), "%s: OOFS.BIN" % self.name)
+        self.oofs_map = os.path.join(fs, "OOFS.map")
+        self.oofs_code = map_ranges(self.oofs_map, ("HEAD", "CODE", "CODE2", "CODE3", "CODE4", "LIBCODE"))
+        self.card = os.path.join(v, "card.img")
+        shutil.copy(sh.card, self.card)
+        with open(os.path.join(fs, "OOFS.BIN"), "rb") as f:
+            fat_replace(self.card, "OOFS.BIN", f.read())
+        lib = os.path.join(v, "oslib")
+        for c in COMMANDS:
+            check(run(["make", "-C", os.path.join(o2, "lib"), "OOCC=" + v, "OUT=" + os.path.join(v, "cmds"),
+                       "LIBOUT=" + lib, "NAME=" + c, "SRC=" + " ".join(sh.cmd_src[c]), "STACK=" + sh.cmd_stack],
+                      env=env), "%s: %s.816" % (self.name, c))
+
+    def tool(self, name):
+        """An OODOS program's file: oocc's tools from src/oodos-tools.sh, the commands from oodos's Makefile."""
+        return os.path.join(self.dir, "cmds" if name[:-4] in COMMANDS else "tools", name)
 
     def jobs(self):
         out = [(self, "corpus", c[0], c[1], m) for c in CORPUS for m in (c[2] if len(c) > 2 else MODELS)]
         if self.shared.oodos:
             out += [(self, "oodos", n, line, written) for n, line, written in OODOS]
         return out
+
+
+def map_ranges(path, names):
+    """(first, last) address of each of a link map's segments named."""
+    out = []
+    with open(path, encoding="latin-1") as f:
+        lines = iter(f)
+        for line in lines:
+            if line.startswith("Segment list:"):
+                next(lines), next(lines), next(lines)
+                for row in lines:
+                    fs = row.split()
+                    if len(fs) != 5:
+                        break
+                    if fs[0] in names:
+                        out.append((int(fs[1], 16), int(fs[2], 16)))
+                break
+    if not out:
+        raise Failed("%s: none of %s in its segment list" % (path, ", ".join(names)))
+    return out
 
 
 def map_bytes(path):
@@ -288,18 +459,23 @@ def corpus_run(v, name, src, model):
                                                     p.stderr.decode(errors="replace").strip()[-160:]))
     prof = ooprof.Profile(os.path.join(d, "p.prof"))
     cycles = prof.total - prof.waited
+    # (a program that prints its __FILE__ prints the tree's path: that is left out too)
+    with open(os.path.join(d, "p.out"), "rb") as f:
+        printed = f.read().replace(ROOT.encode(), b"")
+    with open(os.path.join(d, "p.out"), "wb") as f:
+        f.write(printed)
     out = (cycles, map_bytes(os.path.join(d, "p.map")), short_hash(os.path.join(d, "p.out")))
     shutil.rmtree(d)
     return out
 
 
 def oodos_run(v, name, line, written):
-    """(cycles, bytes, output) of one OODOS program, run under OODOS on a volume of its own."""
+    """(cycles, bytes, output, OOFS.BIN's cycles) of one OODOS program, run under OODOS on a volume of its own."""
     sh = v.shared
     d = os.path.join(v.dir, "run", name + "@oodos")
     vol = os.path.join(d, "vol")
     os.makedirs(vol)
-    tool = os.path.join(v.dir, "tools", name)
+    tool = v.tool(name)
     shutil.copy(tool, vol)
     with open(os.path.join(d, "LIST.TXT"), "w") as f:
         f.write(line + "\n")
@@ -317,16 +493,43 @@ def oodos_run(v, name, line, written):
     with open(tool, "rb") as f:
         stack = struct.unpack_from("<H", f.read(18), 16)[0]
     p = run([sh.harness, "-d", vol, "-p", os.path.join(d, "p.prof"), "-l", sh.labels, "-v", os.path.join(d, "OUT.IMG"),
-             sh.kit, sh.card, img, str(stack)])
+             sh.kit, v.card, img, str(stack)])
     said = p.stdout.decode(errors="replace")
     if p.returncode != 0 or "exit: code 0 how 0" not in said:
         raise Failed("%s: oodosrun exit %d: %s" % (name, p.returncode,
                                                   (said + p.stderr.decode(errors="replace")).strip()[-200:]))
-    check(run([sh.oofs, os.path.join(d, "OUT.IMG"), "cp", ":/" + written, os.path.join(d, written)]),
-          "%s: its %s from the volume" % (name, written))
+    # What it printed: COM1's lines from the runner's "run:" line to its "exit:" line, both left out
+    m = re.search(r"^run: [^\n]*\n(.*?)^exit: ", said, re.M | re.S)
+    if not m:
+        raise Failed("%s: no run: and exit: lines from the runner" % name)
+    printed = m.group(1).encode()
+    if written is None:
+        h = hashlib.sha256(printed)
+    elif written.endswith("/"):
+        # a folder copied from the input's: what it printed, then each file's name and bytes, read back
+        h = hashlib.sha256(printed)
+        top = line.split()[1]
+        for f in sh.files:
+            if f.startswith(top + "/"):
+                to = written + f[len(top) + 1:]
+                out = os.path.join(d, "got")
+                if os.path.exists(out):
+                    os.remove(out)
+                check(run([sh.oofs, os.path.join(d, "OUT.IMG"), "cp", ":/" + to, out]),
+                      "%s: its %s from the volume" % (name, to))
+                with open(out, "rb") as g:
+                    h.update(to.encode() + b"\0" + g.read())
+    else:
+        check(run([sh.oofs, os.path.join(d, "OUT.IMG"), "cp", ":/" + written, os.path.join(d, written)]),
+              "%s: its %s from the volume" % (name, written))
+        h = None
     prof = ooprof.Profile(os.path.join(d, "p.prof"))
     cycles = prof.total - prof.waited - prof.not_own
-    out = (cycles, map_bytes(tool[:-4] + ".map"), short_hash(os.path.join(d, written)))
+    # OOFS.BIN's: the cycles in its code, less any not the program's process's (as the run's own are counted)
+    fs = sum(c - prof.others.get(a, 0) for a, (_, _, c) in prof.ins.items()
+             if any(lo <= a <= hi for lo, hi in v.oofs_code))
+    output = h.hexdigest()[:12] if h else short_hash(os.path.join(d, written))
+    out = (cycles, map_bytes(tool[:-4] + ".map"), output, fs)
     shutil.rmtree(d)
     return out
 
@@ -345,6 +548,8 @@ def measure(variants, jobs_n):
                 say("bench: %s: not built: %s" % (v.name, e))
                 for _, kind, n, _, m in v.jobs():
                     res[v.name][n + "@" + (m if kind == "corpus" else "oodos")] = e
+                if v.shared.oodos:
+                    res[v.name][OOFS_BIN] = e
                 continue
             for job in v.jobs():
                 _, kind, n, a, b = job
@@ -356,6 +561,20 @@ def measure(variants, jobs_n):
                 res[v.name][entry] = fut.result()
             except Failed as e:
                 res[v.name][entry] = e
+    for v in variants:
+        r = res[v.name]
+        if not v.shared.oodos or OOFS_BIN in r:
+            continue
+        runs = sorted(e for e in r if e.endswith("@oodos"))
+        bad = [e for e in runs if isinstance(r[e], Failed)]
+        if bad:
+            r[OOFS_BIN] = Failed("%s failed" % ", ".join(bad))
+        else:
+            h = hashlib.sha256(" ".join(r[e][2] for e in runs).encode()).hexdigest()[:12]
+            r[OOFS_BIN] = (sum(r[e][3] for e in runs), map_bytes(v.oofs_map), h)
+        for e in runs:
+            if not isinstance(r[e], Failed):
+                r[e] = r[e][:3]
     return res
 
 
@@ -444,10 +663,11 @@ def scores(args, shared):
         say("  every step on: %s: %s" % (e, base[e]))
     groups = [("MEDIUM", lambda e: e.endswith("@medium") and not held_out(e)),
               ("LARGE", lambda e: e.endswith("@large") and not held_out(e)),
-              ("OODOS", lambda e: e.endswith("@oodos") and not held_out(e)),
+              ("OODOS", lambda e: e.endswith("@oodos") and e != OOFS_BIN and not held_out(e)),
+              ("OOFS.BIN", lambda e: e == OOFS_BIN),
               ("held out", held_out)]
     if not shared.oodos:
-        groups = [g for g in groups if g[0] != "OODOS"]
+        groups = [g for g in groups if g[0] not in ("OODOS", "OOFS.BIN")]
     head = "| Step |" + "".join(" %s cycles | %s bytes |" % (g, g) for g, _ in groups) + " Notes |"
     lines = [head, "|---|" + "---:|---:|" * len(groups) + "---|"]
     nothing = []

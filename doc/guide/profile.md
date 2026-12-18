@@ -165,8 +165,13 @@ ledger. Neither command is in the gate: they report, and never fail on a figure.
 (MEDIUM alone: in LARGE its `malloc (61000)` succeeds, as test/oocc/val.sh expects). And oocc's own tools as OODOS
 programs, built by src/oodos-tools.sh and run on the emulated OO-2 under the pinned card (`oodosrun -p`): CC65.816
 compiling `test/corpus/ref/yacc.c` without `-O`, CA65.816 assembling the host's `yacc.s` (`-t oodos -O`), and
-LD65.816 linking its `yacc.o` with `lib/oodos.lib`. A few more programs are in the set and kept out of this guide:
-they check that a change helps beyond the programs it was tuned on. Don't tune to them.
+LD65.816 linking its `yacc.o` with `lib/oodos.lib`. And what users of OODOS wait on (oocc#34): two of the shell's
+commands, `DIR` listing the volume's `include/` (`-S -O:N`: every folder, sorted by name) and `COPY` copying it
+whole, and OOFS.BIN, the file system that does most of COPY's work. These three are built by this tree's tools, with
+oodos's own Makefiles, from oodos's sources at the card's commit (`test/oodos/card-src.pin`, so that they run on the
+card's kernel), and every OODOS program in the set runs on a copy of the card with that OOFS.BIN in place of its own.
+A few more programs are in the set and kept out of this guide: they check that a change helps beyond the programs it
+was tuned on. Don't tune to them.
 
 For each program and model it gives:
 
@@ -176,7 +181,12 @@ For each program and model it gives:
 - **bytes:** the program's segments in its link map, code, read-only data and data (BSS left out), the library's
   included.
 - **output:** a short hash of what the program printed (under OODOS, of the file it wrote; an object's without the
-  times in it), so that a change to what it does shows.
+  times in it; DIR's, what it printed; COPY's, what it printed and the files it wrote), so that a change to what it
+  does shows. The tools' banners (their version and commit, in cc65's output and an object's options) and the
+  tree's path (a program that prints its `__FILE__`) are left out: they change with the commit and the checkout.
+
+OOFS.BIN's entry, `OOFS.BIN@oodos`, is a share of the OODOS programs': the cycles spent in its code over all their
+runs, its segments' bytes, and a hash of their outputs.
 
 **The ledger.** `util/bench/bench.py ledger` runs the set and rewrites `util/bench/ledger.json`, an entry a line
 (`8q@medium`, `CC65.816@oodos`), sorted, and prints what moved. Its diff is the review: run it on a branch that
@@ -184,10 +194,11 @@ changes the compiler or the library and commit the new ledger with the change. A
 run is said and its entry left as it was.
 
 **The steps' scores.** `util/bench/bench.py scores` builds the set once with every optimizer step on, and once with
-each step off in turn (`OOCC_OPT_OFF`: every step `StepOn()` names in src/cc65, the libraries and the OODOS tools
-rebuilt with it off), and prints a table of what each step gains: the set's cycles and bytes with it off less with
-it on, so a positive figure is what the step saves, by MEDIUM, LARGE, OODOS and the held-out programs. A step whose
-programs print something else when it's off is said. `--steps A,B` scores those alone, `--no-oodos` leaves the OODOS
+each step off in turn (`OOCC_OPT_OFF`: every step `StepOn()` names in src/cc65, the libraries, the OODOS tools, the
+commands and OOFS.BIN rebuilt with it off), and prints a table of what each step gains: the set's cycles and bytes
+with it off less with it on, so a positive figure is what the step saves, by MEDIUM, LARGE, OODOS, OOFS.BIN (apart:
+it is in the OODOS programs' figures already) and the held-out programs. A step whose programs print something else
+when it's off is said. `--steps A,B` scores those alone, `--no-oodos` leaves the OODOS
 programs out (they take most of the time), `-j N` sets the parallel jobs. Run it by hand at each release.
 
 ## The JSON
