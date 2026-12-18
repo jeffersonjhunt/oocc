@@ -3,6 +3,14 @@
 oocc's releases, newest first, and what has changed on main since the last. Each release's full notes are on its
 tag's Gitea release.
 
+## Unreleased (1.7)
+
+- **OODOS cycle figures are exact** (oocc#59): `oodosrun` (test/oodos/harness.cpp) starts each boot's clock at
+  2026-12-04 12:00:00 instead of the host's time, and it runs on the machine's cycles from there, so identical runs
+  count identical cycles, as run816's do. Before, a run's count moved with where the host's second fell (PAGES.816:
+  1,120,422 or 1,120,732). It is the default, not an option: every caller is a test or a measurement and none needs
+  the date. `util/bench/bench.py`'s OODOS figures and `util/selfhost/cc65-oo2.sh`'s are exact with it.
+
 ## 1.6.0 (2026-12-17, tag `oocc-1.6.0`)
 
 Since 1.5.0: cc65 runs on the OO-2 and compiles cc65's whole test corpus as the host's cc65 does, `--data-model` is

@@ -21,8 +21,8 @@ figures:
   output  the first 12 hex digits of the SHA-256 of what it printed (run816) or of the file it wrote (OODOS; an
           object's od65 dump without its times).
 
-run816 counts the same cycles every time. Under OODOS a run's cycles vary a little, a few thousand to some tens of
-thousands in a thousand million: the OO-2's clock is the host's, and OODOS and the programs read it.
+Both count the same cycles every time: oodosrun starts the OO-2's clock at a fixed time, not the host's (oocc#59), since
+OODOS and the programs read it.
 
 ledger: the set's figures, one entry a line, sorted by name, in util/bench/ledger.json; what moved since the last is
 printed, and the diff is the review. It never fails on a figure: a program that doesn't build or run is said, and its
