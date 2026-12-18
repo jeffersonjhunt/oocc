@@ -23,7 +23,8 @@ kernel was built from, so that what is built runs on it), by oodos's own Makefil
           library's included: what changes when the code does, without the image's padding between banks.
   output  the first 12 hex digits of the SHA-256 of what it printed (run816) or of the file it wrote (OODOS; an
           object's od65 dump without its times; DIR's, what it printed; COPY's, what it printed and the files it
-          wrote).
+          wrote), without the tools' banners (their version and commit) or the tree's path, which change with the
+          commit and the checkout, not with what the program does.
 
 OOFS.BIN's entry is a share of the OODOS programs': its cycles are those spent in its code in all their runs (the
 program's process's, as the rest), its bytes its segments' (BSS left out), its output a hash of theirs. The scores
@@ -123,17 +124,22 @@ def env_off(off):
 STAMP = re.compile(rb"\(\w{3} \w{3} +\d+ \d\d:\d\d:\d\d \d{4}\)$")
 
 
+# What the tools write of their own version: their banner, "cc65 (oocc) 1.6.0 - Git abc1234", in an object's
+# options and at the top of cc65's output. It changes with every commit, so it is no part of what a program does.
+BANNER = re.compile(rb"\b(?:cc65|ca65|ld65) \(oocc\) [0-9.]+(?: - [^\"\n]*)?")
+
+
 def short_hash(path):
-    """The file's SHA-256's first 12 hex digits. A ca65 object's is its od65 --dump-all's, without its name and the
-    lines that give a time (when it was assembled, and its sources' times, which on the OO-2 are when they were
-    copied to the volume)."""
+    """The file's SHA-256's first 12 hex digits, the tools' banners left out (BANNER). A ca65 object's is its od65
+    --dump-all's, without its name and the lines that give a time (when it was assembled, and its sources' times,
+    which on the OO-2 are when they were copied to the volume)."""
     if path.endswith(".o"):
         dump = check(run([os.path.join(ROOT, "bin", "od65"), "--dump-all", path]), "od65").stdout
         b = b"\n".join(l for l in dump.splitlines()[1:] if not STAMP.search(l.rstrip()))
     else:
         with open(path, "rb") as f:
             b = f.read()
-    return hashlib.sha256(b).hexdigest()[:12]
+    return hashlib.sha256(BANNER.sub(b"", b)).hexdigest()[:12]
 
 
 class Failed(Exception):
@@ -453,6 +459,11 @@ def corpus_run(v, name, src, model):
                                                     p.stderr.decode(errors="replace").strip()[-160:]))
     prof = ooprof.Profile(os.path.join(d, "p.prof"))
     cycles = prof.total - prof.waited
+    # (a program that prints its __FILE__ prints the tree's path: that is left out too)
+    with open(os.path.join(d, "p.out"), "rb") as f:
+        printed = f.read().replace(ROOT.encode(), b"")
+    with open(os.path.join(d, "p.out"), "wb") as f:
+        f.write(printed)
     out = (cycles, map_bytes(os.path.join(d, "p.map")), short_hash(os.path.join(d, "p.out")))
     shutil.rmtree(d)
     return out
