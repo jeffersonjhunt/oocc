@@ -182,7 +182,8 @@ For each program and model it gives:
   included.
 - **output:** a short hash of what the program printed (under OODOS, of the file it wrote; an object's without the
   times in it; DIR's, what it printed; COPY's, what it printed and the files it wrote), so that a change to what it
-  does shows.
+  does shows. The tools' banners (their version and commit, in cc65's output and an object's options) and the
+  tree's path (a program that prints its `__FILE__`) are left out: they change with the commit and the checkout.
 
 OOFS.BIN's entry, `OOFS.BIN@oodos`, is a share of the OODOS programs': the cycles spent in its code over all their
 runs, its segments' bytes, and a hash of their outputs.
