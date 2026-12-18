@@ -59,13 +59,13 @@ Any other `op` fails with `EINVAL`.
   write only at the end, created if it isn't there (OOCLib's `"a"` sets `_OOCLIB_FWRITE` too); `_OOCLIB_FWRITE`,
   write only, created or truncated. With `_OOCLIB_FRW`, read and write.
 - **Seek** fails with `ESPIPE` on 0-2, and with `EOVERFLOW` past 2^31 - 1.
-- **args** writes argv at `buf`: `argc` 16-bit pointers (bank 0, as all C data is), a null pointer, then the
-  strings, NUL-ended. `argv[0]` is the image's name as run816 was given it; the rest are the words after it.
-  If they don't fit in `n` bytes, or would cross out of `buf`'s bank, run816 stops with a message on stderr and
-  exit 255: a program must not run with fewer arguments than it was given. (The native library's buffer is 256
-  bytes, `libsrc/sys/sys.c`.)
-- **Addresses** `buf` and `buf2` are 24-bit, so a request can name any bank; the native library's data is in bank
-  0 (spec/abi-65816.md section 2), so its requests give bank 0.
+- **args** writes argv at `buf`: `argc` 16-bit pointers (within `buf`'s bank; LARGE's crt0 widens them to 24 bits for
+  `main`), a null pointer, then the strings, NUL-ended. `argv[0]` is the image's name as run816 was given it; the rest
+  are the words after it. If they don't fit in `n` bytes, or would cross out of `buf`'s bank, run816 stops with a
+  message on stderr and exit 255: a program must not run with fewer arguments than it was given. (The native library's
+  buffer is 256 bytes, `libsrc/sys/sys.c`.)
+- **Addresses** `buf` and `buf2` are 24-bit, so a request can name any bank; the native library's MEDIUM data is in bank
+  0 (spec/abi-65816.md section 2), so its requests give bank 0; LARGE's (section 9) give the data's own bank.
 
 ## Errors
 

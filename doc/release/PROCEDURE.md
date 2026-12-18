@@ -7,8 +7,8 @@ entry in CHANGELOG.md. There are no prebuilt binaries and nothing is uploaded ([
 ## On a branch: the release commit
 
 - [ ] A branch off main, e.g. `release/<version>`.
-- [ ] **The version:** `VER_MAJOR`, `VER_MINOR` and `VER_PATCH` in `src/common/version.c`, and `VERSION` in
-      `ci/check-banner.sh`. Then what states the current version: README.md (the banner), and
+- [ ] **The version:** `VER_MAJOR`, `VER_MINOR` and `VER_PATCH` in `src/common/version.c` (`ci/check-banner.sh`
+      reads it from there). Then what states the current version: README.md (the banner), and
       doc/guide/cc65.md (`__OOCC__`) and doc/guide/ca65.md (`.VERSION`), whose examples give the number
       (major × 0x1000 + minor × 0x100 + patch: 1.0.0 is `0x1000`). `grep` the tree for the old
       version as text and as a number.
@@ -20,11 +20,12 @@ entry in CHANGELOG.md. There are no prebuilt binaries and nothing is uploaded ([
 
 ## The release check
 
-On the branch's final commit, the full check, once on each architecture, one host at a time, under the gate locks:
+On the branch's final commit, the full check, once on each architecture, one at a time, each through the oocs
+repository's `tools/gate.sh`, which holds the machine's one gate lock:
 
 ```
-flock <scratch>/gate-local.lock sh ci/check.sh                                # here (arm64)
-flock <scratch>/gate-remote.lock sh ci/remote.sh <user>@<x86-64 host>         # x86-64
+<oocs>/tools/gate.sh LOG sh ci/check.sh                                       # here (arm64)
+<oocs>/tools/gate.sh LOG sh ci/remote.sh <user>@<x86-64 host>                 # x86-64
 ```
 
 - [ ] Both print `=== oocc ci PASSED: <sha> on <arch> (<time>)`, for the same `<sha>` (aarch64 and x86_64); the two
@@ -33,7 +34,7 @@ flock <scratch>/gate-remote.lock sh ci/remote.sh <user>@<x86-64 host>         # 
 
 ## The merge and the tag, on the owner's word
 
-- [ ] The owner says merge: `git merge --no-ff release/<version>` into main, and push main to origin.
+- [ ] A pull request from `release/<version>` to main; `main` is protected, and the owner merges it.
 - [ ] An annotated tag on that merge commit, pushed to origin:
 
   ```
