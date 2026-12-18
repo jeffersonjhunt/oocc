@@ -3,6 +3,16 @@
 oocc's releases, newest first, and what has changed on main since the last. Each release's full notes are on its
 tag's Gitea release.
 
+## Unreleased (1.8)
+
+- **Fewer passes in the runtime's 16-bit multiply and divide for small operands** (oocc#92): `n816_mul16` makes a
+  pass for each bit of its multiplier, up to the highest bit set. The multiplier is now the smaller operand, so an
+  operand below 256 takes 8 passes at most; in the P6 profiles (oocc#88) it is 3 on average, where it was 5. The
+  16-bit divide takes 8 passes, not 16, for a dividend below 256: 56% of the IDE's divides and 73% of EDIT's. A
+  divide by 0 keeps the long way and gives what it gave before. Results are as before; `test/oocc/c/muldiv.c`
+  gains operands just under and over 256 in both places. In P6, the multiply and divide cost 22% to 31% fewer
+  cycles: EDIT's busy cycles fall 0.9%, the IDE's 2.0%.
+
 ## 1.7.0 (2026-12-18, tag `oocc-1.7.0`)
 
 Since 1.6.0: faster code, found with 1.6's profiler and benchmark set. The runtime's 32-bit divide, an unsigned `%`

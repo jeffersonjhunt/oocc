@@ -24,6 +24,22 @@ static int op_eq_wider(void)
     return 0;
 }
 
+/* oocc#92: the runtime's 8-bit fast paths, operands just under and over 256, each in both places (the multiply loops
+** over the smaller operand; the divide takes 8 passes for a dividend below 256, but not by 0) */
+unsigned u255 = 255, u256 = 256, u257 = 257, u3 = 3, u0 = 0;
+int s255 = -255, s256 = -256;
+static int edges(void)
+{
+    if (u255 * u255 != 65025u || u255 * u256 != 65280u || u256 * u255 != 65280u) return 1;
+    if (u257 * u3 != 771 || u3 * u257 != 771 || u256 * u256 != 0 || u0 * u257 != 0 || u257 * u0 != 0) return 2;
+    if (u255 / u3 != 85 || u255 % u3 != 0 || u256 / u3 != 85 || u256 % u3 != 1) return 3;
+    if (u255 / u255 != 1 || u255 / u256 != 0 || u255 % u256 != 255 || u256 / u256 != 1 || u256 % u255 != 1) return 4;
+    if (u3 / u255 != 0 || u3 % u255 != 3 || u255 / u257 != 0 || u257 / u255 != 1) return 5;
+    if (s255 / (int) u3 != -85 || s256 / (int) u3 != -85 || s256 % (int) u3 != -1 || s255 % (int) u257 != -255) return 6;
+    if (u255 / u0 != 0xFFFFu || u255 % u0 != 255 || u3 / u0 != 0xFFFFu) return 7;   /* by 0: rt816.s's own answer */
+    return 0;
+}
+
 int main(void)
 {
     if (a * c != 7000) return 1;
@@ -43,5 +59,6 @@ int main(void)
     if (b % 4 != -3) return 15;
     if (ua % 16u != 0) return 16;
     if (op_eq_wider ()) return 17;
+    if (edges ()) return 18;
     return 42;
 }

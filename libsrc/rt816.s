@@ -19,11 +19,19 @@ r2      = $08
 
         .segment "LIBCODE"     ; the library's code: bank 2 (run816.cfg)
 
-; A = A * r0 (the low 16 bits, the same signed or not)
+; A = A * r0 (the low 16 bits, the same signed or not). A pass for each bit of the multiplier, up to its highest
+; set: the smaller operand is the multiplier (oocc#92), so an operand below 256 takes 8 passes at most.
 n816_mul16:
+        cmp     r0
+        bcc     @a              ; A < r0: A is the multiplier
         sta     r2
         lda     r0
         sta     r2+2
+        lda     #$0000
+        bra     @loop
+@a:     sta     r2+2
+        lda     r0
+        sta     r2
         lda     #$0000
 @loop:  ldx     r2+2
         beq     @done
@@ -35,9 +43,18 @@ n816_mul16:
         bra     @loop
 @done:  rtl
 
-; r2 = A / r0, r1 = A % r0, unsigned
-udiv:   sta     r2
-        stz     r1
+; r2 = A / r0, r1 = A % r0, unsigned. A dividend below 256 takes 8 passes, not 16 (oocc#92): its high byte, 0,
+; would only shift zeros into r1 and the quotient. Not for a divisor of 0, whose quotient's high byte is $FF.
+udiv:   stz     r1
+        cmp     #$0100
+        bcs     @w16
+        ldx     r0
+        beq     @w16            ; x / 0: as before, $FFFF
+        xba                     ; the dividend's low byte to the top
+        sta     r2
+        ldx     #8
+        bra     @loop
+@w16:   sta     r2
         ldx     #16
 @loop:  asl     r2
         rol     r1
