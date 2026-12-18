@@ -382,7 +382,8 @@ run by the host's cc65 on a copy of the same files, the messages, exit and outpu
 CPUs); `OOCC_OODOS_CC=all` adds the corpus, about half an hour there. Its one expected difference is bigfunc.c's,
 by the string limit above: cc.sh checks that run against that message and says it ran as expected. `util/selfhost/cc65-oo2.sh` compiles,
 assembles and links test/corpus/ref/yacc.c on the OO-2 and reports each step's time, heap and stack: run by hand,
-outside the gate.
+outside the gate. The heap is read from outside by the harness (`oodosrun -m`, doc/guide/profile.md), so the
+programs measured are the ones `make oodos-tools` builds and their runs are unchanged by it.
 
 ## The test suites under OODOS
 

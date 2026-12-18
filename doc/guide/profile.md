@@ -84,6 +84,20 @@ other processes' or DMA's. An interrupt is counted from its vector to its RTI. T
 `interrupt` lines. `report --os-labels "$(sh ci/fetch-card.sh --labels)"` names OODOS's own code too. Without it,
 OODOS's code is listed as `(no symbol)`.
 
+**The heap.** `-m` (it needs `-l`, not `-p` or `-d`) gives the most memory each program on the list held from
+`MEM_ALLOC` at once, from its start to its exit line, as `MEM_INFO` counts it (its blocks' pages, not its segments
+or its stack):
+
+```sh
+oodosrun -m -l "$(sh ci/fetch-card.sh --labels)" KIT CARD VOLUME STACK
+```
+
+stderr gets `heap: N pages (B bytes) at most, in K blocks at most: LINE` for each run. The harness reads it from
+outside: whenever OODOS has written to the page allocator's table, it sums the program's `MF_PROG` runs there at the
+next instruction the program fetches from its own code. Nothing is linked into the program and nothing is called,
+so a run takes the same cycles measured or not. `-m` and `-p` may be given together. `util/selfhost/cc65-oo2.sh`
+reports each step's heap this way.
+
 ## The commands
 
 ```sh
