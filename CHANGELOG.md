@@ -36,6 +36,11 @@ tag's Gitea release.
   after a jump and a `cmp #$0000`). The step follows the constant's path to where the branches send it and jumps
   there; the jump steps and `UnusedWrites` then take out the loads and branches no path needs. On the benchmark set
   it saves 1.0% to 1.2% of the cycles and 2% to 4% of the bytes; EDIT's P6 busy cycles fall 1.9%.
+- **-O in LARGE: a pointer's bank loaded into X and not used goes** (oocc#99, the step `DeadBank`): `lda r4+2 / tax`
+  before `lda [r4]`, where the pointer is kept in r4-r7. `UnusedWrites` left it where X's path ran through a loop or
+  a call. The step follows every path, loops too, and counts a call to a C function as reading X only if its
+  prototype passes something in X (spec/abi-65816.md section 3), and as writing it. EDIT's P6 busy cycles fall
+  0.7%; on the benchmark set it saves 0.02% to 0.04%.
 
 ## 1.7.0 (2026-12-18, tag `oocc-1.7.0`)
 
