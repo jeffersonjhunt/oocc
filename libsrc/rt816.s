@@ -127,9 +127,23 @@ n816_smod16:
 ; 32 bits
 ;
 
-; A/X = A/X * r0 (the low 32 bits); r2 the multiplicand, r1 the product
+; A/X = A/X * r0 (the low 32 bits); r2 the multiplicand, r1 the product: a pass for each bit of the multiplier,
+; r0, up to its highest set. Both operands below $10000 (both high words 0, as each of a 16.16 multiply's four
+; products of 16-bit halves is: oocc#113) take mul16x16, unless one is below $100: that one is made the
+; multiplier here, 8 passes at most
 n816_mul32:
-        sta     r2
+        cpx     #$0000
+        bne     @wide
+        ldy     r0+2
+        bne     @wide
+        ldy     r0
+        cpy     #$0100
+        bcc     @wide           ; the multiplier below $100
+        cmp     #$0100
+        bcs     mul16x16
+        sta     r0              ; the multiplicand below $100: the two swapped
+        tya
+@wide:  sta     r2
         stx     r2+2
         stz     r1
         stz     r1+2
@@ -151,6 +165,28 @@ n816_mul32:
         bra     @loop
 @done:  lda     r1
         ldx     r1+2
+        rtl
+
+; A/X = A * r0, both 16 bits, the product 32 (n816_mul32's when both high words are 0, oocc#113): 16 passes, the
+; product shifted right through A (its high word) and r1 (its low), the multiplier's bits shifted out of r1's bottom
+; as the product's come in at its top; a pass whose bit is 1 adds the multiplicand to A first, its carry the 17th
+; bit that the shift brings in. About 330 cycles, where the 32-bit loop takes up to 16 passes of 32-bit steps.
+mul16x16:
+        sta     r2              ; the multiplicand
+        lda     r0
+        sta     r1              ; the multiplier, then the product's low word
+        lda     #$0000          ; the product's high word
+        ldx     #16
+        lsr     r1              ; the first bit into C
+@loop:  bcc     @shift
+        clc
+        adc     r2
+@shift: ror     a
+        ror     r1
+        dex
+        bne     @loop
+        tax
+        lda     r1
         rtl
 
 ; r2 = r2 / r0, r1 = r2 % r0, unsigned

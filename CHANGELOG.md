@@ -79,6 +79,15 @@ tag's Gitea release.
   `column` kernel's loop: 157 cycles a pixel to 145; the rest of the set 0.0% to 0.9% faster and 0.2% to 1.1%
   smaller.
 
+- **A 32-bit multiply of two 16-bit values takes a 16 x 16 -> 32 multiply** (oocc#113): `n816_mul32` checks both
+  operands' high words and, when both are 0 and neither is below 256, multiplies the low words in 16 passes on A and
+  one word of the direct page, about 330 cycles; an operand below 256 is made the multiplier of the 32-bit loop (8
+  passes at most), and others take that loop as before, 6 to 15 cycles later. The choice is made in the
+  runtime, at the call, not by the compiler: it covers a product whose operands are variables known to the program
+  but not to the compiler, as each of a 16.16 multiply's four products of halves is. Results are as before. The
+  `mulmid` kernel's multiply: 3,085 cycles a call to 1,891; `mandel` 3.6% faster; `yacc`, `rand` and `hanoi` up
+  to 0.6% slower (the tests, on their small multiplies).
+
 ## 1.7.0 (2026-12-18, tag `oocc-1.7.0`)
 
 Since 1.6.0: faster code, found with 1.6's profiler and benchmark set. The runtime's 32-bit divide, an unsigned `%`
