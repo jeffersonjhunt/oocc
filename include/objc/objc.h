@@ -1,0 +1,79 @@
+/* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
+/*
+** oocc 2.0's groundwork (oocc#117): <objc/objc.h>, the Objective-C runtime's
+** types and records, for the runtime (libsrc/objc/) and for code written by
+** hand before oocc's front end writes it (doc/design/objc-message-send.md).
+** 2.0, not yet frozen: what is here may still change.
+**
+** A method is an ordinary C function, T m (id self, SEL _cmd, ...). A send
+** is a call of one of the messenger's entries with the method's own
+** prototype (spec/abi-65816.md section 14): C code declares the entry
+** itself, with that prototype, so this header declares none of them.
+**
+**   _objc_msgSend             self in A and X, _cmd at 4,s
+**   _objc_msgSend_stk         a struct result (by a hidden address) or a
+**                             variadic method: self at 4,s, _cmd at 8,s
+**   _objc_msgSendSuper        as _objc_msgSend, the superclass's low word
+**   _objc_msgSendSuper_stk    in Y (which C can't set: assembly only)
+*/
+
+#ifndef _OBJC_OBJC_H
+#define _OBJC_OBJC_H
+
+/* A selector: ld65's number for its name (8, 16, ...), 0 for none */
+typedef unsigned short SEL;
+
+/* A class, and an object: far in every model, as the class records are */
+typedef const struct objc_class __far *Class;
+typedef struct objc_object {
+    Class isa;
+} __far *id;
+
+/* A method's address, cast to the method's own type to call it */
+typedef void (*IMP) (void);
+
+#define nil ((id) 0)
+#define Nil ((Class) 0)
+
+/* OBJC_SELECTOR (count) declares the selector `count', OBJC_SELECTOR
+** (initWithX_Cy_C) the selector `initWithX:y:' (in a name, `__' is `_' and
+** `_C' is `:'); OBJC_SEL (count) is its number, ld65's: in code, not in a
+** static initializer (in LARGE, a 16-bit constant can't be made of an
+** address there).
+*/
+#define OBJC_SELECTOR(m)        extern const char _sel_##m[]
+#define OBJC_SEL(m)             ((SEL) (unsigned long) _sel_##m)
+
+/* A method list's entry: 6 bytes */
+struct objc_method {
+    SEL         sel;
+    IMP         imp;
+};
+
+/* What changes of a class: in RAM, one a class, shared with its metaclass */
+#define OBJC_INITIALIZED        0x0001
+struct objc_class_state {
+    unsigned    flags;          /* OBJC_INITIALIZED once +initialize is sent */
+    Class       cls;            /* the class (not the metaclass) */
+};
+
+/* A class or a metaclass: 24 bytes, constant. Every class and metaclass of
+** a program is in one bank, so the low word of its address names it.
+*/
+struct objc_class {
+    Class                               isa;            /* the metaclass (a metaclass's: the root's) */
+    Class                               super_class;    /* Nil for a root */
+    const char __far                    *name;
+    const struct objc_method __far      *methods;
+    unsigned                            method_count;
+    unsigned                            instance_size;
+    struct objc_class_state __far       *state;
+};
+
+/* The selector's name, from ld65's table */
+const char __far *sel_getName (SEL sel);
+
+/* Empty the method cache (after a class's methods change, or to time a miss) */
+void _objc_flush (void);
+
+#endif

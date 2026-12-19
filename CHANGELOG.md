@@ -11,7 +11,7 @@ tag's Gitea release.
   function pointer or far data pointer is stored, so a table holds functions and far data in any bank, and is
   relocated in a `.816`; 2 stays the default, and a 2-byte table links as before. A range error in a table's entry
   now names the line its symbol is defined on (it failed an internal check). Each crt0 is 30 bytes larger, and a
-  program with no constructors spends a few cycles more at its start. spec/abi-65816.md section 13;
+  program with no constructors spends a few cycles more at its start. spec/abi-65816.md section 14;
   test/oocc/condes, run in run816 in MEDIUM and LARGE and as an OODOS program.
   **A config of your own that links one of oocc's crt0s must add the constructor table's line**, or the link fails,
   "Unresolved external `__CONSTRUCTOR_TABLE__`":
@@ -33,6 +33,14 @@ tag's Gitea release.
   1.3%, LD65.816 0.6%, DIR 0.3%, COPY and OOFS.BIN 0.1% faster; the corpus programs unchanged but MEDIUM's malloc
   (0.03% slower, 3 bytes larger, from the library). `SB_AtUnchecked` (an argument on the stack) and `GetUnqualRawTypeCode` (19 bytes) are left to oocc#127.
   test/oocc/c/inline.c.
+- **2.0's groundwork: the Objective-C message send** (oocc#117, doc/design/objc-message-send.md, the owner's answers
+  of 2026-12-19). Nothing changes for a C program. ld65 has a `SELECTORS` feature: Objective-C selectors, imported
+  as `__sel_<name>` and defined by no module, made unique at link time as 16-bit numbers, with a table of their
+  names (doc/guide/ld65.md); run816's two configs have it. The runtime's messenger, in assembly (`libsrc/objc/`,
+  `<objc/objc.h>`), probes a 1 KB method cache and leaves by `RTL` into the method, with a lookup in C on a miss
+  that sends `+initialize` first. The call form is spec/abi-65816.md section 14, 2.0's and not yet frozen. A cached
+  send costs 179 cycles in util/bench's new msgsend kernel, 95 more than a direct call and 45 more than a call
+  through a pointer (the spike's was 717). test/asm/selectors, test/oocc/c/objc.c.
 
 ## 1.9.0 (2026-12-19, tag `oocc-1.9.0`)
 

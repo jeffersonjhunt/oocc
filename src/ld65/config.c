@@ -69,6 +69,7 @@
 #include "o816.h"
 #include "objdata.h"
 #include "scanner.h"
+#include "selectors.h"
 #include "spool.h"
 
 
@@ -1215,11 +1216,96 @@ static void ParseStartAddress (void)
 
 
 
+static void ParseSelectors (void)
+/* oocc: parse the SELECTORS feature (selectors.c) */
+{
+    static const IdentTok Attributes [] = {
+        {   "COUNT",            CFGTOK_COUNT            },
+        {   "LABEL",            CFGTOK_LABEL            },
+        {   "PREFIX",           CFGTOK_PREFIX           },
+        {   "SEGMENT",          CFGTOK_SEGMENT          },
+    };
+
+    /* Bitmask to remember the attributes we got already */
+    enum {
+        atNone          = 0x0000,
+        atCount         = 0x0001,
+        atLabel         = 0x0002,
+        atPrefix        = 0x0004,
+        atSegName       = 0x0008,
+    };
+    unsigned AttrFlags = atNone;
+
+    if (SelIsDefined ()) {
+        PError (&CfgErrorPos, "`SELECTORS' is already defined");
+    }
+
+    /* Parse the attributes */
+    while (1) {
+
+        /* Map the identifier to a token */
+        cfgtok_t AttrTok;
+        CfgSpecialToken (Attributes, ENTRY_COUNT (Attributes),
+                         "SELECTORS attribute");
+        AttrTok = CfgTok;
+
+        /* An optional assignment follows */
+        CfgNextTok ();
+        CfgOptionalAssign ();
+
+        /* Each value is an identifier */
+        CfgAssureIdent ();
+        switch (AttrTok) {
+
+            case CFGTOK_COUNT:
+                FlagAttr (&AttrFlags, atCount, "COUNT");
+                SelSetCountSym (GetStrBufId (&CfgSVal));
+                break;
+
+            case CFGTOK_LABEL:
+                FlagAttr (&AttrFlags, atLabel, "LABEL");
+                SelSetLabel (GetStrBufId (&CfgSVal));
+                break;
+
+            case CFGTOK_PREFIX:
+                FlagAttr (&AttrFlags, atPrefix, "PREFIX");
+                SelSetPrefix (GetStrBufId (&CfgSVal));
+                break;
+
+            case CFGTOK_SEGMENT:
+                FlagAttr (&AttrFlags, atSegName, "SEGMENT");
+                SelSetSegName (GetStrBufId (&CfgSVal));
+                break;
+
+            default:
+                FAIL ("Unexpected attribute token");
+
+        }
+
+        /* Skip the attribute value */
+        CfgNextTok ();
+
+        /* Semicolon ends the declaration, otherwise accept an optional comma */
+        if (CfgTok == CFGTOK_SEMI) {
+            break;
+        } else if (CfgTok == CFGTOK_COMMA) {
+            CfgNextTok ();
+        }
+    }
+
+    /* Check if we have all mandatory attributes */
+    AttrCheck (AttrFlags, atSegName, "SEGMENT");
+    AttrCheck (AttrFlags, atPrefix, "PREFIX");
+}
+
+
+
 static void ParseFeatures (void)
 /* Parse a features section */
 {
     static const IdentTok Features [] = {
         {   "CONDES",       CFGTOK_CONDES       },
+        {   "SELECTORS",    CFGTOK_SELECTORS    },
         {   "STARTADDRESS", CFGTOK_STARTADDRESS },
     };
 
@@ -1239,6 +1325,10 @@ static void ParseFeatures (void)
 
             case CFGTOK_CONDES:
                 ParseConDes ();
+                break;
+
+            case CFGTOK_SELECTORS:
+                ParseSelectors ();
                 break;
 
             case CFGTOK_STARTADDRESS:

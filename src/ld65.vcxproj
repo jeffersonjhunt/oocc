@@ -112,6 +112,7 @@
     <ClInclude Include="ld65\scanner.h" />
     <ClInclude Include="ld65\scopes.h" />
     <ClInclude Include="ld65\segments.h" />
+    <ClInclude Include="ld65\selectors.h" />
     <ClInclude Include="ld65\span.h" />
     <ClInclude Include="ld65\spool.h" />
     <ClInclude Include="ld65\tpool.h" />
@@ -144,6 +145,7 @@
     <ClCompile Include="ld65\scanner.c" />
     <ClCompile Include="ld65\scopes.c" />
     <ClCompile Include="ld65\segments.c" />
+    <ClCompile Include="ld65\selectors.c" />
     <ClCompile Include="ld65\span.c" />
     <ClCompile Include="ld65\spool.c" />
     <ClCompile Include="ld65\tpool.c" />

@@ -21,7 +21,8 @@
 #           oodos-suites  test/val and test/ref as OODOS programs
 #   suites  run val ooclib ref misc large free irq split (test/oocc's, in every model each runs in: large in LARGE
 #           alone); oo2-lib oo2-s1; oodos-ld65 oodos-run oodos-osh oodos-asm oodos-cc oodos-prof; sourcedate
-#           (test/asm/sourcedate.sh: the tools with SOURCE_DATE_EPOCH, oocc#106)
+#           (test/asm/sourcedate.sh: the tools with SOURCE_DATE_EPOCH, oocc#106); selectors (test/asm/selectors:
+#           ld65's SELECTORS feature, oocc#117)
 #   models  medium large: NAME@medium, NAME@large for a group or suite with steps in that model
 #   run816  run816 built and its self-test (it is built for any native suite or diff anyway)
 #   profile util/profile's tests (ooprof.py's), a few seconds
@@ -81,7 +82,7 @@ src/ld65/o816.*                  oodos oodos-suites
 src/ld65/                        asm native oo2 oodos oodos-suites
 src/ca65/                        asm native oo2 oodos oodos-suites
 src/common/                      asm native diff oo2 oodos oodos-suites
-src/ar65/                        native oo2 oodos oodos-suites sourcedate
+src/ar65/                        native oo2 oodos oodos-suites sourcedate selectors
 src/cl65/                        oodos oodos-suites
 # ca65, ld65 and cc65 built as OODOS programs (1.5 unit 9, oocc#2), which test/oodos/asm.sh and cc.sh build and run
 src/oodos-tools.sh               oodos-asm oodos-cc
@@ -200,4 +201,5 @@ test/corpus/misc/                misc
 test/corpus/isequal.c            ref misc oodos-suites asm
 test/corpus/CPYRIGHT.LCC         none
 test/asm/sourcedate.sh           sourcedate
+test/asm/selectors/              selectors
 test/asm/                        asm

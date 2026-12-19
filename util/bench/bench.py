@@ -10,8 +10,9 @@ removed at the end unless --keep): the libraries from libsrc/ and, for the OODOS
 LD65.816 by src/oodos-tools.sh, all with this tree's bin/. Nothing in the tree is written but the ledger.
 
 The set: CPU-heavy programs from test/corpus, each built with -O in MEDIUM and in LARGE and run in run816, with its
-input files beside it and stdin from /dev/null; two kernels from util/bench/kernels, run the same way, each checked
-against the same source built and run on the host (oocc#108: DOOM's column loop and its fixed-point multiply); oocc's own tools as OODOS programs; and (oocc#34) what users of OODOS
+input files beside it and stdin from /dev/null; three kernels from util/bench/kernels, run the same way, each checked
+against the same source built and run on the host (oocc#108: DOOM's column loop and its fixed-point multiply; oocc#117:
+the Objective-C message send); oocc's own tools as OODOS programs; and (oocc#34) what users of OODOS
 wait on: two of the shell's commands, DIR and COPY, and OOFS.BIN, the file system under every program's files. The
 OODOS programs are each run once on the emulated OO-2 under the pinned OODOS card (test/oodos/harness.cpp, oodosrun
 -p) on a volume holding their input, the card's OOFS.BIN replaced by one this oocc built. OOFS.BIN, DIR and COPY are
@@ -91,10 +92,12 @@ CORPUS = [
 # The kernels (oocc#108): (name, source under util/bench/kernels), run as the corpus's are, in MEDIUM and LARGE. Each
 # is built by the host's C compiler too (HOSTCC, with BENCH_HOST defined) and run there: what it prints in run816
 # must be what it prints on the host, or its entry is said to have failed. Written for oocc from One Off Doom's work
-# packet's description of DOOM's hot loops, not from DOOM's sources.
+# packet's description of DOOM's hot loops, not from DOOM's sources; msgsend.c measures the Objective-C message send
+# (oocc#117), its loops' figures read from its profile by hand (doc/design/objc-message-send.md section 5).
 KERNELS = [
     ("column", "column.c"),                # a textured column through a colour map: far p[i], a 32-bit step, count--
     ("mulmid", "mulmid.c"),                # a 16.16 multiply from the 16 x 16 products of 32-bit halves
+    ("msgsend", "msgsend.c"),              # oocc#117: Objective-C sends, cached and missed, beside C calls
 ]
 # The OODOS programs: (name, its command line, what it writes: a file, a folder (ending in /) or None for what it
 # prints). oocc's tools' input is test/corpus/ref's yacc.c, compiled without -O (cc65 -O on the OO-2 waits for

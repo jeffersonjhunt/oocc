@@ -192,6 +192,8 @@ step sh ci/check-banner.sh bin
 when asm asm make -C test/asm QUIET=1
 # SOURCE_DATE_EPOCH (oocc#106): the same sources compiled, assembled, archived and linked twice, the same bytes
 when asm sourcedate sh test/asm/sourcedate.sh bin
+# ld65's SELECTORS feature (oocc#117): two modules and a library member's selectors, against the check's own working
+when asm selectors python3 -I test/asm/selectors/check.py bin testwrk/asm/selectors
 # the profile reports' tests (util/profile, doc/guide/profile.md): Python, no build
 if any profile; then
     step python3 -I util/profile/test/test_ooprof.py

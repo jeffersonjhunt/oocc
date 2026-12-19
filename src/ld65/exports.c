@@ -12,6 +12,8 @@
 /* EMail:         uz@cc65.org                                                */
 /*                                                                           */
 /*                                                                           */
+/* Altered for oocc by Jefferson J Hunt @ OOE, 2026.                         */
+/*                                                                           */
 /* This software is provided 'as-is', without any expressed or implied       */
 /* warranty.  In no event will the authors be held liable for any damages    */
 /* arising from the use of this software.                                    */
@@ -623,6 +625,27 @@ Export* FindExport (unsigned Name)
 
     /* Not found */
     return 0;
+}
+
+
+
+void CollectExports (const char* Prefix, Collection* C)
+/* oocc: append to C every symbol, defined or not, whose name starts with
+** Prefix (the selectors, selectors.c)
+*/
+{
+    unsigned Len = strlen (Prefix);
+    unsigned I;
+
+    for (I = 0; I < HASHTAB_SIZE; ++I) {
+        Export* E = HashTab[I];
+        while (E) {
+            if (strncmp (GetString (E->Name), Prefix, Len) == 0) {
+                CollAppend (C, E);
+            }
+            E = E->Next;
+        }
+    }
 }
 
 
