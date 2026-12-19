@@ -3856,6 +3856,17 @@ void g_mainnoargs (void)
 
 
 
+void g_constructor (const char* Label)
+/* oocc#116: mark the function at the label for the link's constructor table
+** (ca65's .constructor, which exports it, at the default priority). The
+** start-up runs the table before main(): spec/abi-65816.md section 13
+*/
+{
+    AddTextLine ("\t.constructor\t%s", Label);
+}
+
+
+
 /*****************************************************************************/
 /*                    type conversion and similiar stuff                     */
 /*****************************************************************************/

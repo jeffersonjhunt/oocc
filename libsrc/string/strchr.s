@@ -1,5 +1,5 @@
 ; oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
-; oocc 1.8: strchr() in assembly, in place of PDCLib's C (oocc#90): a byte at a time with 8-bit A, about 17 cycles a
+; oocc 1.9: strchr() in assembly, in place of PDCLib's C (oocc#90): a byte at a time with 8-bit A, about 17 cycles a
 ; character against PDCLib's 62. As PDCLib's, the terminating NUL is part of the string: strchr (s, 0) is its end.
 ;
 ; char *strchr(const char *s, int c): s in A, c at 4,s; the result in A, NULL if c isn't there.

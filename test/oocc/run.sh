@@ -39,6 +39,10 @@
 # to a near one or a narrow integer): spec/abi-65816.md 9.10.
 # The lean start's exit and flush cases (plans/lean-start.md), test/oocc/lean/*.c: each is run as above, and what it
 # writes to stdout must be its NAME.out exactly; unclosed.c's file, never closed, must hold what it wrote.
+# Constructor tables (oocc#116), test/oocc/condes/: main.c and other.c, each with a constructor, other.c's compiled into
+# CODE2 (another bank), with early.s (a constructor of priority 20) and data2.s, linked by the model's config with a
+# far data table added (CONDES type 3, 4-byte entries), must exit 0, and say what the host's build of main.c and
+# other.c (gcc's constructors) says.
 # cl65 builds ret42.c for run816 in one line, its config and library named alone (found in cfg/ and lib/ beside
 # bin/) and the model by --model, and it must exit 42 (plans/clean-fork.md, unit 5's answers 3 and 4).
 # The model options (spec/abi-65816.md 9.1): cc65 -t oodos with --model medium, in either order, must stop at once,
@@ -270,6 +274,39 @@ for t in "$H"/lean/*.c; do
         pass=$((pass + 1))
     fi
 done
+# Constructor tables (oocc#116): two C modules and two assembly ones, one table of constructors and one of far data
+C=$H/condes
+sed 's/^FEATURES {$/&\
+    CONDES: type = 3, label = _condes_data, count = __CONDES_DATA_COUNT__, segment = RODATA, entrysize = 4;/' \
+    "$L/$CFGNAME.cfg" >"$W/condes.cfg"
+if ! grep -q '^    CONDES: type = 3,' "$W/condes.cfg"; then
+    echo "condes: $CFGNAME.cfg has no FEATURES block to add the data table to"
+    fail=$((fail + 1))
+elif ! { "$BIN/cc65" $MODEL $OOCC_OPT $INC -DCONDES_ASM -o "$W/condes-main.s" "$C/main.c" &&
+        "$BIN/cc65" $MODEL $OOCC_OPT $INC --code-name CODE2 -o "$W/condes-other.s" "$C/other.c" &&
+        "$BIN/ca65" -o "$W/condes-main.o" "$W/condes-main.s" &&
+        "$BIN/ca65" -o "$W/condes-other.o" "$W/condes-other.s" &&
+        "$BIN/ca65" -o "$W/condes-early.o" "$C/early.s" &&
+        "$BIN/ca65" -o "$W/condes-data2.o" "$C/data2.s" &&
+        "$BIN/ld65" -C "$W/condes.cfg" -o "$W/condes.bin" "$W/condes-main.o" "$W/condes-other.o" \
+            "$W/condes-early.o" "$W/condes-data2.o" "$L/$LIBNAME.lib" &&
+        "${HOSTCC:-gcc}" -std=c99 -O1 -o "$W/condes-host" "$C/main.c" "$C/other.c"; } >"$W/condes.log" 2>&1; then
+    echo "condes: the build failed: $(cat "$W/condes.log")"
+    fail=$((fail + 1))
+else
+    set +e
+    (cd "$W" && "$RUN816" -x 10000000 condes.bin </dev/null >condes.out 2>&1)
+    rc=$?
+    "$W/condes-host" >"$W/condes-host.out" 2>&1
+    hrc=$?
+    set -e
+    if [ "$rc" -ne 0 ] || [ "$hrc" -ne 0 ] || ! cmp -s "$W/condes.out" "$W/condes-host.out"; then
+        echo "condes: exit $rc (the host's $hrc), said '$(cat "$W/condes.out")', the host '$(cat "$W/condes-host.out")'"
+        fail=$((fail + 1))
+    else
+        pass=$((pass + 1))
+    fi
+fi
 # cl65 for run816: target none adds no library, --model reaches the compiler (a MEDIUM object doesn't link
 # with the large library), and ld65 finds the config and library by name
 set +e

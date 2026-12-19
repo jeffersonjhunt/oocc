@@ -1,5 +1,5 @@
 ; oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
-; oocc 1.8: strrchr() in assembly, in place of PDCLib's C (oocc#90): one pass with 8-bit A, the last match's index
+; oocc 1.9: strrchr() in assembly, in place of PDCLib's C (oocc#90): one pass with 8-bit A, the last match's index
 ; kept in X, about 18 cycles a character against PDCLib's 48 (which found the end, then went back). As PDCLib's, the
 ; terminating NUL is part of the string: strrchr (s, 0) is its end.
 ;

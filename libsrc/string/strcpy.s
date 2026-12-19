@@ -1,5 +1,5 @@
 ; oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
-; oocc 1.8: strcpy() in assembly, in place of PDCLib's C (oocc#90): a byte at a time with 8-bit A, about 19 cycles a
+; oocc 1.9: strcpy() in assembly, in place of PDCLib's C (oocc#90): a byte at a time with 8-bit A, about 19 cycles a
 ; character against PDCLib's 65, the NUL copied too.
 ;
 ; char *strcpy(char *s1, const char *s2): s1 in A, s2 at 4,s; s1 returned in A.

@@ -36,6 +36,8 @@
         .export __oocc_exit             ; void _oocc_exit(int status), ../sys/oocc_sys.h
         .export _oocc_heap_lo, _oocc_heap_hi    ; char* const, ../stdlib/heap.c
         .import _main, _exit
+        .import __callr0
+        .import __CONSTRUCTOR_TABLE__, __CONSTRUCTOR_COUNT__     ; ld65's CONDES (oocc#116)
 .ifdef __OOCC_LARGE__
         .import __DBANK_START__, __HEAP_START__, __HEAP_SIZE__
 .else
@@ -59,6 +61,30 @@ skip:
 
 DPAGE     = $3F00               ; C's direct page: 64 bytes (section 5)
 STACK_TOP = $7FFF               ; C's stack, down to $4000
+r0        = $00                 ; C's pseudo-register r0, through D
+
+; RUNCONS: run the constructor table (ld65's CONDES, oocc#116: spec/abi-65816.md section 13), its 4-byte
+; entries in order, each called by __callr0 with nothing in A, its index kept on the stack. The table is in RODATA,
+; read through DBR, which C runs with: so it runs once RODATA, DATA, BSS, D and DBR are as C needs them.
+.macro  RUNCONS
+        .local  next, done
+        ldx     #0
+next:   cpx     #__CONSTRUCTOR_COUNT__ * 4
+        beq     done
+        phx
+        lda     .loword(__CONSTRUCTOR_TABLE__)+2,x      ; the entry's bank
+        sta     r0+2
+        lda     .loword(__CONSTRUCTOR_TABLE__),x        ; and its address
+        sta     r0
+        jsl     f:__callr0
+        plx
+        inx
+        inx
+        inx
+        inx
+        bra     next
+done:
+.endmacro
 
         .segment "HEAD"
         jml     f:start
@@ -99,6 +125,7 @@ clear:  stz     .loword(__BSS_RUN__),x  ; upward: BSS may start at the bank's fi
 bssdone:
         tsc
         sta     f:exit_sp       ; where _oocc_exit unwinds to
+        RUNCONS                 ; the constructors, before main (oocc#116)
         pea     ^noargs         ; argv: a list holding only its null pointer, 4 bytes
         pea     .loword(noargs)
         lda     #0              ; argc
@@ -120,6 +147,7 @@ clear:  stz     .loword(__BSS_RUN__-1),x
 bssdone:
         tsc
         sta     exit_sp         ; where _oocc_exit unwinds to
+        RUNCONS                 ; the constructors, before main (oocc#116)
         pea     noargs          ; argv: a list holding only its null pointer
         lda     #0              ; argc
 .endif
