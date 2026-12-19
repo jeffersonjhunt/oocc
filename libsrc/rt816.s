@@ -237,19 +237,29 @@ udiv32: lda     r0+2
 
 ; The word at 0,x (on the direct page) divided by r0 (1 to $FFFF), r1 (below r0) the remainder so far: the word
 ; becomes the quotient and r1 the remainder. A step's shifted remainder can reach 17 bits, the carry its 17th; it is
-; then at least r0, and the subtraction's 16 bits are right.
-udivw:  ldy     #16
-@loop:  asl     z:0,x
+; then at least r0, and the subtraction's 16 bits are right. The 16 steps four to a pass (oocc#101): a pass's count
+; and branch are 5 cycles a step in a loop of one, about 60 of a call's 79 saved for 54 bytes more.
+.macro  UDIVSTEP
+        .local  sub, next
+        asl     z:0,x
         rol     r1
         lda     r1
-        bcs     @sub
+        bcs     sub
         cmp     r0
-        bcc     @next
-@sub:   sbc     r0                      ; C is set either way
+        bcc     next
+sub:    sbc     r0                      ; C is set either way
         sta     r1
         inc     z:0,x                   ; bit 0 is clear after the ASL
-@next:  dey
-        bne     @loop
+next:
+.endmacro
+
+udivw:  ldy     #4
+udivwp: UDIVSTEP
+        UDIVSTEP
+        UDIVSTEP
+        UDIVSTEP
+        dey
+        bne     udivwp
         rts
 
 ; r2 = |A/X|, r0 = |r0|; Y bit 0: negate the quotient, bit 1: negate the remainder

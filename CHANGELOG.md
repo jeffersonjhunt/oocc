@@ -5,6 +5,11 @@ tag's Gitea release.
 
 ## Unreleased (1.9)
 
+- **The 32-bit divide's word steps four to a pass** (oocc#101): `rt816.s`'s `udivw`, which divides a 32-bit value by
+  a divisor of 1 to $FFFF a word at a time (printf's digits, divided by 10), counted and branched after every one of
+  its 16 steps. Four steps to a pass save about 60 of a call's 79 cycles of counting for 54 bytes: the corpus
+  0.5% to 3.5% faster (cf, hanoi and pr1220 3.4% to 3.5% in MEDIUM), CC65.816 0.3%; every program that divides a
+  long 54 bytes larger.
 - **PromoteSlots weighs loops by their kind** (oocc#101): `-O` kept a loop's words in r4-r7 as if every loop ran 16
   times, and counted each branch back to a loop (its `continue`s) as one more loop within it (256 a use). A counted
   loop (a word stepped by a constant and tested before the loop's branch: a decrement to zero, an index against a
