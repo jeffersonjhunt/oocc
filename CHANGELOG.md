@@ -41,6 +41,11 @@ tag's Gitea release.
   a call. The step follows every path, loops too, and counts a call to a C function as reading X only if its
   prototype passes something in X (spec/abi-65816.md section 3), and as writing it. EDIT's P6 busy cycles fall
   0.7%; on the benchmark set it saves 0.02% to 0.04%.
+- **-O: a conversion done twice in a row is done once** (oocc#99, the step `DupExt`): `and #$00FF` twice, or a
+  signed char's extension (`and #$00FF / eor #$0080 / sec / sbc #$0080`) twice, as when a char just loaded is
+  compared. Each is idempotent, so the second leaves A and the flags as the first did; it goes unless a label on it
+  lets another path in. On the benchmark set it saves 0.1% to 0.5% of the cycles and 0.3% to 0.6% of the bytes;
+  EDIT's P6 busy cycles fall 0.5%.
 
 ## 1.7.0 (2026-12-18, tag `oocc-1.7.0`)
 

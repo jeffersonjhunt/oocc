@@ -15,6 +15,8 @@
 # (oocc#99, KnownBranch).
 # Under -O in LARGE, c/deadbank.c's line() must have no "lda rN+2 / tax / lda [rN]" before its first call (oocc#99,
 # DeadBank).
+# Under -O, c/dupext.c's isnl() and isminus() must have no "and #$00FF" or signed char extension twice in a row
+# (oocc#99, DupExt).
 # test/oocc/abi/calls.s, the convention's call sequences by hand, must exit 42 too.
 # test/oocc/asm/emptydef.s, ca65's `.define X ()' (plans/o816-layouts.md, answer 4), must assemble to cc65 2.19's
 # bytes, beside a `.define' with parameters, one without a list and a classic `.macro', unchanged.
@@ -202,6 +204,17 @@ case " $OOCC_OPT " in
                 echo "c/deadbank.c, -O: line() loads a bank into X it doesn't use before its call (or no deadbank.s)"
                 fail=$((fail + 1))
             fi
+        fi
+        # oocc#99, DupExt: isnl()'s and isminus()'s char converted once, not twice in a row
+        got=$(awk '/^\.proc\t_(isnl|isminus):/ { p = $2 } /^\.endproc/ { p = "" } /\.dbg/ { next }
+                   p != "" && $0 ~ /^\tand[ \t]+#\$00FF$/ && (prev ~ /and[ \t]+#\$00FF$/ || prev ~ /sbc[ \t]+#\$0080$/) {
+                       print p }
+                   { prev = $0 }' "$W/dupext.s" 2>/dev/null | sort -u | tr '\n' ' ')
+        if [ -f "$W/dupext.s" ] && grep -q '^\.proc.*_isminus' "$W/dupext.s" && [ -z "$got" ]; then
+            pass=$((pass + 1))
+        else
+            echo "c/dupext.c, -O: a conversion twice in a row in ${got:-(no dupext.s)}"
+            fail=$((fail + 1))
         fi ;;
 esac
 CYCLES=10000000
