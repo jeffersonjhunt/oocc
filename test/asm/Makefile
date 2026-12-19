@@ -37,7 +37,6 @@ continue: mostlyclean
 	@$(MAKE) $(PD) -C listing all $(PQ)
 	@$(MAKE) $(PD) -C scope-merge all $(PQ)
 	@$(MAKE) $(PD) -C err all $(PQ)
-	@$(MAKE) $(PD) -C selectors all $(PQ)
 
 mostlyclean:
 	@$(MAKE) $(PD) -C cpudetect clean $(PQ)
@@ -45,7 +44,6 @@ mostlyclean:
 	@$(MAKE) $(PD) -C listing clean $(PQ)
 	@$(MAKE) $(PD) -C scope-merge clean $(PQ)
 	@$(MAKE) $(PD) -C err clean $(PQ)
-	@$(MAKE) $(PD) -C selectors clean $(PQ)
 
 clean: mostlyclean
 	@$(call RMDIR,$(WORKDIR))
