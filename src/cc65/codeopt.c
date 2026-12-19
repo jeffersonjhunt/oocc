@@ -2380,7 +2380,7 @@ static unsigned OptRegTrack (CodeSeg* S)
 ** and its target), most used first, weighed by their loops' depth (1, 16 and
 ** 256 a use), as two words of a long or a pointer (keys k and k+2, used
 ** within three insns of each other, the pairs so used most often first)
-** together; at most four values, one to a
+** together, or either word alone where that gains more; at most four values, one to a
 ** register of 4 bytes, each only where the cycles it saves (one a use; eight
 ** more for a load copied straight into r0-r3, or pushed and then pulled into
 ** r0-r3 as a far pointer's store does: oocc#114) beat its save and restore
@@ -2954,25 +2954,42 @@ static unsigned OptPromoteSlots (CodeSeg* S)
         W[BestM].Mate = BestK;
     }
 
-    /* The values, best first: a word, or a pair by its lower word */
+    /* The values, best first: a word, or a pair by its lower word. A pair's
+    ** word may be taken alone, where that gains more than the pair (oocc#114:
+    ** a value paired with a temporary pushed below it, which gains nothing);
+    ** its pairing is then undone.
+    */
     while (Ok && Values < 4) {
         long Best = 0;
         int  BestK = -1;
+        int  BestPair = 0;
         for (K = 0; K < Words; ++K) {
-            long Gain, Cost;
+            long Net;
             int  M = W[K].Mate;
-            if (!W[K].Ok || W[K].Byte >= 0 || (M >= 0 && W[M].Key < W[K].Key)) {
+            if (!W[K].Ok || W[K].Byte >= 0) {
                 continue;
             }
-            Gain = W[K].Gain + (M >= 0? W[M].Gain : 0);
-            Cost = (W[K].Key >= 4? 26 : 17) + (M >= 0? (W[M].Key >= 4? 26 : 17) : 0);
-            if ((W[K].InLoop || (M >= 0 && W[M].InLoop)) && Gain - Cost > Best) {
-                Best = Gain - Cost;
+            Net = W[K].Gain - (W[K].Key >= 4? 26 : 17);
+            if (W[K].InLoop && Net > Best) {
+                Best = Net;
                 BestK = (int) K;
+                BestPair = 0;
+            }
+            if (M >= 0 && W[M].Key > W[K].Key) {
+                Net += W[M].Gain - (W[M].Key >= 4? 26 : 17);
+                if ((W[K].InLoop || W[M].InLoop) && Net > Best) {
+                    Best = Net;
+                    BestK = (int) K;
+                    BestPair = 1;
+                }
             }
         }
         if (BestK < 0) {
             break;
+        }
+        if (!BestPair && W[BestK].Mate >= 0) {
+            W[W[BestK].Mate].Mate = -1;
+            W[BestK].Mate = -1;
         }
         W[BestK].Byte = 16 + 4 * (int) Values;
         SaveBytes += 2;
