@@ -5,6 +5,25 @@ tag's Gitea release.
 
 ## Unreleased (1.9)
 
+- **The 32-bit divide's word steps four to a pass** (oocc#101): `rt816.s`'s `udivw`, which divides a 32-bit value by
+  a divisor of 1 to $FFFF a word at a time (printf's digits, divided by 10), counted and branched after every one of
+  its 16 steps. Four steps to a pass save about 60 of a call's 79 cycles of counting for 54 bytes: the corpus
+  0.5% to 3.5% faster (cf, hanoi and pr1220 3.4% to 3.5% in MEDIUM), CC65.816 0.3%; every program that divides a
+  long 54 bytes larger.
+- **PromoteSlots weighs loops by their kind** (oocc#101): `-O` kept a loop's words in r4-r7 as if every loop ran 16
+  times, and counted each branch back to a loop (its `continue`s) as one more loop within it (256 a use). A counted
+  loop (a word stepped by a constant and tested before the loop's branch: a decrement to zero, an index against a
+  bound) is still weighed 16 a use; a loop that stops on data (a pointer walked, a character or a call's result
+  tested: OOCLib's `strtox_main`, `malloc`'s free list, which often run once or twice a call) 4; the branches back
+  to one target are one loop. MEDIUM's corpus 0.0% to 3.5% faster (cf, 8q and hanoi 0.5% to 0.9%: what oocc#114's
+  weighing cost them) and 0.3% to 0.9% smaller; column's loop as before; LD65.816 1.6% and CA65.816 0.4% faster;
+  CC65.816 0.06%, COPY, DIR and OOFS.BIN 0.1% to 0.2% slower. test/oocc/c/loopkind.c.
+- **A far pointer argument used from A and X again** (oocc#101): since oocc#110 let X be dead at a function's
+  return, `-O`'s FarPointer step rewrote a function given a far pointer and returning a word (cc65's `SB_GetIndex`,
+  `SB_GetLen`, `CollCount`) to push the pointer and read it back from the stack, 28 cycles and 8 bytes a call more.
+  FarPointer now leaves a pointer X still holds alone. LARGE and OODOS only: CC65.816 4.6% faster (it was 1.3%
+  slower after oocc#124), CA65.816 2.5%, LD65.816 1.9%, the corpus in LARGE 0.0% to 0.4%; 0.1% to 0.5% smaller.
+  test/oocc/c/farptrarg.c.
 - **Warnings for code ported from 32-bit machines** (oocc#120): code written for a 32-bit `int` is correct C under
   oocc and means something else. `-W +port32` (off by default) warns of a 32-bit value made a 16-bit `int`,
   `unsigned` or enum where bits may be lost, of `*`, `<<`, `+` or `-` done in 16 bits and then widened to 32, of a
