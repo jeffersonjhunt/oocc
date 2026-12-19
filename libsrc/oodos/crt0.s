@@ -33,10 +33,36 @@
         .export _oodos_pid, __oocc_cmdline
         .export __oodos_ms0             ; unsigned long _oodos_ms0, clock.c
         .import __oocc_main, _exit      ; main itself, or mainargs.s's
+        .import __callr0
+        .import __CONSTRUCTOR_TABLE__, __CONSTRUCTOR_COUNT__     ; ld65's CONDES (oocc#116)
 
 OS_CALL = $00F800
 OS_EXIT = $0001
 TM_MS   = $1302
+r0      = $00                   ; C's pseudo-register r0, through D
+
+; RUNCONS: run the constructor table (ld65's CONDES, oocc#116: spec/abi-65816.md section 13), its 4-byte
+; entries in order, each called by __callr0 with nothing in A, its index kept on the stack. The table is in RODATA,
+; read through DBR, which C runs with: so it runs once RODATA, DATA, BSS, D and DBR are as C needs them.
+.macro  RUNCONS
+        .local  next, done
+        ldx     #0
+next:   cpx     #__CONSTRUCTOR_COUNT__ * 4
+        beq     done
+        phx
+        lda     .loword(__CONSTRUCTOR_TABLE__)+2,x      ; the entry's bank
+        sta     r0+2
+        lda     .loword(__CONSTRUCTOR_TABLE__),x        ; and its address
+        sta     r0
+        jsl     f:__callr0
+        plx
+        inx
+        inx
+        inx
+        inx
+        bra     next
+done:
+.endmacro
 
         .segment "STARTUP"
 start:  sta     a:_oodos_pid    ; through DBR, the data bank
@@ -48,6 +74,7 @@ start:  sta     a:_oodos_pid    ; through DBR, the data bank
         jsl     f:OS_CALL
         sta     a:__oodos_ms0
         stx     a:__oodos_ms0+2
+        RUNCONS                 ; the constructors, after what clock() needs, before main's argv (oocc#116)
         jsl     f:__oocc_main   ; main(), or main(argc, argv) through mainargs.s
         jsl     f:_exit         ; exit(main's result): no return
 
