@@ -53,6 +53,12 @@ tag's Gitea release.
   says so if what it prints differs from what it printed in run816. Before 1.9's code generation changes, in
   LARGE: the column loop 205 cycles a pixel (One Off Doom's hand-written floor: 58), the multiply 3,085 cycles a call.
 
+- **-O: `p[i]` through a far pointer reads by Y from p itself** (oocc#109, the step `FarIndex`): with `i` known to
+  be from 0 to $7FFF (an AND with a constant below $8000, as a char read is extended or `(x >> 16) & 127` is masked),
+  the element is read as `ldy i / lda [p],y`, p where it is (a pseudo-register, or its stack slot copied to r0),
+  not as `p + i` built on the stack and stored to r0. About 25 cycles less a read. An index that may be negative
+  is added in p's bank as before. The `column` kernel's loop: 205 cycles a pixel to 177 (LARGE).
+
 ## 1.7.0 (2026-12-18, tag `oocc-1.7.0`)
 
 Since 1.6.0: faster code, found with 1.6's profiler and benchmark set. The runtime's 32-bit divide, an unsigned `%`

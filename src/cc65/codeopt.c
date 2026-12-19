@@ -3178,6 +3178,293 @@ static unsigned OptDeadScratch (CodeSeg* S)
 
 
 
+/* FarIndex (oocc#109, A1): p[i], p a far pointer in a stack slot or a
+** pseudo-register and i known to be from 0 to $7FFF, as parseadd and
+** FarGetind leave it: p pushed, i computed, the two added on the stack and
+** the sum stored to r0 to be read through:
+**
+**              lda     H               (the pointer: H its bank word,
+**              tax                      L its low word)
+**              lda     L
+**              phx                     (or not: X then keeps the bank)
+**              pha
+**              (i into A)              (i into A, n,s past the push
+**              clc                      made less by it)
+**              adc     1,s             tay
+**              ply                     lda     H
+**              plx                     tax
+**              sta     r0              lda     L
+**              stx     r0+2            sta     r0
+**              lda     [r0]            stx     r0+2
+**                                      lda     [r0],y
+**
+** where p is a pseudo-register (rN: H rN+2, L rN), read in place:
+**
+**                                      tay
+**                                      ldx     rN+2    (if X is read after)
+**                                      lda     [rN],y
+**
+** About 25 cycles less, and p is no longer pushed: it is read where it is,
+** after i. The add wrapped in 16 bits, in p's bank; [r0],y adds across all
+** 24, so they reach the same byte only while p's low word plus i stays below
+** $10000. It does: i is known not negative (OffsetBounded, as TableIndex has
+** it: an AND with a constant below $8000, maybe shifted left), and an element
+** is within its object, which never crosses a bank (spec/abi-65816.md 9.3).
+** An index that may be negative (p[-1]) is added as before.
+**
+** What the code between (i's) may do: nothing that reads the pushed words or
+** the A, X and N/Z the pointer's loads left (it loads its own), no label,
+** branch, call, SEP or REP, nor anything Effect doesn't know; its pushes and
+** pulls balanced; and no store but to a pseudo-register that isn't p, so that
+** H and L read after hold what they held before (a store through a pointer
+** might reach a parameter whose address was taken). After: Y holds i, not the
+** low word pulled, C is i's (no ADC), and r0 holds p, not p + i (rN: r0 is not
+** written), so Y, C and r0's three bytes must be dead. X and A and N/Z are as
+** before. With A 16 bits wide throughout (AWidths).
+*/
+
+static int FarIndexEnd (CodeSeg* S, unsigned T, int Pushed)
+/* True if entries T on are the add and the load: "clc; adc 1,s; ply"
+** ("; plx" if Pushed is 4), "sta r0; stx r0+2; lda [r0]", none with a label
+*/
+{
+    unsigned N = Pushed == 4? 7 : 6;
+    unsigned K = T + 2;
+    CodeEntry* E;
+    if (T + N > CS_GetEntryCount (S) || CS_RangeHasLabel (S, T, N)) {
+        return 0;
+    }
+    if (!Is (CS_GetEntry (S, T), "clc")) {
+        return 0;
+    }
+    E = CS_GetEntry (S, T + 1);
+    if (!Is (E, "adc") || E->AM != AM65_SR || strcmp (E->Arg, "1") != 0) {
+        return 0;
+    }
+    if (!Is (CS_GetEntry (S, K++), "ply")) {
+        return 0;
+    }
+    if (Pushed == 4 && !Is (CS_GetEntry (S, K++), "plx")) {
+        return 0;
+    }
+    E = CS_GetEntry (S, K++);
+    if (!Is (E, "sta") || (E->AM != AM65_ZP && E->AM != AM65_ABS) || strcmp (E->Arg, "r0") != 0) {
+        return 0;
+    }
+    E = CS_GetEntry (S, K++);
+    if (!Is (E, "stx") || (E->AM != AM65_ZP && E->AM != AM65_ABS) || strcmp (E->Arg, "r0+2") != 0) {
+        return 0;
+    }
+    E = CS_GetEntry (S, K);
+    return Is (E, "lda") && E->AM == AM65_ZP_INDL && strcmp (E->Arg, "r0") == 0;
+}
+
+
+
+static int CarryDead (CodeSeg* S, unsigned I)
+/* True if C is dead at entry I: as RegsDead finds it, but passing over a
+** SEP or REP (which change a width, not C) on the way to what writes C
+*/
+{
+    while (I < CS_GetEntryCount (S)) {
+        CodeEntry* E = CS_GetEntry (S, I);
+        RegEffect  R;
+        if ((E->Info & (OF_CBRA | OF_UBRA)) != 0) {
+            break;
+        }
+        if (!Is (E, "sep") && !Is (E, "rep")) {
+            R = Effect (E);
+            if (R.Reads & R_C) {
+                return 0;
+            }
+            if (R.Writes & R_C) {
+                return 1;
+            }
+            if (R.Stop) {
+                return 0;
+            }
+        }
+        ++I;
+    }
+    return RegsDead (S, I, R_C);
+}
+
+
+
+static int WritesMemory (const CodeEntry* E)
+/* True if E writes memory (a store, or a read-modify-write not on A) */
+{
+    if (Is (E, "sta") || Is (E, "stx") || Is (E, "sty") || Is (E, "stz") ||
+        Is (E, "tsb") || Is (E, "trb")) {
+        return 1;
+    }
+    return (Is (E, "inc") || Is (E, "dec") || Is (E, "asl") || Is (E, "lsr") ||
+            Is (E, "rol") || Is (E, "ror")) && E->AM != AM65_ACC && E->AM != AM65_IMP;
+}
+
+
+
+static unsigned OptFarIndex (CodeSeg* S)
+/* See above */
+{
+    unsigned Changes = 0;
+    unsigned I = 3;
+    unsigned char* M8;
+
+    if ((M8 = AWidths (S)) == 0) {
+        return 0;
+    }
+    while (I < CS_GetEntryCount (S)) {
+        CodeEntry* P = CS_GetEntry (S, I);
+        CodeEntry* H;
+        CodeEntry* L;
+        unsigned   First;               /* the pointer's first load */
+        int        Pushed = 2;
+        int        DP;                  /* p is rN, rN+2 */
+        int        HB = -1, LB = -1;    /* their bytes, if DP */
+        long       HN = 0, LN = 0;      /* their offsets, if n,s */
+        unsigned   Written = 0;         /* of A, X, N/Z, by the code between */
+        int        Depth = 0;
+        unsigned   K, T;
+        int        Ok = 1;
+
+        if (!Is (P, "pha") || M8[I]) {
+            ++I;
+            continue;
+        }
+        K = I - 1;
+        if (Is (CS_GetEntry (S, K), "phx")) {
+            Pushed = 4;
+            if (K < 3) {
+                ++I;
+                continue;
+            }
+            --K;
+        }
+        L = CS_GetEntry (S, K);
+        H = CS_GetEntry (S, K - 2);
+        First = K - 2;
+        if (!Is (L, "lda") || !Is (CS_GetEntry (S, K - 1), "tax") || !Is (H, "lda") ||
+            CS_RangeHasLabel (S, First, I - First + 1) || H->AM != L->AM) {
+            ++I;
+            continue;
+        }
+        if (L->AM == AM65_SR) {
+            DP = 0;
+            Ok = RTNumber (L->Arg, &LN) && RTNumber (H->Arg, &HN) && HN == LN + 2;
+        } else if (L->AM == AM65_ZP || L->AM == AM65_ABS) {
+            DP = 1;
+            LB = RegByte (L->Arg);
+            HB = RegByte (H->Arg);
+            Ok = LB >= 0 && (LB & 3) == 0 && HB == LB + 2;
+        } else {
+            Ok = 0;
+        }
+        if (!Ok) {
+            ++I;
+            continue;
+        }
+
+        /* The code between, up to the add at depth 0 */
+        for (T = I + 1; T < CS_GetEntryCount (S); ++T) {
+            CodeEntry* E = CS_GetEntry (S, T);
+            RegEffect  R = Effect (E);
+            int        B = PushBytes (E);
+            long       N;
+            if (Depth == 0 && FarIndexEnd (S, T, Pushed)) {
+                break;
+            }
+            if (CE_HasLabel (E) || (E->Info & (OF_CBRA | OF_UBRA)) != 0 || R.Stop ||
+                Is (E, "jsl") || Is (E, "rtl") || Is (E, "tsc") || Is (E, "tcs") ||
+                Is (E, "rep") || Is (E, "sep") || M8[T] ||
+                (R.Reads & ~Written & (R_A | R_X | R_NZ)) != 0) {
+                Ok = 0;
+                break;
+            }
+            Written |= R.Writes;
+            if (E->AM == AM65_SR || E->AM == AM65_SR_INDY) {
+                /* not the pushed words */
+                if (!RTNumber (E->Arg, &N) || (N <= Depth + Pushed && N + 1 > Depth)) {
+                    Ok = 0;
+                    break;
+                }
+            }
+            if (WritesMemory (E)) {
+                /* only to a pseudo-register, not p's */
+                int B0 = (E->AM == AM65_ZP || E->AM == AM65_ABS)? RegByte (E->Arg) : -1;
+                if (B0 < 0 || (DP && B0 + 2 > LB && B0 < LB + 4)) {
+                    Ok = 0;
+                    break;
+                }
+            }
+            Depth += B;
+            if (Depth < 0) {
+                Ok = 0;
+                break;
+            }
+        }
+        if (!Ok || T >= CS_GetEntryCount (S) || !OffsetBounded (S, T)) {
+            ++I;
+            continue;
+        }
+        {
+            unsigned End = T + (Pushed == 4? 7 : 6);    /* past the load */
+            int KeepX = !RegsDead (S, End, R_X);
+            if (!RegsDead (S, End, R_Y) || !CarryDead (S, End) || !DPDeadAll (S, M8, End, 0x0007)) {
+                ++I;
+                continue;
+            }
+
+            /* The new add and load, in place of the old */
+            {
+                CodeEntry* Like = CS_GetEntry (S, T);
+                am_t       StAM = CS_GetEntry (S, End - 3)->AM;     /* sta r0's */
+                unsigned At = End;
+                CS_InsertEntry (S, NewCodeEntry (OP65_TAY, AM65_IMP, 0, 0, Like->LI), At++);
+                if (DP) {
+                    if (KeepX) {
+                        CS_InsertEntry (S, NewCodeEntry (OP65_LDX, H->AM, H->Arg, 0, Like->LI), At++);
+                    }
+                    CS_InsertEntry (S, NewCodeEntry (OP65_LDA, AM65_ZP_INDLY, L->Arg, 0, Like->LI), At++);
+                } else {
+                    CS_InsertEntry (S, SREntry (OP65_LDA, HN, Like), At++);
+                    CS_InsertEntry (S, NewCodeEntry (OP65_TAX, AM65_IMP, 0, 0, Like->LI), At++);
+                    CS_InsertEntry (S, SREntry (OP65_LDA, LN, Like), At++);
+                    CS_InsertEntry (S, NewCodeEntry (OP65_STA, StAM, "r0", 0, Like->LI), At++);
+                    CS_InsertEntry (S, NewCodeEntry (OP65_STX, StAM, "r0+2", 0, Like->LI), At++);
+                    CS_InsertEntry (S, NewCodeEntry (OP65_LDA, AM65_ZP_INDLY, "r0", 0, Like->LI), At++);
+                }
+                CS_DelEntries (S, T, End - T);
+            }
+            /* The code between: n,s past the push made less by it */
+            Depth = 0;
+            for (K = I + 1; K < T; ++K) {
+                CodeEntry* E = CS_GetEntry (S, K);
+                long N;
+                if ((E->AM == AM65_SR || E->AM == AM65_SR_INDY) && RTNumber (E->Arg, &N) &&
+                    N > Depth + Pushed) {
+                    char Buf[32];
+                    snprintf (Buf, sizeof (Buf), "%ld", N - Pushed);
+                    CE_SetArg (E, Buf);
+                }
+                Depth += PushBytes (E);
+            }
+            /* The pointer's loads and push */
+            CS_DelEntries (S, First, I - First + 1);
+            xfree (M8);
+            if ((M8 = AWidths (S)) == 0) {
+                return Changes + 1;
+            }
+            ++Changes;
+            I = First + 1;
+        }
+    }
+    xfree (M8);
+    return Changes;
+}
+
+
+
 /* DecLong (plans/r0-loop.md): "while (n--)" on a long PromoteSlots keeps in
 ** r4-r7, as the templates and KeepTest leave it, the test made on the old
 ** value and the decrement through A:
@@ -3474,6 +3761,7 @@ static unsigned RunSteps (CodeSeg* S, int Promoted)
     if (StepOn ("StoreLoad"))      Changes += OptStoreLoad (S);
     if (StepOn ("LoadStore"))      Changes += OptLoadStore (S);
     if (StepOn ("TableIndex"))     Changes += OptTableIndex (S);
+    if (StepOn ("FarIndex"))       Changes += OptFarIndex (S);
     if (StepOn ("CmpZero"))        Changes += OptCmpZero (S);
     if (StepOn ("DupExt"))         Changes += OptDupExt (S);
     if (StepOn ("FarPointer"))     Changes += OptFarPointer (S);
