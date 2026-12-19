@@ -129,6 +129,17 @@ tag's Gitea release.
   about 106) and 13.7% fewer in MEDIUM; `mulmid` unchanged. Functions whose loops run only a few times pay the
   extra saves and restores: the rest of the set is 0.6% faster to 0.7% slower, `CC65.816` 3.8% larger.
 
+- **ca65, cc65 and ar65 follow `SOURCE_DATE_EPOCH`** (oocc#106): the times the tools record (ca65's file table of
+  sources, includes and `.incbin` files, its assembly time and `.time`; cc65's `-g` file entries and
+  `__DATE__`/`__TIME__`, in UTC; ar65's module times) are a file's modified time, or the smaller of that and
+  `SOURCE_DATE_EPOCH` when it is set, and the time now is `SOURCE_DATE_EPOCH`'s, so the same sources build to the
+  same bytes. Unset, nothing changes. The scripts that build OODOS volumes for the tests and the benchmark set set
+  it to the harness's clock, 2026-12-04 12:00:00 UTC. test/asm/sourcedate.sh.
+- **`oodosrun -k SCRIPT` types keys on the USB card's keyboard** (oocc#88): for profiling a program that takes the
+  keyboard for itself, as EDIT and Basic's IDE do on D-Flat. A script waits, presses a key (with its modifiers),
+  types text and prints the screen's text; each line is given at its time on the machine's clock, so the same script
+  gives the same run, cycle for cycle. [doc/guide/profile.md](doc/guide/profile.md#under-oodos).
+
 ## 1.7.0 (2026-12-18, tag `oocc-1.7.0`)
 
 Since 1.6.0: faster code, found with 1.6's profiler and benchmark set. The runtime's 32-bit divide, an unsigned `%`
