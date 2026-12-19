@@ -79,6 +79,7 @@
 
 /* cc65 */
 #include "codeent.h"
+#include "codegen.h"
 #include "codeopt.h"
 #include "codeseg.h"
 #include "coptjmp.h"
@@ -88,6 +89,7 @@
 #include "global.h"
 #include "opcodes.h"
 #include "symentry.h"
+#include "symtab.h"
 
 
 
@@ -413,6 +415,95 @@ static unsigned OptBoolBranch (CodeSeg* S)
             CS_DelEntry (S, I);                 /* lda #0: LF onto the bra */
         }
         ++Changes;
+    }
+    return Changes;
+}
+
+
+
+static int ZBranch (const CodeEntry* E)
+/* True for a branch on Z alone (beq, bne, short or long) to a local label */
+{
+    bc_t BC;
+    return (E->Info & OF_CBRA) != 0 && E->JumpTo != 0 &&
+           ((BC = GetBranchCond (E->OPC)) == BC_EQ || BC == BC_NE);
+}
+
+
+
+static unsigned OptKnownBranch (CodeSeg* S)
+/* A branch on Z that a load of a constant decides: a condition's && or ||
+** made into 0 or 1 (codegen.c's Bool) and branched on at once, maybe after a
+** jump and a "cmp #$0000" (codegen.c's test of a value), its paths joined
+** again by the jump steps:
+**
+**              lda     #$0000          lda     #$0000
+**              beq     L               jmp     L
+**      LT:     lda     #$0001          LT:     lda     #$0001
+**      L1:     cmp     #$0000          jmp     X
+**              bne     X               L1: (as it was)
+**
+** From the load, its own path is followed: through jumps, "cmp #$0000"
+** (whose N and Z, from A less 0, are the load's), and each branch on Z, which
+** the constant decides, up to the first entry that is none of these, D, at
+** most eight; a jump to D goes in after the load. The entries it passed stay
+** for any other path to them, and the jump steps take out what no path
+** reaches. A, N and Z are as they were at D; C is too, unless the path passed
+** a CMP (which sets it): then C must be dead at D. Nothing else is read, so
+** the load itself is left to UnusedWrites, which takes it out where its A, N
+** and Z are dead. Only if the path passes a branch, and ends at an entry
+** that is none of the above (so that, once made, the step finds nothing
+** more there). Z is the same with A 8 or 16 bits wide for 0 and for a
+** constant whose low byte isn't 0; others are left.
+*/
+{
+    unsigned Changes = 0;
+    unsigned I = 0;
+
+    while (I + 1 < CS_GetEntryCount (S)) {
+
+        CodeEntry* L = CS_GetEntry (S, I);
+        unsigned   P = I + 1;
+        unsigned   Steps;
+        int        Branched = 0;
+        int        Cmp = 0;
+        int        Zero;
+        CodeEntry* D = 0;
+
+        if (!Is (L, "lda") || !CE_IsConstImm (L) || (L->Num != 0 && (L->Num & 0xFF) == 0)) {
+            ++I;
+            continue;
+        }
+        Zero = L->Num == 0;
+        for (Steps = 0; Steps < 8 && P < CS_GetEntryCount (S); ++Steps) {
+            CodeEntry* E = CS_GetEntry (S, P);
+            if (Is (E, "cmp") && CE_IsKnownImm (E, 0)) {
+                Cmp = 1;
+                ++P;
+            } else if ((E->Info & OF_UBRA) != 0 && E->JumpTo != 0) {
+                P = CS_GetEntryIndex (S, E->JumpTo->Owner);
+            } else if (ZBranch (E)) {
+                Branched = 1;
+                if ((GetBranchCond (E->OPC) == BC_EQ) == Zero) {
+                    P = CS_GetEntryIndex (S, E->JumpTo->Owner);
+                } else {
+                    ++P;
+                }
+            } else {
+                D = E;
+                break;
+            }
+        }
+        if (D == 0 || !Branched || (Cmp && !RegsDead (S, P, R_C))) {
+            ++I;
+            continue;
+        }
+        {
+            CodeLabel* Lab = CS_GenLabel (S, D);
+            CS_InsertEntry (S, NewCodeEntry (OP65_JMP, AM65_BRA, Lab->Name, Lab, L->LI), I + 1);
+        }
+        ++Changes;
+        I += 2;
     }
     return Changes;
 }
@@ -1031,12 +1122,37 @@ static unsigned OptShiftEight (CodeSeg* S)
 
 
 
-static int RegsDeadAll (CodeSeg* S, unsigned I, unsigned Regs)
-/* RegsDead, but following every branch and jump, loops too: an insn reached
-** again with no register more than it was reached with before adds no path
-** that reads one (a loop that never writes Y, nor reads it, leaves Y dead).
-** Anything Effect doesn't know, an indirect jump or the end of the code ends
-** it unproven, as in RegsDead.
+static int CallTakesX (const CodeEntry* E)
+/* For a JSL: true unless it calls a C function whose prototype, in scope
+** here, passes nothing in X (spec/abi-65816.md section 3): no parameters, a
+** variadic list (every argument on the stack), a first argument of 2 bytes
+** or less, or one copied to the stack (a struct); and no result by a hidden
+** address (in A and X). These are FirstInRegister's and HiddenRet's rules,
+** by which the code generator made the call. A name not a C function's
+** (_name), one the global symbols don't hold as a function by that name, or
+** one with no prototype (f(), K&R), takes X.
+*/
+{
+    SymEntry* Sym;
+    FuncDesc* D;
+    if (E->Arg == 0 || E->Arg[0] != '_' || E->Arg[1] == '_'               ||
+        (Sym = FindGlobalSym (E->Arg + 1)) == 0 || !IsTypeFunc (Sym->Type) ||
+        Sym->AsmName == 0 || strcmp (Sym->AsmName, E->Arg) != 0) {
+        return 1;
+    }
+    D = GetFuncDesc (Sym->Type);
+    if ((D->Flags & (FD_EMPTY | FD_OLDSTYLE)) != 0 || HiddenRet (Sym->Type)) {
+        return 1;
+    }
+    return FirstInRegister (D) && SizeOf (D->SymTab->SymHead->Type) > 2;
+}
+
+
+
+static int RegsDeadAllBy (CodeSeg* S, unsigned I, unsigned Regs, int Calls)
+/* RegsDeadAll; with Calls, a JSL the compiler made (not inline assembly's)
+** to a C function (_name) writes X, which is scratch across a call (section
+** 3), and reads it only as CallTakesX says
 */
 {
     unsigned  Count = CS_GetEntryCount (S);
@@ -1086,6 +1202,13 @@ static int RegsDeadAll (CodeSeg* S, unsigned I, unsigned Regs)
                 continue;
             }
             F = Effect (E);
+            if (Calls && Is (E, "jsl") && (E->Flags & CEF_ASMLINE) == 0 &&
+                E->Arg != 0 && E->Arg[0] == '_' && E->Arg[1] != '_') {
+                F.Writes |= R_X;
+                if (!CallTakesX (E)) {
+                    F.Reads &= ~R_X;
+                }
+            }
             if ((F.Reads & R) != 0) {
                 Dead = 0;
                 break;
@@ -1101,6 +1224,57 @@ static int RegsDeadAll (CodeSeg* S, unsigned I, unsigned Regs)
     xfree (Work);
     xfree (Seen);
     return Dead;
+}
+
+
+
+static int RegsDeadAll (CodeSeg* S, unsigned I, unsigned Regs)
+/* RegsDead, but following every branch and jump, loops too: an insn reached
+** again with no register more than it was reached with before adds no path
+** that reads one (a loop that never writes Y, nor reads it, leaves Y dead).
+** Anything Effect doesn't know, an indirect jump or the end of the code ends
+** it unproven, as in RegsDead.
+*/
+{
+    return RegsDeadAllBy (S, I, Regs, 0);
+}
+
+
+
+static unsigned OptDeadBank (CodeSeg* S)
+/* A pointer's bank loaded into X and not used (the large data model): what
+** is left of g_getlocal's load of a pointer in r4-r7 (PromoteSlots) once
+** RegTrack reads through the register in place:
+**
+**              lda     r4+2
+**              tax
+**              lda     [r4]            (or ldy #n; lda [r4],y, or other)
+**
+** Both go where A, X, N and Z are dead after the TAX, on every path, loops
+** followed (RegsDeadAll). UnusedWrites leaves them where a scan of four jumps
+** can't show it, or where X meets a call, which Effect counts as reading it:
+** here a call to a C function reads X only if its prototype passes something
+** in it, and writes X (CallTakesX). The TAX must have no label.
+*/
+{
+    unsigned Changes = 0;
+    unsigned I = 0;
+
+    while (I + 2 < CS_GetEntryCount (S)) {
+        CodeEntry* L = CS_GetEntry (S, I);
+        CodeEntry* T = CS_GetEntry (S, I+1);
+        if (Is (L, "lda") && (L->AM == AM65_ZP || L->AM == AM65_ABS) &&
+            IsReg (L->Arg) && strcmp (L->Arg + 2, "+2") == 0          &&
+            Is (T, "tax") && !CE_HasLabel (T)                         &&
+            RegsDeadAllBy (S, I+2, R_A | R_X | R_NZ, 1)) {
+            CS_DelEntry (S, I+1);
+            CS_DelEntry (S, I);                 /* its labels onto the next */
+            ++Changes;
+        } else {
+            ++I;
+        }
+    }
+    return Changes;
 }
 
 
@@ -3292,6 +3466,7 @@ static unsigned RunSteps (CodeSeg* S, int Promoted)
 {
     unsigned Changes = 0;
     if (StepOn ("BoolBranch"))     Changes += OptBoolBranch (S);
+    if (StepOn ("KnownBranch"))    Changes += OptKnownBranch (S);
     if (StepOn ("BranchOverJump")) Changes += OptBranchOverJump (S);
     if (StepOn ("JumpCascades"))   Changes += OptJumpCascades (S);
     if (StepOn ("DeadJumps"))      Changes += OptDeadJumps (S);
@@ -3310,6 +3485,7 @@ static unsigned RunSteps (CodeSeg* S, int Promoted)
     if (Promoted && StepOn ("DecLong"))     Changes += OptDecLong (S);
     if (Promoted && StepOn ("DeadScratch")) Changes += OptDeadScratch (S);
     if (StepOn ("UnusedWrites"))   Changes += OptUnusedWrites (S);
+    if (StepOn ("DeadBank"))       Changes += OptDeadBank (S);
     return Changes;
 }
 

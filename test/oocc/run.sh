@@ -11,6 +11,10 @@
 # not change with the bytes of r0-r3 outside its entry (oocc#8, F4).
 # Under -O, c/signloop.c's signed loops must have no PHA with a PLA straight after it (oocc#8, F3).
 # Under -O, c/modmask.c's unsigned remainders by a power of two must call no remainder helper (oocc#54, ModMask).
+# Under -O, c/knownbranch.c's branched() must have no "lda #$0000" or "lda #$0001" with a beq or bne straight after it
+# (oocc#99, KnownBranch).
+# Under -O in LARGE, c/deadbank.c's line() must have no "lda rN+2 / tax / lda [rN]" before its first call (oocc#99,
+# DeadBank).
 # Under -O, c/dupext.c's isnl() and isminus() must have no "and #$00FF" or signed char extension twice in a row
 # (oocc#99, DupExt).
 # test/oocc/abi/calls.s, the convention's call sequences by hand, must exit 42 too.
@@ -178,6 +182,28 @@ case " $OOCC_OPT " in
         else
             echo "c/modmask.c, -O: applied() calls a remainder helper (or no modmask.s)"
             fail=$((fail + 1))
+        fi
+        # oocc#99, KnownBranch: branched()'s && made into 0 or 1 is no longer branched on
+        if [ -f "$W/knownbranch.s" ] && grep -q '^\.proc.*_branched' "$W/knownbranch.s" &&
+            ! awk '/^\.proc\t_branched/ { p = 1 } /^\.endproc/ { p = 0 } /\.dbg/ { next }
+                p && prev ~ /lda[ \t]+#\$000[01]$/ && $0 ~ /^\t[bj](eq|ne)[ \t]/ { found = 1 }
+                p { prev = $0 } END { exit !found }' "$W/knownbranch.s"; then
+            pass=$((pass + 1))
+        else
+            echo "c/knownbranch.c, -O: branched() branches on a 0 or 1 just loaded (or no knownbranch.s)"
+            fail=$((fail + 1))
+        fi
+        # oocc#99, DeadBank: line()'s first loop loads no bank into X it doesn't use (LARGE: MEDIUM has no bank)
+        if [ "${OOCC_MODEL:-medium}" = large ]; then
+            if [ -f "$W/deadbank.s" ] && grep -q '^\.proc.*_line' "$W/deadbank.s" &&
+                ! awk '/^\.proc\t_line/ { p = 1 } /^\.endproc/ || /jsl/ { p = 0 } /\.dbg/ { next }
+                    p && p2 ~ /lda[ \t]+r[0-7]\+2$/ && p1 ~ /^\ttax$/ && $0 ~ /lda[ \t]+\[r[0-7]\]/ { found = 1 }
+                    { p2 = p1; p1 = $0 } END { exit !found }' "$W/deadbank.s"; then
+                pass=$((pass + 1))
+            else
+                echo "c/deadbank.c, -O: line() loads a bank into X it doesn't use before its call (or no deadbank.s)"
+                fail=$((fail + 1))
+            fi
         fi
         # oocc#99, DupExt: isnl()'s and isminus()'s char converted once, not twice in a row
         got=$(awk '/^\.proc\t_(isnl|isminus):/ { p = $2 } /^\.endproc/ { p = "" } /\.dbg/ { next }
