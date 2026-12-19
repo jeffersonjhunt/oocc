@@ -263,6 +263,9 @@ struct ExprDesc {
     unsigned long       BareFirst;
     unsigned long       BareNext;
     long                IVal;           /* Integer value if expression constant */
+    unsigned char       Port32;         /* oocc#120: P32_ marks of the value's last operation (port32.h) */
+    unsigned char       Port32Op;       /* oocc#120: and its operator, for P32_ARITH */
+    unsigned char       Port32Width;    /* oocc#120: and the bits its value needs, for P32_RANGE */
     union {
         Double          FVal;           /* Floating point value */
         struct Literal* LVal;           /* Literal value */

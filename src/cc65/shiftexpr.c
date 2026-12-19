@@ -41,6 +41,7 @@
 #include "expr.h"
 #include "exprdesc.h"
 #include "loadexpr.h"
+#include "port32.h"
 #include "scanner.h"
 #include "shiftexpr.h"
 
@@ -78,6 +79,8 @@ void ShiftExpr (struct ExprDesc* Expr)
     while (CurTok.Tok == TOK_SHL || CurTok.Tok == TOK_SHR) {
 
         ExprDesc Expr2;
+        const Type* LType;              /* oocc#120: the lhs's type and marks */
+        unsigned LMark;
         ED_Init (&Expr2);
         Expr2.Flags |= Expr->Flags & E_MASK_KEEP_SUBEXPR;
 
@@ -90,6 +93,8 @@ void ShiftExpr (struct ExprDesc* Expr)
         /* Remember the operator token, then skip it */
         Tok = CurTok.Tok;
         NextToken ();
+        LType = Expr->Type;
+        LMark = P32Get (Expr);
 
         /* Get the type of the result */
         ResultType = IntPromotion (Expr->Type);
@@ -187,6 +192,9 @@ void ShiftExpr (struct ExprDesc* Expr)
                 /* Result is already got, remove the generated code */
                 RemoveCode (&Mark1);
 
+                /* oocc#120: the result's marks */
+                P32Result (Expr, Tok, LType, LMark, &Expr2);
+
                 /* Done */
                 continue;
             }
@@ -254,6 +262,9 @@ MakeRVal:
 
         /* Set the type of the result */
         Expr->Type = ResultType;
+
+        /* oocc#120: the result's marks */
+        P32Result (Expr, Tok, LType, LMark, &Expr2);
 
         /* Propagate from subexpressions */
         Expr->Flags |= Expr2.Flags & E_MASK_VIRAL;

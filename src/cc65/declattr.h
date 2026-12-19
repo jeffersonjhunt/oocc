@@ -51,12 +51,20 @@ struct Declarator;
 typedef enum {
     atNoReturn,                 /* Function does not return */
     atUnused,                   /* Symbol is unused - don't warn */
+    atFormat,                   /* oocc#120: format (printf or scanf, N, M) */
 } DeclAttrType;
+
+/* oocc#120: the archetypes of atFormat */
+#define FMT_PRINTF      0
+#define FMT_SCANF       1
 
 /* An actual attribute description */
 typedef struct DeclAttr DeclAttr;
 struct DeclAttr {
     DeclAttrType                AttrType;       /* Type of attribute */
+    unsigned                    FmtKind;        /* atFormat: FMT_PRINTF or FMT_SCANF */
+    unsigned                    FmtArg;         /* atFormat: the format's argument, from 1 */
+    unsigned                    FirstArg;       /* atFormat: the first it formats, 0 for a va_list */
 };
 
 

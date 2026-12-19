@@ -65,6 +65,9 @@ ExprDesc* ED_Init (ExprDesc* Expr)
     Expr->StoreSym  = 0;
     Expr->BareSym   = 0;
     Expr->IVal      = 0;
+    Expr->Port32    = 0;
+    Expr->Port32Op  = 0;
+    Expr->Port32Width = 0;
     memset (&Expr->V, 0, sizeof (Expr->V));
     return Expr;
 }
@@ -311,6 +314,7 @@ ExprDesc* ED_MakeConstAbs (ExprDesc* Expr, long Value, const Type* Type)
     Expr->Name  = 0;
     Expr->Sym   = 0;
     Expr->IVal  = Value;
+    Expr->Port32 = 0;
     memset (&Expr->V, 0, sizeof (Expr->V));
     return Expr;
 }
@@ -325,6 +329,7 @@ ExprDesc* ED_MakeConstAbsInt (ExprDesc* Expr, long Value)
     Expr->Name  = 0;
     Expr->Sym   = 0;
     Expr->IVal  = Value;
+    Expr->Port32 = 0;
     memset (&Expr->V, 0, sizeof (Expr->V));
     return Expr;
 }
@@ -339,6 +344,7 @@ ExprDesc* ED_MakeConstBool (ExprDesc* Expr, long Value)
     Expr->Flags = E_LOC_NONE | E_RTYPE_RVAL | (Expr->Flags & E_MASK_KEEP_MAKE);
     Expr->Name  = 0;
     Expr->IVal  = Value;
+    Expr->Port32 = 0;
     memset (&Expr->V, 0, sizeof (Expr->V));
     return Expr;
 }

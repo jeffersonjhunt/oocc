@@ -44,6 +44,7 @@
 #include "expr.h"
 #include "global.h"
 #include "loadexpr.h"
+#include "port32.h"
 #include "scanner.h"
 #include "stackptr.h"
 #include "symentry.h"
@@ -281,6 +282,11 @@ static void OpAssignBitField (const GenDesc* Gen, ExprDesc* Expr, const char* Op
     /* Read the expression on the right side of the '=' or 'op=' */
     MarkedExprWithCheck (hie1, &Expr2);
 
+    /* oocc#120: what a port from a 32-bit machine may get wrong */
+    if (Gen != 0) {
+        P32OpAssign (Expr, &Expr2, Op);
+    }
+
     /* The rhs must be an integer (or a float, but we don't support that yet */
     if (!IsClassInt (Expr2.Type)) {
         Error ("Invalid right operand for binary operator '%s'", Op);
@@ -505,6 +511,9 @@ static void OpAssignArithmetic (const GenDesc* Gen, ExprDesc* Expr, const char* 
 
         /* Read the expression on the right side of the '=' or 'op=' */
         MarkedExprWithCheck (hie1, &Expr2);
+
+        /* oocc#120: what a port from a 32-bit machine may get wrong */
+        P32OpAssign (Expr, &Expr2, Op);
 
         /* The rhs must be an integer (or a float, but we don't support that yet */
         if (!IsClassInt (Expr2.Type)) {
@@ -763,6 +772,7 @@ void OpAddSubAssign (const GenDesc* Gen, ExprDesc *Expr, const char* Op)
     ** supported
     */
     hie1 (&Expr2);
+    P32OpAssign (Expr, &Expr2, Op);     /* oocc#120 */
     if (!IsClassInt (Expr2.Type)) {
         Error ("Invalid right operand for binary operator '%s'", Op);
         /* Continue. Wrong code will be generated, but the compiler won't

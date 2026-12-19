@@ -88,6 +88,8 @@ IntStack WarnUnusedVar      = INTSTACK(1);  /* - unused variables */
 IntStack WarnUnusedSetVar   = INTSTACK(1);  /* - oocc: variables set, never read */
 IntStack WarnUnusedFunc     = INTSTACK(1);  /* - unused functions */
 IntStack WarnConstOverflow  = INTSTACK(0);  /* - overflow conversion of numerical constants */
+IntStack WarnFormat         = INTSTACK(1);  /* - oocc: printf and scanf formats that don't fit their arguments */
+IntStack WarnPort32         = INTSTACK(0);  /* - oocc: code ported from 32-bit machines (port32.c) */
 
 /* Map the name of a warning to the intstack that holds its state */
 typedef struct WarnMapEntry WarnMapEntry;
@@ -100,9 +102,11 @@ static WarnMapEntry WarnMap[] = {
     { &WarnConstComparison,     "const-comparison"      },
     { &WarnConstOverflow,       "const-overflow"        },
     { &WarningsAreErrors,       "error"                 },
+    { &WarnFormat,              "format"                },
     { &WarnNoEffect,            "no-effect"             },
     { &WarnPointerSign,         "pointer-sign"          },
     { &WarnPointerTypes,        "pointer-types"         },
+    { &WarnPort32,              "port32"                },
     { &WarnRemapZero,           "remap-zero"            },
     { &WarnReturnType,          "return-type"           },
     { &WarnStructParam,         "struct-param"          },

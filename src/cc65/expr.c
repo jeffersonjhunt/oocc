@@ -27,6 +27,7 @@
 #include "segments.h"
 #include "declare.h"
 #include "error.h"
+#include "fmtcheck.h"
 #include "funcdesc.h"
 #include "function.h"
 #include "global.h"
@@ -34,6 +35,7 @@
 #include "litpool.h"
 #include "loadexpr.h"
 #include "macrotab.h"
+#include "port32.h"
 #include "preproc.h"
 #include "scanner.h"
 #include "seqpoint.h"
@@ -551,6 +553,69 @@ static void WarnConstCompareResult (const ExprDesc* Expr)
 
 
 
+static void WarnRangeCompare (const ExprDesc* Expr, const Type* VarType,
+                              const ExprDesc* Const, token_t Tok)
+/* oocc#120: VarType's value Tok the constant Const, for the comparison Expr,
+** with a constant out of a 16-bit VarType's range, which the comparison's
+** type, 32 bits, holds: the result is always the same, and was meant for an
+** int of 32 bits (if (i > 180224L)). A char's is in hie_compare.
+*/
+{
+    const Type* Common;
+    int         Above;
+    int         Result;
+
+    if (ED_NeedsConst (Expr) || IS_Get (&WarnConstComparison) == 0 ||
+        !IsClassInt (VarType) || !IsClassInt (Const->Type) ||
+        IsTypeBitField (VarType) || SizeOf (VarType) != 2) {
+        return;
+    }
+    Common = ArithmeticConvert (VarType, Const->Type);
+    if (SizeOf (Common) != 4 || (IsSignSigned (VarType) && !IsSignSigned (Common))) {
+        /* Not widened, or a signed value made unsigned, whose range wraps */
+        return;
+    }
+
+    /* Out of the range, above it or below */
+    if (IsSignUnsigned (Common)) {
+        unsigned long C = (unsigned long) Const->IVal & 0xFFFFFFFFUL;
+        if (C <= 0xFFFFUL) {
+            return;
+        }
+        Above = 1;
+    } else if (IsSignSigned (VarType)) {
+        if (Const->IVal >= -0x8000L && Const->IVal <= 0x7FFFL) {
+            return;
+        }
+        Above = Const->IVal > 0;
+    } else {
+        if (Const->IVal >= 0 && Const->IVal <= 0xFFFFL) {
+            return;
+        }
+        Above = Const->IVal > 0;
+    }
+
+    switch (Tok) {
+        case TOK_EQ: Result = 0;        break;
+        case TOK_NE: Result = 1;        break;
+        case TOK_LT:
+        case TOK_LE: Result = Above;    break;
+        case TOK_GT:
+        case TOK_GE: Result = !Above;   break;
+        default:     return;
+    }
+    if (IsSignUnsigned (Common)) {
+        Warning ("Result of comparison is always %s: %lu is out of the range of '%s'",
+                 Result? "true" : "false", (unsigned long) Const->IVal & 0xFFFFFFFFUL,
+                 GetFullTypeName (VarType));
+    } else {
+        Warning ("Result of comparison is always %s: %ld is out of the range of '%s'",
+                 Result? "true" : "false", Const->IVal, GetFullTypeName (VarType));
+    }
+}
+
+
+
 /*****************************************************************************/
 /*                                   code                                    */
 /*****************************************************************************/
@@ -918,7 +983,9 @@ static unsigned FunctionArgListOpen (FuncDesc* Func, ExprDesc* ED, unsigned* Pul
     int       FirstByRef = 0;
     int       Prototyped = F_CheckParamList (Func, 1) && (Func->Flags & FD_EMPTY) == 0;
     int       Variadic = (Func->Flags & FD_VARIADIC) != 0;
+    FmtCheck  FC;               /* oocc#120: a printf or scanf format */
 
+    FC_Init (&FC, ED);
     g_argframe_begin ();
 
     while (CurTok.Tok != TOK_RPAREN) {
@@ -938,6 +1005,7 @@ static unsigned FunctionArgListOpen (FuncDesc* Func, ExprDesc* ED, unsigned* Pul
         }
 
         hie1 (&Expr);
+        FC_Arg (&FC, Count, &Expr);
         if (Named) {
             TypeConversion (&Expr, Param->Type);
         } else {
@@ -981,6 +1049,7 @@ static unsigned FunctionArgListOpen (FuncDesc* Func, ExprDesc* ED, unsigned* Pul
         DoDeferred (SQP_KEEP_NONE, &Expr);
     }
     DoDeferred (SQP_KEEP_NONE, &Expr);
+    FC_Done (&FC);
 
     if (Prototyped && Count < Func->ParamCount) {
         Error ("Too few arguments in function call");
@@ -2353,8 +2422,14 @@ void hie10 (ExprDesc* Expr)
                 hie11 (Expr);
 
             }
-            break;
+            /* (port32's marks: TypeCast sets its own, and hie11's are the
+            ** value's own, through parentheses)
+            */
+            return;
     }
+
+    /* oocc#120: a unary operator makes a new value, unmarked */
+    Expr->Port32 = 0;
 }
 
 
@@ -2380,6 +2455,8 @@ static void hie_internal (const GenDesc* Ops,   /* List of generators */
     while ((Gen = FindGen (CurTok.Tok, Ops)) != 0) {
 
         ExprDesc Expr2;
+        const Type* LType;              /* oocc#120: the lhs's type and marks */
+        unsigned LMark;
         ED_Init (&Expr2);
         Expr2.Flags |= Expr->Flags & E_MASK_KEEP_SUBEXPR;
 
@@ -2396,6 +2473,8 @@ static void hie_internal (const GenDesc* Ops,   /* List of generators */
         /* Remember the operator token, then skip it */
         Tok = CurTok.Tok;
         NextToken ();
+        LType = Expr->Type;
+        LMark = P32Get (Expr);
 
         /* Get the lhs on stack */
         GetCodePos (&Mark1);
@@ -2431,6 +2510,9 @@ static void hie_internal (const GenDesc* Ops,   /* List of generators */
         if (!IsClassInt (Expr2.Type)) {
             Error ("Integer expression expected");
         }
+
+        /* oocc#120: the operands converted to their common type */
+        P32Pair (LType, LMark, Expr2.Type, P32Get (&Expr2));
 
         /* Check for const operands */
         if (lconst && rconst) {
@@ -2571,6 +2653,9 @@ static void hie_internal (const GenDesc* Ops,   /* List of generators */
             ED_FinalizeRValLoad (Expr);
         }
 
+        /* oocc#120: the result's marks */
+        P32Result (Expr, Tok, LType, LMark, &Expr2);
+
         /* Propagate viral flags */
         ED_PropagateFrom (Expr, &Expr2);
     }
@@ -2632,6 +2717,9 @@ static void hie_compare (const GenDesc* Ops,    /* List of generators */
         if (IsTypeFunc (Expr2.Type)) {
             Expr2.Type = AddressOf (Expr2.Type);
         }
+
+        /* oocc#120: the operands converted to their common type */
+        P32Pair (Expr->Type, P32Get (Expr), Expr2.Type, P32Get (&Expr2));
 
         /* Check for a numeric constant expression */
         rconst = (ED_IsConstAbs (&Expr2) && ED_CodeRangeIsEmpty (&Expr2));
@@ -2813,6 +2901,17 @@ static void hie_compare (const GenDesc* Ops,    /* List of generators */
 
             /* Determine the signedness of the operands */
             int LeftSigned  = IsSignSigned (Expr->Type);
+
+            /* oocc#120: a 16-bit value compared with a constant it can't
+            ** hold, which a 32-bit int could (code is made as before)
+            */
+            if (rconst && !ED_IsConstAbs (Expr)) {
+                WarnRangeCompare (Expr, Expr->Type, &Expr2, Tok);
+            } else if (!rconst && ED_IsConstAbs (Expr)) {
+                WarnRangeCompare (Expr, Expr2.Type, Expr,
+                                  Tok == TOK_LT? TOK_GT : Tok == TOK_GT? TOK_LT :
+                                  Tok == TOK_LE? TOK_GE : Tok == TOK_GE? TOK_LE : Tok);
+            }
             int RightSigned = IsSignSigned (Expr2.Type);
             int CmpSigned   = IsClassInt (Expr->Type) && IsClassInt (Expr2.Type) &&
                               IsSignSigned (ArithmeticConvert (Expr->Type, Expr2.Type));
@@ -2999,6 +3098,7 @@ static void hie_compare (const GenDesc* Ops,    /* List of generators */
 
         /* Result type is always boolean */
 Done:   Expr->Type = type_bool;
+        Expr->Port32 = 0;
 
         /* Propagate viral flags */
         ED_PropagateFrom (Expr, &Expr2);
@@ -3191,6 +3291,7 @@ static void parseadd (ExprDesc* Expr, int DoArrayRef)
     int AddDone;                /* No need to generate runtime code */
     int KeepOffs = 0;           /* oocc: a constant subscript kept as the offset, */
     long ConstOffs = 0;         /* this one */
+    unsigned LMark = P32Get (Expr);     /* oocc#120: the lhs's marks */
 
     ED_Init (&Expr2);
     Expr2.Flags |= Expr->Flags & E_MASK_KEEP_SUBEXPR;
@@ -3221,6 +3322,9 @@ static void parseadd (ExprDesc* Expr, int DoArrayRef)
 
         /* The left hand side is a constant of some sort. Good. Get rhs */
         ExprWithCheck (DoArrayRef ? hie0 : hie9, &Expr2);
+        if (!DoArrayRef) {
+            P32Pair (lhst, LMark, Expr2.Type, P32Get (&Expr2));
+        }
 
         /* Right hand side is constant. Get the rhs type */
         rhst = Expr2.Type;
@@ -3472,6 +3576,9 @@ static void parseadd (ExprDesc* Expr, int DoArrayRef)
 
         /* Evaluate the rhs */
         MarkedExprWithCheck (DoArrayRef ? hie0 : hie9, &Expr2);
+        if (!DoArrayRef) {
+            P32Pair (lhst, LMark, Expr2.Type, P32Get (&Expr2));
+        }
 
         /* Get the rhs type */
         rhst = Expr2.Type;
@@ -3674,6 +3781,13 @@ static void parseadd (ExprDesc* Expr, int DoArrayRef)
     /* Condition code not set */
     ED_MarkAsUntested (Expr);
 
+    /* oocc#120: the result's marks (an element's are none) */
+    if (DoArrayRef) {
+        Expr->Port32 = 0;
+    } else {
+        P32Result (Expr, TOK_PLUS, lhst, LMark, &Expr2);
+    }
+
     /* Propagate viral flags */
     ED_PropagateFrom (Expr, &Expr2);
 }
@@ -3694,6 +3808,7 @@ static void parsesub (ExprDesc* Expr)
     CodeMark Mark2;             /* Another position in the queue */
     int rscale;                 /* Scale factor for pointer arithmetics */
     int SubDone;                /* No need to generate runtime code */
+    unsigned LMark = P32Get (Expr);     /* oocc#120: the lhs's marks */
 
     ED_Init (&Expr2);
     Expr2.Flags |= Expr->Flags & E_MASK_KEEP_SUBEXPR;
@@ -3722,6 +3837,7 @@ static void parsesub (ExprDesc* Expr)
 
     /* Parse the right hand side */
     MarkedExprWithCheck (hie9, &Expr2);
+    P32Pair (lhst, LMark, Expr2.Type, P32Get (&Expr2));
 
     /* rhs cannot be function or pointer to function */
     if (IsTypeFuncLike (Expr2.Type)) {
@@ -4020,6 +4136,9 @@ static void parsesub (ExprDesc* Expr)
     /* Condition code not set */
     ED_MarkAsUntested (Expr);
 
+    /* oocc#120: the result's marks */
+    P32Result (Expr, TOK_MINUS, lhst, LMark, &Expr2);
+
     /* Propagate viral flags */
     ED_PropagateFrom (Expr, &Expr2);
 }
@@ -4273,6 +4392,7 @@ static int hieAnd (ExprDesc* Expr, unsigned* TrueLab, int* TrueLabAllocated)
         } else {
             Expr->Type = type_bool;
         }
+        Expr->Port32 = 0;               /* oocc#120: a new value */
 
         /* Tell our caller that we're evaluating a boolean */
         return 1;
@@ -4441,6 +4561,7 @@ static void hieOr (ExprDesc *Expr)
         ED_FinalizeRValLoad (Expr);
         /* Condition codes are set */
         ED_TestDone (Expr);
+        Expr->Port32 = 0;               /* oocc#120: a new value */
     }
 }
 
@@ -4905,6 +5026,9 @@ static void hieQuest (ExprDesc* Expr)
         if ((Expr3.Flags & E_EVAL_UNEVAL) != E_EVAL_UNEVAL) {
             ED_PropagateFrom (Expr, &Expr3);
         }
+
+        /* oocc#120: the arms were checked where they were converted */
+        Expr->Port32 = 0;
     }
 }
 
