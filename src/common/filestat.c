@@ -11,7 +11,7 @@
 /*                D-70794 Filderstadt                                        */
 /* EMail:         uz@cc65.org                                                */
 /*                                                                           */
-/*                                                                           */
+/* Altered for oocc by Jefferson J Hunt @ OOE, 2026.                         */
 /* This software is provided 'as-is', without any expressed or implied       */
 /* warranty.  In no event will the authors be held liable for any damages    */
 /* arising from the use of this software.                                    */
@@ -44,6 +44,9 @@
 
 
 
+#include <errno.h>
+#include <stdlib.h>
+#include <time.h>
 #include <sys/types.h>
 #include <sys/stat.h>
 #if defined(_WIN32)
@@ -52,6 +55,7 @@
 #endif
 
 /* common */
+#include "abend.h"
 #include "filestat.h"
 
 
@@ -143,3 +147,64 @@ int FileStat (const char* Path, struct stat* Buf)
 
 
 #endif
+
+
+
+/* oocc (oocc#106): the times the tools record, with SOURCE_DATE_EPOCH, the
+** reproducible-builds convention: when it is set, no host clock and no file
+** time later than it reaches what they write, so the same sources give the
+** same bytes whenever and wherever they are built.
+*/
+
+
+
+int SourceDateEpoch (time_t* T)
+/* If SOURCE_DATE_EPOCH is set (and not empty), its time in *T, and 1; else 0.
+** A value that isn't a number of seconds since 1970 (UTC) ends the program.
+*/
+{
+    const char* V = getenv ("SOURCE_DATE_EPOCH");
+    char*       End;
+    long        N;
+
+    if (V == 0 || *V == '\0') {
+        return 0;
+    }
+    errno = 0;
+    N = strtol (V, &End, 10);
+    if (errno != 0 || *End != '\0' || N < 0) {
+        AbEnd ("SOURCE_DATE_EPOCH is not a number of seconds: '%s'", V);
+    }
+    *T = (time_t) N;
+    return 1;
+}
+
+
+
+time_t RecordedFileTime (time_t MTime)
+/* A file's modified time as the tools record it: MTime, or, when
+** SOURCE_DATE_EPOCH is set, the smaller of MTime and it.
+*/
+{
+    time_t T;
+
+    if (SourceDateEpoch (&T) && T < MTime) {
+        return T;
+    }
+    return MTime;
+}
+
+
+
+time_t RecordedNow (void)
+/* The time now as the tools record it: SOURCE_DATE_EPOCH when it is set, the
+** clock's otherwise.
+*/
+{
+    time_t T;
+
+    if (SourceDateEpoch (&T)) {
+        return T;
+    }
+    return time (0);
+}

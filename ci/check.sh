@@ -190,6 +190,8 @@ step make -j"$J" bin USER_CFLAGS=-Werror QUIET=1 "$B"
 step sh ci/check-banner.sh bin
 # ca65 and ld65 for the 6502, 65C02, W65C02 and 65816: cc65's tests that need no sim65
 when asm asm make -C test/asm QUIET=1
+# SOURCE_DATE_EPOCH (oocc#106): the same sources compiled, assembled, archived and linked twice, the same bytes
+when asm sourcedate sh test/asm/sourcedate.sh bin
 # the profile reports' tests (util/profile, doc/guide/profile.md): Python, no build
 if any profile; then
     step python3 -I util/profile/test/test_ooprof.py

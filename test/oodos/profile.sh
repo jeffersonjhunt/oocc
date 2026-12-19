@@ -26,6 +26,9 @@
 #
 # Usage: test/oodos/profile.sh BINDIR
 set -e
+# No host time in what is made here (oocc#106): ca65, cc65, ar65 and (from oofs#8) oofs record SOURCE_DATE_EPOCH's
+# time, 2026-12-04 12:00:00 UTC (the harness's clock), unless it is set already
+export SOURCE_DATE_EPOCH="${SOURCE_DATE_EPOCH:-1796385600}"
 [ $# -ge 1 ] || { echo "usage: $0 BINDIR" >&2; exit 2; }
 BIN=$(cd "$1" && pwd)
 H=$(cd "$(dirname "$0")" && pwd)

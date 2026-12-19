@@ -67,6 +67,10 @@ sys.dont_write_bytecode = True  # nothing written in the tree but the ledger
 sys.path.insert(0, os.path.join(ROOT, "util", "profile"))
 import ooprof  # noqa: E402  (its profile reader, so that the cycles are diff's)
 
+# No host time in what is made here (oocc#106): ca65, cc65, ar65 and (from oofs#8) oofs record SOURCE_DATE_EPOCH's
+# time, 2026-12-04 12:00:00 UTC (the harness's clock), unless it is set already; every command run here inherits it
+os.environ.setdefault("SOURCE_DATE_EPOCH", "1796385600")
+
 # The corpus's programs: (name, source under test/corpus[, models]). Each runs in MEDIUM and LARGE, with -O, unless
 # it names its models. Its folder's *.in files go beside it.
 CORPUS = [

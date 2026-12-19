@@ -26,6 +26,9 @@
 #
 # Usage: test/oodos/suites.sh BINDIR [OUTDIR]     OUTDIR keeps each run's output, the transcripts and the figures
 set -e
+# No host time in what is made here (oocc#106): ca65, cc65, ar65 and (from oofs#8) oofs record SOURCE_DATE_EPOCH's
+# time, 2026-12-04 12:00:00 UTC (the harness's clock), unless it is set already
+export SOURCE_DATE_EPOCH="${SOURCE_DATE_EPOCH:-1796385600}"
 
 # split_runs DIR TRANSCRIPT...: each run's output (between its run line and its exit line) in DIR/PATH (its "/" as "_"),
 # and "PATH EXIT" a line in DIR/exits for each exit line. A program still open when its transcript ends, or when

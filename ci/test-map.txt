@@ -20,7 +20,8 @@
 #           oodos         test/oodos's ld65, run, osh, asm, cc and prof
 #           oodos-suites  test/val and test/ref as OODOS programs
 #   suites  run val ooclib ref misc large free irq split (test/oocc's, in every model each runs in: large in LARGE
-#           alone); oo2-lib oo2-s1; oodos-ld65 oodos-run oodos-osh oodos-asm oodos-cc oodos-prof
+#           alone); oo2-lib oo2-s1; oodos-ld65 oodos-run oodos-osh oodos-asm oodos-cc oodos-prof; sourcedate
+#           (test/asm/sourcedate.sh: the tools with SOURCE_DATE_EPOCH, oocc#106)
 #   models  medium large: NAME@medium, NAME@large for a group or suite with steps in that model
 #   run816  run816 built and its self-test (it is built for any native suite or diff anyway)
 #   profile util/profile's tests (ooprof.py's), a few seconds
@@ -72,7 +73,7 @@ ci/fetch-card.sh                 oodos-run oodos-asm oodos-cc oodos-suites oodos
 
 # --- the compiler: native only since the clean fork's unit 3 (plans/clean-fork.md), so all of it is the native code
 # generator's and optimiser's, the front end included
-src/cc65/                        native diff oo2 oodos oodos-suites
+src/cc65/                        native diff oo2 oodos oodos-suites sourcedate
 
 # --- the other tools. ld65's o816 format is OODOS's alone; cl65 -t oodos builds test/oodos's programs; od65 reads
 # objects in split.sh and s1.sh
@@ -80,7 +81,7 @@ src/ld65/o816.*                  oodos oodos-suites
 src/ld65/                        asm native oo2 oodos oodos-suites
 src/ca65/                        asm native oo2 oodos oodos-suites
 src/common/                      asm native diff oo2 oodos oodos-suites
-src/ar65/                        native oo2 oodos oodos-suites
+src/ar65/                        native oo2 oodos oodos-suites sourcedate
 src/cl65/                        oodos oodos-suites
 # ca65, ld65 and cc65 built as OODOS programs (1.5 unit 9, oocc#2), which test/oodos/asm.sh and cc.sh build and run
 src/oodos-tools.sh               oodos-asm oodos-cc
@@ -197,4 +198,5 @@ test/corpus/ref/                 ref oodos-suites
 test/corpus/misc/                misc
 test/corpus/isequal.c            ref misc oodos-suites asm
 test/corpus/CPYRIGHT.LCC         none
+test/asm/sourcedate.sh           sourcedate
 test/asm/                        asm

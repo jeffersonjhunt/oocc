@@ -11,7 +11,7 @@
 /*                D-70794 Filderstadt                                        */
 /* EMail:         uz@cc65.org                                                */
 /*                                                                           */
-/*                                                                           */
+/* Altered for oocc by Jefferson J Hunt @ OOE, 2026.                         */
 /* This software is provided 'as-is', without any expressed or implied       */
 /* warranty.  In no event will the authors be held liable for any damages    */
 /* arising from the use of this software.                                    */
@@ -41,6 +41,7 @@
 #include "check.h"
 #include "cpu.h"
 #include "exprdefs.h"
+#include "filestat.h"
 #include "print.h"
 #include "shift.h"
 #include "segdefs.h"
@@ -1283,7 +1284,7 @@ static ExprNode* Factor (void)
             break;
 
         case TOK_TIME:
-            N = GenLiteralExpr ((long) time (0));
+            N = GenLiteralExpr ((long) RecordedNow ());
             NextTok ();
             break;
 

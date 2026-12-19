@@ -11,7 +11,7 @@
 /*                D-70794 Filderstadt                                        */
 /* EMail:         uz@cc65.org                                                */
 /*                                                                           */
-/*                                                                           */
+/* Altered for oocc by Jefferson J Hunt @ OOE, 2026.                         */
 /* This software is provided 'as-is', without any expressed or implied       */
 /* warranty.  In no event will the authors be held liable for any damages    */
 /* arising from the use of this software.                                    */
@@ -49,6 +49,7 @@
 
 
 
+#include <time.h>
 #include <sys/types.h>
 #include <sys/stat.h>
 
@@ -62,6 +63,21 @@
 
 int FileStat (const char* Path, struct stat* Buf);
 /* Replacement function for stat() */
+
+int SourceDateEpoch (time_t* T);
+/* oocc: if SOURCE_DATE_EPOCH is set (and not empty), its time in *T, and 1;
+** else 0. A value that isn't a number of seconds ends the program.
+*/
+
+time_t RecordedFileTime (time_t MTime);
+/* oocc: a file's modified time as the tools record it: MTime, or, when
+** SOURCE_DATE_EPOCH is set, the smaller of MTime and it.
+*/
+
+time_t RecordedNow (void);
+/* oocc: the time now as the tools record it: SOURCE_DATE_EPOCH when it is
+** set, the clock's otherwise.
+*/
 
 
 

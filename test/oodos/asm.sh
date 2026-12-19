@@ -29,6 +29,9 @@
 #
 # Usage: test/oodos/asm.sh BINDIR [OUTDIR]     (BINDIR the host tools; OUTDIR keeps the transcripts and figures)
 set -e
+# No host time in what is made here (oocc#106): ca65, cc65, ar65 and (from oofs#8) oofs record SOURCE_DATE_EPOCH's
+# time, 2026-12-04 12:00:00 UTC (the harness's clock), unless it is set already
+export SOURCE_DATE_EPOCH="${SOURCE_DATE_EPOCH:-1796385600}"
 [ $# -ge 1 ] || { echo "usage: $0 BINDIR [OUTDIR]" >&2; exit 2; }
 BIN=$(cd "$1" && pwd)
 H=$(cd "$(dirname "$0")" && pwd)
@@ -144,9 +147,10 @@ awk -v w="$W" '
         print line > f
     }' "$W/batches" "$W/units"
 
-# The tree the tools read: test/asm without its references and Makefiles, and testwrk/'s folders
+# The tree the tools read: test/asm without its references, Makefiles and sourcedate.sh, and testwrk/'s folders
 mkdir -p "$W/tree/test"
-(cd "$R/test" && find asm -type f ! -path 'asm/listing/ref/*' ! -name '*.ref' ! -name Makefile ! -name '*.txt') |
+(cd "$R/test" && find asm -type f ! -path 'asm/listing/ref/*' ! -name '*.ref' ! -name Makefile ! -name '*.txt' \
+    ! -name sourcedate.sh) |
     while read -r f; do mkdir -p "$W/tree/test/$(dirname "$f")"; cp "$R/test/$f" "$W/tree/test/$f"; done
 (cd "$W/rec" && find testwrk -type d) | while read -r d; do mkdir -p "$W/tree/$d"; done
 
