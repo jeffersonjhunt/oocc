@@ -3,7 +3,16 @@
 oocc's releases, newest first, and what has changed on main since the last. Each release's full notes are on its
 tag's Gitea release.
 
-## Unreleased (1.9)
+## 1.9.0 (2026-12-19, tag `oocc-1.9.0`)
+
+Since 1.7.0 (1.8 was closed without a release, and its work is here): faster code, from 1.6's profiler run on EDIT
+and Basic's IDE (the P6 fixes: string routines in assembly, printf and fread without a divide, a cheaper 8-bit
+multiply and divide) and on two loops from DOOM (new `-O` steps, more of a loop's values kept in r4-r7, a 16 x 16 ->
+32 multiply). On the benchmark set, from 1.7.0's ledger to 1.9.0's: LD65.816 7.6% faster, CC65.816 6.3%, OOFS.BIN
+4.0%, the shell's DIR 3.9%, CA65.816 3.0%, COPY 2.8%, and the MEDIUM and LARGE programs 0.7% to 12.7%, nearly all
+3% to 6% smaller (CC65.816 2.9% larger); DOOM's column loop 205 cycles a pixel to about 106. `-W +port32` warns of
+code written for a 32-bit `int`, and `format` (on by default) of a `printf` or `scanf` format that doesn't fit its
+arguments. The tools follow `SOURCE_DATE_EPOCH`. Programs give the same results as before.
 
 - **The 32-bit divide's word steps four to a pass** (oocc#101): `rt816.s`'s `udivw`, which divides a 32-bit value by
   a divisor of 1 to $FFFF a word at a time (printf's digits, divided by 10), counted and branched after every one of
@@ -128,6 +137,17 @@ tag's Gitea release.
   (r6),y`). Results are as before. The `column` kernel: 11.8% fewer cycles in LARGE (its loop 145 cycles a pixel to
   about 106) and 13.7% fewer in MEDIUM; `mulmid` unchanged. Functions whose loops run only a few times pay the
   extra saves and restores: the rest of the set is 0.6% faster to 0.7% slower, `CC65.816` 3.8% larger.
+
+- **ca65, cc65 and ar65 follow `SOURCE_DATE_EPOCH`** (oocc#106): the times the tools record (ca65's file table of
+  sources, includes and `.incbin` files, its assembly time and `.time`; cc65's `-g` file entries and
+  `__DATE__`/`__TIME__`, in UTC; ar65's module times) are a file's modified time, or the smaller of that and
+  `SOURCE_DATE_EPOCH` when it is set, and the time now is `SOURCE_DATE_EPOCH`'s, so the same sources build to the
+  same bytes. Unset, nothing changes. The scripts that build OODOS volumes for the tests and the benchmark set set
+  it to the harness's clock, 2026-12-04 12:00:00 UTC. test/asm/sourcedate.sh.
+- **`oodosrun -k SCRIPT` types keys on the USB card's keyboard** (oocc#88): for profiling a program that takes the
+  keyboard for itself, as EDIT and Basic's IDE do on D-Flat. A script waits, presses a key (with its modifiers),
+  types text and prints the screen's text; each line is given at its time on the machine's clock, so the same script
+  gives the same run, cycle for cycle. [doc/guide/profile.md](doc/guide/profile.md#under-oodos).
 
 ## 1.7.0 (2026-12-18, tag `oocc-1.7.0`)
 
