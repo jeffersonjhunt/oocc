@@ -2382,8 +2382,9 @@ static unsigned OptRegTrack (CodeSeg* S)
 ** within three insns of each other, the pairs so used most often first)
 ** together; at most four values, one to a
 ** register of 4 bytes, each only where the cycles it saves (one a use; eight
-** more for a load copied straight into r0-r3) beat its save and restore (17 a
-** word, and 9 to copy an argument in).
+** more for a load copied straight into r0-r3, or pushed and then pulled into
+** r0-r3 as a far pointer's store does: oocc#114) beat its save and restore
+** (17 a word, and 9 to copy an argument in).
 **
 ** The whole function is left as it is if it is variadic (its arguments are
 ** reached through the stack's address); its widths aren't AWidths' and
@@ -2585,6 +2586,75 @@ static int PeaZero (const CodeEntry* E)
 {
     long N;
     return RTNumber (E->Arg, &N) && N == 0;
+}
+
+
+
+static int PushedWord (CodeSeg* S, unsigned P, const int* Key, const int* Width,
+                       const int* WordOf, const unsigned char* M8)
+/* The word whose value the push at P (PHA, PHX or PHY, 16 bits wide) pushes,
+** loaded from it by an n,s operand a few insns before, through TAX, TAY,
+** TXA or TYA (no label after the load, nothing else writing the register
+** pushed): its index, or -1
+*/
+{
+    unsigned Reg;
+    unsigned J = P;
+    unsigned Steps = 0;
+    CodeEntry* E = CS_GetEntry (S, P);
+    if (M8[P]) {
+        return -1;
+    }
+    Reg = Is (E, "pha")? R_A : Is (E, "phx")? R_X : Is (E, "phy")? R_Y : 0;
+    while (Reg != 0 && J-- > 0 && Steps++ < 8) {
+        RegEffect R;
+        if (CE_HasLabel (CS_GetEntry (S, J + 1))) {
+            return -1;
+        }
+        E = CS_GetEntry (S, J);
+        R = Effect (E);
+        if (R.Stop || M8[J]) {
+            return -1;
+        }
+        if ((R.Writes & Reg) == 0) {
+            continue;
+        }
+        if (Reg == R_A && Is (E, "lda") && E->AM == AM65_SR && Key[J] != SP_UNK && Width[J] == 2) {
+            return WordOf[J];
+        }
+        if (Is (E, "tax") || Is (E, "tay")) {
+            Reg = R_A;
+        } else if (Is (E, "txa") || Is (E, "txy")) {
+            Reg = R_X;
+        } else if (Is (E, "tya") || Is (E, "tyx")) {
+            Reg = R_Y;
+        } else {
+            return -1;
+        }
+    }
+    return -1;
+}
+
+
+
+static int PulledToScratch (CodeSeg* S, unsigned J, const unsigned char* M8)
+/* True if the pull at J (PLA, PLX or PLY, 16 bits wide) is stored straight
+** into r0-r3 from the register it pulled
+*/
+{
+    CodeEntry* E = CS_GetEntry (S, J);
+    CodeEntry* N;
+    int B;
+    if (M8[J] || J + 1 >= CS_GetEntryCount (S)) {
+        return 0;
+    }
+    N = CS_GetEntry (S, J + 1);
+    if (CE_HasLabel (N) || (N->AM != AM65_ABS && N->AM != AM65_ZP) ||
+        (B = RegByte (N->Arg)) < 0 || B + 2 > 16) {
+        return 0;
+    }
+    return (Is (E, "pla") && Is (N, "sta") && !M8[J + 1]) ||
+           (Is (E, "plx") && Is (N, "stx")) || (Is (E, "ply") && Is (N, "sty"));
 }
 
 
@@ -2796,6 +2866,23 @@ static unsigned OptPromoteSlots (CodeSeg* S)
             if (Is (E, "lda") && I + 1 < Count && Is (CS_GetEntry (S, I + 1), "sta") &&
                 RegByte (CS_GetEntry (S, I + 1)->Arg) >= 0) {
                 X->Gain += 8 * Weight;          /* a copy into r0-r3 */
+            }
+        }
+        if (PKey[I] != SP_UNK && PWidth[I] == 2 && StackBytes (E, M8[I]) < 0 &&
+            PulledToScratch (S, I, M8)) {
+            /* a copy into r0-r3 through the stack (oocc#114): a word read,
+            ** pushed, and pulled into r0-r3 as a far pointer's store is
+            ** made; counted for the word read as LDA and STA are
+            */
+            unsigned P = I;
+            while (P-- > 0 && !CE_HasLabel (CS_GetEntry (S, P + 1))) {
+                if (PKey[P] == PKey[I] && PWidth[P] == 2 && StackBytes (CS_GetEntry (S, P), M8[P]) > 0) {
+                    int Src = PushedWord (S, P, Key, Width, WordOf, M8);
+                    if (Src >= 0) {
+                        W[Src].Gain += 8 * Weight;
+                    }
+                    break;
+                }
             }
         }
         if (PKey[I] != SP_UNK) {
