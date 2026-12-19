@@ -3,6 +3,17 @@
 oocc's releases, newest first, and what has changed on main since the last. Each release's full notes are on its
 tag's Gitea release.
 
+## Unreleased
+
+- **2.0's groundwork: the Objective-C message send** (oocc#117, doc/design/objc-message-send.md, the owner's answers
+  of 2026-12-19). Nothing changes for a C program. ld65 has a `SELECTORS` feature: Objective-C selectors, imported
+  as `__sel_<name>` and defined by no module, made unique at link time as 16-bit numbers, with a table of their
+  names (doc/guide/ld65.md); run816's two configs have it. The runtime's messenger, in assembly (`libsrc/objc/`,
+  `<objc/objc.h>`), probes a 1 KB method cache and leaves by `RTL` into the method, with a lookup in C on a miss
+  that sends `+initialize` first. The call form is spec/abi-65816.md section 13, 2.0's and not yet frozen. A cached
+  send costs 179 cycles in util/bench's new msgsend kernel, 95 more than a direct call and 45 more than a call
+  through a pointer (the spike's was 717). test/asm/selectors, test/oocc/c/objc.c.
+
 ## 1.9.0 (2026-12-19, tag `oocc-1.9.0`)
 
 Since 1.7.0 (1.8 was closed without a release, and its work is here): faster code, from 1.6's profiler run on EDIT

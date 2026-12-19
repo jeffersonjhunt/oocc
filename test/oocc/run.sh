@@ -1,7 +1,8 @@
 #!/bin/sh
 # oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
 # oocc's native 65816 tests: each test/oocc/c/*.c is compiled with cc65, assembled, linked with
-# the native library (lib/oocc-medium.lib: crt0, the runtime and the C library), and run in run816, in a work folder
+# the native library (lib/oocc-medium.lib: crt0, the runtime and the C library), and with the assembly source of the
+# same name beside it if there is one (c/objc.s, oocc#117), and run in run816, in a work folder
 # of its own (files it writes go there) with the words of its "args: ..." comment, if it has one, after the image
 # and stdin from /dev/null; its exit code must be the one its "expect: N" comment gives. It has 10,000,000 cycles,
 # or the number its "cycles: N" comment gives (C4(c): qsortbig.c).
@@ -76,8 +77,14 @@ INC="-I $H/../../include"
 one() {
     n=$(basename "$1" .c)
     "$BIN/cc65" $MODEL $OOCC_OPT $INC -W -unused-param -o "$W/$n.s" "$1" &&
-    "$BIN/ca65" -o "$W/$n.o" "$W/$n.s" &&
-    "$BIN/ld65" -C "$L/$CFGNAME.cfg" -o "$W/$n.bin" "$W/$n.o" "$L/$LIBNAME.lib" || return 1
+    "$BIN/ca65" -o "$W/$n.o" "$W/$n.s" || return 1
+    objs="$W/$n.o"
+    if [ -f "${1%.c}.s" ]; then
+        "$BIN/ca65" -o "$W/$n-s.o" "${1%.c}.s" || return 1
+        objs="$objs $W/$n-s.o"
+    fi
+    # shellcheck disable=SC2086 # objs is words
+    "$BIN/ld65" -C "$L/$CFGNAME.cfg" -o "$W/$n.bin" $objs "$L/$LIBNAME.lib" || return 1
     e=$2
     shift 2
     set +e

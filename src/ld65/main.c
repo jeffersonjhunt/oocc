@@ -69,6 +69,7 @@
 #include "objfile.h"
 #include "scanner.h"
 #include "segments.h"
+#include "selectors.h"
 #include "spool.h"
 #include "tpool.h"
 
@@ -883,6 +884,9 @@ int main (int argc, char* argv [])
 
     /* Create the condes tables if requested */
     ConDesCreate ();
+
+    /* oocc: define the selectors and write their table, if the config asks */
+    SelCreate ();
 
     /* Process data from the config file. Assign start addresses for the
     ** segments, define linker symbols. The function will return the number

@@ -121,6 +121,7 @@ typedef enum {
 
     CFGTOK_CONDES,
     CFGTOK_STARTADDRESS,
+    CFGTOK_SELECTORS,           /* oocc */
 
     CFGTOK_ADDRSIZE,
     CFGTOK_VALUE,
@@ -135,6 +136,7 @@ typedef enum {
     CFGTOK_LABEL,
     CFGTOK_COUNT,
     CFGTOK_ORDER,
+    CFGTOK_PREFIX,              /* oocc */
 
     CFGTOK_CONSTRUCTOR,
     CFGTOK_DESTRUCTOR,

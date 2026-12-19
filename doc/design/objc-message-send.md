@@ -1,8 +1,11 @@
 # The Objective-C message send: a design (oocc#117)
 
-**Status:** a design for the owner's review, not built. 2.0's groundwork (oocc#4), with oocc#116 (constructor
-tables with 24-bit entries) and oocc#118 (constant class data in a far bank). The runtime is oocc's own, clean-room
-under zlib, written from this note and from what the front end emits.
+**Status:** accepted by the owner, 2026-12-19: section 6's seven questions "as recommended". 2.0's groundwork
+(oocc#4), with oocc#116 (constructor tables with 24-bit entries) and oocc#118 (constant class data in a far bank).
+The runtime is oocc's own, clean-room under zlib, written from this note and from what the front end emits.
+**Built** (section 7): ld65's `SELECTORS`, the messenger and the lookup (`libsrc/objc/`, `<objc/objc.h>`), the call
+form as spec/abi-65816.md section 13 (2.0, not yet frozen), and section 5's kernel. Not yet: the class and category
+tables, which wait on oocc#116, and the front end.
 
 **Why.** The spike (oocc#3) measured a cached send at 717 cycles: about 240 at objc1's call site, about 390 in a
 lookup in C (204 comparing 24-bit pointers), 32 in `__callr0`; it estimated about 270 with an assembly messenger and
@@ -41,8 +44,8 @@ prototype, so the arguments go where the method expects them:
     `self` (4 bytes) at `4,s`, `_cmd` at `8,s`, the arguments above.
   - `__objc_msgSendSuper` and `__objc_msgSendSuper_stk`: `[super m]`, as the two above, with the superclass's low
     word in Y. The front end knows the superclass, so that is `ldy #<cls` (3 cycles); no `objc_super` record.
-- **A `nil` receiver** returns 0 in A and X without calling anything. A struct result by a hidden address is left
-  as it was (question 6).
+- **A `nil` receiver** returns 0 in A and X without calling anything; the `_stk` entries return A and X as they came,
+  so a struct result by a hidden address is left as it was (question 6), and a variadic method's caller passes 0.
 
 Compared with a direct C call of the method with the same arguments, the call site costs one `PEA` and one `PLY`
 more (10 cycles). Compared with objc1's form, the arguments are built once and the selector is never loaded.
@@ -128,9 +131,10 @@ pushed, as `__callr0` does (ABI section 7). The method finds the caller's return
 its arguments above and `self` in A and X: what a direct `JSL` would have left; it returns to the caller by its own
 `RTL`. D and DBR are never touched; Y, `r0` and the flags are scratch, as at any call.
 
-**The miss path** (the entry doesn't match): save `self` on the stack (`PEI r0+2`, `PEI r0`), push `_cmd`, put
-the class in A and X (the isa's low word, or Y's for `super`, and the class bank, `#^__OBJC_CLASS_RUN__`), and call
-`__objc_lookup (Class, SEL)` in C. It searches the class's method lists and its categories', then up the superclass
+**The miss path** (the entry doesn't match): save `self` on the stack (`PEI r0+2`, `PEI r0`), push the entry's offset
+and `_cmd`, put the class in A and X (the isa's low word, or Y's for `super`, and the bank of the receiver's isa: all
+classes share it), and call `__objc_lookup (Class, SEL, entry)` in C. It searches the class's method lists (and,
+once oocc#116 is in, its categories'), then up the superclass
 chain; it writes the cache entry (the selector last, so that a half-written entry never matches), and returns the
 method (an `IMP`, in A and X). A method not found gives `__objc_forward`, which reports the selector by name and
 calls `abort`. The messenger drops `_cmd`, keeps the method in `r1`, pulls `self` into `r0`, pushes the method less
@@ -165,12 +169,13 @@ bank, constant:
 **A kernel, `util/bench/kernels/msgsend.c`, in bench.py's `KERNELS`**, run in MEDIUM and LARGE once the messenger
 is built and before the front end is. It is C: two classes (a root and a subclass), their records and method lists
 written as the runtime's header lays them out, and sends made through prototypes of `__objc_msgSend` that match
-each method, so cc65 emits section 1's call form itself; the selectors as constants (8, 16, ...) until ld65 makes
-them. Built on the host (`BENCH_HOST`), the same file links a lookup in C in place of the messenger, and must print
+each method, so cc65 emits section 1's call form itself; the selectors ld65's, set into the method lists at the start
+(LARGE can't make a 16-bit constant of an address in a static initializer). Built on the host (`BENCH_HOST`), the same file links a lookup in C in place of the messenger, and must print
 what it prints in run816, as every kernel's check does. Its loops, 1,000 times each, in functions of their own:
 
-- a cached send (the spike's test: a method of a 24-cycle body); a class method; `super`; a `nil` receiver;
-- a miss each time (the cache cleared between sends), the method found at entry 1 and one class up;
+- a cached send; a class method; a `nil` receiver (`super` needs Y, which C can't set: test/oocc/c/objc.s does it);
+- a miss each time (its entry cleared before each send, against a control that clears another entry), the method
+  found at entry 1 and one class up;
 - the same method called directly, and through a pointer (`__callr0`), and an empty loop.
 
 **The figures** are each loop function's inclusive cycles from run816's profile, less the empty loop's, divided by
@@ -197,3 +202,29 @@ the kernel measures the call form as the compiler emits it.
    size)? Recommended: yes, documented as undefined; the front end could zero it, at a cost on every such send.
 7. **The call form becomes a section of spec/abi-65816.md** when it is built, frozen with 2.0? Recommended: yes,
    as a new section; nothing in the present sections changes.
+
+## 7. Built, and measured (2026-12-19)
+
+- **ld65:** `src/ld65/selectors.c`, the `SELECTORS` feature in `run816.cfg` and `run816-large.cfg` (doc/guide/ld65.md).
+  The OO-2's and OODOS's configs don't have it yet. Tests: `test/asm/selectors/`.
+- **The runtime:** `libsrc/objc/` in every library of both models: `msgsend.s` (242 bytes), `cache.s` (the cache,
+  1,024 bytes of BSS, and `_objc_flush`), `selname.s` (`sel_getName`) and `lookup.c` (`_objc_lookup`,
+  `_objc_forward`: 741 bytes in MEDIUM, 859 in LARGE). A class's state record holds its `+initialize` flag and its
+  class; a metaclass shares its class's. Tests: `test/oocc/c/objc.c` with `objc.s` (run.sh links an assembly source
+  beside a test).
+- **Measured** by the kernel with `-O`, cycles a call above the empty loop, MEDIUM and LARGE alike but for the miss:
+
+  | | MEDIUM | LARGE |
+  |---|---|---|
+  | a direct C call of the method | 84 | 84 |
+  | through a pointer (`__callr0`) | 134 | 134 |
+  | **a send, cached** | **179** | **179** |
+  | a class method, cached | 182 | 182 |
+  | a send to nil | 94 | 94 |
+  | a miss, the method at entry 1 (less the control) | about 900 | about 1,060 |
+  | a miss, one class up | about 1,050 | about 1,210 |
+
+  A cached send costs 95 cycles more than a direct call, the hand count's 94 and one: 1.3 times a call through a
+  pointer, against the spike's 717 (4.3 times). The spike's loop, whose call through a pointer took 165, would show
+  about 210 a send (165 and the 45 a send costs over a call through a pointer), under the estimate of 270. A miss is the C lookup's, once a class
+  and selector.
