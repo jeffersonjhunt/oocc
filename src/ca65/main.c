@@ -46,6 +46,7 @@
 #include "cmdline.h"
 #include "consprop.h"
 #include "debugflag.h"
+#include "filestat.h"
 #include "mmodel.h"
 #include "print.h"
 #include "scopedefs.h"
@@ -162,7 +163,7 @@ static void SetOptions (void)
     OptTranslator (&Buf);
 
     /* Set date and time */
-    OptDateTime ((unsigned long) time (0));
+    OptDateTime ((unsigned long) RecordedNow ());
 
     /* Release memory for the string */
     SB_Done (&Buf);

@@ -46,6 +46,7 @@
 #include "coll.h"
 #include "print.h"
 #include "debugflag.h"
+#include "filestat.h"
 #include "segnames.h"
 #include "version.h"
 #include "xmalloc.h"
@@ -446,8 +447,13 @@ void Compile (const char* FileName)
     DefineTextMacro ("__COUNTER__", "");
 
     /* __TIME__ and __DATE__ macros */
-    Time = time (0);
-    TM   = localtime (&Time);
+    /* (oocc#106: SOURCE_DATE_EPOCH's, in UTC, when it is set) */
+    if (SourceDateEpoch (&Time)) {
+        TM = gmtime (&Time);
+    } else {
+        Time = time (0);
+        TM   = localtime (&Time);
+    }
     xsprintf (DateStr, sizeof (DateStr), "\"%s %2d %d\"",
               MonthNames[TM->tm_mon], TM->tm_mday, TM->tm_year + 1900);
     strftime (TimeStr, sizeof (TimeStr), "\"%H:%M:%S\"", TM);

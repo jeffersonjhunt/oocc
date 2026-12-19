@@ -11,6 +11,9 @@
 #               MTRACE=t.txt LD_PRELOAD=./mtrace.so bin/cc65 -t oodos -O -I src/common src/ld65/config.c
 #               python3 -I util/selfhost/replay.py 0.48 t.txt CC65.RPL
 set -e
+# No host time in what is made here (oocc#106): ca65, cc65, ar65 and (from oofs#8) oofs record SOURCE_DATE_EPOCH's
+# time, 2026-12-04 12:00:00 UTC (the harness's clock), unless it is set already
+export SOURCE_DATE_EPOCH="${SOURCE_DATE_EPOCH:-1796385600}"
 [ $# -ge 2 ] || { echo "usage: $0 TREE FILE..." >&2; exit 2; }
 T=$(cd "$1" && pwd); shift
 R=$(pwd)

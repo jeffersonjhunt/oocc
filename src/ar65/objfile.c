@@ -11,7 +11,7 @@
 /*                D-70794 Filderstadt                                        */
 /* EMail:         uz@cc65.org                                                */
 /*                                                                           */
-/*                                                                           */
+/* Altered for oocc by Jefferson J Hunt @ OOE, 2026.                         */
 /* This software is provided 'as-is', without any expressed or implied       */
 /* warranty.  In no event will the authors be held liable for any damages    */
 /* arising from the use of this software.                                    */
@@ -229,6 +229,7 @@ void ObjAdd (const char* Name)
 /* Add an object file to the library */
 {
     struct stat StatBuf;
+    time_t MTime;
     const char* Module;
     ObjHeader H;
     ObjData* O;
@@ -257,6 +258,9 @@ void ObjAdd (const char* Name)
     /* Make a module name from the file name */
     Module = GetModule (Name);
 
+    /* oocc (oocc#106): the time recorded for it, through SOURCE_DATE_EPOCH */
+    MTime = RecordedFileTime (StatBuf.st_mtime);
+
     /* Check if we already have a module with this name */
     O = FindObjData (Module);
     if (O == 0) {
@@ -266,7 +270,7 @@ void ObjAdd (const char* Name)
         /* Found - check the file modification times of the internal copy
         ** and the external one.
         */
-        if (difftime ((time_t)O->MTime, StatBuf.st_mtime) > 0.0) {
+        if (difftime ((time_t)O->MTime, MTime) > 0.0) {
             Warning ("Replacing module '%s' by older version in library '%s'",
                      O->Name, LibName);
         }
@@ -278,7 +282,7 @@ void ObjAdd (const char* Name)
     /* Initialize the object module data structure */
     O->Name     = xstrdup (Module);
     O->Flags    = OBJ_HAVEDATA;
-    O->MTime    = (unsigned long) StatBuf.st_mtime;
+    O->MTime    = (unsigned long) MTime;
     O->Start    = 0;
 
     /* Determine the file size. Note: Race condition here */

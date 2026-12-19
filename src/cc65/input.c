@@ -11,7 +11,7 @@
 /*                D-70794 Filderstadt                                        */
 /* EMail:         uz@cc65.org                                                */
 /*                                                                           */
-/*                                                                           */
+/* Altered for oocc by Jefferson J Hunt @ OOE, 2026.                         */
 /* This software is provided 'as-is', without any expressed or implied       */
 /* warranty.  In no event will the authors be held liable for any damages    */
 /* arising from the use of this software.                                    */
@@ -185,7 +185,7 @@ static AFile* NewAFile (IFile* IF, FILE* F)
             Fatal ("Cannot stat '%s': %s", IF->Name, strerror (errno));
         }
         IF->Size  = (unsigned long) Buf.st_size;
-        IF->MTime = (unsigned long) Buf.st_mtime;
+        IF->MTime = (unsigned long) RecordedFileTime (Buf.st_mtime);
 
         /* Set the debug data */
         g_fileinfo (IF->Name, IF->Size, IF->MTime);
