@@ -5,6 +5,14 @@ tag's Gitea release.
 
 ## Unreleased (1.9)
 
+- **PromoteSlots weighs loops by their kind** (oocc#101): `-O` kept a loop's words in r4-r7 as if every loop ran 16
+  times, and counted each branch back to a loop (its `continue`s) as one more loop within it (256 a use). A counted
+  loop (a word stepped by a constant and tested before the loop's branch: a decrement to zero, an index against a
+  bound) is still weighed 16 a use; a loop that stops on data (a pointer walked, a character or a call's result
+  tested: OOCLib's `strtox_main`, `malloc`'s free list, which often run once or twice a call) 4; the branches back
+  to one target are one loop. MEDIUM's corpus 0.0% to 3.5% faster (cf, 8q and hanoi 0.5% to 0.9%: what oocc#114's
+  weighing cost them) and 0.3% to 0.9% smaller; column's loop as before; LD65.816 1.6% and CA65.816 0.4% faster;
+  CC65.816 0.06%, COPY, DIR and OOFS.BIN 0.1% to 0.2% slower. test/oocc/c/loopkind.c.
 - **A far pointer argument used from A and X again** (oocc#101): since oocc#110 let X be dead at a function's
   return, `-O`'s FarPointer step rewrote a function given a far pointer and returning a word (cc65's `SB_GetIndex`,
   `SB_GetLen`, `CollCount`) to push the pointer and read it back from the stack, 28 cycles and 8 bytes a call more.

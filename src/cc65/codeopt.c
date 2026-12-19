@@ -2448,8 +2448,10 @@ static unsigned OptRegTrack (CodeSeg* S)
 ** JSL) or the return address include it.
 **
 ** Moved: the words used in a loop (an insn between a backward branch or jump
-** and its target), most used first, weighed by their loops' depth (1, 16 and
-** 256 a use), as two words of a long or a pointer (keys k and k+2, used
+** and its target), most used first, weighed by their loops' kinds (oocc#101,
+** SPLoopWeights: 16 a use in a counted loop, 4 in one that stops on data,
+** their product in loops within loops, at most 256; 1 outside them), as two
+** words of a long or a pointer (keys k and k+2, used
 ** within three insns of each other, the pairs so used most often first)
 ** together, or either word alone where that gains more; a pair in a register
 ** of 4 bytes of its own, a word alone in half of one, two such words to a
@@ -2746,6 +2748,213 @@ static int SPWordAt (const SPWord* W, unsigned Words, int Key)
 
 
 
+/* PromoteSlots' loops, by kind (oocc#101): what a use in each is worth, as
+** a guess at how often it runs. A loop is a backward branch's or jump's
+** target and every insn from it to the last branch or jump back to it: the
+** branches back to one target (a loop's continues) are one loop, not loops
+** within loops.
+**
+**      counted         16      a word stepped by a constant each time it is
+**                              written in the loop (INC, DEC, or loaded,
+**                              stepped by INC A, DEC A, ADC # or SBC # and
+**                              stored back), read just before a branch that
+**                              leaves the loop or goes back: a decrement to
+**                              zero, an index against a bound
+**      data-exit        4      any other: a walk until a pointer, a
+**                              character or a call says stop, which often
+**                              runs once or twice a call (OOCLib's
+**                              strtox_main's digits, malloc's free list)
+**
+** A use in loops within loops is worth their product, at most 256; outside
+** every loop, 1.
+*/
+#define SP_COUNTED      16
+#define SP_DATAEXIT     4
+#define SP_MAXWEIGHT    256
+
+static int SPMemOperand (const CodeEntry* E)
+/* True if E's operand is a word in memory a loop's counter may be in */
+{
+    return E->AM == AM65_SR || E->AM == AM65_ZP || E->AM == AM65_ABS;
+}
+
+
+
+static int SPSameVar (CodeSeg* S, const int* Key, unsigned V, unsigned K)
+/* True if K's operand is the same as V's: the same stack key, or the same
+** direct page or absolute name
+*/
+{
+    const CodeEntry* A = CS_GetEntry (S, V);
+    const CodeEntry* B = CS_GetEntry (S, K);
+    if (!SPMemOperand (B)) {
+        return 0;
+    }
+    if (A->AM == AM65_SR || B->AM == AM65_SR) {
+        return A->AM == B->AM && Key[V] != SP_UNK && Key[V] == Key[K];
+    }
+    return strcmp (A->Arg, B->Arg) == 0;
+}
+
+
+
+static int SPWrites (const CodeEntry* E)
+/* True if E writes its memory operand */
+{
+    return SPMemOperand (E) &&
+           (Is (E, "sta") || Is (E, "stx") || Is (E, "sty") || Is (E, "stz") ||
+            Is (E, "inc") || Is (E, "dec") || Is (E, "asl") || Is (E, "lsr") ||
+            Is (E, "rol") || Is (E, "ror") || Is (E, "tsb") || Is (E, "trb"));
+}
+
+
+
+static int SPStep (CodeSeg* S, const int* Key, unsigned First, unsigned K)
+/* True if K, a write to its operand, steps it by a constant: INC or DEC of
+** it, or "lda V; inc a | dec a | clc; adc #n | sec; sbc #n; sta V" with no
+** label after the load (First: the loop's first insn, not looked past)
+*/
+{
+    const CodeEntry* E = CS_GetEntry (S, K);
+    const CodeEntry* P;
+    if (Is (E, "inc") || Is (E, "dec")) {
+        return 1;
+    }
+    if (!Is (E, "sta") || K < First + 2 || CE_HasLabel (E)) {
+        return 0;
+    }
+    P = CS_GetEntry (S, K - 1);
+    if (((Is (P, "inc") || Is (P, "dec")) && P->AM == AM65_ACC) || Is (P, "ina") || Is (P, "dea")) {
+        return !CE_HasLabel (P) && SPSameVar (S, Key, K, K - 2) && Is (CS_GetEntry (S, K - 2), "lda");
+    }
+    if ((Is (P, "adc") || Is (P, "sbc")) && P->AM == AM65_IMM && K >= First + 3 &&
+        !CE_HasLabel (P) && !CE_HasLabel (CS_GetEntry (S, K - 2))) {
+        const CodeEntry* F = CS_GetEntry (S, K - 2);
+        return (Is (F, Is (P, "adc")? "clc" : "sec")) && Is (CS_GetEntry (S, K - 3), "lda") &&
+               SPSameVar (S, Key, K, K - 3);
+    }
+    return 0;
+}
+
+
+
+static int SPThrough (const CodeEntry* E)
+/* True if E reads memory through an address or an index */
+{
+    switch (E->AM) {
+        case AM65_ZPX:
+        case AM65_ZPY:
+        case AM65_ABSX:
+        case AM65_ABSY:
+        case AM65_ZPX_IND:
+        case AM65_ZP_INDY:
+        case AM65_ZP_IND:
+        case AM65_SR_INDY:
+        case AM65_ZP_INDL:
+        case AM65_ZP_INDLY:
+        case AM65_ABSLX:
+            return 1;
+        default:
+            return 0;
+    }
+}
+
+
+
+static int SPControls (CodeSeg* S, const int* Key, unsigned V, unsigned First, unsigned J)
+/* True if the branch at J tests V's value: an insn of the (at most six, no
+** label between) before it reads V, with nothing read through an address
+** or an index after it (a pointer or index stepped, and what it reaches
+** tested, is a data exit)
+*/
+{
+    unsigned K = J;
+    unsigned N = 0;
+    while (K > First && N < 6 && !CE_HasLabel (CS_GetEntry (S, K))) {
+        const CodeEntry* E = CS_GetEntry (S, --K);
+        ++N;
+        if (SPThrough (E) || (E->Info & (OF_CBRA | OF_UBRA)) != 0 || Is (E, "jsl")) {
+            return 0;
+        }
+        if (SPSameVar (S, Key, V, K) && !Is (E, "sta") && !Is (E, "stx") &&
+            !Is (E, "sty") && !Is (E, "stz")) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+
+
+static int SPCounted (CodeSeg* S, const int* Key, unsigned First, unsigned Last)
+/* True if the loop First..Last is counted (see above) */
+{
+    unsigned V, K, J;
+    for (V = First; V <= Last; ++V) {
+        int Ok = 1;
+        if (!SPWrites (CS_GetEntry (S, V)) || !SPStep (S, Key, First, V)) {
+            continue;
+        }
+        /* every write to it in the loop a step */
+        for (K = First; K <= Last && Ok; ++K) {
+            if (SPWrites (CS_GetEntry (S, K)) && SPSameVar (S, Key, V, K) && !SPStep (S, Key, First, K)) {
+                Ok = 0;
+            }
+        }
+        if (!Ok) {
+            continue;
+        }
+        /* and a branch out of the loop or back to it reads it */
+        for (J = First; J <= Last; ++J) {
+            const CodeEntry* B = CS_GetEntry (S, J);
+            unsigned To;
+            if ((B->Info & OF_CBRA) == 0 || B->JumpTo == 0) {
+                continue;
+            }
+            To = CS_GetEntryIndex (S, B->JumpTo->Owner);
+            if ((To < First || To > Last || To == First) && SPControls (S, Key, V, First, J)) {
+                return 1;
+            }
+        }
+    }
+    return 0;
+}
+
+
+
+static void SPLoopWeights (CodeSeg* S, const int* Key, long* LoopW)
+/* Each insn's weight, by the kinds of the loops it is in (see above) */
+{
+    unsigned Count = CS_GetEntryCount (S);
+    unsigned First, I, K;
+    for (I = 0; I < Count; ++I) {
+        LoopW[I] = 1;
+    }
+    for (First = 0; First < Count; ++First) {
+        unsigned Last = First;
+        int Any = 0;
+        long Wt;
+        /* the last backward branch or jump to First */
+        for (I = First; I < Count; ++I) {
+            const CodeEntry* E = CS_GetEntry (S, I);
+            if ((E->Info & (OF_CBRA | OF_UBRA)) != 0 && E->JumpTo != 0 &&
+                CS_GetEntryIndex (S, E->JumpTo->Owner) == First) {
+                Last = I;
+                Any = 1;
+            }
+        }
+        if (!Any) {
+            continue;
+        }
+        Wt = SPCounted (S, Key, First, Last)? SP_COUNTED : SP_DATAEXIT;
+        for (K = First; K <= Last; ++K) {
+            LoopW[K] = LoopW[K] * Wt > SP_MAXWEIGHT? SP_MAXWEIGHT : LoopW[K] * Wt;
+        }
+    }
+}
+
+
+
 static unsigned OptPromoteSlots (CodeSeg* S)
 /* See above */
 {
@@ -2757,7 +2966,7 @@ static unsigned OptPromoteSlots (CodeSeg* S)
     int*  PKey;                 /* a push's or pull's lowest key, else SP_UNK */
     int*  PWidth;
     int*  WordOf;               /* the word an operand or a push or pull is in, or -1 */
-    unsigned char* Loop;        /* the loops an insn is in */
+    long* LoopW;                /* what a use at each insn is worth: its loops' (SPLoopWeights) */
     unsigned char* Grp;         /* in a move of S, after its TSC */
     unsigned* Work;
     unsigned Top = 0;
@@ -2782,10 +2991,9 @@ static unsigned OptPromoteSlots (CodeSeg* S)
     PKey   = xmalloc (Count * sizeof (int));
     PWidth = xmalloc (Count * sizeof (int));
     WordOf = xmalloc (Count * sizeof (int));
-    Loop   = xmalloc (Count);
+    LoopW  = xmalloc (Count * sizeof (long));
     Grp    = xmalloc (Count);
     Work   = xmalloc ((Count + 1) * sizeof (unsigned));
-    memset (Loop, 0, Count);
     memset (Grp, 0, Count);
     for (I = 0; I < Count; ++I) {
         Depth[I] = Key[I] = PKey[I] = SP_UNK;
@@ -2815,17 +3023,6 @@ static unsigned OptPromoteSlots (CodeSeg* S)
             Ok = 0;                             /* its locals as last stored, after a longjmp */
         } else {
             Ok = ScratchOperand (E);
-        }
-        /* A loop: the insns from a backward branch's target to it */
-        if (Ok && E->JumpTo != 0) {
-            unsigned T = CS_GetEntryIndex (S, E->JumpTo->Owner);
-            if (T <= I) {
-                for (K = T; K <= I; ++K) {
-                    if (Loop[K] < 255) {
-                        ++Loop[K];
-                    }
-                }
-            }
         }
     }
 
@@ -2928,13 +3125,16 @@ static unsigned OptPromoteSlots (CodeSeg* S)
     }
 
     /* What each word's moving gains, and what stops it */
+    if (Ok) {
+        SPLoopWeights (S, Key, LoopW);
+    }
     for (I = 0; I < Count && Ok; ++I) {
         CodeEntry* E = CS_GetEntry (S, I);
-        long Weight = Loop[I] == 0? 1 : (Loop[I] == 1? 16 : 256);
+        long Weight = LoopW[I];
         if (WordOf[I] >= 0) {
             SPWord* X = &W[WordOf[I]];
             X->Gain += Weight;
-            if (Loop[I] > 0) {
+            if (Weight > 1) {
                 X->InLoop = 1;
             }
             if (Is (E, "lda") && I + 1 < Count && Is (CS_GetEntry (S, I + 1), "sta") &&
@@ -3217,7 +3417,7 @@ static unsigned OptPromoteSlots (CodeSeg* S)
 
     xfree (Work);
     xfree (Grp);
-    xfree (Loop);
+    xfree (LoopW);
     xfree (WordOf);
     xfree (PWidth);
     xfree (PKey);
