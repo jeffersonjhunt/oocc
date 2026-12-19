@@ -156,6 +156,7 @@ void DumpSymEntry (FILE* F, const SymEntry* E)
         { "SC_LOCALSCOPE",  SC_LOCALSCOPE       },
         { "SC_NOINLINEDEF", SC_NOINLINEDEF      },
         { "SC_REGDECL",     SC_REGDECL          },
+        { "SC_ADDRUSE",     SC_ADDRUSE          },
     };
 
     unsigned I;
@@ -231,6 +232,7 @@ int SymIsOutputFunc (const SymEntry* Sym)
     */
     return IsTypeFunc (Sym->Type)                       &&
            SymIsDef (Sym)                               &&
+           !Sym->V.F.Dropped                            &&
            ((Sym->Flags & SC_REF) ||
             (Sym->Flags & SC_STORAGEMASK) != SC_STATIC);
 }

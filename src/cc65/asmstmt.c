@@ -120,8 +120,13 @@ static SymEntry* AsmGetSym (unsigned Arg, int OnStack)
         return 0;
     }
 
-    /* Mark the symbol as referenced */
+    /* Mark the symbol as referenced; a function named in an asm statement
+    ** keeps its out-of-line copy under -O's inlining (oocc#126)
+    */
     Sym->Flags |= SC_REF;
+    if (IsTypeFunc (Sym->Type)) {
+        Sym->Flags |= SC_ADDRUSE;
+    }
 
     /* oocc: and read: what the asm does with it isn't known
     ** (plans/unused-warn.md)

@@ -20,6 +20,8 @@
 # Under -O, c/loopkind.c's counted() must keep a word in r4-r7 (oocc#101, PromoteSlots by the kind of loop).
 # Under -O, c/dupext.c's isnl() and isminus() must have no "and #$00FF" or signed char extension twice in a row
 # (oocc#99, DupExt).
+# Under -O, c/inline.c's tiny() must call nothing, its accessor geta() inlined, and geta() must not be output
+# (oocc#126, Inline).
 # test/oocc/abi/calls.s, the convention's call sequences by hand, must exit 42 too.
 # test/oocc/asm/emptydef.s, ca65's `.define X ()' (plans/o816-layouts.md, answer 4), must assemble to cc65 2.19's
 # bytes, beside a `.define' with parameters, one without a list and a classic `.macro', unchanged.
@@ -225,6 +227,16 @@ case " $OOCC_OPT " in
             pass=$((pass + 1))
         else
             echo "c/loopkind.c, -O: counted() keeps no word in r4-r7 (or no loopkind.s)"
+            fail=$((fail + 1))
+        fi
+        # oocc#126, Inline: tiny()'s accessor inlined, and geta(), called only directly, not output
+        if [ -f "$W/inline.s" ] && grep -q '^\.proc.*_tiny' "$W/inline.s" &&
+            ! grep -q '^\.proc.*_geta:' "$W/inline.s" &&
+            ! awk '/^\.proc\t_tiny/ { p = 1 } /^\.endproc/ { p = 0 } p && /jsl/ { found = 1 } END { exit !found }' \
+                "$W/inline.s"; then
+            pass=$((pass + 1))
+        else
+            echo "c/inline.c, -O: tiny() calls geta(), or geta() is output (or no inline.s)"
             fail=$((fail + 1))
         fi
         # oocc#99, DupExt: isnl()'s and isminus()'s char converted once, not twice in a row

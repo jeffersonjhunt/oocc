@@ -3,6 +3,18 @@
 oocc's releases, newest first, and what has changed on main since the last. Each release's full notes are on its
 tag's Gitea release.
 
+## Unreleased
+
+- **`-O` inlines small static functions** (oocc#126): a call to a static function of the same file whose code, less
+  its RTL, is 16 bytes or fewer and straight (no branch, call, inline assembly, stack use or static local: an
+  accessor such as `SB_GetIndex`, `SB_GetLen` or `CollCount`) is replaced by that code, and the steps after it work
+  across it. A copy nothing calls any more, and whose address isn't taken, is left out. `OOCC_OPT_OFF=Inline` turns
+  it off, and then the output is main's. CC65.816 compiling yacc.c 1.32% faster (937.1M to 924.7M cycles; 786,000
+  of its 1.19M calls to the five accessors oocc#101 measured made inline) and 0.76% larger (+4,533 bytes); CA65.816
+  1.3%, LD65.816 0.6%, DIR 0.3%, COPY and OOFS.BIN 0.1% faster; the corpus programs unchanged but MEDIUM's malloc
+  (0.03% slower, 3 bytes larger, from the library). `SB_AtUnchecked` (an argument on the stack) and `GetUnqualRawTypeCode` (19 bytes) are left to oocc#127.
+  test/oocc/c/inline.c.
+
 ## 1.9.0 (2026-12-19, tag `oocc-1.9.0`)
 
 Since 1.7.0 (1.8 was closed without a release, and its work is here): faster code, from 1.6's profiler run on EDIT
