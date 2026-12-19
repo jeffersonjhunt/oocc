@@ -2380,10 +2380,13 @@ static unsigned OptRegTrack (CodeSeg* S)
 ** and its target), most used first, weighed by their loops' depth (1, 16 and
 ** 256 a use), as two words of a long or a pointer (keys k and k+2, used
 ** within three insns of each other, the pairs so used most often first)
-** together; at most four values, one to a
-** register of 4 bytes, each only where the cycles it saves (one a use; eight
-** more for a load copied straight into r0-r3) beat its save and restore (17 a
-** word, and 9 to copy an argument in).
+** together, or either word alone where that gains more; a pair in a register
+** of 4 bytes of its own, a word alone in half of one, two such words to a
+** register (oocc#114), as many as r4-r7's 16 bytes hold; each value only
+** where the cycles it saves (one a use; eight
+** more for a load copied straight into r0-r3, or pushed and then pulled into
+** r0-r3 as a far pointer's store does: oocc#114) beat its save and restore
+** (17 a word, and 9 to copy an argument in).
 **
 ** The whole function is left as it is if it is variadic (its arguments are
 ** reached through the stack's address); its widths aren't AWidths' and
@@ -2589,6 +2592,75 @@ static int PeaZero (const CodeEntry* E)
 
 
 
+static int PushedWord (CodeSeg* S, unsigned P, const int* Key, const int* Width,
+                       const int* WordOf, const unsigned char* M8)
+/* The word whose value the push at P (PHA, PHX or PHY, 16 bits wide) pushes,
+** loaded from it by an n,s operand a few insns before, through TAX, TAY,
+** TXA or TYA (no label after the load, nothing else writing the register
+** pushed): its index, or -1
+*/
+{
+    unsigned Reg;
+    unsigned J = P;
+    unsigned Steps = 0;
+    CodeEntry* E = CS_GetEntry (S, P);
+    if (M8[P]) {
+        return -1;
+    }
+    Reg = Is (E, "pha")? R_A : Is (E, "phx")? R_X : Is (E, "phy")? R_Y : 0;
+    while (Reg != 0 && J-- > 0 && Steps++ < 8) {
+        RegEffect R;
+        if (CE_HasLabel (CS_GetEntry (S, J + 1))) {
+            return -1;
+        }
+        E = CS_GetEntry (S, J);
+        R = Effect (E);
+        if (R.Stop || M8[J]) {
+            return -1;
+        }
+        if ((R.Writes & Reg) == 0) {
+            continue;
+        }
+        if (Reg == R_A && Is (E, "lda") && E->AM == AM65_SR && Key[J] != SP_UNK && Width[J] == 2) {
+            return WordOf[J];
+        }
+        if (Is (E, "tax") || Is (E, "tay")) {
+            Reg = R_A;
+        } else if (Is (E, "txa") || Is (E, "txy")) {
+            Reg = R_X;
+        } else if (Is (E, "tya") || Is (E, "tyx")) {
+            Reg = R_Y;
+        } else {
+            return -1;
+        }
+    }
+    return -1;
+}
+
+
+
+static int PulledToScratch (CodeSeg* S, unsigned J, const unsigned char* M8)
+/* True if the pull at J (PLA, PLX or PLY, 16 bits wide) is stored straight
+** into r0-r3 from the register it pulled
+*/
+{
+    CodeEntry* E = CS_GetEntry (S, J);
+    CodeEntry* N;
+    int B;
+    if (M8[J] || J + 1 >= CS_GetEntryCount (S)) {
+        return 0;
+    }
+    N = CS_GetEntry (S, J + 1);
+    if (CE_HasLabel (N) || (N->AM != AM65_ABS && N->AM != AM65_ZP) ||
+        (B = RegByte (N->Arg)) < 0 || B + 2 > 16) {
+        return 0;
+    }
+    return (Is (E, "pla") && Is (N, "sta") && !M8[J + 1]) ||
+           (Is (E, "plx") && Is (N, "stx")) || (Is (E, "ply") && Is (N, "sty"));
+}
+
+
+
 static int SPWordAt (const SPWord* W, unsigned Words, int Key)
 /* The word whose first byte is Key, or -1 */
 {
@@ -2623,7 +2695,8 @@ static unsigned OptPromoteSlots (CodeSeg* S)
     unsigned I, K;
     unsigned Changes = 0;
     int SaveBytes = 0;
-    int Order[4];               /* the values moved, by first word */
+    int Order[8];               /* the values moved, by first word */
+    unsigned char Half[8];      /* r4-r7's words taken: r4, r4+2, r5, ... */
     unsigned Values = 0;
     int Ok = 1;
 
@@ -2798,6 +2871,27 @@ static unsigned OptPromoteSlots (CodeSeg* S)
                 X->Gain += 8 * Weight;          /* a copy into r0-r3 */
             }
         }
+        if (PKey[I] != SP_UNK && PWidth[I] == 2 && StackBytes (E, M8[I]) < 0) {
+            /* a copy through the stack (oocc#114): a word read and pushed,
+            ** then pulled into r0-r3 as a far pointer's store is made, or
+            ** read where it was pushed before it is pulled (PushRead's
+            ** form: the push and pull go when the word is in r4-r7);
+            ** counted for the word read as a copy into r0-r3 is
+            */
+            int Scratch = PulledToScratch (S, I, M8);
+            int Read = 0;
+            unsigned P = I;
+            while (P-- > 0 && !CE_HasLabel (CS_GetEntry (S, P + 1))) {
+                if (PKey[P] == PKey[I] && PWidth[P] == 2 && StackBytes (CS_GetEntry (S, P), M8[P]) > 0) {
+                    int Src = PushedWord (S, P, Key, Width, WordOf, M8);
+                    if (Src >= 0 && (Scratch || Read)) {
+                        W[Src].Gain += 8 * Weight;
+                    }
+                    break;
+                }
+                Read |= Key[P] == PKey[I];
+            }
+        }
         if (PKey[I] != SP_UNK) {
             for (K = 0; K < Words; ++K) {
                 int In = PKey[I] >= W[K].Key && PKey[I] + PWidth[I] <= W[K].Key + 2;
@@ -2867,30 +2961,73 @@ static unsigned OptPromoteSlots (CodeSeg* S)
         W[BestM].Mate = BestK;
     }
 
-    /* The values, best first: a word, or a pair by its lower word */
-    while (Ok && Values < 4) {
+    /* The values, best first: a word, or a pair by its lower word. A pair's
+    ** word may be taken alone, where that gains more than the pair (oocc#114:
+    ** a value paired with a temporary pushed below it, which gains nothing);
+    ** its pairing is then undone.
+    */
+    memset (Half, 0, sizeof (Half));
+    while (Ok && Values < 8) {
         long Best = 0;
         int  BestK = -1;
+        int  BestPair = 0;
+        int  FreeHalf = -1;     /* a word of r4-r7 free, one beside a word taken first */
+        int  FreeWhole = -1;    /* a register of r4-r7 free */
+        for (K = 0; K < 8; K += 2) {
+            if (!Half[K] && !Half[K + 1]) {
+                if (FreeWhole < 0) {
+                    FreeWhole = (int) K;
+                }
+            } else if (!Half[K] || !Half[K + 1]) {
+                if (FreeHalf < 0) {
+                    FreeHalf = Half[K]? (int) K + 1 : (int) K;
+                }
+            }
+        }
+        if (FreeHalf < 0) {
+            FreeHalf = FreeWhole;
+        }
+        if (FreeHalf < 0) {
+            break;                              /* r4-r7 full */
+        }
         for (K = 0; K < Words; ++K) {
-            long Gain, Cost;
+            long Net;
             int  M = W[K].Mate;
-            if (!W[K].Ok || W[K].Byte >= 0 || (M >= 0 && W[M].Key < W[K].Key)) {
+            if (!W[K].Ok || W[K].Byte >= 0) {
                 continue;
             }
-            Gain = W[K].Gain + (M >= 0? W[M].Gain : 0);
-            Cost = (W[K].Key >= 4? 26 : 17) + (M >= 0? (W[M].Key >= 4? 26 : 17) : 0);
-            if ((W[K].InLoop || (M >= 0 && W[M].InLoop)) && Gain - Cost > Best) {
-                Best = Gain - Cost;
+            Net = W[K].Gain - (W[K].Key >= 4? 26 : 17);
+            if (W[K].InLoop && Net > Best) {
+                Best = Net;
                 BestK = (int) K;
+                BestPair = 0;
+            }
+            if (M >= 0 && W[M].Key > W[K].Key && FreeWhole >= 0) {
+                Net += W[M].Gain - (W[M].Key >= 4? 26 : 17);
+                if ((W[K].InLoop || W[M].InLoop) && Net > Best) {
+                    Best = Net;
+                    BestK = (int) K;
+                    BestPair = 1;
+                }
             }
         }
         if (BestK < 0) {
             break;
         }
-        W[BestK].Byte = 16 + 4 * (int) Values;
-        SaveBytes += 2;
-        if (W[BestK].Mate >= 0) {
+        if (!BestPair && W[BestK].Mate >= 0) {
+            W[W[BestK].Mate].Mate = -1;
+            W[BestK].Mate = -1;
+        }
+        if (BestPair) {
+            /* a pair: a register of its own, a long or a far pointer whole */
+            W[BestK].Byte = 16 + 2 * FreeWhole;
+            Half[FreeWhole] = Half[FreeWhole + 1] = 1;
             W[W[BestK].Mate].Byte = W[BestK].Byte + 2;
+            SaveBytes += 4;
+        } else {
+            /* a word: half a register, beside another word if one is */
+            W[BestK].Byte = 16 + 2 * FreeHalf;
+            Half[FreeHalf] = 1;
             SaveBytes += 2;
         }
         Order[Values++] = BestK;
@@ -3903,6 +4040,162 @@ static unsigned OptIncDP (CodeSeg* S)
 }
 
 
+/* PushRead (oocc#114): a word of r4-r7 pushed and read back from the stack
+** before it is pulled, as a near pointer is added to an index or stored
+** through, is read where it is:
+**
+**      lda     r6                      lda     r6
+**      pha                             ...
+**      ...                             clc
+**      clc                             adc     r6      (19 cycles to 6)
+**      adc     1,s
+**      ply
+**
+** The push goes; each read of it (an n,s operand on its two bytes, or its
+** (n,s),y) reads the register; the n,s operands below it are 2 nearer; and
+** the pull goes, or loads its register from the word where that register or
+** N/Z is read after it (the same value: the word isn't written between).
+** Only with A 16 bits wide at the push, no label after it, no branch, call,
+** return or move of S before the pull, every push and pull between matched
+** before it, nothing that writes the word's bytes (a store, an increment, a
+** shift on it), and no other operand on the pushed bytes.
+*/
+
+static int ReadOnly (const CodeEntry* E)
+/* True if E only reads its operand */
+{
+    return Is (E, "lda") || Is (E, "ldx") || Is (E, "ldy") || Is (E, "adc") || Is (E, "sbc") ||
+           Is (E, "and") || Is (E, "ora") || Is (E, "eor") || Is (E, "cmp") || Is (E, "cpx") ||
+           Is (E, "cpy") || Is (E, "bit");
+}
+
+
+
+static unsigned OptPushRead (CodeSeg* S)
+/* See above */
+{
+    unsigned Changes = 0;
+    unsigned I;
+    unsigned char* M8;
+
+    if (!HighRegs || (M8 = AWidths (S)) == 0) {
+        return 0;
+    }
+    for (I = 1; I < CS_GetEntryCount (S); ++I) {
+        CodeEntry* L = CS_GetEntry (S, I - 1);
+        CodeEntry* E = CS_GetEntry (S, I);
+        unsigned Count = CS_GetEntryCount (S);
+        unsigned J, P = 0;
+        int B, D = 0, Ok = 1, Reads = 0;
+        if (!Is (E, "pha") || M8[I] || M8[I - 1] || CE_HasLabel (E) || !Is (L, "lda") ||
+            (L->AM != AM65_ZP && L->AM != AM65_ABS) || (B = RegByte (L->Arg)) < 16 || (B & 1) != 0) {
+            continue;
+        }
+        for (J = I + 1; J < Count && J < I + 64 && Ok && P == 0; ++J) {
+            CodeEntry* X = CS_GetEntry (S, J);
+            int Rb = X->Arg != 0? RegByte (X->Arg) : -1;
+            int Bytes;
+            long N;
+            if (CE_HasLabel (X) || (X->Info & (OF_CBRA | OF_UBRA)) != 0 || Is (X, "jsl") ||
+                Is (X, "rtl") || Is (X, "tsc") || Is (X, "tcs") || (Effect (X).Stop && !WidthOnly (X))) {
+                Ok = 0;
+                break;
+            }
+            if (Rb >= 0) {
+                switch (X->AM) {
+                    case AM65_ZP:
+                    case AM65_ABS:
+                        /* a write to the word's bytes */
+                        if (!ReadOnly (X) && Rb < B + 2 &&
+                            Rb + ((M8[J] && !Is (X, "stx") && !Is (X, "sty"))? 1 : 2) > B) {
+                            Ok = 0;
+                        }
+                        break;
+                    case AM65_ZP_IND:
+                    case AM65_ZP_INDY:
+                    case AM65_ZP_INDL:
+                    case AM65_ZP_INDLY:
+                        break;                  /* the register read, as a pointer */
+                    default:
+                        Ok = 0;                 /* indexed: any of its bytes */
+                        break;
+                }
+            }
+            if (X->AM == AM65_SR || X->AM == AM65_SR_INDY) {
+                /* the pushed word is at D+1 and D+2 */
+                if (!RTNumber (X->Arg, &N) || N < 0 || N > 255) {
+                    Ok = 0;
+                } else if (N == D + 1 && (X->AM == AM65_SR_INDY || ReadOnly (X))) {
+                    Reads = 1;
+                } else if (N > D + 2 || N + ((X->AM == AM65_SR && M8[J])? 1 : 2) <= D + 1) {
+                    /* below it, or pushed after it */
+                } else {
+                    Ok = 0;
+                }
+            }
+            Bytes = StackBytes (X, M8[J]);
+            if (Bytes < 0 && D == 0) {
+                if (Bytes == -2 && !M8[J] && (Is (X, "pla") || Is (X, "plx") || Is (X, "ply"))) {
+                    P = J;
+                } else {
+                    Ok = 0;
+                }
+            } else if ((D += Bytes) < 0) {
+                Ok = 0;
+            }
+        }
+        if (!Ok || P == 0 || !Reads) {
+            continue;
+        }
+
+        /* From the pull back, so that the indexes before stay */
+        {
+            CodeEntry* X = CS_GetEntry (S, P);
+            unsigned Reg = Is (X, "pla")? R_A : (Is (X, "plx")? R_X : R_Y);
+            if (RegsDead (S, P + 1, Reg | R_NZ)) {
+                CS_DelEntry (S, P);
+            } else {
+                opc_t OPC = Reg == R_A? OP65_LDA : (Reg == R_X? OP65_LDX : OP65_LDY);
+                CS_InsertEntry (S, DPEntry (OPC, AM65_ABS, B, X), P + 1);
+                CS_DelEntry (S, P);
+            }
+        }
+        D = 0;
+        for (J = I + 1; J < P; ++J) {
+            CodeEntry* X = CS_GetEntry (S, J);
+            long N;
+            int Bytes = StackBytes (X, M8[J]);
+            /* X's own move of S taken now, X may be replaced below: an insn
+            ** with an n,s operand pushes and pulls nothing, so D is the same
+            ** for its operand either way
+            */
+            D += Bytes;
+            if ((X->AM == AM65_SR || X->AM == AM65_SR_INDY) && RTNumber (X->Arg, &N)) {
+                if (N == D + 1) {
+                    CodeEntry* Y = DPEntry (X->OPC, X->AM == AM65_SR_INDY? AM65_ZP_INDY : AM65_ABS, B, X);
+                    CS_InsertEntry (S, Y, J + 1);
+                    CS_DelEntry (S, J);
+                } else if (N > D + 2) {
+                    char Buf[16];
+                    snprintf (Buf, sizeof (Buf), "%d", (int) (N - 2));
+                    CE_SetArg (X, Buf);
+                }
+            }
+        }
+        CS_DelEntry (S, I);
+        ++Changes;
+        xfree (M8);
+        if ((M8 = AWidths (S)) == 0) {
+            return Changes;
+        }
+        --I;
+    }
+    xfree (M8);
+    return Changes;
+}
+
+
+
 /*****************************************************************************/
 /*                                   Code                                    */
 /*****************************************************************************/
@@ -4047,6 +4340,7 @@ static unsigned RunSteps (CodeSeg* S, int Promoted)
     if (StepOn ("UnreadPush"))     Changes += OptUnreadPush (S, Promoted);
     if (Promoted && StepOn ("IncDP"))       Changes += OptIncDP (S);
     if (Promoted && StepOn ("DecLong"))     Changes += OptDecLong (S);
+    if (Promoted && StepOn ("PushRead"))    Changes += OptPushRead (S);
     if (Promoted && StepOn ("DeadScratch")) Changes += OptDeadScratch (S);
     if (StepOn ("UnusedWrites"))   Changes += OptUnusedWrites (S);
     if (StepOn ("DeadBank"))       Changes += OptDeadBank (S);
