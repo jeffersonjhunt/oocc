@@ -59,6 +59,7 @@
 #include "codeent.h"
 #include "codeopt.h"
 #include "codeseg.h"
+#include "dataseg.h"
 #include "compile.h"
 #include "declare.h"
 #include "error.h"
@@ -73,6 +74,7 @@
 #include "output.h"
 #include "pragma.h"
 #include "preproc.h"
+#include "segments.h"
 #include "standard.h"
 #include "staticassert.h"
 #include "typecmp.h"
@@ -722,14 +724,116 @@ static void SplitCode (void)
 
 
 
+static int InlineOn (const CodeSeg* S)
+/* oocc#126: true if -O's inlining acts on S */
+{
+    return S->Optimize && StepOn ("Inline");
+}
+
+
+
+static void OptimizeFunc (SymEntry* Entry)
+/* RunOpt for a function, its static callees in this file first, so that
+** under -O the small ones are inlined into it before its own RunOpt
+** (oocc#126); then whether it may be inlined itself. A callee already being
+** optimized (recursion) is left a call.
+*/
+{
+    CodeSeg* Code = Entry->V.F.Seg->Code;
+    unsigned I;
+
+    if (Entry->V.F.Inline != INL_NONE) {
+        return;
+    }
+    Entry->V.F.Inline = INL_BUSY;
+    if (InlineOn (Code)) {
+        for (I = 0; I < CS_GetEntryCount (Code); ++I) {
+            SymEntry* Callee = InlineCallee (CS_GetEntry (Code, I));
+            if (Callee != 0) {
+                OptimizeFunc (Callee);
+            }
+        }
+    }
+
+    /* Continue with previous label numbers */
+    UseLabelPoolFromSegments (Entry->V.F.Seg);
+    if (InlineOn (Code)) {
+        InlineCalls (Code);
+    }
+    RunOpt (Code);
+    Entry->V.F.Inline = (InlineOn (Code) && InlineMayBe (Entry))? INL_YES : INL_NO;
+}
+
+
+
+static int NamesSym (const char* Arg, const char* Name)
+/* True if Arg names the assembler symbol Name, as a whole word */
+{
+    size_t Len = strlen (Name);
+    const char* P = Arg;
+    if (Arg == 0) {
+        return 0;
+    }
+    while ((P = strstr (P, Name)) != 0) {
+        if ((P == Arg || !(IsAlNum (P[-1]) || P[-1] == '_')) &&
+            !(IsAlNum (P[Len]) || P[Len] == '_')) {
+            return 1;
+        }
+        P += Len;
+    }
+    return 0;
+}
+
+
+
+static void DropInlined (void)
+/* oocc#126: a function inlined at every call, whose name the front end saw
+** used no other way (SC_ADDRUSE) and no code left names, with no data of its
+** own, is not output
+*/
+{
+    SymEntry* G;
+    for (G = GetGlobalSymTab ()->SymHead; G; G = G->NextSym) {
+        SegContext* Seg;
+        SymEntry* F;
+        int Named = 0;
+        if (!SymIsOutputFunc (G) || G->V.F.Inline != INL_YES ||
+            (G->Flags & SC_ADDRUSE) != 0) {
+            continue;
+        }
+        Seg = G->V.F.Seg;
+        if (CollCount (&Seg->Data->Lines) != 0 || CollCount (&Seg->ROData->Lines) != 0 ||
+            CollCount (&Seg->BSS->Lines) != 0) {
+            continue;
+        }
+        for (F = GetGlobalSymTab ()->SymHead; F && !Named; F = F->NextSym) {
+            CodeSeg* Code;
+            unsigned I;
+            if (F == G || !SymIsOutputFunc (F)) {
+                continue;
+            }
+            Code = F->V.F.Seg->Code;
+            for (I = 0; I < CS_GetEntryCount (Code); ++I) {
+                if (NamesSym (CS_GetEntry (Code, I)->Arg, G->AsmName)) {
+                    Named = 1;
+                    break;
+                }
+            }
+        }
+        if (!Named) {
+            G->V.F.Dropped = 1;
+        }
+    }
+}
+
+
+
 void FinishCompile (void)
 /* Emit literals, debug info, do cleanup and optimizations */
 {
     SymEntry* Entry;
 
-    /* Walk over all global symbols and do clean-up and optimizations for
-    ** functions.
-    */
+    /* Walk over all global symbols and do clean-up for functions */
     for (Entry = GetGlobalSymTab ()->SymHead; Entry; Entry = Entry->NextSym) {
         if (SymIsOutputFunc (Entry)) {
             /* Continue with previous label numbers */
@@ -738,9 +842,18 @@ void FinishCompile (void)
             /* Function which is defined and referenced or extern */
             MoveLiteralPool (Entry->V.F.LitPool);
             CS_MergeLabels (Entry->V.F.Seg->Code);
-            RunOpt (Entry->V.F.Seg->Code);
         }
     }
+
+    /* Then the optimizations, each function's static callees first
+    ** (oocc#126)
+    */
+    for (Entry = GetGlobalSymTab ()->SymHead; Entry; Entry = Entry->NextSym) {
+        if (SymIsOutputFunc (Entry)) {
+            OptimizeFunc (Entry);
+        }
+    }
+    DropInlined ();
 
     /* oocc: natively, split the code between functions (plans/code-split.md) */
     if (CodeBankLimit > 0) {

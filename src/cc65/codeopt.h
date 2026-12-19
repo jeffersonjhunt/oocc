@@ -63,6 +63,28 @@ int StepOn (const char* Name);
 ** comparison
 */
 
+/* oocc#126: small static functions inlined at -O (codeopt.c says how).
+** A function's V.F.Inline: not yet optimized, being optimized (its callees
+** first), may be inlined, may not.
+*/
+#define INL_NONE        0
+#define INL_BUSY        1
+#define INL_YES         2
+#define INL_NO          3
+
+struct SymEntry* InlineCallee (const struct CodeEntry* E);
+/* For a JSL the compiler made to a static function defined in this file and
+** output, the function; else 0
+*/
+
+int InlineMayBe (struct SymEntry* Func);
+/* True if Func, its RunOpt done, may be inlined */
+
+unsigned InlineCalls (CodeSeg* S);
+/* Each JSL in S to a function that may be inlined replaced by its code less
+** its RTL; the number replaced
+*/
+
 extern int HighRegs;
 /* True once the file's preamble has named r4-r7 (codegen.c), so that
 ** PromoteSlots may use them

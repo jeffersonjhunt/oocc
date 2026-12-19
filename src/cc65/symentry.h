@@ -168,6 +168,12 @@ typedef uint32_t SymFlags;
 */
 #define SC_REGDECL      UINT32_C(0x40000000)     /* Declared register */
 
+/* oocc 1.10: a function whose name is used other than as a direct call's
+** callee (its address taken, in an initializer, in an asm statement), so -O's
+** inlining (oocc#126) keeps its out-of-line copy
+*/
+#define SC_ADDRUSE      UINT32_C(0x80000000)     /* Used other than called */
+
 
 
 /* Label definition or reference */
@@ -211,6 +217,8 @@ struct SymEntry {
         struct {
             struct SegContext*  Seg;      /* SegContext for this function */
             struct LiteralPool* LitPool;  /* Literal pool for this function */
+            unsigned char       Inline;   /* oocc#126: INL_*, codeopt.h */
+            unsigned char       Dropped;  /* oocc#126: inlined everywhere, not output */
         } F;
 
         /* Label name for static symbols */
