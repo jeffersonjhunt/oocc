@@ -24,6 +24,13 @@ tag's Gitea release.
   driver gains a whole and a cut-short single element, and `test/oocc/c/heap.c` a `calloc (256, 256)` that
   overflows. In Basic's IDE's P6 profile (oocc#88) the 16-bit divide's 3,384 calls become 1: its busy cycles fall
   from 34.3 M to 32.2 M (−6.1%), and its start from 1.13 s to 0.93 s. EDIT's busy cycles fall by 0.8%.
+- **Fewer passes in the runtime's 16-bit multiply and divide for small operands** (oocc#92): `n816_mul16` makes a
+  pass for each bit of its multiplier, up to the highest bit set. The multiplier is now the smaller operand, so an
+  operand below 256 takes 8 passes at most; in the P6 profiles (oocc#88) it is 3 on average, where it was 5. The
+  16-bit divide takes 8 passes, not 16, for a dividend below 256: 56% of the IDE's divides and 73% of EDIT's. A
+  divide by 0 keeps the long way and gives what it gave before. Results are as before; `test/oocc/c/muldiv.c`
+  gains operands just under and over 256 in both places. In P6, the multiply and divide cost 22% to 31% fewer
+  cycles: EDIT's busy cycles fall 0.9%, the IDE's 2.0%.
 
 ## 1.7.0 (2026-12-18, tag `oocc-1.7.0`)
 
