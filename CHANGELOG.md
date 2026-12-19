@@ -99,6 +99,17 @@ tag's Gitea release.
   `mulmid` kernel's multiply: 3,085 cycles a call to 1,891; `mandel` 3.6% faster; `yacc`, `rand` and `hanoi` up
   to 0.6% slower (the tests, on their small multiplies).
 
+- **-O: more of a loop's values kept in r4-r7** (oocc#114): `PromoteSlots` moves a function's stack words used in a
+  loop into the callee-saved r4-r7. It now counts a pointer pushed and pulled into r0 for a store through it (a far
+  pointer's store) as a copy it saves, so a loop's destination is kept in a register beside the pointers it reads
+  from. It weighs each word of a long-looking pair alone as well as the pair, so a value is no longer left out for
+  the temporary pushed beside it. It puts a lone word in half a register, two to a register, so MEDIUM's pointers
+  and counts fill r4-r7's 16 bytes, not four values' worth. A new step, `PushRead`, then reads a word of r4-r7 where
+  it is when the code pushes it and reads it back from the stack (`lda r6 / pha / ... / sta (1,s),y / ply` is `sta
+  (r6),y`). Results are as before. The `column` kernel: 11.8% fewer cycles in LARGE (its loop 145 cycles a pixel to
+  about 106) and 13.7% fewer in MEDIUM; `mulmid` unchanged. Functions whose loops run only a few times pay the
+  extra saves and restores: the rest of the set is 0.6% faster to 0.7% slower, `CC65.816` 3.8% larger.
+
 ## 1.7.0 (2026-12-18, tag `oocc-1.7.0`)
 
 Since 1.6.0: faster code, found with 1.6's profiler and benchmark set. The runtime's 32-bit divide, an unsigned `%`
