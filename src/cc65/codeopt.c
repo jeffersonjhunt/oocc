@@ -79,6 +79,7 @@
 
 /* cc65 */
 #include "codeent.h"
+#include "codegen.h"
 #include "codeopt.h"
 #include "codeseg.h"
 #include "coptjmp.h"
@@ -88,6 +89,7 @@
 #include "global.h"
 #include "opcodes.h"
 #include "symentry.h"
+#include "symtab.h"
 
 
 
@@ -960,12 +962,37 @@ static unsigned OptShiftEight (CodeSeg* S)
 
 
 
-static int RegsDeadAll (CodeSeg* S, unsigned I, unsigned Regs)
-/* RegsDead, but following every branch and jump, loops too: an insn reached
-** again with no register more than it was reached with before adds no path
-** that reads one (a loop that never writes Y, nor reads it, leaves Y dead).
-** Anything Effect doesn't know, an indirect jump or the end of the code ends
-** it unproven, as in RegsDead.
+static int CallTakesX (const CodeEntry* E)
+/* For a JSL: true unless it calls a C function whose prototype, in scope
+** here, passes nothing in X (spec/abi-65816.md section 3): no parameters, a
+** variadic list (every argument on the stack), a first argument of 2 bytes
+** or less, or one copied to the stack (a struct); and no result by a hidden
+** address (in A and X). These are FirstInRegister's and HiddenRet's rules,
+** by which the code generator made the call. A name not a C function's
+** (_name), one the global symbols don't hold as a function by that name, or
+** one with no prototype (f(), K&R), takes X.
+*/
+{
+    SymEntry* Sym;
+    FuncDesc* D;
+    if (E->Arg == 0 || E->Arg[0] != '_' || E->Arg[1] == '_'               ||
+        (Sym = FindGlobalSym (E->Arg + 1)) == 0 || !IsTypeFunc (Sym->Type) ||
+        Sym->AsmName == 0 || strcmp (Sym->AsmName, E->Arg) != 0) {
+        return 1;
+    }
+    D = GetFuncDesc (Sym->Type);
+    if ((D->Flags & (FD_EMPTY | FD_OLDSTYLE)) != 0 || HiddenRet (Sym->Type)) {
+        return 1;
+    }
+    return FirstInRegister (D) && SizeOf (D->SymTab->SymHead->Type) > 2;
+}
+
+
+
+static int RegsDeadAllBy (CodeSeg* S, unsigned I, unsigned Regs, int Calls)
+/* RegsDeadAll; with Calls, a JSL the compiler made (not inline assembly's)
+** to a C function (_name) writes X, which is scratch across a call (section
+** 3), and reads it only as CallTakesX says
 */
 {
     unsigned  Count = CS_GetEntryCount (S);
@@ -1015,6 +1042,13 @@ static int RegsDeadAll (CodeSeg* S, unsigned I, unsigned Regs)
                 continue;
             }
             F = Effect (E);
+            if (Calls && Is (E, "jsl") && (E->Flags & CEF_ASMLINE) == 0 &&
+                E->Arg != 0 && E->Arg[0] == '_' && E->Arg[1] != '_') {
+                F.Writes |= R_X;
+                if (!CallTakesX (E)) {
+                    F.Reads &= ~R_X;
+                }
+            }
             if ((F.Reads & R) != 0) {
                 Dead = 0;
                 break;
@@ -1030,6 +1064,57 @@ static int RegsDeadAll (CodeSeg* S, unsigned I, unsigned Regs)
     xfree (Work);
     xfree (Seen);
     return Dead;
+}
+
+
+
+static int RegsDeadAll (CodeSeg* S, unsigned I, unsigned Regs)
+/* RegsDead, but following every branch and jump, loops too: an insn reached
+** again with no register more than it was reached with before adds no path
+** that reads one (a loop that never writes Y, nor reads it, leaves Y dead).
+** Anything Effect doesn't know, an indirect jump or the end of the code ends
+** it unproven, as in RegsDead.
+*/
+{
+    return RegsDeadAllBy (S, I, Regs, 0);
+}
+
+
+
+static unsigned OptDeadBank (CodeSeg* S)
+/* A pointer's bank loaded into X and not used (the large data model): what
+** is left of g_getlocal's load of a pointer in r4-r7 (PromoteSlots) once
+** RegTrack reads through the register in place:
+**
+**              lda     r4+2
+**              tax
+**              lda     [r4]            (or ldy #n; lda [r4],y, or other)
+**
+** Both go where A, X, N and Z are dead after the TAX, on every path, loops
+** followed (RegsDeadAll). UnusedWrites leaves them where a scan of four jumps
+** can't show it, or where X meets a call, which Effect counts as reading it:
+** here a call to a C function reads X only if its prototype passes something
+** in it, and writes X (CallTakesX). The TAX must have no label.
+*/
+{
+    unsigned Changes = 0;
+    unsigned I = 0;
+
+    while (I + 2 < CS_GetEntryCount (S)) {
+        CodeEntry* L = CS_GetEntry (S, I);
+        CodeEntry* T = CS_GetEntry (S, I+1);
+        if (Is (L, "lda") && (L->AM == AM65_ZP || L->AM == AM65_ABS) &&
+            IsReg (L->Arg) && strcmp (L->Arg + 2, "+2") == 0          &&
+            Is (T, "tax") && !CE_HasLabel (T)                         &&
+            RegsDeadAllBy (S, I+2, R_A | R_X | R_NZ, 1)) {
+            CS_DelEntry (S, I+1);
+            CS_DelEntry (S, I);                 /* its labels onto the next */
+            ++Changes;
+        } else {
+            ++I;
+        }
+    }
+    return Changes;
 }
 
 
@@ -3238,6 +3323,7 @@ static unsigned RunSteps (CodeSeg* S, int Promoted)
     if (Promoted && StepOn ("DecLong"))     Changes += OptDecLong (S);
     if (Promoted && StepOn ("DeadScratch")) Changes += OptDeadScratch (S);
     if (StepOn ("UnusedWrites"))   Changes += OptUnusedWrites (S);
+    if (StepOn ("DeadBank"))       Changes += OptDeadBank (S);
     return Changes;
 }
 

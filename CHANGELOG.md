@@ -31,6 +31,11 @@ tag's Gitea release.
   divide by 0 keeps the long way and gives what it gave before. Results are as before; `test/oocc/c/muldiv.c`
   gains operands just under and over 256 in both places. In P6, the multiply and divide cost 22% to 31% fewer
   cycles: EDIT's busy cycles fall 0.9%, the IDE's 2.0%.
+- **-O in LARGE: a pointer's bank loaded into X and not used goes** (oocc#99, the step `DeadBank`): `lda r4+2 / tax`
+  before `lda [r4]`, where the pointer is kept in r4-r7. `UnusedWrites` left it where X's path ran through a loop or
+  a call. The step follows every path, loops too, and counts a call to a C function as reading X only if its
+  prototype passes something in X (spec/abi-65816.md section 3), and as writing it. EDIT's P6 busy cycles fall
+  0.7%; on the benchmark set it saves 0.02% to 0.04%.
 
 ## 1.7.0 (2026-12-18, tag `oocc-1.7.0`)
 
