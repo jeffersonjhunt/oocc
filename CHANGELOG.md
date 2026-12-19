@@ -20,7 +20,7 @@ and `-Os` (oocc#127) and `--opt-off` (oocc#128) are in 1.11, not this release.
   function pointer or far data pointer is stored, so a table holds functions and far data in any bank, and is
   relocated in a `.816`; 2 stays the default, and a 2-byte table links as before. A range error in a table's entry
   now names the line its symbol is defined on (it failed an internal check). Each crt0 is 30 bytes larger, and a
-  program with no constructors spends a few cycles more at its start. spec/abi-65816.md section 14;
+  program with no constructors spends a few cycles more at its start. spec/abi-65816.md section 13;
   test/oocc/condes, run in run816 in MEDIUM and LARGE and as an OODOS program.
   **A config of your own that links one of oocc's crt0s must add the constructor table's line**, or the link fails,
   "Unresolved external `__CONSTRUCTOR_TABLE__`":
