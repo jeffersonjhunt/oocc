@@ -41,6 +41,7 @@
         .export __oocc_exit                     ; void _oocc_exit(int status), libsrc/sys/oocc_sys.h
         .export _oocc_heap_lo, _oocc_heap_hi    ; char* const, libsrc/stdlib/heap.c
         .import __callr0
+        .import __CONSTRUCTOR_TABLE__, __CONSTRUCTOR_COUNT__     ; ld65's CONDES (oocc#116)
         .import _main, _exit
         .import __oocc_args, __oocc_argbuf      ; libsrc/sys/sys.c
 .ifdef __OOCC_LARGE__
@@ -67,6 +68,29 @@ skip:
 DPAGE   = $0300                 ; C's direct page: 64 bytes (section 5)
 r0      = $00                   ; C's pseudo-register r0, through D (defined before use: direct page)
 
+; RUNCONS: run the constructor table (ld65's CONDES, oocc#116: spec/abi-65816.md section 13), its 4-byte
+; entries in order, each called by __callr0 with nothing in A, its index kept on the stack. The table is in RODATA,
+; read through DBR, which C runs with: so it runs once RODATA, DATA, BSS, D and DBR are as C needs them.
+.macro  RUNCONS
+        .local  next, done
+        ldx     #0
+next:   cpx     #__CONSTRUCTOR_COUNT__ * 4
+        beq     done
+        phx
+        lda     .loword(__CONSTRUCTOR_TABLE__)+2,x      ; the entry's bank
+        sta     r0+2
+        lda     .loword(__CONSTRUCTOR_TABLE__),x        ; and its address
+        sta     r0
+        jsl     f:__callr0
+        plx
+        inx
+        inx
+        inx
+        inx
+        bra     next
+done:
+.endmacro
+
         .segment "STARTUP"
 .ifdef __OOCC_LARGE__
 start:  phd                     ; run816's D and DBR, given back at the end
@@ -92,6 +116,7 @@ clear:  stz     .loword(__BSS_RUN__),x  ; upward: BSS may start at the bank's fi
 bssdone:
         tsc
         sta     f:exit_sp       ; where _oocc_exit unwinds to
+        RUNCONS                 ; the constructors, before argv and main (oocc#116)
         jsl     f:__oocc_args   ; argc, in A; argv's 16-bit pointers in _oocc_argbuf, beside their strings
         sta     r0              ; argc
         pea     $0000           ; argv[argc], the null pointer
@@ -148,6 +173,7 @@ clear:  stz     .loword(__BSS_RUN__-1),x
 bssdone:
         tsc
         sta     exit_sp         ; where _oocc_exit unwinds to
+        RUNCONS                 ; the constructors, before argv and main (oocc#116)
         jsl     f:__oocc_args   ; argc, in A; argv in _oocc_argbuf
         pea     __oocc_argbuf   ; argv, stacked
         jsl     f:_main

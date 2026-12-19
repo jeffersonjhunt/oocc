@@ -135,6 +135,7 @@ typedef enum {
     CFGTOK_LABEL,
     CFGTOK_COUNT,
     CFGTOK_ORDER,
+    CFGTOK_ENTRYSIZE,           /* oocc: a CONDES table's entry size (condes.c) */
 
     CFGTOK_CONSTRUCTOR,
     CFGTOK_DESTRUCTOR,

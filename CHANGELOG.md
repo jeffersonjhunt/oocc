@@ -3,6 +3,28 @@
 oocc's releases, newest first, and what has changed on main since the last. Each release's full notes are on its
 tag's Gitea release.
 
+## Unreleased
+
+- **Constructor tables** (oocc#116; 2.0's groundwork): `__attribute__ ((constructor))` on a C function has crt0 call
+  it before `main()`, once the library is ready, in every model and under OODOS; assembly's `.CONSTRUCTOR name, n`
+  too, higher priorities first. ld65's `CONDES` takes `entrysize = 4`: entries of a 24-bit address in 4 bytes, as a
+  function pointer or far data pointer is stored, so a table holds functions and far data in any bank, and is
+  relocated in a `.816`; 2 stays the default, and a 2-byte table links as before. A range error in a table's entry
+  now names the line its symbol is defined on (it failed an internal check). Each crt0 is 30 bytes larger, and a
+  program with no constructors spends a few cycles more at its start. spec/abi-65816.md section 13;
+  test/oocc/condes, run in run816 in MEDIUM and LARGE and as an OODOS program.
+  **A config of your own that links one of oocc's crt0s must add the constructor table's line**, or the link fails,
+  "Unresolved external `__CONSTRUCTOR_TABLE__`":
+
+  ```
+  FEATURES {
+      CONDES: type = constructor, label = __CONSTRUCTOR_TABLE__, count = __CONSTRUCTOR_COUNT__,
+              segment = RODATA, order = decreasing, entrysize = 4;
+  }
+  ```
+
+  Every config oocc ships has it (doc/guide/ld65.md, FEATURES). A freestanding image, with no crt0, needs nothing.
+
 ## 1.9.0 (2026-12-19, tag `oocc-1.9.0`)
 
 Since 1.7.0 (1.8 was closed without a release, and its work is here): faster code, from 1.6's profiler run on EDIT

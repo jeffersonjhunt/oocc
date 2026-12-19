@@ -228,6 +228,10 @@ void g_importmainargs (void);
 /* Forced import of a special symbol that handles arguments to main */
 
 void g_mainnoargs (void);
+/* oocc: main() without parameters exported as __oocc_main too */
+
+void g_constructor (const char* Label);
+/* oocc#116: mark the function at the label for the link's constructor table */
 /* oocc: natively, main() without parameters exported as __oocc_main too */
 
 

@@ -58,19 +58,22 @@
 static void NoReturnAttr (Declarator* D);
 static void UnusedAttr (Declarator* D);
 static void FormatAttr (Declarator* D);
+static void ConstructorAttr (Declarator* D);
 
 
 
 /* Attribute table */
 typedef struct AttrDesc AttrDesc;
 struct AttrDesc {
-    const char  Name[15];
+    const char  Name[16];             /* oocc#116: __constructor__'s 15 */
     void        (*Handler) (Declarator*);
 };
 static const AttrDesc AttrTable [] = {
+    { "__constructor__", ConstructorAttr },
     { "__format__",     FormatAttr      },
     { "__noreturn__",   NoReturnAttr    },
     { "__unused__",     UnusedAttr      },
+    { "constructor",    ConstructorAttr },
     { "format",         FormatAttr      },
     { "noreturn",       NoReturnAttr    },
     { "unused",         UnusedAttr      },
@@ -179,6 +182,21 @@ static void UnusedAttr (Declarator* D)
 {
     /* Add the noreturn attribute */
     AddAttr (D, NewDeclAttr (atUnused));
+}
+
+
+
+static void ConstructorAttr (Declarator* D)
+/* oocc#116: parse the "constructor" attribute. The function's definition is
+** marked for the link's constructor table (ca65's .constructor, at its
+** default priority), which the start-up runs before main(): see function.c
+*/
+{
+    if (!IsTypeFunc (D->Type)) {
+        Error ("'constructor' applies only to a function");
+        return;
+    }
+    AddAttr (D, NewDeclAttr (atConstructor));
 }
 
 
