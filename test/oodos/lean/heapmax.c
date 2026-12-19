@@ -19,6 +19,11 @@
 ** own of 4,089), and of 15 (malloc puts 3,833 bytes in an arena, not its own
 ** block). Built by the host's gcc it takes the first part's blocks and prints
 ** the same line (test/oodos/run.sh compares them).
+**
+** Under OODOS it first leaves the data bank one free run of DATA_FREE pages
+** and holds the rest, so what the arenas and Taking find there doesn't hang
+** on how big the program and its library are (the first arena takes 16 of
+** them). A bank with no run that long is a setup failure, and says so.
 */
 
 #include <stdio.h>
@@ -119,6 +124,56 @@ static void Expect (const char* When, unsigned Want)
     }
 }
 
+#define DATA_FREE   20
+
+static unsigned long Held[TAKES];       /* the data bank's pages held from the start */
+static unsigned Helds;
+
+/* The data bank left one free run of DATA_FREE pages, the rest held: 0, or a
+** setup failure (said)
+*/
+static int DataBankSetup (void)
+{
+    unsigned InBank = Bank ((unsigned long) &InData) + 1;
+    unsigned Most = 0;
+    unsigned Pages;
+    unsigned long P;
+    unsigned long Run;
+
+    /* Every free run of the bank, longest first */
+    for (;;) {
+        for (Pages = 256; Pages != 0 && (P = Take (Pages, InBank)) == 0; --Pages) {
+        }
+        if (Pages == 0 || Helds == TAKES) {
+            break;
+        }
+        if (Helds == 0) {
+            Most = Pages;
+        }
+        Held[Helds++] = P;
+    }
+    if (Most < DATA_FREE) {
+        printf ("heapmax setup: only %u free pages in the data bank, needs %u\n", Most, DATA_FREE);
+        ++Fails;
+        return 1;
+    }
+    /* The longest given back, and all but DATA_FREE of it taken again */
+    oodos_callp (MEM_FREE, (void*) Held[0]);
+    Held[0] = 0;
+    if (Most > DATA_FREE) {
+        Held[0] = Take (Most - DATA_FREE, InBank);
+    }
+    Run = Take (DATA_FREE, InBank);
+    P = Take (DATA_FREE + 1, InBank);
+    if (Run == 0 || P != 0 || (Most > DATA_FREE && Held[0] == 0)) {
+        printf ("heapmax setup: the data bank's free run isn't %u pages\n", DATA_FREE);
+        ++Fails;
+        return 1;
+    }
+    oodos_callp (MEM_FREE, (void*) Run);
+    return 0;
+}
+
 /* With OODOS's memory taken: the first arena's block, the arenas full, the
 ** data bank's pages and runs of 16 and 15 pages given back
 */
@@ -191,6 +246,11 @@ int main (void)
     unsigned i;
     void* P;
 
+#ifdef __OODOS__
+    if (DataBankSetup () != 0) {
+        return 1;
+    }
+#endif
     /* One arena, all free: its one block of 4,084 bytes (a block of 4,000
     ** is too big for an arena of fewer than 16 pages, which the data bank may
     ** step down to)

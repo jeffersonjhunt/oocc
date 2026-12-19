@@ -3,7 +3,7 @@
 oocc's releases, newest first, and what has changed on main since the last. Each release's full notes are on its
 tag's Gitea release.
 
-## Unreleased (1.8)
+## Unreleased (1.9)
 
 - **The profiler counts the block-move stubs as the program's** (oocc#93): in LARGE, `memcpy`, `memmove` and `memset`
   run a stub they build on the program's stack. oodosrun's `-p` counted it as OODOS's, and `report --os-labels`
