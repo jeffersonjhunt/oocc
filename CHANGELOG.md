@@ -59,6 +59,12 @@ tag's Gitea release.
   not as `p + i` built on the stack and stored to r0. About 25 cycles less a read. An index that may be negative
   is added in p's bank as before. The `column` kernel's loop: 205 cycles a pixel to 177 (LARGE).
 
+- **-O: a 32-bit add in place a word at a time** (oocc#110, the step `LongAdd`): `frac += step` with both longs on
+  the stack or in the direct page went through X and Y (`lda hi / tax / lda lo / clc / adc / tay / txa / adc / tax
+  / tya / sta / txa / sta`); it is now `lda / clc / adc / sta` for each word, 26 cycles where it was 45, wherever A,
+  X and Y aren't read after. A function's return now counts as reading only the registers its result is in (none
+  for `void`), so more of them are found dead there. The `column` kernel's loop: 177 cycles a pixel to 162.
+
 ## 1.7.0 (2026-12-18, tag `oocc-1.7.0`)
 
 Since 1.6.0: faster code, found with 1.6's profiler and benchmark set. The runtime's 32-bit divide, an unsigned `%`

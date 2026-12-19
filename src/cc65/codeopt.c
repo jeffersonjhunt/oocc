@@ -107,6 +107,13 @@
 #define R_C     0x10U
 #define R_ALL   (R_A | R_X | R_Y | R_NZ | R_C)
 
+/* What an RTL reads: the function's result's registers (spec/abi-65816.md
+** section 4): none for void, A for a result of one or two bytes, else A and
+** X (a long, a far pointer, a struct's hidden address in LARGE). RunOpt sets
+** it for each function; A and X where the function isn't known.
+*/
+static unsigned RetReads = 0x03U;
+
 /* What an insn does to them */
 typedef struct {
     unsigned Reads;
@@ -251,8 +258,10 @@ static RegEffect Effect (const CodeEntry* E)
         */
         R.Reads = R_A | R_X | R_Y;  R.Writes = R_Y | R_NZ | R_C;
     } else if (Is (E, "rtl")) {
-        /* A return: the result in A and X; nothing else is the caller's */
-        R.Reads = R_A | R_X;  R.Writes = R_Y | R_NZ | R_C;
+        /* A return: the result in A and X (as RetReads has it, oocc#110);
+        ** nothing else is the caller's
+        */
+        R.Reads = RetReads;  R.Writes = R_Y | R_NZ | R_C;
     } else {
         /* SEP (a width change), branches, jumps, block moves,
         ** BIT, and anything else: unproven
@@ -306,7 +315,8 @@ static int RegsDeadAt (CodeSeg* S, unsigned I, unsigned Regs, unsigned Jumps)
             return 0;
         }
         Regs &= ~R.Writes;
-        if (Regs == 0) {
+        if (Regs == 0 || Is (E, "rtl")) {
+            /* (at a return, what it doesn't read is dead: RetReads) */
             return 1;
         }
         if (R.Stop) {
@@ -1212,6 +1222,9 @@ static int RegsDeadAllBy (CodeSeg* S, unsigned I, unsigned Regs, int Calls)
             if ((F.Reads & R) != 0) {
                 Dead = 0;
                 break;
+            }
+            if (Is (E, "rtl")) {
+                break;                          /* the rest dead (RetReads) */
             }
             R &= ~F.Writes;
             if (R != 0 && F.Stop) {
@@ -3427,9 +3440,9 @@ static unsigned OptFarIndex (CodeSeg* S)
                     }
                     CS_InsertEntry (S, NewCodeEntry (OP65_LDA, AM65_ZP_INDLY, L->Arg, 0, Like->LI), At++);
                 } else {
-                    CS_InsertEntry (S, SREntry (OP65_LDA, HN, Like), At++);
+                    CS_InsertEntry (S, NewCodeEntry (OP65_LDA, AM65_SR, H->Arg, 0, Like->LI), At++);
                     CS_InsertEntry (S, NewCodeEntry (OP65_TAX, AM65_IMP, 0, 0, Like->LI), At++);
-                    CS_InsertEntry (S, SREntry (OP65_LDA, LN, Like), At++);
+                    CS_InsertEntry (S, NewCodeEntry (OP65_LDA, AM65_SR, L->Arg, 0, Like->LI), At++);
                     CS_InsertEntry (S, NewCodeEntry (OP65_STA, StAM, "r0", 0, Like->LI), At++);
                     CS_InsertEntry (S, NewCodeEntry (OP65_STX, StAM, "r0+2", 0, Like->LI), At++);
                     CS_InsertEntry (S, NewCodeEntry (OP65_LDA, AM65_ZP_INDLY, "r0", 0, Like->LI), At++);
@@ -3460,6 +3473,131 @@ static unsigned OptFarIndex (CodeSeg* S)
         }
     }
     xfree (M8);
+    return Changes;
+}
+
+
+
+/* LongAdd (oocc#110, A3): a 32-bit add or subtract of two longs in stack
+** slots or pseudo-registers (or a constant), its sum stored to a third or in
+** place (frac += step), as the templates leave it: both words through A, the
+** high word kept in X and the low in Y between:
+**
+**              lda     H1              lda     L1
+**              tax                     clc
+**              lda     L1              adc     L2
+**              clc                     sta     L3
+**              adc     L2              lda     H1
+**              tay                     adc     H2
+**              txa                     sta     H3
+**              adc     H2
+**              tax
+**              tya
+**              sta     L3
+**              txa
+**              sta     H3
+**
+** (and the same with SEC and SBC): a word at a time, 26 cycles where the
+** stack's are 5 each, not 45. N/Z are the high word's in both, and C the
+** high word's add's; A ends as the high word, not the low, and X and Y as
+** they were, so A, X and Y must be dead after. The low word is stored
+** before the high words are read, so that store must not overlap them
+** (H1, H2); nor anything the stack's offsets wouldn't name, so the operands
+** are n,s, a pseudo-register by name, or (L2, H2) a constant. No label but
+** on the first.
+*/
+
+static int OperandBytes (const CodeEntry* E, int* SR, long* At)
+/* True if E's operand is memory named here: n,s (*SR, *At its offset) or a
+** pseudo-register (*At its byte)
+*/
+{
+    int B;
+    if (E->AM == AM65_SR) {
+        *SR = 1;
+        return RTNumber (E->Arg, At);
+    }
+    if ((E->AM == AM65_ZP || E->AM == AM65_ABS) && (B = RegByte (E->Arg)) >= 0) {
+        *SR = 0;
+        *At = B;
+        return 1;
+    }
+    return 0;
+}
+
+
+
+static int WordsApart (const CodeEntry* W, const CodeEntry* R)
+/* True if the word W writes and the word R reads (a constant reads none)
+** don't overlap; both named as OperandBytes has them
+*/
+{
+    int  SW, SR;
+    long AW, AR;
+    if (R->AM == AM65_IMM) {
+        return 1;
+    }
+    if (!OperandBytes (W, &SW, &AW) || !OperandBytes (R, &SR, &AR)) {
+        return 0;
+    }
+    /* the stack and the direct page are each a process's own, apart */
+    return SW != SR || AW + 2 <= AR || AR + 2 <= AW;
+}
+
+
+
+static unsigned OptLongAdd (CodeSeg* S)
+/* See above */
+{
+    static const char* const Shape[13] = {
+        "lda", "tax", "lda", 0, 0, "tay", "txa", 0, "tax", "tya", "sta", "txa", "sta"
+    };
+    unsigned Changes = 0;
+    unsigned I = 0;
+
+    while (I + 13 <= CS_GetEntryCount (S)) {
+        CodeEntry* E[13];
+        unsigned   K;
+        int        Sub, SR;
+        long       At;
+        int        Ok = !CS_RangeHasLabel (S, I + 1, 12);
+
+        for (K = 0; K < 13 && Ok; ++K) {
+            E[K] = CS_GetEntry (S, I + K);
+            Ok = Shape[K] == 0 || Is (E[K], Shape[K]);
+        }
+        if (!Ok) {
+            ++I;
+            continue;
+        }
+        Sub = Is (E[3], "sec");
+        Ok = (Sub? Is (E[4], "sbc") && Is (E[7], "sbc") : Is (E[3], "clc") && Is (E[4], "adc") && Is (E[7], "adc")) &&
+             OperandBytes (E[0], &SR, &At) && OperandBytes (E[2], &SR, &At)        &&
+             OperandBytes (E[10], &SR, &At) && OperandBytes (E[12], &SR, &At)      &&
+             (E[4]->AM == AM65_IMM) == (E[7]->AM == AM65_IMM)                      &&
+             (E[4]->AM == AM65_IMM || (OperandBytes (E[4], &SR, &At) && OperandBytes (E[7], &SR, &At))) &&
+             WordsApart (E[10], E[0]) && WordsApart (E[10], E[7])                  &&
+             RegsDead (S, I + 13, R_A | R_X | R_Y);
+        if (!Ok) {
+            ++I;
+            continue;
+        }
+        /* lda L1; clc; adc L2; sta L3; lda H1; adc H2; sta H3 */
+        {
+            CodeEntry* N = NewCodeEntry (OP65_LDA, E[2]->AM, E[2]->Arg, 0, E[2]->LI);
+            CS_InsertEntry (S, N, I);
+            CS_MoveLabels (S, E[0], N);
+            CS_InsertEntry (S, NewCodeEntry (E[3]->OPC, AM65_IMP, 0, 0, E[3]->LI), I + 1);
+            CS_InsertEntry (S, NewCodeEntry (E[4]->OPC, E[4]->AM, E[4]->Arg, 0, E[4]->LI), I + 2);
+            CS_InsertEntry (S, NewCodeEntry (OP65_STA, E[10]->AM, E[10]->Arg, 0, E[10]->LI), I + 3);
+            CS_InsertEntry (S, NewCodeEntry (OP65_LDA, E[0]->AM, E[0]->Arg, 0, E[0]->LI), I + 4);
+            CS_InsertEntry (S, NewCodeEntry (E[7]->OPC, E[7]->AM, E[7]->Arg, 0, E[7]->LI), I + 5);
+            CS_InsertEntry (S, NewCodeEntry (OP65_STA, E[12]->AM, E[12]->Arg, 0, E[12]->LI), I + 6);
+            CS_DelEntries (S, I + 7, 13);
+        }
+        ++Changes;
+        I += 7;
+    }
     return Changes;
 }
 
@@ -3762,6 +3900,7 @@ static unsigned RunSteps (CodeSeg* S, int Promoted)
     if (StepOn ("LoadStore"))      Changes += OptLoadStore (S);
     if (StepOn ("TableIndex"))     Changes += OptTableIndex (S);
     if (StepOn ("FarIndex"))       Changes += OptFarIndex (S);
+    if (StepOn ("LongAdd"))        Changes += OptLongAdd (S);
     if (StepOn ("CmpZero"))        Changes += OptCmpZero (S);
     if (StepOn ("DupExt"))         Changes += OptDupExt (S);
     if (StepOn ("FarPointer"))     Changes += OptFarPointer (S);
@@ -3792,6 +3931,17 @@ void RunOpt (CodeSeg* S)
     if (!S->Optimize) {
         FitBranches (S);
         return;
+    }
+
+    /* What the function's RTL reads (oocc#110) */
+    RetReads = R_A | R_X;
+    if (S->Func != 0 && IsTypeFunc (S->Func->Type)) {
+        const Type* R = GetFuncReturnType (S->Func->Type);
+        if (IsTypeVoid (R)) {
+            RetReads = 0;
+        } else if (!IsClassStruct (R) && SizeOf (R) <= 2) {
+            RetReads = R_A;
+        }
     }
 
     do {
