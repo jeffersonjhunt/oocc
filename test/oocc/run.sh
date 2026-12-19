@@ -15,6 +15,8 @@
 # (oocc#99, KnownBranch).
 # Under -O in LARGE, c/deadbank.c's line() must have no "lda rN+2 / tax / lda [rN]" before its first call (oocc#99,
 # DeadBank).
+# Under -O in LARGE, c/farptrarg.c's getindex() must have no PHX, PHA or n,s load: its pointer used from A and X
+# (oocc#101, FarPointer).
 # Under -O, c/dupext.c's isnl() and isminus() must have no "and #$00FF" or signed char extension twice in a row
 # (oocc#99, DupExt).
 # test/oocc/abi/calls.s, the convention's call sequences by hand, must exit 42 too.
@@ -203,6 +205,15 @@ case " $OOCC_OPT " in
                 pass=$((pass + 1))
             else
                 echo "c/deadbank.c, -O: line() loads a bank into X it doesn't use before its call (or no deadbank.s)"
+                fail=$((fail + 1))
+            fi
+            # oocc#101, FarPointer: getindex() uses its pointer from A and X, with no push of it read back
+            if [ -f "$W/farptrarg.s" ] && grep -q '^\.proc.*_getindex' "$W/farptrarg.s" &&
+                ! awk '/^\.proc\t_getindex/ { p = 1 } /^\.endproc/ { p = 0 }
+                    p && /^\t(phx|pha|lda[ \t]+[0-9]+,s)/ { found = 1 } END { exit !found }' "$W/farptrarg.s"; then
+                pass=$((pass + 1))
+            else
+                echo "c/farptrarg.c, -O: getindex() pushes its pointer and reads it back (or no farptrarg.s)"
                 fail=$((fail + 1))
             fi
         fi

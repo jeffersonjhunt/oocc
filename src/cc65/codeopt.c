@@ -856,6 +856,67 @@ static int RunKeepsX (const CodeEntry* E)
 
 
 
+static unsigned char* AWidths (CodeSeg* S);
+static int RTNumber (const char* S, long* N);
+
+
+
+static int XCopyAt (CodeSeg* S, unsigned I, const unsigned char* M8)
+/* True if entry I, "lda n,s", loads a word X still holds: a PHX's, with no
+** label from it to I, and between them nothing that writes X, stores to the
+** stack by n,s, pulls, moves S other than by pushes, branches, calls or
+** changes a width (oocc#101: a far pointer argument, pushed from A and X at
+** the entry and read back as "lda 3,s; tax", is in X already)
+*/
+{
+    const CodeEntry* L = CS_GetEntry (S, I);
+    long N;
+    int Depth = 0;                      /* the bytes pushed after the slot */
+    unsigned K = I;
+
+    if (!Is (L, "lda") || L->AM != AM65_SR || !RTNumber (L->Arg, &N) || M8 == 0 || M8[I]) {
+        return 0;
+    }
+    while (K > 0) {
+        CodeEntry* E;
+        RegEffect R;
+        if (CE_HasLabel (CS_GetEntry (S, K))) {
+            return 0;
+        }
+        E = CS_GetEntry (S, --K);
+        if (Is (E, "phx")) {
+            if (N == Depth + 1) {
+                return 1;
+            }
+            Depth += 2;
+            continue;
+        }
+        if (Is (E, "phy") || Is (E, "pea")) {
+            Depth += 2;
+            continue;
+        }
+        if (Is (E, "pha")) {
+            Depth += M8[K]? 1 : 2;
+            continue;
+        }
+        R = Effect (E);
+        if ((R.Writes & R_X) != 0 || R.Stop || (E->Info & (OF_CBRA | OF_UBRA)) != 0 ||
+            Is (E, "jsl") || Is (E, "rtl") || Is (E, "tsc") || Is (E, "tcs") ||
+            Is (E, "rep") || Is (E, "sep") || Is (E, "php") || Is (E, "phb") ||
+            Is (E, "phk") || Is (E, "phd") || Is (E, "pla") || Is (E, "plx") ||
+            Is (E, "ply") || Is (E, "plp") || Is (E, "plb") || Is (E, "pld") ||
+            (E->AM == AM65_SR && (Is (E, "sta") || Is (E, "stz") || Is (E, "inc") ||
+                                  Is (E, "dec") || Is (E, "asl") || Is (E, "lsr") ||
+                                  Is (E, "rol") || Is (E, "ror") || Is (E, "tsb") ||
+                                  Is (E, "trb")))) {
+            return 0;
+        }
+    }
+    return 0;
+}
+
+
+
 static unsigned OptFarPointer (CodeSeg* S)
 /* C4(e), the large data model: a pointer's high word stored to a
 ** pseudo-register's bank through X (g_getlocal's or g_getstatic's long
@@ -870,10 +931,17 @@ static unsigned OptFarPointer (CodeSeg* S)
 ** before), and the insns between touch neither X nor the pseudo-register nor
 ** the stack, and have no labels. N/Z: TAX set them, STA doesn't, so one of
 ** the insns between must set them too, or they must be dead after.
+**
+** Not where the TAX's word is loaded from a PHX's copy that X still holds
+** (XCopyAt): there the load and the TAX are as good as gone (RegTrack), and
+** the copy with them (UnreadPush), where the STA would read it again
+** (oocc#101: a function given a far pointer and returning a word, 28 cycles a
+** call more since RetReads let X be dead at its RTL).
 */
 {
     unsigned Changes = 0;
     unsigned I = 0;
+    unsigned char* M8 = AWidths (S);
 
     while (I + 2 < CS_GetEntryCount (S)) {
         CodeEntry* T = CS_GetEntry (S, I);
@@ -883,7 +951,7 @@ static unsigned OptFarPointer (CodeSeg* S)
         CodeEntry* Hi;
         char       Buf[64];
 
-        if (!Is (T, "tax")) {
+        if (!Is (T, "tax") || (I > 0 && XCopyAt (S, I - 1, M8))) {
             ++I;
             continue;
         }
@@ -923,9 +991,12 @@ static unsigned OptFarPointer (CodeSeg* S)
             CS_DelEntry (S, I);                 /* the TAX */
             CS_DelEntry (S, J + 1);             /* the STX (J+1, the TAX gone, N in) */
         }
+        xfree (M8);
+        M8 = AWidths (S);                       /* (the insns after have moved) */
         ++Changes;
         ++I;
     }
+    xfree (M8);
     return Changes;
 }
 
