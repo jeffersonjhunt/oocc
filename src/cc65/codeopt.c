@@ -4164,6 +4164,12 @@ static unsigned OptPushRead (CodeSeg* S)
         for (J = I + 1; J < P; ++J) {
             CodeEntry* X = CS_GetEntry (S, J);
             long N;
+            int Bytes = StackBytes (X, M8[J]);
+            /* X's own move of S taken now, X may be replaced below: an insn
+            ** with an n,s operand pushes and pulls nothing, so D is the same
+            ** for its operand either way
+            */
+            D += Bytes;
             if ((X->AM == AM65_SR || X->AM == AM65_SR_INDY) && RTNumber (X->Arg, &N)) {
                 if (N == D + 1) {
                     CodeEntry* Y = DPEntry (X->OPC, X->AM == AM65_SR_INDY? AM65_ZP_INDY : AM65_ABS, B, X);
@@ -4175,7 +4181,6 @@ static unsigned OptPushRead (CodeSeg* S)
                     CE_SetArg (X, Buf);
                 }
             }
-            D += StackBytes (X, M8[J]);
         }
         CS_DelEntry (S, I);
         ++Changes;
