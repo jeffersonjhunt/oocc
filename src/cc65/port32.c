@@ -1,0 +1,409 @@
+/*****************************************************************************/
+/*                                                                           */
+/*                                 port32.c                                  */
+/*                                                                           */
+/*      oocc: warnings for code ported from 32-bit machines (oocc#120)       */
+/*                                                                           */
+/* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE,                          */
+/* under the zlib licence (LICENSE).                                         */
+/*                                                                           */
+/*****************************************************************************/
+
+
+
+/* Code written for a machine whose int is 32 bits is correct C under oocc,
+** whose int is 16, and means something else: a long stored in an int loses
+** its high bits, a product of two ints wraps before it is widened to a long.
+** The warnings here, the group "port32" (-W +port32, off by default: code
+** written for the 65816 means its 16-bit ints), find the four kinds:
+**
+**   - a 32-bit integer converted implicitly to a narrower one (an assignment,
+**     an argument, a return value, an initialiser), where bits may be lost;
+**   - * << + - done in a 16-bit int or unsigned, an operand not a constant,
+**     whose result is then converted to a 32-bit type;
+**   - a cast of a 32-bit value to a 16-bit int or unsigned, whose result (or
+**     arithmetic on it) is then converted to a 32-bit type;
+**   - a compound assignment into a narrower integer of a 32-bit value.
+**
+** The second and third are found by marks on the ExprDesc (port32.h): the
+** operator that makes the value sets them, every other operation clears them,
+** and a conversion to 32 bits reads them.
+**
+** The first and fourth leave out a value that fits, by the bits it needs, as
+** clang's -Wconversion does (its value range): a constant's, those of a
+** narrower type widened, and what &, %, / and >> by a constant leave of their
+** operands (x & 0xFF needs 8, a long's >> 23 needs 9); + - * | ^ need as many
+** as the wider operand, and anything else all its type's.
+*/
+
+
+
+/* cc65 */
+#include "error.h"
+#include "port32.h"
+
+
+
+/*****************************************************************************/
+/*                                   Data                                    */
+/*****************************************************************************/
+
+
+
+/* The operators of P32_ARITH, by the index in ExprDesc.Port32Op */
+static const char* const OpNames[] = { "?", "*", "<<", "+", "-" };
+
+/* P32Get's value: the marks, the operator, and the bits the value needs */
+#define MARKS(M)        ((M) & 0xFFU)
+#define OPOF(M)         (((M) >> 8) & 0xFFU)
+#define WIDTH(M)        (((M) >> 16) & 0xFFU)
+#define NONNEG(M)       (((M) >> 24) & 1U)
+
+
+
+/*****************************************************************************/
+/*                             Helper functions                              */
+/*****************************************************************************/
+
+
+
+static unsigned IntBytes (const Type* T)
+/* The size of an integer type, 0 for any other */
+{
+    if (T == 0 || !IsClassInt (T)) {
+        return 0;
+    }
+    if (IsTypeBitField (T)) {
+        T = GetUnderlyingType (T);
+    }
+    return SizeOf (T);
+}
+
+
+
+static unsigned TypeBits (const Type* T)
+/* The bits of an integer type's values, a bit-field's width; 0 for any other */
+{
+    if (T == 0 || !IsClassInt (T)) {
+        return 0;
+    }
+    if (IsTypeBitField (T)) {
+        return T->A.B.Width;
+    }
+    return SizeOf (T) * 8;
+}
+
+
+
+static long CutTo (long Val, const Type* T, unsigned Bytes)
+/* Val as an integer of type T, Bytes wide, holds it */
+{
+    unsigned long V = (unsigned long) Val & (0xFFFFFFFFUL >> (32 - Bytes * 8));
+    if (IsSignSigned (T) && (V & (1UL << (Bytes * 8 - 1))) != 0) {
+        V |= ~(0xFFFFFFFFUL >> (32 - Bytes * 8));
+    }
+    return (long) V;
+}
+
+
+
+static unsigned ValueBits (long Val)
+/* The bits a constant needs: a negative one's with its sign */
+{
+    unsigned Bits = 0;
+    if (Val < 0) {
+        /* -1 needs 1, -128 needs 8 */
+        while (Bits < 32 && Val < -(1L << Bits)) {
+            ++Bits;
+        }
+        return Bits + 1;
+    }
+    while (Bits < 32 && (unsigned long) Val >= (1UL << Bits)) {
+        ++Bits;
+    }
+    return Bits;
+}
+
+
+
+static void SetRange (ExprDesc* Expr, unsigned Width, int NonNeg)
+/* Expr's value needs Width bits, and is never negative if NonNeg */
+{
+    unsigned Bits = TypeBits (Expr->Type);
+    if (Bits == 0) {
+        return;
+    }
+    Expr->Port32     |= P32_RANGE;
+    Expr->Port32     &= ~P32_NONNEG;
+    if (NonNeg) {
+        Expr->Port32 |= P32_NONNEG;
+    }
+    Expr->Port32Width = (unsigned char) (Width < Bits? Width : Bits);
+}
+
+
+
+/*****************************************************************************/
+/*                                   Code                                    */
+/*****************************************************************************/
+
+
+
+unsigned P32Get (const ExprDesc* Expr)
+/* The expression's marks, with its operator, for the functions below */
+{
+    unsigned Marks = (Expr->Port32 & (P32_ARITH | P32_NARROWED)) | ((unsigned) Expr->Port32Op << 8);
+    unsigned Width;
+    unsigned NonNeg;
+
+    if (!IsClassInt (Expr->Type)) {
+        return Marks;
+    }
+    if (ED_IsConstAbs (Expr)) {
+        Width  = ValueBits (Expr->IVal);
+        NonNeg = Expr->IVal >= 0;
+    } else if ((Expr->Port32 & P32_RANGE) != 0) {
+        Width  = Expr->Port32Width;
+        NonNeg = (Expr->Port32 & P32_NONNEG) != 0;
+    } else {
+        Width  = TypeBits (Expr->Type);
+        NonNeg = IsSignUnsigned (Expr->Type);
+    }
+    return Marks | (Width << 16) | (NonNeg << 24);
+}
+
+
+
+void P32Widen (const Type* T, unsigned Mark, const Type* NewType)
+/* A value of type T with the marks Mark is converted to NewType: warn
+** (port32) if NewType is 32 bits and T 16 or fewer and the value is marked
+*/
+{
+    unsigned Bytes = IntBytes (T);
+
+    if ((MARKS (Mark) & (P32_ARITH | P32_NARROWED)) == 0 || !IS_Get (&WarnPort32) ||
+        Bytes == 0 || Bytes > 2 || IntBytes (NewType) != 4) {
+        return;
+    }
+    if ((MARKS (Mark) & P32_NARROWED) != 0) {
+        Warning ("A 32-bit value cast to 16-bit '%s', then widened to '%s': its high bits are lost",
+                 GetFullTypeName (T), GetFullTypeName (NewType));
+    } else {
+        unsigned Op = OPOF (Mark);
+        Warning ("'%s' done in 16-bit '%s', then widened to '%s'",
+                 OpNames[Op < sizeof (OpNames) / sizeof (OpNames[0])? Op : 0],
+                 GetFullTypeName (T), GetFullTypeName (NewType));
+    }
+}
+
+
+
+void P32Pair (const Type* LT, unsigned LMark, const Type* RT, unsigned RMark)
+/* The operands of a binary operator are converted to their common type: warn
+** as P32Widen for each
+*/
+{
+    if (IntBytes (LT) != 0 && IntBytes (RT) != 0 &&
+        (MARKS (LMark | RMark) & (P32_ARITH | P32_NARROWED)) != 0) {
+        const Type* Common = ArithmeticConvert (LT, RT);
+        P32Widen (LT, LMark, Common);
+        P32Widen (RT, RMark, Common);
+    }
+}
+
+
+
+void P32Result (ExprDesc* Expr, token_t Tok, const Type* LT, unsigned LMark, const ExprDesc* Right)
+/* Set the marks of Expr, the result of the binary operator Tok on a left
+** operand of type LT with the marks LMark, and Right
+*/
+{
+    unsigned char Op = 0;
+    unsigned      RMark = P32Get (Right);
+    unsigned      LW = WIDTH (LMark), RW = WIDTH (RMark);
+    int           LN = NONNEG (LMark), RN = NONNEG (RMark);
+    int           RConst = ED_IsConstAbs (Right) && Right->IVal > 0;
+    unsigned long RVal = (unsigned long) Right->IVal;
+    unsigned      Log2;
+
+    Expr->Port32      = 0;
+    Expr->Port32Op    = 0;
+    Expr->Port32Width = 0;
+
+    /* Integer operations only (a pointer's aren't these) */
+    if (IntBytes (LT) == 0 || IntBytes (Right->Type) == 0 || IntBytes (Expr->Type) == 0) {
+        return;
+    }
+
+    switch (Tok) {
+        case TOK_STAR:  Op = 1; break;
+        case TOK_SHL:   Op = 2; break;
+        case TOK_PLUS:  Op = 3; break;
+        case TOK_MINUS: Op = 4; break;
+        default:        break;
+    }
+
+    /* Arithmetic done in 16 bits */
+    if (Op != 0 && IntBytes (Expr->Type) == 2) {
+        if (((LMark | RMark) & P32_NARROWED) != 0) {
+            /* Arithmetic on a narrowed value is as narrowed: (unsigned) x * 9 */
+            Expr->Port32 = P32_NARROWED;
+        } else if (!ED_IsConstAbs (Expr)) {
+            /* A constant result is const-overflow's, which sees the value */
+            Expr->Port32   = P32_ARITH;
+            Expr->Port32Op = Op;
+        }
+    }
+
+    /* The bits the result needs */
+    switch (Tok) {
+        case TOK_AND:
+            /* A non-negative operand bounds it */
+            if (LN && RN) {
+                SetRange (Expr, LW < RW? LW : RW, 1);
+            } else if (LN || RN) {
+                SetRange (Expr, LN? LW : RW, 1);
+            } else {
+                SetRange (Expr, LW > RW? LW : RW, 0);
+            }
+            break;
+        case TOK_MOD:
+            /* As clang's: the narrower operand's */
+            SetRange (Expr, LW < RW? LW : RW, LN || RN);
+            break;
+        case TOK_SHR:
+            if (RConst) {
+                SetRange (Expr, RVal >= LW? !LN : LW - (unsigned) RVal, LN);
+            } else {
+                SetRange (Expr, LW, LN);
+            }
+            break;
+        case TOK_DIV:
+            if (RConst) {
+                for (Log2 = 0; Log2 < 31 && (RVal >> (Log2 + 1)) != 0; ++Log2) {
+                }
+                SetRange (Expr, Log2 >= LW? !LN : LW - Log2, LN);
+            } else {
+                SetRange (Expr, LW, LN && RN);
+            }
+            break;
+        case TOK_STAR:
+        case TOK_PLUS:
+        case TOK_MINUS:
+        case TOK_OR:
+        case TOK_XOR:
+            /* As clang's: the wider operand's */
+            SetRange (Expr, LW > RW? LW : RW, LN && RN);
+            break;
+        default:
+            /* << and the rest: all the type's */
+            break;
+    }
+}
+
+
+
+void P32Implicit (const ExprDesc* Expr, const Type* NewType)
+/* An implicit conversion of Expr to NewType (an assignment, an argument, a
+** return value, an initialiser): warn (port32) if a 32-bit integer is made a
+** narrower int, unsigned or enum and bits may be lost, or if a marked value
+** is widened
+*/
+{
+    unsigned Mark;
+    unsigned OldBytes;
+    unsigned NewBytes;
+
+    if (!IS_Get (&WarnPort32)) {
+        return;
+    }
+
+    Mark = P32Get (Expr);
+    P32Widen (Expr->Type, Mark, NewType);
+
+    OldBytes = IntBytes (Expr->Type);
+    NewBytes = IntBytes (NewType);
+    if (OldBytes != 4 || NewBytes == 0 || NewBytes >= OldBytes) {
+        /* Not narrowing, or a sign change alone */
+        return;
+    }
+    if (!IsRankInt (NewType) && !IsTypeEnum (NewType)) {
+        /* A char or a short is as narrow on a 32-bit machine */
+        return;
+    }
+    if (ED_IsConstAbs (Expr)) {
+        long NewVal = CutTo (Expr->IVal, NewType, NewBytes);
+        if (NewVal != Expr->IVal && !IS_Get (&WarnConstOverflow)) {
+            /* (const-overflow, when on, says so itself) */
+            Warning ("Converting %ld to %u-bit '%s' changes it to %ld",
+                     Expr->IVal, NewBytes * 8, GetFullTypeName (NewType), NewVal);
+        }
+    } else if (WIDTH (Mark) > TypeBits (NewType)) {
+        /* (else the value fits) */
+        Warning ("Converting 32-bit '%s' to %u-bit '%s' may lose bits",
+                 GetFullTypeName (Expr->Type), NewBytes * 8, GetFullTypeName (NewType));
+    }
+}
+
+
+
+void P32Converted (ExprDesc* Expr, unsigned OldMark)
+/* Expr has just been converted, implicitly, from a value with the marks
+** OldMark: it is a new value, whose bits are no more than its old ones
+*/
+{
+    Expr->Port32      = 0;
+    Expr->Port32Op    = 0;
+    Expr->Port32Width = 0;
+    if (WIDTH (OldMark) != 0 || NONNEG (OldMark)) {
+        SetRange (Expr, WIDTH (OldMark), NONNEG (OldMark));
+    }
+}
+
+
+
+void P32Cast (ExprDesc* Expr, const Type* OldType, unsigned OldMark, int WasConst, long OldVal)
+/* Expr has just been cast from OldType (its marks OldMark, its value OldVal if
+** WasConst): mark it if a 32-bit value was made a 16-bit int, else clear its
+** marks
+*/
+{
+    P32Converted (Expr, IntBytes (OldType) != 0? OldMark : 0);
+
+    /* A cast to a char is a byte taken on purpose; to an int, the value is
+    ** usually meant to fit, and only its widening again is suspect
+    */
+    if (IntBytes (OldType) == 4 && IntBytes (Expr->Type) == 2) {
+        if (!WasConst || (ED_IsConstAbs (Expr) && Expr->IVal != OldVal)) {
+            Expr->Port32 |= P32_NARROWED;
+        }
+    }
+}
+
+
+
+void P32OpAssign (const ExprDesc* Expr, const ExprDesc* Expr2, const char* Op)
+/* A compound assignment Expr Op Expr2: warn (port32) if a 32-bit value goes
+** into a narrower integer, or if Expr2, marked, is widened for a 32-bit Expr
+*/
+{
+    unsigned    LBytes = IntBytes (Expr->Type);
+    unsigned    RBytes = IntBytes (Expr2->Type);
+    unsigned    RMark;
+    const Type* Common;
+
+    if (!IS_Get (&WarnPort32) || LBytes == 0 || RBytes == 0 ||
+        Op[0] == '<' || Op[0] == '>') {
+        /* A shift's count doesn't take part in its type */
+        return;
+    }
+
+    RMark  = P32Get (Expr2);
+    Common = ArithmeticConvert (Expr->Type, Expr2->Type);
+    P32Widen (Expr2->Type, RMark, Common);
+
+    if (LBytes < 4 && IntBytes (Common) == 4 && WIDTH (RMark) > TypeBits (Expr->Type)) {
+        Warning ("'%s' of a 32-bit '%s' into %u-bit '%s' may lose bits",
+                 Op, GetFullTypeName (Expr2->Type), LBytes * 8, GetFullTypeName (Expr->Type));
+    }
+}

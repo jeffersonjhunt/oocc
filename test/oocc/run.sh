@@ -28,6 +28,7 @@
 # test/oocc/err/rvaddr.c and rvaddrok.c (what isn't an lvalue: H4-H6). test/oocc/err/unusedset.c must warn each
 # variable it marks set but never read, and unusedsetok.c none (plans/unused-warn.md). test/oocc/err/regaddr.c must be
 # refused on each line it marks: the address of a register object (plans/clean-fork.md, unit 3's review U3R-3).
+# test/oocc/err/port32.c must warn on each line it marks, and port32ok.c on none (oocc#120, -W +port32).
 # test/oocc/err/farerr.c must be refused in MEDIUM on each line it marks (a far pointer made near without a cast, and
 # __far on an object), and test/oocc/err/farwarn.c compile there, warning on each line it marks (a far pointer cast
 # to a near one or a narrow integer): spec/abi-65816.md 9.10.
@@ -447,6 +448,29 @@ if msgs=$("$BIN/cc65" $MODEL $OOCC_OPT -o "$W/unusedset.s" "$f" 2>&1); then
     fi
 else
     echo "err/unusedset.c: didn't compile: $msgs"
+    fail=$((fail + 1))
+fi
+# test/oocc/err/port32.c (oocc#120, the work packet's t.c) must compile with -W +port32, warning on exactly the lines
+# it marks WARN and nothing else; without -W +port32, on those marked "WARN default" alone (format and the range's
+# comparison are on by default); with --warnings-as-errors as well, be refused with an error on each WARN line. Its
+# look-alikes that are safe, test/oocc/err/port32ok.c, must compile with -W +port32 and no message.
+lines() { sed -n "s/^.*port32\.c:\([0-9]*\): $1: .*/\1/p" | sort -un | tr '\n' ' '; }
+want=$(grep -n 'WARN' "$H/err/port32.c" | sed -n 's/^\([0-9]*\):.*\/\* WARN.*/\1/p' | tr '\n' ' ')
+wantdef=$(grep -n 'WARN default \*/' "$H/err/port32.c" | cut -d: -f1 | tr '\n' ' ')
+msgs=$("$BIN/cc65" $MODEL $OOCC_OPT $INC -W +port32 -o "$W/port32.s" "$H/err/port32.c" 2>&1) || msgs="failed: $msgs"
+def=$("$BIN/cc65" $MODEL $OOCC_OPT $INC -o "$W/port32d.s" "$H/err/port32.c" 2>&1) || def="failed: $def"
+errs=$("$BIN/cc65" $MODEL $OOCC_OPT $INC -W +port32 --warnings-as-errors -o "$W/port32e.s" "$H/err/port32.c" 2>&1) &&
+    errs="compiled: $errs"
+ok=$("$BIN/cc65" $MODEL $OOCC_OPT $INC -W +port32 -o "$W/port32ok.s" "$H/err/port32ok.c" 2>&1) || ok="failed: $ok"
+if [ -n "$want" ] && [ "$(echo "$msgs" | lines Warning)" = "$want" ] &&
+    [ -z "$(echo "$msgs" | grep -v 'port32\.c:[0-9]*: Warning: ')" ] &&
+    [ -n "$wantdef" ] && [ "$(echo "$def" | lines Warning)" = "$wantdef" ] &&
+    [ -z "$(echo "$def" | grep -v 'port32\.c:[0-9]*: Warning: ')" ] &&
+    [ "$(echo "$errs" | lines Error)" = "$want" ] && [ -z "$ok" ]; then
+    pass=$((pass + 1))
+else
+    echo "err/port32.c: expected warnings on '$want' (by default '$wantdef'); with -W +port32: $msgs;" \
+        "by default: $def; with --warnings-as-errors: $errs; port32ok.c: $ok"
     fail=$((fail + 1))
 fi
 # The model options (spec/abi-65816.md 9.1). refused OPTIONS MESSAGE: cc65 OPTIONS stops at once with MESSAGE alone,

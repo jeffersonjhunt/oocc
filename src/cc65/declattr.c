@@ -57,6 +57,7 @@
 /* Forwards for attribute handlers */
 static void NoReturnAttr (Declarator* D);
 static void UnusedAttr (Declarator* D);
+static void FormatAttr (Declarator* D);
 
 
 
@@ -67,8 +68,10 @@ struct AttrDesc {
     void        (*Handler) (Declarator*);
 };
 static const AttrDesc AttrTable [] = {
+    { "__format__",     FormatAttr      },
     { "__noreturn__",   NoReturnAttr    },
     { "__unused__",     UnusedAttr      },
+    { "format",         FormatAttr      },
     { "noreturn",       NoReturnAttr    },
     { "unused",         UnusedAttr      },
 };
@@ -89,6 +92,9 @@ static DeclAttr* NewDeclAttr (DeclAttrType AttrType)
 
     /* Initialize the fields */
     A->AttrType = AttrType;
+    A->FmtKind  = FMT_PRINTF;
+    A->FmtArg   = 0;
+    A->FirstArg = 0;
 
     /* Return the new struct */
     return A;
@@ -173,6 +179,66 @@ static void UnusedAttr (Declarator* D)
 {
     /* Add the noreturn attribute */
     AddAttr (D, NewDeclAttr (atUnused));
+}
+
+
+
+static int FormatNumber (unsigned long* N)
+/* oocc#120: a comma and one of format's numbers, skipped; 0 if they aren't */
+{
+    if (CurTok.Tok != TOK_COMMA) {
+        return 0;
+    }
+    NextToken ();
+    if (CurTok.Tok != TOK_ICONST || CurTok.IVal < 0) {
+        return 0;
+    }
+    *N = (unsigned long) CurTok.IVal;
+    NextToken ();
+    return 1;
+}
+
+
+
+static void FormatAttr (Declarator* D)
+/* oocc#120: parse the "format" attribute: format (ARCHETYPE, N, M), the
+** archetype printf or scanf (or __printf__, __scanf__), N the format's
+** parameter and M the first argument it formats (0 if they are a va_list),
+** counted from 1. The calls are checked as printf's and scanf's are.
+*/
+{
+    static const token_t SkipList[] = { TOK_RPAREN, TOK_SEMI };
+    unsigned long FmtArg   = 0;
+    unsigned long FirstArg = 0;
+    int           Kind     = -1;
+
+    ConsumeLParen ();
+    if (CurTok.Tok == TOK_IDENT) {
+        if (strcmp (CurTok.Ident, "printf") == 0 || strcmp (CurTok.Ident, "__printf__") == 0) {
+            Kind = FMT_PRINTF;
+        } else if (strcmp (CurTok.Ident, "scanf") == 0 || strcmp (CurTok.Ident, "__scanf__") == 0) {
+            Kind = FMT_SCANF;
+        } else {
+            /* gcc's others (strftime, strfmon) aren't checked */
+            Warning ("Format archetype '%s' is not checked", CurTok.Ident);
+            Kind = -2;
+        }
+        NextToken ();
+    }
+    if (Kind == -1 || !FormatNumber (&FmtArg) || !FormatNumber (&FirstArg)) {
+        Error ("Attribute 'format' expects (printf or scanf, format argument, first argument)");
+        SkipTokens (SkipList, sizeof (SkipList) / sizeof (SkipList[0]));
+    } else if (FmtArg == 0 || (FirstArg != 0 && FirstArg <= FmtArg)) {
+        Error ("Attribute 'format': the format is argument %lu, and the first it formats %lu",
+               FmtArg, FirstArg);
+    } else if (Kind >= 0) {
+        DeclAttr* A = NewDeclAttr (atFormat);
+        A->FmtKind  = (unsigned) Kind;
+        A->FmtArg   = (unsigned) FmtArg;
+        A->FirstArg = (unsigned) FirstArg;
+        AddAttr (D, A);
+    }
+    ConsumeRParen ();
 }
 
 

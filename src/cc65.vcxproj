@@ -103,6 +103,7 @@
     <ClInclude Include="cc65\error.h" />
     <ClInclude Include="cc65\expr.h" />
     <ClInclude Include="cc65\exprdesc.h" />
+    <ClInclude Include="cc65\fmtcheck.h" />
     <ClInclude Include="cc65\funcdesc.h" />
     <ClInclude Include="cc65\function.h" />
     <ClInclude Include="cc65\global.h" />
@@ -120,6 +121,7 @@
     <ClInclude Include="cc65\macrotab.h" />
     <ClInclude Include="cc65\opcodes.h" />
     <ClInclude Include="cc65\output.h" />
+    <ClInclude Include="cc65\port32.h" />
     <ClInclude Include="cc65\ppexpr.h" />
     <ClInclude Include="cc65\pragma.h" />
     <ClInclude Include="cc65\preproc.h" />
@@ -162,6 +164,7 @@
     <ClCompile Include="cc65\error.c" />
     <ClCompile Include="cc65\expr.c" />
     <ClCompile Include="cc65\exprdesc.c" />
+    <ClCompile Include="cc65\fmtcheck.c" />
     <ClCompile Include="cc65\funcdesc.c" />
     <ClCompile Include="cc65\function.c" />
     <ClCompile Include="cc65\global.c" />
@@ -180,6 +183,7 @@
     <ClCompile Include="cc65\main.c" />
     <ClCompile Include="cc65\opcodes.c" />
     <ClCompile Include="cc65\output.c" />
+    <ClCompile Include="cc65\port32.c" />
     <ClCompile Include="cc65\ppexpr.c" />
     <ClCompile Include="cc65\pragma.c" />
     <ClCompile Include="cc65\preproc.c" />

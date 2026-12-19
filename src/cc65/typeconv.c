@@ -47,6 +47,7 @@
 #include "expr.h"
 #include "funcdesc.h"
 #include "loadexpr.h"
+#include "port32.h"
 #include "typecmp.h"
 #include "typeconv.h"
 
@@ -459,8 +460,13 @@ void TypeConversion (ExprDesc* Expr, const Type* NewType)
     } else {
         /* Both types must be complete */
         if (!IsIncompleteESUType (NewType) && !IsIncompleteESUType (Expr->Type)) {
+            /* oocc#120: what a port from a 32-bit machine may get wrong */
+            unsigned OldMark = P32Get (Expr);
+            P32Implicit (Expr, NewType);
+
             /* Do the actual conversion */
             DoConversion (Expr, NewType, 0);
+            P32Converted (Expr, OldMark);
         } else {
             /* We should have already generated error elsewhere so that we
             ** could just silently fail here to avoid excess errors, but to
@@ -480,13 +486,23 @@ void TypeConversion (ExprDesc* Expr, const Type* NewType)
 void TypeCast (ExprDesc* Expr)
 /* Handle an explicit cast. */
 {
-    Type    NewType[MAXTYPELEN];
+    Type        NewType[MAXTYPELEN];
+    const Type* OldType;
+    unsigned    OldMark;
+    int         WasConst;
+    long        OldVal;
 
     /* Read the type enclosed in parentheses */
     ParseType (NewType);
 
     /* Read the expression we have to cast */
     hie10 (Expr);
+
+    /* oocc#120: what it was, for port32's marks */
+    OldType  = Expr->Type;
+    OldMark  = P32Get (Expr);
+    WasConst = ED_IsConstAbs (Expr);
+    OldVal   = Expr->IVal;
 
     /* Only allow casts to arithmetic, pointer or void types */
     if (IsCastType (NewType)) {
@@ -527,6 +543,11 @@ void TypeCast (ExprDesc* Expr)
     if (IsTypeVoid (NewType)) {
         Expr->Flags |= E_EVAL_MAYBE_UNUSED;
     }
+
+    /* oocc#120: a cast makes a new value; a 32-bit one made a 16-bit int is
+    ** marked, for port32 to warn if it is widened again
+    */
+    P32Cast (Expr, OldType, OldMark, WasConst, OldVal);
 
     /* The result is always an rvalue */
     ED_MarkExprAsRVal (Expr);

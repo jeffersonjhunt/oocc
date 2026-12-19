@@ -91,6 +91,8 @@ extern IntStack WarnUnusedVar;          /* - unused variables */
 extern IntStack WarnUnusedSetVar;       /* - oocc: variables set, never read */
 extern IntStack WarnUnusedFunc;         /* - unused functions */
 extern IntStack WarnConstOverflow;      /* - overflow conversion of numerical constants */
+extern IntStack WarnFormat;             /* - oocc: printf and scanf formats that don't fit their arguments */
+extern IntStack WarnPort32;             /* - oocc: code ported from 32-bit machines (port32.c) */
 
 /* Forward */
 struct StrBuf;

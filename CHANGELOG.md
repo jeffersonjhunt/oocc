@@ -5,6 +5,17 @@ tag's Gitea release.
 
 ## Unreleased (1.8)
 
+- **Warnings for code ported from 32-bit machines** (oocc#120): code written for a 32-bit `int` is correct C under
+  oocc and means something else. `-W +port32` (off by default) warns of a 32-bit value made a 16-bit `int`,
+  `unsigned` or enum where bits may be lost, of `*`, `<<`, `+` or `-` done in 16 bits and then widened to 32, of a
+  32-bit value cast to a 16-bit `int` and then widened again, and of `int op= long`. On by default: `format`, a
+  `printf` or `scanf` format that doesn't fit its arguments (`%i` given a `long`), for the C library's and conio's
+  families and any function with `__attribute__ ((format (printf, N, M)))`, which is now accepted (it was "Illegal
+  attribute"); and `const-comparison` now also warns of a 16-bit value compared with a constant out of its range
+  (`if (i > 180224L)`). `--warnings-as-errors` covers them all. On One Off Doom's game code, `-W +port32` warns at
+  every bug its 16-bit audit found (`I_Error`'s formats once it carries the attribute), and after the fixes only
+  where the audit's reviewed list says the value fits.
+  [doc/guide/cc65.md](doc/guide/cc65.md#warnings--w).
 - **The profiler counts the block-move stubs as the program's** (oocc#93): in LARGE, `memcpy`, `memmove` and `memset`
   run a stub they build on the program's stack. oodosrun's `-p` counted it as OODOS's, and `report --os-labels`
   named it after the nearest OODOS label (`mg_p`). The harness now counts code on the program's own stack as the
