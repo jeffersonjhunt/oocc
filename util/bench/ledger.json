@@ -4,7 +4,7 @@
     {"name": "8q@large", "cycles": 8781407, "bytes": 18258, "output": "a1982849140f", "held_out": false},
     {"name": "8q@medium", "cycles": 7331547, "bytes": 13332, "output": "a1982849140f", "held_out": false},
     {"name": "CA65.816@oodos", "cycles": 794975665, "bytes": 248519, "output": "36df6da31b82", "held_out": false},
-    {"name": "CC65.816@oodos", "cycles": 984949867, "bytes": 598744, "output": "e9c0f8b5992c", "held_out": false},
+    {"name": "CC65.816@oodos", "cycles": 984949115, "bytes": 598743, "output": "e9c0f8b5992c", "held_out": false},
     {"name": "COPY.816@oodos", "cycles": 507020224, "bytes": 12537, "output": "d24230600fcf", "held_out": false},
     {"name": "DIR.816@oodos", "cycles": 9917954, "bytes": 14554, "output": "75a13700b872", "held_out": false},
     {"name": "LD65.816@oodos", "cycles": 1134139713, "bytes": 209046, "output": "64c9793aca70", "held_out": false},
