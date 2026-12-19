@@ -2871,21 +2871,25 @@ static unsigned OptPromoteSlots (CodeSeg* S)
                 X->Gain += 8 * Weight;          /* a copy into r0-r3 */
             }
         }
-        if (PKey[I] != SP_UNK && PWidth[I] == 2 && StackBytes (E, M8[I]) < 0 &&
-            PulledToScratch (S, I, M8)) {
-            /* a copy into r0-r3 through the stack (oocc#114): a word read,
-            ** pushed, and pulled into r0-r3 as a far pointer's store is
-            ** made; counted for the word read as LDA and STA are
+        if (PKey[I] != SP_UNK && PWidth[I] == 2 && StackBytes (E, M8[I]) < 0) {
+            /* a copy through the stack (oocc#114): a word read and pushed,
+            ** then pulled into r0-r3 as a far pointer's store is made, or
+            ** read where it was pushed before it is pulled (PushRead's
+            ** form: the push and pull go when the word is in r4-r7);
+            ** counted for the word read as a copy into r0-r3 is
             */
+            int Scratch = PulledToScratch (S, I, M8);
+            int Read = 0;
             unsigned P = I;
             while (P-- > 0 && !CE_HasLabel (CS_GetEntry (S, P + 1))) {
                 if (PKey[P] == PKey[I] && PWidth[P] == 2 && StackBytes (CS_GetEntry (S, P), M8[P]) > 0) {
                     int Src = PushedWord (S, P, Key, Width, WordOf, M8);
-                    if (Src >= 0) {
+                    if (Src >= 0 && (Scratch || Read)) {
                         W[Src].Gain += 8 * Weight;
                     }
                     break;
                 }
+                Read |= Key[P] == PKey[I];
             }
         }
         if (PKey[I] != SP_UNK) {
@@ -4036,6 +4040,157 @@ static unsigned OptIncDP (CodeSeg* S)
 }
 
 
+/* PushRead (oocc#114): a word of r4-r7 pushed and read back from the stack
+** before it is pulled, as a near pointer is added to an index or stored
+** through, is read where it is:
+**
+**      lda     r6                      lda     r6
+**      pha                             ...
+**      ...                             clc
+**      clc                             adc     r6      (19 cycles to 6)
+**      adc     1,s
+**      ply
+**
+** The push goes; each read of it (an n,s operand on its two bytes, or its
+** (n,s),y) reads the register; the n,s operands below it are 2 nearer; and
+** the pull goes, or loads its register from the word where that register or
+** N/Z is read after it (the same value: the word isn't written between).
+** Only with A 16 bits wide at the push, no label after it, no branch, call,
+** return or move of S before the pull, every push and pull between matched
+** before it, nothing that writes the word's bytes (a store, an increment, a
+** shift on it), and no other operand on the pushed bytes.
+*/
+
+static int ReadOnly (const CodeEntry* E)
+/* True if E only reads its operand */
+{
+    return Is (E, "lda") || Is (E, "ldx") || Is (E, "ldy") || Is (E, "adc") || Is (E, "sbc") ||
+           Is (E, "and") || Is (E, "ora") || Is (E, "eor") || Is (E, "cmp") || Is (E, "cpx") ||
+           Is (E, "cpy") || Is (E, "bit");
+}
+
+
+
+static unsigned OptPushRead (CodeSeg* S)
+/* See above */
+{
+    unsigned Changes = 0;
+    unsigned I;
+    unsigned char* M8;
+
+    if (!HighRegs || (M8 = AWidths (S)) == 0) {
+        return 0;
+    }
+    for (I = 1; I < CS_GetEntryCount (S); ++I) {
+        CodeEntry* L = CS_GetEntry (S, I - 1);
+        CodeEntry* E = CS_GetEntry (S, I);
+        unsigned Count = CS_GetEntryCount (S);
+        unsigned J, P = 0;
+        int B, D = 0, Ok = 1, Reads = 0;
+        if (!Is (E, "pha") || M8[I] || M8[I - 1] || CE_HasLabel (E) || !Is (L, "lda") ||
+            (L->AM != AM65_ZP && L->AM != AM65_ABS) || (B = RegByte (L->Arg)) < 16 || (B & 1) != 0) {
+            continue;
+        }
+        for (J = I + 1; J < Count && J < I + 64 && Ok && P == 0; ++J) {
+            CodeEntry* X = CS_GetEntry (S, J);
+            int Rb = X->Arg != 0? RegByte (X->Arg) : -1;
+            int Bytes;
+            long N;
+            if (CE_HasLabel (X) || (X->Info & (OF_CBRA | OF_UBRA)) != 0 || Is (X, "jsl") ||
+                Is (X, "rtl") || Is (X, "tsc") || Is (X, "tcs") || (Effect (X).Stop && !WidthOnly (X))) {
+                Ok = 0;
+                break;
+            }
+            if (Rb >= 0) {
+                switch (X->AM) {
+                    case AM65_ZP:
+                    case AM65_ABS:
+                        /* a write to the word's bytes */
+                        if (!ReadOnly (X) && Rb < B + 2 &&
+                            Rb + ((M8[J] && !Is (X, "stx") && !Is (X, "sty"))? 1 : 2) > B) {
+                            Ok = 0;
+                        }
+                        break;
+                    case AM65_ZP_IND:
+                    case AM65_ZP_INDY:
+                    case AM65_ZP_INDL:
+                    case AM65_ZP_INDLY:
+                        break;                  /* the register read, as a pointer */
+                    default:
+                        Ok = 0;                 /* indexed: any of its bytes */
+                        break;
+                }
+            }
+            if (X->AM == AM65_SR || X->AM == AM65_SR_INDY) {
+                /* the pushed word is at D+1 and D+2 */
+                if (!RTNumber (X->Arg, &N) || N < 0 || N > 255) {
+                    Ok = 0;
+                } else if (N == D + 1 && (X->AM == AM65_SR_INDY || ReadOnly (X))) {
+                    Reads = 1;
+                } else if (N > D + 2 || N + ((X->AM == AM65_SR && M8[J])? 1 : 2) <= D + 1) {
+                    /* below it, or pushed after it */
+                } else {
+                    Ok = 0;
+                }
+            }
+            Bytes = StackBytes (X, M8[J]);
+            if (Bytes < 0 && D == 0) {
+                if (Bytes == -2 && !M8[J] && (Is (X, "pla") || Is (X, "plx") || Is (X, "ply"))) {
+                    P = J;
+                } else {
+                    Ok = 0;
+                }
+            } else if ((D += Bytes) < 0) {
+                Ok = 0;
+            }
+        }
+        if (!Ok || P == 0 || !Reads) {
+            continue;
+        }
+
+        /* From the pull back, so that the indexes before stay */
+        {
+            CodeEntry* X = CS_GetEntry (S, P);
+            unsigned Reg = Is (X, "pla")? R_A : (Is (X, "plx")? R_X : R_Y);
+            if (RegsDead (S, P + 1, Reg | R_NZ)) {
+                CS_DelEntry (S, P);
+            } else {
+                opc_t OPC = Reg == R_A? OP65_LDA : (Reg == R_X? OP65_LDX : OP65_LDY);
+                CS_InsertEntry (S, DPEntry (OPC, AM65_ABS, B, X), P + 1);
+                CS_DelEntry (S, P);
+            }
+        }
+        D = 0;
+        for (J = I + 1; J < P; ++J) {
+            CodeEntry* X = CS_GetEntry (S, J);
+            long N;
+            if ((X->AM == AM65_SR || X->AM == AM65_SR_INDY) && RTNumber (X->Arg, &N)) {
+                if (N == D + 1) {
+                    CodeEntry* Y = DPEntry (X->OPC, X->AM == AM65_SR_INDY? AM65_ZP_INDY : AM65_ABS, B, X);
+                    CS_InsertEntry (S, Y, J + 1);
+                    CS_DelEntry (S, J);
+                } else if (N > D + 2) {
+                    char Buf[16];
+                    snprintf (Buf, sizeof (Buf), "%d", (int) (N - 2));
+                    CE_SetArg (X, Buf);
+                }
+            }
+            D += StackBytes (X, M8[J]);
+        }
+        CS_DelEntry (S, I);
+        ++Changes;
+        xfree (M8);
+        if ((M8 = AWidths (S)) == 0) {
+            return Changes;
+        }
+        --I;
+    }
+    xfree (M8);
+    return Changes;
+}
+
+
+
 /*****************************************************************************/
 /*                                   Code                                    */
 /*****************************************************************************/
@@ -4180,6 +4335,7 @@ static unsigned RunSteps (CodeSeg* S, int Promoted)
     if (StepOn ("UnreadPush"))     Changes += OptUnreadPush (S, Promoted);
     if (Promoted && StepOn ("IncDP"))       Changes += OptIncDP (S);
     if (Promoted && StepOn ("DecLong"))     Changes += OptDecLong (S);
+    if (Promoted && StepOn ("PushRead"))    Changes += OptPushRead (S);
     if (Promoted && StepOn ("DeadScratch")) Changes += OptDeadScratch (S);
     if (StepOn ("UnusedWrites"))   Changes += OptUnusedWrites (S);
     if (StepOn ("DeadBank"))       Changes += OptDeadBank (S);
