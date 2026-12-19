@@ -285,6 +285,19 @@ static unsigned BranchReads (const CodeEntry* E)
 
 
 
+static int WidthOnly (const CodeEntry* E)
+/* True for "sep #$20", "rep #$20" or "rep #$30" (oocc#112): A's width, X's
+** and Y's 16 bits; nothing else changes. A scan for X, Y, N/Z or C passes
+** over them: none of the four is written in part while A is 8 bits wide (X
+** and Y stay 16, and an insn on A sets N and Z whole from its 8 bits).
+*/
+{
+    return (Is (E, "sep") && CE_IsKnownImm (E, 0x20)) ||
+           (Is (E, "rep") && (CE_IsKnownImm (E, 0x20) || CE_IsKnownImm (E, 0x30)));
+}
+
+
+
 static int RegsDeadAt (CodeSeg* S, unsigned I, unsigned Regs, unsigned Jumps)
 /* RegsDead's scan, following at most Jumps branches and jumps on each path */
 {
@@ -310,6 +323,10 @@ static int RegsDeadAt (CodeSeg* S, unsigned I, unsigned Regs, unsigned Jumps)
             continue;
         }
 
+        if ((Regs & R_A) == 0 && WidthOnly (E)) {
+            ++I;
+            continue;
+        }
         R = Effect (E);
         if (R.Reads & Regs) {
             return 0;
@@ -334,7 +351,8 @@ static int RegsDead (CodeSeg* S, unsigned I, unsigned Regs)
 ** before anything reads it. Branches and jumps to labels here are followed,
 ** both paths of a branch, up to four on each path (a loop ends the scan
 ** there unproven); anything Effect doesn't know, an indirect jump, or the
-** end of the code ends it unproven.
+** end of the code ends it unproven. A SEP or REP of A's width alone is
+** passed over once A isn't among Regs (WidthOnly).
 */
 {
     return RegsDeadAt (S, I, Regs, 4);
@@ -1021,7 +1039,10 @@ static unsigned OptCmpZero (CodeSeg* S)
 
 static unsigned OptUnusedWrites (CodeSeg* S)
 /* A transfer, or a load of a constant, a stack slot or a pseudo-register,
-** whose every result (the register, N and Z) is dead: it goes. Loads from
+** whose every result (the register, N and Z) is dead: it goes. So does a
+** compare with a constant whose N, Z and C are dead, and an AND, ORA or EOR
+** with one whose A and N/Z are (oocc#112: "cmp #$8000" before a mask that
+** drops the sign, "and #$00FF" after a char's store when A is loaded next). Loads from
 ** other memory stay, as reading it may matter: so does a load through a
 ** pseudo-register ([r0],y in the large data model; (r0),y), which reads what
 ** it points to, and an indexed one (as SameSlot has it).
@@ -1036,6 +1057,8 @@ static unsigned OptUnusedWrites (CodeSeg* S)
         int Candidate =
             Is (E, "tax") || Is (E, "tay") || Is (E, "txa") || Is (E, "tya")   ||
             Is (E, "txy") || Is (E, "tyx")                                     ||
+            ((Is (E, "cmp") || Is (E, "cpx") || Is (E, "cpy") ||
+              Is (E, "and") || Is (E, "ora") || Is (E, "eor")) && E->AM == AM65_IMM) ||
             ((Is (E, "lda") || Is (E, "ldx") || Is (E, "ldy"))              &&
              (E->AM == AM65_IMM || E->AM == AM65_SR                          ||
               ((E->AM == AM65_ZP || E->AM == AM65_ABS) && IsReg (E->Arg))));
@@ -1209,6 +1232,10 @@ static int RegsDeadAllBy (CodeSeg* S, unsigned I, unsigned Regs, int Calls)
                 } else {
                     K = CS_GetEntryIndex (S, E->JumpTo->Owner);
                 }
+                continue;
+            }
+            if ((R & R_A) == 0 && WidthOnly (E)) {
+                ++K;
                 continue;
             }
             F = Effect (E);
@@ -3274,36 +3301,6 @@ static int FarIndexEnd (CodeSeg* S, unsigned T, int Pushed)
 
 
 
-static int CarryDead (CodeSeg* S, unsigned I)
-/* True if C is dead at entry I: as RegsDead finds it, but passing over a
-** SEP or REP (which change a width, not C) on the way to what writes C
-*/
-{
-    while (I < CS_GetEntryCount (S)) {
-        CodeEntry* E = CS_GetEntry (S, I);
-        RegEffect  R;
-        if ((E->Info & (OF_CBRA | OF_UBRA)) != 0) {
-            break;
-        }
-        if (!Is (E, "sep") && !Is (E, "rep")) {
-            R = Effect (E);
-            if (R.Reads & R_C) {
-                return 0;
-            }
-            if (R.Writes & R_C) {
-                return 1;
-            }
-            if (R.Stop) {
-                return 0;
-            }
-        }
-        ++I;
-    }
-    return RegsDead (S, I, R_C);
-}
-
-
-
 static int WritesMemory (const CodeEntry* E)
 /* True if E writes memory (a store, or a read-modify-write not on A) */
 {
@@ -3423,7 +3420,7 @@ static unsigned OptFarIndex (CodeSeg* S)
         {
             unsigned End = T + (Pushed == 4? 7 : 6);    /* past the load */
             int KeepX = !RegsDead (S, End, R_X);
-            if (!RegsDead (S, End, R_Y) || !CarryDead (S, End) || !DPDeadAll (S, M8, End, 0x0007)) {
+            if (!RegsDead (S, End, R_Y | R_C) || !DPDeadAll (S, M8, End, 0x0007)) {
                 ++I;
                 continue;
             }
@@ -3685,6 +3682,55 @@ static unsigned OptPostStep (CodeSeg* S)
         if ((M8 = AWidths (S)) == 0) {
             return Changes;
         }
+    }
+    xfree (M8);
+    return Changes;
+}
+
+
+
+/* BackTransfer (oocc#112, A5): a transfer straight back of what the one
+** before it moved ("tay; tya", as a char loaded through a pointer is kept in
+** Y over a width change that the optimizer then took out):
+**
+**              tay                     tay
+**              tya
+**
+** The second goes: its register holds the value already, and the first set
+** N and Z from the same 16 bits. Not with A 8 bits wide (TYA would move one
+** byte and set N and Z from it, TAY from 16), nor with a label on the second.
+** UnusedWrites then takes out the first if its register is dead.
+*/
+
+static unsigned OptBackTransfer (CodeSeg* S)
+/* See above */
+{
+    static const char* const Pairs[][2] = {
+        { "tay", "tya" }, { "tya", "tay" }, { "tax", "txa" }, { "txa", "tax" }, { "txy", "tyx" }, { "tyx", "txy" }
+    };
+    unsigned Changes = 0;
+    unsigned I = 0;
+    unsigned char* M8 = AWidths (S);
+
+    if (M8 == 0) {
+        return 0;
+    }
+    while (I + 1 < CS_GetEntryCount (S)) {
+        CodeEntry* E = CS_GetEntry (S, I);
+        CodeEntry* N = CS_GetEntry (S, I + 1);
+        unsigned   K;
+        for (K = 0; K < sizeof (Pairs) / sizeof (Pairs[0]); ++K) {
+            if (Is (E, Pairs[K][0]) && Is (N, Pairs[K][1])) {
+                break;
+            }
+        }
+        if (K == sizeof (Pairs) / sizeof (Pairs[0]) || CE_HasLabel (N) || M8[I] || M8[I + 1]) {
+            ++I;
+            continue;
+        }
+        CS_DelEntry (S, I + 1);
+        memmove (M8 + I + 1, M8 + I + 2, CS_GetEntryCount (S) - I - 1);
+        ++Changes;
     }
     xfree (M8);
     return Changes;
@@ -3991,6 +4037,7 @@ static unsigned RunSteps (CodeSeg* S, int Promoted)
     if (StepOn ("FarIndex"))       Changes += OptFarIndex (S);
     if (StepOn ("LongAdd"))        Changes += OptLongAdd (S);
     if (StepOn ("PostStep"))       Changes += OptPostStep (S);
+    if (StepOn ("BackTransfer"))   Changes += OptBackTransfer (S);
     if (StepOn ("CmpZero"))        Changes += OptCmpZero (S);
     if (StepOn ("DupExt"))         Changes += OptDupExt (S);
     if (StepOn ("FarPointer"))     Changes += OptFarPointer (S);

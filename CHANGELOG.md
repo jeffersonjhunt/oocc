@@ -71,6 +71,14 @@ tag's Gitea release.
   the old value), which sets N and Z from the old value: 12 cycles on the direct page, not 20 or 17. The `column`
   kernel's loop: 162 cycles a pixel to 157.
 
+- **-O: three kinds of dead code taken out** (oocc#112): a compare with a constant whose flags nothing reads (`cmp
+  #$8000`, a long's sign worked out before a mask drops it) and an AND, ORA or EOR with one whose result nothing reads
+  (`and #$00FF` after a char's store when A is loaded next) go in `UnusedWrites`; a transfer straight back (`tay /
+  tya`) goes in the new step `BackTransfer`. The scans that find a register dead now pass over a change of A's
+  width when A isn't among what they follow, so the flags and X and Y are followed across a char's store. The
+  `column` kernel's loop: 157 cycles a pixel to 145; the rest of the set 0.0% to 0.9% faster and 0.2% to 1.1%
+  smaller.
+
 ## 1.7.0 (2026-12-18, tag `oocc-1.7.0`)
 
 Since 1.6.0: faster code, found with 1.6's profiler and benchmark set. The runtime's 32-bit divide, an unsigned `%`
