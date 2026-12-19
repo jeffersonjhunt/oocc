@@ -65,6 +65,12 @@ tag's Gitea release.
   X and Y aren't read after. A function's return now counts as reading only the registers its result is in (none
   for `void`), so more of them are found dead there. The `column` kernel's loop: 177 cycles a pixel to 162.
 
+- **-O: `while (count--)` as a decrement and a compare** (oocc#111, the step `PostStep`): a post-decrement or
+  post-increment whose old value is tested saved the flags around a subtract (`lda / php / sec / sbc #1 / sta /
+  plp`) or kept the value in Y (`tay ... tya`). It is now `lda / dec a / sta / cmp #$FFFF` (or `inc a` to give back
+  the old value), which sets N and Z from the old value: 12 cycles on the direct page, not 20 or 17. The `column`
+  kernel's loop: 162 cycles a pixel to 157.
+
 ## 1.7.0 (2026-12-18, tag `oocc-1.7.0`)
 
 Since 1.6.0: faster code, found with 1.6's profiler and benchmark set. The runtime's 32-bit divide, an unsigned `%`

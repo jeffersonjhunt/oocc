@@ -3603,6 +3603,95 @@ static unsigned OptLongAdd (CodeSeg* S)
 
 
 
+/* PostStep (oocc#111, A4): a post-decrement or post-increment whose old
+** value is tested ("while (count--)"), as the templates leave it: the old
+** value loaded, and its flags saved around the subtract and the store, or
+** the value itself kept in Y and brought back:
+**
+**      lda     M           lda     M           lda     M       lda     M
+**      php                 dec     a           tay             dec     a
+**      sec                 sta     M           sec             sta     M
+**      sbc     #$0001      cmp     #$FFFF      sbc     #$0001  inc     a
+**      sta     M                               sta     M
+**      plp                                     tya
+**
+** (CLC and ADC #1, INC A first, for an increment): on the direct page 12
+** cycles, not 20 or 17. On the left, A is the new value in both, and CMP sets
+** N and Z from the new value less the step's opposite, which is the old one:
+** Z if it was 0, N its sign; C is the CMP's, not the one PLP put back, so it
+** must be dead after. On the right, A is the old value in both, and INC A
+** (DEC A) sets N and Z from it as TYA did; C is as before the SBC, not its
+** borrow, and Y isn't the old value, so C and Y must be dead after. M is
+** n,s (past PHP's byte, the store's one more), a pseudo-register or a static
+** by name; it is read and written once, as before. With A 16 bits wide
+** throughout, and no label but on the load.
+*/
+
+static unsigned OptPostStep (CodeSeg* S)
+/* See above */
+{
+    unsigned Changes = 0;
+    unsigned I = 0;
+    unsigned char* M8;
+
+    if ((M8 = AWidths (S)) == 0) {
+        return 0;
+    }
+    while (I + 6 <= CS_GetEntryCount (S)) {
+        CodeEntry* L  = CS_GetEntry (S, I);
+        CodeEntry* Sv = CS_GetEntry (S, I + 1);
+        CodeEntry* C  = CS_GetEntry (S, I + 2);
+        CodeEntry* Op = CS_GetEntry (S, I + 3);
+        CodeEntry* St = CS_GetEntry (S, I + 4);
+        CodeEntry* Rs = CS_GetEntry (S, I + 5);
+        int        Dec, Flags;
+        int        Ok;
+        unsigned   K;
+
+        Flags = Is (Sv, "php") && Is (Rs, "plp");
+        Ok = Is (L, "lda") && Is (St, "sta") && (Flags || (Is (Sv, "tay") && Is (Rs, "tya"))) &&
+             !CS_RangeHasLabel (S, I + 1, 5) && CE_IsKnownImm (Op, 1) && St->AM == L->AM;
+        Dec = Ok && Is (C, "sec") && Is (Op, "sbc");
+        Ok = Ok && (Dec || (Is (C, "clc") && Is (Op, "adc")));
+        for (K = I; K < I + 6 && Ok; ++K) {
+            Ok = !M8[K];
+        }
+        if (Ok) {
+            long N, NS;
+            if (L->AM == AM65_SR) {
+                Ok = RTNumber (L->Arg, &N) && RTNumber (St->Arg, &NS) && NS == N + (Flags? 1 : 0);
+            } else if (L->AM == AM65_ZP || L->AM == AM65_ABS) {
+                /* a pseudo-register, or a static by name (not a number: a device's) */
+                Ok = strcmp (L->Arg, St->Arg) == 0 && L->Arg[0] != '$' && (L->Arg[0] < '0' || L->Arg[0] > '9');
+            } else {
+                Ok = 0;
+            }
+        }
+        if (!Ok || !RegsDead (S, I + 6, Flags? R_C : (R_C | R_Y))) {
+            ++I;
+            continue;
+        }
+        CS_InsertEntry (S, NewCodeEntry (Dec? OP65_DEC : OP65_INC, AM65_ACC, 0, 0, Op->LI), I + 6);
+        CS_InsertEntry (S, NewCodeEntry (OP65_STA, L->AM, L->Arg, 0, St->LI), I + 7);
+        if (Flags) {
+            CS_InsertEntry (S, NewCodeEntry (OP65_CMP, AM65_IMM, Dec? "$FFFF" : "$0001", 0, Op->LI), I + 8);
+        } else {
+            CS_InsertEntry (S, NewCodeEntry (Dec? OP65_INC : OP65_DEC, AM65_ACC, 0, 0, Op->LI), I + 8);
+        }
+        CS_DelEntries (S, I + 1, 5);
+        ++Changes;
+        I += 4;
+        xfree (M8);
+        if ((M8 = AWidths (S)) == 0) {
+            return Changes;
+        }
+    }
+    xfree (M8);
+    return Changes;
+}
+
+
+
 /* DecLong (plans/r0-loop.md): "while (n--)" on a long PromoteSlots keeps in
 ** r4-r7, as the templates and KeepTest leave it, the test made on the old
 ** value and the decrement through A:
@@ -3901,6 +3990,7 @@ static unsigned RunSteps (CodeSeg* S, int Promoted)
     if (StepOn ("TableIndex"))     Changes += OptTableIndex (S);
     if (StepOn ("FarIndex"))       Changes += OptFarIndex (S);
     if (StepOn ("LongAdd"))        Changes += OptLongAdd (S);
+    if (StepOn ("PostStep"))       Changes += OptPostStep (S);
     if (StepOn ("CmpZero"))        Changes += OptCmpZero (S);
     if (StepOn ("DupExt"))         Changes += OptDupExt (S);
     if (StepOn ("FarPointer"))     Changes += OptFarPointer (S);
