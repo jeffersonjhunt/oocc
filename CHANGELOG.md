@@ -31,6 +31,11 @@ tag's Gitea release.
   divide by 0 keeps the long way and gives what it gave before. Results are as before; `test/oocc/c/muldiv.c`
   gains operands just under and over 256 in both places. In P6, the multiply and divide cost 22% to 31% fewer
   cycles: EDIT's busy cycles fall 0.9%, the IDE's 2.0%.
+- **-O: a branch on a 0 or 1 just loaded goes straight where it leads** (oocc#99, the step `KnownBranch`): a
+  condition's `&&` or `||` was made into 0 or 1 and then branched on (`lda #$0000 / beq`, `lda #$0001 / bne`, maybe
+  after a jump and a `cmp #$0000`). The step follows the constant's path to where the branches send it and jumps
+  there; the jump steps and `UnusedWrites` then take out the loads and branches no path needs. On the benchmark set
+  it saves 1.0% to 1.2% of the cycles and 2% to 4% of the bytes; EDIT's P6 busy cycles fall 1.9%.
 - **-O in LARGE: a pointer's bank loaded into X and not used goes** (oocc#99, the step `DeadBank`): `lda r4+2 / tax`
   before `lda [r4]`, where the pointer is kept in r4-r7. `UnusedWrites` left it where X's path ran through a loop or
   a call. The step follows every path, loops too, and counts a call to a C function as reading X only if its

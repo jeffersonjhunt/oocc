@@ -421,6 +421,95 @@ static unsigned OptBoolBranch (CodeSeg* S)
 
 
 
+static int ZBranch (const CodeEntry* E)
+/* True for a branch on Z alone (beq, bne, short or long) to a local label */
+{
+    bc_t BC;
+    return (E->Info & OF_CBRA) != 0 && E->JumpTo != 0 &&
+           ((BC = GetBranchCond (E->OPC)) == BC_EQ || BC == BC_NE);
+}
+
+
+
+static unsigned OptKnownBranch (CodeSeg* S)
+/* A branch on Z that a load of a constant decides: a condition's && or ||
+** made into 0 or 1 (codegen.c's Bool) and branched on at once, maybe after a
+** jump and a "cmp #$0000" (codegen.c's test of a value), its paths joined
+** again by the jump steps:
+**
+**              lda     #$0000          lda     #$0000
+**              beq     L               jmp     L
+**      LT:     lda     #$0001          LT:     lda     #$0001
+**      L1:     cmp     #$0000          jmp     X
+**              bne     X               L1: (as it was)
+**
+** From the load, its own path is followed: through jumps, "cmp #$0000"
+** (whose N and Z, from A less 0, are the load's), and each branch on Z, which
+** the constant decides, up to the first entry that is none of these, D, at
+** most eight; a jump to D goes in after the load. The entries it passed stay
+** for any other path to them, and the jump steps take out what no path
+** reaches. A, N and Z are as they were at D; C is too, unless the path passed
+** a CMP (which sets it): then C must be dead at D. Nothing else is read, so
+** the load itself is left to UnusedWrites, which takes it out where its A, N
+** and Z are dead. Only if the path passes a branch, and ends at an entry
+** that is none of the above (so that, once made, the step finds nothing
+** more there). Z is the same with A 8 or 16 bits wide for 0 and for a
+** constant whose low byte isn't 0; others are left.
+*/
+{
+    unsigned Changes = 0;
+    unsigned I = 0;
+
+    while (I + 1 < CS_GetEntryCount (S)) {
+
+        CodeEntry* L = CS_GetEntry (S, I);
+        unsigned   P = I + 1;
+        unsigned   Steps;
+        int        Branched = 0;
+        int        Cmp = 0;
+        int        Zero;
+        CodeEntry* D = 0;
+
+        if (!Is (L, "lda") || !CE_IsConstImm (L) || (L->Num != 0 && (L->Num & 0xFF) == 0)) {
+            ++I;
+            continue;
+        }
+        Zero = L->Num == 0;
+        for (Steps = 0; Steps < 8 && P < CS_GetEntryCount (S); ++Steps) {
+            CodeEntry* E = CS_GetEntry (S, P);
+            if (Is (E, "cmp") && CE_IsKnownImm (E, 0)) {
+                Cmp = 1;
+                ++P;
+            } else if ((E->Info & OF_UBRA) != 0 && E->JumpTo != 0) {
+                P = CS_GetEntryIndex (S, E->JumpTo->Owner);
+            } else if (ZBranch (E)) {
+                Branched = 1;
+                if ((GetBranchCond (E->OPC) == BC_EQ) == Zero) {
+                    P = CS_GetEntryIndex (S, E->JumpTo->Owner);
+                } else {
+                    ++P;
+                }
+            } else {
+                D = E;
+                break;
+            }
+        }
+        if (D == 0 || !Branched || (Cmp && !RegsDead (S, P, R_C))) {
+            ++I;
+            continue;
+        }
+        {
+            CodeLabel* Lab = CS_GenLabel (S, D);
+            CS_InsertEntry (S, NewCodeEntry (OP65_JMP, AM65_BRA, Lab->Name, Lab, L->LI), I + 1);
+        }
+        ++Changes;
+        I += 2;
+    }
+    return Changes;
+}
+
+
+
 static unsigned OptBranchOverJump (CodeSeg* S)
 /* A conditional branch over an unconditional jump to a local label:
 **
@@ -3306,6 +3395,7 @@ static unsigned RunSteps (CodeSeg* S, int Promoted)
 {
     unsigned Changes = 0;
     if (StepOn ("BoolBranch"))     Changes += OptBoolBranch (S);
+    if (StepOn ("KnownBranch"))    Changes += OptKnownBranch (S);
     if (StepOn ("BranchOverJump")) Changes += OptBranchOverJump (S);
     if (StepOn ("JumpCascades"))   Changes += OptJumpCascades (S);
     if (StepOn ("DeadJumps"))      Changes += OptDeadJumps (S);
