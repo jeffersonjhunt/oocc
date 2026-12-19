@@ -11,6 +11,7 @@
 /*                D-70794 Filderstadt                                        */
 /* EMail:         uz@cc65.org                                                */
 /*                                                                           */
+/* Altered for oocc by Jefferson J Hunt @ OOE, 2026.                         */
 /*                                                                           */
 /* This software is provided 'as-is', without any expressed or implied       */
 /* warranty.  In no event will the authors be held liable for any damages    */
@@ -66,6 +67,7 @@ struct ConDesDesc {
     unsigned            Label;          /* Name of table label */
     unsigned            CountSym;       /* Name of symbol for entry count */
     unsigned char       Order;          /* Table order (increasing/decreasing) */
+    unsigned char       EntrySize;      /* oocc: bytes an entry, 2 (0: not set) or 4 */
     ConDesImport        Import;         /* Forced import if any */
 };
 
@@ -77,6 +79,7 @@ static ConDesDesc ConDes[CD_TYPE_COUNT] = {
         INVALID_STRING_ID,
         INVALID_STRING_ID,
         cdIncreasing,
+        0,
         { INVALID_STRING_ID, STATIC_FILEPOS_INITIALIZER, ADDR_SIZE_DEFAULT },
     },{
         STATIC_COLLECTION_INITIALIZER,
@@ -84,6 +87,7 @@ static ConDesDesc ConDes[CD_TYPE_COUNT] = {
         INVALID_STRING_ID,
         INVALID_STRING_ID,
         cdIncreasing,
+        0,
         { INVALID_STRING_ID, STATIC_FILEPOS_INITIALIZER, ADDR_SIZE_DEFAULT },
     },{
         STATIC_COLLECTION_INITIALIZER,
@@ -91,6 +95,7 @@ static ConDesDesc ConDes[CD_TYPE_COUNT] = {
         INVALID_STRING_ID,
         INVALID_STRING_ID,
         cdIncreasing,
+        0,
         { INVALID_STRING_ID, STATIC_FILEPOS_INITIALIZER, ADDR_SIZE_DEFAULT },
     },{
         STATIC_COLLECTION_INITIALIZER,
@@ -98,6 +103,7 @@ static ConDesDesc ConDes[CD_TYPE_COUNT] = {
         INVALID_STRING_ID,
         INVALID_STRING_ID,
         cdIncreasing,
+        0,
         { INVALID_STRING_ID, STATIC_FILEPOS_INITIALIZER, ADDR_SIZE_DEFAULT },
     },{
         STATIC_COLLECTION_INITIALIZER,
@@ -105,6 +111,7 @@ static ConDesDesc ConDes[CD_TYPE_COUNT] = {
         INVALID_STRING_ID,
         INVALID_STRING_ID,
         cdIncreasing,
+        0,
         { INVALID_STRING_ID, STATIC_FILEPOS_INITIALIZER, ADDR_SIZE_DEFAULT },
     },{
         STATIC_COLLECTION_INITIALIZER,
@@ -112,6 +119,7 @@ static ConDesDesc ConDes[CD_TYPE_COUNT] = {
         INVALID_STRING_ID,
         INVALID_STRING_ID,
         cdIncreasing,
+        0,
         { INVALID_STRING_ID, STATIC_FILEPOS_INITIALIZER, ADDR_SIZE_DEFAULT },
     },{
         STATIC_COLLECTION_INITIALIZER,
@@ -119,6 +127,7 @@ static ConDesDesc ConDes[CD_TYPE_COUNT] = {
         INVALID_STRING_ID,
         INVALID_STRING_ID,
         cdIncreasing,
+        0,
         { INVALID_STRING_ID, STATIC_FILEPOS_INITIALIZER, ADDR_SIZE_DEFAULT },
     },
 };
@@ -213,10 +222,25 @@ static void ConDesCreateOne (ConDesDesc* CD)
         Export* E = CollAt (&CD->ExpList, I);
 
         /* Create the fragment */
-        Fragment* F = NewFragment (FRAG_EXPR, 2, Sec);
+        /* oocc: an entry is 2 bytes unless the config asks for 4 (a
+        ** 24-bit address, in the 4 bytes a 65816 function pointer or far
+        ** data pointer takes: spec/abi-65816.md)
+        */
+        Fragment* F = NewFragment (FRAG_EXPR, CD->EntrySize? CD->EntrySize : 2, Sec);
 
         /* Set the expression pointer */
         F->Expr = E->Expr;
+
+        /* oocc#116: the export's lines, so that an error in the entry (a
+        ** far address in a 2-byte entry) names where it was defined: with
+        ** none, the error's own report failed an internal check
+        */
+        {
+            unsigned J;
+            for (J = 0; J < CollCount (&E->DefLines); ++J) {
+                CollAppend (&F->LineInfos, CollAt (&E->DefLines, J));
+            }
+        }
     }
 
     /* Define the table start as an export, offset into section is zero
@@ -341,6 +365,18 @@ void ConDesSetOrder (unsigned Type, ConDesOrder Order)
 
     /* Set the order */
     ConDes[Type].Order = Order;
+}
+
+
+
+void ConDesSetEntrySize (unsigned Type, unsigned Size)
+/* oocc: set the size of the given ConDes table's entries, 2 or 4 */
+{
+    /* Check the parameters */
+    PRECONDITION (Type <= CD_TYPE_MAX && (Size == 2 || Size == 4));
+
+    /* Set the size */
+    ConDes[Type].EntrySize = (unsigned char) Size;
 }
 
 

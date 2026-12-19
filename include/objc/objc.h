@@ -7,7 +7,7 @@
 **
 ** A method is an ordinary C function, T m (id self, SEL _cmd, ...). A send
 ** is a call of one of the messenger's entries with the method's own
-** prototype (spec/abi-65816.md section 13): C code declares the entry
+** prototype (spec/abi-65816.md section 14): C code declares the entry
 ** itself, with that prototype, so this header declares none of them.
 **
 **   _objc_msgSend             self in A and X, _cmd at 4,s

@@ -4,7 +4,7 @@
 (oocc#4), with oocc#116 (constructor tables with 24-bit entries) and oocc#118 (constant class data in a far bank).
 The runtime is oocc's own, clean-room under zlib, written from this note and from what the front end emits.
 **Built** (section 7): ld65's `SELECTORS`, the messenger and the lookup (`libsrc/objc/`, `<objc/objc.h>`), the call
-form as spec/abi-65816.md section 13 (2.0, not yet frozen), and section 5's kernel. Not yet: the class and category
+form as spec/abi-65816.md section 14 (2.0, not yet frozen), and section 5's kernel. Not yet: the class and category
 tables, which wait on oocc#116, and the front end.
 
 **Why.** The spike (oocc#3) measured a cached send at 717 cycles: about 240 at objc1's call site, about 390 in a

@@ -1,5 +1,5 @@
 ; oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
-; oocc 1.8: memchr() in assembly, in place of PDCLib's C (oocc#90): a byte at a time with 8-bit A, the count in X,
+; oocc 1.9: memchr() in assembly, in place of PDCLib's C (oocc#90): a byte at a time with 8-bit A, the count in X,
 ; about 19 cycles a byte against PDCLib's 65.
 ;
 ; void *memchr(const void *s, int c, size_t n): s in A, c at 4,s, n at 6,s; the result in A, NULL if c (as an

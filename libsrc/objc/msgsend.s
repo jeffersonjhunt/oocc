@@ -1,6 +1,6 @@
 ; oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
 ; oocc 2.0's groundwork (oocc#117): the Objective-C messenger, written from doc/design/objc-message-send.md
-; (section 3) and spec/abi-65816.md section 13. Four entries, called by JSL with the method's own prototype:
+; (section 3) and spec/abi-65816.md section 14. Four entries, called by JSL with the method's own prototype:
 ;
 ;   __objc_msgSend            self in A (low word) and X (bank), _cmd at 4,s, the method's arguments above
 ;   __objc_msgSend_stk        A and X: a struct result's hidden address (or 0), passed on; self at 4,s, _cmd at 8,s

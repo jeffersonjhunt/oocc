@@ -141,6 +141,7 @@ test/oocc/err/                   run
 test/oocc/abi/                   run
 test/oocc/asm/                   run
 test/oocc/lean/                  run oo2-lib oodos-run
+test/oocc/condes/                run oodos-run
 test/oocc/gen/                   diff
 test/oocc/diff.sh                diff
 test/oocc/large/                 large

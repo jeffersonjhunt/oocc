@@ -5,12 +5,31 @@ tag's Gitea release.
 
 ## Unreleased
 
+- **Constructor tables** (oocc#116; 2.0's groundwork): `__attribute__ ((constructor))` on a C function has crt0 call
+  it before `main()`, once the library is ready, in every model and under OODOS; assembly's `.CONSTRUCTOR name, n`
+  too, higher priorities first. ld65's `CONDES` takes `entrysize = 4`: entries of a 24-bit address in 4 bytes, as a
+  function pointer or far data pointer is stored, so a table holds functions and far data in any bank, and is
+  relocated in a `.816`; 2 stays the default, and a 2-byte table links as before. A range error in a table's entry
+  now names the line its symbol is defined on (it failed an internal check). Each crt0 is 30 bytes larger, and a
+  program with no constructors spends a few cycles more at its start. spec/abi-65816.md section 14;
+  test/oocc/condes, run in run816 in MEDIUM and LARGE and as an OODOS program.
+  **A config of your own that links one of oocc's crt0s must add the constructor table's line**, or the link fails,
+  "Unresolved external `__CONSTRUCTOR_TABLE__`":
+
+  ```
+  FEATURES {
+      CONDES: type = constructor, label = __CONSTRUCTOR_TABLE__, count = __CONSTRUCTOR_COUNT__,
+              segment = RODATA, order = decreasing, entrysize = 4;
+  }
+  ```
+
+  Every config oocc ships has it (doc/guide/ld65.md, FEATURES). A freestanding image, with no crt0, needs nothing.
 - **2.0's groundwork: the Objective-C message send** (oocc#117, doc/design/objc-message-send.md, the owner's answers
   of 2026-12-19). Nothing changes for a C program. ld65 has a `SELECTORS` feature: Objective-C selectors, imported
   as `__sel_<name>` and defined by no module, made unique at link time as 16-bit numbers, with a table of their
   names (doc/guide/ld65.md); run816's two configs have it. The runtime's messenger, in assembly (`libsrc/objc/`,
   `<objc/objc.h>`), probes a 1 KB method cache and leaves by `RTL` into the method, with a lookup in C on a miss
-  that sends `+initialize` first. The call form is spec/abi-65816.md section 13, 2.0's and not yet frozen. A cached
+  that sends `+initialize` first. The call form is spec/abi-65816.md section 14, 2.0's and not yet frozen. A cached
   send costs 179 cycles in util/bench's new msgsend kernel, 95 more than a direct call and 45 more than a call
   through a pointer (the spike's was 717). test/asm/selectors, test/oocc/c/objc.c.
 

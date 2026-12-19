@@ -11,6 +11,7 @@
 /*                D-70794 Filderstadt                                        */
 /* EMail:         uz@cc65.org                                                */
 /*                                                                           */
+/* Altered for oocc by Jefferson J Hunt @ OOE, 2026.                         */
 /*                                                                           */
 /* This software is provided 'as-is', without any expressed or implied       */
 /* warranty.  In no event will the authors be held liable for any damages    */
@@ -103,6 +104,9 @@ void ConDesSetCountSym (unsigned Type, unsigned Name);
 
 void ConDesSetOrder (unsigned Type, ConDesOrder Order);
 /* Set the sorting oder for the given ConDes table */
+
+void ConDesSetEntrySize (unsigned Type, unsigned Size);
+/* oocc: set the size of the given ConDes table's entries, 2 or 4 */
 
 int ConDesHasSegName (unsigned Type);
 /* Return true if a segment name is already defined for this ConDes type */

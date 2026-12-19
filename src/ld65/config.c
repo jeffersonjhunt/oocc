@@ -967,6 +967,7 @@ static void ParseConDes (void)
 {
     static const IdentTok Attributes [] = {
         {   "COUNT",            CFGTOK_COUNT            },
+        {   "ENTRYSIZE",        CFGTOK_ENTRYSIZE        },      /* oocc */
         {   "IMPORT",           CFGTOK_IMPORT           },
         {   "LABEL",            CFGTOK_LABEL            },
         {   "ORDER",            CFGTOK_ORDER            },
@@ -989,6 +990,7 @@ static void ParseConDes (void)
     unsigned Count   = INVALID_STRING_ID;
     unsigned Label   = INVALID_STRING_ID;
     unsigned SegName = INVALID_STRING_ID;
+    unsigned EntrySize = 2;                     /* oocc */
     ConDesImport Import;
     /* Initialize to avoid gcc warnings: */
     int Type = -1;
@@ -1003,6 +1005,7 @@ static void ParseConDes (void)
         atOrder         = 0x0008,
         atSegName       = 0x0010,
         atType          = 0x0020,
+        atEntrySize     = 0x0040,               /* oocc */
     };
     unsigned AttrFlags = atNone;
 
@@ -1040,6 +1043,18 @@ static void ParseConDes (void)
                 Import.Name = GetStrBufId (&CfgSVal);
                 Import.Pos = CfgErrorPos;
                 Import.AddrSize = ADDR_SIZE_ABS;
+                break;
+
+            case CFGTOK_ENTRYSIZE:
+                /* oocc: the bytes an entry takes: 2, as cc65's, or 4, a
+                ** 24-bit address in a 65816 pointer's 4 bytes
+                */
+                FlagAttr (&AttrFlags, atEntrySize, "ENTRYSIZE");
+                CfgAssureInt ();
+                if (CfgIVal != 2 && CfgIVal != 4) {
+                    PError (&CfgErrorPos, "ENTRYSIZE must be 2 or 4");
+                }
+                EntrySize = (unsigned) CfgIVal;
                 break;
 
             case CFGTOK_LABEL:
@@ -1129,6 +1144,7 @@ static void ParseConDes (void)
     if (AttrFlags & atOrder) {
         ConDesSetOrder (Type, Order);
     }
+    ConDesSetEntrySize (Type, EntrySize);       /* oocc */
 }
 
 

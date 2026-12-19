@@ -52,6 +52,7 @@ typedef enum {
     atNoReturn,                 /* Function does not return */
     atUnused,                   /* Symbol is unused - don't warn */
     atFormat,                   /* oocc#120: format (printf or scanf, N, M) */
+    atConstructor,              /* oocc#116: run by the start-up, before main() */
 } DeclAttrType;
 
 /* oocc#120: the archetypes of atFormat */

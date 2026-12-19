@@ -467,6 +467,18 @@ void NewFunc (SymEntry* Func, FuncDesc* D)
         }
     }
 
+    /* oocc#116: a constructor goes in the link's constructor table, which
+    ** exports it: so it needs external linkage, or two modules' static
+    ** functions of one name would clash
+    */
+    if (SymHasAttr (Func, atConstructor)) {
+        if ((Func->Flags & SC_STORAGEMASK) == SC_STATIC) {
+            Error ("A constructor can't be static: '%s'", Func->Name);
+        } else {
+            g_constructor (SymGetAsmName (Func));
+        }
+    }
+
     /* Allocate code and data segments for this function */
     Func->V.F.Seg = PushSegContext (Func);
 

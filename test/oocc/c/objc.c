@@ -1,5 +1,5 @@
 /* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
-/* oocc 2.0's groundwork (oocc#117): the Objective-C messenger (libsrc/objc/, spec/abi-65816.md section 13) and
+/* oocc 2.0's groundwork (oocc#117): the Objective-C messenger (libsrc/objc/, spec/abi-65816.md section 14) and
 ** ld65's selectors, in a program. objc.s, linked with it, holds the classes, Base and Sub (Sub's superclass), their
 ** method lists naming ld65's selectors from the assembler's side, and the sends C can't write. Each send's result is
 ** what C works out for the method it should reach: a miss, then the same send cached; a method overridden and one
