@@ -138,7 +138,8 @@ instructions generated for it, their cycles and how often each ran.
 map's), and in the module the nearest exported label or the nearest address the profile saw called. So a runtime
 helper with no exported name, such as `rt816.s`'s divide behind both `n816_udiv32` and `n816_umod32`, is listed on
 its own as `(no symbol) $020F68 in rt816.o`, and not charged to the exported label before it. Code in no module (the
-run816 ROM's) is listed as `(no symbol) bank $00`. Nothing is dropped.
+run816 ROM's) is listed as `(no symbol) bank $00`. Nothing is dropped. Under `-O`, a small static function inlined
+at its calls (oocc#126) is its callers' cycles, on its own source lines, and has no row when no copy of it is left.
 
 **`size`** needs only the `.dbg` (and the `.map` and `.lbl` for the library): the bytes in the image, each
 segment's, each function's and each C line's.

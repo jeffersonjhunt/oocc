@@ -75,6 +75,7 @@
 #include <string.h>
 
 /* common */
+#include "chartype.h"
 #include "xmalloc.h"
 
 /* cc65 */
@@ -88,6 +89,7 @@
 #include "funcdesc.h"
 #include "global.h"
 #include "opcodes.h"
+#include "segments.h"
 #include "symentry.h"
 #include "symtab.h"
 
@@ -4579,6 +4581,190 @@ static void FitBranches (CodeSeg* S)
             ++Grown;
         }
     } while (Grown > 0);
+}
+
+
+
+/*****************************************************************************/
+/*                 oocc#126: small static functions inlined                  */
+/*****************************************************************************/
+
+
+
+/* At -O, a call to a static function of this file whose code, less its RTL,
+** is at most INLINE_LIMIT bytes is replaced by that code (the owner,
+** 2026-12-19, oocc#126). compile.c's FinishCompile optimizes each function's
+** callees before it (InlineCallee names them), inlines into it before its own
+** RunOpt (InlineCalls), so the steps work across the inlined code, and then
+** asks whether it may itself be inlined (InlineMayBe). A larger body is
+** oocc#127's (-O2).
+**
+** What may be inlined is settled on the code, after its RunOpt, so it holds
+** whatever the C was. The code is straight: no label, no branch or jump, no
+** call (so no recursion, no setjmp, nothing the profiler counts as a call),
+** no inline assembly, one RTL, at its end. It doesn't touch the stack: no
+** push or pull, nothing reached by n,s, and S neither read nor moved, so its
+** one argument is in A (and X) (spec/abi-65816.md section 3) and it has no
+** locals; a variadic function (every argument on the stack) is refused by
+** its type too. It names no label of its own function (Lnnnn, Mnnnn: a static
+** local's is Mnnnn, numbered per function) and no callee-saved r4-r7. The
+** convention (section 1) leaves the registers 16 bits and D and DBR as they
+** were at its RTL, and a call may change r0-r3, Y and the flags, so what the
+** caller has around the call holds around the code.
+*/
+#define INLINE_LIMIT    16
+
+
+
+static int NamesOwnLabel (const char* Arg)
+/* True if Arg names a function's own label (Lnnnn, Mnnnn) or r4-r7 */
+{
+    const char* P = Arg;
+    if (Arg == 0) {
+        return 0;
+    }
+    while (*P) {
+        if ((P == Arg || !(IsAlNum (P[-1]) || P[-1] == '_')) &&
+            (*P == 'L' || *P == 'M') &&
+            IsXDigit (P[1]) && IsXDigit (P[2]) && IsXDigit (P[3]) && IsXDigit (P[4]) &&
+            !(IsAlNum (P[5]) || P[5] == '_')) {
+            return 1;
+        }
+        if ((P == Arg || !(IsAlNum (P[-1]) || P[-1] == '_')) &&
+            P[0] == 'r' && P[1] >= '4' && P[1] <= '7' && !(IsAlNum (P[2]) || P[2] == '_')) {
+            return 1;
+        }
+        ++P;
+    }
+    return 0;
+}
+
+
+
+static unsigned InsnBytes (const CodeEntry* E)
+/* E's bytes as ca65 makes them: its Size is an upper bound, which counts a
+** pseudo-register (r0-r7, on the direct page: spec/abi-65816.md section 5)
+** as an absolute address
+*/
+{
+    const char* A = E->Arg;
+    if ((E->AM == AM65_ABS || E->AM == AM65_ABSX || E->AM == AM65_ABSY) &&
+        A != 0 && A[0] == 'r' && A[1] >= '0' && A[1] <= '7' &&
+        (A[2] == '\0' || A[2] == '+') && E->Size > 2) {
+        return E->Size - 1;
+    }
+    return E->Size;
+}
+
+
+
+SymEntry* InlineCallee (const CodeEntry* E)
+/* For a JSL the compiler made to a static function defined in this file and
+** output, the function; else 0
+*/
+{
+    SymEntry* Sym;
+    if (E->OPC != OP65_JSL || (E->Flags & CEF_ASMLINE) != 0 ||
+        E->Arg == 0 || E->Arg[0] != '_' || E->Arg[1] == '_'               ||
+        (Sym = FindGlobalSym (E->Arg + 1)) == 0 || !IsTypeFunc (Sym->Type) ||
+        Sym->AsmName == 0 || strcmp (Sym->AsmName, E->Arg) != 0          ||
+        (Sym->Flags & SC_STORAGEMASK) != SC_STATIC                        ||
+        !SymIsOutputFunc (Sym) || Sym->V.F.Seg == 0) {
+        return 0;
+    }
+    return Sym;
+}
+
+
+
+int InlineMayBe (SymEntry* Func)
+/* True if Func, its RunOpt done, may be inlined: as this section's head says */
+{
+    CodeSeg* S = Func->V.F.Seg->Code;
+    unsigned Count = CS_GetEntryCount (S);
+    unsigned Size = 0;
+    unsigned I;
+
+    if (!S->Optimize || (Func->Flags & SC_STORAGEMASK) != SC_STATIC ||
+        (GetFuncDesc (Func->Type)->Flags & FD_VARIADIC) != 0 ||
+        Count == 0 || CS_GetEntry (S, Count - 1)->OPC != OP65_RTL) {
+        return 0;
+    }
+    for (I = 0; I < Count; ++I) {
+        const CodeEntry* E = CS_GetEntry (S, I);
+        if (CE_HasLabel (E) || E->JumpTo != 0 || (E->Flags & CEF_ASMLINE) != 0 ||
+            NamesOwnLabel (E->Arg)) {
+            return 0;
+        }
+        if (I == Count - 1) {
+            break;
+        }
+        if ((E->Info & (OF_BRA | OF_RET | OF_CALL)) != 0 ||
+            E->AM == AM65_SR || E->AM == AM65_SR_INDY) {
+            return 0;
+        }
+        switch (E->OPC) {
+            case OP65_BRK: case OP65_STP: case OP65_JMP: case OP65_JSL:
+            case OP65_JSR: case OP65_RTI: case OP65_RTL: case OP65_RTS:
+            case OP65_PEA: case OP65_PHA: case OP65_PHB: case OP65_PHD:
+            case OP65_PHK: case OP65_PHP: case OP65_PHX: case OP65_PHY:
+            case OP65_PLA: case OP65_PLB: case OP65_PLD: case OP65_PLP:
+            case OP65_PLX: case OP65_PLY: case OP65_TCD: case OP65_TCS:
+            case OP65_TSC: case OP65_TSX: case OP65_TXS: case OP65_XCE:
+                return 0;
+            default:
+                break;
+        }
+        Size += InsnBytes (E);
+        if (Size > INLINE_LIMIT) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+
+
+unsigned InlineCalls (CodeSeg* S)
+/* Each JSL in S to a function InlineMayBe passed (INL_YES) replaced by its
+** code less its RTL. The number replaced.
+*/
+{
+    unsigned Count = 0;
+    unsigned I = 0;
+    while (I < CS_GetEntryCount (S)) {
+        CodeEntry* E = CS_GetEntry (S, I);
+        SymEntry* G = InlineCallee (E);
+        CodeSeg* B;
+        unsigned N, J;
+        if (G == 0 || G == S->Func || G->V.F.Inline != INL_YES) {
+            ++I;
+            continue;
+        }
+        B = G->V.F.Seg->Code;
+        N = CS_GetEntryCount (B) - 1;
+        if (N == 0 && I + 1 >= CS_GetEntryCount (S)) {
+            /* Nothing to take a label: the call stays (never made so) */
+            ++I;
+            continue;
+        }
+        for (J = 0; J < N; ++J) {
+            const CodeEntry* F = CS_GetEntry (B, J);
+            CodeEntry* C = NewCodeEntry (F->OPC, F->AM, F->Arg, 0, F->LI);
+            C->Size  = F->Size;
+            C->Flags = F->Flags;
+            C->Num   = F->Num;
+            C->Info  = F->Info;
+            CS_InsertEntry (S, C, I + 1 + J);
+        }
+        if (N > 0 && CE_HasLabel (E)) {
+            CS_MoveLabels (S, E, CS_GetEntry (S, I + 1));
+        }
+        CS_DelEntry (S, I);
+        I += N;
+        ++Count;
+    }
+    return Count;
 }
 
 

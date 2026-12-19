@@ -1420,6 +1420,15 @@ static void Primary (ExprDesc* E)
                 /* Mark the symbol as referenced */
                 Sym->Flags |= SC_REF;
 
+                /* oocc 1.10: a function's name not followed by a call's
+                ** "(" is used other than as a direct call's callee (its
+                ** address taken, kept in an initializer): -O's inlining
+                ** keeps its out-of-line copy (oocc#126)
+                */
+                if (IsTypeFunc (Sym->Type) && CurTok.Tok != TOK_LPAREN) {
+                    Sym->Flags |= SC_ADDRUSE;
+                }
+
                 /* oocc: and count it read; a plain store to it takes that back
                 ** (hie1, plans/unused-warn.md)
                 */
