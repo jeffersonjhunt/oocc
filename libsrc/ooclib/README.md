@@ -53,7 +53,7 @@ the floating-point ones (`functions/math`, `strtod` and its kin, the `bigint`, `
 `srand()` and their seed (`libsrc/cc65/rand.c` gives cc65's sequence). Stage CF brings back what it needs. The
 headers are unchanged by the removal but one: `_OOCLIB_tzcode.h`, tzcode's declarations, went too, with the block
 of `_OOCLIB_stdinit.c` that included it (under `#ifndef __OOCC__`, so never compiled). `memcpy.c`, `memmove.c`, `memset.c` and `memcmp.c` aren't
-built either, nor since oocc 1.8 `memchr.c`, `strchr.c`, `strrchr.c` and `strcpy.c` (the library has them in assembly, `libsrc/string`) but stay for their test drivers.
+built either, nor since oocc 1.9 `memchr.c`, `strchr.c`, `strrchr.c` and `strcpy.c` (the library has them in assembly, `libsrc/string`) but stay for their test drivers.
 
 ## Bugs fixed that show only where `int` is 16 bits or `char` is unsigned
 
