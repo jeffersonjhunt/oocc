@@ -2380,8 +2380,10 @@ static unsigned OptRegTrack (CodeSeg* S)
 ** and its target), most used first, weighed by their loops' depth (1, 16 and
 ** 256 a use), as two words of a long or a pointer (keys k and k+2, used
 ** within three insns of each other, the pairs so used most often first)
-** together, or either word alone where that gains more; at most four values, one to a
-** register of 4 bytes, each only where the cycles it saves (one a use; eight
+** together, or either word alone where that gains more; a pair in a register
+** of 4 bytes of its own, a word alone in half of one, two such words to a
+** register (oocc#114), as many as r4-r7's 16 bytes hold; each value only
+** where the cycles it saves (one a use; eight
 ** more for a load copied straight into r0-r3, or pushed and then pulled into
 ** r0-r3 as a far pointer's store does: oocc#114) beat its save and restore
 ** (17 a word, and 9 to copy an argument in).
@@ -2693,7 +2695,8 @@ static unsigned OptPromoteSlots (CodeSeg* S)
     unsigned I, K;
     unsigned Changes = 0;
     int SaveBytes = 0;
-    int Order[4];               /* the values moved, by first word */
+    int Order[8];               /* the values moved, by first word */
+    unsigned char Half[8];      /* r4-r7's words taken: r4, r4+2, r5, ... */
     unsigned Values = 0;
     int Ok = 1;
 
@@ -2959,10 +2962,30 @@ static unsigned OptPromoteSlots (CodeSeg* S)
     ** a value paired with a temporary pushed below it, which gains nothing);
     ** its pairing is then undone.
     */
-    while (Ok && Values < 4) {
+    memset (Half, 0, sizeof (Half));
+    while (Ok && Values < 8) {
         long Best = 0;
         int  BestK = -1;
         int  BestPair = 0;
+        int  FreeHalf = -1;     /* a word of r4-r7 free, one beside a word taken first */
+        int  FreeWhole = -1;    /* a register of r4-r7 free */
+        for (K = 0; K < 8; K += 2) {
+            if (!Half[K] && !Half[K + 1]) {
+                if (FreeWhole < 0) {
+                    FreeWhole = (int) K;
+                }
+            } else if (!Half[K] || !Half[K + 1]) {
+                if (FreeHalf < 0) {
+                    FreeHalf = Half[K]? (int) K + 1 : (int) K;
+                }
+            }
+        }
+        if (FreeHalf < 0) {
+            FreeHalf = FreeWhole;
+        }
+        if (FreeHalf < 0) {
+            break;                              /* r4-r7 full */
+        }
         for (K = 0; K < Words; ++K) {
             long Net;
             int  M = W[K].Mate;
@@ -2975,7 +2998,7 @@ static unsigned OptPromoteSlots (CodeSeg* S)
                 BestK = (int) K;
                 BestPair = 0;
             }
-            if (M >= 0 && W[M].Key > W[K].Key) {
+            if (M >= 0 && W[M].Key > W[K].Key && FreeWhole >= 0) {
                 Net += W[M].Gain - (W[M].Key >= 4? 26 : 17);
                 if ((W[K].InLoop || W[M].InLoop) && Net > Best) {
                     Best = Net;
@@ -2991,10 +3014,16 @@ static unsigned OptPromoteSlots (CodeSeg* S)
             W[W[BestK].Mate].Mate = -1;
             W[BestK].Mate = -1;
         }
-        W[BestK].Byte = 16 + 4 * (int) Values;
-        SaveBytes += 2;
-        if (W[BestK].Mate >= 0) {
+        if (BestPair) {
+            /* a pair: a register of its own, a long or a far pointer whole */
+            W[BestK].Byte = 16 + 2 * FreeWhole;
+            Half[FreeWhole] = Half[FreeWhole + 1] = 1;
             W[W[BestK].Mate].Byte = W[BestK].Byte + 2;
+            SaveBytes += 4;
+        } else {
+            /* a word: half a register, beside another word if one is */
+            W[BestK].Byte = 16 + 2 * FreeHalf;
+            Half[FreeHalf] = 1;
             SaveBytes += 2;
         }
         Order[Values++] = BestK;
