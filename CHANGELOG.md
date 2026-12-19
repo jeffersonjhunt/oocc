@@ -47,6 +47,12 @@ tag's Gitea release.
   lets another path in. On the benchmark set it saves 0.1% to 0.5% of the cycles and 0.3% to 0.6% of the bytes;
   EDIT's P6 busy cycles fall 0.5%.
 
+- **Two kernels from DOOM in the benchmark set** (oocc#108): `column`, a textured column drawn through a colour map,
+  and `mulmid`, a 16.16 multiply built from the products of 16-bit halves, written for oocc from One Off Doom's
+  description of its hot loops (`util/bench/kernels/`). `bench.py` builds each with the host's C compiler too and
+  says so if what it prints differs from what it printed in run816. Before 1.9's code generation changes, in
+  LARGE: the column loop 205 cycles a pixel (One Off Doom's hand-written floor: 58), the multiply 3,085 cycles a call.
+
 ## 1.7.0 (2026-12-18, tag `oocc-1.7.0`)
 
 Since 1.6.0: faster code, found with 1.6's profiler and benchmark set. The runtime's 32-bit divide, an unsigned `%`
