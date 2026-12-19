@@ -31,6 +31,11 @@ tag's Gitea release.
   divide by 0 keeps the long way and gives what it gave before. Results are as before; `test/oocc/c/muldiv.c`
   gains operands just under and over 256 in both places. In P6, the multiply and divide cost 22% to 31% fewer
   cycles: EDIT's busy cycles fall 0.9%, the IDE's 2.0%.
+- **-O: a conversion done twice in a row is done once** (oocc#99, the step `DupExt`): `and #$00FF` twice, or a
+  signed char's extension (`and #$00FF / eor #$0080 / sec / sbc #$0080`) twice, as when a char just loaded is
+  compared. Each is idempotent, so the second leaves A and the flags as the first did; it goes unless a label on it
+  lets another path in. On the benchmark set it saves 0.1% to 0.5% of the cycles and 0.3% to 0.6% of the bytes;
+  EDIT's P6 busy cycles fall 0.5%.
 
 ## 1.7.0 (2026-12-18, tag `oocc-1.7.0`)
 

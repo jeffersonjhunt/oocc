@@ -812,6 +812,77 @@ static unsigned OptFarPointer (CodeSeg* S)
 
 
 
+static int SameImm (const CodeEntry* E, const char* Mnemo, unsigned long Num)
+/* True if E is Mnemo with the constant Num as its immediate operand */
+{
+    return Is (E, Mnemo) && CE_IsKnownImm (E, Num);
+}
+
+
+
+static int SignExtendAt (CodeSeg* S, unsigned I)
+/* True if entries I to I+3 are codegen.c's extension of a signed char:
+** "and #$00FF / eor #$0080 / sec / sbc #$0080"
+*/
+{
+    return I + 3 < CS_GetEntryCount (S)                   &&
+           SameImm (CS_GetEntry (S, I),   "and", 0x00FF)  &&
+           SameImm (CS_GetEntry (S, I+1), "eor", 0x0080)  &&
+           Is (CS_GetEntry (S, I+2), "sec")               &&
+           SameImm (CS_GetEntry (S, I+3), "sbc", 0x0080);
+}
+
+
+
+static unsigned OptDupExt (CodeSeg* S)
+/* A conversion done twice in a row: the second goes.
+**
+**              and     #n              and     #n
+**              and     #n
+**
+**              and     #$00FF          (a signed char's extension, the
+**              eor     #$0080          same four again after it)
+**              sec
+**              sbc     #$0080
+**
+** Each is idempotent: given what the first left in A, the second leaves A as
+** it was, and sets the flags it reads (N and Z; for the extension C and V
+** too, by its SBC) from the same operands the first's last insn had, so as
+** the first left them: nothing anywhere changes. At either width of A, as
+** long as the two run at the same width (they are next to each other, with
+** no SEP or REP between). The second must have no label on any of its
+** entries, so that every path to it comes through the first.
+*/
+{
+    unsigned Changes = 0;
+    unsigned I = 0;
+
+    while (I + 1 < CS_GetEntryCount (S)) {
+        CodeEntry* E = CS_GetEntry (S, I);
+        CodeEntry* N = CS_GetEntry (S, I+1);
+        unsigned K;
+
+        if (Is (E, "and") && CE_IsConstImm (E) && SameImm (N, "and", E->Num) && !CE_HasLabel (N)) {
+            CS_DelEntry (S, I+1);
+            ++Changes;
+            continue;
+        }
+        if (SignExtendAt (S, I) && SignExtendAt (S, I+4)) {
+            for (K = I+4; K < I+8 && !CE_HasLabel (CS_GetEntry (S, K)); ++K) {
+            }
+            if (K == I+8) {
+                CS_DelEntries (S, I+4, 4);
+                ++Changes;
+                continue;
+            }
+        }
+        ++I;
+    }
+    return Changes;
+}
+
+
+
 static unsigned OptCmpZero (CodeSeg* S)
 /* A "cmp #$0000" whose N and Z the insn before it has set already, from A,
 ** and which only a branch on Z or N reads: it goes. Its C (always 1) must be
@@ -3229,6 +3300,7 @@ static unsigned RunSteps (CodeSeg* S, int Promoted)
     if (StepOn ("LoadStore"))      Changes += OptLoadStore (S);
     if (StepOn ("TableIndex"))     Changes += OptTableIndex (S);
     if (StepOn ("CmpZero"))        Changes += OptCmpZero (S);
+    if (StepOn ("DupExt"))         Changes += OptDupExt (S);
     if (StepOn ("FarPointer"))     Changes += OptFarPointer (S);
     if (StepOn ("RegTrack"))       Changes += OptRegTrack (S);
     if (StepOn ("ShiftEight"))     Changes += OptShiftEight (S);
