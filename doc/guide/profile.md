@@ -175,7 +175,12 @@ ledger. Neither command is in the gate: they report, and never fail on a figure.
 
 **The set.** Programs from `test/corpus`, each built with `-O` and run in run816, in MEDIUM and in LARGE: `8q`,
 `cf`, `dijkstra`, `mandel`, `pr1220`, `sort`, `switch2` and `yacc` from `ref/`, and `lib_common_malloc` from `val/`
-(MEDIUM alone: in LARGE its `malloc (61000)` succeeds, as test/oocc/val.sh expects). And oocc's own tools as OODOS
+(MEDIUM alone: in LARGE its `malloc (61000)` succeeds, as test/oocc/val.sh expects). Two kernels from
+`util/bench/kernels`, built and run the same way (oocc#108), written from One Off Doom's description of DOOM's hot
+loops: `column`, a textured column drawn through a colour map (a far pointer indexed, a 32-bit step, a `count--`
+loop), and `mulmid`, a 16.16 multiply built from the products of 16-bit halves. Each is also built by the host's C
+compiler (`HOSTCC`) and run there, and must print what it printed in run816: its results are the host's arithmetic.
+`mulmid` checks each product against the host's 64-bit arithmetic there too. And oocc's own tools as OODOS
 programs, built by src/oodos-tools.sh and run on the emulated OO-2 under the pinned card (`oodosrun -p`): CC65.816
 compiling `test/corpus/ref/yacc.c` without `-O`, CA65.816 assembling the host's `yacc.s` (`-t oodos -O`), and
 LD65.816 linking its `yacc.o` with `lib/oodos.lib`. And what users of OODOS wait on (oocc#34): two of the shell's

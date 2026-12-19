@@ -3,7 +3,7 @@
 oocc's releases, newest first, and what has changed on main since the last. Each release's full notes are on its
 tag's Gitea release.
 
-## Unreleased (1.8)
+## Unreleased (1.9)
 
 - **Warnings for code ported from 32-bit machines** (oocc#120): code written for a 32-bit `int` is correct C under
   oocc and means something else. `-W +port32` (off by default) warns of a 32-bit value made a 16-bit `int`,
@@ -57,6 +57,47 @@ tag's Gitea release.
   compared. Each is idempotent, so the second leaves A and the flags as the first did; it goes unless a label on it
   lets another path in. On the benchmark set it saves 0.1% to 0.5% of the cycles and 0.3% to 0.6% of the bytes;
   EDIT's P6 busy cycles fall 0.5%.
+
+- **Two kernels from DOOM in the benchmark set** (oocc#108): `column`, a textured column drawn through a colour map,
+  and `mulmid`, a 16.16 multiply built from the products of 16-bit halves, written for oocc from One Off Doom's
+  description of its hot loops (`util/bench/kernels/`). `bench.py` builds each with the host's C compiler too and
+  says so if what it prints differs from what it printed in run816. Before 1.9's code generation changes, in
+  LARGE: the column loop 205 cycles a pixel (One Off Doom's hand-written floor: 58), the multiply 3,085 cycles a call.
+
+- **-O: `p[i]` through a far pointer reads by Y from p itself** (oocc#109, the step `FarIndex`): with `i` known to
+  be from 0 to $7FFF (an AND with a constant below $8000, as a char read is extended or `(x >> 16) & 127` is masked),
+  the element is read as `ldy i / lda [p],y`, p where it is (a pseudo-register, or its stack slot copied to r0),
+  not as `p + i` built on the stack and stored to r0. About 25 cycles less a read. An index that may be negative
+  is added in p's bank as before. The `column` kernel's loop: 205 cycles a pixel to 177 (LARGE).
+
+- **-O: a 32-bit add in place a word at a time** (oocc#110, the step `LongAdd`): `frac += step` with both longs on
+  the stack or in the direct page went through X and Y (`lda hi / tax / lda lo / clc / adc / tay / txa / adc / tax
+  / tya / sta / txa / sta`); it is now `lda / clc / adc / sta` for each word, 26 cycles where it was 45, wherever A,
+  X and Y aren't read after. A function's return now counts as reading only the registers its result is in (none
+  for `void`), so more of them are found dead there. The `column` kernel's loop: 177 cycles a pixel to 162.
+
+- **-O: `while (count--)` as a decrement and a compare** (oocc#111, the step `PostStep`): a post-decrement or
+  post-increment whose old value is tested saved the flags around a subtract (`lda / php / sec / sbc #1 / sta /
+  plp`) or kept the value in Y (`tay ... tya`). It is now `lda / dec a / sta / cmp #$FFFF` (or `inc a` to give back
+  the old value), which sets N and Z from the old value: 12 cycles on the direct page, not 20 or 17. The `column`
+  kernel's loop: 162 cycles a pixel to 157.
+
+- **-O: three kinds of dead code taken out** (oocc#112): a compare with a constant whose flags nothing reads (`cmp
+  #$8000`, a long's sign worked out before a mask drops it) and an AND, ORA or EOR with one whose result nothing reads
+  (`and #$00FF` after a char's store when A is loaded next) go in `UnusedWrites`; a transfer straight back (`tay /
+  tya`) goes in the new step `BackTransfer`. The scans that find a register dead now pass over a change of A's
+  width when A isn't among what they follow, so the flags and X and Y are followed across a char's store. The
+  `column` kernel's loop: 157 cycles a pixel to 145; the rest of the set 0.0% to 0.9% faster and 0.2% to 1.1%
+  smaller.
+
+- **A 32-bit multiply of two 16-bit values takes a 16 x 16 -> 32 multiply** (oocc#113): `n816_mul32` checks both
+  operands' high words and, when both are 0 and neither is below 256, multiplies the low words in 16 passes on A and
+  one word of the direct page, about 330 cycles; an operand below 256 is made the multiplier of the 32-bit loop (8
+  passes at most), and others take that loop as before, 6 to 15 cycles later. The choice is made in the
+  runtime, at the call, not by the compiler: it covers a product whose operands are variables known to the program
+  but not to the compiler, as each of a 16.16 multiply's four products of halves is. Results are as before. The
+  `mulmid` kernel's multiply: 3,085 cycles a call to 1,891; `mandel` 3.6% faster; `yacc`, `rand` and `hanoi` up
+  to 0.6% slower (the tests, on their small multiplies).
 
 ## 1.7.0 (2026-12-18, tag `oocc-1.7.0`)
 

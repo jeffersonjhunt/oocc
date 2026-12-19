@@ -10,7 +10,8 @@ removed at the end unless --keep): the libraries from libsrc/ and, for the OODOS
 LD65.816 by src/oodos-tools.sh, all with this tree's bin/. Nothing in the tree is written but the ledger.
 
 The set: CPU-heavy programs from test/corpus, each built with -O in MEDIUM and in LARGE and run in run816, with its
-input files beside it and stdin from /dev/null; oocc's own tools as OODOS programs; and (oocc#34) what users of OODOS
+input files beside it and stdin from /dev/null; two kernels from util/bench/kernels, run the same way, each checked
+against the same source built and run on the host (oocc#108: DOOM's column loop and its fixed-point multiply); oocc's own tools as OODOS programs; and (oocc#34) what users of OODOS
 wait on: two of the shell's commands, DIR and COPY, and OOFS.BIN, the file system under every program's files. The
 OODOS programs are each run once on the emulated OO-2 under the pinned OODOS card (test/oodos/harness.cpp, oodosrun
 -p) on a volume holding their input, the card's OOFS.BIN replaced by one this oocc built. OOFS.BIN, DIR and COPY are
@@ -86,6 +87,14 @@ CORPUS = [
     ("yacc", "ref/yacc.c"),                # a yacc-made parser on yacc.in: tables
     ("malloc", "val/lib_common_malloc.c", ("medium",)),  # the heap (in LARGE, malloc (61000) works: val.sh)
     ("rand", "val/rand.c"),                # rand()'s sequence against its C equivalent: 32-bit arithmetic
+]
+# The kernels (oocc#108): (name, source under util/bench/kernels), run as the corpus's are, in MEDIUM and LARGE. Each
+# is built by the host's C compiler too (HOSTCC, with BENCH_HOST defined) and run there: what it prints in run816
+# must be what it prints on the host, or its entry is said to have failed. Written for oocc from One Off Doom's work
+# packet's description of DOOM's hot loops, not from DOOM's sources.
+KERNELS = [
+    ("column", "column.c"),                # a textured column through a colour map: far p[i], a 32-bit step, count--
+    ("mulmid", "mulmid.c"),                # a 16.16 multiply from the 16 x 16 products of 32-bit halves
 ]
 # The OODOS programs: (name, its command line, what it writes: a file, a folder (ending in /) or None for what it
 # prints). oocc's tools' input is test/corpus/ref's yacc.c, compiled without -O (cc65 -O on the OO-2 waits for
@@ -383,7 +392,9 @@ class Variant:
         return os.path.join(self.dir, "cmds" if name[:-4] in COMMANDS else "tools", name)
 
     def jobs(self):
-        out = [(self, "corpus", c[0], c[1], m) for c in CORPUS for m in (c[2] if len(c) > 2 else MODELS)]
+        out = [(self, "corpus", c[0], os.path.join("test", "corpus", c[1]), m)
+               for c in CORPUS for m in (c[2] if len(c) > 2 else MODELS)]
+        out += [(self, "corpus", n, os.path.join("util", "bench", "kernels", f), m) for n, f in KERNELS for m in MODELS]
         if self.shared.oodos:
             out += [(self, "oodos", n, line, written) for n, line, written in OODOS]
         return out
@@ -436,7 +447,7 @@ def corpus_run(v, name, src, model):
     sh = v.shared
     d = os.path.join(v.dir, "run", "%s@%s" % (name, model))
     os.makedirs(d)
-    path = os.path.join(ROOT, "test", "corpus", src)
+    path = os.path.join(ROOT, src)
     folder = os.path.dirname(path)
     for f in os.listdir(folder):
         if f.endswith(".in"):
@@ -463,9 +474,22 @@ def corpus_run(v, name, src, model):
         printed = f.read().replace(ROOT.encode(), b"")
     with open(os.path.join(d, "p.out"), "wb") as f:
         f.write(printed)
+    if src.startswith(os.path.join("util", "bench", "kernels", "")):
+        host_check(name, model, path, d, printed)
     out = (cycles, map_bytes(os.path.join(d, "p.map")), short_hash(os.path.join(d, "p.out")))
     shutil.rmtree(d)
     return out
+
+
+def host_check(name, model, path, d, printed):
+    """A kernel's check (KERNELS): built by the host's C compiler and run, it must print what it printed in run816."""
+    cc = os.environ.get("HOSTCC", "gcc")
+    check(run([cc, "-std=c99", "-O1", "-DBENCH_HOST", "-o", os.path.join(d, "host"), path]),
+          "%s@%s: the host's %s" % (name, model, cc))
+    host = check(run([os.path.join(d, "host")], cwd=d), "%s@%s: on the host" % (name, model)).stdout
+    if host != printed:
+        raise Failed("%s@%s: printed %r, the host %r" % (name, model, printed.decode(errors="replace").strip(),
+                                                         host.decode(errors="replace").strip()))
 
 
 def oodos_run(v, name, line, written):
