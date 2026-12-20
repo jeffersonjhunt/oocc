@@ -6,9 +6,12 @@
 # repositories; prints the card image's path. card.pin is one line: the card's key in the bucket, the two sha256s
 # and the ooe-6502 kit the card goes with (the card's latest.json says them: its url, gzipSha256, imageSha256 and kit).
 #
-# Usage: ci/fetch-card.sh          the card image's path
+# Usage: ci/fetch-card.sh [--pin NAME] [--kit | --labels]
+#        ci/fetch-card.sh          the card image's path
 #        ci/fetch-card.sh --kit    the kit's name (oo2/0.12): its folder in ooe-6502 at util/run816/ooe-6502.pin
 #        ci/fetch-card.sh --labels the card's OODOS's BOOT.lbl (ld65 -Ln), for oodosrun -p (oocc issue 52)
+#   --pin NAME   the card test/oodos/NAME names, in card.pin's form, in place of card.pin's (oocc issue 140:
+#                ooap-card.pin, test/oodos/ooap.sh's card). --labels takes card.pin's card only
 #   OOCC_ASSETS_URL  where the bucket is served (default https://assets.oneoffendeavors.com)
 #   OODOS_URL        where --labels clones oodos from (default: origin's URL with oocc replaced by oodos)
 #
@@ -18,11 +21,20 @@
 # byte for byte, or the labels aren't the card's and none is given. Kept beside the card once made.
 set -e
 HERE=$(cd "$(dirname "$0")/.." && pwd)
-read -r KEY SUM ISUM KIT < "$HERE/test/oodos/card.pin"
+PINF=card.pin
+if [ "${1:-}" = --pin ]; then
+    case "${2:-}" in *.pin) ;; *) echo "fetch-card.sh: --pin takes a pin file's name in test/oodos" >&2; exit 2 ;; esac
+    case "$2" in */*) echo "fetch-card.sh: --pin takes a name, not a path" >&2; exit 2 ;; esac
+    PINF=$2
+    shift 2
+    [ "${1:-}" != --labels ] || { echo "fetch-card.sh: --labels takes card.pin's card only" >&2; exit 2; }
+fi
+[ -f "$HERE/test/oodos/$PINF" ] || { echo "fetch-card.sh: no test/oodos/$PINF" >&2; exit 2; }
+read -r KEY SUM ISUM KIT < "$HERE/test/oodos/$PINF"
 case "$KEY" in *.img.gz) ;; *) echo "fetch-card.sh: $KEY isn't a .img.gz" >&2; exit 2 ;; esac
-case "$SUM" in *[!0-9a-f]*|'') echo "fetch-card.sh: a bad sha256 in card.pin" >&2; exit 2 ;; esac
-case "$ISUM" in *[!0-9a-f]*|'') echo "fetch-card.sh: a bad image sha256 in card.pin" >&2; exit 2 ;; esac
-case "$KIT" in oo2/*) ;; *) echo "fetch-card.sh: card.pin names no oo2 kit" >&2; exit 2 ;; esac
+case "$SUM" in *[!0-9a-f]*|'') echo "fetch-card.sh: a bad sha256 in $PINF" >&2; exit 2 ;; esac
+case "$ISUM" in *[!0-9a-f]*|'') echo "fetch-card.sh: a bad image sha256 in $PINF" >&2; exit 2 ;; esac
+case "$KIT" in oo2/*) ;; *) echo "fetch-card.sh: $PINF names no oo2 kit" >&2; exit 2 ;; esac
 if [ "${1:-}" = --kit ]; then
     echo "$KIT"
     exit 0
@@ -38,14 +50,14 @@ if [ ! -f "$DIR/.oocc-fetched" ]; then
     curl -fsS -o "$DIR/card.gz" "$URL" >&2 || { echo "fetch-card.sh: can't fetch $URL" >&2; exit 1; }
     GOT=$(sha256sum "$DIR/card.gz" | cut -d' ' -f1)
     if [ "$GOT" != "$SUM" ]; then
-        echo "fetch-card.sh: $KEY's sha256 is $GOT, not card.pin's $SUM" >&2
+        echo "fetch-card.sh: $KEY's sha256 is $GOT, not $PINF's $SUM" >&2
         rm -rf "$DIR"
         exit 1
     fi
     gunzip -c "$DIR/card.gz" > "$IMG"
     GOT=$(sha256sum "$IMG" | cut -d' ' -f1)
     if [ "$GOT" != "$ISUM" ]; then
-        echo "fetch-card.sh: $KEY's image's sha256 is $GOT, not card.pin's $ISUM" >&2
+        echo "fetch-card.sh: $KEY's image's sha256 is $GOT, not $PINF's $ISUM" >&2
         rm -rf "$DIR"
         exit 1
     fi

@@ -17,10 +17,10 @@
 #           diff          test/oocc/diff.sh, -O against plain, MEDIUM at its full seed count (the owner's answer 3),
 #                         LARGE at 500
 #           oo2           test/oo2's lib and s1
-#           oodos         test/oodos's ld65, run, osh, asm, cc and prof
+#           oodos         test/oodos's ld65, run, osh, asm, cc, prof and ooap
 #           oodos-suites  test/val and test/ref as OODOS programs
 #   suites  run val ooclib ref misc large free irq split (test/oocc's, in every model each runs in: large in LARGE
-#           alone); oo2-lib oo2-s1; oodos-ld65 oodos-run oodos-osh oodos-asm oodos-cc oodos-prof; sourcedate
+#           alone); oo2-lib oo2-s1; oodos-ld65 oodos-run oodos-osh oodos-asm oodos-cc oodos-prof oodos-ooap; sourcedate
 #           (test/asm/sourcedate.sh: the tools with SOURCE_DATE_EPOCH, oocc#106); selectors (test/asm/selectors:
 #           ld65's SELECTORS feature, oocc#117)
 #   models  medium large: NAME@medium, NAME@large for a group or suite with steps in that model
@@ -70,7 +70,7 @@ ci/check-run816.sh               run816
 # chooses them itself), so a change to it chooses run816's users alone
 ci/run816.sh                     run816 native diff
 ci/fetch-pin.sh                  oo2-s1 oodos oodos-suites
-ci/fetch-card.sh                 oodos-run oodos-asm oodos-cc oodos-suites oodos-prof
+ci/fetch-card.sh                 oodos-run oodos-asm oodos-cc oodos-suites oodos-prof oodos-ooap
 
 # --- the compiler: native only since the clean fork's unit 3 (plans/clean-fork.md), so all of it is the native code
 # generator's and optimiser's, the front end included
@@ -92,6 +92,9 @@ Makefile                         asm native oo2 oodos oodos-suites
 
 # --- the native libraries: crt0 and sys per target (oo2/, oodos/), the freestanding one (free/), and the C library
 # all of them share
+# <ooap.h>'s code (oocc#140), which only a program that uses the card links
+libsrc/oodos/ooap.c              oodos-ooap
+libsrc/oodos/ooapop.s            oodos-ooap
 libsrc/oodos/                    oodos oodos-suites
 libsrc/oo2/                      oo2 split
 # each model's configs: that model's runs (run816.cfg also links large/run.sh's MEDIUM objects, which must not mix)
@@ -116,6 +119,8 @@ asminc/generic.mac               none
 
 # --- headers and configs. The native library and programs search include/
 include/oodos.h                  oodos oodos-suites
+include/ooap.h                   oodos-ooap
+include/ooap/                    oodos-ooap
 include/                         native oo2 oodos oodos-suites
 cfg/oodos.cfg                    oodos oodos-suites
 cfg/oodos-bank.cfg               oodos
@@ -124,7 +129,8 @@ cfg/oodos-bank.cfg               oodos
 util/run816/test/                run816
 util/run816/ooe-6502.pin         run816 native diff oo2 oodos oodos-suites
 util/run816/oodos.pin            oo2-s1 oodos
-util/run816/oofs.pin             oo2-s1 oodos-run oodos-asm oodos-cc oodos-suites
+util/run816/oofs.pin             oo2-s1 oodos-run oodos-asm oodos-cc oodos-suites oodos-ooap
+util/run816/ooap.pin             oodos-ooap
 util/run816/                     run816 native diff
 # the study's measuring aids (plans/oocc-on-oo2.md), which no check runs
 util/selfhost/                   none
@@ -167,11 +173,15 @@ test/oodos/osh.sh                oodos-osh
 test/oodos/asm.sh                oodos-asm
 test/oodos/cc.sh                 oodos-cc
 test/oodos/sameobj.py            oodos-asm
-test/oodos/card.pin              oodos-run oodos-asm oodos-cc oodos-suites
-test/oodos/harness.cpp           oodos-run oodos-asm oodos-cc oodos-suites oodos-prof
-test/oodos/oodos_profile.h       oodos-run oodos-asm oodos-cc oodos-suites oodos-prof
-test/oodos/oodos_heap.h          oodos-run oodos-asm oodos-cc oodos-suites oodos-prof
-test/oodos/CMakeLists.txt        oodos-run oodos-asm oodos-cc oodos-suites oodos-prof
+test/oodos/card.pin              oodos-run oodos-asm oodos-cc oodos-suites oodos-ooap
+test/oodos/ooap-card.pin         oodos-ooap
+test/oodos/harness.cpp           oodos-run oodos-asm oodos-cc oodos-suites oodos-prof oodos-ooap
+test/oodos/oodos_profile.h       oodos-run oodos-asm oodos-cc oodos-suites oodos-prof oodos-ooap
+test/oodos/oodos_heap.h          oodos-run oodos-asm oodos-cc oodos-suites oodos-prof oodos-ooap
+test/oodos/CMakeLists.txt        oodos-run oodos-asm oodos-cc oodos-suites oodos-prof oodos-ooap
+# <ooap.h>'s test (oocc#140) and its program
+test/oodos/ooap.sh               oodos-ooap
+test/oodos/apvec.c               oodos-ooap
 # oodosrun -p (oocc issue 52), -m (oocc issue 61) and -k (oocc issue 88): their test, its programs, and the commit
 # of oodos the card was built from (its labels)
 test/oodos/profile.sh            oodos-prof

@@ -224,7 +224,8 @@ $(LIBL) $(LIB2L) $(LIBD): $(FAR_L)
 # mainargs.o and args.o, linked only for a main() that takes parameters (plans/lean-start.md). The POSIX functions
 # (getcwd ... spawn) are a module each, so a program with its own of any (D-Flat's getcwd and chdir) still links
 OODOS_OBJS := $(addprefix $(WRKD)/,crt0.o mainargs.o args.o oscall.o sys.o heap.o clock.o filemode.o oserr.o \
-                fattime.o getcwd.o chdir.o getpid.o isatty.o stat.o access.o utime.o realpath.o spawn.o)
+                fattime.o getcwd.o chdir.o getpid.o isatty.o stat.o access.o utime.o realpath.o spawn.o ooap.o \
+                ooapop.o)
 OODOS_SHARED := $(filter-out $(WRKL)/heap.o $(WRKL)/_OOCLIB_filemode.o,$($(WRKL)_SHARED))
 
 $(LIBD): $(OODOS_SHARED) $(OODOS_OBJS) | $(TOP)/lib
@@ -242,8 +243,9 @@ $(WRKD)/%.o: oodos/%.c sys/oocc_sys.h oodos/oodos_lib.h $(wildcard $(TOP)/includ
 	$(CC65) $(CFLAGS) --model large -D __OOCC_LARGE__=1 -D __OODOS__=1 -o $(WRKD)/$*.s $<
 	$(CA65) -o $@ $(WRKD)/$*.s
 
-$(WRKD)/%.o: oodos/%.s Makefile | $(WRKD)
-	$(CA65) -D __OOCC_LARGE__=1 -o $@ $<
+# (ooapop.s includes include/ooap/ooap.inc, ooap's vendored header: oocc issue 140)
+$(WRKD)/%.o: oodos/%.s $(TOP)/include/ooap/ooap.inc Makefile | $(WRKD)
+	$(CA65) -D __OOCC_LARGE__=1 -I $(TOP)/include -o $@ $<
 
 $(WRKD):
 	mkdir -p $@
