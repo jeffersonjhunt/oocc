@@ -1,0 +1,58 @@
+/* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
+/* oocc 2.0's groundwork (oocc#117, oocc#118): what main.c and sub.c share. Built by cc65, the runtime is oocc's
+** (<objc/objc.h>, libsrc/objc/) and the classes are baseclass.s's and subclass.s's records; built by the host's C
+** compiler, they are host.c's, which does the same in C. */
+
+#ifndef OBJCTEST_H
+#define OBJCTEST_H
+
+#ifdef __OOCC__
+#include <objc/objc.h>
+#else
+#include "host.h"
+#endif
+
+struct pt {
+    int x, y, z;
+};
+
+OBJC_SELECTOR (add_C);
+OBJC_SELECTOR (kind_C);
+OBJC_SELECTOR (count_C);
+OBJC_SELECTOR (twice_C);
+OBJC_SELECTOR (point_C);
+OBJC_SELECTOR (sum_C);
+OBJC_SELECTOR (triple_C);
+OBJC_SELECTOR (version_C);
+
+/* The classes (in a far bank: C can't name them, so each is a far pointer the records' module gives) */
+extern const Class BaseClass, SubClass, OtherClass;
+
+/* The sends, each entry by the prototype of the methods it reaches here */
+int _objc_msgSend (id self, SEL sel, int x);
+struct pt send_point (id self, SEL sel, int k);
+int send_sum (id self, SEL sel, int n, ...);
+int super_add (id self, SEL sel, int x);
+struct pt super_point (id self, SEL sel, int k);
+
+/* What +initialize has done: Base's (sent for Sub too, which has none of its own) and Other's */
+extern int base_inits, other_inits;
+extern id base_last;
+
+/* The methods: Base's and Other's (main.c), Sub's and the category Base (Extra)'s (sub.c) */
+int base_add (id self, SEL sel, int x);
+int base_kind (id self, SEL sel, int x);
+struct pt base_point (id self, SEL sel, int k);
+int base_sum (id self, SEL sel, int n, ...);
+void base_initialize (id self, SEL sel);
+int base_count (id self, SEL sel, int x);
+int other_add (id self, SEL sel, int x);
+void other_initialize (id self, SEL sel);
+int sub_add (id self, SEL sel, int x);
+int sub_twice (id self, SEL sel, int x);
+struct pt sub_point (id self, SEL sel, int k);
+int extra_kind (id self, SEL sel, int x);
+int extra_triple (id self, SEL sel, int x);
+int extra_version (id self, SEL sel, int x);
+
+#endif
