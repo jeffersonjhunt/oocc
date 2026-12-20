@@ -21,6 +21,9 @@ tag's Gitea release.
   records' layout. test/oocc/objc (three classes and a category across two modules; it replaces
   test/oocc/c/objc.c), run in run816 in MEDIUM and LARGE, plain and `-O`, and as an OODOS program, against the
   host's build.
+- **Typed text comes out as written** (ooe-6502#73): `ooe-6502.pin` moves to c68362f, whose test API types text
+  exactly as written on every kit, so `oodosrun -k`'s `type` lines no longer come out with their letters' case
+  swapped. test/oodos/profile.sh's key script already types the text it means.
 
 ## 1.10.0 (2026-12-19, tag `oocc-1.10.0`)
 
