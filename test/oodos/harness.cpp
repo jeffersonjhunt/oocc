@@ -73,8 +73,8 @@
  * and blank lines and lines that start with '#' are skipped. The key changes go into the card's queue, which gives them
  * to the machine at the keyboard's pace, so a line's keys are typed after the last line's, whatever the waits. stderr
  * gets "keys: N of M lines played: LINE" once the run has ended, counting the key, type and screen lines: a program
- * that ends before its script does leaves the rest unplayed. The kit's keyboard starts with Caps Lock on, as the
- * OO-2's does, so a letter typed comes out in the other case.
+ * that ends before its script does leaves the rest unplayed. A type line's TEXT comes out exactly as written; a key
+ * line's letter goes by Caps Lock, which the kit's keyboard starts with on, as the OO-2's does.
  *
  * The clock (oocc issue 59): each boot's machine starts with its DS3231 at 2026-12-04 12:00:00, 0 ms into the second,
  * not at the host's time, and it runs on the machine's own cycles from there. OODOS and the programs read the clock (its
