@@ -4,8 +4,9 @@
 (oocc#4), with oocc#116 (constructor tables with 24-bit entries) and oocc#118 (constant class data in a far bank).
 The runtime is oocc's own, clean-room under zlib, written from this note and from what the front end emits.
 **Built** (section 7): ld65's `SELECTORS`, the messenger and the lookup (`libsrc/objc/`, `<objc/objc.h>`), the call
-form as spec/abi-65816.md section 14 (2.0, not yet frozen), and section 5's kernel. Not yet: the class and category
-tables, which wait on oocc#116, and the front end.
+form as spec/abi-65816.md section 14 (2.0, not yet frozen), and section 5's kernel; and (oocc#118) section 4's
+constant class data in a far bank, with the tables of classes and categories, in every config oocc ships. Not yet: the
+front end, and `+load`.
 
 **Why.** The spike (oocc#3) measured a cached send at 717 cycles: about 240 at objc1's call site, about 390 in a
 lookup in C (204 comparing 24-bit pointers), 32 in `__callr0`; it estimated about 270 with an assembly messenger and
@@ -133,9 +134,8 @@ its arguments above and `self` in A and X: what a direct `JSL` would have left; 
 
 **The miss path** (the entry doesn't match): save `self` on the stack (`PEI r0+2`, `PEI r0`), push the entry's offset
 and `_cmd`, put the class in A and X (the isa's low word, or Y's for `super`, and the bank of the receiver's isa: all
-classes share it), and call `__objc_lookup (Class, SEL, entry)` in C. It searches the class's method lists (and,
-once oocc#116 is in, its categories'), then up the superclass
-chain; it writes the cache entry (the selector last, so that a half-written entry never matches), and returns the
+classes share it), and call `__objc_lookup (Class, SEL, entry)` in C. It searches the class's categories' method
+lists, then its own (section 4), then up the superclass chain in the same way; it writes the cache entry (the selector last, so that a half-written entry never matches), and returns the
 method (an `IMP`, in A and X). A method not found gives `__objc_forward`, which reports the selector by name and
 calls `abort`. The messenger drops `_cmd`, keeps the method in `r1`, pulls `self` into `r0`, pushes the method less
 1 and leaves by `RTL`. **`+initialize`** costs the hit path nothing: the lookup runs it first, and fills no entry for
@@ -160,9 +160,37 @@ bank, constant:
    long addressing (`[dp],y`, `f:`), never through DBR: in C, through `__far` pointers in MEDIUM.
 5. **Categories** are constant too: each is a record naming its class and its method lists, listed in a CONDES
    table (oocc#116); crt0 links each into its class's state record before `main`, and clears the cache.
+   (As built: the linking is a constructor of the runtime's, run by crt0's constructor step; the cache is BSS,
+   which crt0 or OODOS's loader clears.)
 6. **OODOS's `.816`** carries the class and constant segments as data segments of their own, relocated by `o816.c`
    as it relocates any segment's long fields. What `__far` on objects (the roadmap's 2.0 item 1) adds for C is a
    way to name such objects; the front end writes these records in assembly, so the messenger doesn't wait on it.
+
+### As built (oocc#118, 2026-12-19)
+
+- **The records** (`<objc/objc.h>`, spec/abi-65816.md section 14): a class or metaclass, 24 bytes in `OBJC_CLASS`,
+  as section 7's runtime already read it; its state, 10 bytes in RAM (`DATA`, since it names its class): the
+  `+initialize` flag, the class, and the head of its category list, 0 until crt0's constructor step links it. A
+  category, 24 bytes in `OBJC_CONST`: its class, its name, its instance methods and their count, its class methods
+  and their count, and a far pointer to its state, 4 bytes in BSS (the next category of its class). Method lists,
+  names, both tables and the selector table are in `OBJC_CONST` and `OBJC_SEL`.
+- **Two CONDES tables**, of 4-byte entries, in `OBJC_CONST`: the classes (`.CONDES name, 5`: `__OBJC_CLASSTAB__`,
+  `__OBJC_CLASSCOUNT__`) and the categories (`.CONDES name, 6`: `__OBJC_CATTAB__`, `__OBJC_CATCOUNT__`). Types 3
+  and 4 are left to programs. The table of classes is read where it lies, with no work at startup: nothing needs
+  every class before `main` until `+load` is built, so a program pays for it only when it looks a class up
+  (`objc_getClass`, `libsrc/objc/getclass.c`). The table of categories is walked once, before `main`, as this
+  section says: `libsrc/objc/cattab.s` marks `_objc_link` (lookup.c) a constructor of priority 32, the highest, so
+  it runs before any constructor of C's (7), and each category is put at the head of its class's list. It is linked
+  whenever the messenger is (lookup.c calls it), and costs a program with no categories a call and a loop of none.
+- **The order a send searches** at each class, up the chain: its categories' methods (instance methods for a class,
+  class methods for a metaclass, which shares its class's state), then its own. So a category's method replaces the
+  class's of the same selector, as in Objective-C; two categories of one class that both have one are searched in
+  the reverse of their order in the table (by name), which a program shouldn't rely on.
+- **The configs**: run816's and the OO-2's put `OBJC_CLASS`, `OBJC_CONST` and `OBJC_SEL` in the image's bank beside
+  the library's code (run816.cfg and both OO-2 configs bank 2, run816-large.cfg bank 3), a bank-aligned area, so
+  every class record is in one bank. OODOS's (`oodos.cfg`, `oodos-bank.cfg`) give them a memory area, `OBJC`, and so
+  a `.816` segment, of their own, `OBJC_CLASS` first with `align = $10000`; a program with Objective-C has one
+  segment fewer for code. Each has `SELECTORS` and the two `CONDES` lines (doc/guide/ld65.md).
 
 ## 5. Measurement plan
 
@@ -173,7 +201,8 @@ each method, so cc65 emits section 1's call form itself; the selectors ld65's, s
 (LARGE can't make a 16-bit constant of an address in a static initializer). Built on the host (`BENCH_HOST`), the same file links a lookup in C in place of the messenger, and must print
 what it prints in run816, as every kernel's check does. Its loops, 1,000 times each, in functions of their own:
 
-- a cached send; a class method; a `nil` receiver (`super` needs Y, which C can't set: test/oocc/c/objc.s does it);
+- a cached send; a class method; a `nil` receiver (`super` needs Y, which C can't set: test/oocc/objc/subclass.s
+  does it);
 - a miss each time (its entry cleared before each send, against a control that clears another entry), the method
   found at entry 1 and one class up;
 - the same method called directly, and through a pointer (`__callr0`), and an empty loop.
@@ -211,7 +240,7 @@ the kernel measures the call form as the compiler emits it.
   1,024 bytes of BSS, and `_objc_flush`), `selname.s` (`sel_getName`) and `lookup.c` (`_objc_lookup`,
   `_objc_forward`: 741 bytes in MEDIUM, 859 in LARGE). A class's state record holds its `+initialize` flag and its
   class; a metaclass shares its class's. Tests: `test/oocc/c/objc.c` with `objc.s` (run.sh links an assembly source
-  beside a test).
+  beside a test; test/oocc/objc/ since oocc#118).
 - **Measured** by the kernel with `-O`, cycles a call above the empty loop, MEDIUM and LARGE alike but for the miss:
 
   | | MEDIUM | LARGE |
@@ -228,3 +257,30 @@ the kernel measures the call form as the compiler emits it.
   pointer, against the spike's 717 (4.3 times). The spike's loop, whose call through a pointer took 165, would show
   about 210 a send (165 and the 45 a send costs over a call through a pointer), under the estimate of 270. A miss is the C lookup's, once a class
   and selector.
+- **oocc#118, built** (section 4, "As built"): the records constant in `OBJC_CLASS` and `OBJC_CONST`, the tables of
+  classes and categories, categories and `objc_getClass` (`cattab.s`, `classtab.s`, `getclass.c`; `lookup.c` 1,277
+  bytes in MEDIUM, 1,395 in LARGE, with `_objc_link` and the categories' search). Every config oocc ships has the
+  `SELECTORS` and `CONDES` lines. Tests: `test/oocc/objc/` (three classes and a category across two modules, against
+  the host's build with a runtime in C), in run816 in both models, plain and `-O`, and as `OBJC.816` under OODOS
+  (test/oodos/run.sh).
+- **Measured again**, the kernel with `-O`, cycles a call above the empty loop (the miss less its control): a cached
+  send **179** in both models, as before; a miss, the method at entry 1, about 1,000 in MEDIUM and 1,160 in LARGE
+  (about 900 and 1,060 before), and one class up about 1,220 and 1,380 (1,050 and 1,210): the state record's category
+  list is read at each class. With test/oocc/objc's classes (a loop of its own, by hand, less a control that clears
+  another entry), MEDIUM then LARGE:
+
+  | A miss | MEDIUM | LARGE |
+  |---|---|---|
+  | a class with no categories, its method 1 | about 1,000 | about 1,160 |
+  | the category's method 1 | about 1,340 | about 1,500 |
+  | Base's own method 1, after its category's 2 | about 1,560 | about 1,720 |
+  | from Sub, past its 3, to Base's category's method 1 | about 1,650 | about 1,810 |
+  | from Sub, past its 3 and the category's 2, to Base's method 3 | about 1,950 | about 2,110 |
+
+- **The bytes a class costs.** A class of m methods (instance and class) and a name of L characters: its two
+  records (48), its methods (6 m) and its name (L + 1) were in `RODATA`, in the data bank (in MEDIUM its image in bank
+  2 as well), and its state (6) in `DATA`: Base, with 6 methods, 89 and 6, 95 bytes of the data bank. Now the same 89
+  and its entry in the table of classes (4) are in the far bank, 93 bytes, and only its state, 10 bytes, is in the
+  data bank. A category of k methods: its record (24), 6 k and its name in the far bank, its entry in the table of
+  categories (4) too, and 4 bytes of BSS. The runtime adds the constructor table's entry (4 bytes of `RODATA`) and
+  `cattab.s`'s 11 bytes of code.

@@ -1,9 +1,12 @@
 /* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
 /*
 ** oocc 2.0's groundwork (oocc#117): the messenger's miss (msgsend.s), written
-** from doc/design/objc-message-send.md (section 3). _objc_lookup finds a
-** method by its selector in a class's method list, then its superclass's and
-** up, writes the cache entry the messenger probed, and returns the method. The
+** from doc/design/objc-message-send.md (sections 3 and 4). _objc_lookup finds
+** a method by its selector in a class's categories' method lists, then its own,
+** then its superclass's in the same way and up, writes the cache entry the
+** messenger probed, and returns the method. A metaclass's are its class's
+** categories' class methods. _objc_link, a constructor (cattab.s), links each
+** category into its class's state record before main(). The
 ** first send to a class sends it +initialize first, its superclass's before
 ** it; until then no entry for it is written. A method not found is
 ** _objc_forward's, which says so and stops the program.
@@ -30,13 +33,75 @@ void _objc_forward (id self, SEL sel);
 
 
 
-static IMP find (Class cls, SEL sel)
-/* The method for sel, from cls up, or 0 */
+/* ld65's table of categories (.CONDES type 6): its address, from cattab.s, and
+** its count, an absolute symbol's value
+*/
+const struct objc_category __far * const __far *_objc_cattab (void);
+extern const char _OBJC_CATCOUNT__[];
+
+
+
+void _objc_link (void)
+/* Before main() (cattab.s's constructor): put each category at the head of its
+** class's list
+*/
+{
+    const struct objc_category __far * const __far *t = _objc_cattab ();
+    const struct objc_category __far *c;
+    struct objc_class_state __far *st;
+    unsigned n;
+
+    for (n = (unsigned) (unsigned long) _OBJC_CATCOUNT__; n != 0; --n, ++t) {
+        c = *t;
+        st = c->cls->state;
+        c->state->next = st->categories;
+        st->categories = c;
+    }
+}
+
+
+
+static IMP catsearch (const struct objc_category __far *c, int meta, SEL sel)
+/* The method for sel in a class's categories, c the first: their class
+** methods for a metaclass (meta), else their instance methods; or 0
+*/
 {
     const struct objc_method __far *m;
     unsigned n;
 
+    for (; c != 0; c = c->state->next) {
+        if (meta) {
+            m = c->class_methods;
+            n = c->class_method_count;
+        } else {
+            m = c->methods;
+            n = c->method_count;
+        }
+        for (; n != 0; --n, ++m) {
+            if (m->sel == sel) {
+                return m->imp;
+            }
+        }
+    }
+    return 0;
+}
+
+
+
+static IMP find (Class cls, SEL sel)
+/* The method for sel, from cls up, or 0: at each class, its categories' first */
+{
+    const struct objc_method __far *m;
+    const struct objc_category __far *c;
+    struct objc_class_state __far *st;
+    unsigned n;
+    IMP imp;
+
     for (; cls != Nil; cls = cls->super_class) {
+        st = cls->state;
+        if ((c = st->categories) != 0 && (imp = catsearch (c, st->cls != cls, sel)) != 0) {
+            return imp;
+        }
         m = cls->methods;
         for (n = cls->method_count; n != 0; --n, ++m) {
             if (m->sel == sel) {

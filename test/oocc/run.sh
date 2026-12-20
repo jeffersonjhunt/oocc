@@ -2,7 +2,7 @@
 # oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
 # oocc's native 65816 tests: each test/oocc/c/*.c is compiled with cc65, assembled, linked with
 # the native library (lib/oocc-medium.lib: crt0, the runtime and the C library), and with the assembly source of the
-# same name beside it if there is one (c/objc.s, oocc#117), and run in run816, in a work folder
+# same name beside it if there is one, and run in run816, in a work folder
 # of its own (files it writes go there) with the words of its "args: ..." comment, if it has one, after the image
 # and stdin from /dev/null; its exit code must be the one its "expect: N" comment gives. It has 10,000,000 cycles,
 # or the number its "cycles: N" comment gives (C4(c): qsortbig.c).
@@ -44,6 +44,9 @@
 # CODE2 (another bank), with early.s (a constructor of priority 20) and data2.s, linked by the model's config with a
 # far data table added (CONDES type 3, 4-byte entries), must exit 0, and say what the host's build of main.c and
 # other.c (gcc's constructors) says.
+# Objective-C (oocc#117, oocc#118), test/oocc/objc/: main.c and sub.c, with baseclass.s and subclass.s (three classes
+# and a category, constant in OBJC_CLASS and OBJC_CONST, across two modules), linked by the model's config, must exit
+# 0, and say what the host's build of main.c and sub.c with host.c (the same classes and a runtime in C) says.
 # cl65 builds ret42.c for run816 in one line, its config and library named alone (found in cfg/ and lib/ beside
 # bin/) and the model by --model, and it must exit 42 (plans/clean-fork.md, unit 5's answers 3 and 4).
 # The model options (spec/abi-65816.md 9.1): cc65 -t oodos with --model medium, in either order, must stop at once,
@@ -309,6 +312,35 @@ else
     set -e
     if [ "$rc" -ne 0 ] || [ "$hrc" -ne 0 ] || ! cmp -s "$W/condes.out" "$W/condes-host.out"; then
         echo "condes: exit $rc (the host's $hrc), said '$(cat "$W/condes.out")', the host '$(cat "$W/condes-host.out")'"
+        fail=$((fail + 1))
+    else
+        pass=$((pass + 1))
+    fi
+fi
+# Objective-C (oocc#117, oocc#118): two modules of classes and a category, against the host's build
+C=$H/objc
+if ! { "$BIN/cc65" $MODEL $OOCC_OPT $INC -W -unused-param -o "$W/objc-main.s" "$C/main.c" &&
+        "$BIN/cc65" $MODEL $OOCC_OPT $INC -W -unused-param -o "$W/objc-sub.s" "$C/sub.c" &&
+        "$BIN/ca65" -o "$W/objc-main.o" "$W/objc-main.s" &&
+        "$BIN/ca65" -o "$W/objc-sub.o" "$W/objc-sub.s" &&
+        "$BIN/ca65" -o "$W/objc-baseclass.o" "$C/baseclass.s" &&
+        "$BIN/ca65" -o "$W/objc-subclass.o" "$C/subclass.s" &&
+        "$BIN/ld65" -C "$L/$CFGNAME.cfg" -o "$W/objc.bin" "$W/objc-main.o" "$W/objc-sub.o" "$W/objc-baseclass.o" \
+            "$W/objc-subclass.o" "$L/$LIBNAME.lib" &&
+        "${HOSTCC:-gcc}" -std=c99 -O1 -idirafter "$H/../../include" -o "$W/objc-host" "$C/main.c" "$C/sub.c" \
+            "$C/host.c"; } >"$W/objc.log" 2>&1; then
+    echo "objc: the build failed: $(cat "$W/objc.log")"
+    fail=$((fail + 1))
+else
+    set +e
+    (cd "$W" && "$RUN816" -x 10000000 objc.bin </dev/null >objc.out 2>&1)
+    rc=$?
+    "$W/objc-host" >"$W/objc-host.out" 2>&1
+    hrc=$?
+    set -e
+    if [ "$rc" -ne 0 ] || [ "$hrc" -ne 0 ] || ! cmp -s "$W/objc.out" "$W/objc-host.out"; then
+        echo "objc: exit $rc (the host's $hrc), said:"
+        diff "$W/objc-host.out" "$W/objc.out" | head -20
         fail=$((fail + 1))
     else
         pass=$((pass + 1))

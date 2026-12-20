@@ -50,15 +50,20 @@ struct objc_method {
     IMP         imp;
 };
 
+struct objc_category;
+
 /* What changes of a class: in RAM, one a class, shared with its metaclass */
 #define OBJC_INITIALIZED        0x0001
 struct objc_class_state {
-    unsigned    flags;          /* OBJC_INITIALIZED once +initialize is sent */
-    Class       cls;            /* the class (not the metaclass) */
+    unsigned                            flags;          /* OBJC_INITIALIZED once +initialize is sent */
+    Class                               cls;            /* the class (not the metaclass) */
+    const struct objc_category __far    *categories;    /* its categories, linked before main(); Nil at first */
 };
 
-/* A class or a metaclass: 24 bytes, constant. Every class and metaclass of
-** a program is in one bank, so the low word of its address names it.
+/* A class or a metaclass: 24 bytes, constant, in the segment OBJC_CLASS. Every
+** class and metaclass of a program is in one bank, so the low word of its
+** address names it. Each class (not a metaclass) is listed in ld65's table of
+** classes, .CONDES type 5: __OBJC_CLASSTAB__, __OBJC_CLASSCOUNT__ entries.
 */
 struct objc_class {
     Class                               isa;            /* the metaclass (a metaclass's: the root's) */
@@ -69,6 +74,31 @@ struct objc_class {
     unsigned                            instance_size;
     struct objc_class_state __far       *state;
 };
+
+/* What changes of a category: in RAM (BSS), one a category */
+struct objc_category_state {
+    const struct objc_category __far    *next;          /* the class's next category */
+};
+
+/* A category: 24 bytes, constant, in the segment OBJC_CONST, listed in ld65's
+** table of categories, .CONDES type 6: __OBJC_CATTAB__, __OBJC_CATCOUNT__
+** entries. Before main(), the runtime (a constructor of priority 32) links
+** each into its class's state record. A send searches a class's categories'
+** methods before its own (a category's method replaces the class's), then
+** its superclass's in the same way.
+*/
+struct objc_category {
+    Class                               cls;            /* the class (not the metaclass) it adds to */
+    const char __far                    *name;
+    const struct objc_method __far      *methods;       /* instance methods */
+    unsigned                            method_count;
+    const struct objc_method __far      *class_methods;
+    unsigned                            class_method_count;
+    struct objc_category_state __far    *state;
+};
+
+/* The class named name, from ld65's table of classes; Nil if there is none */
+Class objc_getClass (const char __far *name);
 
 /* The selector's name, from ld65's table */
 const char __far *sel_getName (SEL sel);

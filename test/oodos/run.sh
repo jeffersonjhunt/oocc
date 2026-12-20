@@ -48,6 +48,10 @@
 # CONDES.816 is test/oocc/condes/main.c and other.c (oocc#116): a constructor in each, run by crt0 before main(), one
 # of them calling malloc() and printf(); compared with the host's build (gcc's constructors) in the same way.
 #
+# OBJC.816 is test/oocc/objc/ (oocc#118, oocc#4's done-when): an Objective-C program of two modules, its classes and a
+# category constant in the .816's OBJC segment (lib/oodos.cfg), sent messages through oodos.lib's runtime; compared
+# with the host's build (host.c, a runtime in C) in the same way.
+#
 # DATABANK.816 (databank.c; plans/o816-layouts.md) is linked by lib/oodos.cfg with `align = $10000' on RODATA, so
 # that its data segment is bank-aligned: it says whether its code and data are in different banks and its data at
 # its bank's start, from its own addresses, and is compared with the host's in the same way. BANKS.816 is the same
@@ -106,6 +110,10 @@ cp "$W/host/SPLIT.816" "$W/host/SPLIT9.816"
 # Constructor tables (oocc#116): two modules, a constructor each
 "$BIN/cl65" -t oodos -O -o "$W/CONDES.816" "$R/test/oocc/condes/main.c" "$R/test/oocc/condes/other.c"
 "$HOSTCC" -std=c99 -O1 -o "$W/host/CONDES.816" "$R/test/oocc/condes/main.c" "$R/test/oocc/condes/other.c"
+# Objective-C (oocc#118): two modules of classes and a category, and the host's build with a runtime in C
+O=$R/test/oocc/objc
+"$BIN/cl65" -t oodos -O -I "$R/include" -o "$W/OBJC.816" "$O/main.c" "$O/sub.c" "$O/baseclass.s" "$O/subclass.s"
+"$HOSTCC" -std=c99 -O1 -idirafter "$R/include" -o "$W/host/OBJC.816" "$O/main.c" "$O/sub.c" "$O/host.c"
 # The lean start's, each with its map
 mkdir "$W/LEAN" "$W/host/LEAN"
 for f in "$R"/test/oocc/lean/*.c "$H"/lean/*.c; do
@@ -140,6 +148,7 @@ POSIX.816
 SPLIT.816
 SPLIT9.816
 CONDES.816
+OBJC.816
 LEAN/RET7.816
 LEAN/NONL.816
 LEAN/EXIT3.816
@@ -162,7 +171,7 @@ echo in >"$W/IN.TXT"
 
 # The volume
 "$W/mkfs.oofs" -q -s 2048K -b 1024 -n 2048 -L Tests -T 2026-12-04T12:00:00 "$W/TESTS.IMG"
-for f in RUNNER.816 FIRST.816 POSIX.816 SPLIT.816 SPLIT9.816 CONDES.816 DATABANK.816 BANKS.816 LIST.TXT; do "$W/oofs" "$W/TESTS.IMG" cp "$W/$f" ":/$f"; done
+for f in RUNNER.816 FIRST.816 POSIX.816 SPLIT.816 SPLIT9.816 CONDES.816 OBJC.816 DATABANK.816 BANKS.816 LIST.TXT; do "$W/oofs" "$W/TESTS.IMG" cp "$W/$f" ":/$f"; done
 "$W/oofs" "$W/TESTS.IMG" mkdir :/DIR
 "$W/oofs" "$W/TESTS.IMG" cp "$W/IN.TXT" :/DIR/IN.TXT
 "$W/oofs" "$W/TESTS.IMG" mkdir :/LEAN

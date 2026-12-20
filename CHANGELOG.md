@@ -3,6 +3,25 @@
 oocc's releases, newest first, and what has changed on main since the last. Each release's full notes are on its
 tag's Gitea release.
 
+## Unreleased
+
+- **2.0's groundwork: constant class data in a far bank, with tables of classes and categories** (oocc#118,
+  doc/design/objc-message-send.md section 4). **A preview of oocc 2.0, not frozen**, as 1.10.0's message send was.
+  Nothing changes for a C program. Class and metaclass records go in `OBJC_CLASS`, every one in one bank, and their
+  method lists, names and categories in `OBJC_CONST`: constant, read where they lie, out of the data bank. A
+  category (`struct objc_category`) adds instance and class methods to a class, and replaces the class's own of the
+  same selector, the subclasses' sends included; `objc_getClass` finds a class by name. ld65 lists every class and
+  category a module marks (`.CONDES name, 5` and `6`) in two tables of far pointers; before `main()` a constructor of
+  the runtime's links each category into its class's state record, which grows from 6 bytes to 10 (a hand-written
+  1.10 state record needs the 4 more, 0). Every config oocc ships for a crt0 (run816's, the OO-2's and OODOS's) now
+  has `SELECTORS`, the two tables and the three segments; under OODOS they are a `.816` segment of their own,
+  `OBJC`, bank-aligned, so a program with Objective-C has one segment fewer for code. **A config of your own that links
+  the Objective-C runtime needs the new lines** (doc/guide/ld65.md, FEATURES). A cached send is unchanged, 179
+  cycles; a miss costs more (doc/design/objc-message-send.md section 7). spec/abi-65816.md section 14 gives the
+  records' layout. test/oocc/objc (three classes and a category across two modules; it replaces
+  test/oocc/c/objc.c), run in run816 in MEDIUM and LARGE, plain and `-O`, and as an OODOS program, against the
+  host's build.
+
 ## 1.10.0 (2026-12-19, tag `oocc-1.10.0`)
 
 Since 1.9.0: `-O` inlines small static functions; constructors, which every crt0 now runs before `main()`, with ld65's
