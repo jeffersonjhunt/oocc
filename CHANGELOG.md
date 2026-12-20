@@ -19,7 +19,7 @@ tag's Gitea release.
   the card fitted (oodosrun's new `-a`), bit for bit, and the two refusals. Its card is a pin of its own,
   `test/oodos/ooap-card.pin` (`ci/fetch-card.sh --pin`), an OODOS 2.14 beta card with group `$15`; when 2.14 is
   published, `card.pin` moves to it for every suite and `ooap-card.pin` goes. `util/run816/ooe-6502.pin` moves to
-  ooe-6502 `dc09e39`, for the test API's OO-AP switch (0.14.0) and kit `oo2/0.13`.
+  ooe-6502 `c68362f`, for the test API's OO-AP switch (0.14.0), kit `oo2/0.13` and exact typing.
 
 - **2.0's groundwork: constant class data in a far bank, with tables of classes and categories** (oocc#118,
   doc/design/objc-message-send.md section 4). **A preview of oocc 2.0, not frozen**, as 1.10.0's message send was.
