@@ -5,6 +5,19 @@ tag's Gitea release.
 
 ## Unreleased
 
+- **The OO-AP from C** (oocc#140, CF1 of the OO-AP plan): `<ooap.h>`, in `oodos.lib`, gives a program under OODOS
+  2.15 or later the OO-2's math card through OODOS's group `$15`: `ooap_open`, `ooap_require` and `ooap_close`, and
+  the card's scalar operations on 32-bit values held as plain bits (`uint32_t`, IEEE single, or MBF32, INT32 or
+  FIXED by `ooap_format`): add, subtract, multiply, divide, compare, square root, floor and truncate; sin, cos, tan,
+  atan, atan2, exp and log; conversions between any of the card's formats; and numbers as text and back
+  (`ooap_ftoa`, `ooap_atof`). No compiler float is needed. A program that needs the card and can't have it says
+  "OO-AP in use" when another program holds it, or "OO-AP required" when there is none, and exits with 1
+  (`ooap_require`). The library drives the card's registers itself, with no system call per operation: about 340
+  cycles an add, a multiply or a divide on the emulated card, the call included. The card's names come from ooap's
+  own header, vendored in `include/ooap/` from ooap at `util/run816/ooap.pin` (ooap-0.5). doc/oodos.md, "The
+  OO-AP". `test/oodos/ooap.sh` runs ooap's test vectors for C's mode through the library on the emulated OO-2 with
+  the card fitted (oodosrun's new `-a`), bit for bit, and the two refusals.
+
 - **2.0's groundwork: constant class data in a far bank, with tables of classes and categories** (oocc#118,
   doc/design/objc-message-send.md section 4). **A preview of oocc 2.0, not frozen**, as 1.10.0's message send was.
   Nothing changes for a C program. Class and metaclass records go in `OBJC_CLASS`, every one in one bank, and their

@@ -4,7 +4,8 @@
  * @brief oocc C6(a) and C6(b): programs built by cl65 -t oodos run under OODOS 2.x on the emulated OO-2
  *        (plans/c6-oodos-programs.md, part 6 and C6(b)), against ooe-6502's test API, as test/oo2's runners are.
  *
- *   oodosrun [-x CYCLES] [-d DIR] [-v FILE] [-p FILE] [-m] [-l BOOT.lbl] [-k SCRIPT] KIT CARD VOLUME STACK [KEYS...]
+ *   oodosrun [-x CYCLES] [-d DIR] [-v FILE] [-p FILE] [-m] [-a] [-l BOOT.lbl] [-k SCRIPT] KIT CARD VOLUME STACK
+ *            [KEYS...]
  *
  * CARD is OODOS's published card (ci/fetch-card.sh); VOLUME an OOFS image (test/oodos/run.sh and suites.sh make it
  * with mkfs.oofs and oofs, from the oofs pin), which is added to the card's FAT side as TESTS.IMG, in memory: the
@@ -75,6 +76,9 @@
  * gets "keys: N of M lines played: LINE" once the run has ended, counting the key, type and screen lines: a program
  * that ends before its script does leaves the rest unplayed. The kit's keyboard starts with Caps Lock on, as the
  * OO-2's does, so a letter typed comes out in the other case.
+ *
+ * With -a (oocc issue 140), the OO-AP, the math card, is fitted at each boot: the test API's OO-AP switch (set_ooap),
+ * which fits the kit's `ooap` line; without it the switch is off, as it is by default, and module 5 is empty.
  *
  * The clock (oocc issue 59): each boot's machine starts with its DS3231 at 2026-12-04 12:00:00, 0 ms into the second,
  * not at the host's time, and it runs on the machine's own cycles from there. OODOS and the programs read the clock (its
@@ -346,11 +350,13 @@ int main(int argc, char **argv)
 {
     uint64_t limit = 0;
     std::string dir, volout, profile, labels, keyscript;
-    bool heap = false;
+    bool heap = false, ooap = false;
     int a = 1;
     for (; a + 1 < argc && argv[a][0] == '-'; a += 2)
         if (std::strcmp(argv[a], "-m") == 0)
             heap = true, --a; // (no value)
+        else if (std::strcmp(argv[a], "-a") == 0)
+            ooap = true, --a; // (no value)
         else if (std::strcmp(argv[a], "-x") == 0)
             limit = std::strtoull(argv[a + 1], nullptr, 0);
         else if (std::strcmp(argv[a], "-d") == 0)
@@ -368,7 +374,7 @@ int main(int argc, char **argv)
     if (argc - a < 4 || argv[a][0] == '-' || (!profile.empty() && (labels.empty() || dir.empty())) ||
         (heap && labels.empty()))
     {
-        std::fprintf(stderr, "usage: oodosrun [-x CYCLES] [-d DIR] [-v FILE] [-p FILE] [-m] [-l BOOT.lbl] [-k SCRIPT] "
+        std::fprintf(stderr, "usage: oodosrun [-x CYCLES] [-d DIR] [-v FILE] [-p FILE] [-m] [-a] [-l BOOT.lbl] [-k SCRIPT] "
                              "KIT CARD VOLUME STACK [KEYS...]\n       (-p needs -l and -d, -m needs -l)\n");
         return 2;
     }
@@ -431,6 +437,7 @@ int main(int argc, char **argv)
     // A new machine, the card as it was given, and the runner started after the first `skip` runs. @return why not
     auto boot = [&](int skip) -> std::string {
         rig = std::make_unique<Rig>();
+        rig->set_ooap(ooap); // before the kit is loaded, which fits the card
         com = Com1{rig.get(), "", 0};
         media = std::make_shared<ooe::emu::MemoryMedia>(card, "card");
         if (!rig->load_kit(kit) || !rig->insert_sd(media))

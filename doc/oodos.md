@@ -137,6 +137,61 @@ this):
   a few of OODOS's 512 memory runs, not hundreds. Free blocks are kept in lists by size, so `malloc` and `free` take
   about the same time however large the heap. Everything is freed when the program ends.
 
+## The OO-AP
+
+The OO-AP is the OO-2's math card: floating-point arithmetic, conversions, the transcendentals, and numbers as text.
+`<ooap.h>` gives a C program the card's scalar operations through OODOS's group `$15` (OODOS 2.15; the OODOS 2.x
+Programmer's Guide, chapter 7, "The OO-AP"). It is in `oodos.lib`, so a program that doesn't use the card doesn't
+link it, and it needs no `float` from the compiler.
+
+```
+#include <stdio.h>
+#include <ooap.h>
+
+int main(void)
+{
+    char t[32];
+
+    ooap_require();                                     /* or "OO-AP required", and exit(1) */
+    ooap_ftoa(ooap_div(0x40490FDBul, 0x40000000ul), t); /* pi / 2, as text */
+    puts(t);
+    return 0;
+}
+```
+
+- **Taking the card.** One program holds the card at a time. `ooap_open()` takes it in C's mode: nearest-even
+  rounding, every result rounded to 24 bits. It returns 0, or OODOS's error: `E_NODEV` with no card (or one OODOS
+  doesn't drive), `E_BUSY` when another program holds it, `E_IO` for a card that failed OODOS's check, `E_NOFUNC` on
+  an OODOS without the group. `ooap_require()` is the same for a program that can't go on without the card: it
+  writes "OO-AP in use" (for `E_BUSY`) or "OO-AP required" (any other failure) to stderr and exits with 1.
+  `ooap_close()` gives the card back. A program that ends holding it gives it back however it ends, and OODOS
+  clears its registers, so no number passes to the next program.
+- **Values** are `uint32_t`, a number's bits: IEEE single, a `float`'s bits, unless `ooap_format()` chose MBF32
+  (GW-BASIC's single), INT32 or FIXED (16.16). The card keeps IEEE single as a storage format, not IEEE arithmetic:
+  it has no infinities, NaNs or denormals. An infinity loads as the largest value and a NaN as 0 (OPERR); a result
+  past the range saturates (OVF), and one below it flushes to 0 (UNF).
+- **The operations:** `ooap_add`, `ooap_sub`, `ooap_mul`, `ooap_div`, `ooap_cmp` (-1, 0 or 1), `ooap_sqrt`,
+  `ooap_floor` and `ooap_trunc`; `ooap_sin`, `ooap_cos`, `ooap_tan`, `ooap_atan`, `ooap_atan2` (and the magnitude),
+  `ooap_exp` and `ooap_log`, within 1 ulp (tan within 2 where |cos x| < 2^-8); `ooap_convert` between any two of
+  the card's formats (MBF40, IEEE32, INT8, INT16, INT32, FIXED, MBF32 and MBF64), with `ooap_fromlong` and
+  `ooap_tolong`; and `ooap_ftoa` and `ooap_atof`, a number as text and back, as GW-BASIC's `STR$` and `VAL` write
+  and read a single.
+- **Errors.** After each operation `ooap_errcode` holds the card's ERRCODE bits (`OOAP_EC_OVF`, `_UNF`, `_DZ`,
+  `_OPERR` ...): the command's, ORed with those of the store of its result, as ooap's test vectors give them. A
+  divide by 0 sets DZ and gives the largest value of the dividend's sign.
+- **The card's names** (`OOAP_FMT_*`, `OOAP_EC_*`, `OOAP_C_*` and the registers' offsets) are ooap's own header's,
+  which `<ooap.h>` includes: `include/ooap/`, vendored by ooap's `make_vendor.py` from ooap at `util/run816/ooap.pin`.
+- **Speed.** The library drives the card's registers itself, with no system call per operation; the arithmetic and
+  the transcendentals are in assembly (`libsrc/oodos/ooapop.s`). On the emulated card an add, a multiply or a divide
+  takes about 340 cycles a call, the call included; GW-BASIC's own single-precision add, multiply and divide take
+  about 370, 1,700 and 3,300 on the CPU. A program that uses the card links about 2 KB of the library.
+
+`test/oodos/ooap.sh` holds the pin and the vendored headers to ooap with ooap's `tools/check_pin.py`, then runs
+`APVEC.816` (`test/oodos/apvec.c`) on the emulated OO-2. With the card fitted (`oodosrun -a`), ooap's test vectors
+at the pin for C's mode (the sets `basic`, `edge` and `card`) run through the library, and every record must match bit
+for bit. With the card held by another program, a program that needs it must say "OO-AP in use"; with no card,
+"OO-AP required".
+
 ## The freestanding library, for an image with no crt0
 
 OODOS's own C that the kernel enters (`OOFS.BIN`) has no program start: no crt0, no system layer, no heap. It
