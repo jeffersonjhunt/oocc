@@ -1,7 +1,8 @@
 #!/bin/sh
 # oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
-# oocc issue 140: <ooap.h> (libsrc/oodos/ooap.c), the OO-AP from C, under OODOS 2.x on the emulated OO-2, on the card
-# card.pin names with its kit (as run.sh runs its programs). First ooap at util/run816/ooap.pin (ci/fetch-pin.sh) and
+# oocc issue 140: <ooap.h> (libsrc/oodos/ooap.c, ooapop.s), the OO-AP from C, under OODOS 2.x on the emulated OO-2,
+# on the card ooap-card.pin names with its kit (ci/fetch-card.sh --pin ooap-card.pin), an OODOS with group $15, which
+# card.pin's doesn't have yet. First ooap at util/run816/ooap.pin (ci/fetch-pin.sh) and
 # the headers vendored from it, include/ooap/, are held to the pin by ooap's own tools/check_pin.py. Then APVEC.816
 # (apvec.c), on a volume made as run.sh makes its own:
 #
@@ -32,8 +33,8 @@ OOAP=$(sh "$R/ci/fetch-pin.sh" ooap)
 python3 -I "$OOAP/tools/check_pin.py" "$R/util/run816/ooap.pin" "$OOAP" "$R/include/ooap" ||
     { echo "FAIL: util/run816/ooap.pin or include/ooap/ doesn't hold"; exit 1; }
 OOFS=$(sh "$R/ci/fetch-pin.sh" oofs)
-CARD=$(sh "$R/ci/fetch-card.sh")
-KIT=$(sh "$R/ci/fetch-card.sh" --kit)
+CARD=$(sh "$R/ci/fetch-card.sh" --pin ooap-card.pin)
+KIT=$(sh "$R/ci/fetch-card.sh" --pin ooap-card.pin --kit)
 PIN=$(head -1 "$R/util/run816/ooe-6502.pin")
 OOE=${OOCC_CACHE:-$HOME/.cache/oocc}/ooe-6502-$PIN
 B816=$(mktemp -d "${TMPDIR:-/tmp}/oocc-ooap-run816.XXXXXX")

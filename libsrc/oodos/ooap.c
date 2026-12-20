@@ -1,7 +1,7 @@
 /* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
 /*
 ** oocc (oocc issue 140): <ooap.h>, the OO-AP from C under OODOS 2.x. OODOS's
-** group $15 (OODOS 2.15; the Programmer's Guide, chapter 7, "The OO-AP")
+** group $15 (OODOS 2.14; the Programmer's Guide, chapter 7, "The OO-AP")
 ** gives the card to one program at a time and the address of its registers;
 ** the holder drives the scalar unit itself, as ooap's host contract gives it
 ** (contracts/host.md, at util/run816/ooap.pin): an operand into OPBUF in FMT's
@@ -26,7 +26,7 @@
 #define OOAP 0                          /* the register block's offsets, from ooap's header */
 #include <ooap.h>
 
-/* Group $15's functions (OODOS 2.15's os.h AP_INFO, AP_OPEN and AP_CLOSE) */
+/* Group $15's functions (OODOS 2.14's os.h AP_INFO, AP_OPEN and AP_CLOSE) */
 #define FN_OPEN         0x1501u
 #define FN_CLOSE        0x1502u
 

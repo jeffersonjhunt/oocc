@@ -53,7 +53,12 @@ unsigned ooap_format (unsigned fmt);
 
 /* What the last operation said: its ERRCODE, the command's bits ORed with
 ** those of the store of its result (OOAP_EC_OVF, _UNF, _DZ, _OPERR, ...), as
-** ooap's test vectors give them
+** ooap's test vectors give them. For a two-operand operation (add, subtract,
+** multiply, divide, compare, atan2) the load of the first operand isn't in
+** it: an IEEE infinity or NaN as the first operand loads as the largest value
+** or 0 without OPERR, where as the second it sets OPERR. A conversion's,
+** ooap_fromlong's, ooap_tolong's and ooap_ftoa's load is the operation, and in
+** it.
 */
 extern unsigned char ooap_errcode;
 

@@ -140,7 +140,7 @@ this):
 ## The OO-AP
 
 The OO-AP is the OO-2's math card: floating-point arithmetic, conversions, the transcendentals, and numbers as text.
-`<ooap.h>` gives a C program the card's scalar operations through OODOS's group `$15` (OODOS 2.15; the OODOS 2.x
+`<ooap.h>` gives a C program the card's scalar operations through OODOS's group `$15` (OODOS 2.14; the OODOS 2.x
 Programmer's Guide, chapter 7, "The OO-AP"). It is in `oodos.lib`, so a program that doesn't use the card doesn't
 link it, and it needs no `float` from the compiler.
 
@@ -177,8 +177,10 @@ int main(void)
   `ooap_tolong`; and `ooap_ftoa` and `ooap_atof`, a number as text and back, as GW-BASIC's `STR$` and `VAL` write
   and read a single.
 - **Errors.** After each operation `ooap_errcode` holds the card's ERRCODE bits (`OOAP_EC_OVF`, `_UNF`, `_DZ`,
-  `_OPERR` ...): the command's, ORed with those of the store of its result, as ooap's test vectors give them. A
-  divide by 0 sets DZ and gives the largest value of the dividend's sign.
+  `_OPERR` ...): the command's, ORed with those of the store of its result, as ooap's test vectors give them. So
+  for an operation of two operands the first's load isn't in it: an IEEE infinity or NaN as the first operand loads
+  as the largest value or 0 without OPERR, while as the second it sets OPERR. A divide by 0 sets DZ and gives the
+  largest value of the dividend's sign.
 - **The card's names** (`OOAP_FMT_*`, `OOAP_EC_*`, `OOAP_C_*` and the registers' offsets) are ooap's own header's,
   which `<ooap.h>` includes: `include/ooap/`, vendored by ooap's `make_vendor.py` from ooap at `util/run816/ooap.pin`.
 - **Speed.** The library drives the card's registers itself, with no system call per operation; the arithmetic and
@@ -186,7 +188,9 @@ int main(void)
   takes about 340 cycles a call, the call included; GW-BASIC's own single-precision add, multiply and divide take
   about 370, 1,700 and 3,300 on the CPU. A program that uses the card links about 2 KB of the library.
 
-`test/oodos/ooap.sh` holds the pin and the vendored headers to ooap with ooap's `tools/check_pin.py`, then runs
+`test/oodos/ooap.sh` runs on a card of its own, `test/oodos/ooap-card.pin` (`ci/fetch-card.sh --pin`), an OODOS
+2.14 beta card with group `$15`, until 2.14 is published and `card.pin` moves to it. It holds the pin and the
+vendored headers to ooap with ooap's `tools/check_pin.py`, then runs
 `APVEC.816` (`test/oodos/apvec.c`) on the emulated OO-2. With the card fitted (`oodosrun -a`), ooap's test vectors
 at the pin for C's mode (the sets `basic`, `edge` and `card`) run through the library, and every record must match bit
 for bit. With the card held by another program, a program that needs it must say "OO-AP in use"; with no card,
