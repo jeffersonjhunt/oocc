@@ -172,11 +172,11 @@ if [ "$seen" != "$1 $2 $(($1 * 256))" ] || [ "$1" -lt 8 ] || [ "$2" -lt 2 ]; the
     echo "FAIL: oodosrun -m's heap ($seen) isn't PAGES.816's own count by MEM_INFO ($said)"
     exit 1
 fi
-# -k: KEYS.816's line, typed on the USB keyboard by a key script (Caps Lock is on from power-up: letters swapped)
+# -k: KEYS.816's line, typed on the USB keyboard by a key script
 mkdir -p "$W/k"
 "$BIN/cl65" -t oodos -O -o "$W/k/KEYS.816" "$H/keys.c"
 printf 'KEYS.816\n' >"$W/k/LIST.TXT"
-printf '# Hello, keys! and Enter\nwait 200\ntype hELLO, KEYS\nkey E1+1E\nwait 100\nkey 28\n' >"$W/k/keys.txt"
+printf '# Hello, keys! and Enter\nwait 200\ntype Hello, keys\nkey E1+1E\nwait 100\nkey 28\n' >"$W/k/keys.txt"
 "$W/mkfs.oofs" -q -s 1024K -b 1024 -n 4096 -L Tests -T 2026-12-04T12:00:00 "$W/k.img"
 for f in KEYS.816 LIST.TXT; do "$W/oofs" "$W/k.img" cp "$W/k/$f" ":/$f"; done
 "$W/oofs" "$W/k.img" cp "$W/a/RUNNER.816" :/RUNNER.816
