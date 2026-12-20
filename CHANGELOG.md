@@ -3,7 +3,16 @@
 oocc's releases, newest first, and what has changed on main since the last. Each release's full notes are on its
 tag's Gitea release.
 
-## Unreleased
+## 1.10.0 (2026-12-19, tag `oocc-1.10.0`)
+
+Since 1.9.0: `-O` inlines small static functions; constructors, which every crt0 now runs before `main()`, with ld65's
+`CONDES` taking 24-bit entries (**a linker config of your own that links one of oocc's crt0s must add the `CONDES`
+line below**); and, as a preview of oocc 2.0, not frozen and open to change before 2.0, ld65's `SELECTORS` feature
+and the Objective-C runtime's message send (`<objc/objc.h>`, `libsrc/objc/`). On the benchmark set, from 1.9.0's
+ledger to 1.10.0's: CC65.816 1.3% faster (0.8% larger), CA65.816 1.3% faster, LD65.816 0.4% slower and 2.0%
+larger (ld65's `SELECTORS` code); DIR, COPY and OOFS.BIN as before on the same files; every program 30 bytes
+larger and 9 cycles longer at its start (crt0's constructor call). Programs give the same results as before. `-O2`
+and `-Os` (oocc#127) and `--opt-off` (oocc#128) are in 1.11, not this release.
 
 - **Constructor tables** (oocc#116; 2.0's groundwork): `__attribute__ ((constructor))` on a C function has crt0 call
   it before `main()`, once the library is ready, in every model and under OODOS; assembly's `.CONSTRUCTOR name, n`
@@ -11,7 +20,7 @@ tag's Gitea release.
   function pointer or far data pointer is stored, so a table holds functions and far data in any bank, and is
   relocated in a `.816`; 2 stays the default, and a 2-byte table links as before. A range error in a table's entry
   now names the line its symbol is defined on (it failed an internal check). Each crt0 is 30 bytes larger, and a
-  program with no constructors spends a few cycles more at its start. spec/abi-65816.md section 14;
+  program with no constructors spends a few cycles more at its start. spec/abi-65816.md section 13;
   test/oocc/condes, run in run816 in MEDIUM and LARGE and as an OODOS program.
   **A config of your own that links one of oocc's crt0s must add the constructor table's line**, or the link fails,
   "Unresolved external `__CONSTRUCTOR_TABLE__`":
@@ -34,7 +43,8 @@ tag's Gitea release.
   (0.03% slower, 3 bytes larger, from the library). `SB_AtUnchecked` (an argument on the stack) and `GetUnqualRawTypeCode` (19 bytes) are left to oocc#127.
   test/oocc/c/inline.c.
 - **2.0's groundwork: the Objective-C message send** (oocc#117, doc/design/objc-message-send.md, the owner's answers
-  of 2026-12-19). Nothing changes for a C program. ld65 has a `SELECTORS` feature: Objective-C selectors, imported
+  of 2026-12-19). **A preview of oocc 2.0, not frozen:** `SELECTORS`, `<objc/objc.h>` and `libsrc/objc/` may change
+  before 2.0. Nothing changes for a C program. ld65 has a `SELECTORS` feature: Objective-C selectors, imported
   as `__sel_<name>` and defined by no module, made unique at link time as 16-bit numbers, with a table of their
   names (doc/guide/ld65.md); run816's two configs have it. The runtime's messenger, in assembly (`libsrc/objc/`,
   `<objc/objc.h>`), probes a 1 KB method cache and leaves by `RTL` into the method, with a lookup in C on a miss
