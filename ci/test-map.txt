@@ -94,6 +94,7 @@ Makefile                         asm native oo2 oodos oodos-suites
 # all of them share
 # <ooap.h>'s code (oocc#140), which only a program that uses the card links
 libsrc/oodos/ooap.c              oodos-ooap
+libsrc/oodos/ooapop.s            oodos-ooap
 libsrc/oodos/                    oodos oodos-suites
 libsrc/oo2/                      oo2 split
 # each model's configs: that model's runs (run816.cfg also links large/run.sh's MEDIUM objects, which must not mix)
