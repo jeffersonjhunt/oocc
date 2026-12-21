@@ -121,6 +121,7 @@ static void Usage (void)
             "  --list-warnings\t\tList available warning types for -W\n"
             "  --local-strings\t\tEmit string literals immediately\n"
             "  --model model\t\t\tThe memory model: medium or large (oocc)\n"
+            "  --opt-off name[,...]\t\tTurn these optimizer steps off (oocc)\n"
             "  --rodata-name seg\t\tSet the name of the RODATA segment\n"
             "  --signed-chars\t\tDefault characters are signed\n"
             "  --standard std\t\tLanguage standard (c89, c99, cc65)\n"
@@ -330,6 +331,26 @@ static void OptCodeSize (const char* Opt, const char* Arg)
         AbEnd ("Argument for %s is invalid", Opt);
     }
     IS_Set (&CodeSizeFactor, Factor);
+}
+
+
+
+static void OptOptOff (const char* Opt, const char* Arg)
+/* oocc#128: --opt-off Name[,Name...] (or --opt-off=...): those optimizer
+** steps off, as OOCC_OPT_OFF turns them off; given again, more are added
+*/
+{
+    if (Arg[0] == '\0') {
+        AbEnd ("Argument for %s is empty: name a step of the optimizer", Opt);
+    }
+    if (OptOffList == 0) {
+        OptOffList = xstrdup (Arg);
+    } else {
+        size_t Len = strlen (OptOffList);
+        OptOffList = xrealloc (OptOffList, Len + strlen (Arg) + 2);
+        OptOffList[Len] = ',';
+        strcpy (OptOffList + Len + 1, Arg);
+    }
 }
 
 
@@ -659,6 +680,7 @@ int main (int argc, char* argv[])
         { "--list-warnings",        0,      OptListWarnings         },
         { "--local-strings",        0,      OptLocalStrings         },
         { "--model",                1,      OptModel                },
+        { "--opt-off",              1,      OptOptOff               },
         { "--rodata-name",          1,      OptRodataName           },
         { "--signed-chars",         0,      OptSignedChars          },
         { "--standard",             1,      OptStandard             },
@@ -703,7 +725,11 @@ int main (int argc, char* argv[])
             switch (Arg[1]) {
 
                 case '-':
-                    LongOption (&I, OptTab, sizeof(OptTab)/sizeof(OptTab[0]));
+                    if (strncmp (Arg, "--opt-off=", 10) == 0) {
+                        OptOptOff ("--opt-off", Arg + 10);
+                    } else {
+                        LongOption (&I, OptTab, sizeof(OptTab)/sizeof(OptTab[0]));
+                    }
                     break;
 
                 case 'd':

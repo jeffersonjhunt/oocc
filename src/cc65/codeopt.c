@@ -4544,13 +4544,14 @@ static unsigned CodeSize (CodeSeg* S)
 
 
 int StepOn (const char* Name)
-/* A step is on unless OOCC_OPT_OFF names it (a list, any separator), for
-** finding which one a wrong result comes from. No step's name is part of
-** another's.
+/* A step is on unless OOCC_OPT_OFF or --opt-off (oocc#128) names it (a list,
+** any separator), for finding which one a wrong result comes from. No step's
+** name is part of another's.
 */
 {
     const char* Off = getenv ("OOCC_OPT_OFF");
-    return Off == 0 || strstr (Off, Name) == 0;
+    return (Off == 0 || strstr (Off, Name) == 0) &&
+           (OptOffList == 0 || strstr (OptOffList, Name) == 0);
 }
 
 

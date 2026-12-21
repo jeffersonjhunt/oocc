@@ -58,11 +58,14 @@
 # the model is MEDIUM, with -t oodos LARGE: each imports its marker and defines its macro (__OOCC_MEDIUM__,
 # __OOCC_LARGE__), as --model medium and large do; cl65 passes --model to the compiler. oocc 1.0's --data-model,
 # removed in 1.6, must be refused by cc65 and cl65 alike, writing nothing, the error naming the --model to use.
+# --opt-off (oocc#128): inline.c at -O with cc65 --opt-off=Inline, --opt-off Inline and cl65's two forms must give
+# what OOCC_OPT_OFF=Inline gives, which must differ from -O's with every step on.
 # cc65, ca65 and ld65 started by a bare name (argv[0] with no '/') that PATH doesn't find must still build ret42.c:
 # each looks for its own folder on PATH, and looped for ever when no folder held it (src/common/searchpath.c,
 # SearchPathBin). python3 starts them so, PATH an empty folder, each given 60 seconds.
 # The checks that depend on neither the model nor -O (calls.s, HelperReads's names, emptydef.s, err/'s files, the
-# model options, the bare names) run once, in MEDIUM without OOCC_OPT; the others in every model, plain and -O.
+# model options, --opt-off, the bare names) run once, in MEDIUM without OOCC_OPT; the others in every model, plain
+# and -O.
 #
 # Usage: test/oocc/run.sh RUN816 BINDIR
 # OOCC_OPT: options given to every native compile here, "-O" for the optimizer's run (C3(c), plans/c3-optimiser.md
@@ -677,6 +680,29 @@ for n in medium large; do
         pass=$((pass + 1))
     fi
 done
+# --opt-off (oocc#128): cc65's --opt-off=Inline and --opt-off Inline, and cl65's, give what OOCC_OPT_OFF=Inline
+# gives; and that output isn't -O's with every step on, so the step was really turned off
+optoff() {
+    out=$1; shift
+    # shellcheck disable=SC2086 # options are words
+    env -u OOCC_OPT_OFF "$@" -O $MODEL $INC -o "$W/$out.s" "$H/c/inline.c" 2>"$W/$out.err"
+}
+if optoff on "$BIN/cc65" && optoff env env OOCC_OPT_OFF=Inline "$BIN/cc65" &&
+        ! cmp -s "$W/on.s" "$W/env.s"; then
+    for c in "cc65 --opt-off=Inline" "cc65 --opt-off Inline" "cl65 -S --opt-off=Inline" "cl65 -S --opt-off Inline"; do
+        # shellcheck disable=SC2086 # options are words
+        if optoff opt "$BIN/${c%% *}" ${c#* } && cmp -s "$W/opt.s" "$W/env.s"; then
+            pass=$((pass + 1))
+        else
+            echo "$c: $(cat "$W/opt.err"), expected OOCC_OPT_OFF=Inline's output"
+            fail=$((fail + 1))
+        fi
+    done
+else
+    echo "cc65 -O inline.c with OOCC_OPT_OFF=Inline and without: $(cat "$W/on.err" "$W/env.err" 2>/dev/null)," \
+        "expected two outputs that differ"
+    fail=$((fail + 1))
+fi
 # Each tool by a bare name PATH doesn't find (its own folder searched for on PATH, which looped for ever)
 mkdir "$W/nopath"
 bare() {
