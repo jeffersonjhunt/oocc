@@ -5,6 +5,14 @@ tag's Gitea release.
 
 ## Unreleased
 
+- **A far long's unused high word no longer read** (oocc#148): under `-O`, a long read through a far pointer (every
+  pointer in LARGE, a `__far` one in MEDIUM) whose high word is dropped, `p->l & 0xFF`, loaded the high word into A
+  and replaced it at once by the low word's load. That load goes now (`ldy #n / lda [rN],y` straight before
+  `lda [rN]` through the same pointer). A volatile object's reads all stay: the compiler marks the loads of a
+  volatile read through a far pointer, and the optimizer never removes a marked load. On the benchmark set, against
+  main: LARGE's programs 0.01% to 0.78% fewer cycles and about 70 bytes smaller (the library's `printf` and `scanf`
+  code), CC65.816 0.30% faster, `msgsend` 0.6% faster in both models. `test/oocc/c/farword.c`.
+
 - **`--opt-off`** (oocc#128): `cc65 --opt-off Name[,...]` (or `--opt-off=Name,...`) turns those optimizer steps
   off, as `OOCC_OPT_OFF=Name,...` does, for finding which step a wrong result comes from or what a step is worth;
   cl65 passes it to the compiler. The variable stays. doc/guide/cc65.md, "Optimizing". `test/oocc/run.sh` checks

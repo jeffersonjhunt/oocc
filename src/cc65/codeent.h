@@ -62,6 +62,7 @@
 #define CEF_USERMARK    0x0001U         /* Generic mark by user functions */
 #define CEF_NUMARG      0x0002U         /* Insn has numerical argument */
 #define CEF_ASMLINE     0x0008U         /* oocc: natively, from an inline asm line */
+#define CEF_VOLATILE    0x0010U         /* oocc#148: reads a volatile object: never removed */
 
 /* Code entry structure */
 typedef struct CodeEntry CodeEntry;
