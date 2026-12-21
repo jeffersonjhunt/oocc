@@ -1110,6 +1110,28 @@ static unsigned OptCmpZero (CodeSeg* S)
 
 
 
+static int FarLowLoad (CodeSeg* S, unsigned I, const char* Reg)
+/* True if entry I on is "lda [Reg]", or "ldy #n / lda [Reg],y", with no
+** label: the low word of the long whose high word was read just before
+*/
+{
+    CodeEntry* E;
+    if (I >= CS_GetEntryCount (S)) {
+        return 0;
+    }
+    E = CS_GetEntry (S, I);
+    if (Is (E, "ldy") && E->AM == AM65_IMM && !CE_HasLabel (E) &&
+        I + 1 < CS_GetEntryCount (S)) {
+        E = CS_GetEntry (S, I+1);
+        return Is (E, "lda") && E->AM == AM65_ZP_INDLY && !CE_HasLabel (E) &&
+               strcmp (E->Arg, Reg) == 0;
+    }
+    return Is (E, "lda") && E->AM == AM65_ZP_INDL && !CE_HasLabel (E) &&
+           strcmp (E->Arg, Reg) == 0;
+}
+
+
+
 static unsigned OptUnusedWrites (CodeSeg* S)
 /* A transfer, or a load of a constant, a stack slot or a pseudo-register,
 ** whose every result (the register, N and Z) is dead: it goes. So does a
@@ -1118,7 +1140,12 @@ static unsigned OptUnusedWrites (CodeSeg* S)
 ** drops the sign, "and #$00FF" after a char's store when A is loaded next). Loads from
 ** other memory stay, as reading it may matter: so does a load through a
 ** pseudo-register ([r0],y in the large data model; (r0),y), which reads what
-** it points to, and an indexed one (as SameSlot has it).
+** it points to, and an indexed one (as SameSlot has it). But not a far
+** long's high word, "lda [rN],y" straight before "lda [rN]" (or "ldy #n /
+** lda [rN],y") whose result replaces it, which does go (oocc#148: a long
+** read through a far pointer whose high word is dropped, "p->l & $FF"): the
+** object is still read, by the next load, as a cast of it to a 16-bit type
+** reads it. Its "ldy" then goes too, if Y is dead.
 */
 {
     unsigned Changes = 0;
@@ -1134,7 +1161,9 @@ static unsigned OptUnusedWrites (CodeSeg* S)
               Is (E, "and") || Is (E, "ora") || Is (E, "eor")) && E->AM == AM65_IMM) ||
             ((Is (E, "lda") || Is (E, "ldx") || Is (E, "ldy"))              &&
              (E->AM == AM65_IMM || E->AM == AM65_SR                          ||
-              ((E->AM == AM65_ZP || E->AM == AM65_ABS) && IsReg (E->Arg))));
+              ((E->AM == AM65_ZP || E->AM == AM65_ABS) && IsReg (E->Arg))))   ||
+            (Is (E, "lda") && E->AM == AM65_ZP_INDLY && IsReg (E->Arg)        &&
+             FarLowLoad (S, I+1, E->Arg));
 
         /* A label on it doesn't matter: from any path that reaches it, its
         ** results go only where its own path goes on

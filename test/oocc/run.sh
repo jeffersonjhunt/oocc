@@ -18,6 +18,8 @@
 # DeadBank).
 # Under -O in LARGE, c/farptrarg.c's getindex() must have no PHX, PHA or n,s load: its pointer used from A and X
 # (oocc#101, FarPointer).
+# Under -O in LARGE, c/farword.c's low() and lowat() must have no "lda [rN],y" straight before another load through
+# rN, "lda [rN]" or "ldy #n / lda [rN],y": a far long's high word loaded and not used (oocc#148, UnusedWrites).
 # Under -O, c/loopkind.c's counted() must keep a word in r4-r7 (oocc#101, PromoteSlots by the kind of loop).
 # Under -O, c/dupext.c's isnl() and isminus() must have no "and #$00FF" or signed char extension twice in a row
 # (oocc#99, DupExt).
@@ -231,6 +233,16 @@ case " $OOCC_OPT " in
                 pass=$((pass + 1))
             else
                 echo "c/farptrarg.c, -O: getindex() pushes its pointer and reads it back (or no farptrarg.s)"
+                fail=$((fail + 1))
+            fi
+            # oocc#148, UnusedWrites: low() and lowat() load no far long's high word they replace straight after
+            if [ -f "$W/farword.s" ] && grep -q '^\.proc.*_lowat' "$W/farword.s" &&
+                ! awk '/^\.proc\t_low(at)?:/ { p = 1 } /^\.endproc/ { p = 0 } /\.dbg/ { next }
+                    p && prev ~ /lda[ \t]+\[r[0-7]\],y$/ && $0 ~ /^\t(lda[ \t]+\[r[0-7]\]|ldy)/ { found = 1 }
+                    { prev = $0 } END { exit !found }' "$W/farword.s"; then
+                pass=$((pass + 1))
+            else
+                echo "c/farword.c, -O: low() or lowat() loads a far long's high word it doesn't use (or no farword.s)"
                 fail=$((fail + 1))
             fi
         fi
