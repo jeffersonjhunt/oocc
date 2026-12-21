@@ -9,8 +9,8 @@ W65C816S in native mode, with its own C library. The tools keep cc65's names. Ea
 - [Getting started](../getting-started.md): building oocc, a first program for OODOS and for run816, the data
   models, where the libraries and configs are, and the environment variables.
 - [C programs for OODOS 2.x](../oodos.md): `cl65 -t oodos`, `<oodos.h>`, what a program links, its stack, command
-  line, files and heap, the OO-AP math card (`<ooap.h>`), the freestanding library, ld65's `.816` format, and ca65
-  and ld65 as OODOS programs.
+  line, files and heap, the OO-AP math card (`<ooap.h>`), sixel images (`<sixel.h>`), the freestanding library,
+  ld65's `.816` format, and ca65 and ld65 as OODOS programs.
 
 ## The tools
 

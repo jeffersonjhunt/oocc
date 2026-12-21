@@ -225,7 +225,7 @@ $(LIBL) $(LIB2L) $(LIBD): $(FAR_L)
 # (getcwd ... spawn) are a module each, so a program with its own of any (D-Flat's getcwd and chdir) still links
 OODOS_OBJS := $(addprefix $(WRKD)/,crt0.o mainargs.o args.o oscall.o sys.o heap.o clock.o filemode.o oserr.o \
                 fattime.o getcwd.o chdir.o getpid.o isatty.o stat.o access.o utime.o realpath.o spawn.o ooap.o \
-                ooapop.o)
+                ooapop.o sixel.o sixquant.o)
 OODOS_SHARED := $(filter-out $(WRKL)/heap.o $(WRKL)/_OOCLIB_filemode.o,$($(WRKL)_SHARED))
 
 $(LIBD): $(OODOS_SHARED) $(OODOS_OBJS) | $(TOP)/lib
