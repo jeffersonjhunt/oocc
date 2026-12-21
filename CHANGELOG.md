@@ -5,6 +5,11 @@ tag's Gitea release.
 
 ## Unreleased
 
+- **`--opt-off`** (oocc#128): `cc65 --opt-off Name[,...]` (or `--opt-off=Name,...`) turns those optimizer steps
+  off, as `OOCC_OPT_OFF=Name,...` does, for finding which step a wrong result comes from or what a step is worth;
+  cl65 passes it to the compiler. The variable stays. doc/guide/cc65.md, "Optimizing". `test/oocc/run.sh` checks
+  that both forms, in cc65 and cl65, give what `OOCC_OPT_OFF=Inline` gives.
+
 - **Sixel images from C** (oocc#143): `<sixel.h>`, in `oodos.lib`, writes a sixel image, which OODOS 2.14's
   terminals draw. `sixel_write` takes an indexed image (a byte a pixel) and a palette of up to 256 RGB colours and
   writes the string, `ESC P` ... `ESC \`, to any stream: `stdout` shows it on the screen, a file keeps it. Bands of

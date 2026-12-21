@@ -796,6 +796,7 @@ static void Usage (void)
             "  --no-utf8\t\t\tDisable use of UTF-8 in diagnostics\n"
             "  --obj file\t\t\tLink this object file\n"
             "  --obj-path path\t\tSpecify an object file search path\n"
+            "  --opt-off name[,...]\t\tTurn these optimizer steps off (oocc)\n"
             "  --rodata-name seg\t\tSet the name of the RODATA segment\n"
             "  --signed-chars\t\tDefault characters are signed\n"
             "  --stack-size n\t\tSet the stack's bytes (__STACKSIZE__)\n"
@@ -1122,6 +1123,14 @@ static void OptModel (const char* Opt attribute ((unused)), const char* Arg)
 
 
 
+static void OptOptOff (const char* Opt attribute ((unused)), const char* Arg)
+/* Handle the --opt-off option (oocc#128): passed to the compiler */
+{
+    CmdAddArg2 (&CC65, "--opt-off", Arg);
+}
+
+
+
 static void OptNoTargetLib (const char* Opt attribute ((unused)),
                             const char* Arg attribute ((unused)))
 /* Disable the target library */
@@ -1311,6 +1320,7 @@ int main (int argc, char* argv [])
         { "--no-utf8",             0, OptNoUtf8             },
         { "--obj",                 1, OptObj                },
         { "--obj-path",            1, OptObjPath            },
+        { "--opt-off",             1, OptOptOff             },
         { "--rodata-name",         1, OptRodataName         },
         { "--signed-chars",        0, OptSignedChars        },
         { "--stack-size",          1, OptStackSize          },
@@ -1370,7 +1380,11 @@ int main (int argc, char* argv [])
             switch (Arg [1]) {
 
                 case '-':
-                    LongOption (&I, OptTab, sizeof(OptTab)/sizeof(OptTab[0]));
+                    if (strncmp (Arg, "--opt-off=", 10) == 0) {
+                        OptOptOff ("--opt-off", Arg + 10);
+                    } else {
+                        LongOption (&I, OptTab, sizeof(OptTab)/sizeof(OptTab[0]));
+                    }
                     break;
 
                 case 'C':

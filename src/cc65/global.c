@@ -54,6 +54,7 @@ unsigned char DumpUserMacros    = 0;    /* Output user macros */
 unsigned char PreprocessOnly    = 0;    /* Just preprocess the input */
 unsigned char DataModelLarge    = 0;    /* oocc: natively, the large data model */
 unsigned      CodeBankLimit     = 61440;/* oocc: natively, the most code a segment gets before the next */
+char*         OptOffList        = 0;    /* oocc#128: --opt-off's step names */
 
 /* Stackable options */
 IntStack WritableStrings    = INTSTACK(0);  /* Literal strings are r/w */
