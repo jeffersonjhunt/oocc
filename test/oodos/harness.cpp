@@ -4,8 +4,8 @@
  * @brief oocc C6(a) and C6(b): programs built by cl65 -t oodos run under OODOS 2.x on the emulated OO-2
  *        (plans/c6-oodos-programs.md, part 6 and C6(b)), against ooe-6502's test API, as test/oo2's runners are.
  *
- *   oodosrun [-x CYCLES] [-d DIR] [-v FILE] [-p FILE] [-m] [-a] [-l BOOT.lbl] [-k SCRIPT] KIT CARD VOLUME STACK
- *            [KEYS...]
+ *   oodosrun [-x CYCLES] [-d DIR] [-v FILE] [-p FILE] [-m] [-a] [-l BOOT.lbl] [-k SCRIPT] [-t LINE [-L FILE]]
+ *            KIT CARD VOLUME STACK [KEYS...]
  *
  * CARD is OODOS's published card (ci/fetch-card.sh); VOLUME an OOFS image (test/oodos/run.sh and suites.sh make it
  * with mkfs.oofs and oofs, from the oofs pin), which is added to the card's FAT side as TESTS.IMG, in memory: the
@@ -77,6 +77,17 @@
  * that ends before its script does leaves the rest unplayed. A type line's TEXT comes out exactly as written; a key
  * line's letter goes by Caps Lock, which the kit's keyboard starts with on, as the OO-2's does.
  *
+ * With -t LINE (oocc issue 143), once the runner has ended (and before -v), LINE and Return are typed on the USB
+ * card's keyboard, to the main screen's terminal, terminal 0, whose shell is at its prompt in SYSTEM:/ (COM1's
+ * terminal, where the runner ran, is another, with its own shell and output: the OODOS 2.x Programmer's Guide,
+ * "Terminals"). The harness waits, as long as a run may take, until the screen's text has shown LINE and then its last
+ * line that isn't empty is the prompt again, "SYSTEM:/>"; stderr gets "screen:", the screen's text and "screen.". With -L FILE,
+ * the screen's layer 1 as it shows then, read from the video card (the test API's session's video card: layer 1's
+ * registers, its surface's handle and memory, no bus cycle), is written to FILE: a line "L1 WIDTH HEIGHT", the
+ * screen's size, then for each of its pixels, row by row, the RGB444 word of layer 1's surface there ($0RGB, low byte
+ * first; bit 15 a transparent pixel), the layer's scrolls taken as the card takes them. Layer 1 must be on and a
+ * direct-colour layer (OODOS's sixel images, from OODOS 2.14), or it is a failure.
+ *
  * With -a (oocc issue 140), the OO-AP, the math card, is fitted at each boot: the test API's OO-AP switch (set_ooap),
  * which fits the kit's `ooap` line; without it the switch is off, as it is by default, and module 5 is empty.
  *
@@ -92,6 +103,7 @@
 
 #include "oodos_heap.h"
 #include "oodos_profile.h"
+#include "dp_video.h"
 #include "ooe/test_api.h"
 #include "sd_media.h"
 
@@ -349,7 +361,7 @@ namespace
 int main(int argc, char **argv)
 {
     uint64_t limit = 0;
-    std::string dir, volout, profile, labels, keyscript;
+    std::string dir, volout, profile, labels, keyscript, t0line, layerout;
     bool heap = false, ooap = false;
     int a = 1;
     for (; a + 1 < argc && argv[a][0] == '-'; a += 2)
@@ -369,13 +381,18 @@ int main(int argc, char **argv)
             labels = argv[a + 1];
         else if (std::strcmp(argv[a], "-k") == 0)
             keyscript = argv[a + 1];
+        else if (std::strcmp(argv[a], "-t") == 0)
+            t0line = argv[a + 1];
+        else if (std::strcmp(argv[a], "-L") == 0)
+            layerout = argv[a + 1];
         else
             break;
     if (argc - a < 4 || argv[a][0] == '-' || (!profile.empty() && (labels.empty() || dir.empty())) ||
-        (heap && labels.empty()))
+        (heap && labels.empty()) || (!layerout.empty() && t0line.empty()))
     {
         std::fprintf(stderr, "usage: oodosrun [-x CYCLES] [-d DIR] [-v FILE] [-p FILE] [-m] [-a] [-l BOOT.lbl] [-k SCRIPT] "
-                             "KIT CARD VOLUME STACK [KEYS...]\n       (-p needs -l and -d, -m needs -l)\n");
+                             "[-t LINE [-L FILE]] KIT CARD VOLUME STACK [KEYS...]\n       (-p needs -l and -d, -m "
+                             "needs -l, -L needs -t)\n");
         return 2;
     }
     // -p and -m: OODOS's labels for the page allocator's table, where it ends (the next label above it), and the
@@ -703,6 +720,71 @@ int main(int argc, char **argv)
     // COM1 from the runner on, without the prompt after it, CR LF as LF
     transcript += lf(com.out.substr(from, com.out.rfind("T:/> ") - from));
     std::fwrite(transcript.data(), 1, transcript.size(), stdout);
+    // -t: LINE on terminal 0, until its prompt is back; -L: layer 1 as the screen shows it then
+    if (!t0line.empty())
+    {
+        if (!rig->type_usb(t0line + "\r"))
+            return fail("-t: " + rig->error());
+        // LINE seen on the screen (typed), then the prompt as its last line (the program may clear the screen)
+        bool typed = false;
+        auto back = [&] {
+            const std::string t = rig->screen_text();
+            if (!typed)
+            {
+                typed = t.find(t0line) != std::string::npos;
+                return false;
+            }
+            size_t e = t.size();
+            while (e > 0 && t[e - 1] == '\n')
+                --e;
+            const size_t b = t.rfind('\n', e ? e - 1 : 0);
+            const size_t s0 = b == std::string::npos ? 0 : b + 1;
+            const std::string last = t.substr(s0, e - s0);
+            return last == "SYSTEM:/>";
+        };
+        const uint64_t t0end = rig->cycles() + run_limit;
+        while (!back())
+        {
+            if (rig->cycles() >= t0end || rig->run(rig->cpu_hz() / 60).why != Rig::Session::Stop::Budget)
+            {
+                std::fprintf(stderr, "screen:\n%sscreen.\n", rig->screen_text().c_str());
+                return fail("-t: the screen's prompt didn't come back after " + t0line);
+            }
+        }
+        std::fprintf(stderr, "screen:\n%sscreen.\n", rig->screen_text().c_str());
+        if (!layerout.empty())
+        {
+            ooe::emu::DpVideo *v = rig->session().dp_video();
+            using V = ooe::emu::DpVideo;
+            if (!v)
+                return fail("-L: no video card");
+            const auto reg = [&](uint8_t r) { return v->peek(r); };
+            const uint8_t mod = static_cast<uint8_t>(v->peek(V::ID_REG) >> 4);
+            const uint16_t h = static_cast<uint16_t>(reg(V::LAYER1 + V::MAP) | reg(V::LAYER1 + V::MAP + 1) << 8);
+            const unsigned hs = reg(V::LAYER1 + V::HSCROLL) | reg(V::LAYER1 + V::HSCROLL + 1) << 8;
+            const unsigned vs = reg(V::LAYER1 + V::VSCROLL) | reg(V::LAYER1 + V::VSCROLL + 1) << 8;
+            const auto *sf = v->handle(h);
+            if (!(reg(V::CTRL) & V::LAYER1_ON) || (reg(V::LAYER1 + V::CONFIG) & 0x07) != V::DIRECT640 || !sf ||
+                sf->format != V::FMT_RGB444 || !sf->width || !sf->height)
+                return fail("-L: layer 1 isn't on, or isn't a direct-colour layer on an RGB444 surface");
+            const unsigned sw = v->mode().width, sh = v->mode().height;
+            const std::vector<uint8_t> mem = rig->dp_read(mod, h, 0, static_cast<size_t>(sf->pitch) * sf->height);
+            if (mem.size() != static_cast<size_t>(sf->pitch) * sf->height)
+                return fail("-L: layer 1's surface not read");
+            std::string o = "L1 " + std::to_string(sw) + " " + std::to_string(sh) + "\n";
+            for (unsigned y = 0; y < sh; ++y)
+                for (unsigned x = 0; x < sw; ++x)
+                {
+                    const size_t at =
+                        static_cast<size_t>((y + vs) % sf->height) * sf->pitch + ((x + hs) % sf->width) * 2;
+                    o += static_cast<char>(mem[at]);
+                    o += static_cast<char>(mem[at + 1]);
+                }
+            std::ofstream f(layerout, std::ios::binary);
+            if (!f.write(o.data(), static_cast<std::streamsize>(o.size())))
+                return fail("-L: " + layerout + " not written");
+        }
+    }
     // The volume, unmounted (MOUNT's -D: what was waiting written, the volume marked clean), read back from the card
     if (!volout.empty())
     {

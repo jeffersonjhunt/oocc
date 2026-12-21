@@ -196,6 +196,62 @@ at the pin for C's mode (the sets `basic`, `edge` and `card`) run through the li
 for bit. With the card held by another program, a program that needs it must say "OO-AP in use"; with no card,
 "OO-AP required".
 
+## Sixel images
+
+From OODOS 2.14 the main screen's terminals draw a sixel image a program prints (the OODOS 2.x Programmer's Guide,
+chapter 3, "Sixel images"): one screen pixel for each of the image's, its colours at 4 bits each. `<sixel.h>` writes
+the string from an image a program holds. It is in `oodos.lib`, so a program that doesn't use it doesn't link it,
+and it needs no floating point.
+
+```
+#include <stdio.h>
+#include <sixel.h>
+
+static const unsigned char pal[] = { 0, 0, 0,  255, 255, 255,  255, 0, 0 };   /* black, white, red */
+static unsigned char px[48 * 24];
+
+int main(void)
+{
+    unsigned i;
+
+    for (i = 0; i < sizeof px; ++i)
+        px[i] = (unsigned char) ((i % 48 / 8 + i / 48 / 8) % 3);
+    return sixel_write(stdout, px, 48, 24, pal, 3) ? 1 : 0;     /* drawn at the cursor */
+}
+```
+
+- **The image** is indexed: a byte a pixel, row by row, each an index into a palette of up to 256 colours, three
+  bytes each, red, green and blue (0 to 255). `sixel_write(f, pixels, width, height, palette, ncolors)` writes an
+  image held in one piece, at most a bank (65,535 bytes), to any stream: `stdout` draws it on the screen, a file
+  keeps it. It returns 0, or -1 with `errno`: `EINVAL` for a size, a palette or a piece outside the limits, or the
+  stream's error.
+- **In pieces.** An image larger than a bank, which no C object can hold, goes in pieces of rows:
+  `sixel_begin(&s, f, width, height, palette, ncolors)` (a `struct sixel` of the caller's), then `sixel_rows(&s,
+  pixels, nrows)` for each piece, then `sixel_end(&s)`. Each piece lies within a bank and is a whole number of bands,
+  a multiple of 6 rows, but the last. The pieces need not be in the same bank, nor kept after their call.
+- **The string** is `ESC P 0 ; 1 q`, the raster attributes (the image's size), the palette as colour registers (`#n ;
+  2 ; r ; g ; b`, each colour in percent, to the nearest), then the image in bands of six rows: each colour in a
+  band as one run from its first column to its last, a repeated sixel as `!` and a count, then `ESC \`. Every pixel
+  is set, so the image shows the same over any background, and any standard decoder (libsixel's `sixel2png`, a
+  terminal that draws sixels) reads it. Percents carry 101 levels a channel, so a colour comes back from a decoder
+  to within half a percent; OODOS's screen keeps 4 bits of it.
+- **Speed.** The encoder looks at each pixel once to find the band's colours, then once for each colour in its band
+  between that colour's first and last column, so an image of few colours a band goes fastest. Its output goes
+  through a buffer of its own, so the console takes it in a few writes, not one a byte.
+- **The quantizer**, for a program with RGB pixels and no palette: `sixel_quant_start(q)`, then
+  `sixel_quant_add444` (RGB444 words, `$0RGB`) or `sixel_quant_add888` (3 bytes a pixel) for every piece of the
+  image, then `sixel_quant_palette(q, palette, maxcolors)` makes up to `maxcolors` colours by median cut, then
+  `sixel_quant_map444` or `sixel_quant_map888` gives every piece's indices. Colours are kept to 4 bits each, what the
+  OO-2's screen shows, so an image of at most `maxcolors` different 4-bit colours keeps every one. Its
+  `struct sixel_quant` is about 24 KB: take it from `malloc`, or make it static, not a local.
+
+`test/oodos/sixel.sh` runs `SIXEL.816` (`test/oodos/sixel.c`) on the emulated OO-2, on a card of its own,
+`test/oodos/sixel-card.pin`, an OODOS 2.14 beta card, until 2.14 is published and `card.pin` moves to it. It writes
+six images (256 colours, one pixel, a band and a row, an image larger than a bank in pieces, and the quantizer's from
+RGB444 and RGB888) to files, which `/usr/bin/sixel2png` decodes on the host: every pixel must be its colour
+(`test/oodos/sixcheck.py`). Then it prints the first on the main screen's terminal (`oodosrun -t`), and the screen's
+layer 1, read from the video card (`oodosrun -L`), must have every pixel of it as OODOS takes its colours.
+
 ## The freestanding library, for an image with no crt0
 
 OODOS's own C that the kernel enters (`OOFS.BIN`) has no program start: no crt0, no system layer, no heap. It

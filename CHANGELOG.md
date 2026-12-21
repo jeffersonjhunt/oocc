@@ -5,6 +5,18 @@ tag's Gitea release.
 
 ## Unreleased
 
+- **Sixel images from C** (oocc#143): `<sixel.h>`, in `oodos.lib`, writes a sixel image, which OODOS 2.14's
+  terminals draw. `sixel_write` takes an indexed image (a byte a pixel) and a palette of up to 256 RGB colours and
+  writes the string, `ESC P` ... `ESC \`, to any stream: `stdout` shows it on the screen, a file keeps it. Bands of
+  six rows, each colour in a band as one run, repeats as `!`, the colours as registers in percent. An image larger
+  than a bank goes in pieces of rows (`sixel_begin`, `sixel_rows`, `sixel_end`). A median-cut quantizer
+  (`sixel_quant_*`) makes a palette and the indices from RGB444 or RGB888 pixels, in pieces too. Our own code, with no
+  floating point; a program links it only if it uses it (about 2.6 KB, and 5.8 KB more for the quantizer).
+  doc/oodos.md, "Sixel images". `test/oodos/sixel.sh` writes six images on the emulated OO-2, which libsixel's
+  `sixel2png` decodes on the host to the same pixels, and shows one on the main screen's terminal, whose layer 1 has
+  every pixel of it (oodosrun's new `-t`, a line typed on terminal 0, and `-L`, layer 1 read from the video card). Its
+  card is a pin of its own, `test/oodos/sixel-card.pin`, OODOS 2.14 beta build 91 with kit `oo2/0.13`.
+
 - **The OO-AP from C** (oocc#140, CF1 of the OO-AP plan): `<ooap.h>`, in `oodos.lib`, gives a program under OODOS
   2.14 or later the OO-2's math card through OODOS's group `$15`: `ooap_open`, `ooap_require` and `ooap_close`, and
   the card's scalar operations on 32-bit values held as plain bits (`uint32_t`, IEEE single, or MBF32, INT32 or
