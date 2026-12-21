@@ -5,6 +5,14 @@ tag's Gitea release.
 
 ## Unreleased
 
+- **A far long's unused high word no longer read** (oocc#148): under `-O`, a long read through a far pointer (every
+  pointer in LARGE, a `__far` one in MEDIUM) whose high word is dropped, `p->l & 0xFF`, loaded the high word into A
+  and replaced it at once by the low word's load. That load goes now (`ldy #n / lda [rN],y` straight before
+  `lda [rN]` through the same pointer). A volatile object's reads all stay: the compiler marks the loads of a
+  volatile read through a far pointer, and the optimizer never removes a marked load. On the benchmark set, against
+  main: LARGE's programs 0.01% to 0.78% fewer cycles and about 70 bytes smaller (the library's `printf` and `scanf`
+  code), CC65.816 0.30% faster, `msgsend` 0.6% faster in both models. `test/oocc/c/farword.c`.
+
 - **Sixel images from C** (oocc#143): `<sixel.h>`, in `oodos.lib`, writes a sixel image, which OODOS 2.14's
   terminals draw. `sixel_write` takes an indexed image (a byte a pixel) and a palette of up to 256 RGB colours and
   writes the string, `ESC P` ... `ESC \`, to any stream: `stdout` shows it on the screen, a file keeps it. Bands of

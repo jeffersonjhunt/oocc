@@ -1145,7 +1145,9 @@ static unsigned OptUnusedWrites (CodeSeg* S)
 ** lda [rN],y") whose result replaces it, which does go (oocc#148: a long
 ** read through a far pointer whose high word is dropped, "p->l & $FF"): the
 ** object is still read, by the next load, as a cast of it to a 16-bit type
-** reads it. Its "ldy" then goes too, if Y is dead.
+** reads it. Its "ldy" then goes too, if Y is dead. A load that reads a
+** volatile object (CEF_VOLATILE, FarGetind's) never goes: each of its reads
+** is the program's.
 */
 {
     unsigned Changes = 0;
@@ -1154,7 +1156,7 @@ static unsigned OptUnusedWrites (CodeSeg* S)
     while (I + 1 < CS_GetEntryCount (S)) {
 
         CodeEntry* E = CS_GetEntry (S, I);
-        int Candidate =
+        int Candidate = (E->Flags & CEF_VOLATILE) == 0 && (
             Is (E, "tax") || Is (E, "tay") || Is (E, "txa") || Is (E, "tya")   ||
             Is (E, "txy") || Is (E, "tyx")                                     ||
             ((Is (E, "cmp") || Is (E, "cpx") || Is (E, "cpy") ||
@@ -1163,7 +1165,7 @@ static unsigned OptUnusedWrites (CodeSeg* S)
              (E->AM == AM65_IMM || E->AM == AM65_SR                          ||
               ((E->AM == AM65_ZP || E->AM == AM65_ABS) && IsReg (E->Arg))))   ||
             (Is (E, "lda") && E->AM == AM65_ZP_INDLY && IsReg (E->Arg)        &&
-             FarLowLoad (S, I+1, E->Arg));
+             FarLowLoad (S, I+1, E->Arg)));
 
         /* A label on it doesn't matter: from any path that reaches it, its
         ** results go only where its own path goes on
