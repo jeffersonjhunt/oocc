@@ -27,7 +27,7 @@ W=$T/wrk/oodos
 for f in bin/cc65 bin/ca65 bin/ld65 lib/oodos.lib lib/oodos.cfg; do
     [ -f "$T/$f" ] || { echo "$0: no $f: build it with make bin lib" >&2; exit 2; }
 done
-# The host tools' BUILD_ID, from ca65's banner ("ca65 (oocc) 1.10.0 - Git abc1234"), so the two say the same
+# The host tools' BUILD_ID, from ca65's banner ("ca65 (oocc) 1.11.0 - Git abc1234"), so the two say the same
 # (none, if theirs has none)
 [ -n "${BUILD_ID:-}" ] || BUILD_ID=$("$T/bin/ca65" -V 2>&1 | sed -n 's/^ca65 (oocc) [0-9.]* - //p')
 
