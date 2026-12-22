@@ -3,6 +3,23 @@
 oocc's releases, newest first, and what has changed on main since the last. Each release's full notes are on its
 tag's Gitea release.
 
+## Unreleased
+
+- **A program's own path, and an environment, under OODOS 2.14** (oocc#158, step 3 of oodos#40). `argv[0]` is now
+  the program's file as a full path, `NAME:/a/b/PROG.816` (a bundle's `COMMAND.816`), however it was run, from
+  OODOS 2.14's `PROC_PATH`; on an older OODOS it is still `""`. `getenv` reads the program's environment, which
+  OODOS 2.14 copies from its caller at each load: once, into a heap copy of its exact size (at most 4,097 bytes), and
+  its pointers stay valid until the program sets a variable. `setenv` and `unsetenv` (POSIX's, in `<stdlib.h>`) set
+  or remove the program's own variables, which the programs it runs get a copy of. Names are found without case, as
+  OODOS compares them. **CA65.816 and LD65.816 find their folders** as the host's tools do: the `OOCC_*`
+  variables first, then beside their own program, so in the host's layout (`OOCC/BIN/CA65.816` beside
+  `OOCC/ASMINC`, `OOCC/CFG` and `OOCC/LIB`) they need no `-I`, `-C` or paths; a folder named `BIN` means its
+  parent, any other folder is searched itself. Their messages keep the host's names (`ca65:`). `<oodos.h>` gains
+  `PROC_PATH`, `PROC_ENVGET`, `PROC_ENVSET`, `PROC_ENVLIST`, their blocks and the environment's limits.
+  doc/oodos.md, "The command line", "The environment" and "ca65 and ld65 on the OO-2". `test/oodos/env.sh` runs on
+  OODOS 2.14's card, a pin of its own (`test/oodos/env-card.pin`, kit `oo2/0.13`), while the other suites stay on
+  `card.pin`'s, where `argv[0]` stays `""`.
+
 ## 1.11.0 (2026-12-22, tag `oocc-1.11.0`)
 
 Since 1.10.0: `--opt-off` as a documented option; dead loads of a long's unused half gone under `-O`, with every read

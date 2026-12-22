@@ -13,4 +13,10 @@ size_t __heapmaxavail (void);
 ** a full path, NAME:/a/b, into resolved (512 bytes), or malloc()'s if it is 0
 */
 char* realpath (const char* path, char* resolved);
+/* POSIX's, built for OODOS 2.x (oodos.lib; libsrc/oodos/setenv.c, from OODOS
+** 2.14): a variable of the program's environment set (overwrite 0 keeps one
+** that is set) or removed; its children get a copy. 0, or -1 and errno
+*/
+int setenv (const char* name, const char* value, int overwrite);
+int unsetenv (const char* name);
 #endif

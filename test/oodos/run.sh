@@ -25,7 +25,8 @@
 # in the same way: test/oocc/lean/*.c (printf's output with no newline at the end; exit(3) with an atexit function;
 # a write only an atexit function makes; a file written and never closed, and CAT, test/oodos/lean/cat.c, run after
 # it to show what it holds; main(void) returning 7), and test/oodos/lean/'s argv printer and clock(). RET7's map must
-# hold no stdio (fclose), heap, system layer or argv start-up; ARGS's must hold the argv start-up. HEAPBANK
+# hold no stdio (fclose), heap, system layer or argv start-up; ARGS's must hold the argv start-up, and its argv[0]
+# must be "" as the host runner's is: card.pin's OODOS has no PROC_PATH (env.sh checks the path on 2.14). HEAPBANK
 # (test/oodos/lean/heapbank.c) leaves its data bank one free page and no run of 16, and malloc's first arena must be
 # that page (heap.c's step down). MEMALIGN (test/oodos/lean/memalign.c) takes posix_memalign's blocks at an arena's
 # edge, and bank 0's low page must not change (plans/memalign.md). HEAPMAX (test/oodos/lean/heapmax.c) checks

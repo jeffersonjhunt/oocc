@@ -6,8 +6,9 @@
 ;   A, X and Y 16 bits, decimal clear, interrupts on;
 ;   A the process ID, kept in oodos_pid (include/oodos.h);
 ;   X and Y the command line, a 24-bit pointer (X its address, Y its bank), kept in _oocc_cmdline for args.c's
-;     _oocc_args, which splits it into argv: argv[0] is "", spaces separate words, double quotes keep spaces in a
-;     word and are removed, no escapes (oodos's hw/future/oocc-programs.md, its owner's answers 1 and 2);
+;     _oocc_args, which splits it into argv: argv[0] is the program's path (PROC_PATH, OODOS 2.14; else ""),
+;     spaces separate words, double quotes keep spaces in a word and are removed, no escapes (oodos's
+;     hw/future/oocc-programs.md, its owner's answers 1 and 2);
 ;   D the program's own direct page (256 bytes unless the header asks), where C's pseudo-registers are (section 5);
 ;   S its stack (the header's: __STACKSIZE__), with a return address on it, which isn't used: the program ends by
 ;     OS_EXIT;

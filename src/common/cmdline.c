@@ -170,7 +170,13 @@ void InitCmdLine (int* aArgCount, char*** aArgVec, const char* aProgName)
     CmdLine     L;
     int         I;
 
-    /* Get the program name from argv[0] but strip a path */
+    /* Get the program name from argv[0] but strip a path. oocc: a tool built
+    ** as an OODOS program (oocc#158) keeps its own name, as the host's
+    ** messages have it: its argv[0] is its file's path, CA65.816 its name.
+    */
+#if defined(__OODOS__)
+    ProgName = aProgName;
+#else
     if ((*aArgVec)[0] == 0) {
         /* Use the default name given */
         ProgName = aProgName;
@@ -193,6 +199,7 @@ void InitCmdLine (int* aArgCount, char*** aArgVec, const char* aProgName)
             ProgName = MakeFilename (ProgName, "");
         }
     }
+#endif
 
     /* Make a CmdLine struct */
     NewCmdLine (&L);

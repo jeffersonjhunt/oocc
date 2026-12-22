@@ -240,7 +240,7 @@ section "the OO-2 under its ROM monitor (C2), MEDIUM" medium oo2 oo2-lib oo2-s1
 when oo2 oo2-lib env OOCC_MODEL=medium sh test/oo2/lib.sh bin
 when oo2 oo2-s1 env OOCC_MODEL=medium sh test/oo2/s1.sh bin
 section "OODOS 2.x's programs, cl65 -t oodos (C6(a), C6(b))" oodos oodos-ld65 oodos-run oodos-osh oodos-asm oodos-cc oodos-prof \
-    oodos-ooap oodos-sixel oodos-suites
+    oodos-ooap oodos-sixel oodos-env oodos-suites
 when oodos oodos-ld65 sh test/oodos/ld65.sh bin
 when oodos oodos-run sh test/oodos/run.sh bin
 # <ooap.h> (oocc#140): ooap's test vectors through the library with the OO-AP fitted, and a program that needs the card
@@ -249,6 +249,9 @@ when oodos oodos-ooap sh test/oodos/ooap.sh bin
 # <sixel.h> (oocc#143): sixel images written on the OO-2, decoded on the host by sixel2png and read from the screen's
 # layer 1, pixel for pixel
 when oodos oodos-sixel sh test/oodos/sixel.sh bin
+# argv[0], getenv, setenv and unsetenv (oocc#158) on OODOS 2.14, and CA65.816 and LD65.816 finding their folders from
+# argv[0]
+when oodos oodos-env sh test/oodos/env.sh bin
 # <oodos.h> beside the pinned oodos's os.h (plans/oodos-kernel-asks.md)
 when oodos oodos-osh sh test/oodos/osh.sh bin
 # ca65 and ld65 as OODOS programs (1.5 unit 9) running test/asm's commands, against the host's tools: a subset, about

@@ -51,6 +51,10 @@ extern unsigned oodos_x;
 #define FS_INFO         0x030Au
 #define FS_SETINFO      0x030Bu
 #define PROC_STDIO      0x040Du         /* OODOS 2.3 */
+#define PROC_PATH       0x040Fu         /* OODOS 2.14 (group $04's interface 4) */
+#define PROC_ENVGET     0x0410u         /* OODOS 2.14 */
+#define PROC_ENVSET     0x0411u         /* OODOS 2.14 */
+#define PROC_ENVLIST    0x0412u         /* OODOS 2.14 */
 #define TM_MS           0x1302u
 
 /* The errors (chapter 1) */
@@ -249,6 +253,33 @@ struct oodos_proc_stdio {
 #define SIF_OUT         0x0002u
 #define SIF_ERR         0x0004u
 #define PROC_CONSOLE    0xFFFFu
+
+/* PROC_PATH's block (OODOS 2.14): a process's program file as a full path,
+** NAME:/a/b/PROG.816 (a bundle's COMMAND.816's); A its length. 512 bytes of
+** buffer always hold it. On an OODOS before 2.14, E_NOFUNC.
+*/
+struct oodos_proc_path {
+    unsigned            len;            /* PPB_LEN: 10 */
+    unsigned            cap;            /* the buffer's room, its 0 included */
+    char*               buf;            /* within one bank */
+    unsigned            id;             /* the process; 0 the caller */
+};
+
+/* PROC_ENVGET's and PROC_ENVSET's block (OODOS 2.14). PROC_ENVLIST takes
+** PROC_CWD's (struct oodos_proc_cwd): each variable as NAME=VALUE and a 0, in
+** the order they were first set, then a final 0; A their length, the final 0
+** not counted. A name is letters, digits and '_', not starting with a digit,
+** compared without case.
+*/
+struct oodos_proc_env {
+    unsigned            len;            /* EVB_LEN: 12 */
+    unsigned            cap;            /* PROC_ENVGET's buffer's room, its 0 included; 0 for PROC_ENVSET */
+    const char*         name;           /* 0-ended */
+    char*               buf;            /* PROC_ENVGET's buffer; PROC_ENVSET's value, 0-ended, or 0 to remove it */
+};
+#define ENV_MAX         4096u           /* the whole environment's bytes, names, '=', values and 0s (may rise) */
+#define ENV_NAME_MAX    31u             /* a name's characters (may rise) */
+#define ENV_VALUE_MAX   511u            /* a value's characters (may rise) */
 
 /* The process ID OODOS started the program with (crt0) */
 extern unsigned oodos_pid;
