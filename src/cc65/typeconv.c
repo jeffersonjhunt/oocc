@@ -235,8 +235,12 @@ static void DoConversion (ExprDesc* Expr, const Type* NewType, int Explicit)
         ** what we support.
         ** If both sizes are equal, do also leave the value alone.
         ** If the new size is larger, we must convert the value.
+        ** oocc#151: but a volatile object is read whole, then narrowed: C
+        ** counts the read as an access to all of it, and a device register
+        ** may latch or clear when its high part is read.
         */
-        if (NewBits > OldBits) {
+        if (NewBits > OldBits ||
+            (NewBits < OldBits && IsQualVolatile (OldType) && !IsTypeBitField (OldType))) {
             /* Load the value into the primary */
             LoadExpr (CF_NONE, Expr);
 
