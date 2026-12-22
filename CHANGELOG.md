@@ -3,7 +3,19 @@
 oocc's releases, newest first, and what has changed on main since the last. Each release's full notes are on its
 tag's Gitea release.
 
-## Unreleased
+## 1.11.0 (2026-12-22, tag `oocc-1.11.0`)
+
+Since 1.10.0: `--opt-off` as a documented option; dead loads of a long's unused half gone under `-O`, with every read
+of a volatile object kept, and a volatile object read whole through a narrowing cast; and, for programs under OODOS
+2.14, the OO-AP math card from C (`<ooap.h>`) and sixel images (`<sixel.h>`). As a preview of oocc 2.0, not frozen and
+open to change before 2.0: constant class data in a far bank and categories, whose new lines **a linker config of your
+own that links the Objective-C runtime must add** (doc/guide/ld65.md, FEATURES). On the benchmark set, from 1.10.0's
+ledger to 1.11.0's: every corpus program 54 bytes smaller in MEDIUM and 90 in LARGE, and up to 1.0% faster; CC65.816
+0.3% faster (0.1% larger), CA65.816 as before; Objective-C's `msgsend` kernel 5% slower (a cached send is unchanged; a
+miss does more). LD65.816, DIR, COPY and OOFS.BIN take more cycles on more input: `oodos.lib` and the tree's
+`include/` they read gained the OO-AP's and the sixel library's files. Programs give the same results as before,
+except that a volatile object read through a narrowing cast is now read whole. `-O2` and `-Os` (oocc#127) are in 1.12,
+not this release.
 
 - **MEDIUM's dead low-word load after a shift gone** (oocc#156): under `-O`, `(unsigned)(*p >> 16)` through a near
   pointer read the high word into X (`ldx a:$0002,y`), then the low word into A (`lda a:$0000,y`), and then replaced
@@ -83,6 +95,7 @@ tag's Gitea release.
 - **Typed text comes out as written** (ooe-6502#73): `ooe-6502.pin` moves to c68362f, whose test API types text
   exactly as written on every kit, so `oodosrun -k`'s `type` lines no longer come out with their letters' case
   swapped. test/oodos/profile.sh's key script already types the text it means.
+- **TRADEMARKS.md** names OOGS and OOGUI among One Off Endeavors' trademarks (oocs#33).
 
 ## 1.10.0 (2026-12-19, tag `oocc-1.10.0`)
 
