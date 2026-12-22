@@ -21,6 +21,9 @@
 # Under -O in LARGE, c/farword.c's low() and lowat() must have no "lda [rN],y" straight before another load through
 # rN, "lda [rN]" or "ldy #n / lda [rN],y": a far long's high word loaded and not used (oocc#148, UnusedWrites); and
 # its vlow(), the same read of a volatile long, must keep "lda [rN],y" straight before "lda [rN]".
+# Under -O, c/deadload.c's mlow(), fhigh(), mlowat() and fhighat() must read their long through the pointer once, its
+# other half's load dropped (MEDIUM's "ldx a:$n+2,y" before "lda a:$n,y", a far pointer's "lda [rN]" after "lda
+# [rN],y / tax"), and vmlow() and vfhigh(), the same of a volatile long, twice (oocc#152, UnusedWrites).
 # Under -O, c/loopkind.c's counted() must keep a word in r4-r7 (oocc#101, PromoteSlots by the kind of loop).
 # Under -O, c/dupext.c's isnl() and isminus() must have no "and #$00FF" or signed char extension twice in a row
 # (oocc#99, DupExt).
@@ -277,6 +280,19 @@ case " $OOCC_OPT " in
             pass=$((pass + 1))
         else
             echo "c/inline.c, -O: tiny() calls geta(), or geta() is output (or no inline.s)"
+            fail=$((fail + 1))
+        fi
+        # oocc#152, UnusedWrites: a long's half loaded and dropped no longer loaded, a volatile long's still
+        got=$(awk '/^\.proc\t_(mlow|fhigh|mlowat|fhighat|vmlow|vfhigh):/ { p = $2; sub(/:$/, "", p); n[p] = 0 }
+                   /^\.endproc/ { p = "" } /\.dbg/ { next }
+                   p != "" && $0 ~ /^\t(lda|ldx)[ \t]+(a:[^ \t]*\$[0-9A-F]+,y|\[r[0-7]\](,y)?)$/ { n[p]++ }
+                   END { printf "%s %s %s %s %s %s", n["_mlow"], n["_fhigh"], n["_mlowat"], n["_fhighat"],
+                         n["_vmlow"], n["_vfhigh"] }' "$W/deadload.s" 2>/dev/null)
+        if [ "$got" = "1 1 1 1 2 2" ]; then
+            pass=$((pass + 1))
+        else
+            echo "c/deadload.c, -O: loads through the pointer in mlow() fhigh() mlowat() fhighat() vmlow() vfhigh():" \
+                "'${got:-no deadload.s}', not '1 1 1 1 2 2'"
             fail=$((fail + 1))
         fi
         # oocc#99, DupExt: isnl()'s and isminus()'s char converted once, not twice in a row
