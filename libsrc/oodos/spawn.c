@@ -6,9 +6,9 @@
 **
 ** The command line is Argv[1] on, separated by spaces, as OODOS's crt0 splits
 ** it again (doc/oodos.md): a word with a space, or an empty one, goes in
-** double quotes. Argv[0] isn't passed (OODOS gives a program none: its
-** argv[0] is ""). A word with a double quote can't be passed (EINVAL), nor a
-** line over OODOS's 255 characters (E2BIG).
+** double quotes. Argv[0] isn't passed (OODOS gives a program its own path as
+** argv[0], from OODOS 2.14, or ""). A word with a double quote can't be
+** passed (EINVAL), nor a line over OODOS's 255 characters (E2BIG).
 **
 ** spawnv runs Path as OODOS takes it: a .816 file, or a bundle. spawnvp looks
 ** for File as OODOS's shell does (the User's Guide, chapter 2, "Programs"): a

@@ -84,7 +84,9 @@ was about 110 bytes and the deepest 281 to 444, depending on the batching and wh
 `main(int argc, char** argv)` gets `argc` and `argv` from the command line OODOS passes (`main(void)` links none of
 this):
 
-- `argv[0]` is `""`: OODOS doesn't pass the program's name.
+- `argv[0]` is the program's file as a full path, `NAME:/a/b/PROG.816` (a bundle's `COMMAND.816`), however it was
+  run: a bare name the shell found, a relative path or a full one. OODOS 2.14 gives it (`PROC_PATH`); on an older
+  OODOS `argv[0]` is `""`. A program's own files are in its `argv[0]`'s folder.
 - Spaces separate words.
 - Double quotes keep spaces inside a word, and are removed: `a "b c" d"e f"g ""` gives `a`, `b c`, `de fg` and
   an empty word.
@@ -130,6 +132,15 @@ this):
     `EFAULT`, one stopped by Break `EINTR`, one OODOS can't load `ENOEXEC`. Only `P_WAIT`: OODOS runs one program
     at a time.
   - Not here: `difftime` and `pow`, which need `double`, which oocc doesn't have yet.
+- **The environment** (`<stdlib.h>`, OODOS 2.14): each program has its own variables, a copy of its caller's made
+  when it was loaded; the shell's `SET` sets the shell's. `getenv` finds a name without case, as OODOS compares
+  names. It reads the whole environment once (`PROC_ENVLIST`) into a copy on the heap of its exact size, at most
+  4,097 bytes (`ENV_MAX` and a 0), and gives pointers into it, which stay valid and keep their values through later
+  `getenv` calls, until the program sets or removes a variable. `setenv` and `unsetenv` (POSIX's, `PROC_ENVSET`)
+  change only the program's own variables, which the programs it runs then get a copy of; never its caller's.
+  `EINVAL` for a name that is empty, has an `=`, or isn't letters, digits and `_` (not starting with a digit, at
+  most 31), or a value over 511 characters; `ENOMEM` past `ENV_MAX`. On an OODOS before 2.14, `getenv` finds
+  nothing and `setenv` fails with `ENOSYS`.
 - **The heap.** `malloc` takes memory from OODOS as the program needs it, 4 KB at a time, or less in the data bank
   when 4 KB isn't free there (16, 8, 4, 2 or 1 pages, as long as that holds the block asked for). A block bigger than
   4 KB gets memory of its own, up to a bank: at most 65,529 bytes. Outside the data bank the runs it asks OODOS for
@@ -439,15 +450,22 @@ They link with `oodos.cfg`'s 4,096-byte stack, of which `test/asm` uses at most 
 change that added them; measurements, not limits.)
 
 They take the host tools' options and write the same files: the same images, listings and messages, and objects that
-differ only in the time they were assembled. OODOS has no environment and doesn't tell a program where it was run
-from, so **no search path is built in**: give ca65 the folder of its macro packages (`-I`, for the compiler's
-`.macpack longbranch`, `asminc/longbranch.mac`), and ld65 its config and libraries by path. With `asminc/`,
-`cfg/` and `lib/` copied to `T:/OOCC`:
+differ only in the time they were assembled. **They find their folders as the host's tools do** (OODOS 2.14 and
+later): first from the variables `OOCC_ASMINC`, `OOCC_LIB`, `OOCC_OBJ`, `OOCC_CFG` and `OOCC_HOME`, then beside
+their own program, by `argv[0]`. The host's layout works as it is, on any volume: the programs in `OOCC/BIN`, beside
+`OOCC/ASMINC` (ca65's macro packages, for the compiler's `.macpack longbranch`), `OOCC/CFG`, `OOCC/LIB` and
+`OOCC/INCLUDE`. A folder named `BIN`, in any case, means its parent; any other folder is searched itself, so the
+programs may also sit in a flat folder beside `ASMINC`, `CFG` and `LIB`. With `asminc/`, `cfg/` and `lib/` copied
+to `T:/OOCC`, and the programs to `T:/OOCC/BIN`, no `-I` or paths are needed, from any folder:
 
 ```
-CA65.816 -t oodos -I T:/OOCC/ASMINC -o HELLO.O HELLO.S
-LD65.816 -C T:/OOCC/CFG/OODOS.CFG -o HELLO.816 HELLO.O T:/OOCC/LIB/OODOS.LIB
+T:/OOCC/BIN/CA65.816 -t oodos -o HELLO.O HELLO.S
+T:/OOCC/BIN/LD65.816 -t oodos -o HELLO.816 HELLO.O oodos.lib
 ```
+
+For another layout, set `OOCC_HOME` (`SET OOCC_HOME=T:/TOOLS`) or the other variables, or give `-I`, `-C` and paths
+as before. On an OODOS before 2.14, which gives a program neither its path nor an environment, nothing is searched
+but the current folder: give `-I`, `-C` and paths. Their messages name them as the host's do (`ca65:`, `ld65:`).
 
 Their messages are plain ASCII with no colour, as the host's tools print with `--no-utf8 --color off`: the OO-2's
 console text is Latin-1, so quotes in a message are `'` and not UTF-8's curly ones, and the console doesn't
@@ -478,10 +496,11 @@ pointers holds at most 16,382) limits one source file to roughly 25-45 KB of cod
 way (LARGE, its code in nine banks of its own and the library's), with OODOS's largest stack, 16,384 bytes. Its
 flags are 32 bits in types of their own, so they keep their high bits where `unsigned` is 16. Over cc65's test
 corpus it writes what the host's cc65 writes, but for one file past a limit below, and `test/oodos/cc.sh` checks
-that. As with ca65, no search path is built in: give `-I` the folder of `include/`.
+that. As with ca65, it finds `include/` by `OOCC_INC` or `OOCC_HOME`, or beside itself (`OOCC/INCLUDE` for
+`OOCC/BIN/CC65.816`), on OODOS 2.14 and later; on an older OODOS give `-I`:
 
 ```
-CC65.816 -t oodos -I T:/OOCC/INCLUDE -o HELLO.S HELLO.C
+T:/OOCC/BIN/CC65.816 -t oodos -o HELLO.S HELLO.C
 ```
 
 **Limits.** Line numbers are 16 bits on the OO-2 (cc65's and ca65's `unsigned`), so a source file, with its

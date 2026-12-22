@@ -33,6 +33,7 @@
 
 
 
+#include <ctype.h>
 #include <stdlib.h>
 #include <string.h>
 #if defined(_WIN32)
@@ -263,6 +264,48 @@ static char* GetProgPath(char* pathbuf, char* a0)
 
 #endif
 
+#if defined(__OODOS__)
+
+void AddSubSearchPathFromBin (SearchPaths* P, const char* SubDir)
+/* oocc (oocc#158; oodos#40's design, section 3): a tool built as an OODOS 2.x
+** program. argv[0] is its file as a full path, NAME:/a/b/CA65.816 (oodos.lib,
+** by PROC_PATH), or "" on an OODOS before 2.14, which adds nothing. SubDir is
+** looked for in the parent of the tool's folder if that folder is named BIN,
+** in any case (OODOS compares names without it): the host's layout,
+** OOCC/BIN/CA65.816 beside OOCC/ASMINC; else in the tool's own folder, so a
+** flat folder or a bundle works too. No PATH search: the path is full.
+*/
+{
+    const char* A0 = ArgVec[0];
+    const char* Slash = strrchr (A0, '/');
+    const char* Name;
+    unsigned    Len;
+    StrBuf      Dir = AUTO_STRBUF_INITIALIZER;
+
+    if (Slash == 0) {
+        return;
+    }
+    /* The folder, its '/' kept (NAME:/ for a volume's root), and its name */
+    Len = (unsigned) (Slash - A0) + 1;
+    Name = Slash;
+    while (Name > A0 && Name[-1] != '/' && Name[-1] != ':') {
+        --Name;
+    }
+    if (Slash - Name == 3 && toupper ((unsigned char) Name[0]) == 'B' &&
+        toupper ((unsigned char) Name[1]) == 'I' && toupper ((unsigned char) Name[2]) == 'N' &&
+        Name > A0 && Name[-1] == '/') {
+        /* BIN's parent, its '/' kept */
+        Len = (unsigned) (Name - A0);
+    }
+    SB_CopyBuf (&Dir, A0, Len);
+    SB_AppendStr (&Dir, SubDir);
+    SB_Terminate (&Dir);
+    AddSearchPath (P, SB_GetConstBuf (&Dir));
+    SB_Done (&Dir);
+}
+
+#else
+
 void AddSubSearchPathFromBin (SearchPaths* P, const char* SubDir)
 /* Add a search path from the running binary, adding a subdirectory to
 ** the parent directory of the directory containing the binary.
@@ -311,6 +354,8 @@ void AddSubSearchPathFromBin (SearchPaths* P, const char* SubDir)
     /* Add the search path */
     AddSearchPath (P, Dir);
 }
+
+#endif
 
 
 int PushSearchPath (SearchPaths* P, const char* NewPath)
