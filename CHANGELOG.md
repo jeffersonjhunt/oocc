@@ -5,6 +5,11 @@ tag's Gitea release.
 
 ## Unreleased
 
+- **MEDIUM's dead low-word load after a shift gone** (oocc#156): under `-O`, `(unsigned)(*p >> 16)` through a near
+  pointer read the high word into X (`ldx a:$0002,y`), then the low word into A (`lda a:$0000,y`), and then replaced
+  A (`txa`). The low word's load goes now, as oocc#152's far form did; a volatile long's stays.
+  `test/oocc/c/deadload.c`.
+
 - **Two more dead loads of a long's half gone** (oocc#152): under `-O`, in MEDIUM, `*p & 0xFF` on a long read its
   high word into X (`ldx a:$0002,y`, straight before the low word's load) and then replaced X; and through a far
   pointer (every pointer in LARGE), `(unsigned)(*p >> 16)` read the low word into A (`lda [r0]`, after the high
