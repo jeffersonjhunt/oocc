@@ -1220,8 +1220,10 @@ static unsigned OptUnusedWrites (CodeSeg* S)
 ** a:$n,y" (NearLowLoad), when X is replaced, "*p & $FF"; and through a far
 ** pointer, its low word "lda [rN]" (or "ldy #n / lda [rN],y") straight after
 ** "lda [rN],y / tax" (FarHighRead), when A is replaced, "(unsigned) (*p >>
-** 16)". A load that reads a volatile object (CEF_VOLATILE, g_getind's) never
-** goes: each of its reads is the program's.
+** 16)"; and in MEDIUM, its low word "lda a:$n,y" straight after "ldx
+** a:$n+2,y" (NearLowLoad, oocc#156), when A is replaced, "(unsigned) (*p >>
+** 16)" through a near pointer. A load that reads a volatile object
+** (CEF_VOLATILE, g_getind's) never goes: each of its reads is the program's.
 */
 {
     unsigned Changes = 0;
@@ -1240,7 +1242,8 @@ static unsigned OptUnusedWrites (CodeSeg* S)
               ((E->AM == AM65_ZP || E->AM == AM65_ABS) && IsReg (E->Arg))))   ||
             (Is (E, "lda") && E->AM == AM65_ZP_INDLY && IsReg (E->Arg)        &&
              FarLowLoad (S, I+1, E->Arg))                                     ||
-            NearLowLoad (S, I+1, E) || FarHighRead (S, I));
+            NearLowLoad (S, I+1, E) || FarHighRead (S, I)                    ||
+            (I > 0 && NearLowLoad (S, I, CS_GetEntry (S, I-1))));
 
         /* A label on it doesn't matter: from any path that reaches it, its
         ** results go only where its own path goes on
