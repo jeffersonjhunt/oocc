@@ -24,6 +24,8 @@
 # Under -O, c/deadload.c's mlow(), fhigh(), mlowat() and fhighat() must read their long through the pointer once, its
 # other half's load dropped (MEDIUM's "ldx a:$n+2,y" before "lda a:$n,y", a far pointer's "lda [rN]" after "lda
 # [rN],y / tax"), and vmlow() and vfhigh(), the same of a volatile long, twice (oocc#152, UnusedWrites).
+# c/volcast.c's volatile long read through a cast to int or char, and volatile int through a cast to char, must load
+# every byte: two loads through the pointer for the long, one for the int, in every model, plain and -O (oocc#151).
 # Under -O, c/loopkind.c's counted() must keep a word in r4-r7 (oocc#101, PromoteSlots by the kind of loop).
 # Under -O, c/dupext.c's isnl() and isminus() must have no "and #$00FF" or signed char extension twice in a row
 # (oocc#99, DupExt).
@@ -307,6 +309,17 @@ case " $OOCC_OPT " in
             fail=$((fail + 1))
         fi ;;
 esac
+# oocc#151: volcast.c's volatile objects read whole through a narrowing cast: wint() and wchar() load through their
+# pointer twice (the long's two words), ichar() once (the int's 16 bits), in every model, plain and -O
+got=$(awk '/^\.proc\t_(wint|wchar|ichar):/ { p = $2; sub(/:$/, "", p); n[p] = 0 } /^\.endproc/ { p = "" } /\.dbg/ { next }
+           p != "" && $0 ~ /^\t(lda|ldx)[ \t]+(a:\$[0-9A-F]+,y|\[r[0-7]\](,y)?|\(r[0-7]\),y)$/ { n[p]++ }
+           END { printf "%s %s %s", n["_wint"], n["_wchar"], n["_ichar"] }' "$W/volcast.s" 2>/dev/null)
+if [ "$got" = "2 2 1" ]; then
+    pass=$((pass + 1))
+else
+    echo "c/volcast.c: loads through the pointer in wint(), wchar(), ichar(): '${got:-no volcast.s}', not '2 2 1'"
+    fail=$((fail + 1))
+fi
 CYCLES=10000000
 for t in "$H"/lean/*.c; do
     n=$(basename "$t" .c)

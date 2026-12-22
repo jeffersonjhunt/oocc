@@ -12,6 +12,12 @@ tag's Gitea release.
   load. A volatile object's reads all stay: the compiler now marks the loads of a volatile read through a near
   pointer too, as it did through a far one. `test/oocc/c/deadload.c`.
 
+- **A volatile object read through a narrowing cast is read whole** (oocc#151): `(int)*p` or `(char)*p` on a
+  `volatile long *p` read only the low word, with or without `-O`, in both models, as the cast narrowed the read
+  before the load. C counts the read as an access to the whole object, and a device register may latch or clear when
+  its high word is read. A volatile object is now read whole, then narrowed; a non-volatile one is still read only in
+  the part the cast keeps. `test/oocc/c/volcast.c`.
+
 - **A far long's unused high word no longer read** (oocc#148): under `-O`, a long read through a far pointer (every
   pointer in LARGE, a `__far` one in MEDIUM) whose high word is dropped, `p->l & 0xFF`, loaded the high word into A
   and replaced it at once by the low word's load. That load goes now (`ldy #n / lda [rN],y` straight before
