@@ -132,9 +132,9 @@ typedef uint32_t CGFlags;
 ** one. Never set in LARGE.
 */
 #define CF_FAR          UINT32_C(0x200000)
-/* oocc#148: g_getind's object is volatile-qualified: in the large data model
-** FarGetind marks the loads that read it (codeent.h's CEF_VOLATILE), and no
-** optimizer step removes them
+/* oocc#148: g_getind's object is volatile-qualified: it marks the loads that
+** read it (codeent.h's CEF_VOLATILE), through a far pointer or a near one
+** (oocc#152), and no optimizer step removes them
 */
 #define CF_VOLATILE     UINT32_C(0x400000)
 

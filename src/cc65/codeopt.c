@@ -1132,6 +1132,75 @@ static int FarLowLoad (CodeSeg* S, unsigned I, const char* Reg)
 
 
 
+static int YOffset (const CodeEntry* E, unsigned long* Offs)
+/* True if E's argument, read by a:...,y, ends in "$n": n to Offs */
+{
+    const char* D = strrchr (E->Arg, '$');
+    char* End;
+    if (E->AM != AM65_ABSY || D == 0 || strncmp (E->Arg, "a:", 2) != 0) {
+        return 0;
+    }
+    *Offs = strtoul (D + 1, &End, 16);
+    return End != D + 1 && *End == '\0';
+}
+
+
+
+static int NearLowLoad (CodeSeg* S, unsigned I, const CodeEntry* High)
+/* True if High is "ldx a:...$n+2,y" and entry I, with no label, is
+** "lda a:...$n,y" by the same address: the low word of the long whose high
+** word High read (g_getind's, or OptTableIndex's "a:_table+$n,y")
+*/
+{
+    CodeEntry* E;
+    unsigned long HighOffs, LowOffs;
+    if (!Is (High, "ldx") || I >= CS_GetEntryCount (S) || !YOffset (High, &HighOffs)) {
+        return 0;
+    }
+    E = CS_GetEntry (S, I);
+    return Is (E, "lda") && !CE_HasLabel (E) && YOffset (E, &LowOffs)         &&
+           HighOffs == ((LowOffs + 2) & 0xFFFF)                                &&
+           strrchr (E->Arg, '$') - E->Arg == strrchr (High->Arg, '$') - High->Arg &&
+           strncmp (E->Arg, High->Arg, strrchr (E->Arg, '$') - E->Arg) == 0;
+}
+
+
+
+static int FarHighRead (CodeSeg* S, unsigned I)
+/* True if entry I, with no label, is a load through rN, "lda [rN]" or "lda
+** [rN],y" (its "ldy #n" before it, with no label), straight after "lda
+** [rN],y / tax", with no label on the tax: the low word of a far long whose
+** high word was just read and moved to X (FarGetind's)
+*/
+{
+    CodeEntry* E = CS_GetEntry (S, I);
+    CodeEntry* T;
+    CodeEntry* H;
+    if (!Is (E, "lda") || CE_HasLabel (E) || !IsReg (E->Arg) ||
+        (E->AM != AM65_ZP_INDL && E->AM != AM65_ZP_INDLY)) {
+        return 0;
+    }
+    if (E->AM == AM65_ZP_INDLY) {
+        CodeEntry* Y;
+        if (I < 1) {
+            return 0;
+        }
+        Y = CS_GetEntry (S, --I);
+        if (!Is (Y, "ldy") || Y->AM != AM65_IMM || CE_HasLabel (Y)) {
+            return 0;
+        }
+    }
+    if (I < 2) {
+        return 0;
+    }
+    T = CS_GetEntry (S, I-1);
+    H = CS_GetEntry (S, I-2);
+    return Is (T, "tax") && !CE_HasLabel (T) &&
+           Is (H, "lda") && H->AM == AM65_ZP_INDLY && strcmp (H->Arg, E->Arg) == 0;
+}
+
+
+
 static unsigned OptUnusedWrites (CodeSeg* S)
 /* A transfer, or a load of a constant, a stack slot or a pseudo-register,
 ** whose every result (the register, N and Z) is dead: it goes. So does a
@@ -1145,9 +1214,14 @@ static unsigned OptUnusedWrites (CodeSeg* S)
 ** lda [rN],y") whose result replaces it, which does go (oocc#148: a long
 ** read through a far pointer whose high word is dropped, "p->l & $FF"): the
 ** object is still read, by the next load, as a cast of it to a 16-bit type
-** reads it. Its "ldy" then goes too, if Y is dead. A load that reads a
-** volatile object (CEF_VOLATILE, FarGetind's) never goes: each of its reads
-** is the program's.
+** reads it. Its "ldy" then goes too, if Y is dead. So do two more forms of
+** a long whose half is dropped (oocc#152), the object still read by its other
+** half's load: in MEDIUM, its high word "ldx a:$n+2,y" straight before "lda
+** a:$n,y" (NearLowLoad), when X is replaced, "*p & $FF"; and through a far
+** pointer, its low word "lda [rN]" (or "ldy #n / lda [rN],y") straight after
+** "lda [rN],y / tax" (FarHighRead), when A is replaced, "(unsigned) (*p >>
+** 16)". A load that reads a volatile object (CEF_VOLATILE, g_getind's) never
+** goes: each of its reads is the program's.
 */
 {
     unsigned Changes = 0;
@@ -1165,7 +1239,8 @@ static unsigned OptUnusedWrites (CodeSeg* S)
              (E->AM == AM65_IMM || E->AM == AM65_SR                          ||
               ((E->AM == AM65_ZP || E->AM == AM65_ABS) && IsReg (E->Arg))))   ||
             (Is (E, "lda") && E->AM == AM65_ZP_INDLY && IsReg (E->Arg)        &&
-             FarLowLoad (S, I+1, E->Arg)));
+             FarLowLoad (S, I+1, E->Arg))                                     ||
+            NearLowLoad (S, I+1, E) || FarHighRead (S, I));
 
         /* A label on it doesn't matter: from any path that reaches it, its
         ** results go only where its own path goes on

@@ -1638,6 +1638,18 @@ void g_putstatic (CGFlags Flags, uintptr_t Label, long Offs)
 
 
 
+static void MarkVolatile (CGFlags Flags)
+/* With CF_VOLATILE, the load just output is marked CEF_VOLATILE, so no
+** optimizer step removes it (oocc#148; oocc#152, the near loads too)
+*/
+{
+    if (Flags & CF_VOLATILE) {
+        CS_GetEntry (CS->Code, CS_GetEntryCount (CS->Code) - 1)->Flags |= CEF_VOLATILE;
+    }
+}
+
+
+
 static void FarLoad (CGFlags Flags, unsigned Offs)
 /* C4(e): A = the word at r0's 24-bit pointer plus Offs: [r0] for Offs 0
 ** (no LDY: 3 cycles less), else [r0],y. With CF_VOLATILE, the load is marked
@@ -1650,9 +1662,7 @@ static void FarLoad (CGFlags Flags, unsigned Offs)
         AddCodeLine ("ldy #$%04X", Offs);
         AddCodeLine ("lda [r0],y");
     }
-    if (Flags & CF_VOLATILE) {
-        CS_GetEntry (CS->Code, CS_GetEntryCount (CS->Code) - 1)->Flags |= CEF_VOLATILE;
-    }
+    MarkVolatile (Flags);
 }
 
 
@@ -1706,14 +1716,18 @@ void g_getind (CGFlags Flags, unsigned Offs)
     switch (Flags & CF_TYPEMASK) {
         case CF_CHAR:
             AddCodeLine ("lda a:$%04X,y", Offs);
+            MarkVolatile (Flags);
             ExtendChar (Flags);
             break;
         case CF_INT:
             AddCodeLine ("lda a:$%04X,y", Offs);
+            MarkVolatile (Flags);
             break;
         case CF_LONG:
             AddCodeLine ("ldx a:$%04X,y", (Offs + 2) & 0xFFFF);
+            MarkVolatile (Flags);
             AddCodeLine ("lda a:$%04X,y", Offs);
+            MarkVolatile (Flags);
             if (Flags & CF_TEST) {
                 AddCodeLine ("stx r1");
                 AddCodeLine ("ora r1");

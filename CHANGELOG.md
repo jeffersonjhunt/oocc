@@ -5,6 +5,13 @@ tag's Gitea release.
 
 ## Unreleased
 
+- **Two more dead loads of a long's half gone** (oocc#152): under `-O`, in MEDIUM, `*p & 0xFF` on a long read its
+  high word into X (`ldx a:$0002,y`, straight before the low word's load) and then replaced X; and through a far
+  pointer (every pointer in LARGE), `(unsigned)(*p >> 16)` read the low word into A (`lda [r0]`, after the high
+  word's `lda [r0],y / tax`) and then replaced A. Both loads go now; the object is still read by its other half's
+  load. A volatile object's reads all stay: the compiler now marks the loads of a volatile read through a near
+  pointer too, as it did through a far one. `test/oocc/c/deadload.c`.
+
 - **A volatile object read through a narrowing cast is read whole** (oocc#151): `(int)*p` or `(char)*p` on a
   `volatile long *p` read only the low word, with or without `-O`, in both models, as the cast narrowed the read
   before the load. C counts the read as an access to the whole object, and a device register may latch or clear when
