@@ -82,7 +82,10 @@ static int spawnvp (int Mode, const char* File, char* const Argv[])
     pid_t Pid;
 
     (void) Mode;
-    snprintf (Path, sizeof (Path), "./%s%s", File, strchr (File, '.') ? "" : ".816");
+    const char* Base = strrchr (File, '/');
+
+    Base = Base != 0 ? Base + 1 : File;
+    snprintf (Path, sizeof (Path), "./%s%s", File, strchr (Base, '.') ? "" : ".816");
     if (access (Path, X_OK) != 0) {
         errno = ENOENT;
         return -1;
@@ -207,12 +210,15 @@ static void Spawn (void)
     static char* const Args[] = { "", "args", "two words", "", "x", 0 };
     int R;
 
+    /* By paths: spawnvp looks for a bare name in PATH alone (oocc#163), and
+    ** card.pin's OODOS, before 2.14, has no environment
+    */
     fflush (stdout);
-    R = spawnvp (P_WAIT, "FIRST", Exit7);
-    printf ("spawnvp FIRST exit 7: %d\n", R);
+    R = spawnvp (P_WAIT, "./FIRST", Exit7);
+    printf ("spawnvp ./FIRST exit 7: %d\n", R);
     fflush (stdout);
-    R = spawnvp (P_WAIT, "FIRST.816", Args);
-    printf ("spawnvp FIRST.816 args \"two words\" \"\" x: %d\n", R);
+    R = spawnvp (P_WAIT, "./FIRST.816", Args);
+    printf ("spawnvp ./FIRST.816 args \"two words\" \"\" x: %d\n", R);
     errno = 0;
     Err (spawnvp (P_WAIT, "NOPE", Exit7), "spawnvp NOPE");
 #ifdef __OODOS__
@@ -227,11 +233,14 @@ static void Spawn (void)
         Err (spawnv (P_WAIT, "FIRST.816", Long), "spawnv with 300 characters");
         errno = 0;
         Err (spawnv (P_WAIT, "FIRST", Exit7), "spawnv FIRST, not looked for");
+        errno = 0;
+        Err (spawnvp (P_WAIT, "FIRST", Exit7), "spawnvp FIRST with no environment");
     }
 #else
     printf ("spawnv with a double quote: -1, EINVAL\n");
     printf ("spawnv with 300 characters: -1, E2BIG\n");
     printf ("spawnv FIRST, not looked for: -1, ENOENT\n");
+    printf ("spawnvp FIRST with no environment: -1, ENOENT\n");
 #endif
 }
 

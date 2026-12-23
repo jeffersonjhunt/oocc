@@ -127,10 +127,17 @@ this):
   - `spawnv (P_WAIT, path, argv)` and `spawnvp` run another program and wait for it (`PROC_RUN`), giving its exit
     code. Its command line is `argv[1]` on, each word with a space in it (or empty) in double quotes, at most 255
     characters (`E2BIG`); a word with a double quote in it can't be passed (`EINVAL`), as OODOS's command line has
-    no way to hold one. `spawnvp` looks for a name without `:` or `/` as the shell does: in the current folder, then
-    `SYSTEM:/System/Commands`, as it is, then with `.816`, then `.APP`. A program that faults gives `-1` with
-    `EFAULT`, one stopped by Break `EINTR`, one OODOS can't load `ENOEXEC`. Only `P_WAIT`: OODOS runs one program
-    at a time.
+    no way to hold one. A program that faults gives `-1` with `EFAULT`, one stopped by Break `EINTR`, one OODOS
+    can't load `ENOEXEC`. Only `P_WAIT`: OODOS runs one program at a time.
+  - `spawnvp` runs a name with `:` or `/` as the path it is, and looks for any other in `PATH` (`getenv`) alone, as
+    OODOS's shell does from OODOS 2.15: its entries in order, split at `;`, the spaces at either end of each dropped
+    and an empty one passed over. An entry names a folder, read from the current folder at the time of the search
+    when it is relative (`BIN`, `../BIN`, `/BIN`, `TOOLS:BIN`); `.` is the current folder. In each entry the name is
+    tried as it is, then with `.816`, then with `.APP`, and the first that is a program runs; a folder that isn't
+    there, or a file, finds nothing. A path built may be 511 characters: an entry too long for it is passed over
+    whole, never cut short. No folder is built in, and `PATH`'s order alone decides: there is no "commands first"
+    rule (the shell dropped it too). With `PATH` unset or empty, a name without `:` or `/` is `ENOENT`: only paths
+    run. So it is on an OODOS before 2.14, which has no environment.
   - Not here: `difftime` and `pow`, which need `double`, which oocc doesn't have yet.
 - **The environment** (`<stdlib.h>`, OODOS 2.14): each program has its own variables, a copy of its caller's made
   when it was loaded; the shell's `SET` sets the shell's. `getenv` finds a name without case, as OODOS compares

@@ -17,6 +17,9 @@ int spawnv (int mode, const char* path, char* const argv[]);
 */
 
 int spawnvp (int mode, const char* file, char* const argv[]);
-/* The same, file looked for as OODOS's shell looks for a command */
+/* The same, file looked for as OODOS's shell looks for a command: a name
+** with ':' or '/' as it is, any other in PATH's folders alone (from OODOS
+** 2.15's shell; with PATH unset or empty, ENOENT)
+*/
 
 #endif
