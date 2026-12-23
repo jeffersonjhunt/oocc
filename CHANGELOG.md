@@ -5,6 +5,10 @@ tag's Gitea release.
 
 ## Unreleased
 
+- **The libraries no longer name the folder they were built in** (oocc#166). Each object named `longbranch.mac` by
+  the tree's full path, so `make lib` in two folders gave different libraries, and the bench's LD65.816 cycles moved
+  with the tree's folder. Now each names it `../asminc/longbranch.mac`, and one commit's libraries are the same bytes
+  in any folder (with `SOURCE_DATE_EPOCH` set). The code is unchanged. doc/guide/profile.md, "Like for like".
 - **`-O2`, `-O1` and `-Os`, and `#pragma optimize`'s levels** (oocc#127). `-O2` does all `-O` does and unrolls counted
   loops by two: `for` loops counting with `<`, `>` or `!=` by one, and `while (n--)`, the body made twice and tested
   once a pair, the count's parity choosing the copy to start in. A `while (n--)` whose body never names n halves n

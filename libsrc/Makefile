@@ -77,7 +77,11 @@ WRKFM   := $(TOP)/libwrk/oocc-free-medium
 LIBFM   := $(TOP)/lib/oocc-free-medium.lib
 
 CC65    := $(BIN)/cc65
-CA65    := $(BIN)/ca65
+# ca65 names each file it reads in the object. Found in its own asminc/ (.macpack longbranch, in all cc65's output),
+# longbranch.mac would be named by the tree's full path, so the libraries' bytes, and the work of a linker that
+# reads them, would depend on the folder the tree is in (oocc#166). Given here by a path relative to libsrc/, it is
+# the same file, named the same in any folder.
+CA65    := $(BIN)/ca65 -I $(TOP)/asminc
 AR65    := $(BIN)/ar65
 
 # The library's code goes in LIBCODE, which run816.cfg places in a bank of its own; optimised (C3(c))

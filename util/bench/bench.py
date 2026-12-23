@@ -232,7 +232,9 @@ class Shared:
         check(run([os.path.join(self.bin, "cc65"), "-t", "oodos", "-O", "-I", "include", "-o", "yacc.s", "yacc.c"],
                   cwd=inp), "the host's cc65 on yacc.c")
         os.utime(os.path.join(inp, "yacc.s"), (1765000000, 1765000000))
-        check(run([os.path.join(self.bin, "ca65"), "-t", "oodos", "-o", "yacc.o", "yacc.s"], cwd=inp),
+        # (its longbranch.mac from the input's asminc/, as CA65.816 finds it: from ca65's own, the object would name
+        # it by the tree's full path, and LD65.816's work would depend on the tree's folder: oocc#166)
+        check(run([os.path.join(self.bin, "ca65"), "-t", "oodos", "-I", "asminc", "-o", "yacc.o", "yacc.s"], cwd=inp),
               "the host's ca65 on yacc.s")
         self.files = sorted(os.path.relpath(os.path.join(d, f), inp)
                             for d, _, fs in os.walk(inp) for f in fs)
@@ -459,8 +461,10 @@ def corpus_run(v, name, src, model):
                      ("oocc-medium.lib", "run816.cfg", []))
     env = env_off(v.off)
     b = os.path.join(ROOT, "bin")
-    check(run([b + "/cc65", "-O"] + opt + ["-I", os.path.join(ROOT, "include"), "-I", folder, "-o", "p.s", path],
-              cwd=d, env=env), "%s@%s: cc65" % (name, model))
+    # (cc65 run in the tree, given the source and its folder relative to it, so that a program's __FILE__, which
+    # test/corpus/val/unittest.h prints, is the same in any folder: oocc#166)
+    check(run([b + "/cc65", "-O"] + opt + ["-I", "include", "-I", os.path.dirname(src), "-o", os.path.join(d, "p.s"),
+               src], cwd=ROOT, env=env), "%s@%s: cc65" % (name, model))
     check(run([b + "/ca65", "-o", "p.o", "p.s"], cwd=d), "%s@%s: ca65" % (name, model))
     check(run([b + "/ld65", "-C", os.path.join(v.dir, "lib", cfg), "-m", "p.map", "-o", "p.bin", "p.o",
                os.path.join(v.dir, "lib", lib)], cwd=d), "%s@%s: ld65" % (name, model))
