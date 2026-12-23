@@ -34,6 +34,8 @@
 # (oocc#126, Inline).
 # Under -O, c/unroll.c's twice() must call mark() twice, its counted loop's body made twice at -O2 (#pragma optimize),
 # and once(), the same loop with a break, once (oocc#127, Unroll).
+# Under -O, c/unroll.c's halve() must halve its while (n--) count (a right shift), its body never naming n, and
+# whiledown(), whose body reads n, must not (oocc#127, Unroll).
 # test/oocc/abi/calls.s, the convention's call sequences by hand, must exit 42 too.
 # test/oocc/asm/emptydef.s, ca65's `.define X ()' (plans/o816-layouts.md, answer 4), must assemble to cc65 2.19's
 # bytes, beside a `.define' with parameters, one without a list and a classic `.macro', unchanged.
@@ -295,6 +297,17 @@ case " $OOCC_OPT " in
             pass=$((pass + 1))
         else
             echo "c/unroll.c, -O: calls of mark() in twice() and once(): '${got:-no unroll.s}', not '2 1'"
+            fail=$((fail + 1))
+        fi
+        # oocc#127, Unroll: halve()'s while (n--), its body never naming n, halves n; whiledown()'s, read in it, doesn't
+        got=$(awk '/^\.proc\t_(halve|whiledown):/ { p = $2; sub(/:$/, "", p); n[p] = 0 } /^\.endproc/ { p = "" }
+                   p != "" && /^\tlsr[ \t]+a$/ { n[p]++ }
+                   END { printf "%s %s", (n["_halve"] > 0? "halved" : "not"), (n["_whiledown"] > 0? "halved" : "not") }' \
+                  "$W/unroll.s" 2>/dev/null)
+        if [ "$got" = "halved not" ]; then
+            pass=$((pass + 1))
+        else
+            echo "c/unroll.c, -O: halve() and whiledown(): '${got:-no unroll.s}', not 'halved not'"
             fail=$((fail + 1))
         fi
         # oocc#152, oocc#156, UnusedWrites: a long's half loaded and dropped no longer loaded, a volatile long's still

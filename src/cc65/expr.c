@@ -1420,6 +1420,7 @@ static void Primary (ExprDesc* E)
 
                 /* Mark the symbol as referenced */
                 Sym->Flags |= SC_REF;
+                UnrollNamed (Sym);      /* oocc#127: -O2's halving */
 
                 /* oocc 1.10: a function's name not followed by a call's
                 ** "(" is used other than as a direct call's callee (its

@@ -58,10 +58,28 @@
 **          test (V--), to Top               (once a pair)
 **      Brk:
 **
+** or, where the body never names V, V counts the pairs, halved, and the
+** bodies have no V-- between them:
+**
+**          jmp C0
+**      PM: V >>= 1, to Mid                  (an odd count: one body first)
+**      C0: test (V--), to P; else to Brk
+**      P:  if (V & 1) == 0, to PM
+**          V >>= 1
+**      Top: body
+**      Mid: body (a copy)
+**          test (V--), to Top
+**      Brk:
+**
+** After the first test V is the count less one. Halved (as unsigned, its own
+** width), it is the number of tests still to pass, and after the last V is
+** all ones as C leaves it. Only while (V--) is halved: a for loop's step and
+** test name V, and its V must end at E.
+**
 ** Both copies are the same code at the same stack depth, their labels made
 ** anew in the copy. Where a counter's address is made the parity's branch
-** (and while's V--) is taken out at the function's end, and a test put
-** between the bodies, the other way it is made at the loop's end.
+** (and while's V--, or its halving) is taken out at the function's end, and
+** a test put between the bodies; the other way it is made at the loop's end.
 */
 
 
@@ -112,6 +130,8 @@ typedef struct {
     int         Lo[2];                  /* cc65's offsets of V and E */
     int         Hi[2];                  /* and past their ends (Lo == Hi: none) */
     int         Hit;                    /* one was stored to */
+    SymEntry*   V;                      /* V */
+    int         Named;                  /* V was named */
 } Watch;
 static Watch     Watches[MAX_WATCHES];
 static unsigned  WatchCount = 0;
@@ -120,15 +140,17 @@ static unsigned  WatchCount = 0;
 static Collection AddrTaken = STATIC_COLLECTION_INITIALIZER;
 
 /* A loop unrolled: which of its two forms it keeps is chosen at the
-** function's end. P to Top is the parity's branch; D to M, while's V--
-** between the bodies; M to Mid, the test between them.
+** function's end. P to Top is the parity's branch (and a halving's V >>= 1);
+** X to XEnd, while's V-- between the bodies or a halving's PM; M to Mid, the
+** test between the bodies.
 */
 typedef struct {
     SymEntry*   V;
     SymEntry*   E;
     CodeEntry*  P;
     CodeEntry*  Top;
-    CodeEntry*  D;                      /* or 0 (for) */
+    CodeEntry*  X;                      /* or 0 (for) */
+    CodeEntry*  XEnd;
     CodeEntry*  M;
     CodeEntry*  Mid;
 } Unrolled;
@@ -149,6 +171,19 @@ void UnrollAddrTaken (SymEntry* Sym)
 {
     if (Sym != 0 && CollIndex (&AddrTaken, Sym) < 0) {
         CollAppend (&AddrTaken, Sym);
+    }
+}
+
+
+
+void UnrollNamed (SymEntry* Sym)
+/* An expression names Sym */
+{
+    unsigned I;
+    for (I = 0; I < WatchCount; ++I) {
+        if (Watches[I].V == Sym) {
+            Watches[I].Named = 1;
+        }
     }
 }
 
@@ -360,6 +395,8 @@ void UnrollBodyBegin (UnrollLoop* U, LoopDesc* Loop)
         Watches[U->Watch].Lo[1] = Watches[U->Watch].Hi[1] = 0;
     }
     Watches[U->Watch].Hit = 0;
+    Watches[U->Watch].V = U->V;
+    Watches[U->Watch].Named = 0;
 }
 
 
@@ -377,6 +414,7 @@ void UnrollBodyEnd (UnrollLoop* U, unsigned StepPos, unsigned StepEnd)
         if (Watches[U->Watch].Hit) {
             U->Try = 0;
         }
+        U->Halve = U->Kind == UNROLL_WHILE && !Watches[U->Watch].Named;
         WatchCount = (unsigned) U->Watch;
         U->Watch = -1;
     }
@@ -607,7 +645,8 @@ static void CopyInner (CodeSeg* S, unsigned From, unsigned To, Collection* Copy)
             C->E   = R->E;
             C->P   = CollAt (Copy, (unsigned) P - From);
             C->Top = CollAt (Copy, CS_GetEntryIndex (S, R->Top) - From);
-            C->D   = R->D? CollAt (Copy, CS_GetEntryIndex (S, R->D) - From) : 0;
+            C->X   = R->X? CollAt (Copy, CS_GetEntryIndex (S, R->X) - From) : 0;
+            C->XEnd = R->X? CollAt (Copy, CS_GetEntryIndex (S, R->XEnd) - From) : 0;
             C->M   = CollAt (Copy, CS_GetEntryIndex (S, R->M) - From);
             C->Mid = CollAt (Copy, CS_GetEntryIndex (S, R->Mid) - From);
             CollAppend (&Done, C);
@@ -617,8 +656,8 @@ static void CopyInner (CodeSeg* S, unsigned From, unsigned To, Collection* Copy)
 
 
 
-static void Remember (SymEntry* V, SymEntry* E, CodeEntry* P, CodeEntry* Top, CodeEntry* D,
-                      CodeEntry* M, CodeEntry* Mid)
+static void Remember (SymEntry* V, SymEntry* E, CodeEntry* P, CodeEntry* Top, CodeEntry* X,
+                      CodeEntry* XEnd, CodeEntry* M, CodeEntry* Mid)
 /* A loop unrolled, its form chosen at the function's end */
 {
     Unrolled* R = xmalloc (sizeof (Unrolled));
@@ -626,7 +665,8 @@ static void Remember (SymEntry* V, SymEntry* E, CodeEntry* P, CodeEntry* Top, Co
     R->E = E;
     R->P = P;
     R->Top = Top;
-    R->D = D;
+    R->X = X;
+    R->XEnd = XEnd;
     R->M = M;
     R->Mid = Mid;
     CollAppend (&Done, R);
@@ -735,7 +775,7 @@ void UnrollFor (UnrollLoop* U, unsigned BodyLabel)
     Insert (S, &Last, (unsigned) L);
     CS_DelEntry (S, CS_GetEntryIndex (S, U->StepLast));
 
-    Remember (U->V, U->E, CollAt (&P, 0), U->BodyFirst, 0, CollAt (&M, 0), CollAt (&Body, 0));
+    Remember (U->V, U->E, CollAt (&P, 0), U->BodyFirst, 0, 0, CollAt (&M, 0), CollAt (&Body, 0));
 
     DoneCollection (&P);
     DoneCollection (&Body);
@@ -747,6 +787,17 @@ void UnrollFor (UnrollLoop* U, unsigned BodyLabel)
 
 
 
+static void Halve (const SymEntry* V)
+/* V >>= 1, V as unsigned of its own width */
+{
+    CGFlags F = LoadFlags (V);
+    g_getlocal (F, V->V.Offs);
+    g_asr (CF_INT | CF_UNSIGNED | CF_CONST, 1);
+    g_putlocal (F | CF_NOKEEP, V->V.Offs, 0);
+}
+
+
+
 void UnrollWhile (UnrollLoop* U, unsigned LoopLabel, unsigned CondLabel, unsigned BreakLabel)
 /* A while statement's code, the test moved below the body: unrolled by two if
 ** the loop qualifies (before the break label is defined)
@@ -754,12 +805,14 @@ void UnrollWhile (UnrollLoop* U, unsigned LoopLabel, unsigned CondLabel, unsigne
 {
     CodeSeg* S = CS->Code;
     int J, B, C;
-    unsigned Mid, N;
+    unsigned Mid, PMLabel, N;
     CodeLabel* LLoop;
     CodeLabel* LCond;
     CodeLabel* LMid;
     CodeLabel* LP;
     Collection P    = AUTO_COLLECTION_INITIALIZER;
+    Collection H    = AUTO_COLLECTION_INITIALIZER;
+    Collection PM   = AUTO_COLLECTION_INITIALIZER;
     Collection D    = AUTO_COLLECTION_INITIALIZER;
     Collection Brk1 = AUTO_COLLECTION_INITIALIZER;
     Collection Brk2 = AUTO_COLLECTION_INITIALIZER;
@@ -788,24 +841,36 @@ void UnrollWhile (UnrollLoop* U, unsigned LoopLabel, unsigned CondLabel, unsigne
         return;
     }
 
-    /* Made here at the end and taken out: the parity's branch, V-- and the
+    /* Made here at the end and taken out: the parity's branch, V-- (or the
+    ** halvings, H after the parity's branch and PM for an odd count) and the
     ** two tests' jumps to the break label
     */
     Mid = GetLocalLabel ();
+    PMLabel = GetLocalLabel ();
     N = CS_GetEntryCount (S);
     g_getlocal (LoadFlags (U->V), U->V->V.Offs);
     g_and (CF_INT | CF_UNSIGNED | CF_CONST, 1);
-    g_falsejump (0, Mid);
+    g_falsejump (0, U->Halve? PMLabel : Mid);
     Take (S, N, &P);
-    g_subeqlocal (CG_TypeOf (U->V->Type) | CF_STACK | CF_FORCECHAR | CF_CONST | CF_NOKEEP,
-                  U->V->V.Offs, 1);
-    Take (S, N, &D);
+    if (U->Halve) {
+        Halve (U->V);
+        Take (S, N, &H);
+        g_defcodelabel (PMLabel);
+        Halve (U->V);
+        g_jump (Mid);
+        Take (S, N, &PM);
+    } else {
+        g_subeqlocal (CG_TypeOf (U->V->Type) | CF_STACK | CF_FORCECHAR | CF_CONST | CF_NOKEEP,
+                      U->V->V.Offs, 1);
+        Take (S, N, &D);
+    }
     g_jump (BreakLabel);
     Take (S, N, &Brk1);
     g_jump (BreakLabel);
     Take (S, N, &Brk2);
     LMid = CS_LookupLabel (S, LocalLabelName (Mid));
-    CHECK (LMid != 0 && CollCount (&P) > 0 && CollCount (&D) > 0 &&
+    CHECK (LMid != 0 && CollCount (&P) > 0 &&
+           (U->Halve? CollCount (&H) > 0 && CollCount (&PM) > 0 : CollCount (&D) > 0) &&
            CollCount (&Brk1) == 1 && CollCount (&Brk2) == 1);
 
     /* The copies: the body, the first test and the test between the bodies */
@@ -816,22 +881,38 @@ void UnrollWhile (UnrollLoop* U, unsigned LoopLabel, unsigned CondLabel, unsigne
     CollAppend (&C0, CollAt (&Brk1, 0));
     Clone (S, (unsigned) C, CS_GetEntryCount (S), LLoop, LMid, &M);
     CollAppend (&M, CollAt (&Brk2, 0));
-    MoveEnds (S, &Ends, (unsigned) B, (unsigned) C, CollAt (&D, 0));
+    /* (the original body's jumps to its end go to what follows it: V--, or
+    ** with the halving the test between the bodies, M, falling into Mid)
+    */
+    MoveEnds (S, &Ends, (unsigned) B, (unsigned) C, CollAt (U->Halve? &M : &D, 0));
     CS_MoveLabelRef (S, U->Jump, CS_NewLabelAt (S, CollAt (&C0, 0)));
     CE_AttachLabel (CollAt (&Body, 0), LMid);
 
     /* In their places */
     B = CS_GetEntryIndex (S, U->BodyFirst);
+    if (U->Halve) {
+        Insert (S, &H, (unsigned) B);
+    }
     Insert (S, &P, (unsigned) B);
     Insert (S, &C0, (unsigned) B);
+    if (U->Halve) {
+        Insert (S, &PM, (unsigned) B);
+    }
     C = CS_GetEntryIndex (S, U->TestFirst);
     Insert (S, &Body, (unsigned) C);
     Insert (S, &M, (unsigned) C);
-    Insert (S, &D, (unsigned) C);
-
-    Remember (U->V, 0, CollAt (&P, 0), U->BodyFirst, CollAt (&D, 0), CollAt (&M, 0), CollAt (&Body, 0));
+    if (U->Halve) {
+        Remember (U->V, 0, CollAt (&P, 0), U->BodyFirst, CollAt (&PM, 0), CollAt (&C0, 0),
+                  CollAt (&M, 0), CollAt (&Body, 0));
+    } else {
+        Insert (S, &D, (unsigned) C);
+        Remember (U->V, 0, CollAt (&P, 0), U->BodyFirst, CollAt (&D, 0), CollAt (&M, 0),
+                  CollAt (&M, 0), CollAt (&Body, 0));
+    }
 
     DoneCollection (&P);
+    DoneCollection (&H);
+    DoneCollection (&PM);
     DoneCollection (&D);
     DoneCollection (&Brk1);
     DoneCollection (&Brk2);
@@ -871,10 +952,12 @@ void UnrollFuncEnd (void)
         Unrolled* R = CollAt (&Done, I);
         if (CollIndex (&AddrTaken, R->V) >= 0 ||
             (R->E != 0 && CollIndex (&AddrTaken, R->E) >= 0)) {
-            /* A test before each body: no parity's branch, nor V-- */
+            /* A test before each body: no parity's branch, nor V-- (nor
+            ** the halving)
+            */
             Drop (S, R->P, R->Top);
-            if (R->D != 0) {
-                Drop (S, R->D, R->M);
+            if (R->X != 0) {
+                Drop (S, R->X, R->XEnd);
             }
         } else {
             /* One test a pair: none between the bodies */

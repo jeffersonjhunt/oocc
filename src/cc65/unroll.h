@@ -49,6 +49,7 @@ struct UnrollLoop {
     int                 Up;             /* the for statement's step: 1 ++, 0 --, -1 either */
     unsigned            Labels;         /* UnrollLabels at the body's start */
     int                 Watch;          /* the body's watch on V and E, or -1 */
+    int                 Halve;          /* while: the body never names V */
     LoopDesc*           Loop;           /* the loop's descriptor (its break and continue) */
     unsigned            JumpPos;        /* while: the "jmp" to the test */
     unsigned            TestPos;        /* for: the test's first entry */
@@ -75,6 +76,9 @@ void UnrollAddrTaken (SymEntry* Sym);
 /* Sym's address is made: a loop counting with it (or to it) isn't unrolled.
 ** Sym may be 0.
 */
+
+void UnrollNamed (SymEntry* Sym);
+/* An expression names Sym */
 
 void UnrollWrite (int Offs, unsigned Size);
 /* The code generator stores Size bytes to the local at cc65's offset Offs */

@@ -8,6 +8,10 @@
 ** continue, a body that steps the counter itself; and the form with a test before each body, where the counter's or
 ** the bound's address is made (before the loop, or after it) and the body changes it through a pointer. run.sh
 ** checks that twice()'s loop calls mark() twice in its code, and once()'s, with a break, once.
+** And while (n--) whose body never names n, its count halved and no n-- between the bodies: odd, even and no
+** counts, at run time, n after the loop (all ones, as C leaves it), unsigned and signed chars (their halving
+** unsigned, of their own width), loops within loops both halved, and n's address made, the test kept before each
+** body. run.sh checks that halve() halves (its code shifts right) and whiledown(), whose body reads n, doesn't.
 ** Each check returns its own number; all pass: 42. expect: 42 */
 
 #pragma optimize (2)
@@ -235,6 +239,84 @@ unsigned whileptr (unsigned n)
     return s;
 }
 
+/* while (n--), the body never naming n: the count halved; n read after it */
+unsigned halve (unsigned n, unsigned* after)
+{
+    unsigned s = 0;
+    unsigned j = 0;
+    while (n--) {
+        s = s * 3u + j;
+        ++j;
+    }
+    *after = n;
+    return s + j;
+}
+
+/* the same with an unsigned char, n after it 255 */
+unsigned charhalve (unsigned char n)
+{
+    unsigned s = 1;
+    unsigned j = 0;
+    while (n--) {
+        s = s * 5u + j;
+        j += 3u;
+    }
+    return s + n;
+}
+
+/* and a signed char, n after it -1 */
+unsigned schalve (signed char n)
+{
+    unsigned s = 0;
+    unsigned j = 1;
+    while (n--) {
+        s = s * 7u + j;
+        ++j;
+    }
+    return s + (unsigned) (int) n;
+}
+
+/* halved, with n's address made after the loop, the body changing it through the pointer the next time */
+unsigned halveptr (unsigned n)
+{
+    unsigned s = 0;
+    unsigned j = 0;
+    unsigned* p = 0;
+    unsigned round;
+    unsigned k;
+    for (round = 0; round < 2; ++round) {
+        k = n;
+        j = 0;
+        while (k--) {
+            s = s * 3u + j;
+            if (p != 0 && j == 2u) {
+                *p = 1;
+            }
+            ++j;
+        }
+        p = &k;
+        n = 7;
+    }
+    return s + j;
+}
+
+/* a halved loop within a halved loop */
+unsigned halve2 (unsigned rows, unsigned cols)
+{
+    unsigned s = 0;
+    unsigned t = 0;
+    unsigned c;
+    while (rows--) {
+        c = cols;
+        while (c--) {
+            s = s * 5u + t;
+            ++t;
+        }
+        s += 7u;
+    }
+    return s * 3u + t;
+}
+
 int main (void)
 {
     static const int a[9] = { 4, -2, 9, 9, 0, 31, -7, 12, 5 };
@@ -273,5 +355,23 @@ int main (void)
     if (viaptr (8) != 69u || viaptr (2) != 3u || viaptr (0) != 0u) return 20;
     if (boundptr (6) != 14521u || boundptr (1) != 1u) return 21;
     if (whileptr (8) != 15885u || whileptr (0) != 2721u) return 22;
+    for (k = 0, sum = 0; k < 21; ++k) {
+        sum = sum * 3u + halve (k, &after);
+        if (after != 65535u) return 26;
+    }
+    if (sum != 37044u || halve (300, &after) != 2610u || after != 65535u) return 27;
+    for (k = 0, sum = 0; k < 21; ++k) {
+        sum = sum * 3u + charhalve ((unsigned char) k);
+    }
+    if (sum != 54068u || charhalve (254) != 29425u || charhalve (255) != 15795u) return 28;
+    for (k = 0, sum = 0; k < 21; ++k) {
+        sum = sum * 3u + schalve ((signed char) k);
+    }
+    if (sum != 6555u || schalve (127) != 63551u) return 29;
+    if (halveptr (5) != 4720u || halveptr (0) != 22u || halveptr (6) != 14521u) return 30;
+    for (k = 0, sum = 0; k < 25; ++k) {
+        sum = sum * 3u + halve2 (k / 5u, k % 5u);
+    }
+    if (sum != 17758u || halve2 (3, 0) != 63u || halve2 (0, 3) != 0u) return 31;
     return 42;
 }
