@@ -5,6 +5,18 @@ tag's Gitea release.
 
 ## Unreleased
 
+- **`-O2`, `-O1` and `-Os`, and `#pragma optimize`'s levels** (oocc#127). `-O2` does all `-O` does and unrolls
+  counted loops by two: `for` loops counting with `<`, `>` or `!=` by one, and `while (n--)`, the body made twice and
+  tested once a pair, the count's parity choosing the copy to start in. A `while (n--)` whose body never names n
+  halves n once, so the pair has one `n--`. A loop with its own `break` or `continue`, a label, inline assembly, a
+  store to its counter or bound, or a body over 160 bytes (times `--codesize` over 100) is left as it was; where the
+  counter's or bound's address is taken, each body keeps its test. `-O1` is `-O`; `-Os` makes `-O`'s code for now; the
+  last level given counts. `#pragma optimize` takes `0`, `1`, `2` or `s` besides `on` and `off`, and `on` is the
+  command line's level. `--opt-off Unroll` turns the unrolling off. `-O`'s code is unchanged. On the benchmark set,
+  `-O2` against `-O`: the `column` kernel 2.6% (MEDIUM) and 2.9% (LARGE) faster for about 180 bytes, `msgsend` 2%
+  faster for 860, the OODOS tools up to 0.4% faster for up to 3.5 KB, none slower. doc/guide/cc65.md, "Optimizing".
+  `test/oocc/c/unroll.c`.
+
 - **A program's own path, and an environment, under OODOS 2.14** (oocc#158, step 3 of oodos#40). `argv[0]` is now
   the program's file as a full path, `NAME:/a/b/PROG.816` (a bundle's `COMMAND.816`), however it was run, from
   OODOS 2.14's `PROC_PATH`; on an older OODOS it is still `""`. `getenv` reads the program's environment, which
