@@ -43,6 +43,7 @@
 #include "exprdesc.h"
 #include "global.h"
 #include "loadexpr.h"
+#include "unroll.h"
 
 
 
@@ -96,6 +97,11 @@ static void LoadAddress (CGFlags Flags, ExprDesc* Expr)
             break;
 
         case E_LOC_STACK:
+            /* oocc#127: a local whose address is made: a counted loop on it
+            ** isn't unrolled
+            */
+            UnrollAddrTaken (Expr->Sym);
+            UnrollAddrTaken (Expr->StoreSym);
             g_leasp (CG_StackFlags (Expr), Expr->IVal);
             break;
 

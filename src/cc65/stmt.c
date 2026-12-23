@@ -64,6 +64,7 @@
 #include "symtab.h"
 #include "testexpr.h"
 #include "typeconv.h"
+#include "unroll.h"
 
 
 
@@ -322,6 +323,8 @@ static StatementFlags WhileStatement (void)
     CodeMark    Here;           /* "Here" location of code */
     unsigned    TestResult;     /* Result of the while loop test expression */
     StatementFlags StmtFlags;
+    UnrollLoop  Unroll;         /* oocc#127: -O2's unrolling */
+    LoopDesc*   Loop;
 
     /* Get the loop control labels */
     unsigned LoopLabel  = GetLocalLabel ();
@@ -334,11 +337,12 @@ static StatementFlags WhileStatement (void)
     /* Add the loop to the loop stack. In case of a while loop, the condition
     ** label is used for continue statements.
     */
-    AddLoop (BreakLabel, CondLabel);
+    Loop = AddLoop (BreakLabel, CondLabel);
 
     /* We will move the code that evaluates the while condition to the end of
     ** the loop, so generate a jump here.
     */
+    UnrollBegin (&Unroll, UNROLL_WHILE, CS_GetEntryCount (CS->Code));
     g_jump (CondLabel);
 
     /* Remember the current position */
@@ -349,7 +353,9 @@ static StatementFlags WhileStatement (void)
     ** (or loops left by "break"), an "always false" condition doesn't make
     ** sense, so we check that here and warn about it.
     */
+    UnrollTestBegin (&Unroll);
     TestResult = TestInParens (LoopLabel, 1);
+    UnrollTestEnd (&Unroll);
     if (TestResult == TESTEXPR_FALSE) {
         UnreachableCodeWarning ();
     }
@@ -361,7 +367,9 @@ static StatementFlags WhileStatement (void)
     g_defcodelabel (LoopLabel);
 
     /* Loop body */
+    UnrollBodyBegin (&Unroll, Loop);
     StmtFlags = AnyStatement (&PendingToken, 0);
+    UnrollBodyEnd (&Unroll, CondCodeStart.Pos, CondCodeEnd.Pos);
 
     /* Emit the while condition label */
     g_defcodelabel (CondLabel);
@@ -369,6 +377,9 @@ static StatementFlags WhileStatement (void)
     /* Move the test code here */
     GetCodePos (&Here);
     MoveCode (&CondCodeStart, &CondCodeEnd, &Here);
+
+    /* oocc#127: at -O2, a counted loop's body twice */
+    UnrollWhile (&Unroll, LoopLabel, CondLabel, BreakLabel);
 
     /* Exit label */
     g_defcodelabel (BreakLabel);
@@ -511,6 +522,7 @@ static StatementFlags BreakStatement (void)
 
     /* Correct the stack pointer if needed */
     g_space (StackPtr - L->StackPtr);
+    ++L->Exits;
 
     /* Jump to the exit label of the loop */
     g_jump (L->BreakLabel);
@@ -549,6 +561,7 @@ static StatementFlags ContinueStatement (void)
 
     /* Correct the stackpointer if needed */
     g_space (StackPtr - L->StackPtr);
+    ++L->Exits;
 
     /* Jump to next loop iteration */
     g_jump (L->ContinueLabel);
@@ -571,6 +584,8 @@ static StatementFlags ForStatement (void)
     int Scoped = 0;             /* 1.5: a declaration in the first clause */
     int OldStack = StackPtr;
     unsigned ForBase = 0;
+    UnrollLoop Unroll;          /* oocc#127: -O2's unrolling */
+    LoopDesc* Loop;
 
     /* Get several local labels needed later */
     unsigned TestLabel    = GetLocalLabel ();
@@ -599,7 +614,8 @@ static StatementFlags ForStatement (void)
     /* Add the loop to the loop stack. A continue jumps to the start of the
     ** the increment condition.
     */
-    AddLoop (BreakLabel, IncLabel);
+    Loop = AddLoop (BreakLabel, IncLabel);
+    UnrollBegin (&Unroll, UNROLL_FOR, 0);
 
     /* Parse the initializer expression */
     if (Scoped) {
@@ -620,9 +636,12 @@ static StatementFlags ForStatement (void)
 
     /* Parse the test expression */
     if (CurTok.Tok != TOK_SEMI) {
+        UnrollTestBegin (&Unroll);
         TestResult = Test (BodyLabel, 1);
+        UnrollTestEnd (&Unroll);
         g_jump (BreakLabel);
     } else {
+        Unroll.Try = 0;
         TestResult = TESTEXPR_TRUE;
         g_jump (BodyLabel);
     }
@@ -641,7 +660,11 @@ static StatementFlags ForStatement (void)
         ExprDesc lval3;
         ED_Init (&lval3);
         lval3.Flags = E_NEED_NONE;
+        UnrollStepBegin (&Unroll);
         Expression0 (&lval3);
+        UnrollStepEnd (&Unroll);
+    } else {
+        Unroll.Try = 0;
     }
 
     /* Jump to the test */
@@ -660,7 +683,9 @@ static StatementFlags ForStatement (void)
 
     /* Loop body */
     g_defcodelabel (BodyLabel);
+    UnrollBodyBegin (&Unroll, Loop);
     StmtFlags = AnyStatement (&PendingToken, 0);
+    UnrollBodyEnd (&Unroll, IncExprStart.Pos, IncExprEnd.Pos);
 
     /* If we had an increment expression, move the code to the bottom of
     ** the loop. In this case we don't need to jump there at the end of
@@ -670,6 +695,8 @@ static StatementFlags ForStatement (void)
         CodeMark Here;
         GetCodePos (&Here);
         MoveCode (&IncExprStart, &IncExprEnd, &Here);
+        /* oocc#127: at -O2, a counted loop's body twice */
+        UnrollFor (&Unroll, BodyLabel);
     } else {
         /* Jump back to the increment expression */
         g_jump (IncLabel);

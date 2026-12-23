@@ -46,6 +46,7 @@
 #include "typecmp.h"
 #include "typeconv.h"
 #include "expr.h"
+#include "unroll.h"
 
 
 
@@ -2384,6 +2385,9 @@ void hie10 (ExprDesc* Expr)
                 if (!(ED_IsRVal (Expr) && ED_IsLocPrimary (Expr) && !ED_IsAddrExpr (Expr))) {
                     ED_AddrExpr (Expr);
                 }
+                /* oocc#127: a counted loop on it isn't unrolled */
+                UnrollAddrTaken (Expr->Sym);
+                UnrollAddrTaken (Expr->StoreSym);
             }
             Expr->Type = AddressOf (Expr->Type);
             break;

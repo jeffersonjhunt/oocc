@@ -225,6 +225,17 @@ extern Token    CurTok;             /* The current token */
 extern Token    NextTok;            /* The next token */
 extern unsigned long CurTokNum;     /* oocc: CurTok's number, one more each NextToken (oocc#8) */
 extern int      PPParserRunning;    /* Is tokenizer used by the preprocessor */
+
+/* oocc#127: what a token was, kept for a few tokens after it is consumed
+** (stmt.c's counted loops: unroll.c)
+*/
+typedef struct SeenTok SeenTok;
+struct SeenTok {
+    token_t         Tok;        /* The token */
+    long            IVal;       /* Its integer attribute */
+    ident           Ident;      /* Its identifier, if IDENT */
+};
+#define SEENTOK_COUNT   8       /* How many are kept */
 extern int      NoCharMap;          /* Disable literal translation */
 extern unsigned InPragmaParser;     /* Depth of pragma parser calling */
 
@@ -360,6 +371,13 @@ int ConsumeLCurly (void);
 
 int ConsumeRCurly (void);
 /* Check for a right curly brace and skip it */
+
+
+
+const SeenTok* TokSeen (unsigned long Num);
+/* oocc#127: the token numbered Num (CurTokNum's count) if it was consumed in
+** the last SEENTOK_COUNT NextToken calls; else 0
+*/
 
 
 

@@ -50,6 +50,7 @@
 #include "expr.h"
 #include "global.h"
 #include "loop.h"
+#include "unroll.h"
 #include "scanner.h"
 #include "stmt.h"
 #include "swstmt.h"
@@ -337,6 +338,7 @@ static void DefCaseLabel (unsigned Label)
 ** before goes round it.
 */
 {
+    ++UnrollLabels;             /* oocc#127: a loop holding it isn't unrolled */
     if (StackPtr != Switch->StackPtr) {
         unsigned Here = GetLocalLabel ();
         g_jump (Here);

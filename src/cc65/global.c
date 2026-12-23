@@ -55,13 +55,14 @@ unsigned char PreprocessOnly    = 0;    /* Just preprocess the input */
 unsigned char DataModelLarge    = 0;    /* oocc: natively, the large data model */
 unsigned      CodeBankLimit     = 61440;/* oocc: natively, the most code a segment gets before the next */
 char*         OptOffList        = 0;    /* oocc#128: --opt-off's step names */
+unsigned char OptCmdLevel       = OPT_OFF;/* oocc#127: the command line's optimizer level */
 
 /* Stackable options */
 IntStack WritableStrings    = INTSTACK(0);  /* Literal strings are r/w */
 IntStack LocalStrings       = INTSTACK(0);  /* Emit string literals immediately */
 IntStack StaticLocals       = INTSTACK(0);  /* Make local variables static */
 IntStack SignedChars        = INTSTACK(0);  /* Make characters signed by default */
-IntStack Optimize           = INTSTACK(0);  /* Optimize flag */
+IntStack Optimize           = INTSTACK(0);  /* Optimize flag: off, or an OPT_ level (oocc#127) */
 IntStack CodeSizeFactor     = INTSTACK(100);/* Size factor for generated code */
 
 /* File names */

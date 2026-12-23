@@ -176,6 +176,12 @@ CodeLabel* CS_GenLabel (CodeSeg* S, struct CodeEntry* E);
 ** create a new label, attach it to E and return it.
 */
 
+CodeLabel* CS_NewLabelAt (CodeSeg* S, struct CodeEntry* E);
+/* oocc#127: a new label, of a new name, attached to E (which may have others) */
+
+CodeLabel* CS_LookupLabel (CodeSeg* S, const char* Name);
+/* oocc#127: the label of this name, or 0 */
+
 void CS_DelLabel (CodeSeg* S, CodeLabel* L);
 /* Remove references from this label and delete it. */
 

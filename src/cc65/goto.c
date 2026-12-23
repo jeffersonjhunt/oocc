@@ -52,6 +52,7 @@
 #include "stmt.h"
 #include "symtab.h"
 #include "goto.h"
+#include "unroll.h"
 
 
 
@@ -149,6 +150,7 @@ void DoLabel (void)
 
     /* Emit the jump label */
     CS_AddLabel (CS->Code, LocalLabelName (Entry->V.L.Label));
+    ++UnrollLabels;             /* oocc#127: a loop holding it isn't unrolled */
 
     /* Eat the ident and colon */
     NextToken ();

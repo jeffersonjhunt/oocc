@@ -104,6 +104,7 @@
 #include "symentry.h"
 #include "symtab.h"
 #include "textseg.h"
+#include "unroll.h"
 
 
 
@@ -207,6 +208,18 @@ int HiddenRet (const Type* FuncType)
         return 1;
     }
     return 0;
+}
+
+
+
+static unsigned TypeBytes (CGFlags Flags)
+/* oocc#127: the bytes a store of this type writes (UnrollWrite) */
+{
+    switch (Flags & CF_TYPEMASK) {
+        case CF_CHAR:   return 1;
+        case CF_INT:    return 2;
+        default:        return 4;
+    }
 }
 
 
@@ -661,6 +674,7 @@ void g_getlocal (CGFlags Flags, int Offs)
 void g_putlocal (CGFlags Flags, int Offs, long Val)
 /* Store the primary (or a constant) into a local, keeping the primary */
 {
+    UnrollWrite (Offs, TypeBytes (Flags));
     if (SRFar (Offs, (Flags & CF_TYPEMASK) == CF_LONG? 2 : 0)) {
         /* A constant loaded once the address is made; else A kept */
         FarOp F;
@@ -2223,6 +2237,7 @@ static void AddEqLocal (CGFlags Flags, int Offs, unsigned long Val, int Sub)
 void g_addeqlocal (CGFlags Flags, int Offs, unsigned long Val)
 /* Emit += for a local variable */
 {
+    UnrollWrite (Offs, TypeBytes (Flags));
     AddEqLocal (Flags, Offs, Val, 0);
 }
 
@@ -2231,6 +2246,7 @@ void g_addeqlocal (CGFlags Flags, int Offs, unsigned long Val)
 void g_subeqlocal (CGFlags Flags, int Offs, unsigned long Val)
 /* Emit -= for a local variable */
 {
+    UnrollWrite (Offs, TypeBytes (Flags));
     AddEqLocal (Flags, Offs, Val, 1);
 }
 
@@ -2523,6 +2539,7 @@ void g_copylocal (CGFlags Flags, unsigned Size, int Offs)
 ** isn't kept
 */
 {
+    UnrollWrite (Offs, Size);
     CopyToStack (Flags, StackOperand ((unsigned) (Offs - StackPtr + 1), Offs), Size);
 }
 

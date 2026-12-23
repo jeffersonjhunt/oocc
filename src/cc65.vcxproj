@@ -141,6 +141,7 @@
     <ClInclude Include="cc65\textseg.h" />
     <ClInclude Include="cc65\typecmp.h" />
     <ClInclude Include="cc65\typeconv.h" />
+    <ClInclude Include="cc65\unroll.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="cc65\anonname.c" />
@@ -203,6 +204,7 @@
     <ClCompile Include="cc65\textseg.c" />
     <ClCompile Include="cc65\typecmp.c" />
     <ClCompile Include="cc65\typeconv.c" />
+    <ClCompile Include="cc65\unroll.c" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

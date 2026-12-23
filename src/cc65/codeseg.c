@@ -890,6 +890,25 @@ CodeLabel* CS_GenLabel (CodeSeg* S, struct CodeEntry* E)
 
 
 
+CodeLabel* CS_NewLabelAt (CodeSeg* S, struct CodeEntry* E)
+/* oocc#127: a new label, of a new name, attached to E (which may have others) */
+{
+    const char* Name = LocalLabelName (GetLocalLabel ());
+    CodeLabel* L = CS_NewCodeLabel (S, Name, HashStr (Name) % CS_LABEL_HASH_SIZE);
+    CE_AttachLabel (E, L);
+    return L;
+}
+
+
+
+CodeLabel* CS_LookupLabel (CodeSeg* S, const char* Name)
+/* oocc#127: the label of this name, or 0 */
+{
+    return CS_FindLabel (S, Name, HashStr (Name) % CS_LABEL_HASH_SIZE);
+}
+
+
+
 void CS_DelLabel (CodeSeg* S, CodeLabel* L)
 /* Remove references from this label and delete it. */
 {

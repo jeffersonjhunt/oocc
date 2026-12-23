@@ -699,6 +699,54 @@ ExitPoint:
 
 
 
+static void OptimizePragma (StrBuf* B)
+/* oocc#127: #pragma optimize ([push,] on|off|0|1|2|s), or (pop). on (or
+** true) is the command line's level, -O1 if it gave none; 1 is -O1, 2 -O2,
+** s -Os; off (false, 0) no optimizer. Another number is on, -O1, as it was
+** before the levels.
+*/
+{
+    StrBuf Ident = AUTO_STRBUF_INITIALIZER;
+    long   Val;
+    int    PushPop = 0;
+    int    IsIdent = SB_GetSym (B, &Ident, 0);
+
+    if (IsIdent && SB_CompareStr (&Ident, "pop") == 0) {
+        ApplyPragma (-1, &Optimize, 0);
+        SB_Done (&Ident);
+        return;
+    }
+    if (IsIdent && SB_CompareStr (&Ident, "push") == 0) {
+        PushPop = 1;
+        if (!GetComma (B)) {
+            goto ExitPoint;
+        }
+        IsIdent = SB_GetSym (B, &Ident, 0);
+    }
+    if (IsIdent) {
+        if (SB_CompareStr (&Ident, "s") == 0) {
+            Val = OPT_S;
+        } else if (SB_CompareStr (&Ident, "on") == 0 || SB_CompareStr (&Ident, "true") == 0) {
+            Val = OptCmdLevel != OPT_OFF? OptCmdLevel : OPT_1;
+        } else if (SB_CompareStr (&Ident, "off") == 0 || SB_CompareStr (&Ident, "false") == 0) {
+            Val = OPT_OFF;
+        } else {
+            Error ("Pragma argument must be one of 'on', 'off', 'true', 'false', 0, 1, 2 or 's'");
+            goto ExitPoint;
+        }
+    } else if (!GetNumber (B, &Val)) {
+        goto ExitPoint;
+    } else if (Val != OPT_OFF && Val != OPT_2) {
+        Val = OPT_1;
+    }
+    ApplyPragma (PushPop, &Optimize, Val);
+
+ExitPoint:
+    SB_Done (&Ident);
+}
+
+
+
 static void NoteMessagePragma (const char* Message)
 /* Wrapper for printf-like Note() function protected from user-provided format
 ** specifiers.
@@ -783,7 +831,7 @@ static void ParsePragmaString (StrBuf* B)
 
         case PRAGMA_OPTIMIZE:
             /* TODO: PES_STMT or even PES_EXPR maybe? */
-            FlagPragma (PES_STMT, Pragma, B, &Optimize);
+            OptimizePragma (B);
             break;
 
         case PRAGMA_RODATA_NAME:

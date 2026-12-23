@@ -73,6 +73,7 @@ static Token SavedTok;          /* Saved token */
 Token       CurTok;             /* The current token */
 Token       NextTok;            /* The next token */
 unsigned long CurTokNum;        /* oocc: CurTok's number (oocc#8) */
+static SeenTok Seen[SEENTOK_COUNT]; /* oocc#127: the tokens last consumed, by number */
 int         PPParserRunning;    /* Is tokenizer used by the preprocessor */
 int         NoCharMap;          /* Disable literal translation */
 unsigned    InPragmaParser;     /* Depth of pragma parser calling */
@@ -1180,6 +1181,17 @@ void NextToken (void)
     /* oocc: the tokens are numbered, so that an expression's span is known
     ** (the unused-set warning's bare assignments, expr.c: oocc#8)
     */
+    {
+        /* oocc#127: CurTok, consumed here, kept a while (TokSeen) */
+        SeenTok* T = &Seen[CurTokNum % SEENTOK_COUNT];
+        T->Tok  = CurTok.Tok;
+        T->IVal = CurTok.IVal;
+        if (CurTok.Tok == TOK_IDENT) {
+            strcpy (T->Ident, CurTok.Ident);
+        } else {
+            T->Ident[0] = '\0';
+        }
+    }
     ++CurTokNum;
 
     /* When reading the first time from the file, the line info in NextTok,
@@ -1592,4 +1604,17 @@ int ConsumeRCurly (void)
 /* Check for a right curly brace and skip it */
 {
     return Consume (TOK_RCURLY, "'}' expected");
+}
+
+
+
+const SeenTok* TokSeen (unsigned long Num)
+/* oocc#127: the token numbered Num (CurTokNum's count) if it was consumed in
+** the last SEENTOK_COUNT NextToken calls; else 0
+*/
+{
+    if (Num >= CurTokNum || CurTokNum - Num > SEENTOK_COUNT) {
+        return 0;
+    }
+    return &Seen[Num % SEENTOK_COUNT];
 }

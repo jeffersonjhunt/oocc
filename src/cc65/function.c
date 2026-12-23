@@ -55,6 +55,7 @@
 #include "stmt.h"
 #include "symtab.h"
 #include "function.h"
+#include "unroll.h"
 
 
 
@@ -571,6 +572,9 @@ void NewFunc (SymEntry* Func, FuncDesc* D)
 
     /* Generate the exit code */
     g_leave ();
+
+    /* oocc#127: the counted loops -O2 unrolled, each in its form */
+    UnrollFuncEnd ();
 
     /* Emit references to imports/exports */
     EmitExternals ();

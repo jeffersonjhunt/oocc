@@ -87,7 +87,10 @@ static void Usage (void)
             "  -E\t\t\t\tStop after the preprocessing stage\n"
             "  -I dir\t\t\tSet an include directory search path\n"
             "  -O\t\t\t\tOptimize code\n"
-            "  -Oi\t\t\t\tOptimize code, inline more code\n"
+            "  -O1\t\t\t\tThe same as -O\n"
+            "  -O2\t\t\t\tOptimize code, spending bytes for speed\n"
+            "  -Oi\t\t\t\tOptimize code, code size factor 200\n"
+            "  -Os\t\t\t\tOptimize code, favouring size (as -O for now)\n"
             "  -T\t\t\t\tInclude source as comment\n"
             "  -V\t\t\t\tPrint the compiler version number\n"
             "  -W [-+]warning[,...]\t\tControl warnings ('-' disables, '+' enables)\n"
@@ -806,16 +809,27 @@ int main (int argc, char* argv[])
                     break;
 
                 case 'O':
-                    IS_Set (&Optimize, 1);
+                    /* oocc#127: -O and -O1 are one level; -O2 and -Os.
+                    ** The last given counts.
+                    */
                     P = Arg + 2;
-                    while (*P) {
-                        switch (*P++) {
-                            case 'i':
-                                IS_Set (&CodeSizeFactor, 200);
-                                break;
-                            default:
-                                UnknownOption (Arg);
-                                break;
+                    if (strcmp (P, "1") == 0) {
+                        IS_Set (&Optimize, OPT_1);
+                    } else if (strcmp (P, "2") == 0) {
+                        IS_Set (&Optimize, OPT_2);
+                    } else if (strcmp (P, "s") == 0) {
+                        IS_Set (&Optimize, OPT_S);
+                    } else {
+                        IS_Set (&Optimize, OPT_1);
+                        while (*P) {
+                            switch (*P++) {
+                                case 'i':
+                                    IS_Set (&CodeSizeFactor, 200);
+                                    break;
+                                default:
+                                    UnknownOption (Arg);
+                                    break;
+                            }
                         }
                     }
                     break;
@@ -847,6 +861,9 @@ int main (int argc, char* argv[])
         /* Next argument */
         ++I;
     }
+
+    /* oocc#127: the level #pragma optimize (on) returns to */
+    OptCmdLevel = (unsigned char) IS_Get (&Optimize);
 
     /* Did we have a file spec on the command line? */
     if (InputFile == 0) {

@@ -32,6 +32,8 @@
 # (oocc#99, DupExt).
 # Under -O, c/inline.c's tiny() must call nothing, its accessor geta() inlined, and geta() must not be output
 # (oocc#126, Inline).
+# Under -O, c/unroll.c's twice() must call mark() twice, its counted loop's body made twice at -O2 (#pragma optimize),
+# and once(), the same loop with a break, once (oocc#127, Unroll).
 # test/oocc/abi/calls.s, the convention's call sequences by hand, must exit 42 too.
 # test/oocc/asm/emptydef.s, ca65's `.define X ()' (plans/o816-layouts.md, answer 4), must assemble to cc65 2.19's
 # bytes, beside a `.define' with parameters, one without a list and a classic `.macro', unchanged.
@@ -283,6 +285,16 @@ case " $OOCC_OPT " in
             pass=$((pass + 1))
         else
             echo "c/inline.c, -O: tiny() calls geta(), or geta() is output (or no inline.s)"
+            fail=$((fail + 1))
+        fi
+        # oocc#127, Unroll: twice()'s counted loop has its body twice, once()'s, with a break, once
+        got=$(awk '/^\.proc\t_(twice|once):/ { p = $2; sub(/:$/, "", p); n[p] = 0 } /^\.endproc/ { p = "" }
+                   p != "" && /jsl[ \t]+(f:)?_mark$/ { n[p]++ } END { printf "%s %s", n["_twice"], n["_once"] }' \
+                  "$W/unroll.s" 2>/dev/null)
+        if [ "$got" = "2 1" ]; then
+            pass=$((pass + 1))
+        else
+            echo "c/unroll.c, -O: calls of mark() in twice() and once(): '${got:-no unroll.s}', not '2 1'"
             fail=$((fail + 1))
         fi
         # oocc#152, oocc#156, UnusedWrites: a long's half loaded and dropped no longer loaded, a volatile long's still
