@@ -461,8 +461,10 @@ def corpus_run(v, name, src, model):
                      ("oocc-medium.lib", "run816.cfg", []))
     env = env_off(v.off)
     b = os.path.join(ROOT, "bin")
-    check(run([b + "/cc65", "-O"] + opt + ["-I", os.path.join(ROOT, "include"), "-I", folder, "-o", "p.s", path],
-              cwd=d, env=env), "%s@%s: cc65" % (name, model))
+    # (cc65 run in the tree, given the source and its folder relative to it, so that a program's __FILE__, which
+    # test/corpus/val/unittest.h prints, is the same in any folder: oocc#166)
+    check(run([b + "/cc65", "-O"] + opt + ["-I", "include", "-I", os.path.dirname(src), "-o", os.path.join(d, "p.s"),
+               src], cwd=ROOT, env=env), "%s@%s: cc65" % (name, model))
     check(run([b + "/ca65", "-o", "p.o", "p.s"], cwd=d), "%s@%s: ca65" % (name, model))
     check(run([b + "/ld65", "-C", os.path.join(v.dir, "lib", cfg), "-m", "p.map", "-o", "p.bin", "p.o",
                os.path.join(v.dir, "lib", lib)], cwd=d), "%s@%s: ld65" % (name, model))

@@ -213,12 +213,13 @@ changes the compiler or the library and commit the new ledger with the change. A
 run is said and its entry left as it was.
 
 **Like for like.** Two ledgers compare only if the same compiler and sources give the same figures wherever the tree
-is. They do because nothing the set's programs read names a folder (oocc#166): `make lib` gives ca65 the libraries'
+is. They do because nothing the set's programs read names a folder (oocc#166). `make lib` gives ca65 the libraries'
 `asminc/` by a path relative to `libsrc/` (`-I ../asminc`), and the bench assembles its `yacc.s` with `-I asminc`,
 so every object names `longbranch.mac` the same in any folder. Found in ca65's own `asminc/`, it would be named by
 the tree's full path, and LD65.816, which reads every name in `yacc.o` and `lib/oodos.lib`, would spend more cycles
-in a deeper folder (139,177 cycles apart between two trees, before oocc#166). Anything new the set reads under
-OODOS must name its files by relative paths too.
+in a deeper folder (139,177 apart between two trees, before oocc#166). And the bench compiles each run816 program in
+the tree, given its source by a path relative to it, so a program's `__FILE__` (`test/corpus/val/unittest.h` prints
+it) is the same in any folder too. Anything new the set reads or compiles must name its files by relative paths.
 
 **The steps' scores.** `util/bench/bench.py scores` builds the set once with every optimizer step on, and once with
 each step off in turn (`OOCC_OPT_OFF`: every step `StepOn()` names in src/cc65, the libraries, the OODOS tools, the
