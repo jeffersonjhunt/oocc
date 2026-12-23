@@ -5,6 +5,14 @@ tag's Gitea release.
 
 ## Unreleased
 
+- **`spawnvp` looks for a program in `PATH` alone, as OODOS's shell does from OODOS 2.15** (oocc#163, step 2 of
+  oodos#214). A name with `:` or `/` still runs as the path it is. Any other is looked for in `PATH`'s entries
+  (`getenv`), in order: split at `;`, the spaces at either end of each dropped, an empty one passed over; a relative
+  entry (`.`, `BIN`, `../BIN`, `/BIN`) read from the current folder at each search; in each, the name as it is, then
+  with `.816`, then with `.APP`. An entry too long for a path of OODOS's 511 characters is passed over whole, never
+  cut short. The fixed places, the current folder and then `SYSTEM:/System/Commands`, are gone: with `PATH` unset
+  or empty a bare name is `ENOENT`, and so it is on an OODOS before 2.14, which has no environment. doc/oodos.md;
+  `test/oodos/env.sh`'s `ENV.816 spawnvp`.
 - **A program's own path, and an environment, under OODOS 2.14** (oocc#158, step 3 of oodos#40). `argv[0]` is now
   the program's file as a full path, `NAME:/a/b/PROG.816` (a bundle's `COMMAND.816`), however it was run, from
   OODOS 2.14's `PROC_PATH`; on an older OODOS it is still `""`. `getenv` reads the program's environment, which

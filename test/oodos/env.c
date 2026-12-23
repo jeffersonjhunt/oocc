@@ -10,6 +10,7 @@
 **                              NAME set, then PROG (a full path) run with
 **                              ARGS by spawnv; its exit code is ENV's
 **     ENV child, ENV grandchild    run by "parent" itself
+**     ENV spawnvp              spawnvp's search of PATH (oocc#163), below
 **
 ** "parent": variables set by setenv are seen by getenv, whatever the case of
 ** the name asked for; a pointer getenv gave keeps its value through later
@@ -20,6 +21,13 @@
 ** not the one removed; it sets one of its own and runs a grandchild, which
 ** must see both; and back in the parent, the child's variable must not be
 ** set (a child gets a copy, never its parent's).
+**
+** "spawnvp" (oocc#163, step 2 of oodos#214), run from T:/ with PROG.816 (a
+** copy of ENV.816) in T:/P1, T:/P2 and T:/REL/BIN: for each case, PATH set
+** (or unset), a folder made current, then spawnvp (P_WAIT, NAME, "path"). It
+** says "spawnvp: CASE", and the program found says its argv[0] on the next
+** line, then "spawnvp: CASE: R" and, for -1, errno's name. env.sh checks
+** each case's argv[0] line, or that it ran nothing and gave ENOENT.
 */
 
 #include <errno.h>
@@ -27,6 +35,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 static int Fails;
 
@@ -117,6 +126,83 @@ static int Grandchild (void)
     return Fails;
 }
 
+/* PATH: 0 unsets it */
+static void Path (const char* V)
+{
+    if (V == 0) {
+        Check (unsetenv ("PATH") == 0, "unsetenv PATH");
+    } else {
+        Check (setenv ("PATH", V, 1) == 0, "setenv PATH");
+    }
+}
+
+static void Try (const char* Case, const char* Dir, const char* Name)
+{
+    static char* Argv[] = { "", "path", 0 };
+    int R;
+
+    Check (chdir (Dir) == 0, "chdir");
+    printf ("spawnvp: %s\n", Case);
+    fflush (stdout);
+    errno = 0;
+    R = spawnvp (P_WAIT, Name, Argv);
+    printf ("spawnvp: %s: %d%s\n", Case, R, R == -1 && errno == ENOENT ? " ENOENT" : R == -1 ? " other" : "");
+    fflush (stdout);
+}
+
+/* An entry M characters long naming T:/P1, by doubled '/'s */
+static char* Long (char* B, unsigned M, const char* Then)
+{
+    memcpy (B, "T:/P1", 5);
+    memset (B + 5, '/', M - 5);
+    strcpy (B + M, Then);
+    return B;
+}
+
+static int Spawnvp (void)
+{
+    static char B[520];
+
+    Path ("T:/NOPE;T:/P2");
+    Try ("later", "T:/", "PROG");
+    Path ("T:/P1;T:/P2");
+    Try ("order", "T:/", "PROG");
+    Path ("T:/P2;T:/P1");
+    Try ("order2", "T:/", "PROG");
+    Try ("typed", "T:/", "PROG.816");
+    Path ("BIN;T:/P2");
+    Try ("relative", "T:/REL", "PROG");
+    Try ("relative2", "T:/", "PROG");
+    Path ("..;../P2");
+    Try ("dotdot", "T:/P1", "PROG");
+    Path (".");
+    Try ("dot", "T:/P1", "PROG");
+    Path ("/P2");
+    Try ("root", "T:/P1", "PROG");
+    Path (";; ;T:/NOPE;NOVOL:/X;T:/LIST.TXT;  T:/P2  ;T:/P1");
+    Try ("skipped", "T:/", "PROG");
+    /* An entry (ending in '/', so none is added) whose path with PROG.APP is
+    ** 511 characters, OODOS's longest: looked in
+    */
+    Path (Long (B, 503, ";T:/P2"));
+    Try ("longest", "T:/", "PROG");
+    /* One character more: passed over whole, never cut short */
+    Path (Long (B, 504, ";T:/P2"));
+    Try ("toolong", "T:/", "PROG");
+    Path (0);
+    Try ("unset", "T:/", "PROG");
+    Try ("unsetpath", "T:/", "T:/P2/PROG");
+    Try ("unsetrel", "T:/P1", "./PROG");
+    setenv ("PATH", "", 1);             /* (OODOS may take this as unset) */
+    Try ("empty", "T:/", "PROG");
+    Path ("; ;;");
+    Try ("noentry", "T:/", "PROG");
+    Path ("T:/P1");
+    Try ("nothere", "T:/", "NOPROG");
+    Check (chdir ("T:/") == 0, "chdir T:/");
+    return Fails;
+}
+
 static int With (int argc, char** argv)
 {
     char* Eq;
@@ -149,12 +235,17 @@ int main (int argc, char** argv)
         printf ("env: parent: %s\n", R == 0 ? "passed" : "failed");
         return R;
     }
+    if (argc >= 2 && strcmp (argv[1], "spawnvp") == 0) {
+        R = Spawnvp ();
+        printf ("env: spawnvp: %s\n", R == 0 ? "passed" : "failed");
+        return R;
+    }
     if (argc >= 2 && strcmp (argv[1], "child") == 0) {
         return Child (argv[0]);
     }
     if (argc >= 2 && strcmp (argv[1], "grandchild") == 0) {
         return Grandchild ();
     }
-    printf ("FAIL: ENV path | parent | with NAME=VALUE PROG ARGS...\n");
+    printf ("FAIL: ENV path | parent | spawnvp | with NAME=VALUE PROG ARGS...\n");
     return 255;
 }

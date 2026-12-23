@@ -11,11 +11,21 @@
 ** passed (EINVAL), nor a line over OODOS's 255 characters (E2BIG).
 **
 ** spawnv runs Path as OODOS takes it: a .816 file, or a bundle. spawnvp looks
-** for File as OODOS's shell does (the User's Guide, chapter 2, "Programs"): a
-** name with a ':' or a '/' as it is; else in the current folder, then in
-** SYSTEM:/System/Commands; in each as given, then with .816, then with .APP
-** added, the first that is a program (a name ending .816 or the type X816,
-** or a folder that is a bundle).
+** for File as OODOS's shell does from OODOS 2.15 (oodos issue 214; the User's
+** Guide, chapter 2, "Programs"): a name with a ':' or a '/' is run as it is;
+** any other is looked for in PATH's entries alone (getenv), in order. PATH is
+** split at each ';', the spaces and tabs at either end of an entry dropped,
+** and an empty entry passed over. An entry names a folder, read when it is
+** used, so a relative one ("BIN", "../BIN", "/BIN", "TOOLS:BIN") is read from
+** the current folder; "." is the bare name. The entry and the name are joined
+** with a '/' unless the entry ends in '/' or ':'. In each entry the name is
+** tried as given, then with .816, then with .APP added, the first that is a
+** program (a name ending .816 or the type X816, or a folder that is a bundle).
+** A path built may be 511 characters; an entry too long for one with the name
+** and ".APP" is passed over whole, never cut short. With PATH unset or empty
+** (and on an OODOS before 2.14, which has no environment) only a path runs: a
+** bare name is ENOENT. No folder is built in, and nothing comes before PATH's
+** order (the shell's old "commands first" rule is gone from it too).
 **
 ** The result is the program's exit code. -1 and errno if it didn't start
 ** (ENOENT, ENOEXEC for a file OODOS won't run, ENOMEM ...), or ended by
@@ -152,16 +162,67 @@ static int IsProgram (const char* Path)
 
 
 
+static int Blank (char C)
+{
+    return C == ' ' || C == '\t';
+}
+
+
+
+static int Join (char* Try, const char* S, size_t M, const char* File, size_t N, const char* End)
+/* Into Try (ROOM bytes) the entry S (M characters) joined with File (N) and
+** End, as the shell's path_join: 0 if the entry is too long for the name and
+** ".APP", never cut short
+*/
+{
+    size_t K;
+
+    if (M == 1 && S[0] == '.') {
+        M = 0;                          /* The current folder: the bare name */
+    }
+    K = M + (M != 0 && S[M - 1] != '/' && S[M - 1] != ':');
+    if (K + N + 4 >= ROOM) {
+        return 0;
+    }
+    memcpy (Try, S, M);
+    if (K > M) {
+        Try[M] = '/';
+    }
+    memcpy (Try + K, File, N);
+    strcpy (Try + K + N, End);
+    return 1;
+}
+
+
+
+static int Found (const char* Try, char* const Argv[], int* R)
+/* If Try is a program, run it: 1, its result in *R */
+{
+    char* Args;
+
+    if (!IsProgram (Try)) {
+        return 0;
+    }
+    *R = -1;
+    if ((Args = Line (Argv)) != 0) {
+        *R = Run (Try, Args);
+        free (Args);
+    }
+    return 1;
+}
+
+
+
 int spawnvp (int Mode, const char* File, char* const Argv[])
 {
-    static const char* const Dirs[2] = { "", "SYSTEM:/System/Commands/" };
     static const char* const Ends[3] = { "", ".816", ".APP" };
     char* Try;
-    char* Args;
+    const char* V;
+    const char* S;
+    const char* T;
     size_t N = strlen (File);
-    unsigned D;
+    size_t M;
     unsigned K;
-    unsigned Places;
     int R = -1;
 
     if (Mode != P_WAIT) {
@@ -172,24 +233,37 @@ int spawnvp (int Mode, const char* File, char* const Argv[])
         errno = ENOMEM;
         return -1;
     }
-    /* A path is run as it is, not looked for */
-    Places = strchr (File, ':') != 0 || strchr (File, '/') != 0? 1 : 2;
-    errno = ENOENT;
-    for (D = 0; D < Places; ++D) {
+    if (strchr (File, ':') != 0 || strchr (File, '/') != 0) {
+        /* A path is run as it is, not looked for */
         for (K = 0; K < 3; ++K) {
-            if (strlen (Dirs[D]) + N + strlen (Ends[K]) >= ROOM) {
-                continue;
-            }
-            strcpy (Try, Dirs[D]);
-            strcat (Try, File);
-            strcat (Try, Ends[K]);
-            if (IsProgram (Try)) {
-                if ((Args = Line (Argv)) != 0) {
-                    R = Run (Try, Args);
-                    free (Args);
+            if (N + strlen (Ends[K]) < ROOM) {
+                strcpy (Try, File);
+                strcat (Try, Ends[K]);
+                if (Found (Try, Argv, &R)) {
+                    free (Try);
+                    return R;
                 }
-                free (Try);
-                return R;
+            }
+        }
+    } else {
+        /* PATH's entries, in order: unset (or no environment) is none */
+        for (V = getenv ("PATH"); V != 0; V = *T != 0? T + 1 : 0) {
+            for (T = V; *T != 0 && *T != ';'; ++T) {
+            }
+            S = V;
+            M = (size_t) (T - V);
+            while (M != 0 && Blank (*S)) {
+                ++S;
+                --M;
+            }
+            while (M != 0 && Blank (S[M - 1])) {
+                --M;
+            }
+            for (K = 0; M != 0 && K < 3; ++K) {
+                if (Join (Try, S, M, File, N, Ends[K]) && Found (Try, Argv, &R)) {
+                    free (Try);
+                    return R;
+                }
             }
         }
     }
