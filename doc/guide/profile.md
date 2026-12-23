@@ -212,6 +212,14 @@ runs, its segments' bytes, and a hash of their outputs.
 changes the compiler or the library and commit the new ledger with the change. A program that fails to build or
 run is said and its entry left as it was.
 
+**Like for like.** Two ledgers compare only if the same compiler and sources give the same figures wherever the tree
+is. They do because nothing the set's programs read names a folder (oocc#166): `make lib` gives ca65 the libraries'
+`asminc/` by a path relative to `libsrc/` (`-I ../asminc`), and the bench assembles its `yacc.s` with `-I asminc`,
+so every object names `longbranch.mac` the same in any folder. Found in ca65's own `asminc/`, it would be named by
+the tree's full path, and LD65.816, which reads every name in `yacc.o` and `lib/oodos.lib`, would spend more cycles
+in a deeper folder (139,177 cycles apart between two trees, before oocc#166). Anything new the set reads under
+OODOS must name its files by relative paths too.
+
 **The steps' scores.** `util/bench/bench.py scores` builds the set once with every optimizer step on, and once with
 each step off in turn (`OOCC_OPT_OFF`: every step `StepOn()` names in src/cc65, the libraries, the OODOS tools, the
 commands and OOFS.BIN rebuilt with it off), and prints a table of what each step gains: the set's cycles and bytes

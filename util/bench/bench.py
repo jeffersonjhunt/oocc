@@ -232,7 +232,9 @@ class Shared:
         check(run([os.path.join(self.bin, "cc65"), "-t", "oodos", "-O", "-I", "include", "-o", "yacc.s", "yacc.c"],
                   cwd=inp), "the host's cc65 on yacc.c")
         os.utime(os.path.join(inp, "yacc.s"), (1765000000, 1765000000))
-        check(run([os.path.join(self.bin, "ca65"), "-t", "oodos", "-o", "yacc.o", "yacc.s"], cwd=inp),
+        # (its longbranch.mac from the input's asminc/, as CA65.816 finds it: from ca65's own, the object would name
+        # it by the tree's full path, and LD65.816's work would depend on the tree's folder: oocc#166)
+        check(run([os.path.join(self.bin, "ca65"), "-t", "oodos", "-I", "asminc", "-o", "yacc.o", "yacc.s"], cwd=inp),
               "the host's ca65 on yacc.s")
         self.files = sorted(os.path.relpath(os.path.join(d, f), inp)
                             for d, _, fs in os.walk(inp) for f in fs)
