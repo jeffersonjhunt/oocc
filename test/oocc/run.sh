@@ -32,6 +32,11 @@
 # (oocc#99, DupExt).
 # Under -O, c/inline.c's tiny() must call nothing, its accessor geta() inlined, and geta() must not be output
 # (oocc#126, Inline).
+# Under -O, c/unroll.c's twice() must call mark() twice, its counted loop's body made twice at -O2 (#pragma optimize),
+# and once(), the same loop with a break, once (oocc#127, Unroll).
+# Under -O, c/unroll.c's halve() must halve its while (n--) count in place, twice (the counter its test decrements
+# loaded, shifted right and stored back), its body never naming n, and whiledown(), whose body reads n, must not
+# (oocc#127, Unroll).
 # test/oocc/abi/calls.s, the convention's call sequences by hand, must exit 42 too.
 # test/oocc/asm/emptydef.s, ca65's `.define X ()' (plans/o816-layouts.md, answer 4), must assemble to cc65 2.19's
 # bytes, beside a `.define' with parameters, one without a list and a classic `.macro', unchanged.
@@ -283,6 +288,35 @@ case " $OOCC_OPT " in
             pass=$((pass + 1))
         else
             echo "c/inline.c, -O: tiny() calls geta(), or geta() is output (or no inline.s)"
+            fail=$((fail + 1))
+        fi
+        # oocc#127, Unroll: twice()'s counted loop has its body twice, once()'s, with a break, once
+        got=$(awk '/^\.proc\t_(twice|once):/ { p = $2; sub(/:$/, "", p); n[p] = 0 } /^\.endproc/ { p = "" }
+                   p != "" && /jsl[ \t]+(f:)?_mark$/ { n[p]++ } END { printf "%s %s", n["_twice"], n["_once"] }' \
+                  "$W/unroll.s" 2>/dev/null)
+        if [ "$got" = "2 1" ]; then
+            pass=$((pass + 1))
+        else
+            echo "c/unroll.c, -O: calls of mark() in twice() and once(): '${got:-no unroll.s}', not '2 1'"
+            fail=$((fail + 1))
+        fi
+        # oocc#127, Unroll: halve()'s while (n--), its body never naming n, halves n in place, twice (n loaded, shifted
+        # right and stored back, n the slot the loop's test decrements); whiledown()'s, read in it, doesn't
+        got=$(awk 'function op(l) { sub(/^[^\t]*\t[a-z]+[ \t]+/, "", l); return l }
+                   /^\.proc\t_(halve|whiledown):/ { p = $2; sub(/:$/, "", p); a = b = "" }
+                   /^\.endproc/ { p = "" } /\.dbg/ { next }
+                   p != "" && /^[^ \t]*\t(lda|lsr|dec|sta)[ \t]/ {
+                       if (b ~ /\tlda[ \t]/ && a ~ /\tlsr[ \t]+a$/ && $0 ~ /\tsta[ \t]/ && op(b) == op($0)) h[p, op($0)]++
+                       if (b ~ /\tlda[ \t]/ && a ~ /\tdec[ \t]+a$/ && $0 ~ /\tsta[ \t]/ && op(b) == op($0)) d[p, op($0)] = 1
+                   }
+                   p != "" && /^[^ \t]*\t[a-z]/ { b = a; a = $0 }
+                   END { for (k in h) { split(k, f, SUBSEP); if (d[k] && h[k] == 2) n[f[1]]++ }
+                         printf "%s %s", (n["_halve"] > 0? "halved" : "not"), (n["_whiledown"] > 0? "halved" : "not") }' \
+                  "$W/unroll.s" 2>/dev/null)
+        if [ "$got" = "halved not" ]; then
+            pass=$((pass + 1))
+        else
+            echo "c/unroll.c, -O: halve() and whiledown(): '${got:-no unroll.s}', not 'halved not'"
             fail=$((fail + 1))
         fi
         # oocc#152, oocc#156, UnusedWrites: a long's half loaded and dropped no longer loaded, a volatile long's still

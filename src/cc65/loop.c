@@ -71,6 +71,7 @@ LoopDesc* AddLoop (unsigned BreakLabel, unsigned ContinueLabel)
     L->StackPtr         = StackPtr;
     L->BreakLabel       = BreakLabel;
     L->ContinueLabel    = ContinueLabel;
+    L->Exits            = 0;
 
     /* Insert it into the list */
     L->Next = LoopStack;

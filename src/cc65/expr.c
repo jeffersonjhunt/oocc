@@ -46,6 +46,7 @@
 #include "typecmp.h"
 #include "typeconv.h"
 #include "expr.h"
+#include "unroll.h"
 
 
 
@@ -1419,6 +1420,7 @@ static void Primary (ExprDesc* E)
 
                 /* Mark the symbol as referenced */
                 Sym->Flags |= SC_REF;
+                UnrollNamed (Sym);      /* oocc#127: -O2's halving */
 
                 /* oocc 1.10: a function's name not followed by a call's
                 ** "(" is used other than as a direct call's callee (its
@@ -2384,6 +2386,9 @@ void hie10 (ExprDesc* Expr)
                 if (!(ED_IsRVal (Expr) && ED_IsLocPrimary (Expr) && !ED_IsAddrExpr (Expr))) {
                     ED_AddrExpr (Expr);
                 }
+                /* oocc#127: a counted loop on it isn't unrolled */
+                UnrollAddrTaken (Expr->Sym);
+                UnrollAddrTaken (Expr->StoreSym);
             }
             Expr->Type = AddressOf (Expr->Type);
             break;

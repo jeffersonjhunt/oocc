@@ -50,6 +50,7 @@ struct LoopDesc {
     unsigned    StackPtr;
     unsigned    BreakLabel;
     unsigned    ContinueLabel;
+    unsigned    Exits;          /* oocc#127: break and continue statements that leave it */
 };
 
 

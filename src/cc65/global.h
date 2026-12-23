@@ -69,8 +69,15 @@ extern IntStack         WritableStrings;        /* Literal strings are r/w */
 extern IntStack         LocalStrings;           /* Emit string literals immediately */
 extern IntStack         StaticLocals;           /* Make local variables static */
 extern IntStack         SignedChars;            /* Use 'signed char' as the underlying type of 'char' */
-extern IntStack         Optimize;               /* Optimize flag */
+extern IntStack         Optimize;               /* Optimize flag: off, or an OPT_ level (oocc#127) */
 extern IntStack         CodeSizeFactor;         /* Size factor for generated code */
+
+/* oocc#127: the optimizer's levels, Optimize's values (doc/guide/cc65.md) */
+#define OPT_OFF         0                       /* no -O */
+#define OPT_1           1                       /* -O, -O1: every step no bigger and no slower */
+#define OPT_2           2                       /* -O2: -O1, and steps that spend bytes for speed */
+#define OPT_S           3                       /* -Os: -O1, favouring size (for now -O1 itself) */
+extern unsigned char    OptCmdLevel;            /* oocc#127: the command line's level (#pragma optimize on) */
 
 /* File names */
 extern StrBuf           DepName;                /* Name of dependencies file */
