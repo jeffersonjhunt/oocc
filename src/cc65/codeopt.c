@@ -2976,19 +2976,24 @@ static int SPControls (CodeSeg* S, const int* Key, unsigned V, unsigned First, u
 /* True if the branch at J tests V's value: an insn of the (at most six, no
 ** label between) before it reads V, with nothing read through an address
 ** or an index after it (a pointer or index stepped, and what it reaches
-** tested, is a data exit)
+** tested, is a data exit). At -O2 a store to V counts as the read too
+** (oocc#127): a loop unrolled by two steps its counter and tests it with no
+** label between, so the optimizer has dropped the reload and the value
+** stored is the one compared ("sta i; pha; lda n; sta r0; pla; cmp r0").
+** This only weighs the loop for PromoteSlots; what the code does is the
+** same either way.
 */
 {
     unsigned K = J;
     unsigned N = 0;
     while (K > First && N < 6 && !CE_HasLabel (CS_GetEntry (S, K))) {
         const CodeEntry* E = CS_GetEntry (S, --K);
+        int Store = Is (E, "sta") || Is (E, "stx") || Is (E, "sty") || Is (E, "stz");
         ++N;
         if (SPThrough (E) || (E->Info & (OF_CBRA | OF_UBRA)) != 0 || Is (E, "jsl")) {
             return 0;
         }
-        if (SPSameVar (S, Key, V, K) && !Is (E, "sta") && !Is (E, "stx") &&
-            !Is (E, "sty") && !Is (E, "stz")) {
+        if (SPSameVar (S, Key, V, K) && (!Store || (S->Optimize == OPT_2 && !Is (E, "stz")))) {
             return 1;
         }
     }
