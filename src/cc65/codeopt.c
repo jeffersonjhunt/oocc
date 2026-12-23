@@ -2972,16 +2972,55 @@ static int SPThrough (const CodeEntry* E)
 
 
 
+static int SPStoreCompared (CodeSeg* S, unsigned K, unsigned J)
+/* True if A, stored at K, is what a CMP just before the branch at J compares:
+** from K to the CMP nothing but a PHA, loads and stores of r0-r3 (the other
+** operand's, into the scratch registers) and the PLA that gives A back
+*/
+{
+    unsigned I;
+    int Pushed = 0;
+    const CodeEntry* C = CS_GetEntry (S, J - 1);
+    if (J < K + 2 || !Is (C, "cmp") || CE_HasLabel (C)) {
+        return 0;
+    }
+    for (I = K + 1; I < J - 1; ++I) {
+        const CodeEntry* E = CS_GetEntry (S, I);
+        if (CE_HasLabel (E)) {
+            return 0;
+        }
+        if (Is (E, "pha") && !Pushed) {
+            Pushed = 1;
+        } else if (Is (E, "pla") && Pushed == 1) {
+            Pushed = 2;
+        } else if (Pushed == 1 && (Is (E, "lda") || Is (E, "ldx") || Is (E, "ldy") || Is (E, "tax") ||
+                                   Is (E, "txa") || Is (E, "tay") || Is (E, "tya") ||
+                                   ((Is (E, "sta") || Is (E, "stx") || Is (E, "sty")) &&
+                                    (E->AM == AM65_ZP || E->AM == AM65_ABS) && RegByte (E->Arg) >= 0 && RegByte (E->Arg) < 16)) &&
+                   E->AM != AM65_ACC && !SPThrough (E)) {
+            /* the other operand, made while A is pushed */
+        } else {
+            return 0;
+        }
+    }
+    return Pushed != 1;
+}
+
+
+
 static int SPControls (CodeSeg* S, const int* Key, unsigned V, unsigned First, unsigned J)
 /* True if the branch at J tests V's value: an insn of the (at most six, no
 ** label between) before it reads V, with nothing read through an address
 ** or an index after it (a pointer or index stepped, and what it reaches
-** tested, is a data exit). At -O2 a store to V counts as the read too
-** (oocc#127): a loop unrolled by two steps its counter and tests it with no
-** label between, so the optimizer has dropped the reload and the value
-** stored is the one compared ("sta i; pha; lda n; sta r0; pla; cmp r0").
-** This only weighs the loop for PromoteSlots; what the code does is the
-** same either way.
+** tested, is a data exit). At -O2 a store of A to V counts as the read too
+** (oocc#127) when A is still V's at a compare just before the branch, with
+** nothing between but a push of A, a load of the other operand into r0-r3
+** and the pull (SPStoreCompared): a loop unrolled by two steps its counter
+** and tests it with no label between, so the optimizer has dropped the
+** reload ("sta i; pha; lda n; sta r0; pla; cmp r0"). A store to a word the
+** branch doesn't test (a do-while's "Shift += 7" before "lda c; and #$80;
+** bne") doesn't count. This only weighs the loop for PromoteSlots; what the
+** code does is the same either way.
 */
 {
     unsigned K = J;
@@ -2993,7 +3032,8 @@ static int SPControls (CodeSeg* S, const int* Key, unsigned V, unsigned First, u
         if (SPThrough (E) || (E->Info & (OF_CBRA | OF_UBRA)) != 0 || Is (E, "jsl")) {
             return 0;
         }
-        if (SPSameVar (S, Key, V, K) && (!Store || (S->Optimize == OPT_2 && !Is (E, "stz")))) {
+        if (SPSameVar (S, Key, V, K) &&
+            (!Store || (S->Optimize == OPT_2 && Is (E, "sta") && SPStoreCompared (S, K, J)))) {
             return 1;
         }
     }
