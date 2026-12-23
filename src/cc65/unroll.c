@@ -26,17 +26,26 @@
 **      for (...; V != E; any of the four)
 **      while (V--)
 **
-** None is unrolled whose body has a break or continue of its own, a C label,
-** a case or default label, inline assembly or no code, or whose body stores
-** to V or E, or whose code is more than UNROLL_LIMIT bytes (before the code
-** optimizer, scaled by --codesize: 16 at its least, 10). V's or E's address made
-** anywhere in the function (& or an address load, before the loop or after)
-** keeps a test before each body (UnrollFuncEnd), which is always right.
+** None is unrolled whose body has a break or continue of its own, a goto, a C
+** label, a case or default label, inline assembly or no code, or whose body
+** stores to V or E, or whose code is more than UNROLL_LIMIT bytes (before the
+** code optimizer, scaled by --codesize: 16 at its least, 10). V's or E's
+** address made anywhere in the function (& or an address load, before the
+** loop or after) keeps a test before each body (UnrollFuncEnd), which is
+** always right. A return in the body is: it leaves both copies alike, and V
+** dies with the frame. A goto into the body needs a label in it.
 **
-** The loop runs (E - V) times, or V times for while (V--), however E and V
-** compare: once the first test passes, V steps by one to E (or to 0) and the
-** test fails first there, so the trip count's parity is bit 0 of V ^ E (of
-** V before the first decrement). The code, for:
+** The loop runs (E - V) times, or V times for while (V--): once the first
+** test passes, V steps by one to E (or to 0) and the test fails first there,
+** so the trip count's parity is bit 0 of V ^ E (of V before the first
+** decrement). With < and > that needs V's values, converted to the
+** comparison's type, to step by one there too until the test fails: V's own
+** wrap must not jump towards E. It does only where V is signed, narrower than
+** the comparison's type, and that type is unsigned (a signed char against an
+** unsigned int, 127 to -128 that is 127 to 65408): such a loop is left as it
+** was (Wraps). Every other wrap jumps away from E, so the loop runs on (it
+** would at -O too, the same bodies in the same order). != fails only at E,
+** and the conversions keep bit 0. The code, for:
 **
 **          init
 **      T:  test, to Bd; else to Brk         (as it was: the first test)
@@ -269,11 +278,36 @@ static int Tok (const UnrollLoop* U, unsigned N, token_t T, const SeenTok** Out)
 
 
 
+static int Wraps (const Type* V, const Type* E)
+/* True if counter V's wrap jumps towards bound E in their comparison: V
+** signed, narrower than the comparison's type, which is unsigned (after the
+** usual conversions: int, unsigned int, long or unsigned long)
+*/
+{
+    unsigned VSize = SizeOf (V);
+    unsigned CSize, ESize = SizeOf (E);
+    int CUnsigned;
+    if (IsSignUnsigned (V)) {
+        return 0;
+    }
+    /* Both promoted: to int if narrower, or a 2-byte unsigned stays unsigned */
+    CSize = (ESize > 2)? ESize : 2;
+    if (ESize > 2) {
+        CUnsigned = IsSignUnsigned (E);
+    } else {
+        CUnsigned = ESize == 2 && IsSignUnsigned (E);
+    }
+    return CUnsigned && VSize < CSize;
+}
+
+
+
 void UnrollTestEnd (UnrollLoop* U)
 /* The test is parsed: for, up to the ';' (CurTok); while, the ')' too */
 {
     const SeenTok* T;
     const SeenTok* Op;
+    const Type* ET;
     if (!U->Try) {
         return;
     }
@@ -312,6 +346,7 @@ void UnrollTestEnd (UnrollLoop* U)
     }
     if (T->Tok == TOK_ICONST || T->Tok == TOK_CCONST) {
         U->EVal = T->IVal;
+        ET = T->Tok == TOK_ICONST && T->Type != 0? T->Type : type_int;
     } else if (T->Tok == TOK_IDENT) {
         SymEntry* E = FindSym (T->Ident);
         if (E == 0) {
@@ -324,7 +359,11 @@ void UnrollTestEnd (UnrollLoop* U)
         } else {
             return;
         }
+        ET = E->Type;
     } else {
+        return;
+    }
+    if (U->Up >= 0 && Wraps (U->V->Type, ET)) {
         return;
     }
     U->Try = 1;

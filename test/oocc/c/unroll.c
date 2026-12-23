@@ -11,7 +11,11 @@
 ** And while (n--) whose body never names n, its count halved and no n-- between the bodies: odd, even and no
 ** counts, at run time, n after the loop (all ones, as C leaves it), unsigned and signed chars (their halving
 ** unsigned, of their own width), loops within loops both halved, and n's address made, the test kept before each
-** body. run.sh checks that halve() halves (its code shifts right) and whiledown(), whose body reads n, doesn't.
+** body. run.sh checks that halve() halves n in place (n loaded, shifted right and stored back, twice) and whiledown(),
+** whose body reads n, doesn't. And the loops left alone because they would go wrong (pull request 167's review): a
+** goto out of a while (n--) whose body never names n (n at the label as C has it) and of a for; a goto into a body
+** (a label in it); a signed char counter against an unsigned bound with < and > (127 wraps to -128, 65408 unsigned,
+** and the loop ends there, not at the bound); and a return out of a halved loop, which is unrolled and right.
 ** Each check returns its own number; all pass: 42. expect: 42 */
 
 #pragma optimize (2)
@@ -317,6 +321,104 @@ unsigned halve2 (unsigned rows, unsigned cols)
     return s * 3u + t;
 }
 
+/* a goto out of a while (n--) whose body never names n: n at the label is the count's, not halved */
+static int seen (unsigned j, unsigned stop)
+{
+    return j == stop;
+}
+
+unsigned left (unsigned n, unsigned stop)
+{
+    unsigned j = 0;
+    while (n--) {
+        if (seen (j, stop)) {
+            goto found;
+        }
+        ++j;
+    }
+    return 999u;
+found:
+    return n * 100u + j;
+}
+
+/* a goto out of a for */
+unsigned forleft (unsigned n, unsigned stop)
+{
+    unsigned s = 0;
+    unsigned i;
+    for (i = 0; i < n; ++i) {
+        if (i * 3u == stop) {
+            goto out;
+        }
+        s = s * 3u + i;
+    }
+    return s;
+out:
+    return s + 1000u * i;
+}
+
+/* a goto into a while's body */
+unsigned into (unsigned n)
+{
+    unsigned s = 0;
+    unsigned k = 0;
+    if (n > 5u) {
+        goto mid;
+    }
+    while (n--) {
+        s = s * 3u + k;
+mid:
+        ++k;
+    }
+    return s * 7u + k + n;
+}
+
+/* a return out of a halved while (n--) */
+unsigned retin (unsigned n, unsigned stop)
+{
+    unsigned s = 1;
+    unsigned j = 0;
+    while (n--) {
+        s = s * 5u + j;
+        if (j == stop) {
+            return s;
+        }
+        ++j;
+    }
+    return s + 100u;
+}
+
+/* a signed char counter against an unsigned bound: compared as unsigned, it ends where it wraps */
+unsigned sc (void)
+{
+    signed char v;
+    unsigned n = 0;
+    for (v = 100; v < 201u; ++v) {
+        ++n;
+    }
+    return n;
+}
+
+unsigned sclt (signed char from, unsigned to)
+{
+    signed char v;
+    unsigned s = 0;
+    for (v = from; v < to; ++v) {
+        s = s * 3u + (unsigned char) v;
+    }
+    return s;
+}
+
+unsigned scgt (signed char from, unsigned to)
+{
+    signed char v;
+    unsigned s = 0;
+    for (v = from; v > to; --v) {
+        s = s * 3u + (unsigned char) v;
+    }
+    return s;
+}
+
 int main (void)
 {
     static const int a[9] = { 4, -2, 9, 9, 0, 31, -7, 12, 5 };
@@ -373,5 +475,12 @@ int main (void)
         sum = sum * 3u + halve2 (k / 5u, k % 5u);
     }
     if (sum != 17758u || halve2 (3, 0) != 63u || halve2 (0, 3) != 0u) return 31;
+    if (left (8, 2) != 502u || left (8, 9) != 999u || left (7, 6) != 6u || left (0, 0) != 999u ||
+        left (9, 4) != 404u) return 32;
+    if (forleft (10, 9) != 3005u || forleft (10, 7) != 14757u || forleft (0, 0) != 0u || forleft (5, 12) != 4018u) return 33;
+    if (into (3) != 37u || into (8) != 34420u || into (0) != 65535u || into (6) != 3807u) return 34;
+    if (retin (9, 4) != 3319u || retin (9, 20) != 43677u || retin (0, 0) != 101u || retin (4, 3) != 663u) return 35;
+    if (sc () != 28u || sclt (100, 201) != 30494u || sclt (5, 8) != 70u || sclt (-3, 4) != 0u) return 36;
+    if (scgt (-1, 201) != 9408u || scgt (-1, 65534u) != 255u || scgt (10, 3) != 10387u) return 37;
     return 42;
 }

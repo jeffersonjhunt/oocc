@@ -67,6 +67,7 @@ StatementFlags GotoStatement (void)
 {
     /* Eat the "goto" */
     NextToken ();
+    ++UnrollLabels;             /* oocc#127: a loop holding it isn't unrolled */
 
     /* Label name must follow */
     if (CurTok.Tok == TOK_IDENT) {

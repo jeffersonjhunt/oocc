@@ -32,7 +32,7 @@
 /* C labels, case and default labels defined so far: a loop whose body
 ** defines one isn't unrolled (goto.c, swstmt.c)
 */
-extern unsigned UnrollLabels;
+extern unsigned UnrollLabels;           /* labels and gotos so far: a body with one isn't unrolled */
 
 /* A loop the front end is parsing, while it may still be unrolled: stmt.c's
 ** for and while statements fill it in, in this order

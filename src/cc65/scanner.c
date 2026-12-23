@@ -1186,6 +1186,7 @@ void NextToken (void)
         SeenTok* T = &Seen[CurTokNum % SEENTOK_COUNT];
         T->Tok  = CurTok.Tok;
         T->IVal = CurTok.IVal;
+        T->Type = CurTok.Tok == TOK_ICONST? CurTok.Type : 0;
         if (CurTok.Tok == TOK_IDENT) {
             strcpy (T->Ident, CurTok.Ident);
         } else {

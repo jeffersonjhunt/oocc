@@ -234,6 +234,7 @@ struct SeenTok {
     token_t         Tok;        /* The token */
     long            IVal;       /* Its integer attribute */
     ident           Ident;      /* Its identifier, if IDENT */
+    const Type*     Type;       /* Its type, if an integer constant */
 };
 #define SEENTOK_COUNT   8       /* How many are kept */
 extern int      NoCharMap;          /* Disable literal translation */
