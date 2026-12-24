@@ -133,7 +133,7 @@ cfg/oodos-bank.cfg               oodos
 # --- run816 and the pins
 util/run816/test/                run816
 util/run816/ooe-6502.pin         run816 native diff oo2 oodos oodos-suites
-util/run816/oodos.pin            oo2-s1 oodos
+util/run816/oodos.pin            oodos
 util/run816/oofs.pin             oo2-s1 oodos-run oodos-asm oodos-cc oodos-suites oodos-ooap oodos-sixel oodos-env
 util/run816/ooap.pin             oodos-ooap
 util/run816/                     run816 native diff

@@ -6,8 +6,14 @@
  *        typed, and what the image prints on COM1 is written to stdout, CR LF as LF, until the monitor's prompt is
  *        back (the monitor's own echo, and its line for the address, left out). Exit 0 if it came back within the time given, 1 if not, 2 for a bad kit or image.
  *
- *   oo2run KIT IMAGE [SECONDS [KEYS]]   SECONDS of the machine's time, 10 by default; KEYS typed on COM1 once
+ *   oo2run [OPTION...] KIT IMAGE [SECONDS [KEYS]]
+ *                                       SECONDS of the machine's time, 10 by default; KEYS typed on COM1 once
  *                                       the image runs, "\r" in them as Return
+ *
+ * Options, before KIT (oocc#159, for test/oo2/s1.sh's trial, which oodos's own harness ran before):
+ *   --zero ADDR:LEN                     LEN bytes of physical memory from ADDR cleared before the image is written
+ *   --dump ADDR:LEN:FILE                LEN bytes from ADDR written to FILE once the prompt is back (not if not)
+ * ADDR and LEN are numbers as strtoul reads them with base 0 (0x for hex). Each may be given more than once.
  */
 
 #include "ooe/test_api.h"
@@ -17,15 +23,59 @@
 #include <fstream>
 #include <iterator>
 #include <string>
+#include <utility>
 #include <vector>
 
 using namespace ooe::test_api;
 
+namespace
+{
+    struct Area
+    {
+        uint32_t addr, len;
+        std::string file;
+    };
+
+    /// ADDR:LEN, or ADDR:LEN:FILE with a file: false if it isn't
+    bool area_of(const std::string &arg, bool with_file, Area &a)
+    {
+        const size_t c1 = arg.find(':');
+        const size_t c2 = c1 == std::string::npos ? c1 : arg.find(':', c1 + 1);
+        if (c1 == std::string::npos || (with_file != (c2 != std::string::npos)))
+            return false;
+        char *end;
+        const std::string as = arg.substr(0, c1), ls = arg.substr(c1 + 1, c2 == std::string::npos ? c2 : c2 - c1 - 1);
+        a.addr = uint32_t(std::strtoul(as.c_str(), &end, 0));
+        if (as.empty() || *end)
+            return false;
+        a.len = uint32_t(std::strtoul(ls.c_str(), &end, 0));
+        if (ls.empty() || *end || a.len == 0 || a.addr + uint64_t(a.len) > 0x1000000)
+            return false;
+        if (with_file)
+            a.file = arg.substr(c2 + 1);
+        return !with_file || !a.file.empty();
+    }
+} // namespace
+
 int main(int argc, char **argv)
 {
+    std::vector<Area> zero, dump;
+    while (argc > 1 && std::string(argv[1]).rfind("--", 0) == 0)
+    {
+        const std::string opt = argv[1];
+        Area a;
+        if (argc < 3 || (opt != "--zero" && opt != "--dump") || !area_of(argv[2], opt == "--dump", a))
+        {
+            std::fprintf(stderr, "oo2run: bad option %s %s\n", opt.c_str(), argc < 3 ? "" : argv[2]);
+            return 2;
+        }
+        (opt == "--zero" ? zero : dump).push_back(a);
+        argv += 2;
+        argc -= 2;
+    }
     if (argc < 3)
     {
-        std::fprintf(stderr, "usage: oo2run KIT IMAGE [SECONDS [KEYS]]\n");
+        std::fprintf(stderr, "usage: oo2run [--zero ADDR:LEN]... [--dump ADDR:LEN:FILE]... KIT IMAGE [SECONDS [KEYS]]\n");
         return 2;
     }
     const int secs = argc > 3 ? std::atoi(argv[3]) : 10;
@@ -43,6 +93,8 @@ int main(int argc, char **argv)
         return 2;
     }
     rig.take_output();
+    for (const Area &a : zero)
+        rig.write_physical(a.addr, std::vector<uint8_t>(a.len, 0));
     rig.write_physical(0x010000, img);
     rig.type("10000 C\r");
     if (argc > 4)
@@ -89,6 +141,20 @@ int main(int argc, char **argv)
             lf += text[i];
     std::fwrite(lf.data(), 1, lf.size(), stdout);
     if (!back)
+    {
         std::fprintf(stderr, "oo2run: the monitor's prompt didn't come back in %d seconds\n", secs);
-    return back ? 0 : 1;
+        return 1;
+    }
+    for (const Area &a : dump)
+    {
+        const std::vector<uint8_t> bytes = rig.read_physical(a.addr, a.len);
+        std::ofstream o(a.file, std::ios::binary);
+        o.write(reinterpret_cast<const char *>(bytes.data()), std::streamsize(bytes.size()));
+        if (!o)
+        {
+            std::fprintf(stderr, "oo2run: can't write %s\n", a.file.c_str());
+            return 2;
+        }
+    }
+    return 0;
 }
