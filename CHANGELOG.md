@@ -11,7 +11,8 @@ tag's Gitea release.
   many checks (One Off Doom's file calls' test) took CC65.816 on the OO-2 past 40,000 million cycles, cc.sh's limit
   for a run, and the host's cc65 2,000 million instructions. Each target is now found once: the same function takes
   CC65.816 about 3,600 million cycles and the host's cc65 160 million instructions. The code made is the same
-  (ci/identity.sh: SAME). `test/oodos/branches.c`, which test/oodos/cc.sh compiles on the OO-2.
+  (ci/identity.sh: SAME). `test/oodos/branches.c`, which test/oodos/cc.sh compiles with CC65.816 on the OO-2
+  at `-t oodos -O`, whatever its place in the list.
 - **`--int-enums` and `#pragma int-enums`: every enum type `int`** (oocc#173). By default an enum whose constants
   fit in a byte is one byte, as in cc65; code written for a 16-bit DOS compiler (Borland's, Microsoft's) expects two,
   and reads and writes its structs and files by `sizeof`. Under the option every enum type is `int`, two bytes and

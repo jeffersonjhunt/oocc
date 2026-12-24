@@ -19,8 +19,9 @@
 # OOCC_OODOS_CC=subset, which ci/check.sh's oodos group runs, compiles test/oodos's C files (its programs and the
 # runner), test/corpus/val/float-const-convert.c (floating constants converted, common/fp.c) and
 # test/oocc/err/fpcast.c (a file the compiler refuses). test/oodos's C files include branches.c (oocc#181): a
-# function of many branches, which CC65.816 took past the limit below while PromoteSlots searched the function for
-# every branch's target from every insn. "all", the default, adds test/corpus/ref, test/corpus/val, test/corpus/misc
+# function of many branches, compiled at `-t oodos -O` whatever its place in the list (FIXED, below), which
+# CC65.816 took past the limit below while PromoteSlots, an -O pass, searched the function for every branch's
+# target from every insn. "all", the default, adds test/corpus/ref, test/corpus/val, test/corpus/misc
 # and test/oocc/err: every C file there.
 #
 # One run there is expected to differ, by a limit doc/oodos.md gives: test/oocc/err/bigfunc.c's body is one line of
@@ -84,10 +85,13 @@ sh "$R/src/oodos-tools.sh" "$W/tools" >"$W/tools.log" 2>&1 ||
 # Its stack, from its .816 header (bytes 16 and 17: the OODOS 2.x Programmer's Guide, chapter 6)
 STACK=$(od -An -tu2 -j16 -N2 "$W/tools/CC65.816" | tr -d ' ')
 
-# The files, relative to the tree's top
+# The files, relative to the tree's top. FIXED's files are compiled with their own options, whatever their place,
+# and left out of the list's turns, so that every other file keeps its options: branches.c at -O (oocc#181), which
+# it is there to test
+FIXED="test/oodos/branches.c:-t oodos -O"
 (
     cd "$R"
-    ls test/oodos/*.c
+    ls test/oodos/*.c | grep -v -x -F "$(echo "$FIXED" | cut -d: -f1)"
     echo test/corpus/val/float-const-convert.c
     echo test/oocc/err/fpcast.c
     [ "$SUBSET" = subset ] || ls test/corpus/ref/*.c test/corpus/val/*.c test/corpus/misc/*.c test/oocc/err/*.c
@@ -97,6 +101,12 @@ nfiles=$(wc -l <"$W/files")
 # The runs: "N LINES FILE OPTIONS" a line, N counted from 1, and the options in turn
 awk '{ o = (NR % 3 == 1) ? "-t oodos -O" : (NR % 3 == 2) ? "-t oodos" : "-O"; print NR, $0, o }' "$W/files" |
     while read -r n f o; do echo "$n $(wc -l <"$R/$f") $f $o"; done >"$W/runlist"
+echo "$FIXED" | while IFS=: read -r f o; do
+    nfiles=$((nfiles + 1))
+    echo "$f" >>"$W/files"
+    echo "$nfiles $(wc -l <"$R/$f") $f $o" >>"$W/runlist"
+done
+nfiles=$(wc -l <"$W/files")
 
 # The lists: the runs dealt out to batches 0 to JOBS-1, the longest first, each to the batch with the least so far
 # (a run's weight its file's lines and 300 more, for the program's load), each list in the runs' order
