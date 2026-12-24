@@ -12,6 +12,8 @@
 /* EMail:         uz@cc65.org                                                */
 /*                                                                           */
 /*                                                                           */
+/* Altered for oocc by Jefferson J Hunt @ OOE, 2026.                         */
+/*                                                                           */
 /* This software is provided 'as-is', without any expressed or implied       */
 /* warranty.  In no event will the authors be held liable for any damages    */
 /* arising from the use of this software.                                    */
@@ -477,6 +479,13 @@ static void ParseTypeSpec (DeclSpec* Spec, typespec_t TSFlags)
         case TOK_CHAR:
             NextToken ();
             Spec->Type[0].C = T_CHAR;
+            Spec->Type[1].C = T_END;
+            break;
+
+        case TOK__BOOL:
+            /* oocc#176: C99's _Bool */
+            NextToken ();
+            Spec->Type[0].C = T_BOOL;
             Spec->Type[1].C = T_END;
             break;
 
@@ -1079,7 +1088,9 @@ static int ParseFieldWidth (Declarator* D)
         Error ("Negative width in bit-field");
         return -1;
     }
-    if (Expr.IVal > (long)(SizeOf (D->Type) * CHAR_BITS)) {
+    if (Expr.IVal > (long)(SizeOf (D->Type) * CHAR_BITS) ||
+        (IsTypeBool (D->Type) && Expr.IVal > 1)) {
+        /* oocc#176: a _Bool's width is 1, as GCC and Clang take it */
         Error ("Width of bit-field exceeds its type");
         return -1;
     }

@@ -629,7 +629,8 @@ static unsigned ParseStructInit (Type* T, int* Braces, int AllowFlexibleMembers)
                    SI.Offs     * CHAR_BITS + SI.ValBits);
 
             /* Read the data, check for a constant integer, do a range check */
-            Field = ParseScalarInitInternal (IntPromotion (TagSym->Type), 0);
+            /* (oocc#176: a _Bool field's value made 0 or 1 by its type) */
+            Field = ParseScalarInitInternal (IsBoolTarget (TagSym->Type)? type_c99bool : IntPromotion (TagSym->Type), 0);
             if (!ED_IsConstAbsInt (&Field)) {
                 Error ("Constant initializer expected");
                 ED_MakeConstAbsInt (&Field, 1);

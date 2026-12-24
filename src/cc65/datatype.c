@@ -72,6 +72,7 @@ const Type type_uint[]      = { TYPE(T_UINT),   TYPE(T_END) };
 const Type type_long[]      = { TYPE(T_LONG),   TYPE(T_END) };
 const Type type_ulong[]     = { TYPE(T_ULONG),  TYPE(T_END) };
 const Type type_bool[]      = { TYPE(T_INT),    TYPE(T_END) };
+const Type type_c99bool[]   = { TYPE(T_BOOL),   TYPE(T_END) };
 const Type type_void[]      = { TYPE(T_VOID),   TYPE(T_END) };
 const Type type_size_t[]    = { TYPE(T_SIZE_T), TYPE(T_END) };
 const Type type_float[]     = { TYPE(T_FLOAT),  TYPE(T_END) };
@@ -397,6 +398,11 @@ TypeCode GetUnderlyingTypeCode (const Type* Type)
 
         return IS_Get (&SignedChars) ? T_SCHAR : T_UCHAR;
 
+    } else if (IsTypeBool (Type)) {
+
+        /* oocc#176: _Bool is an unsigned char that holds 0 or 1 */
+        return T_UCHAR;
+
     } else if (IsTypeEnum (Type)) {
         TypeCode TCode;
 
@@ -533,8 +539,10 @@ Type* NewBitFieldOf (const Type* T, unsigned BitOffs, unsigned BitWidth)
     P[0].A.B.Offs  = BitOffs;
     P[0].A.B.Width = BitWidth;
 
-    /* Get the declaration type */
-    memcpy (&P[1], GetUnderlyingType (T), sizeof (P[1]));
+    /* Get the declaration type (oocc#176: _Bool's is kept, as stores to the
+    ** field are made 0 or 1 by it: IsBoolTarget)
+    */
+    memcpy (&P[1], IsTypeBool (T)? type_c99bool : GetUnderlyingType (T), sizeof (P[1]));
 
     /* Get done... */
     P[2].C = T_END;
@@ -828,6 +836,9 @@ const Type* GetUnderlyingType (const Type* Type)
 {
     if (IsDeclTypeChar (Type)) {
         return IS_Get (&SignedChars) ? type_schar : type_uchar;
+    } else if (IsTypeBool (Type)) {
+        /* oocc#176 */
+        return type_uchar;
     } else if (IsTypeEnum (Type)) {
         /* This should not happen, but just in case */
         if (Type->A.S == 0) {
@@ -919,6 +930,16 @@ const Type* GetBitFieldChunkType (const Type* Type)
 /*****************************************************************************/
 /*                              Type Predicates                              */
 /*****************************************************************************/
+
+
+
+int IsBoolTarget (const Type* T)
+/* oocc#176: return true if a value converted to T, or stored in it, is made
+** 0 or 1: a _Bool, or a bit-field declared _Bool
+*/
+{
+    return IsTypeBool (T) || (IsTypeBitField (T) && IsTypeBool (GetBitFieldDeclType (T)));
+}
 
 
 
@@ -1320,6 +1341,7 @@ const char* GetBasicTypeName (const Type* T)
 */
 {
     switch (GetRawTypeRank (T)) {
+    case T_RANK_BOOL:       return "_Bool";             /* oocc#176 */
     case T_RANK_ENUM:       return "enum";
     case T_RANK_BITFIELD:   return "bit-field";
     case T_RANK_FLOAT:      return "float";

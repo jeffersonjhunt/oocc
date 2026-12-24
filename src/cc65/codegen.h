@@ -478,6 +478,8 @@ void g_asr (CGFlags flags, unsigned long val);
 void g_asl (CGFlags flags, unsigned long val);
 void g_neg (CGFlags flags);
 void g_bneg (CGFlags flags);
+void g_tobool (CGFlags flags);
+/* oocc#176: primary = (primary != 0), 0 or 1: a value converted to _Bool */
 void g_com (CGFlags flags);
 void g_inc (CGFlags flags, unsigned long n);
 void g_dec (CGFlags flags, unsigned long n);

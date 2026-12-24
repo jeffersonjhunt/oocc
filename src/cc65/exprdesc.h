@@ -230,6 +230,14 @@ typedef uint32_t ExprFlags;
 */
 #define E_NOT_LVAL               UINT32_C(0x8000000)
 
+/* oocc#176: a value in the primary that is 0 or 1, as a comparison's, a
+** "!", a "&&" or a "||" leaves it (set by each after its code): converted to
+** _Bool, it needs no test. Cleared wherever the location changes
+** (ED_FinalizeRValLoad, ED_AddrExpr, ED_IndExpr), so by any operation on
+** the value, and kept by none of the masks below.
+*/
+#define E_ZERO_ONE               UINT32_C(0x10000000)
+
 /* Flags to combine from subexpressions */
 #define E_MASK_VIRAL             (E_SIDE_EFFECTS)
 
@@ -586,6 +594,18 @@ void ED_AddrExpr (ExprDesc* Expr);
 
 void ED_IndExpr (ExprDesc* Expr);
 /* Dereference Expr */
+
+static inline int ED_IsZeroOne (const ExprDesc* Expr)
+/* oocc#176: return true if the value in the primary is known to be 0 or 1 */
+{
+    return (Expr->Flags & (E_ZERO_ONE | E_MASK_LOC)) == (E_ZERO_ONE | E_LOC_PRIMARY);
+}
+
+static inline void ED_MarkZeroOne (ExprDesc* Expr)
+/* oocc#176: mark the value in the primary as 0 or 1 */
+{
+    Expr->Flags |= E_ZERO_ONE;
+}
 
 static inline void ED_RequireTest (ExprDesc* Expr)
 /* Mark the expression for a test. */

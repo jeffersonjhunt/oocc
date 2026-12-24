@@ -1058,7 +1058,7 @@ SymEntry* AddBitField (const char* Name, const Type* T, unsigned Offs,
         /* Set the symbol attributes. Bit-fields are always integral types. */
         Entry->V.Offs = Offs;
 
-        if (!SignednessSpecified) {
+        if (!SignednessSpecified && !IsTypeBool (T)) {
             /* int is treated as signed int everywhere except bit-fields; switch it to unsigned,
             ** since this is allowed for bit-fields and avoids sign-extension, so is much faster.
             ** enums set SignednessSpecified to 1 to avoid this adjustment.  Character types
@@ -1069,6 +1069,7 @@ SymEntry* AddBitField (const char* Name, const Type* T, unsigned Offs,
             CHECK (IsSignSigned (T) || IsRankChar (T));
             Entry->Type = NewBitFieldOf (GetUnsignedType (T), BitOffs, BitWidth);
         } else {
+            /* oocc#176: and a _Bool, which has no signed counterpart */
             Entry->Type = NewBitFieldOf (T, BitOffs, BitWidth);
         }
         Entry->Type[0].C |= GetQualifier (T) & T_MASK_QUAL;

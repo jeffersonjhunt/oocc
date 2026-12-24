@@ -12,6 +12,8 @@
 /* EMail:         uz@cc65.org                                                */
 /*                                                                           */
 /*                                                                           */
+/* Altered for oocc by Jefferson J Hunt @ OOE, 2026.                         */
+/*                                                                           */
 /* This software is provided 'as-is', without any expressed or implied       */
 /* warranty.  In no event will the authors be held liable for any damages    */
 /* arising from the use of this software.                                    */
@@ -88,6 +90,7 @@ typedef enum token_t {
     TOK_FIRST_TYPE,
     TOK_ENUM            = TOK_FIRST_TYPE,
     TOK_CHAR,
+    TOK__BOOL,                  /* oocc#176: C99's _Bool */
     TOK_INT,
     TOK_DOUBLE,
     TOK_FLOAT,

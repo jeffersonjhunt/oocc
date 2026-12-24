@@ -79,6 +79,7 @@ enum {
     T_RANK_INT      = 0x000003,
     T_RANK_LONG     = 0x000004,
     T_RANK_LONGLONG = 0x000005,
+    T_RANK_BOOL     = 0x000006,     /* oocc#176: C99's _Bool */
     T_RANK_ENUM     = 0x000008,
     T_RANK_BITFIELD = 0x000009,
     T_RANK_FLOAT    = 0x00000A,
@@ -148,6 +149,12 @@ enum {
     T_LONGLONG  = T_RANK_LONGLONG | T_CLASS_INT    | T_SIGN_SIGNED   | T_SIZE_LONGLONG,
     T_ULONGLONG = T_RANK_LONGLONG | T_CLASS_INT    | T_SIGN_UNSIGNED | T_SIZE_LONGLONG,
     T_ENUM      = T_RANK_ENUM     | T_CLASS_INT    | T_SIGN_NONE     | T_SIZE_NONE,
+    /* oocc#176: C99's _Bool, one byte holding 0 or 1; its underlying type
+    ** is unsigned char (GetUnderlyingTypeCode), so it is loaded, stored,
+    ** sized and promoted as one, and only a conversion to it differs
+    ** (typeconv.c): the value != 0
+    */
+    T_BOOL      = T_RANK_BOOL     | T_CLASS_INT    | T_SIGN_UNSIGNED | T_SIZE_CHAR,
     T_SBITFIELD = T_RANK_BITFIELD | T_CLASS_INT    | T_SIGN_SIGNED   | T_SIZE_NONE,
     T_UBITFIELD = T_RANK_BITFIELD | T_CLASS_INT    | T_SIGN_UNSIGNED | T_SIZE_NONE,
     T_FLOAT     = T_RANK_FLOAT    | T_CLASS_FLOAT  | T_SIGN_NONE     | T_SIZE_NONE,
@@ -231,6 +238,7 @@ extern const Type type_uint[];
 extern const Type type_long[];
 extern const Type type_ulong[];
 extern const Type type_bool[];
+extern const Type type_c99bool[];       /* oocc#176: _Bool; type_bool is a comparison's int */
 extern const Type type_void[];
 extern const Type type_size_t[];
 extern const Type type_float[];
@@ -490,6 +498,17 @@ static inline int IsRankLong (const Type* T)
 {
     return (GetTypeRank (T) == T_RANK_LONG);
 }
+
+static inline int IsTypeBool (const Type* T)
+/* oocc#176: return true if this is C99's _Bool (not a bit-field of it) */
+{
+    return (GetUnqualRawTypeCode (T) == T_BOOL);
+}
+
+int IsBoolTarget (const Type* T);
+/* oocc#176: return true if a value converted to T, or stored in it, is made
+** 0 or 1: a _Bool, or a bit-field declared _Bool
+*/
 
 static inline int IsDeclTypeChar (const Type* T)
 /* Return true if this is declared as a char type (without signed/unsigned).

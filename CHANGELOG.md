@@ -5,6 +5,16 @@ tag's Gitea release.
 
 ## Unreleased
 
+- **C99's `_Bool`, and `<stdbool.h>`'s `bool` is it** (oocc#176). `_Bool` is a type of the compiler's own, one
+  byte, and a value stored in it by assignment, initialisation, argument, return or cast is made 0 or 1, the value
+  compared with 0, from integers of every width, pointers (all 24 bits of a far one) and enums: `bool b = 256;` and
+  `b = 0x10000L` are true. With cc65's `typedef unsigned char _Bool`, gone from `<stdbool.h>`, a store kept the low
+  byte, and `bool b = 256;` was false. `++` makes it 1 and `--` flips it; `b += x`, `b <<= n` and the rest work in
+  the promoted type, the result made 0 or 1; a `_Bool` bit-field is one bit, stored the same way. A value already 0
+  or 1 (a comparison's, `!`, `&&`, `||`, another `_Bool`'s) is stored with no test, in less code than into an
+  `unsigned char`. A pointer converts to `_Bool` without a cast and without the warning a narrower integer gets.
+  `--standard c89` has no `_Bool`; `c99` and the default do. Nothing in the library or its headers used the typedef.
+  doc/guide/cc65.md; `test/oocc/c/bool.c`.
 - **POSIX's file calls, built for OODOS, on one set of descriptors with stdio** (oocc#174). `oodos.lib` builds
   `open` (`O_RDONLY`, `O_WRONLY`, `O_RDWR`, `O_CREAT`, `O_EXCL`, `O_TRUNC`, `O_APPEND`; the mode argument taken and
   not used), `read`, `write`, `lseek`, `close`, `unlink`, `mkdir` and `rmdir`, over OODOS's file calls, each setting

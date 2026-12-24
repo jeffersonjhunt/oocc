@@ -8,8 +8,8 @@
 #define _OOCLIB_STDBOOL_H _OOCLIB_STDBOOL_H
 
 #ifndef __cplusplus
-/* oocc: cc65 has no _Bool type; its stdbool.h gives this one */
-typedef unsigned char _Bool;
+/* oocc#176: _Bool is the compiler's own type (C99's, with c99 and cc65's
+   --standard): a store into it gives 0 or 1 */
 #define bool                          _Bool
 #define true                          1
 #define false                         0

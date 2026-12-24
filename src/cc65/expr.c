@@ -694,11 +694,53 @@ static CGFlags PtrLowFlags (const ExprDesc* Expr)
 
 
 
+static void DoIncDecBool (ExprDesc* Expr, int Inc, unsigned KeepResult)
+/* oocc#176: ++ on a _Bool makes it 1, and -- flips it (C99 6.5.2.4 and
+** 6.5.3.1: b + 1 and b - 1, made 0 or 1). For ++ the old value is read only
+** if it is wanted, or the object is volatile.
+*/
+{
+    CGFlags Flags = CG_TypeOf (Expr->Type);
+
+    /* Push the address if needed */
+    PushAddr (Expr);
+
+    if (Inc && KeepResult != OA_NEED_OLD && !IsQualVolatile (Expr->Type)) {
+        g_getimmed (CF_INT | CF_CONST, 1, 0);
+    } else {
+        LoadExpr (CF_NONE, Expr);
+        if (KeepResult == OA_NEED_OLD) {
+            g_save (Flags);
+        }
+        if (Inc) {
+            g_getimmed (CF_INT | CF_CONST, 1, 0);
+        } else {
+            g_xor (CF_INT | CF_UNSIGNED | CF_CONST, 1);
+        }
+    }
+
+    /* Store the result back */
+    Store (Expr, 0);
+
+    if (KeepResult == OA_NEED_OLD) {
+        /* Restore the original value */
+        g_restore (Flags);
+    }
+}
+
+
+
 static void DoInc (ExprDesc* Expr, unsigned KeepResult)
 /* Do increment */
 {
     CGFlags Flags;
     long Val;
+
+    /* oocc#176: a _Bool's is made 0 or 1 */
+    if (IsTypeBool (Expr->Type)) {
+        DoIncDecBool (Expr, 1, KeepResult);
+        return;
+    }
 
     /* Get the increment value in bytes */
     Val = IsTypePtr (Expr->Type) ? CheckedSizeOf (Expr->Type + 1) : 1;
@@ -789,6 +831,12 @@ static void DoDec (ExprDesc* Expr, unsigned KeepResult)
 {
     CGFlags Flags;
     long Val;
+
+    /* oocc#176: a _Bool's is made 0 or 1 */
+    if (IsTypeBool (Expr->Type)) {
+        DoIncDecBool (Expr, 0, KeepResult);
+        return;
+    }
 
     /* Get the decrement value in bytes */
     Val = IsTypePtr (Expr->Type) ? CheckedSizeOf (Expr->Type + 1) : 1;
@@ -2297,6 +2345,7 @@ void hie10 (ExprDesc* Expr)
                 g_bneg (CG_TypeOf (Expr->Type));
                 ED_FinalizeRValLoad (Expr);
                 ED_TestDone (Expr);             /* bneg will set cc */
+                ED_MarkZeroOne (Expr);          /* oocc#176 */
             }
             /* The result type is always boolean */
             Expr->Type = type_bool;
@@ -3114,6 +3163,9 @@ static void hie_compare (const GenDesc* Ops,    /* List of generators */
 
             /* Condition codes are set */
             ED_TestDone (Expr);
+
+            /* oocc#176: and it is 0 or 1 */
+            ED_MarkZeroOne (Expr);
         }
 
         /* Result type is always boolean */
@@ -4581,6 +4633,7 @@ static void hieOr (ExprDesc *Expr)
         ED_FinalizeRValLoad (Expr);
         /* Condition codes are set */
         ED_TestDone (Expr);
+        ED_MarkZeroOne (Expr);          /* oocc#176: 0 or 1 */
         Expr->Port32 = 0;               /* oocc#120: a new value */
     }
 }
