@@ -13,7 +13,10 @@ tag's Gitea release.
   the promoted type, the result made 0 or 1; a `_Bool` bit-field is one bit, stored the same way. A value already 0
   or 1 (a comparison's, `!`, `&&`, `||`, another `_Bool`'s) is stored with no test, in less code than into an
   `unsigned char`. A pointer converts to `_Bool` without a cast and without the warning a narrower integer gets.
-  `--standard c89` has no `_Bool`; `c99` and the default do. Nothing in the library or its headers used the typedef.
+  `_Bool` is its own type: a `bool *` is not an `unsigned char *`, and the two don't match in a redeclaration. An
+  old-style (K&R) definition's `_Bool` parameter isn't converted on entry when called with no prototype in scope:
+  give it one. `--standard c89` has no `_Bool`; there `<stdbool.h>` keeps the `unsigned char` typedef, so `bool`
+  still compiles. `c99` and the default have it. Nothing in the library or its headers used the typedef.
   doc/guide/cc65.md; `test/oocc/c/bool.c`.
 - **POSIX's file calls, built for OODOS, on one set of descriptors with stdio** (oocc#174). `oodos.lib` builds
   `open` (`O_RDONLY`, `O_WRONLY`, `O_RDWR`, `O_CREAT`, `O_EXCL`, `O_TRUNC`, `O_APPEND`; the mode argument taken and

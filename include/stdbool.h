@@ -9,7 +9,12 @@
 
 #ifndef __cplusplus
 /* oocc#176: _Bool is the compiler's own type (C99's, with c99 and cc65's
-   --standard): a store into it gives 0 or 1 */
+   --standard): a store into it gives 0 or 1. C89 has none, so under
+   --standard c89 bool is cc65's unsigned char, which keeps a value's low
+   byte, as before. */
+#if defined (__OOCC_STD__) && __OOCC_STD__ == __OOCC_STD_C89__
+typedef unsigned char _Bool;
+#endif
 #define bool                          _Bool
 #define true                          1
 #define false                         0
