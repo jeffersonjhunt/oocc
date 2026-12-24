@@ -768,8 +768,11 @@ static void DoInc (ExprDesc* Expr, unsigned KeepResult)
                 break;
 
             case E_LOC_EXPR:
-                /* An expression referenced in the primary register */
-                g_addeqind (Flags, Expr->IVal, Val);
+                /* An expression referenced in the primary register; a
+                ** volatile object's read for its value is kept (oocc#164)
+                */
+                g_addeqind (Flags | (IsQualVolatile (Expr->Type)? CF_VOLATILE : CF_NONE),
+                            Expr->IVal, Val);
                 break;
 
             default:
@@ -855,8 +858,11 @@ static void DoDec (ExprDesc* Expr, unsigned KeepResult)
                 break;
 
             case E_LOC_EXPR:
-                /* An expression referenced in the primary register */
-                g_subeqind (Flags, Expr->IVal, Val);
+                /* An expression referenced in the primary register; a
+                ** volatile object's read for its value is kept (oocc#164)
+                */
+                g_subeqind (Flags | (IsQualVolatile (Expr->Type)? CF_VOLATILE : CF_NONE),
+                            Expr->IVal, Val);
                 break;
 
             default:

@@ -1201,6 +1201,47 @@ static int FarHighRead (CodeSeg* S, unsigned I)
 
 
 
+static int FarIndAt (const CodeEntry* E, const char* Mnemo, const char* Reg)
+/* True if E is Mnemo through Reg, "[Reg]" or "[Reg],y", with no label */
+{
+    return Is (E, Mnemo) && !CE_HasLabel (E) && strcmp (E->Arg, Reg) == 0 &&
+           (E->AM == AM65_ZP_INDL || E->AM == AM65_ZP_INDLY);
+}
+
+
+
+static int FarStepHigh (CodeSeg* S, unsigned I)
+/* True if entry I, with no label, is "lda [rN],y" (its "ldy #n" before it,
+** with no label, or none) straight after a far pointer's low word stepped in
+** place through rN, "lda [rN] / clc / adc #n / sta [rN]" (or sec / sbc; each
+** through [rN] or [rN],y), with no label on any: the pointer's high word,
+** read for the value of ++ or -- on it (AddEqInd's, codegen.c), the object
+** already read by the step's own load (oocc#164)
+*/
+{
+    CodeEntry* E = CS_GetEntry (S, I);
+    CodeEntry* C;
+    CodeEntry* Op;
+    if (!Is (E, "lda") || E->AM != AM65_ZP_INDLY || CE_HasLabel (E) || !IsReg (E->Arg) ||
+        I < 1) {
+        return 0;
+    }
+    C = CS_GetEntry (S, I-1);
+    if (Is (C, "ldy") && C->AM == AM65_IMM && !CE_HasLabel (C)) {
+        --I;
+    }
+    if (I < 4 || !FarIndAt (CS_GetEntry (S, I-1), "sta", E->Arg) ||
+        !FarIndAt (CS_GetEntry (S, I-4), "lda", E->Arg)) {
+        return 0;
+    }
+    Op = CS_GetEntry (S, I-2);
+    C = CS_GetEntry (S, I-3);
+    return Op->AM == AM65_IMM && !CE_HasLabel (Op) && !CE_HasLabel (C) &&
+           ((Is (Op, "adc") && Is (C, "clc")) || (Is (Op, "sbc") && Is (C, "sec")));
+}
+
+
+
 static unsigned OptUnusedWrites (CodeSeg* S)
 /* A transfer, or a load of a constant, a stack slot or a pseudo-register,
 ** whose every result (the register, N and Z) is dead: it goes. So does a
@@ -1222,8 +1263,14 @@ static unsigned OptUnusedWrites (CodeSeg* S)
 ** "lda [rN],y / tax" (FarHighRead), when A is replaced, "(unsigned) (*p >>
 ** 16)"; and in MEDIUM, its low word "lda a:$n,y" straight after "ldx
 ** a:$n+2,y" (NearLowLoad, oocc#156), when A is replaced, "(unsigned) (*p >>
-** 16)" through a near pointer. A load that reads a volatile object
-** (CEF_VOLATILE, g_getind's) never goes: each of its reads is the program's.
+** 16)" through a near pointer. And through a far pointer (every pointer in
+** LARGE, __far in MEDIUM), a far pointer's high word read straight after its
+** low word is stepped in place through rN (FarStepHigh,
+** oocc#164), when A and N/Z are dead: "++*pp;" or "--p->pos;" as a
+** statement, whose value AddEqInd makes but nothing uses (the step's own load
+** has read the pointer). A load that reads a volatile object
+** (CEF_VOLATILE, g_getind's and AddEqInd's) never goes: each of its reads is the
+** program's.
 */
 {
     unsigned Changes = 0;
@@ -1242,7 +1289,7 @@ static unsigned OptUnusedWrites (CodeSeg* S)
               ((E->AM == AM65_ZP || E->AM == AM65_ABS) && IsReg (E->Arg))))   ||
             (Is (E, "lda") && E->AM == AM65_ZP_INDLY && IsReg (E->Arg)        &&
              FarLowLoad (S, I+1, E->Arg))                                     ||
-            NearLowLoad (S, I+1, E) || FarHighRead (S, I)                    ||
+            NearLowLoad (S, I+1, E) || FarHighRead (S, I) || FarStepHigh (S, I) ||
             (I > 0 && NearLowLoad (S, I, CS_GetEntry (S, I-1))));
 
         /* A label on it doesn't matter: from any path that reaches it, its
