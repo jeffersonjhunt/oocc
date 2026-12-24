@@ -20,6 +20,8 @@
 ** - One Off Doom's and Wolfenstein's patterns: a file read in pieces by lseek,
 **   as a WAD's lumps are; a save written by open, write and close, and read
 **   back; a save that failed removed.
+** - oocc issue 178: read and write give an ssize_t, a count past 32,767 as
+**   itself: 65,535 bytes written and read whole, and a short count at the end.
 */
 
 #include <errno.h>
@@ -339,12 +341,84 @@ static void Saves (void)
     Check (remove ("SAVE0.SAV") == 0, "remove SAVE0.SAV");
 }
 
+/* oocc#178: read and write give an ssize_t, 32 bits: a count past 32,767 is
+** itself, not negative as an int was. 65,535 bytes, the most one call
+** moves, written and read back whole; 40,000 read from the start; the last
+** 100 read by a call asking for all 65,535 (the short count at the end),
+** then 0.
+*/
+#define BIG 65535U
+
+#ifdef __OODOS__
+#include <oodos.h>
+/* A bank of OODOS's for the buffer: malloc gives at most 65,529 bytes, and the
+** data bank hasn't 64 KB free. Freed when the program ends.
+*/
+static unsigned char* BigBuffer (void)
+{
+    struct oodos_mem_alloc B;
+
+    B.len = sizeof (B);
+    B.flags = 0;
+    B.pages = 256;
+    B.bank = 0;
+    if (oodos_callp (MEM_ALLOC, &B) != 0) {
+        return 0;
+    }
+    return (unsigned char*) (((unsigned long) oodos_x << 16) | oodos_a);
+}
+#else
+static unsigned char BigStatic[BIG];
+static unsigned char* BigBuffer (void)
+{
+    return BigStatic;
+}
+#endif
+
+static void Large (void)
+{
+    int Fd;
+    ssize_t N;
+    unsigned long I;
+    int Ok = 1;
+    unsigned char* Big = BigBuffer ();
+
+    if (Big == 0) {
+        Check (0, "a 64 KB buffer");
+        return;
+    }
+    for (I = 0; I < BIG; ++I) {
+        Big[I] = Pat (I);
+    }
+    Fd = open ("BIG.DAT", O_RDWR | O_CREAT | O_TRUNC, 0644);
+    N = write (Fd, Big, BIG);
+    Check (Fd > 2 && N == 65535L && N > 32767, "write 65,535 bytes: 65,535, an ssize_t");
+    memset (Big, 0, BIG);
+    N = (lseek (Fd, 0, SEEK_SET) == 0)? read (Fd, Big, BIG) : -1;
+    for (I = 0; I < BIG; ++I) {
+        if (Big[I] != Pat (I)) {
+            Ok = 0;
+        }
+    }
+    Check (N == 65535L && Ok, "read 65,535 bytes: 65,535, and the bytes");
+    N = (lseek (Fd, 0, SEEK_SET) == 0)? read (Fd, Big, 40000U) : -1;
+    Check (N == 40000L && N > 0, "read 40,000 bytes: 40,000, not negative");
+    N = (lseek (Fd, -100, SEEK_END) == 65435L)? read (Fd, Big, BIG) : -1;
+    Check (N == 100 && Same (Big, 65435UL, 100), "read 65,535 at 100 from the end: 100, the short count");
+    Check (read (Fd, Big, BIG) == 0, "read at the end: 0");
+    errno = 0;
+    N = write (30, Big, BIG);
+    Check (N == -1L && errno == EBADF, "write 65,535 to 30, not open: -1 in all 32 bits, EBADF");
+    Check (close (Fd) == 0 && unlink ("BIG.DAT") == 0, "BIG.DAT closed and removed");
+}
+
 int main (void)
 {
     Mixing ();
     Calls ();
     Pieces ();
     Saves ();
+    Large ();
     printf ("FILES: %s\n", Fails == 0 ? "all as expected" : "FAILED");
     return Fails != 0;
 }

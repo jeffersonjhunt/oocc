@@ -9,8 +9,9 @@
 ** unless fflush(stdout) is called first. A file's descriptor (open's, or a
 ** stream's fileno()) is OODOS's handle plus 2, written by FS_WRITE: all the
 ** bytes, or -1. A handle not open, or not open for writing, is EBADF; a full
-** volume ENOSPC; other errors are OODOS's as errno's (oserr.c). A module of
-** its own.
+** volume ENOSPC; other errors are OODOS's as errno's (oserr.c). The result
+** is an ssize_t, 32 bits (oocc#178): any count up to 65,535 comes back as
+** itself, -1 an error. A module of its own.
 */
 
 #include <errno.h>
@@ -21,13 +22,19 @@
 
 
 
-int __fastcall__ write (int Fd, const void* Buf, unsigned Count)
+ssize_t __fastcall__ write (int Fd, const void* Buf, unsigned Count)
 {
     struct oodos_fs_rw B;
     unsigned E;
 
     if (Fd < 3) {
-        return _oocc_write (Fd, (const char*) Buf, Count);
+        /* 1 and 2, the console: its code's count, an unsigned in an int
+        ** (65,535 would be -1 as an int), so zero-extended. ConWrite gives N,
+        ** ignoring a short count from CON_WRITE (oocc#200). 0, or a negative
+        ** descriptor, is EBADF: -1, sign-extended.
+        */
+        int R = _oocc_write (Fd, (const char*) Buf, Count);
+        return (Fd == 1 || Fd == 2)? (ssize_t) (unsigned) R : R;
     }
     B.len = sizeof (B);
     B.handle = (unsigned) Fd - 2;
@@ -40,7 +47,8 @@ int __fastcall__ write (int Fd, const void* Buf, unsigned Count)
         return -1;
     }
     if (E != 0) {
-        return __oodos_fail (E);
+        __oodos_fail (E);               /* errno; its -1, an int, as -1L here */
+        return -1;
     }
-    return (int) B.done;
+    return (ssize_t) B.done;
 }
