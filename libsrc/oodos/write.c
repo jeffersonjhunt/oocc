@@ -27,16 +27,13 @@ ssize_t __fastcall__ write (int Fd, const void* Buf, unsigned Count)
     struct oodos_fs_rw B;
     unsigned E;
 
-    if (Fd == 1 || Fd == 2) {
-        /* the console takes every byte; _oocc_write's int count would be -1
-        ** for 65,535 of them
-        */
-        _oocc_write (Fd, (const char*) Buf, Count);
-        return (ssize_t) Count;
-    }
     if (Fd < 3) {
-        /* 0, or a negative descriptor: EBADF */
-        return _oocc_write (Fd, (const char*) Buf, Count);
+        /* 1 and 2, the console, take every byte: the count is Count (as
+        ** _oocc_write's int, 65,535 would be -1); 0, or a negative one, is
+        ** EBADF, -1
+        */
+        int R = _oocc_write (Fd, (const char*) Buf, Count);
+        return (Fd == 1 || Fd == 2)? (ssize_t) Count : R;
     }
     B.len = sizeof (B);
     B.handle = (unsigned) Fd - 2;
