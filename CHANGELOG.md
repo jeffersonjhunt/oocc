@@ -5,6 +5,14 @@ tag's Gitea release.
 
 ## Unreleased
 
+- **CC65.816 compiles a function of many branches at -O in time** (oocc#181). PromoteSlots weighs each use of a stack
+  slot by the loops it is in, and found the loops by looking up every branch's target, from every insn, by a search
+  of the whole function: its cost grew with the cube of the function's size. A test function of about 140 lines and
+  many checks (One Off Doom's file calls' test) took CC65.816 on the OO-2 past 40,000 million cycles, cc.sh's limit
+  for a run, and the host's cc65 2,000 million instructions. Each target is now found once: the same function takes
+  CC65.816 about 3,600 million cycles and the host's cc65 160 million instructions. The code made is the same
+  (ci/identity.sh: SAME). `test/oodos/branches.c`, which test/oodos/cc.sh compiles with CC65.816 on the OO-2
+  at `-t oodos -O`, whatever its place in the list.
 - **`--int-enums` and `#pragma int-enums`: every enum type `int`** (oocc#173). By default an enum whose constants
   fit in a byte is one byte, as in cc65; code written for a 16-bit DOS compiler (Borland's, Microsoft's) expects two,
   and reads and writes its structs and files by `sizeof`. Under the option every enum type is `int`, two bytes and
