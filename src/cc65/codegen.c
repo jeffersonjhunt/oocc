@@ -2325,9 +2325,15 @@ static void AddEqInd (CGFlags Flags, unsigned Offs, unsigned long Val, int Sub)
         PtrLowConst (Val, Sub);
         AddCodeLine ("sta %s", R);
         if ((Flags & CF_NOKEEP) == 0) {
+            /* The high word, for the value: codeopt.c's UnusedWrites drops
+            ** its load where the value isn't used (FarStepHigh, oocc#164),
+            ** but not a volatile pointer's (CF_VOLATILE, from DoInc and
+            ** DoDec)
+            */
             AddCodeLine ("pha");
             AddCodeLine ("ldy #$%04X", Offs + 2);
             AddCodeLine ("lda %s", R);
+            MarkVolatile (Flags);
             AddCodeLine ("tax");
             AddCodeLine ("pla");
         }
