@@ -5,7 +5,7 @@
 ** one, and no other message; without --int-enums, and with -W -int-enums, it requires no message at all. */
 enum fits {f0 = -32767 - 1, f1 = 32767};
 enum uwide {u0, u1 = 40000U};                   /* WARN */
-enum lwide {l1 = 5, l0 = -40000L};              /* WARN */
+enum lwide {l0 = -40000L, l1};                  /* WARN */
 enum ulong {g0, g1 = 0x10000UL};                /* WARN */
 enum spread {
     s0 = 33000U,

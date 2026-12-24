@@ -13,6 +13,10 @@ tag's Gitea release.
   OOGS's puts an enum type in its interface, so a program compiled with it links with them unchanged. The default is
   unchanged: the same output for every program. doc/guide/cc65.md, "Enums"; `test/oocc/c/intenums.c`,
   `test/oocc/err/intenums.c`.
+- **A negative enum constant followed by an implied one no longer stops the compiler** (oocc#180). `enum {a = -2,
+  b, c};` or `enum {E_X = -3, E_Y, E_Z};` gave "Internal compiler error: Unexpected failure with GetEnumeratorType"
+  on a 64-bit host, from upstream cc65 (only -1 worked); now `b` is -1 and `c` 0. Programs that compiled before are
+  unchanged. UPSTREAM-BUGS.md; `test/oocc/c/negenums.c`.
 
 ## 1.12.0 (2026-12-23, tag `oocc-1.12.0`)
 
