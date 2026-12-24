@@ -8,8 +8,13 @@
 ** inherited by the subclass; class methods, a category's among them; +initialize sent once a class (Base's for Sub,
 ** which has none); super sends; a struct result and a variadic method through the _stk entry; a nil receiver. A
 ** cache entry of another class, and one of another selector, copied into the entry a send probes, must not be taken
-** for it; objc_getClass finds each class by name from ld65's table, and a selector's name comes from ld65's. The
-** host's build (host.c) must print the same. Its exit code is the first check that failed; all pass: 0. */
+** for it; objc_getClass finds each class by name from ld65's table, and a selector's name comes from ld65's. And
+** (oocc#183) protocols and +load: Base adopts Adding, which adopts Root, Other adopts Root, and the category adds
+** Tripling and Root to Base, all read from the records (conformance through a protocol a protocol adopts, a superclass
+** and a category; a protocol's name and selector lists); Base, Sub and the category each have a +load, sent before
+** main() and before C's constructors, Base's before Sub's, the classes' before the category's, once each, with the
+** class as self, and sending no +initialize. The host's build (host.c) must print the same. Its exit code is the
+** first check that failed; all pass: 0. */
 
 #include <stdio.h>
 #include <stdarg.h>
@@ -17,6 +22,8 @@
 
 int base_inits, other_inits;
 id base_last;
+int load_seq, load_inits, load_wrong;
+int ctor_seq = -1;
 
 /* Base's methods */
 int base_add (id self, SEL sel, int x) { (void) self; (void) sel; return x + 1; }
@@ -54,6 +61,20 @@ void base_initialize (id self, SEL sel)
     base_last = self;
 }
 int base_count (id self, SEL sel, int x) { (void) self; (void) sel; return base_inits + x; }
+void base_load (id self, SEL sel)
+{
+    (void) sel;
+    load_seq = load_seq * 10 + 1;
+    load_inits += base_inits + other_inits;
+    load_wrong += self != (id) BaseClass;
+}
+
+/* A constructor of C's: the runtime's +load has been sent by then */
+void main_ctor (void) __attribute__ ((constructor));
+void main_ctor (void)
+{
+    ctor_seq = load_seq;
+}
 
 /* Other's */
 int other_add (id self, SEL sel, int x) { (void) self; (void) sel; return x + 1000; }
@@ -90,6 +111,76 @@ static void copyentry (Class tocls, SEL tosel, Class fromcls, SEL fromsel)
 #define copyentry(tocls, tosel, fromcls, fromsel)
 
 #endif
+
+static int protoconforms (Proto p, Proto want)
+/* 1 if p is want or adopts it, itself or through a protocol it adopts */
+{
+    unsigned i;
+
+    if (p == want) {
+        return 1;
+    }
+    for (i = 0; i < p->protocol_count; ++i) {
+        if (protoconforms (p->protocols[i], want)) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static int listconforms (const Proto __far *l, unsigned n, Proto want)
+/* 1 if a protocol of the list l, of n, conforms to want */
+{
+    for (; n != 0; --n, ++l) {
+        if (protoconforms (*l, want)) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static int conforms (Class cls, Proto want)
+/* 1 if cls, a category of it, or a superclass or a category of one adopts want */
+{
+    const struct objc_category __far *c;
+
+    for (; cls != Nil; cls = cls->super_class) {
+        if (listconforms (cls->protocols, cls->protocol_count, want)) {
+            return 1;
+        }
+        for (c = cls->state->categories; c != 0; c = c->state->next) {
+            if (listconforms (c->protocols, c->protocol_count, want)) {
+                return 1;
+            }
+        }
+    }
+    return 0;
+}
+
+static int namedas (const char __far *a, const char *b)
+/* 1 if the far string a is b */
+{
+    for (; *a == *b; ++a, ++b) {
+        if (*a == '\0') {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static int sels (const SEL __far *l, unsigned n)
+/* The selector list l, of n, as a number: each selector's digit (add: 1, count: 2, kind: 3, sum: 4, triple: 5,
+** version: 6; any other 9) in turn
+*/
+{
+    int r = 0;
+
+    for (; n != 0; --n, ++l) {
+        r = r * 10 + (*l == OBJC_SEL (add_C) ? 1 : *l == OBJC_SEL (count_C) ? 2 : *l == OBJC_SEL (kind_C) ? 3 :
+                      *l == OBJC_SEL (sum_C) ? 4 : *l == OBJC_SEL (triple_C) ? 5 : *l == OBJC_SEL (version_C) ? 6 : 9);
+    }
+    return r;
+}
 
 static int failed;
 
@@ -187,5 +278,35 @@ int main (void)
         }
     }
     check (43, same, 1);
+
+    /* Protocols, from the records (oocc#183) */
+    check (44, conforms (BaseClass, AddingProtocol), 1);                /* adopted */
+    check (45, conforms (BaseClass, RootProtocol), 1);                  /* through Adding, and the category */
+    check (46, conforms (BaseClass, TriplingProtocol), 1);              /* through the category */
+    check (47, conforms (SubClass, AddingProtocol), 1);                 /* inherited */
+    check (48, conforms (SubClass, TriplingProtocol), 1);               /* and the category's */
+    check (49, conforms (OtherClass, RootProtocol), 1);
+    check (50, conforms (OtherClass, AddingProtocol), 0);
+    check (51, conforms (OtherClass, TriplingProtocol), 0);
+    check (52, protoconforms (AddingProtocol, RootProtocol), 1);
+    check (53, protoconforms (RootProtocol, AddingProtocol), 0);
+    check (54, SubClass->protocol_count * 10 + BaseClass->isa->protocol_count, 0);  /* none of their own */
+    check (55, namedas (AddingProtocol->name, "Adding") + namedas (RootProtocol->name, "Root") +
+               namedas (TriplingProtocol->name, "Tripling"), 3);
+    check (56, AddingProtocol->isa == Nil, 1);
+    check (57, sels (AddingProtocol->methods, AddingProtocol->method_count), 1);
+    check (58, sels (AddingProtocol->class_methods, AddingProtocol->class_method_count), 2);
+    check (59, sels (AddingProtocol->optional_methods, AddingProtocol->optional_method_count), 4);
+    check (60, sels (AddingProtocol->optional_class_methods, AddingProtocol->optional_class_method_count), 6);
+    check (61, sels (RootProtocol->methods, RootProtocol->method_count) * 10 + RootProtocol->class_method_count +
+               RootProtocol->optional_method_count + RootProtocol->optional_class_method_count +
+               RootProtocol->protocol_count, 30);
+    check (62, sels (TriplingProtocol->methods, TriplingProtocol->method_count), 5);
+
+    /* +load, before main() (oocc#183) */
+    check (63, load_seq, 123);                                          /* Base, Sub, then the category */
+    check (64, ctor_seq, 123);                                          /* before C's constructors */
+    check (65, load_inits, 0);                                          /* no +initialize sent by them */
+    check (66, load_wrong, 0);                                          /* each with its class as self */
     return failed;
 }

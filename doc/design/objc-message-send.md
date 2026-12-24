@@ -5,8 +5,8 @@
 The runtime is oocc's own, clean-room under zlib, written from this note and from what the front end emits.
 **Built** (section 7): ld65's `SELECTORS`, the messenger and the lookup (`libsrc/objc/`, `<objc/objc.h>`), the call
 form as spec/abi-65816.md section 14 (2.0, not yet frozen), and section 5's kernel; and (oocc#118) section 4's
-constant class data in a far bank, with the tables of classes and categories, in every config oocc ships. Not yet: the
-front end, and `+load`.
+constant class data in a far bank, with the tables of classes and categories, in every config oocc ships; and
+(oocc#183, 2.0's step A) protocol records and `+load` (spec/abi-65816.md section 14). Not yet: the front end.
 
 **Why.** The spike (oocc#3) measured a cached send at 717 cycles: about 240 at objc1's call site, about 390 in a
 lookup in C (204 comparing 24-bit pointers), 32 in `__callr0`; it estimated about 270 with an assembly messenger and
@@ -178,7 +178,8 @@ bank, constant:
   `__OBJC_CLASSCOUNT__`) and the categories (`.CONDES name, 6`: `__OBJC_CATTAB__`, `__OBJC_CATCOUNT__`). Types 3
   and 4 are left to programs. The table of classes is read where it lies, with no work at startup: nothing needs
   every class before `main` until `+load` is built, so a program pays for it only when it looks a class up
-  (`objc_getClass`, `libsrc/objc/getclass.c`). The table of categories is walked once, before `main`, as this
+  (`objc_getClass`, `libsrc/objc/getclass.c`). (Since oocc#183, `+load` walks it once before `main`:
+  `libsrc/objc/load.c`.) The table of categories is walked once, before `main`, as this
   section says: `libsrc/objc/cattab.s` marks `_objc_link` (lookup.c) a constructor of priority 32, the highest, so
   it runs before any constructor of C's (7), and each category is put at the head of its class's list. It is linked
   whenever the messenger is (lookup.c calls it), and costs a program with no categories a call and a loop of none.

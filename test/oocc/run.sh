@@ -66,9 +66,10 @@
 # CODE2 (another bank), with early.s (a constructor of priority 20) and data2.s, linked by the model's config with a
 # far data table added (CONDES type 3, 4-byte entries), must exit 0, and say what the host's build of main.c and
 # other.c (gcc's constructors) says.
-# Objective-C (oocc#117, oocc#118), test/oocc/objc/: main.c and sub.c, with baseclass.s and subclass.s (three classes
-# and a category, constant in OBJC_CLASS and OBJC_CONST, across two modules), linked by the model's config, must exit
-# 0, and say what the host's build of main.c and sub.c with host.c (the same classes and a runtime in C) says.
+# Objective-C (oocc#117, oocc#118, oocc#183), test/oocc/objc/: main.c and sub.c, with baseclass.s and subclass.s (three
+# classes, a category and three protocols, constant in OBJC_CLASS and OBJC_CONST, across two modules, and a +load in
+# two classes and the category), linked by the model's config, must exit 0, and say what the host's build of main.c
+# and sub.c with host.c (the same classes and a runtime in C) says.
 # cl65 builds ret42.c for run816 in one line, its config and library named alone (found in cfg/ and lib/ beside
 # bin/) and the model by --model, and it must exit 42 (plans/clean-fork.md, unit 5's answers 3 and 4).
 # The model options (spec/abi-65816.md 9.1): cc65 -t oodos with --model medium, in either order, must stop at once,

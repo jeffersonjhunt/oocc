@@ -17,6 +17,14 @@ tag's Gitea release.
   b, c};` or `enum {E_X = -3, E_Y, E_Z};` gave "Internal compiler error: Unexpected failure with GetEnumeratorType"
   on a 64-bit host, from upstream cc65 (only -1 worked); now `b` is -1 and `c` 0. Programs that compiled before are
   unchanged. UPSTREAM-BUGS.md; `test/oocc/c/negenums.c`.
+- **Objective-C's runtime records protocols, and sends `+load` before `main()`** (oocc#183; 2.0's step A, a preview,
+  not yet frozen). A class or metaclass record and a category record grow from 24 bytes to 30: at their end, a list
+  of the protocols the class adopts or the category adds, and its count. A protocol record is new, 38 bytes in
+  `OBJC_CONST`: its name, the protocols it adopts, and its required and optional instance and class methods as lists
+  of selectors. Before `main()` and C's constructors, the runtime's constructor sends `+load` to each class that has
+  one of its own, a superclass before its subclasses, then to each category that has one. Records written by hand
+  for an earlier release's runtime must add the six bytes (0 and 0 for none); a program with no `+load` runs as before.
+  spec/abi-65816.md section 14, `<objc/objc.h>`; `test/oocc/objc`.
 
 ## 1.12.0 (2026-12-23, tag `oocc-1.12.0`)
 

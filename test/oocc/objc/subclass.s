@@ -1,18 +1,19 @@
 ; oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
 ; sub.c's classes, as baseclass.s's are written, in a module of their own: Sub, a subclass of baseclass.s's Base,
-; with its metaclass; and Extra, a category of Base (24 bytes, in OBJC_CONST, listed in ld65's table of categories,
-; .CONDES type 6), whose state is in BSS. And what C can't write: Sub's far address, and the super sends of Sub's
-; methods (Y the low word of the class to search from).
+; with its metaclass, and a +load of its own; and Extra, a category of Base (30 bytes, in OBJC_CONST, listed in ld65's
+; table of categories, .CONDES type 6), whose state is in BSS, which adds a +load and two protocols to Base:
+; Tripling, a protocol of this module's (triple:), and baseclass.s's Root (oocc#183). And what C can't write: Sub's
+; and Tripling's far addresses, and the super sends of Sub's methods (Y the low word of the class to search from).
 
         .setcpu "65816"
         .a16
         .i16
-        .export _SubMeta, _SubClass, _super_add, _super_point
+        .export _SubMeta, _SubClass, _TriplingProtocol, _super_add, _super_point
         .condes _Sub, 5
         .condes _Base_Extra, 6
-        .import _Base, _BaseMeta
-        .import _sub_add, _sub_twice, _sub_point, _extra_kind, _extra_triple, _extra_version
-        .import __sel_add_C, __sel_twice_C, __sel_point_C, __sel_kind_C, __sel_triple_C, __sel_version_C
+        .import _Base, _BaseMeta, _Root
+        .import _sub_add, _sub_twice, _sub_point, _sub_load, _extra_kind, _extra_triple, _extra_version, _extra_load
+        .import __sel_add_C, __sel_twice_C, __sel_point_C, __sel_kind_C, __sel_triple_C, __sel_version_C, __sel_load
         .import __objc_msgSendSuper, __objc_msgSendSuper_stk
 
 .macro  far     addr
@@ -20,13 +21,30 @@
         .byte   0
 .endmacro
 
-.macro  class   isa, super, name, methods, count, size, state
+.macro  class   isa, super, name, methods, count, size, state, protos, pcount
         far     isa
         far     super
         far     name
         far     methods
         .word   count, size
         far     state
+        far     protos
+        .word   pcount
+.endmacro
+
+.macro  protocol name, protos, pcount, m, mc, cm, cmc, om, omc, ocm, ocmc
+        far     0
+        far     name
+        far     protos
+        .word   pcount
+        far     m
+        .word   mc
+        far     cm
+        .word   cmc
+        far     om
+        .word   omc
+        far     ocm
+        .word   ocmc
 .endmacro
 
 .macro  method  sel, imp
@@ -40,8 +58,9 @@
         far     0
 .endmacro
 
-; A category (24 bytes): its class, name, instance methods and their count, class methods and their count, state
-.macro  category cls, name, methods, count, cmethods, ccount, state
+; A category (30 bytes): its class, name, instance methods and their count, class methods and their count, state,
+; the protocols it adds and their count
+.macro  category cls, name, methods, count, cmethods, ccount, state, protos, pcount
         far     cls
         far     name
         far     methods
@@ -49,32 +68,47 @@
         far     cmethods
         .word   ccount
         far     state
+        far     protos
+        .word   pcount
 .endmacro
 
         .segment "OBJC_CLASS"
 
 _SubMeta:
-        class   _BaseMeta, _BaseMeta, subname, 0, 0, 0, substate
-_Sub:   class   _SubMeta, _Base, subname, subim, 3, 4, substate
+        class   _BaseMeta, _BaseMeta, subname, subcm, 1, 0, substate, 0, 0
+_Sub:   class   _SubMeta, _Base, subname, subim, 3, 4, substate, 0, 0
 
         .segment "OBJC_CONST"
 
+subcm:  method  __sel_load, _sub_load
 subim:  method  __sel_add_C, _sub_add
         method  __sel_twice_C, _sub_twice
         method  __sel_point_C, _sub_point
 
 _Base_Extra:
-        category _Base, extraname, extraim, 2, extracm, 1, extrastate
+        category _Base, extraname, extraim, 2, extracm, 2, extrastate, extraprotos, 2
 extraim:
         method  __sel_kind_C, _extra_kind
         method  __sel_triple_C, _extra_triple
 extracm:
         method  __sel_version_C, _extra_version
+        method  __sel_load, _extra_load
+extraprotos:
+        far     _Tripling
+        far     _Root
+
+; Tripling: triple:
+_Tripling:
+        protocol triplingname, 0, 0, triplingm, 1, 0, 0, 0, 0, 0, 0
+triplingm:
+        .word   __sel_triple_C
 
 subname:
         .asciiz "Sub"
 extraname:
         .asciiz "Extra"
+triplingname:
+        .asciiz "Tripling"
 
         .segment "DATA"
 
@@ -91,6 +125,10 @@ extrastate:
 ; const Class SubClass
 _SubClass:
         far     _Sub
+
+; const Proto TriplingProtocol
+_TriplingProtocol:
+        far     _Tripling
 
         .segment "CODE"
 
