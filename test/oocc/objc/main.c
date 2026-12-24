@@ -116,10 +116,20 @@ static void copyentry (Class tocls, SEL tosel, Class fromcls, SEL fromsel)
     }
 }
 
+static int cached (Class cls, SEL sel)
+/* 1 if the cache entry a send of sel to an object of cls probes holds them (oocc#184) */
+{
+    unsigned e = entry (cls, sel);
+
+    return (_objc_cache[e] | _objc_cache[e + 1] << 8) == sel &&
+           (_objc_cache[e + 2] | _objc_cache[e + 3] << 8) == (unsigned) (unsigned long) cls;
+}
+
 #else
 
 /* The host's runtime has no cache to fill */
 #define copyentry(tocls, tosel, fromcls, fromsel)
+#define cached(cls, sel) 1
 
 #endif
 
@@ -258,6 +268,7 @@ int main (void)
     check (26, p.x * 100 + p.y * 10 + p.z, 715);
     p = send_point (b, OBJC_SEL (point_C), 2);
     check (27, p.x * 100 + p.y * 10 + p.z, 246);
+    check (103, cached (BaseClass, OBJC_SEL (point_C)), 1);            /* a _stk send fills its entry */
     check (28, send_sum (b, OBJC_SEL (sum_C), 3, 100, 20, 3), 123);     /* variadic, by _stk */
     check (29, send_sum (s, OBJC_SEL (sum_C), 2, 7, 8), 15);
     check (30, _objc_msgSend (nil, OBJC_SEL (add_C), 1), 0);            /* nil */

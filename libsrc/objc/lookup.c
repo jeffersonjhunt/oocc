@@ -100,12 +100,14 @@ IMP _objc_lookup (Class cls, SEL sel, unsigned entry)
     struct objc_cache_entry *e;
     unsigned long a;
     unsigned lo;
+    unsigned stk = entry & 0x8000;              /* the messenger's flag, not part of the offset */
     Method m;
 
+    entry &= 0x7FFF;
     _objc_initialize (cls->state->cls);
     m = class_getInstanceMethod (cls, sel);
     if (m == 0) {
-        return (entry & 0x8000) != 0 ? (IMP) _objc_forward_stk : (IMP) _objc_forward;
+        return stk != 0 ? (IMP) _objc_forward_stk : (IMP) _objc_forward;
     }
     a = (unsigned long) m->imp;
     lo = (unsigned) a - 1;

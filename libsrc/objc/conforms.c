@@ -3,7 +3,8 @@
 ** oocc 2.0, step B (oocc#184): class_conformsToProtocol,
 ** protocol_conformsToProtocol and protocol_getName. Two protocol records are
 ** the same protocol if their addresses are, or else their names: each module
-** may have its own copy (spec/abi-65816.md section 14).
+** may have its own copy (spec/abi-65816.md section 14). Adoption must be
+** acyclic: a protocol that adopts itself, through others, isn't ended.
 */
 
 #include <far.h>
@@ -49,17 +50,20 @@ BOOL protocol_conformsToProtocol (Proto proto, Proto other)
 
 
 BOOL class_conformsToProtocol (Class cls, Proto protocol)
-/* YES if cls, a superclass, or a category of either adopts protocol */
+/* YES if cls or one of its categories adopts protocol (not a superclass: as
+** Apple's and GNU's runtimes; a metaclass adopts none, its class's categories
+** are its class's)
+*/
 {
     const struct objc_category __far *c;
 
-    if (protocol == 0) {
+    if (cls == Nil || protocol == 0) {
         return NO;
     }
-    for (; cls != Nil; cls = cls->super_class) {
-        if (inlist (cls->protocols, cls->protocol_count, protocol)) {
-            return YES;
-        }
+    if (inlist (cls->protocols, cls->protocol_count, protocol)) {
+        return YES;
+    }
+    if (cls->state->cls == cls) {
         for (c = cls->state->categories; c != 0; c = c->state->next) {
             if (inlist (c->protocols, c->protocol_count, protocol)) {
                 return YES;

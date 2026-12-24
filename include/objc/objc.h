@@ -158,7 +158,8 @@ void _objc_flush (void);
 /* The runtime's object API (oocc#184). Only objc_msg_lookup sends +initialize. */
 
 /* A new object of cls: instance_size + extra bytes from the heap, zeroed, its
-** isa cls; nil if cls is Nil or the heap is full
+** isa cls; nil if cls is Nil or the heap is full. Free it only with
+** object_dispose, never free(): the allocation may hold more than the object.
 */
 id class_createInstance (Class cls, unsigned extra);
 
@@ -185,14 +186,17 @@ BOOL class_respondsToSelector (Class cls, SEL sel);
 
 /* The method for sel an object of cls runs, as class_getInstanceMethod finds
 ** it; if there is none, the runtime's, which sends doesNotRecognizeSelector:
-** (as a send would); 0 if cls is Nil
+** (as a send would); 0 if cls is Nil. The runtime's is for a call with self in
+** A and X (__objc_msgSend's form): for a method with a struct result or a
+** variadic one, ask class_respondsToSelector first (a _stk form may come later).
 */
 IMP class_getMethodImplementation (Class cls, SEL sel);
 
-/* YES if cls, a category of it, a superclass or a superclass's category
-** adopts protocol, itself or through a protocol it adopts. Two protocol
-** records are the same protocol if their addresses are, or else their names
-** (spec/abi-65816.md section 14).
+/* YES if cls or a category of it adopts protocol, itself or through a
+** protocol it adopts; not a superclass, as Apple's and GNU's runtimes (NSObject's
+** -conformsToProtocol:, step G, walks up the superclasses). A metaclass adopts
+** none. Two protocol records are the same protocol if their addresses are, or
+** else their names (spec/abi-65816.md section 14). Adoption must be acyclic.
 */
 BOOL class_conformsToProtocol (Class cls, const struct objc_protocol __far *protocol);
 
@@ -214,8 +218,9 @@ SEL sel_getUid (const char __far *name);
 ** run, through the cache, sending +initialize first as a send does; cast it to
 ** the method's own type and call it with self and sel. For nil, a method that
 ** returns 0; for a method self lacks, the runtime's, which sends
-** doesNotRecognizeSelector: (its result is a pointer's or an integer's: for a
-** struct result, ask class_respondsToSelector first).
+** doesNotRecognizeSelector:, for a call with self in A and X (its result a
+** pointer's or an integer's): for a struct result or a variadic method, ask
+** class_respondsToSelector first (a _stk form may come later).
 */
 IMP objc_msg_lookup (id self, SEL sel);
 

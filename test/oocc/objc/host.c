@@ -403,13 +403,13 @@ BOOL class_conformsToProtocol (Class cls, Proto protocol)
 {
     const struct objc_category *c;
 
-    if (protocol == 0) {
+    if (cls == Nil || protocol == 0) {
         return NO;
     }
-    for (; cls != Nil; cls = cls->super_class) {
-        if (inlist (cls->protocols, cls->protocol_count, protocol)) {
-            return YES;
-        }
+    if (inlist (cls->protocols, cls->protocol_count, protocol)) {
+        return YES;
+    }
+    if (cls->state->cls == cls) {
         for (c = cls->state->categories; c != 0; c = c->state->next) {
             if (inlist (c->protocols, c->protocol_count, protocol)) {
                 return YES;

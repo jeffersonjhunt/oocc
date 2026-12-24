@@ -2,8 +2,9 @@
 /* oocc 2.0, step B (oocc#184): main.c's test, its third module: the runtime's object API, from C, on main.c's and
 ** sub.c's classes. Objects made from the heap and freed (and Nil's); a class's superclass and name, and Nil's; a
 ** method found as a send finds it (a category's, an override, a class method, none, Nil); whether a class responds;
-** a method's address, or the runtime's for one it lacks; conformance to a protocol adopted only through a category,
-** only through a superclass, through a protocol, and to a second copy of a protocol's record, the same by its name;
+** a method's address, or the runtime's for one it lacks; conformance to a protocol adopted only through a category
+** or through a protocol, none through a superclass (as Apple's and GNU's) or for a metaclass, and to a second copy of
+** a protocol's record, the same by its name;
 ** selectors by name, ld65's (the first and the last in its table) and new ones made at run time, and their names; a
 ** send from C through objc_msg_lookup, cached, to nil, and to a method the receiver lacks. A method an object lacks:
 ** Other has a doesNotRecognizeSelector: of its own, sent for it by a send (by __objc_msgSend and by a _stk entry) and
@@ -98,12 +99,14 @@ void api (void)
                class_getMethodImplementation (Nil, OBJC_SEL (add_C)) == 0, 1);
 
     /* Protocols */
-    check (81, class_conformsToProtocol (PlainClass, TriplingProtocol), 1);   /* only through Base's category */
-    check (82, class_conformsToProtocol (SubClass, AddingProtocol), 1);         /* only through its superclass */
-    check (83, class_conformsToProtocol (SubClass, RootProtocol), 1);           /* through Adding */
+    check (81, class_conformsToProtocol (PlainClass, TriplingProtocol), 0);   /* not a superclass's category's */
+    check (82, class_conformsToProtocol (SubClass, AddingProtocol), 0);         /* nor a superclass's own */
+    check (83, class_conformsToProtocol (BaseClass, TriplingProtocol) * 10 +    /* only through its category */
+               class_conformsToProtocol (BaseClass, RootProtocol), 11);          /* through Adding, and the category */
     check (84, class_conformsToProtocol (OtherClass, TriplingProtocol) * 10 +
                class_conformsToProtocol (Nil, RootProtocol), 0);
-    check (85, class_conformsToProtocol (BaseClass, 0), 0);
+    check (85, class_conformsToProtocol (BaseClass->isa, TriplingProtocol) * 10 +  /* a metaclass adopts none */
+               class_conformsToProtocol (BaseClass, 0), 0);
     check (86, RootCopyProtocol != RootProtocol, 1);                             /* a second copy ... */
     check (87, class_conformsToProtocol (OtherClass, RootCopyProtocol), 1);      /* ... the same protocol by name */
     check (88, protocol_conformsToProtocol (AddingProtocol, RootCopyProtocol) * 10 +
