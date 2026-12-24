@@ -28,12 +28,13 @@ ssize_t __fastcall__ write (int Fd, const void* Buf, unsigned Count)
     unsigned E;
 
     if (Fd < 3) {
-        /* 1 and 2, the console, take every byte: the count is Count (as
-        ** _oocc_write's int, 65,535 would be -1); 0, or a negative one, is
-        ** EBADF, -1
+        /* 1 and 2, the console: its code's count, an unsigned in an int
+        ** (65,535 would be -1 as an int), so zero-extended. ConWrite gives N,
+        ** ignoring a short count from CON_WRITE (oocc#200). 0, or a negative
+        ** descriptor, is EBADF: -1, sign-extended.
         */
         int R = _oocc_write (Fd, (const char*) Buf, Count);
-        return (Fd == 1 || Fd == 2)? (ssize_t) Count : R;
+        return (Fd == 1 || Fd == 2)? (ssize_t) (unsigned) R : R;
     }
     B.len = sizeof (B);
     B.handle = (unsigned) Fd - 2;

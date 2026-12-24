@@ -36,6 +36,9 @@ extern "C" {
 #define UINT_MAX   _OOCLIB_UINT_MAX
 #define ULONG_MAX  _OOCLIB_ULONG_MAX
 
+/* oocc#178: POSIX's, ssize_t's limit (<sys/types.h>: a long) */
+#define SSIZE_MAX  2147483647L
+
 /* Extension hook for downstream projects that want to have non-standard
    extensions to standard headers.
 */

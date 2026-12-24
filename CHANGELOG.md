@@ -9,7 +9,8 @@ tag's Gitea release.
   `<unistd.h>` define `ssize_t`, a `long` (`size_t` stays a 16-bit `unsigned`), and `read` and `write` return it:
   a count up to 65,535, the most one call moves, comes back as itself, not negative as the `int` they returned
   gave it, and an error is still -1, in all 32 bits. A program that keeps the result in an `int` still compiles, and
-  cuts a count past 32,767 back to a negative one as before: keep it in an `ssize_t`. doc/oodos.md;
+  cuts a count past 32,767 back to a negative one as before: keep it in an `ssize_t`. `<limits.h>` has `SSIZE_MAX`,
+  the type's limit. doc/oodos.md;
   `test/oodos/files.c` (65,535 bytes written and read whole, a short count at the end).
 - **C99's `_Bool`, and `<stdbool.h>`'s `bool` is it** (oocc#176). `_Bool` is a type of the compiler's own, one
   byte, and a value stored in it by assignment, initialisation, argument, return or cast is made 0 or 1, the value

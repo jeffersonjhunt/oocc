@@ -121,7 +121,8 @@ this):
     bits, signed, so every count comes back as itself, past 32,767 too, and an error is -1 in all 32 bits (from
     oocc 1.13; 1.12's `int` gave a count past 32,767 as a negative number). Keep the result in an `ssize_t` or a
     `long`: an `int` is 16 bits, and cuts a count past 32,767 back to a negative one. At the end of a file `read`
-    gives what is left, then 0. `write` writes them all, or fails.
+    gives what is left, then 0. `write` writes them all, or fails. `<limits.h>`'s `SSIZE_MAX` is the type's limit,
+    2,147,483,647; a call still moves at most 65,535 bytes.
   - **`unlink`** deletes a file, or an empty folder (as `remove` does, which calls it); **`rmdir`** only a folder
     (a file is `ENOTDIR`). `mkdir`'s mode argument is not used either.
   - **Linking**: each call is a module of its own, so a program links only the calls it makes (the console's code
