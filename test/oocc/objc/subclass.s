@@ -4,12 +4,17 @@
 ; table of categories, .CONDES type 6), whose state is in BSS, which adds a +load and two protocols to Base:
 ; Tripling, a protocol of this module's (triple:), and baseclass.s's Root (oocc#183). And what C can't write: Sub's
 ; and Tripling's far addresses, and the super sends of Sub's methods (Y the low word of the class to search from).
+; Plain, a subclass of Base with no methods and no +load, whose +load Base's must not be sent for (oocc#183).
+; Sub and Plain are listed at priority 1, so that ld65's table of classes, sorted by priority and then by name, both
+; increasing, has them before Base: +load must still go to Base first.
 
         .setcpu "65816"
         .a16
         .i16
         .export _SubMeta, _SubClass, _TriplingProtocol, _super_add, _super_point
-        .condes _Sub, 5
+        .forceimport __objc_abi_2       ; the records' layout: spec/abi-65816.md section 14
+        .condes _Sub, 5, 1              ; before Base in the table (above)
+        .condes _Plain, 5, 1
         .condes _Base_Extra, 6
         .import _Base, _BaseMeta, _Root
         .import _sub_add, _sub_twice, _sub_point, _sub_load, _extra_kind, _extra_triple, _extra_version, _extra_load
@@ -45,6 +50,7 @@
         .word   omc
         far     ocm
         .word   ocmc
+        .word   42, 0
 .endmacro
 
 .macro  method  sel, imp
@@ -77,6 +83,9 @@
 _SubMeta:
         class   _BaseMeta, _BaseMeta, subname, subcm, 1, 0, substate, 0, 0
 _Sub:   class   _SubMeta, _Base, subname, subim, 3, 4, substate, 0, 0
+_PlainMeta:
+        class   _BaseMeta, _BaseMeta, plainname, 0, 0, 0, plainstate, 0, 0
+_Plain: class   _PlainMeta, _Base, plainname, 0, 0, 4, plainstate, 0, 0
 
         .segment "OBJC_CONST"
 
@@ -105,6 +114,8 @@ triplingm:
 
 subname:
         .asciiz "Sub"
+plainname:
+        .asciiz "Plain"
 extraname:
         .asciiz "Extra"
 triplingname:
@@ -114,6 +125,8 @@ triplingname:
 
 substate:
         state   _Sub
+plainstate:
+        state   _Plain
 
         .segment "BSS"
 

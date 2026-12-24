@@ -43,8 +43,8 @@ struct pt super_point (id self, SEL sel, int k);
 extern int base_inits, other_inits;
 extern id base_last;
 
-/* What +load has done (oocc#183): each appends its digit to load_seq (Base 1, Sub 2, the category 3), adds
-** +initialize's count so far to load_inits, and counts a self that isn't its class in load_wrong
+/* What +load has done (oocc#183): each appends its digit to load_seq (Base 1, Sub 2, Base's category 3, Other's 4),
+** adds +initialize's count so far to load_inits, and counts a self that isn't its class in load_wrong
 */
 extern int load_seq, load_inits, load_wrong;
 
@@ -58,6 +58,7 @@ int base_count (id self, SEL sel, int x);
 void base_load (id self, SEL sel);
 void sub_load (id self, SEL sel);
 void extra_load (id self, SEL sel);
+void late_load (id self, SEL sel);
 int other_add (id self, SEL sel, int x);
 void other_initialize (id self, SEL sel);
 int sub_add (id self, SEL sel, int x);

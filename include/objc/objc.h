@@ -32,6 +32,11 @@ typedef struct objc_object {
 /* A method's address, cast to the method's own type to call it */
 typedef void (*IMP) (void);
 
+/* The records' layout (spec/abi-65816.md section 14): the runtime exports
+** __objc_abi_2, and every module that writes records imports it (in ca65,
+** .forceimport), so that records written for another layout fail to link.
+*/
+
 #define nil ((id) 0)
 #define Nil ((Class) 0)
 
@@ -52,10 +57,12 @@ struct objc_method {
 
 struct objc_category;
 
-/* A protocol: 38 bytes, constant, in the segment OBJC_CONST. Its selector
+/* A protocol: 42 bytes, constant, in the segment OBJC_CONST. Its selector
 ** lists are of SELs (2 bytes each): the methods an adopter must have, the
 ** class methods it must have, and the optional ones of each. A protocol it
-** adopts is in its protocols list.
+** adopts is in its protocols list. Its identity is its name: each module may
+** have its own copy, so two are the same protocol if their addresses or else
+** their names are the same.
 */
 struct objc_protocol {
     Class                               isa;            /* Nil (until a Protocol class) */
@@ -70,6 +77,8 @@ struct objc_protocol {
     unsigned                            optional_method_count;
     const SEL __far                     *optional_class_methods;
     unsigned                            optional_class_method_count;
+    unsigned                            size;           /* the record's size in bytes: 42 */
+    unsigned                            flags;          /* none yet: 0 */
 };
 
 /* What changes of a class: in RAM, one a class, shared with its metaclass */

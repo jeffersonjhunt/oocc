@@ -11,10 +11,11 @@
 ** for it; objc_getClass finds each class by name from ld65's table, and a selector's name comes from ld65's. And
 ** (oocc#183) protocols and +load: Base adopts Adding, which adopts Root, Other adopts Root, and the category adds
 ** Tripling and Root to Base, all read from the records (conformance through a protocol a protocol adopts, a superclass
-** and a category; a protocol's name and selector lists); Base, Sub and the category each have a +load, sent before
-** main() and before C's constructors, Base's before Sub's, the classes' before the category's, once each, with the
-** class as self, and sending no +initialize. The host's build (host.c) must print the same. Its exit code is the
-** first check that failed; all pass: 0. */
+** and a category; a protocol's name and selector lists); Base, Sub, the category and Late, a category of Other (which
+** has none), each have a +load, sent before main() and before C's constructors, Base's before Sub's (though the table
+** of classes lists Sub and Plain, Base's subclass with none, first), the classes' before the categories', once each
+** (Base's not again for Plain), with the class as self, and sending no +initialize. The host's build (host.c) must
+** print the same. Its exit code is the first check that failed; all pass: 0. */
 
 #include <stdio.h>
 #include <stdarg.h>
@@ -67,6 +68,15 @@ void base_load (id self, SEL sel)
     load_seq = load_seq * 10 + 1;
     load_inits += base_inits + other_inits;
     load_wrong += self != (id) BaseClass;
+}
+
+/* Late's, a category of Other, which has none of its own */
+void late_load (id self, SEL sel)
+{
+    (void) sel;
+    load_seq = load_seq * 10 + 4;
+    load_inits += base_inits + other_inits;
+    load_wrong += self != (id) OtherClass;
 }
 
 /* A constructor of C's: the runtime's +load has been sent by then */
@@ -304,8 +314,8 @@ int main (void)
     check (62, sels (TriplingProtocol->methods, TriplingProtocol->method_count), 5);
 
     /* +load, before main() (oocc#183) */
-    check (63, load_seq, 123);                                          /* Base, Sub, then the category */
-    check (64, ctor_seq, 123);                                          /* before C's constructors */
+    check (63, load_seq, 1234);                                         /* Base, Sub, then the categories */
+    check (64, ctor_seq, 1234);                                         /* before C's constructors */
     check (65, load_inits, 0);                                          /* no +initialize sent by them */
     check (66, load_wrong, 0);                                          /* each with its class as self */
     return failed;

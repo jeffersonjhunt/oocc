@@ -168,12 +168,14 @@ bank, constant:
 
 ### As built (oocc#118, 2026-12-19)
 
-- **The records** (`<objc/objc.h>`, spec/abi-65816.md section 14): a class or metaclass, 24 bytes in `OBJC_CLASS`,
-  as section 7's runtime already read it; its state, 10 bytes in RAM (`DATA`, since it names its class): the
-  `+initialize` flag, the class, and the head of its category list, 0 until crt0's constructor step links it. A
-  category, 24 bytes in `OBJC_CONST`: its class, its name, its instance methods and their count, its class methods
-  and their count, and a far pointer to its state, 4 bytes in BSS (the next category of its class). Method lists,
-  names, both tables and the selector table are in `OBJC_CONST` and `OBJC_SEL`.
+- **The records** (`<objc/objc.h>`, spec/abi-65816.md section 14; oocc#183 added protocol lists at the ends of the
+  class and category records, 30 bytes each now, a protocol record of 42 bytes, and `+load`): a class or metaclass,
+  24 bytes in `OBJC_CLASS` as built here, as section 7's runtime already read it; its state, 10 bytes in RAM (`DATA`,
+  since it names its class): the `+initialize` flag, the class, and the head of its category list, 0 until crt0's
+  constructor step links it. A category, 24 bytes as built here, in `OBJC_CONST`: its class, its name, its instance
+  methods and their count, its class methods and their count, and a far pointer to its state, 4 bytes in BSS (the
+  next category of its class). Method lists, names, both tables and the selector table are in `OBJC_CONST` and
+  `OBJC_SEL`.
 - **Two CONDES tables**, of 4-byte entries, in `OBJC_CONST`: the classes (`.CONDES name, 5`: `__OBJC_CLASSTAB__`,
   `__OBJC_CLASSCOUNT__`) and the categories (`.CONDES name, 6`: `__OBJC_CATTAB__`, `__OBJC_CATCOUNT__`). Types 3
   and 4 are left to programs. The table of classes is read where it lies, with no work at startup: nothing needs
