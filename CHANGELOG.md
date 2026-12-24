@@ -3,7 +3,19 @@
 oocc's releases, newest first, and what has changed on main since the last. Each release's full notes are on its
 tag's Gitea release.
 
-## Unreleased
+## 1.12.0 (2026-12-23, tag `oocc-1.12.0`)
+
+Since 1.11.0: `-O2`, which unrolls counted loops by two, with `-O1`, `-Os` (for now `-O`'s code) and `#pragma
+optimize`'s levels; under `-O`, a far pointer stepped in place no longer reads a word it doesn't use; and, for
+programs under OODOS 2.14, `argv[0]` as the program's full path, `getenv`, `setenv` and `unsetenv`, `spawnvp` looking
+for a program in `PATH` alone, as OODOS's shell does from 2.15, and CA65.816 and LD65.816 finding their folders
+without `-I` or full paths. The bench's figures are now the same in any folder, and the test pins follow oodos's and
+ooe-6502's `main`, with the S1 trial on oocc's own runner. On the benchmark set, from 1.11.0's ledger to 1.12.0's,
+all at `-O`: every LARGE program 27 bytes smaller and up to 0.2% faster; CC65.816 3.7% larger and 0.5% slower, by
+the compiler's new code for `-O2`; CA65.816 and LD65.816 about 1.2 KB smaller, as they no longer link `realpath`;
+LD65.816 0.6% slower, on a larger `oodos.lib`. `-O2` against `-O`, in one tree: the `column` kernel 2.6% (MEDIUM) and
+2.9% (LARGE) faster for about 180 bytes, none slower. Programs give the same results as before; a program that read
+`argv[0]` as `""` or relied on `spawnvp`'s fixed places sees OODOS 2.14's path and `PATH` instead.
 
 - **`-O`: a far pointer stepped in place reads no word it doesn't use** (oocc#164). `++*pp;` or `--p->pos;` as a
   statement, on a far pointer reached through another (every pointer in LARGE, `__far` ones in MEDIUM), read the
@@ -12,6 +24,13 @@ tag's Gitea release.
   `strtol`, which `printf` links), `hanoi` 0.2% and `pr1220` 0.1% faster, the OODOS tools as fast or faster but for
   CA65.816 (212 cycles more in 760 million), none bigger but CC65.816, whose own code grew by the step.
   `test/oocc/c/farstep.c`.
+- **The pins move to oodos's and ooe-6502's `main`; s1 on oocc's own runner** (oocc#159, oocc#162). oodos removed
+  `tools/mk816.py` and `test/s1`, so `test/oodos/ld65.sh`'s cross-check against mk816's links is retired (OODOS's own
+  loader, in the OODOS suites, and `banks.py` check ld65's `.816` files), and `test/oo2/s1.sh` runs the S1 trial,
+  whose sources are now in `test/oo2/s1/` under oocc's own header, on oocc's `oo2run` (which gains `--zero` and
+  `--dump`), holding its COM1 lines and RAM device to the host's build byte for byte, in both models. The oodos pin
+  moves to 40c7d0a, ooe-6502's to 2e82c77, and the four card pins name kit `oo2/0.15`. Tests only: the tools and
+  libraries are unchanged.
 - **The libraries no longer name the folder they were built in** (oocc#166). Each object named `longbranch.mac` by
   the tree's full path, so `make lib` in two folders gave different libraries, and the bench's LD65.816 cycles moved
   with the tree's folder. Now each names it `../asminc/longbranch.mac`, and one commit's libraries are the same bytes
