@@ -788,7 +788,7 @@ static void Usage (void)
             "  --force-import sym\t\tForce an import of symbol 'sym'\n"
             "  --help\t\t\tHelp (this text)\n"
             "  --include-dir dir\t\tSet a compiler include directory path\n"
-            "  --int-enums\t\t\tMake every enum type int (oocc)\n"
+            "  --int-enums\t\t\tMake enum types int where their constants fit (oocc)\n"
             "  --ld-args options\t\tPass options to the linker\n"
             "  --lib-path path\t\tSpecify a library search path\n"
             "  --list-targets\t\tList all available targets\n"

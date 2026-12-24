@@ -55,7 +55,7 @@
 # test/oocc/err/port32.c must warn on each line it marks, and port32ok.c on none (oocc#120, -W +port32).
 # c/intenums.c runs again compiled with --int-enums -DINT_ENUMS, and built so by cl65, every enum type int (oocc#173);
 # test/oocc/err/intenums.c must warn under --int-enums on each line it marks, an enum that can't be int, and on none
-# without it.
+# without it or with -W -int-enums.
 # test/oocc/err/farerr.c must be refused in MEDIUM on each line it marks (a far pointer made near without a cast, and
 # __far on an object), and test/oocc/err/farwarn.c compile there, warning on each line it marks (a far pointer cast
 # to a near one or a narrow integer): spec/abi-65816.md 9.10.
@@ -723,18 +723,23 @@ else
     fail=$((fail + 1))
 fi
 # test/oocc/err/intenums.c (oocc#173) must compile with --int-enums, warning that an enum keeps its type on exactly the
-# lines it marks WARN, and with no other message; without --int-enums, with no message at all
+# lines it marks WARN (each enum's constant farthest outside int's range), naming the tag where there is one, and with
+# no other message; without --int-enums, and with -W -int-enums, with no message at all
 want=$(grep -n 'WARN \*/' "$H/err/intenums.c" | cut -d: -f1 | tr '\n' ' ')
 msgs=$("$BIN/cc65" $MODEL $OOCC_OPT --int-enums -o "$W/intenumserr.s" "$H/err/intenums.c" 2>&1) || msgs="failed: $msgs"
 def=$("$BIN/cc65" $MODEL $OOCC_OPT -o "$W/intenumsdef.s" "$H/err/intenums.c" 2>&1) || def="failed: $def"
+off=$("$BIN/cc65" $MODEL $OOCC_OPT --int-enums -W -int-enums -o "$W/intenumsoff.s" "$H/err/intenums.c" 2>&1) ||
+    off="failed: $off"
 got=$(echo "$msgs" |
     sed -n "s/^.*intenums\.c:\([0-9]*\): Warning: --int-enums: an enumerator is outside the range of 'int', .*/\1/p" |
     tr '\n' ' ')
 if [ -n "$want" ] && [ "$got" = "$want" ] && [ "$(echo "$msgs" | wc -l | tr -d ' ')" -eq "$(echo "$want" | wc -w)" ] &&
-    [ -z "$def" ]; then
+    echo "$msgs" | grep -q "intenums\.c:12: .*so the type of 'enum spread' is 'unsigned long'\$" &&
+    echo "$msgs" | grep -q "so this enum's type is 'unsigned int'\$" && [ -z "$def" ] && [ -z "$off" ]; then
     pass=$((pass + 1))
 else
-    echo "err/intenums.c: with --int-enums, warnings on '$got', expected '$want': $msgs; without it: $def"
+    echo "err/intenums.c: with --int-enums, warnings on '$got', expected '$want': $msgs; without it: $def;" \
+        "with -W -int-enums: $off"
     fail=$((fail + 1))
 fi
 # The model options (spec/abi-65816.md 9.1). refused OPTIONS MESSAGE: cc65 OPTIONS stops at once with MESSAGE alone,

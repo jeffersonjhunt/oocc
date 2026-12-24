@@ -121,7 +121,7 @@ static void Usage (void)
             "  --dep-target target\t\tUse this dependency target\n"
             "  --help\t\t\tHelp (this text)\n"
             "  --include-dir dir\t\tSet an include directory search path\n"
-            "  --int-enums\t\t\tMake every enum type int (oocc)\n"
+            "  --int-enums\t\t\tMake enum types int where their constants fit (oocc)\n"
             "  --list-warnings\t\tList available warning types for -W\n"
             "  --local-strings\t\tEmit string literals immediately\n"
             "  --model model\t\t\tThe memory model: medium or large (oocc)\n"

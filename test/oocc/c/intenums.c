@@ -65,6 +65,37 @@ _Static_assert (sizeof (enum pon) == 2, "enum pon");
 _Static_assert (sizeof (enum poff) == 1, "enum poff");
 _Static_assert (sizeof (enum after) == ESIZE, "enum after");
 
+/* an enum takes the setting at its closing brace: declared under one setting and completed under the other, it is
+** the second's; a typedef made before a flip keeps its type after it; and a pragma after the '}', before the
+** declarator, changes only what follows (oocc#173's review, R179-2 and R179-5) */
+#pragma int-enums (push, on)
+enum fwdon;
+#pragma int-enums (pop)
+enum fwdon {w0, w1};
+#pragma int-enums (push, off)
+enum fwdoff;
+#pragma int-enums (pop)
+enum fwdoff {v0, v1};
+typedef enum {t0, t1} early_t;
+#pragma int-enums (push, on)
+_Static_assert (sizeof (early_t) == ESIZE, "early_t, made before the flip to on");
+#pragma int-enums (pop)
+#pragma int-enums (push, off)
+_Static_assert (sizeof (early_t) == ESIZE, "early_t, made before the flip to off");
+#pragma int-enums (pop)
+typedef enum {k0, k1}
+#pragma int-enums (push, on)
+late_on;
+#pragma int-enums (pop)
+typedef enum {m0, m1}
+#pragma int-enums (push, off)
+late_off;
+#pragma int-enums (pop)
+_Static_assert (sizeof (enum fwdon) == ESIZE, "enum fwdon, completed after the pop");
+_Static_assert (sizeof (enum fwdoff) == ESIZE, "enum fwdoff, completed after the pop");
+_Static_assert (sizeof (late_on) == ESIZE, "late_on, its pragma after the '}'");
+_Static_assert (sizeof (late_off) == ESIZE, "late_off, its pragma after the '}'");
+
 static enum sgn flip (enum sgn v)
 {
     return v == bad ? yes : bad;
