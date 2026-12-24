@@ -54,6 +54,7 @@
 # refused on each line it marks: the address of a register object (plans/clean-fork.md, unit 3's review U3R-3).
 # test/oocc/err/port32.c must warn on each line it marks, and port32ok.c on none (oocc#120, -W +port32).
 # c/intenums.c runs again compiled with --int-enums -DINT_ENUMS, and built so by cl65, every enum type int (oocc#173);
+# so does c/negenums.c, negative enum constants followed by implied ones (oocc#180), but not through cl65;
 # test/oocc/err/intenums.c must warn under --int-enums on each line it marks, an enum that can't be int, and on none
 # without it or with -W -int-enums.
 # test/oocc/err/farerr.c must be refused in MEDIUM on each line it marks (a far pointer made near without a cast, and
@@ -204,17 +205,20 @@ for t in "$H"/c/*.c; do
         fail=$((fail + 1))
     fi
 done
-# oocc#173: c/intenums.c again under --int-enums, every enum type int, from a folder of its own (its name its own)
+# oocc#173: c/intenums.c again under --int-enums, every enum type int, and oocc#180's c/negenums.c, negative enum
+# constants followed by implied ones, each from a folder of its own (its name its own)
 mkdir -p "$W/intenums"
-cp "$H/c/intenums.c" "$W/intenums/intenums-int.c"
 CYCLES=10000000
 ONE_OPTS="--int-enums -DINT_ENUMS"
-if one "$W/intenums/intenums-int.c" 0; then
-    pass=$((pass + 1))
-else
-    echo "c/intenums.c, --int-enums: failed (above)"
-    fail=$((fail + 1))
-fi
+for n in intenums negenums; do
+    cp "$H/c/$n.c" "$W/intenums/$n-int.c"
+    if one "$W/intenums/$n-int.c" 0; then
+        pass=$((pass + 1))
+    else
+        echo "c/$n.c, --int-enums: failed (above)"
+        fail=$((fail + 1))
+    fi
+done
 ONE_OPTS=
 if [ $((pass + fail)) -eq 0 ]; then
     echo "FAIL: no native tests found in $H/c"

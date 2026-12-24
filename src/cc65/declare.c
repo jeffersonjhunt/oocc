@@ -855,8 +855,18 @@ static SymEntry* ParseEnumSpec (const char* Name, unsigned* DSFlags)
             IsSigned = IsSignSigned (MemberType) &&
                        (unsigned long)EnumVal != GetIntegerTypeMax (MemberType);
 
-            /* Enumerate by adding one to the previous value */
-            EnumVal = (long)(((unsigned long)EnumVal + 1UL) & 0xFFFFFFFFUL);
+            /* Enumerate by adding one to the previous value. oocc#180: a
+            ** signed one as a long (it can't overflow: IsSigned is clear at
+            ** its type's maximum), and an unsigned one in 32 bits, wrapping.
+            ** Upstream did both in 32 unsigned bits, which on a host whose
+            ** long is 64 bits made -2 + 1 the positive 0xFFFFFFFF, and
+            ** stopped the compiler.
+            */
+            if (IsSigned) {
+                EnumVal = EnumVal + 1L;
+            } else {
+                EnumVal = (long)(((unsigned long)EnumVal + 1UL) & 0xFFFFFFFFUL);
+            }
 
             if (GetUnqualRawTypeCode (MemberType) == T_ULONG && EnumVal == 0) {
                 /* Error since the new value cannot be represented in the
