@@ -4,7 +4,9 @@
 ** FS_CLOSE: a file's descriptor (OODOS's handle plus 2). 0 to 2, the
 ** console, are left open, and give 0, as before; a negative one, or a handle
 ** not open, EBADF. A stream's descriptor is fclose()'s to close: closed here
-** first, the stream's fclose fails. A module of its own (cc65/close.c's in the
+** instead, the stream can't be used again, and must not be fclose()d either,
+** since a later open() may have been given the same handle, which fclose()
+** would then close. A module of its own (cc65/close.c's in the
 ** other libraries), so a program with its own close() still links beside
 ** the library's remove() (One Off Doom's D10).
 */

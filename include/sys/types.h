@@ -77,6 +77,7 @@ typedef unsigned char gid_t;
 
 #ifndef _HAVE_mode_t
 #define _HAVE_mode_t
+/* oocc: a byte, for stat()'s bits; it must widen before anything uses open()'s or mkdir()'s mode */
 typedef unsigned char mode_t;
 #endif
 

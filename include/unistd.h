@@ -49,6 +49,16 @@
 #define STDOUT_FILENO   1
 #define STDERR_FILENO   2
 
+/* oocc: lseek()'s whence, as <stdio.h> has them (the same tokens, so either
+** header may come first; oocc#174)
+*/
+#ifndef SEEK_SET
+#include <ooclib/_OOCLIB_config.h>
+#define SEEK_CUR _OOCLIB_SEEK_CUR
+#define SEEK_END _OOCLIB_SEEK_END
+#define SEEK_SET _OOCLIB_SEEK_SET
+#endif
+
 /* WE need size_t */
 #ifndef _HAVE_size_t
 #define _HAVE_size_t

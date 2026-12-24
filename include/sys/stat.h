@@ -41,4 +41,7 @@ struct stat {
 int stat (const char* path, struct stat* buf);
 /* path's entry into buf: 0, or -1 and errno */
 
+int mkdir (const char* name, ...);              /* May take a mode argument */
+/* oocc: as <unistd.h> declares it (OODOS 2.x; the mode is not used) */
+
 #endif

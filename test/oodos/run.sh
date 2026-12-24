@@ -34,7 +34,7 @@
 # remove(), and its map must hold no close.o of the library's (One Off Doom's D10: remove's unlink was in one module
 # with close, and the link failed); WRITEONLY's map, a write() alone, none of open.o, read.o, lseek.o, close.o,
 # unlink.o, mkdir.o and rmdir.o; READFILE's, open, read, close and write, no lseek.o, unlink.o, mkdir.o, rmdir.o or
-# remove.o. HEAPBANK
+# remove.o, and open.o, read.o and close.o (so the checks above look at a real map). HEAPBANK
 # (test/oodos/lean/heapbank.c) leaves its data bank one free page and no run of 16, and malloc's first arena must be
 # that page (heap.c's step down). MEMALIGN (test/oodos/lean/memalign.c) takes posix_memalign's blocks at an arena's
 # edge, and bank 0's low page must not change (plans/memalign.md). HEAPMAX (test/oodos/lean/heapmax.c) checks
@@ -217,6 +217,10 @@ done
 for m in lseek unlink mkdir rmdir remove; do
     ! grep -q "(${m}\.o):\$" "$W/LEAN/READFILE.map" ||
         { echo "FAIL: READFILE.816, open, read, close and write, links $m.o"; fail=1; }
+done
+for m in open read close; do
+    grep -q "(${m}\.o):\$" "$W/LEAN/READFILE.map" ||
+        { echo "FAIL: READFILE.816, open, read, close and write, links no $m.o"; fail=1; }
 done
 # SPLIT.816's and SPLIT9.816's code segments (kind 1), from the header: the count at byte 11, then 16-byte entries
 # from byte 32
