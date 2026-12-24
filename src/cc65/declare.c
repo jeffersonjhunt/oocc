@@ -829,9 +829,14 @@ static SymEntry* ParseEnumSpec (const char* Name, unsigned* DSFlags)
             continue;
         }
 
-        /* Remember the identifier and its line, and skip it */
+        /* Remember the identifier and its line (held: the token's goes
+        ** with it), and skip it
+        */
         strcpy (Ident, CurTok.Ident);
         IdentLI = GetDiagnosticLI ();
+        if (IdentLI) {
+            IdentLI = UseLineInfo (IdentLI);
+        }
         NextToken ();
 
         /* Check for an assigned value */
@@ -935,7 +940,9 @@ static SymEntry* ParseEnumSpec (const char* Name, unsigned* DSFlags)
                     ReleaseLineInfo (WidestLI);
                 }
                 WidestExcess = Excess;
-                WidestLI     = UseLineInfo (IdentLI);
+                WidestLI     = IdentLI;
+            } else if (IdentLI) {
+                ReleaseLineInfo (IdentLI);
             }
         }
 
