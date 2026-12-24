@@ -1,5 +1,6 @@
-/* Copyright (c) Jefferson J. Hunt, under the MIT License: from oodos's test/s1 at a797e0e (oocc#159), which oodos
- * has since removed; oocc's S1 trial (test/oo2/s1.sh) runs it on oocc's own runner, test/oo2/oo2run.cpp. */
+/* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
+/* From oodos's test/s1 at a797e0e (oocc#159), which oodos has since removed; oocc's S1 trial (test/oo2/s1.sh) runs
+ * it on oocc's own runner, test/oo2/oo2run.cpp. */
 /* host_ref.c: stage S1's trial on the host, the reference the 65C816's runs are held to: the same smoke test and
  * OOFS trial (smoke.c, trial.c) over liboofs built by the host's compiler, on OOFS's own RAM device.
  *

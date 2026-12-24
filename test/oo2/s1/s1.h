@@ -1,5 +1,6 @@
-/* Copyright (c) Jefferson J. Hunt, under the MIT License: from oodos's test/s1 at a797e0e (oocc#159), which oodos
- * has since removed; oocc's S1 trial (test/oo2/s1.sh) runs it on oocc's own runner, test/oo2/oo2run.cpp. */
+/* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
+/* From oodos's test/s1 at a797e0e (oocc#159), which oodos has since removed; oocc's S1 trial (test/oo2/s1.sh) runs
+ * it on oocc's own runner, test/oo2/oo2run.cpp. */
 /* s1.h: stage S1's trial programs (hw/future/s1-toolchain.md) and what they need of the machine.
  *
  * The programs are built for the 65C816 by each compiler, loaded into RAM by the harness (oo2run.cpp) and called by

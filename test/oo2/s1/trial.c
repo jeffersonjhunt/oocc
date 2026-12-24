@@ -1,5 +1,6 @@
-/* Copyright (c) Jefferson J. Hunt, under the MIT License: from oodos's test/s1 at a797e0e (oocc#159), which oodos
- * has since removed; oocc's S1 trial (test/oo2/s1.sh) runs it on oocc's own runner, test/oo2/oo2run.cpp. */
+/* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
+/* From oodos's test/s1 at a797e0e (oocc#159), which oodos has since removed; oocc's S1 trial (test/oo2/s1.sh) runs
+ * it on oocc's own runner, test/oo2/oo2run.cpp. */
 /* trial.c: stage S1's OOFS trial, the same on the 65C816 and the host. On a block device of RAM it makes a volume
  * with OOFS's own mkfs (1 MiB, 512-byte blocks, 4 KiB nodes, the default intent log, no clock so every date is 0),
  * creates a folder and TRIAL_FILES files in the root (enough to split the catalog's 4 KiB leaves), looks each up,

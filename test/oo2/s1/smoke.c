@@ -1,5 +1,6 @@
-/* Copyright (c) Jefferson J. Hunt, under the MIT License: from oodos's test/s1 at a797e0e (oocc#159), which oodos
- * has since removed; oocc's S1 trial (test/oo2/s1.sh) runs it on oocc's own runner, test/oo2/oo2run.cpp. */
+/* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
+/* From oodos's test/s1 at a797e0e (oocc#159), which oodos has since removed; oocc's S1 trial (test/oo2/s1.sh) runs
+ * it on oocc's own runner, test/oo2/oo2run.cpp. */
 /* smoke.c: stage S1's C smoke test. Each line it prints is a value worked out by the compiled code; the harness
  * compares the emulator's lines with the same program's on the host (host_ref.c), so a wrong answer anywhere shows
  * as a line that differs. What it covers: 32-bit arithmetic (the library helpers), shifts, signed and unsigned
