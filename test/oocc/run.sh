@@ -54,6 +54,7 @@
 # refused on each line it marks: the address of a register object (plans/clean-fork.md, unit 3's review U3R-3).
 # test/oocc/err/port32.c must warn on each line it marks, and port32ok.c on none (oocc#120, -W +port32).
 # c/intenums.c runs again compiled with --int-enums -DINT_ENUMS, and built so by cl65, every enum type int (oocc#173);
+# so does c/negenums.c, negative enum constants followed by implied ones (oocc#180), but not through cl65;
 # test/oocc/err/intenums.c must warn under --int-enums on each line it marks, an enum that can't be int, and on none
 # without it or with -W -int-enums.
 # test/oocc/err/farerr.c must be refused in MEDIUM on each line it marks (a far pointer made near without a cast, and
@@ -65,9 +66,10 @@
 # CODE2 (another bank), with early.s (a constructor of priority 20) and data2.s, linked by the model's config with a
 # far data table added (CONDES type 3, 4-byte entries), must exit 0, and say what the host's build of main.c and
 # other.c (gcc's constructors) says.
-# Objective-C (oocc#117, oocc#118), test/oocc/objc/: main.c and sub.c, with baseclass.s and subclass.s (three classes
-# and a category, constant in OBJC_CLASS and OBJC_CONST, across two modules), linked by the model's config, must exit
-# 0, and say what the host's build of main.c and sub.c with host.c (the same classes and a runtime in C) says.
+# Objective-C (oocc#117, oocc#118, oocc#183), test/oocc/objc/: main.c and sub.c, with baseclass.s and subclass.s (three
+# classes, a category and three protocols, constant in OBJC_CLASS and OBJC_CONST, across two modules, and a +load in
+# two classes and the category), linked by the model's config, must exit 0, and say what the host's build of main.c
+# and sub.c with host.c (the same classes and a runtime in C) says.
 # cl65 builds ret42.c for run816 in one line, its config and library named alone (found in cfg/ and lib/ beside
 # bin/) and the model by --model, and it must exit 42 (plans/clean-fork.md, unit 5's answers 3 and 4).
 # The model options (spec/abi-65816.md 9.1): cc65 -t oodos with --model medium, in either order, must stop at once,
@@ -204,17 +206,20 @@ for t in "$H"/c/*.c; do
         fail=$((fail + 1))
     fi
 done
-# oocc#173: c/intenums.c again under --int-enums, every enum type int, from a folder of its own (its name its own)
+# oocc#173: c/intenums.c again under --int-enums, every enum type int, and oocc#180's c/negenums.c, negative enum
+# constants followed by implied ones, each from a folder of its own (its name its own)
 mkdir -p "$W/intenums"
-cp "$H/c/intenums.c" "$W/intenums/intenums-int.c"
 CYCLES=10000000
 ONE_OPTS="--int-enums -DINT_ENUMS"
-if one "$W/intenums/intenums-int.c" 0; then
-    pass=$((pass + 1))
-else
-    echo "c/intenums.c, --int-enums: failed (above)"
-    fail=$((fail + 1))
-fi
+for n in intenums negenums; do
+    cp "$H/c/$n.c" "$W/intenums/$n-int.c"
+    if one "$W/intenums/$n-int.c" 0; then
+        pass=$((pass + 1))
+    else
+        echo "c/$n.c, --int-enums: failed (above)"
+        fail=$((fail + 1))
+    fi
+done
 ONE_OPTS=
 if [ $((pass + fail)) -eq 0 ]; then
     echo "FAIL: no native tests found in $H/c"

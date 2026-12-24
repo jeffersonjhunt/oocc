@@ -6,7 +6,8 @@
 ** then its superclass's in the same way and up, writes the cache entry the
 ** messenger probed, and returns the method. A metaclass's are its class's
 ** categories' class methods. _objc_link, a constructor (cattab.s), links each
-** category into its class's state record before main(). The
+** category into its class's state record before main(), then has +load sent
+** (load.c). The
 ** first send to a class sends it +initialize first, its superclass's before
 ** it; until then no entry for it is written. A method not found is
 ** _objc_forward's, which says so and stops the program.
@@ -31,6 +32,9 @@ OBJC_SELECTOR (initialize);
 
 void _objc_forward (id self, SEL sel);
 
+/* +load, to each class and category that has one (load.c) */
+void _objc_sendload (void);
+
 
 
 /* ld65's table of categories (.CONDES type 6): its address, from cattab.s, and
@@ -43,7 +47,7 @@ extern const char _OBJC_CATCOUNT__[];
 
 void _objc_link (void)
 /* Before main() (cattab.s's constructor): put each category at the head of its
-** class's list
+** class's list; then send +load
 */
 {
     const struct objc_category __far * const __far *t = _objc_cattab ();
@@ -57,6 +61,7 @@ void _objc_link (void)
         c->state->next = st->categories;
         st->categories = c;
     }
+    _objc_sendload ();
 }
 
 
