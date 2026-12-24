@@ -39,7 +39,8 @@ ssize_t __fastcall__ read (int Fd, void* Buf, unsigned Count)
         return -1;
     }
     if (E != 0) {
-        return __oodos_fail (E);
+        __oodos_fail (E);               /* errno; its -1, an int, as -1L here */
+        return -1;
     }
     return (ssize_t) B.done;
 }
