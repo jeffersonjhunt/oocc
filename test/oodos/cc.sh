@@ -18,8 +18,10 @@
 #
 # OOCC_OODOS_CC=subset, which ci/check.sh's oodos group runs, compiles test/oodos's C files (its programs and the
 # runner), test/corpus/val/float-const-convert.c (floating constants converted, common/fp.c) and
-# test/oocc/err/fpcast.c (a file the compiler refuses). "all", the default, adds test/corpus/ref, test/corpus/val,
-# test/corpus/misc and test/oocc/err: every C file there.
+# test/oocc/err/fpcast.c (a file the compiler refuses). test/oodos's C files include branches.c (oocc#181): a
+# function of many branches, which CC65.816 took past the limit below while PromoteSlots searched the function for
+# every branch's target from every insn. "all", the default, adds test/corpus/ref, test/corpus/val, test/corpus/misc
+# and test/oocc/err: every C file there.
 #
 # One run there is expected to differ, by a limit doc/oodos.md gives: test/oocc/err/bigfunc.c's body is one line of
 # 139,267 bytes once its macros are expanded, more than a string can be in CC65.816 (32,768 bytes), so on the OO-2
