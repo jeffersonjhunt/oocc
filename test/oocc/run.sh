@@ -27,7 +27,8 @@
 # mhigh(), MEDIUM's "lda a:$n,y" after "ldx a:$n+2,y" dropped, and vmhigh(), its volatile long's, twice (oocc#156).
 # Under -O, c/farstep.c's step() and back(), a far pointer stepped in place through a far pointer as a statement, must
 # load nothing through the pointer after the step's store, its high word unused; used(), whose value is returned,
-# and vstep(), its pointer volatile, must load it once (oocc#164, UnusedWrites).
+# and vstep() and vback(), the pointer volatile (vback()'s a volatile struct's member), must load it once (oocc#164,
+# UnusedWrites).
 # c/volcast.c's volatile long read through a cast to int or char, and volatile int through a cast to char, must load
 # every byte: two loads through the pointer for the long, one for the int, in every model, plain and -O (oocc#151).
 # Under -O, c/loopkind.c's counted() must keep a word in r4-r7 (oocc#101, PromoteSlots by the kind of loop).
@@ -336,18 +337,19 @@ case " $OOCC_OPT " in
             fail=$((fail + 1))
         fi
         # oocc#164, UnusedWrites: a far pointer stepped through a pointer as a statement has no load after its step's
-        # store, its unused high word; used()'s, whose value is returned, and vstep()'s volatile pointer's keep it
-        got=$(awk '/^\.proc\t_(step|back|used|vstep):/ { p = $2; sub(/:$/, "", p); s[p] = 0; n[p] = 0 }
+        # store, its unused high word; used()'s, whose value is returned, vstep()'s volatile pointer's and vback()'s
+        # volatile struct's member keep it
+        got=$(awk '/^\.proc\t_(step|back|used|vstep|vback):/ { p = $2; sub(/:$/, "", p); s[p] = 0; n[p] = 0 }
                    /^\.endproc/ { p = "" } /\.dbg/ { next }
                    p != "" && $0 ~ /^\tsta[ \t]+\[r[0-7]\]/ { s[p] = 1 }
                    p != "" && s[p] && $0 ~ /^\tlda[ \t]+\[r[0-7]\]/ { n[p]++ }
-                   END { printf "%s %s %s %s", n["_step"], n["_back"], n["_used"], n["_vstep"] }' \
+                   END { printf "%s %s %s %s %s", n["_step"], n["_back"], n["_used"], n["_vstep"], n["_vback"] }' \
                   "$W/farstep.s" 2>/dev/null)
-        if [ "$got" = "0 0 1 1" ]; then
+        if [ "$got" = "0 0 1 1 1" ]; then
             pass=$((pass + 1))
         else
-            echo "c/farstep.c, -O: loads after the step's store in step() back() used() vstep():" \
-                "'${got:-no farstep.s}', not '0 0 1 1'"
+            echo "c/farstep.c, -O: loads after the step's store in step() back() used() vstep() vback():" \
+                "'${got:-no farstep.s}', not '0 0 1 1 1'"
             fail=$((fail + 1))
         fi
         # oocc#99, DupExt: isnl()'s and isminus()'s char converted once, not twice in a row

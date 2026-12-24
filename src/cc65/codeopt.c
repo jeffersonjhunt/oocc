@@ -1263,8 +1263,9 @@ static unsigned OptUnusedWrites (CodeSeg* S)
 ** "lda [rN],y / tax" (FarHighRead), when A is replaced, "(unsigned) (*p >>
 ** 16)"; and in MEDIUM, its low word "lda a:$n,y" straight after "ldx
 ** a:$n+2,y" (NearLowLoad, oocc#156), when A is replaced, "(unsigned) (*p >>
-** 16)" through a near pointer. And in LARGE a far pointer's high word read
-** straight after its low word is stepped in place through rN (FarStepHigh,
+** 16)" through a near pointer. And through a far pointer (every pointer in
+** LARGE, __far in MEDIUM), a far pointer's high word read straight after its
+** low word is stepped in place through rN (FarStepHigh,
 ** oocc#164), when A and N/Z are dead: "++*pp;" or "--p->pos;" as a
 ** statement, whose value AddEqInd makes but nothing uses (the step's own load
 ** has read the pointer). A load that reads a volatile object

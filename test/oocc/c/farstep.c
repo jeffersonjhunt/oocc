@@ -2,9 +2,10 @@
 /* oocc#164: a far pointer stepped in place through another pointer, "++*pp;" or "--p->pos;" as a statement, read
 ** its high word for the step's value straight after the step, "ldy #$0002 / lda [rN],y", though nothing used it.
 ** Under -O the dead load goes (src/cc65/codeopt.c, UnusedWrites, FarStepHigh); where the value is used (returned)
-** it stays, and so it does where the pointer is volatile: each of its reads is the program's (vstep()).
+** it stays, and so it does where the pointer is volatile: each of its reads is the program's (vstep(), and vback(), a
+** volatile struct's member).
 ** (test/oocc/run.sh, under -O in every model: step() and back() have no "lda [rN],y" after their step's store
-** through rN, and used() and vstep() keep it.)
+** through rN, and used(), vstep() and vback() keep it.)
 ** The pointers stepped are __far, so that MEDIUM's are stepped the same way as LARGE's. Each is checked by what it
 ** reaches after the step, through a far pointer into a buffer in bank $0A (RAM in run816, no image's bank in
 ** either model): a byte at an odd and an even address, a word's low and high bytes, a word at an odd address, and a
@@ -24,6 +25,7 @@ void step (bptr __far *pp) { ++*pp; }
 void back (struct cur __far *c) { --c->pos; }
 bptr used (bptr __far *pp) { return ++*pp; }
 void vstep (bptr volatile __far *pp) { ++*pp; }
+void vback (struct cur volatile __far *c) { --c->pos; }
 
 static unsigned bank (bptr p) { return (unsigned) ((unsigned long) p >> 16); }
 static unsigned word (bptr p) { return p[0] | (p[1] << 8); }
@@ -76,6 +78,10 @@ int main (void)
     vp = FAR + 2;
     vstep (&vp);
     if (vp != FAR + 3 || *vp != 0x13) return 11;
+
+    fc->pos = FAR + 4;
+    vback (fc);
+    if (fc->pos != FAR + 3 || *fc->pos != 0x13 || fc->tag != 0x5A5A) return 12;
 
     return 42;
 }
