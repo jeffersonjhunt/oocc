@@ -90,6 +90,7 @@ void main_ctor (void)
 int other_add (id self, SEL sel, int x) { (void) self; (void) sel; return x + 1000; }
 void other_initialize (id self, SEL sel) { (void) self; (void) sel; ++other_inits; }
 
+#ifndef OBJC_ABORT     /* abort.c's program: the methods and check() alone */
 #ifdef __OOCC__
 
 /* The cache (libsrc/objc/cache.s): 8-byte entries, its mask an absolute symbol's value */
@@ -115,10 +116,20 @@ static void copyentry (Class tocls, SEL tosel, Class fromcls, SEL fromsel)
     }
 }
 
+static int cached (Class cls, SEL sel)
+/* 1 if the cache entry a send of sel to an object of cls probes holds them (oocc#184) */
+{
+    unsigned e = entry (cls, sel);
+
+    return (_objc_cache[e] | _objc_cache[e + 1] << 8) == sel &&
+           (_objc_cache[e + 2] | _objc_cache[e + 3] << 8) == (unsigned) (unsigned long) cls;
+}
+
 #else
 
 /* The host's runtime has no cache to fill */
 #define copyentry(tocls, tosel, fromcls, fromsel)
+#define cached(cls, sel) 1
 
 #endif
 
@@ -192,9 +203,10 @@ static int sels (const SEL __far *l, unsigned n)
     return r;
 }
 
+#endif
 static int failed;
 
-static void check (int n, int got, int want)
+void check (int n, int got, int want)
 /* Say check n's result; the first that isn't what it should be is the exit code */
 {
     printf ("%d: %d\n", n, got);
@@ -203,6 +215,7 @@ static void check (int n, int got, int want)
     }
 }
 
+#ifndef OBJC_ABORT     /* abort.c's program has its own main() */
 static struct objc_object base_obj, sub_obj, other_obj;
 
 int main (void)
@@ -255,6 +268,7 @@ int main (void)
     check (26, p.x * 100 + p.y * 10 + p.z, 715);
     p = send_point (b, OBJC_SEL (point_C), 2);
     check (27, p.x * 100 + p.y * 10 + p.z, 246);
+    check (103, cached (BaseClass, OBJC_SEL (point_C)), 1);            /* a _stk send fills its entry */
     check (28, send_sum (b, OBJC_SEL (sum_C), 3, 100, 20, 3), 123);     /* variadic, by _stk */
     check (29, send_sum (s, OBJC_SEL (sum_C), 2, 7, 8), 15);
     check (30, _objc_msgSend (nil, OBJC_SEL (add_C), 1), 0);            /* nil */
@@ -318,5 +332,8 @@ int main (void)
     check (64, ctor_seq, 1234);                                         /* before C's constructors */
     check (65, load_inits, 0);                                          /* no +initialize sent by them */
     check (66, load_wrong, 0);                                          /* each with its class as self */
+
+    api ();
     return failed;
 }
+#endif

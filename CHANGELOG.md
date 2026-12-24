@@ -47,6 +47,18 @@ tag's Gitea release.
   each category that has one. Records written by hand for an earlier release's runtime must add the six bytes (0 and 0
   for none) and the import; a program with no `+load` runs as before. spec/abi-65816.md section 14, `<objc/objc.h>`;
   `test/oocc/objc`.
+- **Objective-C's runtime: its object API** (oocc#184; 2.0's step B, a preview, not yet frozen). `<objc/objc.h>` gives
+  `class_createInstance` and `object_dispose` (objects from the heap, zeroed, `isa` set), `object_getClass`,
+  `class_getSuperclass`, `class_getName`, `class_getInstanceMethod`, `class_respondsToSelector`,
+  `class_getMethodImplementation`, `class_conformsToProtocol` (a class's own protocols and its categories', and those
+  they adopt, not a superclass's, as Apple's and GNU's runtimes; two protocol records the same by address, or else by
+  name), `protocol_conformsToProtocol`, `protocol_getName`, `sel_registerName` and `sel_getUid` (ld65's selectors found
+  by name, others made at run time and numbered on from them), and `objc_msg_lookup`, a send from C for
+  `performSelector:`; and `BOOL`, `YES`, `NO` and `Method`. Each is a library member of its own, or with its kin, so a
+  program links only what it calls. A method an object lacks is now sent to its class's `doesNotRecognizeSelector:`, if
+  it has one, before the runtime says so and aborts as before; a send of one by a `_stk` entry (a struct result, a
+  variadic method), which read the wrong `self` and ran away, now does the same. `sel_getName` gives 0 for a number that
+  is no selector. spec/abi-65816.md section 14; `test/oocc/objc/api.c`, `abort.c`.
 
 ## 1.12.0 (2026-12-23, tag `oocc-1.12.0`)
 
