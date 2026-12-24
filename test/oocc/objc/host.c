@@ -307,7 +307,7 @@ Class objc_getClass (const char *name)
     return Nil;
 }
 
-id class_createInstance (Class cls, size_t extra)
+id class_createInstance (Class cls, unsigned extra)
 {
     id obj;
 

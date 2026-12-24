@@ -20,7 +20,6 @@
 #ifndef _OBJC_OBJC_H
 #define _OBJC_OBJC_H
 
-#include <stddef.h>
 
 /* A selector: ld65's number for its name (8, 16, ...), 0 for none */
 typedef unsigned short SEL;
@@ -161,7 +160,7 @@ void _objc_flush (void);
 /* A new object of cls: instance_size + extra bytes from the heap, zeroed, its
 ** isa cls; nil if cls is Nil or the heap is full
 */
-id class_createInstance (Class cls, size_t extra);
+id class_createInstance (Class cls, unsigned extra);
 
 /* Free an object class_createInstance made; nil does nothing. Returns nil. */
 id object_dispose (id obj);

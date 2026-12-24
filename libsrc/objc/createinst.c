@@ -7,7 +7,7 @@
 
 
 
-id class_createInstance (Class cls, size_t extra)
+id class_createInstance (Class cls, unsigned extra)
 /* instance_size + extra bytes, zeroed, isa cls; nil for Nil, too large, or a full heap */
 {
     size_t n;
