@@ -90,6 +90,7 @@ void main_ctor (void)
 int other_add (id self, SEL sel, int x) { (void) self; (void) sel; return x + 1000; }
 void other_initialize (id self, SEL sel) { (void) self; (void) sel; ++other_inits; }
 
+#ifndef OBJC_ABORT     /* abort.c's program: the methods and check() alone */
 #ifdef __OOCC__
 
 /* The cache (libsrc/objc/cache.s): 8-byte entries, its mask an absolute symbol's value */
@@ -192,6 +193,7 @@ static int sels (const SEL __far *l, unsigned n)
     return r;
 }
 
+#endif
 static int failed;
 
 void check (int n, int got, int want)
@@ -203,6 +205,7 @@ void check (int n, int got, int want)
     }
 }
 
+#ifndef OBJC_ABORT     /* abort.c's program has its own main() */
 static struct objc_object base_obj, sub_obj, other_obj;
 
 int main (void)
@@ -322,3 +325,4 @@ int main (void)
     api ();
     return failed;
 }
+#endif

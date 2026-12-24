@@ -70,7 +70,8 @@
 # API), with baseclass.s and subclass.s (four classes, two categories and protocols, constant in OBJC_CLASS and
 # OBJC_CONST, across two modules, and a +load in two classes and the categories), linked by the model's config, must
 # exit 0, and say what the host's build of main.c, sub.c and api.c with host.c (the same classes and a runtime in C)
-# says.
+# says; and abort.c, linked with them (main.c without its main()), must end by abort(), exit 1, its output the
+# runtime's line "objc: Base doesn't respond to twice:" (a method Base lacks, with no doesNotRecognizeSelector:).
 # cl65 builds ret42.c for run816 in one line, its config and library named alone (found in cfg/ and lib/ beside
 # bin/) and the model by --model, and it must exit 42 (plans/clean-fork.md, unit 5's answers 3 and 4).
 # The model options (spec/abi-65816.md 9.1): cc65 -t oodos with --model medium, in either order, must stop at once,
@@ -476,6 +477,27 @@ else
     if [ "$rc" -ne 0 ] || [ "$hrc" -ne 0 ] || ! cmp -s "$W/objc.out" "$W/objc-host.out"; then
         echo "objc: exit $rc (the host's $hrc), said:"
         diff "$W/objc-host.out" "$W/objc.out" | head -20
+        fail=$((fail + 1))
+    else
+        pass=$((pass + 1))
+    fi
+fi
+# Objective-C (oocc#184): a method Base lacks, with no doesNotRecognizeSelector:, ends abort.c's program by abort()
+if ! { "$BIN/cc65" $MODEL $OOCC_OPT $INC -W -unused-param -DOBJC_ABORT -o "$W/objca-main.s" "$C/main.c" &&
+        "$BIN/cc65" $MODEL $OOCC_OPT $INC -W -unused-param -o "$W/objca-abort.s" "$C/abort.c" &&
+        "$BIN/ca65" -o "$W/objca-main.o" "$W/objca-main.s" &&
+        "$BIN/ca65" -o "$W/objca-abort.o" "$W/objca-abort.s" &&
+        "$BIN/ld65" -C "$L/$CFGNAME.cfg" -o "$W/objca.bin" "$W/objca-abort.o" "$W/objca-main.o" "$W/objc-sub.o" \
+            "$W/objc-api.o" "$W/objc-baseclass.o" "$W/objc-subclass.o" "$L/$LIBNAME.lib"; } >"$W/objca.log" 2>&1; then
+    echo "objc abort: the build failed: $(cat "$W/objca.log")"
+    fail=$((fail + 1))
+else
+    set +e
+    (cd "$W" && "$RUN816" -x 10000000 objca.bin </dev/null >objca.out 2>&1)
+    rc=$?
+    set -e
+    if [ "$rc" -ne 1 ] || ! grep -qx "objc: Base doesn't respond to twice:" "$W/objca.out"; then
+        echo "objc abort: exit $rc, not abort()'s 1 after the runtime's line, said: $(cat "$W/objca.out")"
         fail=$((fail + 1))
     else
         pass=$((pass + 1))

@@ -7,20 +7,19 @@
 ** selectors by name, ld65's (the first and the last in its table) and new ones made at run time, and their names; a
 ** send from C through objc_msg_lookup, cached, to nil, and to a method the receiver lacks. A method an object lacks:
 ** Other has a doesNotRecognizeSelector: of its own, sent for it by a send (by __objc_msgSend and by a _stk entry) and
-** through the address the runtime gives; Base has none, so the runtime says so and aborts, which the test catches
-** (SIGABRT's handler, back by longjmp). The host's build (host.c) must print the same. */
+** through the address the runtime gives. (Base has none, so the runtime says so and aborts: abort.c, a program of its
+** own, since the abort ends it.) The host's build (host.c) must print the same. */
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <signal.h>
 #include <setjmp.h>
 #include "objctest.h"
 
 static jmp_buf back;
 static id dnr_self;
 static SEL dnr_sel;
-static int dnr_count, aborts;
+static int dnr_count;
 
 void other_dnr (id self, SEL sel, SEL missing)
 /* Other's doesNotRecognizeSelector:, which must not return: back to the check */
@@ -29,14 +28,6 @@ void other_dnr (id self, SEL sel, SEL missing)
     dnr_self = self;
     dnr_sel = missing;
     ++dnr_count;
-    longjmp (back, 1);
-}
-
-static void onabort (int sig)
-/* SIGABRT: back to the check */
-{
-    (void) sig;
-    ++aborts;
     longjmp (back, 1);
 }
 
@@ -166,14 +157,5 @@ void api (void)
     check (102, dnr_count == 4 && dnr_sel == OBJC_SEL (twice_C), 1);
     object_dispose (o);
 
-    /* Base has none: the runtime says so and aborts */
-    fflush (stdout);
-    obj = class_createInstance (BaseClass, 0);
-    signal (SIGABRT, onabort);
-    if (setjmp (back) == 0) {
-        _objc_msgSend (obj, OBJC_SEL (twice_C), 1);
-    }
-    signal (SIGABRT, SIG_DFL);
-    object_dispose (obj);
-    check (103, aborts * 10 + dnr_count, 14);
+    /* (Base has none: the runtime says so and aborts, abort.c's own program) */
 }
