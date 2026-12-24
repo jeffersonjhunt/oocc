@@ -5,6 +5,13 @@ tag's Gitea release.
 
 ## Unreleased
 
+- **`-O`: a far pointer stepped in place reads no word it doesn't use** (oocc#164). `++*pp;` or `--p->pos;` as a
+  statement, on a far pointer reached through another (every pointer in LARGE, `__far` ones in MEDIUM), read the
+  pointer's high word after the step for a value nothing used: `ldy #n / lda [rN],y`, 5 bytes and 10 cycles. It goes
+  now, but where the pointer is volatile. On the benchmark set, every LARGE program 27 bytes smaller (the library's
+  `strtol`, which `printf` links), `hanoi` 0.2% and `pr1220` 0.1% faster, the OODOS tools as fast or faster but for
+  CA65.816 (212 cycles more in 760 million), none bigger but CC65.816, whose own code grew by the step.
+  `test/oocc/c/farstep.c`.
 - **The libraries no longer name the folder they were built in** (oocc#166). Each object named `longbranch.mac` by
   the tree's full path, so `make lib` in two folders gave different libraries, and the bench's LD65.816 cycles moved
   with the tree's folder. Now each names it `../asminc/longbranch.mac`, and one commit's libraries are the same bytes
