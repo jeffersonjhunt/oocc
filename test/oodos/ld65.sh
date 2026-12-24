@@ -1,26 +1,23 @@
 #!/bin/sh
 # oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
-# oocc C6(a): ld65's .816 programs (src/ld65/o816.c; plans/c6-oodos-programs.md, part 0) against oodos's own maker,
-# tools/mk816.py at util/run816/oodos.pin (python3 -I, on the host only), and cl65 -t oodos's refusals:
+# oocc C6(a): ld65's .816 programs (src/ld65/o816.c; plans/c6-oodos-programs.md, part 0) and cl65 -t oodos's
+# refusals. Until oocc#159 each program here was also made by oodos's own maker, tools/mk816.py, and the two compared
+# field by field; oodos retired mk816.py, and OODOS's loader is the reference now: test/oodos/run.sh, suites.sh and
+# the other OODOS suites load ld65's .816 files and run them (run.sh's DATABANK.816 and --bank-align program among
+# them), and profile.sh loads one at two different addresses. What stays here:
 #
-# - kinds.s, every relocation the writer makes, linked by ld65 with FORMAT o816 (kinds.cfg), and by mk816.py from
-#   ld65's per-segment links (kinds-mk.cfg); FIRST.816 and RUNNER.816 (first.c, runner.c), by cl65 -t oodos and by
-#   mk816.py from the same objects and lib/oodos.lib (oodos-mk.cfg, oodos.cfg's layout): each pair agrees field by
-#   field (cmp816.py: the header, each segment's bytes, the relocations as a set), and mk816.py --dump reads both;
 # - the stack: 256 and 16,384 bytes are the header's, 255 and 16,385 refused, by cl65 --stack-size;
 # - a data segment of whole pages a byte bigger in memory;
 # - an address the format can't relocate (one that moves with two segments, or doubled) refused, with its line;
 # - a MEDIUM object refused (spec/abi-65816.md 9.1: __oocc_model_medium unresolved), and a 1.0 small-model one
 #   (__oocc_model_small unresolved);
-# - oodos's ca65 programs from the pin's test/oo2/progs (plans/o816-layouts.md): HELLO, KEYS, CLK, SPIN and BLKT by
-#   mk816.py from links by prog1.cfg, and ASM from links by prog816.cfg, as oodos's test/oo2/CMakeLists.txt makes
-#   them, and by ld65 with the same layouts in o816 (prog1-o816.cfg, prog816-o816.cfg): field by field the same
-#   (cmp816.py), but for mk816.py's high-byte relocations against a bank-aligned segment, which ld65 leaves out, and
-#   counts (cmp816.py --bank-high; plans/o816-bank-relocs.md), and ASM's RODATA segment's kind (ld65's code, 1, where
-#   mk816.py's is rodata, 2; the loader treats them alike);
-# - the bank-aligned programs loaded at two placements, as OODOS's loader would load them, against ld65's own links
-#   at the same addresses (banks.py): those five and ASM, DATABANK.816's layout (run.sh's), kinds.s with every area
-#   bank-aligned and as it is, and a program linked by cl65 -t oodos --bank-align (cfg/oodos-bank.cfg);
+# - oodos's ca65 programs from the pin's test/oo2/progs (plans/o816-layouts.md), linked by ld65 in o816 with the
+#   layouts of their prog1.cfg and prog816.cfg (prog1-o816.cfg, prog816-o816.cfg): HELLO, KEYS, CLK, SPIN, BLKT and
+#   ASM;
+# - those and the others below loaded at two placements, as OODOS's loader would load them, against ld65's own links
+#   at the same addresses (banks.py): the six, DATABANK.816's layout (run.sh's), kinds.s (every relocation the
+#   writer makes) with every area bank-aligned and as it is, and a program linked by cl65 -t oodos --bank-align
+#   (cfg/oodos-bank.cfg);
 # - between two bank-aligned segments, a BRL and a difference refused as moving with two segments, and `.loword' of a
 #   difference and of a page-aligned address plus a bank-aligned one linked, and right at two placements;
 # - alignments: a config's `align = $10000' on a memory area's first segment and a source's `.align $10000' make it
@@ -37,42 +34,17 @@ H=$(cd "$(dirname "$0")" && pwd)
 R=$(cd "$H/../.." && pwd)
 [ -f "$R/lib/oodos.lib" ] || { echo "no lib/oodos.lib: build it with make lib" >&2; exit 2; }
 OODOS=$(sh "$R/ci/fetch-pin.sh" oodos)
-MK=$OODOS/tools/mk816.py
 W=$(mktemp -d "${TMPDIR:-/tmp}/oocc-ld65-816.XXXXXX")
 pass=0
 fail=0
 ok() { pass=$((pass + 1)); }
 bad() { echo "FAIL: $*"; fail=$((fail + 1)); }
 
-# agree NAME A.816 B.816: the pair agrees, and mk816.py reads each
-agree() {
-    if python3 -I "$MK" --dump "$2" >"$W/$1.dump-a" 2>&1 && python3 -I "$MK" --dump "$3" >"$W/$1.dump-b" 2>&1 &&
-        python3 -I "$H/cmp816.py" "$OODOS/tools" "$2" "$3"; then
-        ok
-    else
-        bad "$1: ld65's .816 and mk816.py's differ"
-        cat "$W/$1.dump-a" "$W/$1.dump-b"
-    fi
-}
-
-# The sample of every kind
+# The sample of every kind, linked; two C programs compiled, for the checks below
 "$BIN/ca65" -o "$W/kinds.o" "$H/kinds.s"
 "$BIN/ld65" -C "$H/kinds.cfg" -o "$W/kinds.816" "$W/kinds.o"
-python3 -I "$MK" -o "$W/kinds-mk.816" --seg code=code --seg code2=code --seg data=data,bss=__BSS_SIZE__ \
-    --entry start --dbr data --stack 0x800 \
-    --link "$BIN/ld65 -C $H/kinds-mk.cfg -D B_code={code} -D B_code2={code2} -D B_data={data} $W/kinds.o -o {dir}/p -Ln {dir}/p.lbl" \
-    --file '{dir}/p.{seg}' --syms '{dir}/p.lbl'
-agree kinds "$W/kinds.816" "$W/kinds-mk.816"
-
-# Two C programs with the library
 for p in first runner; do
     "$BIN/cl65" -t oodos -O -c -o "$W/$p.o" "$H/$p.c"
-    "$BIN/cl65" -t oodos -o "$W/$p.816" "$W/$p.o"
-    python3 -I "$MK" -o "$W/$p-mk.816" --seg code=code --seg libcode=code --seg data=data,bss=__BSS_SIZE__ \
-        --entry start --dbr data \
-        --link "$BIN/ld65 -C $H/oodos-mk.cfg -D B_code={code} -D B_libcode={libcode} -D B_data={data} $W/$p.o $R/lib/oodos.lib -o {dir}/p -Ln {dir}/p.lbl" \
-        --file '{dir}/p.{seg}' --syms '{dir}/p.lbl'
-    agree "$p" "$W/$p.816" "$W/$p-mk.816"
 done
 
 # The stack: the header's at 256 and 16384 (bytes 16-17), refused outside
@@ -128,36 +100,17 @@ elif grep -q "__oocc_model_small" "$W/old.log"; then ok
 else bad "the 1.0 small-model object: refused, but not by its marker: $(cat "$W/old.log")"
 fi
 
-# oodos's ca65 programs, both ways (oodos's test/oo2/CMakeLists.txt: oo2_asm816 and ASM.816)
+# oodos's ca65 programs (oodos's test/oo2/CMakeLists.txt makes HELLO to BLKT by prog1.cfg, ASM.816 by prog816.cfg)
 PROGS=$OODOS/test/oo2/progs
 for n in hello keys clk spin blkt; do
     "$BIN/ca65" --cpu 65816 -g -I "$OODOS/oodos2/include" -I "$PROGS" "$PROGS/$n.s" -o "$W/$n.o"
-    buf=16711680
-    set -- --seg prog=code,bss=__BSS_SIZE__,align=bank
-    if [ $n = blkt ]; then
-        set -- "$@" --seg buf=bss,bss=65536,align=bank
-        buf="{buf}"
-    fi
-    python3 -I "$MK" -o "$W/$n-mk.816" "$@" --entry start --dbr prog \
-        --link "$BIN/ld65 -C $PROGS/prog1.cfg -D B_prog={prog} -D B_buf=$buf $W/$n.o -o {dir}/p -Ln {dir}/p.lbl" \
-        --file '{dir}/p.{seg}' --syms '{dir}/p.lbl' >"$W/$n-mk.log" 2>&1 || cat "$W/$n-mk.log"
-    if "$BIN/ld65" -C "$H/prog1-o816.cfg" -o "$W/$n.816" "$W/$n.o" >"$W/$n.log" 2>&1 &&
-        python3 -I "$H/cmp816.py" --bank-high "$OODOS/tools" "$W/$n.816" "$W/$n-mk.816"; then
-        ok
-    else
-        bad "$n: ld65's .816 isn't mk816.py's: $(cat "$W/$n.log")"
+    if "$BIN/ld65" -C "$H/prog1-o816.cfg" -o "$W/$n.816" "$W/$n.o" >"$W/$n.log" 2>&1; then ok
+    else bad "$n: ld65 didn't link it: $(cat "$W/$n.log")"
     fi
 done
 "$BIN/ca65" --cpu 65816 -g -I "$OODOS/oodos2/include" "$PROGS/asm816.s" -o "$W/asm816.o"
-python3 -I "$MK" -o "$W/asm-mk.816" --seg code=code --seg code2=code,align=bank --seg rodata=rodata \
-    --seg data=data,align=bank,bss=__BSS_SIZE__ --entry start --dbr data \
-    --link "$BIN/ld65 -C $PROGS/prog816.cfg -D B_code={code} -D B_code2={code2} -D B_rodata={rodata} -D B_data={data} $W/asm816.o -o {dir}/p -Ln {dir}/p.lbl" \
-    --file '{dir}/p.{seg}' --syms '{dir}/p.lbl' >"$W/asm-mk.log" 2>&1 || cat "$W/asm-mk.log"
-if "$BIN/ld65" -C "$H/prog816-o816.cfg" -o "$W/asm.816" "$W/asm816.o" >"$W/asm.log" 2>&1 &&
-    python3 -I "$H/cmp816.py" --bank-high --rodata-code "$OODOS/tools" "$W/asm.816" "$W/asm-mk.816"; then
-    ok
-else
-    bad "asm816: ld65's .816 isn't mk816.py's but for RODATA's kind: $(cat "$W/asm.log")"
+if "$BIN/ld65" -C "$H/prog816-o816.cfg" -o "$W/asm.816" "$W/asm816.o" >"$W/asm.log" 2>&1; then ok
+else bad "asm816: ld65 didn't link it: $(cat "$W/asm.log")"
 fi
 
 # The bank-aligned programs at two placements (banks.py): banks NAME CONFIG FILE.816 OBJECT...

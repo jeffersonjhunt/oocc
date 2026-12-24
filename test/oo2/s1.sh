@@ -1,24 +1,26 @@
 #!/bin/sh
 # oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
 # oocc C2: oodos's stage S1 trial built by oocc and run on the emulated OO-2 (plans/c2-oo2.md): the acceptance
-# test of BRIEF's stage C2. liboofs (oofs at util/run816/oofs.pin) and the trial's shared sources (oodos at
-# util/run816/oodos.pin: smoke.c, trial.c, print.c, s1.h) are built by cc65 with oocc's own main816.c
-# and s1.s (test/oo2/s1/), linked with lib/oo2-medium.lib by lib/oo2.cfg, and run by oodos's harness
-# (test/s1/run816.cpp, unchanged) on kit oo2/0.9 of ooe-6502 at util/run816/ooe-6502.pin. The run passes only if
-# the harness's checks all hold: the image returns to the monitor, COM1's trial lines are the host's (the same
-# sources built by the host's cc, host_ref.c), and the RAM device is the host's, byte for byte.
+# test of BRIEF's stage C2. liboofs (oofs at util/run816/oofs.pin) and the trial's shared sources (smoke.c,
+# trial.c, print.c, s1.h, from oodos's test/s1, which oodos has since removed: oocc#159) are built by cc65 with
+# oocc's own main816.c and s1.s, all in test/oo2/s1/, linked with lib/oo2-medium.lib by lib/oo2.cfg, and run by
+# oocc's runner (oo2run.cpp) on kit oo2/0.9 of ooe-6502 at util/run816/ooe-6502.pin: the trial's zeroed data
+# (banks 4-5) and its RAM device (banks $10-$1F) cleared, the image at $010000, "10000 C" typed at the monitor, and
+# the RAM device read back once the monitor's prompt is back. The run passes only if the image returns to the
+# monitor, the trial says S1 END 0, COM1's trial lines (S1 BEGIN to S1 END) are the host's (the same sources built
+# by the host's cc, host_ref.c), and the RAM device is the host's, byte for byte.
 #
 # The code is more than a bank, so each file's code goes in CODE (bank 1), BANK2CODE (bank 2, after the library and
 # the data's image) or BANK3CODE (bank 3), packed by size, largest first (oo2.cfg; the code split's CODE2 and on
-# are banks of their own, past these). The sizes, the cycles and the
-# stack are printed, and kept in OUTDIR if one is given.
+# are banks of their own, past these). The sizes are printed; the image, its map, COM1's output and the RAM device
+# are kept in OUTDIR if one is given.
 #
 # C4(d): OOCC_MODEL=large builds the trial in the large data model (spec/abi-65816.md section 9,
 # plans/c4-large-data.md): every C file with --model large, s1.s with __OOCC_LARGE__ defined, linked with
 # lib/oo2-large.lib by lib/oo2-large.cfg, whose code banks are oo2.cfg's, so the files are packed as above. Its static
 # data is in the data bank (4), and main816.c reaches the RAM device by C pointers. The checks are the same. Its code
 # is larger than the small model's: with every liboofs file in it the image would be more than the harness takes
-# (banks 1-3, $30000 bytes: oodos's run816.cpp), so liboofs is linked as a library, and only the files the trial
+# (banks 1-3, $30000 bytes: oo2run.cpp), so liboofs is linked as a library, and only the files the trial
 # calls are in the image and packed (worked out from the map; at this pin it calls none of manifest.c, single.c
 # and types.c). liboofs's code is counted
 # whole, as in the small model.
@@ -37,9 +39,7 @@ R=$(cd "$(dirname "$0")/../.." && pwd)
 T=$R/test/oo2/s1
 [ -f "$R/lib/$LIBNAME.lib" ] && [ -f "$R/lib/$CFGNAME.cfg" ] ||
     { echo "no lib/$LIBNAME.lib or lib/$CFGNAME.cfg: build it with make lib" >&2; exit 2; }
-OODOS=$(sh "$R/ci/fetch-pin.sh" oodos)
 OOFS=$(sh "$R/ci/fetch-pin.sh" oofs)
-S1=$OODOS/test/s1
 PIN=$(head -1 "$R/util/run816/ooe-6502.pin")
 OOE=${OOCC_CACHE:-$HOME/.cache/oocc}/ooe-6502-$PIN
 [ -f "$OOE/.oocc-built" ] || sh "$R/ci/run816.sh" "$(mktemp -d)" >/dev/null
@@ -49,20 +49,20 @@ OUT=${2:-$W/out}
 mkdir -p "$OUT"
 J=$(nproc 2>/dev/null || echo 2)
 
-# The harness, against the pinned test API
-cmake -S "$R/test/oo2" -B "$W/harness" -DCMAKE_BUILD_TYPE=Release -Dooe-6502_DIR="$OOE/build" -DS1_SRC="$S1" \
-    >"$W/harness.log" 2>&1 && cmake --build "$W/harness" -j"$J" >>"$W/harness.log" 2>&1 ||
-    { cat "$W/harness.log"; echo "FAIL: the harness didn't build"; exit 1; }
+# The runner, against the pinned test API
+cmake -S "$R/test/oo2" -B "$W/harness" -DCMAKE_BUILD_TYPE=Release -Dooe-6502_DIR="$OOE/build" \
+    >"$W/harness.log" 2>&1 && cmake --build "$W/harness" -j"$J" --target oo2run >>"$W/harness.log" 2>&1 ||
+    { cat "$W/harness.log"; echo "FAIL: oo2run didn't build"; exit 1; }
 
 # The host's reference: its COM1 lines and its RAM device
 HOSTCC=${HOSTCC:-gcc}
-"$HOSTCC" -std=c99 -O1 -I "$OOFS/include" -I "$OOFS/lib" -I "$OOFS/host" -I "$S1" -o "$W/host_ref" \
-    "$S1/host_ref.c" "$S1/smoke.c" "$S1/trial.c" "$S1/print.c" "$OOFS"/lib/*.c "$OOFS/host/ramdev.c"
+"$HOSTCC" -std=c99 -O1 -I "$OOFS/include" -I "$OOFS/lib" -I "$OOFS/host" -I "$T" -o "$W/host_ref" \
+    "$T/host_ref.c" "$T/smoke.c" "$T/trial.c" "$T/print.c" "$OOFS"/lib/*.c "$OOFS/host/ramdev.c"
 (cd "$W" && ./host_ref ref.img >ref.txt) || { echo "FAIL: the host's reference failed"; exit 1; }
 
 # The trial by oocc: each C file compiled once to measure its code, then again into the segment chosen for it
-CFLAGS="$MODEL -O --standard c99 -I $R/include -I $OOFS/include -I $OOFS/lib -I $S1"
-SRCS="$OOFS/lib/*.c $S1/smoke.c $S1/trial.c $S1/print.c $T/main816.c"
+CFLAGS="$MODEL -O --standard c99 -I $R/include -I $OOFS/include -I $OOFS/lib -I $T"
+SRCS="$OOFS/lib/*.c $T/smoke.c $T/trial.c $T/print.c $T/main816.c"
 : >"$W/sizes"
 for f in $SRCS; do
     n=$(basename "$f" .c)
@@ -131,16 +131,35 @@ done <"$W/plan"
 link "$R/lib/$CFGNAME.cfg" "$OUT/s1.map" "$OUT/s1.bin" ||
     { echo "FAIL: the trial didn't link into banks 1-3"; exit 1; }
 
-# The run
+# The run: up to ten minutes of the machine's time, only a bound on a failure; it ends when the monitor's prompt is
+# back. Banks 4-5 (the trial's zeroed data) and $10-$1F (the RAM device) cleared first, the device read back after
 set +e
-"$W/harness/s1run816" "$KIT" "$OUT/s1.bin" "$OUT" --expect "$W/ref.txt" --ref "$W/ref.img" >"$OUT/run.txt" 2>&1
+"$W/harness/oo2run" --zero 0x040000:0x20000 --zero 0x100000:0x100000 --dump 0x100000:0x100000:"$OUT/ramdisk.img" \
+    "$KIT" "$OUT/s1.bin" 600 >"$OUT/com1.txt" 2>"$OUT/run.err"
 rc=$?
 set -e
-cat "$OUT/run.txt"
+cat "$OUT/run.err"
+# trial LINES OUT: the lines from S1 BEGIN to S1 END, CRs cut
+trial() { tr -d '\r' <"$1" | sed -n '/S1 BEGIN/,/S1 END/p' >"$2"; }
+trial "$OUT/com1.txt" "$OUT/trial.txt"
+trial "$W/ref.txt" "$W/ref-trial.txt"
+cat "$OUT/trial.txt"
 fail=0
-[ "$rc" -eq 0 ] && grep -q '^run816: all held' "$OUT/run.txt" || { echo "FAIL: the harness's checks"; fail=1; }
-grep -q "ok   COM1's lines are the host's" "$OUT/run.txt" || { echo "FAIL: COM1's lines weren't compared"; fail=1; }
-grep -q 'ok   the RAM device' "$OUT/run.txt" || { echo "FAIL: the RAM device wasn't compared"; fail=1; }
+if [ "$rc" -eq 0 ]; then echo "ok   the image returned to the monitor"
+else echo "FAIL: the image didn't return to the monitor (oo2run: $rc)"; fail=1
+fi
+if grep -qx 'S1 END 0' "$OUT/trial.txt"; then echo "ok   the trial says S1 END 0"
+else echo "FAIL: the trial doesn't say S1 END 0"; fail=1
+fi
+if [ -s "$W/ref-trial.txt" ] && cmp -s "$OUT/trial.txt" "$W/ref-trial.txt"; then echo "ok   COM1's lines are the host's"
+else echo "FAIL: COM1's lines aren't the host's:"; diff "$W/ref-trial.txt" "$OUT/trial.txt" | head -20; fail=1
+fi
+if [ -f "$OUT/ramdisk.img" ] && cmp -s "$OUT/ramdisk.img" "$W/ref.img"; then
+    echo "ok   the RAM device is the host's image byte for byte"
+else
+    echo "FAIL: the RAM device isn't the host's image: $(cmp "$OUT/ramdisk.img" "$W/ref.img" 2>&1 | head -1)"
+    fail=1
+fi
 
 # The sizes: liboofs's code and constants, as BRIEF counts vbcc's
 lib=0
