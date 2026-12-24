@@ -81,6 +81,14 @@ typedef unsigned char gid_t;
 typedef unsigned char mode_t;
 #endif
 
+/* oocc#178: a count or -1, read()'s and write()'s: 32 bits, signed, so that
+** every size_t (16 bits) fits; ssize_t is also defined in unistd.h
+*/
+#ifndef _HAVE_ssize_t
+#define _HAVE_ssize_t
+typedef long ssize_t;
+#endif
+
 #ifndef _HAVE_pid_t
 #define _HAVE_pid_t
 typedef int pid_t;

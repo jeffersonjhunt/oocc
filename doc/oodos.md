@@ -117,8 +117,11 @@ this):
     read-only, and `read` on it is `EISDIR`.
   - **`lseek`**: `SEEK_SET`, `SEEK_CUR` and `SEEK_END`, the new position. Past the end is allowed: `read` there
     gives 0, and `write` there leaves a gap of zeros. The console's descriptors are `ESPIPE`.
-  - **`read` and `write`** move up to 65,535 bytes a call; the result is an `int`, so past 32,767 it is negative as
-    an `int` and right as an `unsigned`. `write` writes them all, or fails.
+  - **`read` and `write`** move up to 65,535 bytes a call, and give an `ssize_t` (`<sys/types.h>`, `<unistd.h>`): 32
+    bits, signed, so every count comes back as itself, past 32,767 too, and an error is -1 in all 32 bits (from
+    oocc 1.13; 1.12's `int` gave a count past 32,767 as a negative number). Keep the result in an `ssize_t` or a
+    `long`: an `int` is 16 bits, and cuts a count past 32,767 back to a negative one. At the end of a file `read`
+    gives what is left, then 0. `write` writes them all, or fails.
   - **`unlink`** deletes a file, or an empty folder (as `remove` does, which calls it); **`rmdir`** only a folder
     (a file is `ENOTDIR`). `mkdir`'s mode argument is not used either.
   - **Linking**: each call is a module of its own, so a program links only the calls it makes (the console's code

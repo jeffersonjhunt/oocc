@@ -71,6 +71,15 @@ typedef unsigned size_t;
 typedef long int off_t;
 #endif
 
+/* oocc: read()'s and write()'s result, as sys/types.h has it: 32 bits, so a
+** count up to 65,535 (size_t's) comes back as itself, and -1 is an error
+** (oocc#178)
+*/
+#ifndef _HAVE_ssize_t
+#define _HAVE_ssize_t
+typedef long ssize_t;
+#endif
+
 /* oocc: the process ID's type, as sys/types.h has it */
 #ifndef _HAVE_pid_t
 #define _HAVE_pid_t
@@ -96,8 +105,8 @@ extern int optind, opterr, optopt;
 
 
 /* Files */
-int __fastcall__ write (int fd, const void* buf, unsigned count);
-int __fastcall__ read (int fd, void* buf, unsigned count);
+ssize_t __fastcall__ write (int fd, const void* buf, unsigned count);
+ssize_t __fastcall__ read (int fd, void* buf, unsigned count);
 off_t __fastcall__ lseek (int fd, off_t offset, int whence);
 int __fastcall__ syncfs (int fd);
 int __fastcall__ isatty (int fd);

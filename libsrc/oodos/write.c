@@ -9,8 +9,9 @@
 ** unless fflush(stdout) is called first. A file's descriptor (open's, or a
 ** stream's fileno()) is OODOS's handle plus 2, written by FS_WRITE: all the
 ** bytes, or -1. A handle not open, or not open for writing, is EBADF; a full
-** volume ENOSPC; other errors are OODOS's as errno's (oserr.c). A module of
-** its own.
+** volume ENOSPC; other errors are OODOS's as errno's (oserr.c). The result
+** is an ssize_t, 32 bits (oocc#178): any count up to 65,535 comes back as
+** itself, -1 an error. A module of its own.
 */
 
 #include <errno.h>
@@ -21,12 +22,20 @@
 
 
 
-int __fastcall__ write (int Fd, const void* Buf, unsigned Count)
+ssize_t __fastcall__ write (int Fd, const void* Buf, unsigned Count)
 {
     struct oodos_fs_rw B;
     unsigned E;
 
+    if (Fd == 1 || Fd == 2) {
+        /* the console takes every byte; _oocc_write's int count would be -1
+        ** for 65,535 of them
+        */
+        _oocc_write (Fd, (const char*) Buf, Count);
+        return (ssize_t) Count;
+    }
     if (Fd < 3) {
+        /* 0, or a negative descriptor: EBADF */
         return _oocc_write (Fd, (const char*) Buf, Count);
     }
     B.len = sizeof (B);
@@ -42,5 +51,5 @@ int __fastcall__ write (int Fd, const void* Buf, unsigned Count)
     if (E != 0) {
         return __oodos_fail (E);
     }
-    return (int) B.done;
+    return (ssize_t) B.done;
 }

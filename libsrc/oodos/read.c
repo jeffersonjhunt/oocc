@@ -6,9 +6,9 @@
 ** (EBADF). A file's descriptor (open's, or a stream's fileno()) is OODOS's
 ** handle plus 2, read by FS_READ: the bytes read, 0 at the end. A handle not
 ** open, or not open for reading, is EBADF; a folder's EISDIR; other errors
-** are OODOS's as errno's (oserr.c). The result is an int, as unistd.h
-** declares it: a count over 32,767 is read whole, and its result is negative
-** as an int, the count as an unsigned. A module of its own.
+** are OODOS's as errno's (oserr.c). The result is an ssize_t, 32 bits
+** (oocc#178): any count up to 65,535 comes back as itself, -1 an error. A
+** module of its own.
 */
 
 #include <errno.h>
@@ -19,12 +19,13 @@
 
 
 
-int __fastcall__ read (int Fd, void* Buf, unsigned Count)
+ssize_t __fastcall__ read (int Fd, void* Buf, unsigned Count)
 {
     struct oodos_fs_rw B;
     unsigned E;
 
     if (Fd < 3) {
+        /* the console's line, at most 254 bytes, or -1 */
         return _oocc_read (Fd, (char*) Buf, Count);
     }
     B.len = sizeof (B);
@@ -40,5 +41,5 @@ int __fastcall__ read (int Fd, void* Buf, unsigned Count)
     if (E != 0) {
         return __oodos_fail (E);
     }
-    return (int) B.done;
+    return (ssize_t) B.done;
 }

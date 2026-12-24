@@ -20,7 +20,7 @@ OODOS's calls.
 
 POSIX's calls: every library builds `close`, `unlink` and `fileno`, each a module of its own. `oodos.lib` builds the
 rest of the file calls `<fcntl.h>` and `<unistd.h>` declare, `open`, `read`, `write`, `lseek`, `mkdir` and `rmdir`, on
-the descriptors stdio's streams have, and `getcwd`, `chdir`, `isatty`, `access`, `getpid`, `stat`, `utime`,
+the descriptors stdio's streams have (`read` and `write` give an `ssize_t`, 32 bits, `<sys/types.h>`'s), and `getcwd`, `chdir`, `isatty`, `access`, `getpid`, `stat`, `utime`,
 `realpath`, `spawnv` and `spawnvp`, `getenv`, `setenv` and `unsetenv`: [doc/oodos.md](../oodos.md), "Files, the
 console and the rest".
 
