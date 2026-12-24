@@ -3089,8 +3089,10 @@ static int SPControls (CodeSeg* S, const int* Key, unsigned V, unsigned First, u
 
 
 
-static int SPCounted (CodeSeg* S, const int* Key, unsigned First, unsigned Last)
-/* True if the loop First..Last is counted (see above) */
+static int SPCounted (CodeSeg* S, const int* Key, const unsigned* Tgt, unsigned First, unsigned Last)
+/* True if the loop First..Last is counted (see above); Tgt, each branch's
+** target's index (OptPromoteSlots)
+*/
 {
     unsigned V, K, J;
     for (V = First; V <= Last; ++V) {
@@ -3114,7 +3116,7 @@ static int SPCounted (CodeSeg* S, const int* Key, unsigned First, unsigned Last)
             if ((B->Info & OF_CBRA) == 0 || B->JumpTo == 0) {
                 continue;
             }
-            To = CS_GetEntryIndex (S, B->JumpTo->Owner);
+            To = Tgt[J];
             if ((To < First || To > Last || To == First) && SPControls (S, Key, V, First, J)) {
                 return 1;
             }
@@ -3125,35 +3127,40 @@ static int SPCounted (CodeSeg* S, const int* Key, unsigned First, unsigned Last)
 
 
 
-static void SPLoopWeights (CodeSeg* S, const int* Key, long* LoopW)
-/* Each insn's weight, by the kinds of the loops it is in (see above) */
+static void SPLoopWeights (CodeSeg* S, const int* Key, const unsigned* Tgt, long* LoopW)
+/* Each insn's weight, by the kinds of the loops it is in (see above). Tgt is
+** each branch's or jump's target's index, Count for any other insn
+** (OptPromoteSlots): found once, as CS_GetEntryIndex searches the whole
+** function, and asked here for every branch from every insn, it took a
+** function of about 140 lines (test/oodos/branches.c) past 40,000 million
+** cycles of CC65.816 (oocc#181)
+*/
 {
     unsigned Count = CS_GetEntryCount (S);
     unsigned First, I, K;
+    unsigned* LastTo = xmalloc (Count * sizeof (unsigned));
     for (I = 0; I < Count; ++I) {
         LoopW[I] = 1;
+        LastTo[I] = Count;
+    }
+    /* the last backward branch or jump to each insn, the insn itself or one after it */
+    for (I = 0; I < Count; ++I) {
+        if (Tgt[I] <= I) {
+            LastTo[Tgt[I]] = I;
+        }
     }
     for (First = 0; First < Count; ++First) {
-        unsigned Last = First;
-        int Any = 0;
+        unsigned Last = LastTo[First];
         long Wt;
-        /* the last backward branch or jump to First */
-        for (I = First; I < Count; ++I) {
-            const CodeEntry* E = CS_GetEntry (S, I);
-            if ((E->Info & (OF_CBRA | OF_UBRA)) != 0 && E->JumpTo != 0 &&
-                CS_GetEntryIndex (S, E->JumpTo->Owner) == First) {
-                Last = I;
-                Any = 1;
-            }
-        }
-        if (!Any) {
+        if (Last == Count) {
             continue;
         }
-        Wt = SPCounted (S, Key, First, Last)? SP_COUNTED : SP_DATAEXIT;
+        Wt = SPCounted (S, Key, Tgt, First, Last)? SP_COUNTED : SP_DATAEXIT;
         for (K = First; K <= Last; ++K) {
             LoopW[K] = LoopW[K] * Wt > SP_MAXWEIGHT? SP_MAXWEIGHT : LoopW[K] * Wt;
         }
     }
+    xfree (LastTo);
 }
 
 
@@ -3170,6 +3177,7 @@ static unsigned OptPromoteSlots (CodeSeg* S)
     int*  PWidth;
     int*  WordOf;               /* the word an operand or a push or pull is in, or -1 */
     long* LoopW;                /* what a use at each insn is worth: its loops' (SPLoopWeights) */
+    unsigned* Tgt;              /* a branch's or jump's target's index, else Count (oocc#181) */
     unsigned char* Grp;         /* in a move of S, after its TSC */
     unsigned* Work;
     unsigned Top = 0;
@@ -3197,11 +3205,13 @@ static unsigned OptPromoteSlots (CodeSeg* S)
     LoopW  = xmalloc (Count * sizeof (long));
     Grp    = xmalloc (Count);
     Work   = xmalloc ((Count + 1) * sizeof (unsigned));
+    Tgt    = xmalloc (Count * sizeof (unsigned));
     memset (Grp, 0, Count);
     for (I = 0; I < Count; ++I) {
         Depth[I] = Key[I] = PKey[I] = SP_UNK;
         Width[I] = PWidth[I] = 0;
         WordOf[I] = -1;
+        Tgt[I] = Count;
     }
 
     /* The insns: each one known, and the direct page only by r0-r3 */
@@ -3215,6 +3225,9 @@ static unsigned OptPromoteSlots (CodeSeg* S)
         }
         if ((E->Info & (OF_CBRA | OF_UBRA)) != 0) {
             Ok = E->JumpTo != 0;
+            if (Ok) {
+                Tgt[I] = CS_GetEntryIndex (S, E->JumpTo->Owner);
+            }
         } else if (Is (E, "tsc") || Is (E, "tcs") || Is (E, "tcd") || Is (E, "tdc") ||
                    Is (E, "phb") || Is (E, "phd") || Is (E, "phk") || Is (E, "plb") ||
                    Is (E, "pld") || Is (E, "xce") || Is (E, "rti") || Is (E, "rts") ||
@@ -3254,10 +3267,10 @@ static unsigned OptPromoteSlots (CodeSeg* S)
             continue;
         }
         if ((E->Info & OF_UBRA) != 0) {
-            Next[Nexts++] = CS_GetEntryIndex (S, E->JumpTo->Owner);
+            Next[Nexts++] = Tgt[J];
         } else {
             if ((E->Info & OF_CBRA) != 0) {
-                Next[Nexts++] = CS_GetEntryIndex (S, E->JumpTo->Owner);
+                Next[Nexts++] = Tgt[J];
             }
             Next[Nexts++] = J + 1;
         }
@@ -3329,7 +3342,7 @@ static unsigned OptPromoteSlots (CodeSeg* S)
 
     /* What each word's moving gains, and what stops it */
     if (Ok) {
-        SPLoopWeights (S, Key, LoopW);
+        SPLoopWeights (S, Key, Tgt, LoopW);
     }
     for (I = 0; I < Count && Ok; ++I) {
         CodeEntry* E = CS_GetEntry (S, I);
@@ -3618,6 +3631,7 @@ static unsigned OptPromoteSlots (CodeSeg* S)
         Changes = 1;
     }
 
+    xfree (Tgt);
     xfree (Work);
     xfree (Grp);
     xfree (LoopW);
