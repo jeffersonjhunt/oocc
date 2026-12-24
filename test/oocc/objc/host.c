@@ -5,7 +5,9 @@
 ** The categories are linked by a constructor, as the runtime's are, which then sends +load as libsrc/objc/load.c does
 ** (oocc#183): each class's own, a superclass's first, then each category's, in the order the target's tables have; it
 ** runs before main.c's constructor, as the runtime's (priority 32) runs before C's. The protocols are baseclass.s's and
-** subclass.s's. */
+** subclass.s's. And (oocc#184) the object API, as libsrc/objc/'s members do it: a method an object lacks sends
+** doesNotRecognizeSelector: if its class has one, else says so and aborts; selectors made at run time are numbered on
+** from the table's. */
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -29,7 +31,9 @@ static const struct objc_method baseim[] = {
     { SEL_point_C, (IMP) base_point }
 };
 static const struct objc_method othercm[] = { { SEL_initialize, (IMP) other_initialize } };
-static const struct objc_method otherim[] = { { SEL_add_C, (IMP) other_add } };
+static const struct objc_method otherim[] = {
+    { SEL_add_C, (IMP) other_add }, { SEL_doesNotRecognizeSelector_C, (IMP) other_dnr }
+};
 static const struct objc_method subim[] = {
     { SEL_add_C, (IMP) sub_add }, { SEL_twice_C, (IMP) sub_twice }, { SEL_point_C, (IMP) sub_point }
 };
@@ -50,11 +54,12 @@ static const struct objc_protocol Adding = {
     Nil, "Adding", addingprotos, 1, addingm, 1, addingcm, 1, addingom, 1, addingocm, 1, 42, 0
 };
 static const struct objc_protocol Tripling = { Nil, "Tripling", 0, 0, triplingm, 1, 0, 0, 0, 0, 0, 0, 42, 0 };
+static const struct objc_protocol RootCopy = { Nil, "Root", 0, 0, rootm, 1, 0, 0, 0, 0, 0, 0, 42, 0 };
 
 const struct objc_class BaseMeta = { &BaseMeta, Nil, "Base", basecm, 3, 0, &basestate, 0, 0 };
 const struct objc_class Base = { &BaseMeta, Nil, "Base", baseim, 4, 4, &basestate, baseprotos, 1 };
 const struct objc_class OtherMeta = { &OtherMeta, Nil, "Other", othercm, 1, 0, &otherstate, 0, 0 };
-const struct objc_class Other = { &OtherMeta, Nil, "Other", otherim, 1, 4, &otherstate, otherprotos, 1 };
+const struct objc_class Other = { &OtherMeta, Nil, "Other", otherim, 2, 4, &otherstate, otherprotos, 1 };
 const struct objc_class SubMeta = { &BaseMeta, &BaseMeta, "Sub", subcm, 1, 0, &substate, 0, 0 };
 const struct objc_class Sub = { &SubMeta, &Base, "Sub", subim, 3, 4, &substate, 0, 0 };
 const struct objc_class PlainMeta = { &BaseMeta, &BaseMeta, "Plain", 0, 0, 0, &plainstate, 0, 0 };
@@ -64,8 +69,8 @@ static const struct objc_category Base_Extra = {
 };
 static const struct objc_category Other_Late = { &Other, "Late", 0, 0, latecm, 1, &latestate, 0, 0 };
 
-const Class BaseClass = &Base, SubClass = &Sub, OtherClass = &Other;
-const Proto RootProtocol = &Root, AddingProtocol = &Adding, TriplingProtocol = &Tripling;
+const Class BaseClass = &Base, SubClass = &Sub, OtherClass = &Other, PlainClass = &Plain;
+const Proto RootProtocol = &Root, AddingProtocol = &Adding, TriplingProtocol = &Tripling, RootCopyProtocol = &RootCopy;
 
 /* In the order of the target's tables: ld65 sorts by priority, then by name, both increasing (src/ld65/condes.c);
 ** subclass.s gives Sub and Plain priority 1, the others 7, so two subclasses come before their superclass, whose
@@ -74,7 +79,8 @@ const Proto RootProtocol = &Root, AddingProtocol = &Adding, TriplingProtocol = &
 static const Class classes[] = { &Plain, &Sub, &Base, &Other };
 static const struct objc_category *const categories[] = { &Base_Extra, &Other_Late };
 static const char *const names[] = {
-    0, "add:", "count:", "initialize", "kind:", "load", "point:", "sum:", "triple:", "twice:", "version:"
+    0, "add:", "count:", "doesNotRecognizeSelector:", "initialize", "kind:", "load", "point:", "sum:", "triple:",
+    "twice:", "version:"
 };
 
 static IMP search (const struct objc_method *m, unsigned n, SEL sel)
@@ -82,6 +88,16 @@ static IMP search (const struct objc_method *m, unsigned n, SEL sel)
     for (; n != 0; --n, ++m) {
         if (m->sel == sel) {
             return m->imp;
+        }
+    }
+    return 0;
+}
+
+static Method msearch (const struct objc_method *m, unsigned n, SEL sel)
+{
+    for (; n != 0; --n, ++m) {
+        if (m->sel == sel) {
+            return m;
         }
     }
     return 0;
@@ -123,24 +139,31 @@ __attribute__ ((constructor (101))) static void link (void)
     }
 }
 
-static IMP find (Class cls, SEL sel)
+static Method method (Class cls, SEL sel)
 {
     const struct objc_category *c;
-    IMP imp;
+    Method m;
 
     for (; cls != Nil; cls = cls->super_class) {
         for (c = cls->state->categories; c != 0; c = c->state->next) {
-            imp = cls->state->cls == cls ? search (c->methods, c->method_count, sel) :
-                                           search (c->class_methods, c->class_method_count, sel);
-            if (imp != 0) {
-                return imp;
+            m = cls->state->cls == cls ? msearch (c->methods, c->method_count, sel) :
+                                         msearch (c->class_methods, c->class_method_count, sel);
+            if (m != 0) {
+                return m;
             }
         }
-        if ((imp = search (cls->methods, cls->method_count, sel)) != 0) {
-            return imp;
+        if ((m = msearch (cls->methods, cls->method_count, sel)) != 0) {
+            return m;
         }
     }
     return 0;
+}
+
+static IMP find (Class cls, SEL sel)
+{
+    Method m = method (cls, sel);
+
+    return m != 0 ? m->imp : 0;
 }
 
 static void initialize (Class cls)
@@ -159,26 +182,46 @@ static void initialize (Class cls)
     }
 }
 
-static IMP lookup (Class cls, SEL sel)
+static void forward (id self, SEL sel)
+/* A method self lacks: its doesNotRecognizeSelector:, if its class has one; then say so and abort */
 {
-    IMP imp;
+    IMP imp = find (self->isa, SEL_doesNotRecognizeSelector_C);
 
-    initialize (cls->state->cls);
-    if ((imp = find (cls, sel)) == 0) {
-        fprintf (stderr, "objc: %s doesn't respond to %s\n", cls->name, sel_getName (sel));
-        abort ();
+    if (imp != 0) {
+        ((void (*) (id, SEL, SEL)) imp) (self, SEL_doesNotRecognizeSelector_C, sel);
     }
-    return imp;
+    fprintf (stderr, "objc: %s doesn't respond to %s\n", self->isa->name, sel_getName (sel));
+    abort ();
+}
+
+static IMP lookup (Class cls, SEL sel)
+/* The method, or 0 (the caller forwards) */
+{
+    initialize (cls->state->cls);
+    return find (cls, sel);
 }
 
 int _objc_msgSend (id self, SEL sel, int x)
 {
-    return self == nil ? 0 : ((int (*) (id, SEL, int)) lookup (self->isa, sel)) (self, sel, x);
+    IMP imp;
+
+    if (self == nil) {
+        return 0;
+    }
+    if ((imp = lookup (self->isa, sel)) == 0) {
+        forward (self, sel);
+    }
+    return ((int (*) (id, SEL, int)) imp) (self, sel, x);
 }
 
 struct pt send_point (id self, SEL sel, int k)
 {
-    return ((struct pt (*) (id, SEL, int)) lookup (self->isa, sel)) (self, sel, k);
+    IMP imp = lookup (self->isa, sel);
+
+    if (imp == 0) {
+        forward (self, sel);
+    }
+    return ((struct pt (*) (id, SEL, int)) imp) (self, sel, k);
 }
 
 int send_sum (id self, SEL sel, int n, ...)
@@ -186,13 +229,17 @@ int send_sum (id self, SEL sel, int n, ...)
     va_list ap;
     int a[4] = { 0, 0, 0, 0 };
     int i;
+    IMP imp = lookup (self->isa, sel);
 
+    if (imp == 0) {
+        forward (self, sel);
+    }
     va_start (ap, n);
     for (i = 0; i < n && i < 4; ++i) {
         a[i] = va_arg (ap, int);
     }
     va_end (ap);
-    return ((int (*) (id, SEL, int, ...)) lookup (self->isa, sel)) (self, sel, n, a[0], a[1], a[2], a[3]);
+    return ((int (*) (id, SEL, int, ...)) imp) (self, sel, n, a[0], a[1], a[2], a[3]);
 }
 
 int super_add (id self, SEL sel, int x)
@@ -209,9 +256,43 @@ void _objc_flush (void)
 {
 }
 
+/* Selectors made at run time (sel_registerName), numbered on from the table's */
+static char **made;
+static unsigned nmade;
+
 const char *sel_getName (SEL sel)
 {
-    return names[sel / 8];
+    if (sel != 0 && sel % 8 == 0 && sel / 8 <= SEL_COUNT) {
+        return names[sel / 8];
+    }
+    if (sel % 8 == 0 && sel / 8 > SEL_COUNT && sel / 8 - SEL_COUNT - 1 < nmade) {
+        return made[sel / 8 - SEL_COUNT - 1];
+    }
+    return 0;
+}
+
+SEL sel_registerName (const char *name)
+{
+    unsigned i;
+
+    for (i = 1; i <= SEL_COUNT; ++i) {
+        if (strcmp (names[i], name) == 0) {
+            return (SEL) (i * 8);
+        }
+    }
+    for (i = 0; i < nmade; ++i) {
+        if (strcmp (made[i], name) == 0) {
+            return (SEL) ((SEL_COUNT + 1 + i) * 8);
+        }
+    }
+    made = realloc (made, (nmade + 1) * sizeof made[0]);
+    made[nmade] = strcpy (malloc (strlen (name) + 1), name);
+    return (SEL) ((SEL_COUNT + 1 + nmade++) * 8);
+}
+
+SEL sel_getUid (const char *name)
+{
+    return sel_registerName (name);
 }
 
 Class objc_getClass (const char *name)
@@ -224,4 +305,137 @@ Class objc_getClass (const char *name)
         }
     }
     return Nil;
+}
+
+id class_createInstance (Class cls, size_t extra)
+{
+    id obj;
+
+    /* instance_size counts the target's 4-byte isa: the host's is a pointer */
+    if (cls == Nil || (obj = calloc (1, cls->instance_size - 4 + sizeof (struct objc_object) + extra)) == 0) {
+        return nil;
+    }
+    obj->isa = cls;
+    return obj;
+}
+
+id object_dispose (id obj)
+{
+    free (obj);
+    return nil;
+}
+
+Class object_getClass (id obj)
+{
+    return obj != nil ? obj->isa : Nil;
+}
+
+Class class_getSuperclass (Class cls)
+{
+    return cls != Nil ? cls->super_class : Nil;
+}
+
+const char *class_getName (Class cls)
+{
+    return cls != Nil ? cls->name : "nil";
+}
+
+Method class_getInstanceMethod (Class cls, SEL sel)
+{
+    return method (cls, sel);
+}
+
+BOOL class_respondsToSelector (Class cls, SEL sel)
+{
+    return method (cls, sel) != 0;
+}
+
+static void forwarder (id self, SEL sel)
+{
+    forward (self, sel);
+}
+
+IMP class_getMethodImplementation (Class cls, SEL sel)
+{
+    IMP imp;
+
+    if (cls == Nil) {
+        return 0;
+    }
+    imp = find (cls, sel);
+    return imp != 0 ? imp : (IMP) forwarder;
+}
+
+static int sameproto (Proto a, Proto b)
+{
+    return a == b || strcmp (a->name, b->name) == 0;
+}
+
+BOOL protocol_conformsToProtocol (Proto proto, Proto other)
+{
+    unsigned i;
+
+    if (proto == 0 || other == 0) {
+        return NO;
+    }
+    if (sameproto (proto, other)) {
+        return YES;
+    }
+    for (i = 0; i < proto->protocol_count; ++i) {
+        if (protocol_conformsToProtocol (proto->protocols[i], other)) {
+            return YES;
+        }
+    }
+    return NO;
+}
+
+static BOOL inlist (const Proto *l, unsigned n, Proto want)
+{
+    for (; n != 0; --n, ++l) {
+        if (protocol_conformsToProtocol (*l, want)) {
+            return YES;
+        }
+    }
+    return NO;
+}
+
+BOOL class_conformsToProtocol (Class cls, Proto protocol)
+{
+    const struct objc_category *c;
+
+    if (protocol == 0) {
+        return NO;
+    }
+    for (; cls != Nil; cls = cls->super_class) {
+        if (inlist (cls->protocols, cls->protocol_count, protocol)) {
+            return YES;
+        }
+        for (c = cls->state->categories; c != 0; c = c->state->next) {
+            if (inlist (c->protocols, c->protocol_count, protocol)) {
+                return YES;
+            }
+        }
+    }
+    return NO;
+}
+
+const char *protocol_getName (Proto proto)
+{
+    return proto->name;
+}
+
+static long nilmethod (void)
+{
+    return 0;
+}
+
+IMP objc_msg_lookup (id self, SEL sel)
+{
+    IMP imp;
+
+    if (self == nil) {
+        return (IMP) nilmethod;
+    }
+    imp = lookup (self->isa, sel);
+    return imp != 0 ? imp : (IMP) forwarder;
 }

@@ -44,13 +44,20 @@ r2      = $08
 .endmacro
 
 ; The miss: save the pair KEEP (r0: self; r2: the hidden address) on the stack, call __objc_lookup (Class, SEL, the
-; entry's offset) with the class's low word in Y and its bank the receiver's isa's (all classes share a bank), and
-; push the method it returns less 1, as probe does. SELOFF is the selector's offset at entry.
+; entry's offset, bit 15 set for a _stk entry's send, so that a method not found is __objc_forward_stk's) with the
+; class's low word in Y and its bank the receiver's isa's (all classes share a bank), and push the method it returns
+; less 1, as probe does. SELOFF is the selector's offset at entry.
 .macro  lookup  keep, seloff
         sty     r1
         pei     (keep+2)
         pei     (keep)
+.if keep = r2
+        txa
+        ora     #$8000
+        pha                             ; the entry's offset, a _stk entry's: the third argument
+.else
         phx                             ; the entry's offset: the third argument
+.endif
         lda     seloff+6,s              ; _cmd: the second
         pha
         ldy     #2

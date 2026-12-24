@@ -4,11 +4,12 @@
 ; constant, in OBJC_CLASS (every class record of a program in one bank), each class listed in ld65's table of classes
 ; (.CONDES type 5); their method lists and names in OBJC_CONST, in any bank; their selectors ld65's (SELECTORS); each
 ; class's state in DATA, shared with its metaclass. Two protocols (oocc#183), in OBJC_CONST: Root, with an instance
-; method, and Adding, which adopts Root, with a method, a class method and an optional one of each; Base adopts
-; Adding, Other Root. Base has a +load (its metaclass's method list), Other none; Late, a category of Other, has one.
-; Each module that writes records imports the runtime's __objc_abi_2, so that one written for another layout fails to
-; link. And what C can't write: each class's and protocol's far address, for main.c, and the names with the
-; prototypes main.c calls the _stk entry by. subclass.s has Sub, Plain and a category of Base.
+; method, and Adding, which adopts Root, with a method, a class method and an optional one of each; Base adopts Adding,
+; Other Root; Other has a doesNotRecognizeSelector: of its own (oocc#184). Base has a +load (its metaclass's method
+; list), Other none; Late, a category of Other, has one. Each module that writes records imports the runtime's
+; __objc_abi_2, so that one written for another layout fails to link. And what C can't write: each class's and
+; protocol's far address, for main.c, and the names with the prototypes main.c calls the _stk entry by. subclass.s has
+; Sub, Plain and a category of Base.
 
         .setcpu "65816"
         .a16
@@ -21,7 +22,7 @@
         .condes _Other_Late, 6
         .import _late_load
         .import _base_add, _base_kind, _base_sum, _base_point, _base_initialize, _base_count, _base_load
-        .import _other_add, _other_initialize
+        .import _other_add, _other_initialize, _other_dnr, __sel_doesNotRecognizeSelector_C
         .import __sel_add_C, __sel_kind_C, __sel_sum_C, __sel_point_C, __sel_initialize, __sel_count_C, __sel_load
         .import __sel_version_C
         .import __objc_msgSend_stk
@@ -84,7 +85,7 @@ _BaseMeta:
 _Base:  class   _BaseMeta, 0, basename, baseim, 4, 4, basestate, baseprotos, 1
 _OtherMeta:
         class   _OtherMeta, 0, othername, othercm, 1, 0, otherstate, 0, 0
-_Other: class   _OtherMeta, 0, othername, otherim, 1, 4, otherstate, otherprotos, 1
+_Other: class   _OtherMeta, 0, othername, otherim, 2, 4, otherstate, otherprotos, 1
 
         .segment "OBJC_CONST"
 
@@ -99,6 +100,7 @@ othercm:
         method  __sel_initialize, _other_initialize
 otherim:
         method  __sel_add_C, _other_add
+        method  __sel_doesNotRecognizeSelector_C, _other_dnr
 
 basename:
         .asciiz "Base"

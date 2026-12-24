@@ -24,13 +24,17 @@ OBJC_SELECTOR (point_C);
 OBJC_SELECTOR (sum_C);
 OBJC_SELECTOR (triple_C);
 OBJC_SELECTOR (version_C);
+OBJC_SELECTOR (doesNotRecognizeSelector_C);
+OBJC_SELECTOR (load);
 
 /* The classes (in a far bank: C can't name them, so each is a far pointer the records' module gives) */
 extern const Class BaseClass, SubClass, OtherClass;
+extern const Class PlainClass;          /* Base's subclass with no methods (subclass.s) */
 
 /* The protocols (oocc#183), the same way: Root, Adding <Root> (adopted by Base) and Tripling (by Base's category) */
 typedef const struct objc_protocol __far *Proto;
 extern const Proto RootProtocol, AddingProtocol, TriplingProtocol;
+extern const Proto RootCopyProtocol;    /* a second copy of Root's record, another module's (oocc#184) */
 
 /* The sends, each entry by the prototype of the methods it reaches here */
 int _objc_msgSend (id self, SEL sel, int x);
@@ -61,11 +65,16 @@ void extra_load (id self, SEL sel);
 void late_load (id self, SEL sel);
 int other_add (id self, SEL sel, int x);
 void other_initialize (id self, SEL sel);
+void other_dnr (id self, SEL sel, SEL missing);
 int sub_add (id self, SEL sel, int x);
 int sub_twice (id self, SEL sel, int x);
 struct pt sub_point (id self, SEL sel, int k);
 int extra_kind (id self, SEL sel, int x);
 int extra_triple (id self, SEL sel, int x);
 int extra_version (id self, SEL sel, int x);
+
+/* Each check's result, printed with its number (main.c); and the object API's checks (api.c, oocc#184) */
+void check (int n, int got, int want);
+void api (void);
 
 #endif

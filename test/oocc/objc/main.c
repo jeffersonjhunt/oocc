@@ -194,7 +194,7 @@ static int sels (const SEL __far *l, unsigned n)
 
 static int failed;
 
-static void check (int n, int got, int want)
+void check (int n, int got, int want)
 /* Say check n's result; the first that isn't what it should be is the exit code */
 {
     printf ("%d: %d\n", n, got);
@@ -318,5 +318,7 @@ int main (void)
     check (64, ctor_seq, 1234);                                         /* before C's constructors */
     check (65, load_inits, 0);                                          /* no +initialize sent by them */
     check (66, load_wrong, 0);                                          /* each with its class as self */
+
+    api ();
     return failed;
 }

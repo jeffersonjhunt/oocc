@@ -1,17 +1,17 @@
 ; oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
-; sub.c's classes, as baseclass.s's are written, in a module of their own: Sub, a subclass of baseclass.s's Base,
-; with its metaclass, and a +load of its own; and Extra, a category of Base (30 bytes, in OBJC_CONST, listed in ld65's
-; table of categories, .CONDES type 6), whose state is in BSS, which adds a +load and two protocols to Base:
-; Tripling, a protocol of this module's (triple:), and baseclass.s's Root (oocc#183). And what C can't write: Sub's
-; and Tripling's far addresses, and the super sends of Sub's methods (Y the low word of the class to search from).
-; Plain, a subclass of Base with no methods and no +load, whose +load Base's must not be sent for (oocc#183).
-; Sub and Plain are listed at priority 1, so that ld65's table of classes, sorted by priority and then by name, both
-; increasing, has them before Base: +load must still go to Base first.
+; sub.c's classes, as baseclass.s's are written, in a module of their own: Sub, a subclass of baseclass.s's Base, with
+; its metaclass, and a +load of its own; and Extra, a category of Base (30 bytes, in OBJC_CONST, listed in ld65's table
+; of categories, .CONDES type 6), whose state is in BSS, which adds a +load and two protocols to Base: Tripling, a
+; protocol of this module's (triple:), and baseclass.s's Root (oocc#183). And what C can't write: Sub's and Tripling's
+; (and a second copy of Root's) far addresses, and the super sends of Sub's methods (Y the low word of the class to
+; search from). Plain, a subclass of Base with no methods and no +load, whose +load Base's must not be sent for
+; (oocc#183). Sub and Plain are listed at priority 1, so that ld65's table of classes, sorted by priority and then by
+; name, both increasing, has them before Base: +load must still go to Base first.
 
         .setcpu "65816"
         .a16
         .i16
-        .export _SubMeta, _SubClass, _TriplingProtocol, _super_add, _super_point
+        .export _SubMeta, _SubClass, _PlainClass, _TriplingProtocol, _RootCopyProtocol, _super_add, _super_point
         .forceimport __objc_abi_2       ; the records' layout: spec/abi-65816.md section 14
         .condes _Sub, 5, 1              ; before Base in the table (above)
         .condes _Plain, 5, 1
@@ -121,6 +121,15 @@ extraname:
 triplingname:
         .asciiz "Tripling"
 
+; A second copy of baseclass.s's Root, as a module of its own may write it (spec/abi-65816.md section 14): the same
+; protocol by its name, at another address (oocc#184)
+rootcopy:
+        protocol rootcopyname, 0, 0, rootcopym, 1, 0, 0, 0, 0, 0, 0
+rootcopym:
+        .word   __sel_kind_C
+rootcopyname:
+        .asciiz "Root"
+
         .segment "DATA"
 
 substate:
@@ -135,13 +144,17 @@ extrastate:
 
         .segment "RODATA"
 
-; const Class SubClass
+; const Class SubClass, PlainClass
 _SubClass:
         far     _Sub
+_PlainClass:
+        far     _Plain
 
 ; const Proto TriplingProtocol
 _TriplingProtocol:
         far     _Tripling
+_RootCopyProtocol:
+        far     rootcopy
 
         .segment "CODE"
 
