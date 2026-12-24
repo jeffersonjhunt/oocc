@@ -32,6 +32,11 @@ typedef struct objc_object {
 /* A method's address, cast to the method's own type to call it */
 typedef void (*IMP) (void);
 
+/* The records' layout (spec/abi-65816.md section 14): the runtime exports
+** __objc_abi_2, and every module that writes records imports it (in ca65,
+** .forceimport), so that records written for another layout fail to link.
+*/
+
 #define nil ((id) 0)
 #define Nil ((Class) 0)
 
@@ -52,18 +57,47 @@ struct objc_method {
 
 struct objc_category;
 
+/* A protocol: 42 bytes, constant, in the segment OBJC_CONST. Its selector
+** lists are of SELs (2 bytes each): the methods an adopter must have, the
+** class methods it must have, and the optional ones of each. A protocol it
+** adopts is in its protocols list. Its identity is its name: each module may
+** have its own copy, so two are the same protocol if their addresses or else
+** their names are the same.
+*/
+struct objc_protocol {
+    Class                               isa;            /* Nil (until a Protocol class) */
+    const char __far                    *name;
+    const struct objc_protocol __far * const __far *protocols;  /* those it adopts */
+    unsigned                            protocol_count;
+    const SEL __far                     *methods;       /* required instance methods */
+    unsigned                            method_count;
+    const SEL __far                     *class_methods; /* required class methods */
+    unsigned                            class_method_count;
+    const SEL __far                     *optional_methods;
+    unsigned                            optional_method_count;
+    const SEL __far                     *optional_class_methods;
+    unsigned                            optional_class_method_count;
+    unsigned                            size;           /* the record's size in bytes: 42 */
+    unsigned                            flags;          /* none yet: 0 */
+};
+
 /* What changes of a class: in RAM, one a class, shared with its metaclass */
-#define OBJC_INITIALIZED        0x0001
+#define OBJC_INITIALIZED        0x0001          /* +initialize has been sent */
+#define OBJC_LOADED             0x0002          /* +load has been sent */
 struct objc_class_state {
-    unsigned                            flags;          /* OBJC_INITIALIZED once +initialize is sent */
+    unsigned                            flags;          /* OBJC_INITIALIZED, OBJC_LOADED */
     Class                               cls;            /* the class (not the metaclass) */
     const struct objc_category __far    *categories;    /* its categories, linked before main(); Nil at first */
 };
 
-/* A class or a metaclass: 24 bytes, constant, in the segment OBJC_CLASS. Every
+/* A class or a metaclass: 30 bytes, constant, in the segment OBJC_CLASS. Every
 ** class and metaclass of a program is in one bank, so the low word of its
 ** address names it. Each class (not a metaclass) is listed in ld65's table of
 ** classes, .CONDES type 5: __OBJC_CLASSTAB__, __OBJC_CLASSCOUNT__ entries.
+** Before main(), after the categories are linked, the runtime sends +load to
+** each class that has one of its own (its metaclass's method list, not a
+** category's or its superclass's), a superclass before its subclasses, then
+** to each category that has one (its class methods).
 */
 struct objc_class {
     Class                               isa;            /* the metaclass (a metaclass's: the root's) */
@@ -73,6 +107,8 @@ struct objc_class {
     unsigned                            method_count;
     unsigned                            instance_size;
     struct objc_class_state __far       *state;
+    const struct objc_protocol __far * const __far *protocols;  /* those it adopts (a metaclass's: none) */
+    unsigned                            protocol_count;
 };
 
 /* What changes of a category: in RAM (BSS), one a category */
@@ -80,7 +116,7 @@ struct objc_category_state {
     const struct objc_category __far    *next;          /* the class's next category */
 };
 
-/* A category: 24 bytes, constant, in the segment OBJC_CONST, listed in ld65's
+/* A category: 30 bytes, constant, in the segment OBJC_CONST, listed in ld65's
 ** table of categories, .CONDES type 6: __OBJC_CATTAB__, __OBJC_CATCOUNT__
 ** entries. Before main(), the runtime (a constructor of priority 32) links
 ** each into its class's state record. A send searches a class's categories'
@@ -95,6 +131,8 @@ struct objc_category {
     const struct objc_method __far      *class_methods;
     unsigned                            class_method_count;
     struct objc_category_state __far    *state;
+    const struct objc_protocol __far * const __far *protocols;  /* those it adds to its class */
+    unsigned                            protocol_count;
 };
 
 /* The class named name, from ld65's table of classes; Nil if there is none */
