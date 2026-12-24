@@ -101,6 +101,43 @@ this):
   A stream on a file is fully buffered, with 2 KB from the heap: what is written reaches the file when the buffer
   fills, and at `fflush`, `fseek`, `fclose` and the program's end (it was a line at a time before). A
   program ended by Break, or by a fault, loses what is still in its buffers; `setvbuf` changes a stream's buffering.
+- **POSIX's file calls** (`<fcntl.h>`, `<unistd.h>`; from oocc 1.13): `open`, `read`, `write`, `lseek`, `close`,
+  `unlink`, `mkdir` and `rmdir`, and `<stdio.h>`'s `remove` and `fileno`, over OODOS's file calls, so a program
+  ported from a POSIX system needs no file layer of its own.
+  - **One set of descriptors**, stdio's: 0, 1 and 2 are the console, stdin, stdout and stderr, and a file's
+    descriptor is its OODOS handle plus 2 (3 to 34), whether `open` or `fopen` opened it. `fileno(stdout)` is 1,
+    and `read(fileno(fp), ...)` reads `fp`'s file (past what `fp`'s buffer holds). `read(0, ...)` reads the console
+    as `stdin` does, a line at a time from the same line; `write(1, ...)` and `write(2, ...)` go where `stdout`
+    and `stderr` go. `stdout` is line-buffered: `printf` with a newline, then `write(1, ...)`, come out in that
+    order; a line not ended comes out after `write`'s bytes unless `fflush(stdout)` comes first. `close` of 0 to 2
+    does nothing and gives 0.
+  - **`open`**: `O_RDONLY`, `O_WRONLY` or `O_RDWR`; `O_CREAT`, and `O_EXCL` with it (`EEXIST` if the file is
+    there); `O_TRUNC` and `O_APPEND` (each write at the end, wherever `lseek` put the position), with write access,
+    and left out without it. The mode argument is taken and not used: OODOS has no permissions. A folder opens
+    read-only, and `read` on it is `EISDIR`.
+  - **`lseek`**: `SEEK_SET`, `SEEK_CUR` and `SEEK_END`, the new position. Past the end is allowed: `read` there
+    gives 0, and `write` there leaves a gap of zeros. The console's descriptors are `ESPIPE`.
+  - **`read` and `write`** move up to 65,535 bytes a call; the result is an `int`, so past 32,767 it is negative as
+    an `int` and right as an `unsigned`. `write` writes them all, or fails.
+  - **`unlink`** deletes a file, or an empty folder (as `remove` does, which calls it); **`rmdir`** only a folder
+    (a file is `ENOTDIR`). `mkdir`'s mode argument is not used either.
+  - **Linking**: each call is a module of its own, so a program links only the calls it makes (the console's code
+    comes with `read` and `write`), and a program with its own of any (`close`, say) still links.
+  - **`errno`**: OODOS's error, by this table (`libsrc/oodos/oserr.c`), for these calls and stdio's. On a
+    descriptor, a handle not open, or not open for that (a write on `O_RDONLY`), is `EBADF`.
+
+    | OODOS | errno | | OODOS | errno |
+    |---|---|---|---|---|
+    | `E_NOTFOUND` | `ENOENT` (`EBADF` on a descriptor) | | `E_NOSPACE` | `ENOSPC` |
+    | `E_EXISTS` | `EEXIST` | | `E_WPROT` | `EROFS` |
+    | `E_NOTDIR` | `ENOTDIR` | | `E_NOMEM` | `ENOMEM` |
+    | `E_ISDIR` | `EISDIR` | | `E_BADNAME`, `E_BADARG` | `EINVAL` (`EBADF` on `read`'s and `write`'s descriptor) |
+    | `E_NOTEMPTY` | `ENOTEMPTY` | | `E_BUSY` | `EBUSY` (deleting a file that is open) |
+    | `E_FULL` | `EMFILE` (32 handles open) | | anything else | `EIO` |
+
+    And the library's own: `EBADF` for a negative descriptor, `read` of 1 or 2 and `write` of 0; `EINVAL` for
+    `open` with no access bits, `lseek` with an unknown whence or to before 0; `ESPIPE`, `lseek` on the console.
+  - Not built: `creat`, `syncfs` and `fdopen` (not declared).
 - **The console.** `stdin`, `stdout` and `stderr` are the console. `\n` goes out as CR LF. Input comes a line at a
   time, echoed: Backspace takes a character back, Return ends the line as `\n`, and Ctrl-D at a line's start is the
   end of the file. So is ^Z ($1A), anywhere in a line: what was typed before it is read first, then the end of the

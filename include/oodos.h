@@ -40,6 +40,7 @@ extern unsigned oodos_x;
 #define FS_WRITE        0x0307u
 #define FS_SEEK         0x0308u
 #define FS_TRUNCATE     0x0309u
+#define FS_MKDIR        0x030Du
 #define FS_DELETE       0x030Eu
 #define FS_RENAME       0x030Fu
 #define FS_CHDIR        0x0310u

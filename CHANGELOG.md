@@ -3,6 +3,21 @@
 oocc's releases, newest first, and what has changed on main since the last. Each release's full notes are on its
 tag's Gitea release.
 
+## Unreleased
+
+- **POSIX's file calls, built for OODOS, on one set of descriptors with stdio** (oocc#174). `oodos.lib` builds
+  `open` (`O_RDONLY`, `O_WRONLY`, `O_RDWR`, `O_CREAT`, `O_EXCL`, `O_TRUNC`, `O_APPEND`; the mode argument taken and
+  not used), `read`, `write`, `lseek`, `close`, `unlink`, `mkdir` and `rmdir`, over OODOS's file calls, each setting
+  `errno` from OODOS's error by the table doc/oodos.md gives (`EBADF` for a descriptor not open, or not open for
+  that). The descriptors are stdio's, as they were: 0 to 2 the console, a file's its OODOS handle plus 2, so
+  `read(0, ...)` reads the console as `stdin` does, `write(1, ...)` goes where `stdout` goes, and `fileno()`, new in
+  `<stdio.h>` (cc65's mode) in every library, gives a stream's descriptor for `read` and `write`. Each call is a
+  module of its own, and `close` and `unlink`, in one module with `isascii` and the byte swaps before, are a module
+  each in every library: a program with its own `close` now links beside the library's `remove`, which One Off
+  Doom's port couldn't (its requirement C6). A program that carries its own of any of these calls still links, and
+  stdio's numbering is unchanged. `test/oodos/files.c`, and `test/oodos/lean/`'s `ownclose.c`, `writeonly.c` and
+  `readfile.c`, whose maps run.sh checks.
+
 ## 1.12.0 (2026-12-23, tag `oocc-1.12.0`)
 
 Since 1.11.0: `-O2`, which unrolls counted loops by two, with `-O1`, `-Os` (for now `-O`'s code) and `#pragma

@@ -1,11 +1,11 @@
 /* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
 /* oocc: the rest of cc65's library beyond C that the native library gives (plans/c1e-libc.md, answer 6):
-** isascii(), cc65.h's mul20() and mul40(), arpa/inet.h's byte swaps, and unistd.h's close() and unlink() over
-** the system layer.
+** isascii(), cc65.h's mul20() and mul40(), and arpa/inet.h's byte swaps. unistd.h's close() and unlink() were
+** here; each is a module of its own now (close.c, unlink.c; oocc#174), so a program with its own close() links
+** beside the library's remove(), which calls unlink().
 */
 #include <ctype.h>
 #include <arpa/inet.h>
-#include "oocc_sys.h"
 
 int isascii (int c)
 {
@@ -41,14 +41,4 @@ long ntohl (long val)
 long htonl (long val)
 {
     return ntohl (val);
-}
-
-int close (int fd)
-{
-    return _oocc_close (fd);
-}
-
-int unlink (const char* name)
-{
-    return _oocc_remove (name);
 }

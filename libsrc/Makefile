@@ -227,11 +227,15 @@ $(LIBL) $(LIB2L) $(LIBD): $(FAR_L)
 # OODOS 2.x's (C6(a)): the large model's shared objects but its heap and OOCLib's fopen modes, and oodos/'s. argv is
 # mainargs.o and args.o, linked only for a main() that takes parameters (plans/lean-start.md). The POSIX functions
 # (getcwd ... spawn) are a module each, so a program with its own of any (D-Flat's getcwd and chdir) still links.
-# getenv is oodos/'s, in place of OOCLib's, which finds nothing; setenv and unsetenv a module of their own (oocc#158)
+# getenv is oodos/'s, in place of OOCLib's, which finds nothing; setenv and unsetenv a module of their own (oocc#158).
+# The POSIX file calls (open ... rmdir; oocc#174) are a module each too, on stdio's descriptors; close and unlink are
+# oodos/'s, in place of cc65/'s
 OODOS_OBJS := $(addprefix $(WRKD)/,crt0.o mainargs.o args.o oscall.o sys.o heap.o clock.o filemode.o oserr.o \
                 fattime.o getcwd.o chdir.o getpid.o isatty.o stat.o access.o utime.o realpath.o spawn.o ooap.o \
-                ooapop.o sixel.o sixquant.o getenv.o setenv.o)
-OODOS_SHARED := $(filter-out $(WRKL)/heap.o $(WRKL)/_OOCLIB_filemode.o $(WRKL)/getenv.o,$($(WRKL)_SHARED))
+                ooapop.o sixel.o sixquant.o getenv.o setenv.o open.o read.o write.o lseek.o close.o unlink.o \
+                mkdir.o rmdir.o)
+OODOS_SHARED := $(filter-out $(WRKL)/heap.o $(WRKL)/_OOCLIB_filemode.o $(WRKL)/getenv.o $(WRKL)/close.o \
+                $(WRKL)/unlink.o,$($(WRKL)_SHARED))
 
 $(LIBD): $(OODOS_SHARED) $(OODOS_OBJS) | $(TOP)/lib
 	$(RM) $@
