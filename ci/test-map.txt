@@ -211,9 +211,7 @@ test/oodos/hang.c                oodos-run oodos-cc
 test/oodos/lean/                 oodos-run
 test/oodos/ld65.sh               oodos-ld65
 test/oodos/kinds*                oodos-ld65
-test/oodos/cmp816.py             oodos-ld65
 test/oodos/banks.py              oodos-ld65
-test/oodos/oodos-mk.cfg          oodos-ld65
 test/oodos/*-o816.cfg            oodos-ld65
 test/oodos/                      oodos oodos-suites
 

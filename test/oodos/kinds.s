@@ -1,6 +1,6 @@
 ; oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
 ; oocc C6(a): every relocation ld65's .816 writer makes (src/ld65/o816.c), for test/oodos/ld65.sh: linked by ld65
-; with FORMAT o816 (kinds.cfg) and by mk816.py from ld65's per-segment links (kinds-mk.cfg), the two must agree.
+; with FORMAT o816 (kinds.cfg) and loaded at two placements by banks.py, against ld65's own links there.
         .setcpu "65816"
         .a16
         .i16
@@ -19,8 +19,8 @@ back:   jml     f:start         ; long, to its own segment
         .segment "CODE2"
 far:    lda     #<msg           ; a low byte: none
         lda     #.loword(far)
-        .byte   >msg, 0, ^msg   ; a byte's high byte, a byte's bank (apart: mk816.py reads a high byte with a bank
-                                ; byte after it as a long address, whichever fields they are)
+        .byte   >msg, 0, ^msg   ; a byte's high byte, a byte's bank (apart: oodos's retired mk816.py read a high
+                                ; byte with a bank byte after it as a long address, whichever fields they were)
         rtl
         .segment "RODATA"
 msg:    .byte   "hi", 0
