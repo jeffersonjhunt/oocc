@@ -53,6 +53,10 @@
 # variable it marks set but never read, and unusedsetok.c none (plans/unused-warn.md). test/oocc/err/regaddr.c must be
 # refused on each line it marks: the address of a register object (plans/clean-fork.md, unit 3's review U3R-3).
 # test/oocc/err/port32.c must warn on each line it marks, and port32ok.c on none (oocc#120, -W +port32).
+# c/intenums.c runs again compiled with --int-enums -DINT_ENUMS, and built so by cl65, every enum type int (oocc#173);
+# so does c/negenums.c, negative enum constants followed by implied ones (oocc#180), but not through cl65;
+# test/oocc/err/intenums.c must warn under --int-enums on each line it marks, an enum that can't be int, and on none
+# without it or with -W -int-enums.
 # test/oocc/err/farerr.c must be refused in MEDIUM on each line it marks (a far pointer made near without a cast, and
 # __far on an object), and test/oocc/err/farwarn.c compile there, warning on each line it marks (a far pointer cast
 # to a near one or a narrow integer): spec/abi-65816.md 9.10.
@@ -62,9 +66,10 @@
 # CODE2 (another bank), with early.s (a constructor of priority 20) and data2.s, linked by the model's config with a
 # far data table added (CONDES type 3, 4-byte entries), must exit 0, and say what the host's build of main.c and
 # other.c (gcc's constructors) says.
-# Objective-C (oocc#117, oocc#118), test/oocc/objc/: main.c and sub.c, with baseclass.s and subclass.s (three classes
-# and a category, constant in OBJC_CLASS and OBJC_CONST, across two modules), linked by the model's config, must exit
-# 0, and say what the host's build of main.c and sub.c with host.c (the same classes and a runtime in C) says.
+# Objective-C (oocc#117, oocc#118, oocc#183), test/oocc/objc/: main.c and sub.c, with baseclass.s and subclass.s (three
+# classes, a category and three protocols, constant in OBJC_CLASS and OBJC_CONST, across two modules, and a +load in
+# two classes and the category), linked by the model's config, must exit 0, and say what the host's build of main.c
+# and sub.c with host.c (the same classes and a runtime in C) says.
 # cl65 builds ret42.c for run816 in one line, its config and library named alone (found in cfg/ and lib/ beside
 # bin/) and the model by --model, and it must exit 42 (plans/clean-fork.md, unit 5's answers 3 and 4).
 # The model options (spec/abi-65816.md 9.1): cc65 -t oodos with --model medium, in either order, must stop at once,
@@ -103,10 +108,12 @@ INC="-I $H/../../include"
 [ -f "$L/$LIBNAME.lib" ] && [ -f "$L/$CFGNAME.cfg" ] ||
     { echo "no lib/$LIBNAME.lib: build it with make lib" >&2; exit 2; }
 
-# one FILE EXPECT [ARG...]: 0 if FILE built and, given the ARGs, exited EXPECT
+# one FILE EXPECT [ARG...]: 0 if FILE built and, given the ARGs, exited EXPECT; ONE_OPTS, the compiler's options more
+ONE_OPTS=
 one() {
     n=$(basename "$1" .c)
-    "$BIN/cc65" $MODEL $OOCC_OPT $INC -W -unused-param -o "$W/$n.s" "$1" &&
+    # shellcheck disable=SC2086 # ONE_OPTS is words
+    "$BIN/cc65" $MODEL $OOCC_OPT $ONE_OPTS $INC -W -unused-param -o "$W/$n.s" "$1" &&
     "$BIN/ca65" -o "$W/$n.o" "$W/$n.s" || return 1
     objs="$W/$n.o"
     if [ -f "${1%.c}.s" ]; then
@@ -199,6 +206,21 @@ for t in "$H"/c/*.c; do
         fail=$((fail + 1))
     fi
 done
+# oocc#173: c/intenums.c again under --int-enums, every enum type int, and oocc#180's c/negenums.c, negative enum
+# constants followed by implied ones, each from a folder of its own (its name its own)
+mkdir -p "$W/intenums"
+CYCLES=10000000
+ONE_OPTS="--int-enums -DINT_ENUMS"
+for n in intenums negenums; do
+    cp "$H/c/$n.c" "$W/intenums/$n-int.c"
+    if one "$W/intenums/$n-int.c" 0; then
+        pass=$((pass + 1))
+    else
+        echo "c/$n.c, --int-enums: failed (above)"
+        fail=$((fail + 1))
+    fi
+done
+ONE_OPTS=
 if [ $((pass + fail)) -eq 0 ]; then
     echo "FAIL: no native tests found in $H/c"
     rm -rf "$W"
@@ -469,6 +491,19 @@ else
     echo "cl65 -C $CFGNAME.cfg ret42.c $LIBNAME.lib: exit $rc, expected 42: $(cat "$W/cl65.log")"
     fail=$((fail + 1))
 fi
+# oocc#173: cl65 passes --int-enums to the compiler: c/intenums.c built by cl65 with it, and -DINT_ENUMS, exits 0
+set +e
+"$BIN/cl65" $MODEL $OOCC_OPT --int-enums -DINT_ENUMS -I "$H/../../include" -C "$CFGNAME.cfg" -o "$W/cl65ie.bin" \
+    "$H/c/intenums.c" "$LIBNAME.lib" >"$W/cl65ie.log" 2>&1 &&
+    "$RUN816" -x 10000000 "$W/cl65ie.bin" >>"$W/cl65ie.log" 2>&1
+rc=$?
+set -e
+if [ "$rc" -eq 0 ]; then
+    pass=$((pass + 1))
+else
+    echo "cl65 --int-enums intenums.c: exit $rc, expected 0: $(cat "$W/cl65ie.log")"
+    fail=$((fail + 1))
+fi
 # The checks that depend on neither the model nor -O run once, in MEDIUM without OOCC_OPT (ci/check.sh's first
 # run): the convention's calls, HelperReads's names, emptydef.s, err/'s files, the model options and the bare names
 if [ "${OOCC_MODEL:-medium}" != medium ] || [ -n "$OOCC_OPT" ]; then
@@ -690,6 +725,26 @@ if [ -n "$want" ] && [ "$(echo "$msgs" | lines Warning)" = "$want" ] &&
 else
     echo "err/port32.c: expected warnings on '$want' (by default '$wantdef'); with -W +port32: $msgs;" \
         "by default: $def; with --warnings-as-errors: $errs; port32ok.c: $ok"
+    fail=$((fail + 1))
+fi
+# test/oocc/err/intenums.c (oocc#173) must compile with --int-enums, warning that an enum keeps its type on exactly the
+# lines it marks WARN (each enum's constant farthest outside int's range), naming the tag where there is one, and with
+# no other message; without --int-enums, and with -W -int-enums, with no message at all
+want=$(grep -n 'WARN \*/' "$H/err/intenums.c" | cut -d: -f1 | tr '\n' ' ')
+msgs=$("$BIN/cc65" $MODEL $OOCC_OPT --int-enums -o "$W/intenumserr.s" "$H/err/intenums.c" 2>&1) || msgs="failed: $msgs"
+def=$("$BIN/cc65" $MODEL $OOCC_OPT -o "$W/intenumsdef.s" "$H/err/intenums.c" 2>&1) || def="failed: $def"
+off=$("$BIN/cc65" $MODEL $OOCC_OPT --int-enums -W -int-enums -o "$W/intenumsoff.s" "$H/err/intenums.c" 2>&1) ||
+    off="failed: $off"
+got=$(echo "$msgs" |
+    sed -n "s/^.*intenums\.c:\([0-9]*\): Warning: --int-enums: an enumerator is outside the range of 'int', .*/\1/p" |
+    tr '\n' ' ')
+if [ -n "$want" ] && [ "$got" = "$want" ] && [ "$(echo "$msgs" | wc -l | tr -d ' ')" -eq "$(echo "$want" | wc -w)" ] &&
+    echo "$msgs" | grep -q "intenums\.c:12: .*so the type of 'enum spread' is 'unsigned long'\$" &&
+    echo "$msgs" | grep -q "so this enum's type is 'unsigned int'\$" && [ -z "$def" ] && [ -z "$off" ]; then
+    pass=$((pass + 1))
+else
+    echo "err/intenums.c: with --int-enums, warnings on '$got', expected '$want': $msgs; without it: $def;" \
+        "with -W -int-enums: $off"
     fail=$((fail + 1))
 fi
 # The model options (spec/abi-65816.md 9.1). refused OPTIONS MESSAGE: cc65 OPTIONS stops at once with MESSAGE alone,

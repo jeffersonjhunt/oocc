@@ -10,8 +10,8 @@
 #   cc65/                   cc65's library beyond C: strdup(), rand()'s sequence, htons() ... (answer 6)
 #   time/                   cc65's time functions in C (zlib, altered versions, marked)
 #   conio/                  conio stubs for programs that clear the screen or wait for a key
-#   objc/                   2.0's groundwork (oocc#117, #118): the Objective-C messenger, its cache, its lookup and
-#                           the tables of classes and categories
+#   objc/                   2.0's groundwork (oocc#117, #118, #183): the Objective-C messenger, its cache, its lookup,
+#                           the tables of classes and categories, +load and the records' layout symbol
 #   crt0.s, rt816.s         the startup code and the runtime helpers the code generator calls
 #   setjmp.s                setjmp() and longjmp()
 #   string/                 C3(a): memcpy(), memmove(), memset() and memcmp() in assembly, PDCLib's C out; 1.8:
@@ -117,7 +117,7 @@ C_SRCS :=                                                                       
 # Assembled once per model, but for the model-free rt816.s (MODEL_FREE), assembled once, into MEDIUM's folder
 S_SRCS := crt0.s rt816.s setjmp.s sys/host.s string/memcpy.s string/memmove.s string/memset.s string/memcmp.s \
           string/memchr.s string/strchr.s string/strrchr.s string/strcpy.s objc/msgsend.s objc/cache.s objc/selname.s \
-          objc/cattab.s objc/classtab.s
+          objc/cattab.s objc/classtab.s objc/abi.s
 MODEL_FREE := rt816.s
 
 # One object per source, named by its file (ar65 keeps modules by name, so no two sources share one)

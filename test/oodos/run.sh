@@ -57,9 +57,9 @@
 # CONDES.816 is test/oocc/condes/main.c and other.c (oocc#116): a constructor in each, run by crt0 before main(), one
 # of them calling malloc() and printf(); compared with the host's build (gcc's constructors) in the same way.
 #
-# OBJC.816 is test/oocc/objc/ (oocc#118, oocc#4's done-when): an Objective-C program of two modules, its classes and a
-# category constant in the .816's OBJC segment (lib/oodos.cfg), sent messages through oodos.lib's runtime; compared
-# with the host's build (host.c, a runtime in C) in the same way.
+# OBJC.816 is test/oocc/objc/ (oocc#118, oocc#4's done-when; oocc#183): an Objective-C program of two modules, its
+# classes, a category and protocols constant in the .816's OBJC segment (lib/oodos.cfg), sent +load and messages
+# through oodos.lib's runtime; compared with the host's build (host.c, a runtime in C) in the same way.
 #
 # DATABANK.816 (databank.c; plans/o816-layouts.md) is linked by lib/oodos.cfg with `align = $10000' on RODATA, so
 # that its data segment is bank-aligned: it says whether its code and data are in different banks and its data at

@@ -69,6 +69,7 @@ extern IntStack         WritableStrings;        /* Literal strings are r/w */
 extern IntStack         LocalStrings;           /* Emit string literals immediately */
 extern IntStack         StaticLocals;           /* Make local variables static */
 extern IntStack         SignedChars;            /* Use 'signed char' as the underlying type of 'char' */
+extern IntStack         IntEnums;               /* oocc#173: every enum type is int, as 16-bit DOS compilers */
 extern IntStack         Optimize;               /* Optimize flag: off, or an OPT_ level (oocc#127) */
 extern IntStack         CodeSizeFactor;         /* Size factor for generated code */
 

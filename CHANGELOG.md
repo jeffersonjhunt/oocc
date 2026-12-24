@@ -17,6 +17,36 @@ tag's Gitea release.
   Doom's port couldn't (its requirement C6). A program that carries its own of any of these calls still links, and
   stdio's numbering is unchanged. `test/oodos/files.c`, and `test/oodos/lean/`'s `ownclose.c`, `writeonly.c` and
   `readfile.c`, whose maps run.sh checks.
+- **CC65.816 compiles a function of many branches at -O in time** (oocc#181). PromoteSlots weighs each use of a stack
+  slot by the loops it is in, and found the loops by looking up every branch's target, from every insn, by a search
+  of the whole function: its cost grew with the cube of the function's size. A test function of about 140 lines and
+  many checks (One Off Doom's file calls' test) took CC65.816 on the OO-2 past 40,000 million cycles, cc.sh's limit
+  for a run, and the host's cc65 2,000 million instructions. Each target is now found once: the same function takes
+  CC65.816 about 3,600 million cycles and the host's cc65 160 million instructions. The code made is the same
+  (ci/identity.sh: SAME). `test/oodos/branches.c`, which test/oodos/cc.sh compiles with CC65.816 on the OO-2
+  at `-t oodos -O`, whatever its place in the list.
+- **`--int-enums` and `#pragma int-enums`: every enum type `int`** (oocc#173). By default an enum whose constants
+  fit in a byte is one byte, as in cc65; code written for a 16-bit DOS compiler (Borland's, Microsoft's) expects two,
+  and reads and writes its structs and files by `sizeof`. Under the option every enum type is `int`, two bytes and
+  signed: `struct { boolean b; int x; activetype a; }` is 6 bytes, as there, not 4. An enum with a constant outside
+  `int`'s range keeps its type and warns. cl65 passes the option on. No public header of the library, `os.h` or
+  OOGS's puts an enum type in its interface, so a program compiled with it links with them unchanged. The default is
+  unchanged: the same output for every program. doc/guide/cc65.md, "Enums"; `test/oocc/c/intenums.c`,
+  `test/oocc/err/intenums.c`.
+- **A negative enum constant followed by an implied one no longer stops the compiler** (oocc#180). `enum {a = -2,
+  b, c};` or `enum {E_X = -3, E_Y, E_Z};` gave "Internal compiler error: Unexpected failure with GetEnumeratorType"
+  on a 64-bit host, from upstream cc65 (only -1 worked); now `b` is -1 and `c` 0. Programs that compiled before are
+  unchanged. UPSTREAM-BUGS.md; `test/oocc/c/negenums.c`.
+- **Objective-C's runtime records protocols, and sends `+load` before `main()`** (oocc#183; 2.0's step A, a preview, not
+  yet frozen). A class or metaclass record and a category record grow from 24 bytes to 30: at their end, a list of the
+  protocols the class adopts or the category adds, and its count. A protocol record is new, 42 bytes in `OBJC_CONST`:
+  its name, the protocols it adopts, its required and optional instance and class methods as lists of selectors, its
+  size and its flags. The runtime exports `__objc_abi_2`, which every module that writes records must import
+  (`.forceimport`), so records written for another layout fail to link. Before `main()` and C's constructors, the
+  runtime's constructor sends `+load` to each class that has one of its own, a superclass before its subclasses, then to
+  each category that has one. Records written by hand for an earlier release's runtime must add the six bytes (0 and 0
+  for none) and the import; a program with no `+load` runs as before. spec/abi-65816.md section 14, `<objc/objc.h>`;
+  `test/oocc/objc`.
 
 ## 1.12.0 (2026-12-23, tag `oocc-1.12.0`)
 
