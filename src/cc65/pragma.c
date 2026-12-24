@@ -71,6 +71,7 @@ typedef enum {
     PRAGMA_CHARMAP,
     PRAGMA_CODE_NAME,
     PRAGMA_DATA_NAME,
+    PRAGMA_INT_ENUMS,
     PRAGMA_LOCAL_STRINGS,
     PRAGMA_MESSAGE,
     PRAGMA_OPTIMIZE,
@@ -96,6 +97,8 @@ static const struct Pragma {
     { "code_name",              PRAGMA_CODE_NAME          },
     { "data-name",              PRAGMA_DATA_NAME          },
     { "data_name",              PRAGMA_DATA_NAME          },
+    { "int-enums",              PRAGMA_INT_ENUMS          },
+    { "int_enums",              PRAGMA_INT_ENUMS          },
     { "local-strings",          PRAGMA_LOCAL_STRINGS      },
     { "local_strings",          PRAGMA_LOCAL_STRINGS      },
     { "message",                PRAGMA_MESSAGE            },
@@ -817,6 +820,13 @@ static void ParsePragmaString (StrBuf* B)
         case PRAGMA_DATA_NAME:
             /* TODO: PES_STMT or even PES_EXPR (PES_DECL) maybe? */
             SegNamePragma (PES_FUNC, PRAGMA_DATA_NAME, B);
+            break;
+
+        case PRAGMA_INT_ENUMS:
+            /* oocc#173: as --int-enums; an enum's type is chosen at its
+            ** closing brace, so the setting there is the one it takes
+            */
+            FlagPragma (PES_IMM, Pragma, B, &IntEnums);
             break;
 
         case PRAGMA_LOCAL_STRINGS:

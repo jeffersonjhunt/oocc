@@ -800,6 +800,10 @@ static SymEntry* ParseEnumSpec (const char* Name, unsigned* DSFlags)
     const Type*     MemberType  = type_int; /* default member type */
     SymFlags        Flags       = 0;
     unsigned        PrevErrorCount = ErrorCount;
+    int             IntEnumsHere;               /* oocc#173: --int-enums at the '}' */
+    unsigned long   WidestExcess = 0;           /* oocc#173: the farthest outside int's range, */
+    LineInfo*       WidestLI    = 0;            /* and its enumerator's line */
+    LineInfo*       IdentLI;
 
 
     if (CurTok.Tok != TOK_LCURLY) {
@@ -825,8 +829,14 @@ static SymEntry* ParseEnumSpec (const char* Name, unsigned* DSFlags)
             continue;
         }
 
-        /* Remember the identifier and skip it */
+        /* Remember the identifier and its line (held: the token's goes
+        ** with it), and skip it
+        */
         strcpy (Ident, CurTok.Ident);
+        IdentLI = GetDiagnosticLI ();
+        if (IdentLI) {
+            IdentLI = UseLineInfo (IdentLI);
+        }
         NextToken ();
 
         /* Check for an assigned value */
@@ -913,6 +923,29 @@ static SymEntry* ParseEnumSpec (const char* Name, unsigned* DSFlags)
             }
         }
 
+        /* oocc#173: remember the enumerator farthest outside int's range,
+        ** for --int-enums's warning
+        */
+        {
+            unsigned long Excess = 0;
+            if (!IsSigned || EnumVal >= 0) {
+                if ((unsigned long)EnumVal > (unsigned long)INT16_MAX) {
+                    Excess = (unsigned long)EnumVal - (unsigned long)INT16_MAX;
+                }
+            } else if (EnumVal < INT16_MIN) {
+                Excess = (unsigned long)((long)INT16_MIN - EnumVal);
+            }
+            if (Excess > WidestExcess && IdentLI != 0) {
+                if (WidestLI) {
+                    ReleaseLineInfo (WidestLI);
+                }
+                WidestExcess = Excess;
+                WidestLI     = IdentLI;
+            } else if (IdentLI) {
+                ReleaseLineInfo (IdentLI);
+            }
+        }
+
         /* Add an entry of the enumerator to the symbol table */
         AddConstSym (Ident, NewType, SC_DEF | SC_ENUMERATOR, EnumVal);
 
@@ -925,6 +958,10 @@ static SymEntry* ParseEnumSpec (const char* Name, unsigned* DSFlags)
         }
         NextToken ();
     }
+    /* oocc#173: the setting at the '}', read before the token after it,
+    ** which may be a pragma that the scanner runs as it reads it
+    */
+    IntEnumsHere = IS_Get (&IntEnums);
     ConsumeRCurly ();
 
     /* Check if there have been any members. Error if none */
@@ -934,6 +971,33 @@ static SymEntry* ParseEnumSpec (const char* Name, unsigned* DSFlags)
 
     /* This evaluates the underlying type of the whole enum */
     MemberType = GetEnumeratorType (MinConstant, MaxConstant, 0);
+    if (MemberType != 0 && IntEnumsHere) {
+        /* oocc#173: --int-enums (#pragma int-enums): every enum type is int,
+        ** as 16-bit DOS compilers lay enums out, so a struct holding one has
+        ** their layout. One with a constant outside int's range can't be
+        ** int: it keeps the type above, and says so (-W int-enums), at the
+        ** line of the enumerator farthest outside the range.
+        */
+        if (MinConstant >= INT16_MIN && MaxConstant <= (unsigned long)INT16_MAX) {
+            MemberType = type_int;
+        } else if (IS_Get (&WarnIntEnums)) {
+            LineInfo* LI = WidestLI ? WidestLI : GetDiagnosticLI ();
+            if (IsAnonName (Name)) {
+                LIWarning (EC_PARSER, LI,
+                           "--int-enums: an enumerator is outside the range of 'int', "
+                           "so this enum's type is '%s'",
+                           GetBasicTypeName (MemberType));
+            } else {
+                LIWarning (EC_PARSER, LI,
+                           "--int-enums: an enumerator is outside the range of 'int', "
+                           "so the type of 'enum %s' is '%s'",
+                           Name, GetBasicTypeName (MemberType));
+            }
+        }
+    }
+    if (WidestLI) {
+        ReleaseLineInfo (WidestLI);
+    }
     if (MemberType == 0) {
         /* It is very likely that the program is wrong */
         Error ("Enumeration values cannot be represented all as 'long'\n"

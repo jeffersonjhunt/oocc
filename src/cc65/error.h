@@ -93,6 +93,7 @@ extern IntStack WarnUnusedFunc;         /* - unused functions */
 extern IntStack WarnConstOverflow;      /* - overflow conversion of numerical constants */
 extern IntStack WarnFormat;             /* - oocc: printf and scanf formats that don't fit their arguments */
 extern IntStack WarnPort32;             /* - oocc: code ported from 32-bit machines (port32.c) */
+extern IntStack WarnIntEnums;           /* - oocc#173: an enum --int-enums can't make int */
 
 /* Forward */
 struct StrBuf;

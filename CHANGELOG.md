@@ -3,6 +3,17 @@
 oocc's releases, newest first, and what has changed on main since the last. Each release's full notes are on its
 tag's Gitea release.
 
+## Unreleased
+
+- **`--int-enums` and `#pragma int-enums`: every enum type `int`** (oocc#173). By default an enum whose constants
+  fit in a byte is one byte, as in cc65; code written for a 16-bit DOS compiler (Borland's, Microsoft's) expects two,
+  and reads and writes its structs and files by `sizeof`. Under the option every enum type is `int`, two bytes and
+  signed: `struct { boolean b; int x; activetype a; }` is 6 bytes, as there, not 4. An enum with a constant outside
+  `int`'s range keeps its type and warns. cl65 passes the option on. No public header of the library, `os.h` or
+  OOGS's puts an enum type in its interface, so a program compiled with it links with them unchanged. The default is
+  unchanged: the same output for every program. doc/guide/cc65.md, "Enums"; `test/oocc/c/intenums.c`,
+  `test/oocc/err/intenums.c`.
+
 ## 1.12.0 (2026-12-23, tag `oocc-1.12.0`)
 
 Since 1.11.0: `-O2`, which unrolls counted loops by two, with `-O1`, `-Os` (for now `-O`'s code) and `#pragma

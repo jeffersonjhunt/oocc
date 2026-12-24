@@ -121,6 +121,7 @@ static void Usage (void)
             "  --dep-target target\t\tUse this dependency target\n"
             "  --help\t\t\tHelp (this text)\n"
             "  --include-dir dir\t\tSet an include directory search path\n"
+            "  --int-enums\t\t\tMake enum types int where their constants fit (oocc)\n"
             "  --list-warnings\t\tList available warning types for -W\n"
             "  --local-strings\t\tEmit string literals immediately\n"
             "  --model model\t\t\tThe memory model: medium or large (oocc)\n"
@@ -522,6 +523,18 @@ static void OptDataModel (const char* Opt attribute ((unused)), const char* Arg)
 
 
 
+static void OptIntEnums (const char* Opt attribute ((unused)),
+                         const char* Arg attribute ((unused)))
+/* oocc#173: make every enum type int, two bytes and signed, as 16-bit DOS
+** compilers do, whatever its constants (one outside int's range keeps the
+** usual rule, and warns)
+*/
+{
+    IS_Set (&IntEnums, 1);
+}
+
+
+
 static void OptRodataName (const char* Opt attribute ((unused)), const char* Arg)
 /* Handle the --rodata-name option */
 {
@@ -680,6 +693,7 @@ int main (int argc, char* argv[])
         { "--data-model",           1,      OptDataModel            },
         { "--help",                 0,      OptHelp                 },
         { "--include-dir",          1,      OptIncludeDir           },
+        { "--int-enums",            0,      OptIntEnums             },
         { "--list-warnings",        0,      OptListWarnings         },
         { "--local-strings",        0,      OptLocalStrings         },
         { "--model",                1,      OptModel                },
