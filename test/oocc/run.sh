@@ -53,6 +53,9 @@
 # variable it marks set but never read, and unusedsetok.c none (plans/unused-warn.md). test/oocc/err/regaddr.c must be
 # refused on each line it marks: the address of a register object (plans/clean-fork.md, unit 3's review U3R-3).
 # test/oocc/err/port32.c must warn on each line it marks, and port32ok.c on none (oocc#120, -W +port32).
+# c/intenums.c runs again compiled with --int-enums -DINT_ENUMS, and built so by cl65, every enum type int (oocc#173);
+# test/oocc/err/intenums.c must warn under --int-enums on each line it marks, an enum that can't be int, and on none
+# without it.
 # test/oocc/err/farerr.c must be refused in MEDIUM on each line it marks (a far pointer made near without a cast, and
 # __far on an object), and test/oocc/err/farwarn.c compile there, warning on each line it marks (a far pointer cast
 # to a near one or a narrow integer): spec/abi-65816.md 9.10.
@@ -103,10 +106,12 @@ INC="-I $H/../../include"
 [ -f "$L/$LIBNAME.lib" ] && [ -f "$L/$CFGNAME.cfg" ] ||
     { echo "no lib/$LIBNAME.lib: build it with make lib" >&2; exit 2; }
 
-# one FILE EXPECT [ARG...]: 0 if FILE built and, given the ARGs, exited EXPECT
+# one FILE EXPECT [ARG...]: 0 if FILE built and, given the ARGs, exited EXPECT; ONE_OPTS, the compiler's options more
+ONE_OPTS=
 one() {
     n=$(basename "$1" .c)
-    "$BIN/cc65" $MODEL $OOCC_OPT $INC -W -unused-param -o "$W/$n.s" "$1" &&
+    # shellcheck disable=SC2086 # ONE_OPTS is words
+    "$BIN/cc65" $MODEL $OOCC_OPT $ONE_OPTS $INC -W -unused-param -o "$W/$n.s" "$1" &&
     "$BIN/ca65" -o "$W/$n.o" "$W/$n.s" || return 1
     objs="$W/$n.o"
     if [ -f "${1%.c}.s" ]; then
@@ -199,6 +204,18 @@ for t in "$H"/c/*.c; do
         fail=$((fail + 1))
     fi
 done
+# oocc#173: c/intenums.c again under --int-enums, every enum type int, from a folder of its own (its name its own)
+mkdir -p "$W/intenums"
+cp "$H/c/intenums.c" "$W/intenums/intenums-int.c"
+CYCLES=10000000
+ONE_OPTS="--int-enums -DINT_ENUMS"
+if one "$W/intenums/intenums-int.c" 0; then
+    pass=$((pass + 1))
+else
+    echo "c/intenums.c, --int-enums: failed (above)"
+    fail=$((fail + 1))
+fi
+ONE_OPTS=
 if [ $((pass + fail)) -eq 0 ]; then
     echo "FAIL: no native tests found in $H/c"
     rm -rf "$W"
@@ -469,6 +486,19 @@ else
     echo "cl65 -C $CFGNAME.cfg ret42.c $LIBNAME.lib: exit $rc, expected 42: $(cat "$W/cl65.log")"
     fail=$((fail + 1))
 fi
+# oocc#173: cl65 passes --int-enums to the compiler: c/intenums.c built by cl65 with it, and -DINT_ENUMS, exits 0
+set +e
+"$BIN/cl65" $MODEL $OOCC_OPT --int-enums -DINT_ENUMS -I "$H/../../include" -C "$CFGNAME.cfg" -o "$W/cl65ie.bin" \
+    "$H/c/intenums.c" "$LIBNAME.lib" >"$W/cl65ie.log" 2>&1 &&
+    "$RUN816" -x 10000000 "$W/cl65ie.bin" >>"$W/cl65ie.log" 2>&1
+rc=$?
+set -e
+if [ "$rc" -eq 0 ]; then
+    pass=$((pass + 1))
+else
+    echo "cl65 --int-enums intenums.c: exit $rc, expected 0: $(cat "$W/cl65ie.log")"
+    fail=$((fail + 1))
+fi
 # The checks that depend on neither the model nor -O run once, in MEDIUM without OOCC_OPT (ci/check.sh's first
 # run): the convention's calls, HelperReads's names, emptydef.s, err/'s files, the model options and the bare names
 if [ "${OOCC_MODEL:-medium}" != medium ] || [ -n "$OOCC_OPT" ]; then
@@ -690,6 +720,21 @@ if [ -n "$want" ] && [ "$(echo "$msgs" | lines Warning)" = "$want" ] &&
 else
     echo "err/port32.c: expected warnings on '$want' (by default '$wantdef'); with -W +port32: $msgs;" \
         "by default: $def; with --warnings-as-errors: $errs; port32ok.c: $ok"
+    fail=$((fail + 1))
+fi
+# test/oocc/err/intenums.c (oocc#173) must compile with --int-enums, warning that an enum keeps its type on exactly the
+# lines it marks WARN, and with no other message; without --int-enums, with no message at all
+want=$(grep -n 'WARN \*/' "$H/err/intenums.c" | cut -d: -f1 | tr '\n' ' ')
+msgs=$("$BIN/cc65" $MODEL $OOCC_OPT --int-enums -o "$W/intenumserr.s" "$H/err/intenums.c" 2>&1) || msgs="failed: $msgs"
+def=$("$BIN/cc65" $MODEL $OOCC_OPT -o "$W/intenumsdef.s" "$H/err/intenums.c" 2>&1) || def="failed: $def"
+got=$(echo "$msgs" |
+    sed -n "s/^.*intenums\.c:\([0-9]*\): Warning: --int-enums: an enumerator is outside the range of 'int', .*/\1/p" |
+    tr '\n' ' ')
+if [ -n "$want" ] && [ "$got" = "$want" ] && [ "$(echo "$msgs" | wc -l | tr -d ' ')" -eq "$(echo "$want" | wc -w)" ] &&
+    [ -z "$def" ]; then
+    pass=$((pass + 1))
+else
+    echo "err/intenums.c: with --int-enums, warnings on '$got', expected '$want': $msgs; without it: $def"
     fail=$((fail + 1))
 fi
 # The model options (spec/abi-65816.md 9.1). refused OPTIONS MESSAGE: cc65 OPTIONS stops at once with MESSAGE alone,

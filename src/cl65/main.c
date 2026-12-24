@@ -788,6 +788,7 @@ static void Usage (void)
             "  --force-import sym\t\tForce an import of symbol 'sym'\n"
             "  --help\t\t\tHelp (this text)\n"
             "  --include-dir dir\t\tSet a compiler include directory path\n"
+            "  --int-enums\t\t\tMake every enum type int (oocc)\n"
             "  --ld-args options\t\tPass options to the linker\n"
             "  --lib-path path\t\tSpecify a library search path\n"
             "  --list-targets\t\tList all available targets\n"
@@ -1177,6 +1178,15 @@ static void OptRodataName (const char* Opt attribute ((unused)), const char* Arg
 
 
 
+static void OptIntEnums (const char* Opt attribute ((unused)),
+                         const char* Arg attribute ((unused)))
+/* oocc#173: every enum type int: passed to the compiler */
+{
+    CmdAddArg (&CC65, "--int-enums");
+}
+
+
+
 static void OptSignedChars (const char* Opt attribute ((unused)),
                             const char* Arg attribute ((unused)))
 /* Make default characters signed */
@@ -1312,6 +1322,7 @@ int main (int argc, char* argv [])
         { "--force-import",        1, OptForceImport        },
         { "--help",                0, OptHelp               },
         { "--include-dir",         1, OptIncludeDir         },
+        { "--int-enums",           0, OptIntEnums           },
         { "--ld-args",             1, OptLdArgs             },
         { "--lib-path",            1, OptLibPath            },
         { "--list-targets",        0, OptListTargets        },

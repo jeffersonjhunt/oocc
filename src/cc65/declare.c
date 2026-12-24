@@ -934,6 +934,20 @@ static SymEntry* ParseEnumSpec (const char* Name, unsigned* DSFlags)
 
     /* This evaluates the underlying type of the whole enum */
     MemberType = GetEnumeratorType (MinConstant, MaxConstant, 0);
+    if (MemberType != 0 && IS_Get (&IntEnums)) {
+        /* oocc#173: --int-enums (#pragma int-enums): every enum type is int,
+        ** as 16-bit DOS compilers lay enums out, so a struct holding one has
+        ** their layout. One with a constant outside int's range can't be
+        ** int: it keeps the type above, and says so.
+        */
+        if (MinConstant >= INT16_MIN && MaxConstant <= (unsigned long)INT16_MAX) {
+            MemberType = type_int;
+        } else {
+            Warning ("--int-enums: an enumerator is outside the range of 'int', "
+                     "so this enum's type is '%s'",
+                     GetBasicTypeName (MemberType));
+        }
+    }
     if (MemberType == 0) {
         /* It is very likely that the program is wrong */
         Error ("Enumeration values cannot be represented all as 'long'\n"
