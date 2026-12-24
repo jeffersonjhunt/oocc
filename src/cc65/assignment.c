@@ -184,8 +184,16 @@ void DoIncDecBitField (ExprDesc* Expr, long Val, unsigned KeepResult)
     /* Fetch the lhs into the primary register if needed */
     LoadExpr (CF_NONE, Expr);
 
-    /* Handle for add and sub */
-    if (Val > 0) {
+    /* Handle for add and sub (oocc#176: a _Bool's ++ makes it 1, and its --
+    ** flips it, as the result of b + 1 and b - 1 made 0 or 1 would)
+    */
+    if (IsBoolTarget (Expr->Type)) {
+        if (Val > 0) {
+            g_or (Flags | CF_CONST, 1);
+        } else if (Val < 0) {
+            g_xor (Flags | CF_CONST, 1);
+        }
+    } else if (Val > 0) {
         g_inc (Flags | CF_CONST, Val);
     } else if (Val < 0) {
         g_dec (Flags | CF_CONST, -Val);
@@ -299,12 +307,18 @@ static void OpAssignBitField (const GenDesc* Gen, ExprDesc* Expr, const char* Op
     ** Beware: Expr2 may contain side effects, so there must not be
     ** code generated for Expr2.
     */
-    if (ED_IsConstAbsInt (&Expr2) && ED_CodeRangeIsEmpty (&Expr2)) {
+    if (ED_IsConstAbsInt (&Expr2) && ED_CodeRangeIsEmpty (&Expr2) &&
+        (Gen == 0 || !IsBoolTarget (Expr->Type))) {
 
+        /* (oocc#176: a _Bool's op= is not done here, but below, in the
+        ** promoted type, the result made 0 or 1)
+        */
         if (Gen == 0) {
 
-            /* Get the value and apply the mask */
-            uint32_t Val = (uint32_t)(Expr2.IVal & Mask);
+            /* Get the value and apply the mask (oocc#176: a _Bool's is
+            ** made 0 or 1 first)
+            */
+            uint32_t Val = (uint32_t)((IsBoolTarget (Expr->Type)? (Expr2.IVal != 0) : Expr2.IVal) & Mask);
 
             /* Load the whole data chunk containing the bits to be changed */
             LoadExpr (ChunkFlags, Expr);
@@ -410,6 +424,11 @@ static void OpAssignBitField (const GenDesc* Gen, ExprDesc* Expr, const char* Op
                     AdjustedFlags = g_typeadjust (AdjustedFlags, CG_TypeOf (Expr2.Type) | CF_CONST);
                 }
                 Gen->Func (g_typeadjust (Flags, AdjustedFlags), 0);
+            } else if (IsBoolTarget (Expr->Type)) {
+                /* oocc#176: the result made 0 or 1 */
+                CGFlags ResFlags = g_typeadjust (Flags, CG_TypeOf (Expr2.Type));
+                Gen->Func (ResFlags, 0);
+                g_tobool (ResFlags);
             } else {
                 Gen->Func (g_typeadjust (Flags, CG_TypeOf (Expr2.Type)), 0);
             }
@@ -526,8 +545,10 @@ static void OpAssignArithmetic (const GenDesc* Gen, ExprDesc* Expr, const char* 
         /* Special treatment if the value is constant.
         ** Beware: Expr2 may contain side effects, so there must not be
         ** code generated for Expr2.
+        ** oocc#176: not for a _Bool, which is operated on in the promoted
+        ** type (b += 0x10000L, b <<= 8), its result made 0 or 1 below
         */
-        if (ED_IsConstAbsInt (&Expr2) && ED_CodeRangeIsEmpty (&Expr2)) {
+        if (ED_IsConstAbsInt (&Expr2) && ED_CodeRangeIsEmpty (&Expr2) && !IsTypeBool (Expr->Type)) {
 
             /* Since we will operate with a constant, we can remove the push if
             ** the generator has the NOPUSH flag set.
@@ -628,14 +649,21 @@ static void OpAssignArithmetic (const GenDesc* Gen, ExprDesc* Expr, const char* 
                 }
 
                 /* If the lhs is character sized, the operation may be later done
-                ** with characters.
+                ** with characters (oocc#176: not a _Bool's)
                 */
-                if (CheckedSizeOf (Expr->Type) == SIZEOF_CHAR) {
+                if (CheckedSizeOf (Expr->Type) == SIZEOF_CHAR && !IsTypeBool (Expr->Type)) {
                     Flags |= CF_FORCECHAR;
                 }
 
                 /* Adjust the types of the operands if needed */
-                Gen->Func (g_typeadjust (Flags, CG_TypeOf (Expr2.Type)), 0);
+                if (IsTypeBool (Expr->Type)) {
+                    /* oocc#176: the result, in the promoted type, made 0 or 1 */
+                    CGFlags ResFlags = g_typeadjust (Flags, CG_TypeOf (Expr2.Type));
+                    Gen->Func (ResFlags, 0);
+                    g_tobool (ResFlags);
+                } else {
+                    Gen->Func (g_typeadjust (Flags, CG_TypeOf (Expr2.Type)), 0);
+                }
             }
 
         }
@@ -732,8 +760,10 @@ void OpAddSubAssign (const GenDesc* Gen, ExprDesc *Expr, const char* Op)
     CGFlags rflags;
     int      MustScale;
 
-    /* We currently only handle non-bit-fields in some addressing modes here */
-    if (IsTypeBitField (Expr->Type) || ED_IsLocPrimaryOrExpr (Expr)) {
+    /* We currently only handle non-bit-fields in some addressing modes here
+    ** (oocc#176: and no _Bool, whose result is made 0 or 1)
+    */
+    if (IsTypeBitField (Expr->Type) || ED_IsLocPrimaryOrExpr (Expr) || IsTypeBool (Expr->Type)) {
         /* Use generic routine instead */
         OpAssign (Gen, Expr, Op);
         return;

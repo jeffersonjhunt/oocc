@@ -83,7 +83,9 @@ static int FuncDataPtrMix (const ExprDesc* Expr, const Type* NewType)
     ** bits it is legal C, but the bank is lost, so a call through the value
     ** converted back goes astray: a warning, not an error
     */
-    if (OldFunc && IsClassInt (NewType) && SizeOf (NewType) < 3) {
+    if (IsBoolTarget (NewType)) {
+        /* oocc#176: made 0 or 1, the whole pointer tested: nothing is lost */
+    } else if (OldFunc && IsClassInt (NewType) && SizeOf (NewType) < 3) {
         Warning ("Natively, a function pointer is 24 bits: converting it to '%s' loses its bank",
                  GetFullTypeName (NewType));
     } else if (DataModelLarge && IsClassPtr (OldType) && IsClassInt (NewType) && SizeOf (NewType) < 3) {
@@ -173,6 +175,68 @@ static void FarPtrFromInt (unsigned OldBits, const Type* OldType)
 
 
 
+static int ToBool (ExprDesc* Expr)
+/* oocc#176: Expr converted to _Bool (C99 6.3.1.2): 0 if it compares equal
+** to 0, else 1. A constant is folded, an object's or a function's address
+** is 1; a value already 0 or 1 (a _Bool's, a comparison's, "!", "&&", "||")
+** costs nothing; any other is tested in the primary. Return false, leaving
+** Expr, for a value that isn't a scalar of integer or pointer type, or is a
+** float's at run time (there is no floating point arithmetic).
+*/
+{
+    const Type* OldType = Expr->Type;
+
+    if (ED_IsConstAbs (Expr)) {
+        if (IsClassFloat (OldType)) {
+            unsigned I;
+            long NonZero = Expr->V.FVal.Lost != 0;
+            for (I = 0; I < FP_D_LIMBS; ++I) {
+                NonZero |= Expr->V.FVal.W[I] != 0;
+            }
+            Expr->IVal = NonZero;
+        } else {
+            Expr->IVal = (Expr->IVal != 0);
+        }
+        Expr->Flags &= ~(E_MASK_LOC | E_ADDRESS_OF);
+        Expr->Flags |= E_LOC_NONE;
+        return 1;
+    }
+    if (ED_IsEntityAddr (Expr)) {
+        /* An object's or a function's address is never null; code already
+        ** made for it (its side effects) stays
+        */
+        Expr->Flags &= ~(E_MASK_LOC | E_MASK_RTYPE | E_ADDRESS_OF | E_DATA_BANK | E_OBJ_BANK | E_INT_OFFS);
+        Expr->Flags |= E_LOC_NONE | E_RTYPE_RVAL;
+        Expr->Sym  = 0;
+        Expr->Name = 0;
+        Expr->IVal = 1;
+        return 1;
+    }
+    if (!IsClassInt (OldType) && !IsClassPtr (OldType)) {
+        return 0;
+    }
+    if (IsTypeBool (OldType) && !IsTypeBitField (OldType)) {
+        /* A _Bool's value is 0 or 1 already: loaded as it is */
+        return 1;
+    }
+    if (IsBoolTarget (OldType) || ED_IsZeroOne (Expr)) {
+        /* A _Bool bit-field's, loaded (its one bit), or a value in the
+        ** primary that is 0 or 1
+        */
+        LoadExpr (CF_NONE, Expr);
+        ED_FinalizeRValLoad (Expr);
+        ED_MarkZeroOne (Expr);
+        return 1;
+    }
+    LoadExpr (CF_NONE, Expr);
+    g_tobool (CG_TypeOf (OldType));
+    ED_FinalizeRValLoad (Expr);
+    ED_MarkZeroOne (Expr);
+    return 1;
+}
+
+
+
 static void DoConversion (ExprDesc* Expr, const Type* NewType, int Explicit)
 /* Emit code to convert the given expression to a new type. */
 {
@@ -195,6 +259,15 @@ static void DoConversion (ExprDesc* Expr, const Type* NewType, int Explicit)
     /* Don't allow casts from void to something else. */
     if (IsTypeVoid (OldType)) {
         Error ("Cannot convert from 'void' to something else");
+        goto ExitPoint;
+    }
+
+    /* oocc#176: to _Bool, or a bit-field declared _Bool, the value != 0 */
+    if (IsBoolTarget (NewType) && ToBool (Expr)) {
+        if (IsTypeBitField (NewType)) {
+            /* As below: the field's value, stored by the caller */
+            NewType = GetUnderlyingType (NewType);
+        }
         goto ExitPoint;
     }
 
@@ -399,7 +472,10 @@ void TypeConversion (ExprDesc* Expr, const Type* NewType)
 
         /* Handle conversions to int type */
         if (IsClassPtr (Expr->Type)) {
-            Warning ("Converting pointer to integer without a cast");
+            /* (oocc#176: C converts a pointer to _Bool without a cast) */
+            if (!IsBoolTarget (NewType)) {
+                Warning ("Converting pointer to integer without a cast");
+            }
         } else if (!IsClassInt (Expr->Type) && !IsClassFloat (Expr->Type)) {
             HasError = 1;
         }

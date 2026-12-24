@@ -31,6 +31,9 @@
 # UnusedWrites).
 # c/volcast.c's volatile long read through a cast to int or char, and volatile int through a cast to char, must load
 # every byte: two loads through the pointer for the long, one for the int, in every model, plain and -O (oocc#151).
+# c/bool.c's storeb(), a comparison stored into a bool, must be storec()'s code, the same stored into an unsigned char,
+# without its "and #$00FF", in every model, plain and -O; and a _Bool must be refused by --standard c89 and taken by
+# c99 and the default, and <stdbool.h>'s bool compile in all three (oocc#176).
 # Under -O, c/loopkind.c's counted() must keep a word in r4-r7 (oocc#101, PromoteSlots by the kind of loop).
 # Under -O, c/dupext.c's isnl() and isminus() must have no "and #$00FF" or signed char extension twice in a row
 # (oocc#99, DupExt).
@@ -399,6 +402,19 @@ else
     echo "c/volcast.c: loads through the pointer in wint(), wchar(), ichar(): '${got:-no volcast.s}', not '2 2 1'"
     fail=$((fail + 1))
 fi
+# oocc#176: bool.c's storeb(), a comparison stored into a bool, is storec()'s code, the same comparison stored into an
+# unsigned char, without its narrowing ("and #$00FF"): a value already 0 or 1 is stored with no test, in every model,
+# plain and -O
+body() {
+    awk -v f="$1" '$0 ~ "^\\.proc\t_" f ":" { p = 1; next } /^\.endproc/ { p = 0 } /\.dbg/ { next } p' "$W/bool.s" |
+        sed -e 's/^L[0-9A-F]*://' -e "s/_$2\$/V/" | grep -v -e '^[[:space:]]*$' -e '^[[:space:]]*and[[:space:]]*#\$00FF$'
+}
+if [ -f "$W/bool.s" ] && [ -n "$(body storeb flag)" ] && [ "$(body storeb flag)" = "$(body storec cflag)" ]; then
+    pass=$((pass + 1))
+else
+    echo "c/bool.c: storeb() isn't storec()'s code without its narrowing (or no bool.s)"
+    fail=$((fail + 1))
+fi
 CYCLES=10000000
 for t in "$H"/lean/*.c; do
     n=$(basename "$t" .c)
@@ -536,6 +552,21 @@ if [ "${OOCC_MODEL:-medium}" != medium ] || [ -n "$OOCC_OPT" ]; then
     echo "native 65816 tests: $pass passed, $fail failed (the checks run once are MEDIUM's, without OOCC_OPT)"
     [ "$fail" -eq 0 ]
     exit
+fi
+# oocc#176: _Bool is C99's: --standard c89 refuses it (no keyword there), c99 and cc65's default take it; and
+# <stdbool.h>'s bool compiles in all three (c89's an unsigned char, the header's typedef)
+printf '_Bool b = 2;\nint main (void) { return b - 1; }\n' >"$W/bool89.c"
+printf '#include <stdbool.h>\nbool b = true;\nint main (void) { return b - 1; }\n' >"$W/stdbool89.c"
+if ! "$BIN/cc65" --standard c89 -o "$W/bool89.s" "$W/bool89.c" >"$W/bool89.log" 2>&1 &&
+    "$BIN/cc65" --standard c99 -o "$W/bool99.s" "$W/bool89.c" >>"$W/bool89.log" 2>&1 &&
+    "$BIN/cc65" -o "$W/boolcc.s" "$W/bool89.c" >>"$W/bool89.log" 2>&1 &&
+    "$BIN/cc65" --standard c89 $INC -o "$W/stdbool89.s" "$W/stdbool89.c" >>"$W/bool89.log" 2>&1 &&
+    "$BIN/cc65" --standard c99 $INC -o "$W/stdbool99.s" "$W/stdbool89.c" >>"$W/bool89.log" 2>&1 &&
+    "$BIN/cc65" $INC -o "$W/stdboolcc.s" "$W/stdbool89.c" >>"$W/bool89.log" 2>&1; then
+    pass=$((pass + 1))
+else
+    echo "_Bool: --standard c89 should refuse it, c99 and the default take it, and stdbool.h's bool compile in each: $(cat "$W/bool89.log")"
+    fail=$((fail + 1))
 fi
 "$BIN/ca65" -o "$W/calls.o" "$H/abi/calls.s"
 "$BIN/ld65" -C "$H/abi/calls.cfg" -o "$W/calls.bin" "$W/calls.o"

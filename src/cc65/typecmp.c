@@ -12,6 +12,8 @@
 /* EMail:         uz@cc65.org                                                */
 /*                                                                           */
 /*                                                                           */
+/* Altered for oocc by Jefferson J Hunt @ OOE, 2026.                         */
+/*                                                                           */
 /* This software is provided 'as-is', without any expressed or implied       */
 /* warranty.  In no event will the authors be held liable for any damages    */
 /* arising from the use of this software.                                    */
@@ -311,6 +313,13 @@ static void DoCompare (const Type* lhs, const Type* rhs, typecmp_t* Result)
 
         /* If the ranks are different, the types are incompatible */
         if (LeftRank != RightRank) {
+            goto Incompatible;
+        }
+
+        /* oocc#176: _Bool is a type of its own, though its underlying type is
+        ** unsigned char's
+        */
+        if (IsTypeBool (lhs) != IsTypeBool (rhs)) {
             goto Incompatible;
         }
 

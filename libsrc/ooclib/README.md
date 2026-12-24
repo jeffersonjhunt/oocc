@@ -180,7 +180,7 @@ The native headers are OOCLib's (PDCLib's), with the few of cc65's that oocc kee
 include both; `time.h` is always cc65's. For that:
 
 - `NULL` is defined only where no cc65 header has defined it already.
-- `stdbool.h` gives `_Bool` as cc65's does (`typedef unsigned char _Bool`): cc65 has no `_Bool` type.
+- `stdbool.h`'s `bool` is the compiler's `_Bool` (oocc#176), C99's: a store into it gives 0 or 1. cc65's stdbool.h had `typedef unsigned char _Bool`.
 - `assert.h` defines `static_assert` as cc65's does, as `_Static_assert`, except in C89 and C99 modes.
 
 ## The platform

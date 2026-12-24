@@ -1365,6 +1365,27 @@ void g_bneg (CGFlags Flags)
 
 
 
+void g_tobool (CGFlags Flags)
+/* oocc#176: Primary = (Primary != 0), 0 or 1 in all 16 bits of A: a value
+** converted to _Bool (C99 6.3.1.2). A zero is left as it is; Z follows A.
+*/
+{
+    unsigned Zero = GetLocalLabel ();
+    if (IsL (Flags)) {
+        /* A long's two words or'ed: 0 only if both are */
+        AddCodeLine ("stx r0");
+        AddCodeLine ("ora r0");
+    } else {
+        Extend (Flags);
+        AddCodeLine ("cmp #$0000");
+    }
+    AddCodeLine ("beq %s", LocalLabelName (Zero));
+    AddCodeLine ("lda #$0001");
+    g_defcodelabel (Zero);
+}
+
+
+
 static void Compare (CGFlags Flags, unsigned long Val, rel_t Rel)
 /* Primary = (TOS rel Primary), or (Primary rel Val), as 0 or 1 */
 {
