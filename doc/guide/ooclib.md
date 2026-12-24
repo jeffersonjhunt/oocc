@@ -15,8 +15,14 @@ each platform and memory model, each with crt0, the runtime helpers and a system
 
 The headers are in `include/`, found by cc65 without `-I`: C's standard headers, OOCLib's own in
 `include/ooclib/`, the few of cc65's that oocc keeps (`cc65.h`, `conio.h`, `time.h` ...), the extras cc65 adds to
-the standard headers (`include/oocc/`: `strdup`, `stricmp`, `strnlen`, `bzero` ...), and `<oodos.h>` for OODOS's
-calls.
+the standard headers (`include/oocc/`: `strdup`, `stricmp`, `strnlen`, `bzero`, `fileno` ...), and `<oodos.h>` for
+OODOS's calls.
+
+POSIX's calls: every library builds `close`, `unlink` and `fileno`, each a module of its own. `oodos.lib` builds the
+rest of the file calls `<fcntl.h>` and `<unistd.h>` declare, `open`, `read`, `write`, `lseek`, `mkdir` and `rmdir`, on
+the descriptors stdio's streams have, and `getcwd`, `chdir`, `isatty`, `access`, `getpid`, `stat`, `utime`,
+`realpath`, `spawnv` and `spawnvp`, `getenv`, `setenv` and `unsetenv`: [doc/oodos.md](../oodos.md), "Files, the
+console and the rest".
 
 What isn't there: floating point (`math.h` and `printf`'s `%f`, `%e` and `%g`, until stage CF), `long long`, and
 `ldiv` and `imaxdiv` (which return 8-byte structs).

@@ -13,7 +13,10 @@
 #
 # POSIX.816 (posix.c) checks oodos.lib's POSIX functions (getcwd, chdir, stat, access, isatty, utime, getpid,
 # realpath, spawnvp and spawnv), run from the volume's root, and runs FIRST.816 twice by spawnvp; its host build runs
-# the host's FIRST.816 by fork and exec, and the two are compared in the same way.
+# the host's FIRST.816 by fork and exec, and the two are compared in the same way. FILES.816 (files.c; oocc#174) checks
+# its POSIX file calls (open, read, write, lseek, close, unlink, remove, mkdir and rmdir) and their errno's, their
+# descriptors shared with stdio's streams (fileno), and One Off Doom's and Wolfenstein's patterns (a file read in
+# pieces by lseek, a save written and read back, a failed one removed); compared with its host build in the same way.
 #
 # SPLIT.816 is the code split's program (plans/code-split.md; test/oocc/split.sh --gen writes it): one file with
 # more code than a bank, which the compiler splits across code segments. Its .816 must have more than one code
@@ -26,7 +29,12 @@
 # a write only an atexit function makes; a file written and never closed, and CAT, test/oodos/lean/cat.c, run after
 # it to show what it holds; main(void) returning 7), and test/oodos/lean/'s argv printer and clock(). RET7's map must
 # hold no stdio (fclose), heap, system layer or argv start-up; ARGS's must hold the argv start-up, and its argv[0]
-# must be "" as the host runner's is: card.pin's OODOS has no PROC_PATH (env.sh checks the path on 2.14). HEAPBANK
+# must be "" as the host runner's is: card.pin's OODOS has no PROC_PATH (env.sh checks the path on 2.14). The POSIX
+# file calls' (oocc#174) are a module each: OWNCLOSE (test/oodos/lean/ownclose.c), with a close() of its own, calls
+# remove(), and its map must hold no close.o of the library's (One Off Doom's D10: remove's unlink was in one module
+# with close, and the link failed); WRITEONLY's map, a write() alone, none of open.o, read.o, lseek.o, close.o,
+# unlink.o, mkdir.o and rmdir.o; READFILE's, open, read, close and write, no lseek.o, unlink.o, mkdir.o, rmdir.o or
+# remove.o, and open.o, read.o and close.o (so the checks above look at a real map). HEAPBANK
 # (test/oodos/lean/heapbank.c) leaves its data bank one free page and no run of 16, and malloc's first arena must be
 # that page (heap.c's step down). MEMALIGN (test/oodos/lean/memalign.c) takes posix_memalign's blocks at an arena's
 # edge, and bank 0's low page must not change (plans/memalign.md). HEAPMAX (test/oodos/lean/heapmax.c) checks
@@ -99,6 +107,7 @@ cmake -S "$H" -B "$W/harness" -DCMAKE_BUILD_TYPE=Release -Dooe-6502_DIR="$OOE/bu
 "$BIN/cl65" -t oodos -O -o "$W/FIRST.816" "$H/first.c"
 "$BIN/cl65" -t oodos -O -o "$W/HANG.816" "$H/hang.c"
 "$BIN/cl65" -t oodos -O -o "$W/POSIX.816" "$H/posix.c"
+"$BIN/cl65" -t oodos -O -o "$W/FILES.816" "$H/files.c"
 sh "$R/test/oocc/split.sh" --gen >"$W/split.c"
 "$BIN/cl65" -t oodos -O -o "$W/SPLIT.816" "$W/split.c"
 "$BIN/cl65" -t oodos -O --code-bank-limit 16384 -o "$W/SPLIT9.816" "$W/split.c"
@@ -106,6 +115,7 @@ sh "$R/test/oocc/split.sh" --gen >"$W/split.c"
 mkdir "$W/host"
 "$HOSTCC" -std=c99 -D_POSIX_C_SOURCE=200809L -O1 -o "$W/host/FIRST.816" "$H/first.c"
 "$HOSTCC" -std=c99 -D_POSIX_C_SOURCE=200809L -O1 -o "$W/host/POSIX.816" "$H/posix.c"
+"$HOSTCC" -std=c99 -D_POSIX_C_SOURCE=200809L -O1 -o "$W/host/FILES.816" "$H/files.c"
 "$HOSTCC" -std=c99 -O1 -o "$W/host/SPLIT.816" "$W/split.c"
 cp "$W/host/SPLIT.816" "$W/host/SPLIT9.816"
 # Constructor tables (oocc#116): two modules, a constructor each
@@ -146,6 +156,7 @@ FIRST.816 keys
 FIRST.816 tmpfile
 FIRST.816 buffer
 POSIX.816
+FILES.816
 SPLIT.816
 SPLIT9.816
 CONDES.816
@@ -165,6 +176,9 @@ LEAN/HEAPRAND.816
 LEAN/MEMGAP.816
 LEAN/HEAPTOP.816
 LEAN/GETCMIX.816
+LEAN/OWNCLOSE.816
+LEAN/WRITEONLY.816
+LEAN/READFILE.816
 DATABANK.816
 BANKS.816
 LIST
@@ -172,7 +186,7 @@ echo in >"$W/IN.TXT"
 
 # The volume
 "$W/mkfs.oofs" -q -s 2048K -b 1024 -n 2048 -L Tests -T 2026-12-04T12:00:00 "$W/TESTS.IMG"
-for f in RUNNER.816 FIRST.816 POSIX.816 SPLIT.816 SPLIT9.816 CONDES.816 OBJC.816 DATABANK.816 BANKS.816 LIST.TXT; do "$W/oofs" "$W/TESTS.IMG" cp "$W/$f" ":/$f"; done
+for f in RUNNER.816 FIRST.816 POSIX.816 FILES.816 SPLIT.816 SPLIT9.816 CONDES.816 OBJC.816 DATABANK.816 BANKS.816 LIST.TXT; do "$W/oofs" "$W/TESTS.IMG" cp "$W/$f" ":/$f"; done
 "$W/oofs" "$W/TESTS.IMG" mkdir :/DIR
 "$W/oofs" "$W/TESTS.IMG" cp "$W/IN.TXT" :/DIR/IN.TXT
 "$W/oofs" "$W/TESTS.IMG" mkdir :/LEAN
@@ -192,6 +206,21 @@ for m in fclose heap sys args mainargs; do
 done
 for m in args mainargs; do
     grep -q "(${m}\.o):\$" "$W/LEAN/ARGS.map" || { echo "FAIL: ARGS.816, main(argc, argv), doesn't link $m.o"; fail=1; }
+done
+# The POSIX file calls' maps (oocc#174): a module each, and only what is called linked
+! grep -q "(close\.o):\$" "$W/LEAN/OWNCLOSE.map" ||
+    { echo "FAIL: OWNCLOSE.816, its own close and the library's remove, links the library's close.o"; fail=1; }
+for m in open read lseek close unlink mkdir rmdir; do
+    ! grep -q "(${m}\.o):\$" "$W/LEAN/WRITEONLY.map" ||
+        { echo "FAIL: WRITEONLY.816, write() alone, links $m.o"; fail=1; }
+done
+for m in lseek unlink mkdir rmdir remove; do
+    ! grep -q "(${m}\.o):\$" "$W/LEAN/READFILE.map" ||
+        { echo "FAIL: READFILE.816, open, read, close and write, links $m.o"; fail=1; }
+done
+for m in open read close; do
+    grep -q "(${m}\.o):\$" "$W/LEAN/READFILE.map" ||
+        { echo "FAIL: READFILE.816, open, read, close and write, links no $m.o"; fail=1; }
 done
 # SPLIT.816's and SPLIT9.816's code segments (kind 1), from the header: the count at byte 11, then 16-byte entries
 # from byte 32

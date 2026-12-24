@@ -48,6 +48,7 @@
 #define O_RDONLY        0x01
 #define O_WRONLY        0x02
 #define O_RDWR          0x03
+#define O_ACCMODE       O_RDWR  /* oocc: the access bits, of the three above */
 #define O_CREAT         0x10
 #define O_TRUNC         0x20
 #define O_APPEND        0x40

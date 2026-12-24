@@ -49,6 +49,16 @@
 #define STDOUT_FILENO   1
 #define STDERR_FILENO   2
 
+/* oocc: lseek()'s whence, as <stdio.h> has them (the same tokens, so either
+** header may come first; oocc#174)
+*/
+#ifndef SEEK_SET
+#include <ooclib/_OOCLIB_config.h>
+#define SEEK_CUR _OOCLIB_SEEK_CUR
+#define SEEK_END _OOCLIB_SEEK_END
+#define SEEK_SET _OOCLIB_SEEK_SET
+#endif
+
 /* WE need size_t */
 #ifndef _HAVE_size_t
 #define _HAVE_size_t
@@ -99,9 +109,12 @@ char* __fastcall__ getcwd (char* buf, size_t size);
 int mkdir (const char* name, ...);              /* May take a mode argument */
 int __fastcall__ rmdir (const char* name);
 
-/* oocc: built for OODOS 2.x (oodos.lib, doc/oodos.md): isatty, chdir, getcwd,
-** access and getpid; the other files' and folders' functions above are
-** declared, not built
+/* oocc: built for OODOS 2.x (oodos.lib, doc/oodos.md): read, write, lseek,
+** isatty, unlink, chdir, getcwd, mkdir, rmdir, access and getpid, and
+** <fcntl.h>'s open and close, on one set of descriptors with stdio's streams
+** (fileno, <stdio.h>): 0 to 2 the console, a file's OODOS's handle plus 2
+** (oocc#174). syncfs, sleep, getopt and creat are declared, not built. The
+** other libraries build close and unlink
 */
 int access (const char* name, int mode);
 pid_t getpid (void);
