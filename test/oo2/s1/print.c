@@ -1,5 +1,6 @@
-/* Copyright (c) Jefferson J. Hunt, under the MIT License: from oodos's test/s1 at a797e0e (oocc#159), which oodos
- * has since removed; oocc's S1 trial (test/oo2/s1.sh) runs it on oocc's own runner, test/oo2/oo2run.cpp. */
+/* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
+/* From oodos's test/s1 at a797e0e (oocc#159), which oodos has since removed; oocc's S1 trial (test/oo2/s1.sh) runs
+ * it on oocc's own runner, test/oo2/oo2run.cpp. */
 /* print.c: numbers and strings to COM1 through s1_putc, with no C library (stage S1's trial). */
 #include "s1.h"
 
