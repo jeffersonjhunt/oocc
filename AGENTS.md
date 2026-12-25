@@ -17,6 +17,7 @@ oocc is run from the oocs repository, as the other core repositories are: its ru
   setup.roles: coordinated
   setup.hub: oocs
   setup.model: none
+  setup.accepted: 2026-12-25
   <!-- sdlc:end -->
 
   `setup.hub: oocs`: what OOCS is, how its work reaches the owner and what it uses of the machine are in the
