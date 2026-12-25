@@ -3,7 +3,23 @@
 oocc's releases, newest first, and what has changed on main since the last. Each release's full notes are on its
 tag's Gitea release.
 
-## Unreleased
+## 1.13.0 (2026-12-25, tag `oocc-1.13.0`)
+
+Since 1.12.0: C99's `_Bool`, a store made 0 or 1, with `<stdbool.h>`'s `bool` it; `--int-enums` and `#pragma
+int-enums`, for code laid out as 16-bit DOS compilers lay out enums, and `-W +port32`'s warning of a wider value
+stored into a one-byte enum; a negative enum constant before implied ones no longer stops the compiler, and CC65.816
+compiles a function of many branches at `-O` in time. Under OODOS, POSIX's file calls (`open`, `read`, `write`,
+`lseek`, `close`, `unlink`, `mkdir`, `rmdir`) on stdio's descriptors, with `fileno`; `read` and `write` give an
+`ssize_t`, 32 bits; a large `fread` or `fwrite` moves by DMA, about 11 times faster for 64 KB; a `"+"` stream's
+first operation may be either, output may follow input at the end of the file, and `ftell` on an append stream
+counts from the file's end. Objective-C's runtime records protocols, sends `+load` before `main()`, and gives its
+object API (2.0's steps A and B, previews, not yet frozen). On the benchmark set, from 1.12.0's ledger to 1.13.0's,
+all at `-O`: every program 66 bytes (MEDIUM) or 92 (LARGE) larger and those that print up to 1.5% slower, by
+`prepwrite`'s new test (oocc#203); `msgsend` 14% to 15% slower, its missed sends by the object API's method search
+(oocc#184); CC65.816 0.8% larger and 0.7% slower, by its new code; LD65.816 6.3% slower, on an `oodos.lib` 8%
+larger. Programs give the same results as before but where they relied on what changed: a `_Bool` store's low byte,
+`fwrite`'s count for a size of 0, a `"+"` stream's refused first operation, an append stream's `ftell`, `read`'s and
+`write`'s count past 32,767 as a negative one, or Objective-C records written by hand for 1.12.0's runtime.
 
 - **A `"+"` stream's first operation, and `ftell` on an append stream** (oocc#203). `fopen` and `freopen` left a
   `"+"` stream's direction set by its mode, so `"r+"` refused a write and `"w+"` and `"a+"` a read until an `fseek`,
@@ -16,13 +32,13 @@ tag's Gitea release.
 - **A large `fread` or `fwrite` moves by DMA** (oocc#177). A request at least as large as the stream's buffer (2 KB)
   takes `ungetc`'s byte and what the buffer holds (or writes what it holds), then goes straight to `FS_READ` or
   `FS_WRITE` on the caller's memory, which OODOS moves by DMA, instead of being copied through the buffer by the
-  CPU. Each call is at most a bank's piece, split where the caller's buffer crosses a bank. Smaller requests keep the
-  buffer, but one whose bytes cross a bank goes straight too (through the buffer its tail wrapped to the bank's
+  CPU. Each call is at most a bank's piece, split where the caller's buffer crosses a bank. Smaller requests keep
+  the buffer, but one whose bytes cross a bank goes straight too (through the buffer its tail wrapped to the bank's
   start); `fwrite` copies into the buffer a run at a time, not a byte at a time; the console's streams are as they
-  were, a request on them within one bank. A call moves at most 65,535 bytes. `fwrite` with a size or count of 0 now gives 0, as C says (it gave the count). doc/oodos.md;
-  `test/oodos/streams.c` (mixed small and large requests, `fseek`, `ftell` and `ungetc` between them, update and
-  append streams, 65,535 bytes at once, a buffer across a bank, records of 512 across one) and fread's OOCLib
-  driver.
+  were, a request on them within one bank. A call moves at most 65,535 bytes. `fwrite` with a size or count of 0 now
+  gives 0, as C says (it gave the count). doc/oodos.md; `test/oodos/streams.c` (mixed small and large requests,
+  `fseek`, `ftell` and `ungetc` between them, update and append streams, 65,535 bytes at once, a buffer across a
+  bank, records of 512 across one) and fread's OOCLib driver.
 - **`-W +port32` warns when a wider value is stored into a one-byte enum** (oocc#175, DOOM's requirement C5). An enum
   is a byte where its values fit, an `int` on a 32-bit machine, and such a store keeps the low byte: an `int`, an
   `unsigned` or a wider enum assigned (`=` and the compound assignments but shifts), initialised, passed or returned
@@ -104,6 +120,10 @@ tag's Gitea release.
   it has one, before the runtime says so and aborts as before; a send of one by a `_stk` entry (a struct result, a
   variadic method), which read the wrong `self` and ran away, now does the same. `sel_getName` gives 0 for a number that
   is no selector. spec/abi-65816.md section 14; `test/oocc/objc/api.c`, `abort.c`.
+- **oocc adopts the sdlc setup phase, through its hub** (oocc#204). AGENTS.md's settings name oocs as the hub whose
+  rules oocc follows, the skill they were written for and that the work is coordinated, with `ci/check.sh changed`
+  as the gate and what it takes today; the owner accepted the setup on 2026-12-25. No change to how oocc is built or
+  tested, or to what it makes.
 
 ## 1.12.0 (2026-12-23, tag `oocc-1.12.0`)
 
