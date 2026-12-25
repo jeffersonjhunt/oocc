@@ -351,9 +351,16 @@ static void DoConversion (ExprDesc* Expr, const Type* NewType, int Explicit)
 
         /* Check if the new datatype will have a smaller range. If it
         ** has a larger range, things are OK, since the value is
-        ** internally already represented by a long.
+        ** internally already represented by a long. oocc#123: but for a
+        ** wider unsigned integer type: a negative value is held
+        ** sign-extended through 64 bits, and an unsigned type's must be
+        ** zero-extended from its own width, so it is cut to the new width
+        ** too ((unsigned long) -1 is 0xFFFFFFFF, which (unsigned long
+        ** long) then keeps). With 32-bit holders upstream's cut to 32 bits
+        ** did this for unsigned long, the widest type then.
         */
-        if (NewBits <= OldBits && NewBits < 64) {
+        if (NewBits < 64 &&
+            (NewBits <= OldBits || (IsClassInt (NewType) && IsSignUnsigned (NewType)))) {
             /* (oocc#123: to 64 bits nothing is cut. The cut and the sign
             ** extension are done in UIValT, 64 bits on every host, design
             ** revision 3's R2-3: NewBits is under 64, so neither shift is
@@ -368,7 +375,8 @@ static void DoConversion (ExprDesc* Expr, const Type* NewType, int Explicit)
             }
             Expr->IVal = (IValT) V;
 
-            if ((OldVal != Expr->IVal) && IS_Get (&WarnConstOverflow) && !Explicit) {
+            /* (a conversion to a wider type isn't an overflow) */
+            if (NewBits <= OldBits && (OldVal != Expr->IVal) && IS_Get (&WarnConstOverflow) && !Explicit) {
                 Warning ("Implicit conversion of constant overflows %d-bit destination", NewBits);
             }
         }

@@ -1,6 +1,8 @@
 /* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
 /* oocc#123: what long long warns of, on each line marked WARN and on no other, under --standard c89: long long
-** itself (C99's, not C89's), and LLONG_MIN / -1 folded, in code and in #if. */
+** itself (C99's, not C89's), and LLONG_MIN / -1 folded, in code and in #if. And (design revision 3's T4) the
+** wraps of constants at their own widths: 0x7FFF + 1 warns, 0x7FFFFFFFL + 1 wraps silently (LimitExprValue);
+** a long long constant cut into an int warns with const-overflow on, and not when the cut is a cast. */
 
 #define MIN (-0x7FFFFFFFFFFFFFFF - 1)
 
@@ -12,3 +14,9 @@ long d = MIN % -1;
 long e;
 #endif
 long f = 0x7FFFFFFFFFFFFFFF / -1 < 0;
+int wrap16 = 0x7FFF + 1;                        /* WARN */
+long wrap32 = 0x7FFFFFFFL + 1;
+#pragma warn (const-overflow, push, on)
+int cut = 0x100000000LL;                        /* WARN */
+int cast = (int) 0x100000000LL;
+#pragma warn (const-overflow, pop)

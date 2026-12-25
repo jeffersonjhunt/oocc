@@ -21,7 +21,7 @@
 #           oodos-suites  test/val and test/ref as OODOS programs
 #   suites  run val ooclib ref misc large free irq split (test/oocc's, in every model each runs in: large in LARGE
 #           alone); oo2-lib oo2-s1; oodos-ld65 oodos-run oodos-osh oodos-asm oodos-cc oodos-prof oodos-ooap
-#           oodos-sixel oodos-env; sourcedate
+#           oodos-sixel oodos-env; ilp32 (ci/ilp32.sh: a 32-bit-long cc65 against this one, oocc#123); sourcedate
 #           (test/asm/sourcedate.sh: the tools with SOURCE_DATE_EPOCH, oocc#106); selectors (test/asm/selectors:
 #           ld65's SELECTORS feature, oocc#117)
 #   models  medium large: NAME@medium, NAME@large for a group or suite with steps in that model
@@ -66,6 +66,7 @@ ci/remote.sh                     none
 ci/oodos-suites.sh               none
 # a developer's tool (identity against a base), which no check runs
 ci/identity.sh                   none
+ci/ilp32.*                       ilp32
 ci/check-run816.sh               run816
 # ci/run816.sh also builds ooe-6502 for oo2 and oodos, but only on a cold cache (keyed by ooe-6502.pin, which
 # chooses them itself), so a change to it chooses run816's users alone
@@ -145,10 +146,12 @@ util/profile/                    profile run816 oodos-prof
 util/bench/                      none
 
 # --- oocc's suites
-test/oocc/c/                     run large split
+test/oocc/c/ll*                  run large split oodos-cc ilp32
+test/oocc/c/                     run large split ilp32
 # test/oodos/cc.sh compiles this one on the OO-2 too
-test/oocc/err/fpcast.c           run oodos-cc
-test/oocc/err/                   run
+test/oocc/err/fpcast.c           run oodos-cc ilp32
+test/oocc/err/ll*                run oodos-cc ilp32
+test/oocc/err/                   run ilp32
 test/oocc/abi/                   run
 test/oocc/asm/                   run
 test/oocc/lean/                  run oo2-lib oodos-run
@@ -217,10 +220,10 @@ test/oodos/*-o816.cfg            oodos-ld65
 test/oodos/                      oodos oodos-suites
 
 # --- the corpus, cc65's tests, which the native suites run; and cc65's tests of ca65 and ld65
-test/corpus/val/float-const-convert.c val oodos-suites oodos-cc
-test/corpus/val/                 val oodos-suites
-test/corpus/ref/                 ref oodos-suites
-test/corpus/misc/                misc
+test/corpus/val/float-const-convert.c val oodos-suites oodos-cc ilp32
+test/corpus/val/                 val oodos-suites ilp32
+test/corpus/ref/                 ref oodos-suites ilp32
+test/corpus/misc/                misc ilp32
 test/corpus/isequal.c            ref misc oodos-suites asm
 test/corpus/CPYRIGHT.LCC         none
 test/asm/sourcedate.sh           sourcedate
