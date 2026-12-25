@@ -57,6 +57,17 @@ char* StrCopy (char* Dest, size_t DestSize, const char* Source);
 int StrCaseCmp (const char* S1, const char* S2);
 /* Compare two strings ignoring case */
 
+char* FmtUIVal (char* Buf, size_t Size, unsigned long long V);
+/* oocc#123: V in decimal into Buf, honouring its size, and Buf returned. It
+** prints by itself, without %llu, so that the text is the same on every host
+** (cc65's xsprintf, and OODOS's printf until its long long stage, have no ll).
+*/
+
+char* FmtIVal (char* Buf, size_t Size, long long V);
+/* oocc#123: the same for a signed value; the most negative is negated in
+** unsigned long long
+*/
+
 
 
 /* End of strutil.h */

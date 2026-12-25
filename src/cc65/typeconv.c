@@ -338,12 +338,13 @@ static void DoConversion (ExprDesc* Expr, const Type* NewType, int Explicit)
         ** and warn if precision is discarded.
         */
         if (IsClassFloat (OldType) && IsClassInt (NewType)) {
-            long IVal = FP_D_ToLong (Expr->V.FVal);
-            if (!FP_D_IsLong (Expr->V.FVal) && !Explicit) {
+            IValT IVal = FP_D_ToIVal (Expr->V.FVal);
+            if (!FP_D_IsIVal (Expr->V.FVal) && !Explicit) {
                 /* (oocc: the constant printed as %f prints it, common/fp.h) */
                 char Buf[FP_D_STRSIZE];
                 FP_D_ToStr (Buf, sizeof (Buf), Expr->V.FVal);
-                Warning ("Floating point constant (%s) converted to integer loses precision (%ld)", Buf, IVal);
+                Warning ("Floating point constant (%s) converted to integer loses precision (%s)", Buf,
+                         IValStr (IVal));
             }
             Expr->IVal = IVal;
         }
@@ -353,19 +354,19 @@ static void DoConversion (ExprDesc* Expr, const Type* NewType, int Explicit)
         ** internally already represented by a long.
         */
         if (NewBits <= OldBits && NewBits < 64) {
-            /* (oocc#123: to 64 bits, the host's long, nothing is cut) */
-            long OldVal = Expr->IVal;
-
-            /* Cut the value to the new size */
-            Expr->IVal &= (0xFFFFFFFFUL >> (32 - NewBits));
+            /* (oocc#123: to 64 bits nothing is cut. The cut and the sign
+            ** extension are done in UIValT, 64 bits on every host, design
+            ** revision 3's R2-3: NewBits is under 64, so neither shift is
+            ** of the whole width)
+            */
+            IValT OldVal = Expr->IVal;
+            UIValT V = (UIValT) Expr->IVal & (UIVAL_MAX >> (64 - NewBits));
 
             /* If the new type is signed, sign extend the value */
-            if (IsSignSigned (NewType)) {
-                if (Expr->IVal & (0x01UL << (NewBits-1))) {
-                    /* Beware: Use the safe shift routine here. */
-                    Expr->IVal |= shl_l (~0UL, NewBits);
-                }
+            if (IsSignSigned (NewType) && (V & ((UIValT) 1 << (NewBits - 1))) != 0) {
+                V |= UIVAL_MAX << NewBits;
             }
+            Expr->IVal = (IValT) V;
 
             if ((OldVal != Expr->IVal) && IS_Get (&WarnConstOverflow) && !Explicit) {
                 Warning ("Implicit conversion of constant overflows %d-bit destination", NewBits);
@@ -376,7 +377,7 @@ static void DoConversion (ExprDesc* Expr, const Type* NewType, int Explicit)
         ** model: 16 bits zero-extended, or 32 cut to 24
         */
         if (IntToFarPtr (OldType, NewType)) {
-            Expr->IVal &= (OldBits <= 16)? 0xFFFFL : 0xFFFFFFL;
+            Expr->IVal &= (OldBits <= 16)? 0xFFFFLL : 0xFFFFFFLL;
         }
 
         /* Do the integer constant <-> absolute address conversion if necessary */
@@ -575,7 +576,7 @@ void TypeCast (ExprDesc* Expr)
     const Type* OldType;
     unsigned    OldMark;
     int         WasConst;
-    long        OldVal;
+    IValT       OldVal;
 
     /* Read the type enclosed in parentheses */
     ParseType (NewType);

@@ -78,3 +78,36 @@ int StrCaseCmp (const char* S1, const char* S2)
 
 
 
+char* FmtUIVal (char* Buf, size_t Size, unsigned long long V)
+/* oocc#123: V in decimal into Buf, honouring its size, and Buf returned. It
+** prints by itself, without %llu, so that the text is the same on every host
+** (cc65's xsprintf, and OODOS's printf until its long long stage, have no ll).
+*/
+{
+    char T[24];
+    unsigned I = sizeof (T) - 1;
+    T[I] = '\0';
+    do {
+        T[--I] = (char) ('0' + (unsigned) (V % 10));
+        V /= 10;
+    } while (V != 0);
+    return StrCopy (Buf, Size, T + I);
+}
+
+
+
+char* FmtIVal (char* Buf, size_t Size, long long V)
+/* oocc#123: the same for a signed value; the most negative is negated in
+** unsigned long long
+*/
+{
+    if (V < 0 && Size > 1) {
+        Buf[0] = '-';
+        FmtUIVal (Buf + 1, Size - 1, 0ULL - (unsigned long long) V);
+        return Buf;
+    }
+    return FmtUIVal (Buf, Size, (unsigned long long) V);
+}
+
+
+

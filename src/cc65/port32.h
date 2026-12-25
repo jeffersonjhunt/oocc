@@ -77,7 +77,7 @@ void P32Converted (ExprDesc* Expr, unsigned OldMark);
 ** OldMark: it is a new value, whose bits are no more than its old ones
 */
 
-void P32Cast (ExprDesc* Expr, const Type* OldType, unsigned OldMark, int WasConst, long OldVal);
+void P32Cast (ExprDesc* Expr, const Type* OldType, unsigned OldMark, int WasConst, IValT OldVal);
 /* Expr has just been cast from OldType (its marks OldMark, its value OldVal if
 ** WasConst): mark it if a 32-bit value was made a 16-bit int, else clear its
 ** marks

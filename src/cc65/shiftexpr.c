@@ -155,13 +155,13 @@ void ShiftExpr (struct ExprDesc* Expr)
             */
             if (!ED_IsUneval (Expr)) {
                 if (Expr2.IVal < 0) {
-                    Warning ("Negative shift count %ld treated as %u for %s",
-                             Expr2.IVal,
+                    Warning ("Negative shift count %s treated as %u for %s",
+                             IValStr (Expr2.IVal),
                              (unsigned)Expr2.IVal & (ExprBits - 1),
                              GetBasicTypeName (ResultType));
-                } else if (Expr2.IVal >= (long) ExprBits) {
-                    Warning ("Shift count %ld >= width of %s treated as %u",
-                             Expr2.IVal,
+                } else if (Expr2.IVal >= (IValT) ExprBits) {
+                    Warning ("Shift count %s >= width of %s treated as %u",
+                             IValStr (Expr2.IVal),
                              GetBasicTypeName (ResultType),
                              (unsigned)Expr2.IVal & (ExprBits - 1));
                 }
@@ -173,9 +173,9 @@ void ShiftExpr (struct ExprDesc* Expr)
             /* Additional check for bit-fields */
             if (IsTypeBitField (Expr->Type) &&
                 Tok == TOK_SHR              &&
-                Expr2.IVal >= (long) Expr->Type->A.B.Width) {
+                Expr2.IVal >= (IValT) Expr->Type->A.B.Width) {
                 if (!ED_IsUneval (Expr)) {
-                    Warning ("Right-shift count %ld >= width of bit-field", Expr2.IVal);
+                    Warning ("Right-shift count %s >= width of bit-field", IValStr (Expr2.IVal));
                 }
             }
 
@@ -188,15 +188,14 @@ void ShiftExpr (struct ExprDesc* Expr)
                 switch (Tok) {
                     /* oocc#123: a left shift in unsigned bits (no host
                     ** overflow), and an unsigned value's right shift too
-                    ** (an unsigned long long's top bit is the host long's
-                    ** sign)
+                    ** (an unsigned long long's top bit is IValT's sign)
                     */
                     case TOK_SHL:
-                        Expr->IVal = (long) ((unsigned long) Expr->IVal << Expr2.IVal);
+                        Expr->IVal = (IValT) ((UIValT) Expr->IVal << Expr2.IVal);
                         break;
                     case TOK_SHR:
                         if (IsSignUnsigned (ResultType)) {
-                            Expr->IVal = (long) ((unsigned long) Expr->IVal >> Expr2.IVal);
+                            Expr->IVal = (IValT) ((UIValT) Expr->IVal >> Expr2.IVal);
                         } else {
                             Expr->IVal >>= Expr2.IVal;
                         }

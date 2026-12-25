@@ -51,13 +51,6 @@
 
 
 
-/* oocc#123: constants are folded in the host's long, which must hold a long
-** long: 64 bits (Linux and macOS are LP64)
-*/
-typedef char HostLong64[sizeof (long) >= 8 ? 1 : -1];
-
-
-
 /*****************************************************************************/
 /*                                   Data                                    */
 /*****************************************************************************/
@@ -100,12 +93,12 @@ static struct {
     CodeMark         Start;     /* before the add */
     unsigned         End;       /* the position after it */
     const CodeEntry* Last;      /* the add's last entry */
-    long             Offs;      /* the constant, scaled */
+    IValT            Offs;      /* the constant, scaled */
 } LastPtrAdd;
 
 
 
-static int TakePtrAdd (long* Offs)
+static int TakePtrAdd (IValT* Offs)
 /* True if the code ends with LastPtrAdd's add, made last, which is then
 ** removed and its constant given in *Offs
 */
@@ -470,7 +463,7 @@ void LimitExprValue (ExprDesc* Expr, int WarnOverflow)
 
         case T_LONGLONG:
         case T_ULONGLONG:
-            /* oocc#123: 64 bits, the host's long (expr.c's HostLong64) */
+            /* oocc#123: 64 bits, IValT's (ival.h) */
             break;
 
         case T_SCHAR:
@@ -491,7 +484,7 @@ void LimitExprValue (ExprDesc* Expr, int WarnOverflow)
 
 
 
-static unsigned long ValueAs (long Val, const Type* T)
+static UIValT ValueAs (IValT Val, const Type* T)
 /* oocc#123 (design revision 3, R2-2): a constant as the integer type T holds
 ** it, cut to T's width and sign- or zero-extended, as C converts an operand to
 ** its operation's common type before the operation
@@ -502,7 +495,7 @@ static unsigned long ValueAs (long Val, const Type* T)
     D.Type = T;
     D.IVal = Val;
     LimitExprValue (&D, 0);
-    return (unsigned long) D.IVal;
+    return (UIValT) D.IVal;
 }
 
 
@@ -647,7 +640,7 @@ static void WarnRangeCompare (const ExprDesc* Expr, const Type* VarType,
                  GetFullTypeName (VarType));
     } else {
         Warning ("Result of comparison is always %s: %ld is out of the range of '%s'",
-                 Result? "true" : "false", Const->IVal, GetFullTypeName (VarType));
+                 Result? "true" : "false", (long) Const->IVal, GetFullTypeName (VarType));  /* (32 bits) */
     }
 }
 
@@ -2379,7 +2372,7 @@ static void UnaryOp (ExprDesc* Expr)
 
             /* Value is numeric */
             switch (Tok) {
-                case TOK_MINUS: Expr->IVal = (long) (0UL - (unsigned long) Expr->IVal); break;  /* oocc#123: wraps */
+                case TOK_MINUS: Expr->IVal = (IValT) (0 - (UIValT) Expr->IVal); break;  /* oocc#123: wraps */
                 case TOK_PLUS:                              break;
                 case TOK_COMP:  Expr->IVal = ~Expr->IVal;   break;
                 default:        Internal ("Unexpected token: %d", Tok);
@@ -2484,7 +2477,7 @@ void hie10 (ExprDesc* Expr)
                 /* Expression not storable */
                 ED_MarkExprAsRVal (Expr);
             } else {
-                long Offs;
+                IValT Offs;
                 if (IsClassPtr (Expr->Type) && !IsTypeArray (Indirect (Expr->Type)) &&
                     ED_IsLocPrimary (Expr) && ED_IsRVal (Expr) && Expr->IVal == 0 &&
                     TakePtrAdd (&Offs)) {
@@ -2704,8 +2697,8 @@ static void hie_internal (const GenDesc* Ops,   /* List of generators */
         if (lconst && rconst) {
 
             /* Evaluate the result for operands */
-            unsigned long Val1 = Expr->IVal;
-            unsigned long Val2 = Expr2.IVal;
+            UIValT Val1 = (UIValT) Expr->IVal;
+            UIValT Val2 = (UIValT) Expr2.IVal;
 
             /* Both operands are constant, remove the generated code */
             RemoveCode (&Mark1);
@@ -2716,8 +2709,8 @@ static void hie_internal (const GenDesc* Ops,   /* List of generators */
             */
             if (IsClassInt (Expr->Type) && IsClassInt (Expr2.Type)) {
                 const Type* Common = ArithmeticConvert (Expr->Type, Expr2.Type);
-                Val1 = ValueAs ((long) Val1, Common);
-                Val2 = ValueAs ((long) Val2, Common);
+                Val1 = ValueAs ((IValT) Val1, Common);
+                Val2 = ValueAs ((IValT) Val2, Common);
             }
 
             /* Get the type of the result */
@@ -2745,20 +2738,20 @@ static void hie_internal (const GenDesc* Ops,   /* List of generators */
                         /* oocc#123: all ones of the type's width, as the
                         ** helpers give (LimitExprValue makes it the width)
                         */
-                        Expr->IVal = -1L;
+                        Expr->IVal = -1;
                     } else {
                         /* Handle signed and unsigned operands differently */
-                        if (IsSignSigned (Expr->Type) && (long) Val2 == -1L) {
+                        if (IsSignSigned (Expr->Type) && (IValT) Val2 == -1) {
                             /* oocc#123: x / -1 is -x, wrapping: LLONG_MIN / -1
                             ** is LLONG_MIN, as the helpers give (the host's
                             ** own division would trap)
                             */
-                            if ((long) Val1 == LONG_MIN && !ED_IsUneval (Expr)) {
+                            if ((IValT) Val1 == IVAL_MIN && !ED_IsUneval (Expr)) {
                                 Warning ("Integer overflow in constant division");
                             }
-                            Expr->IVal = (long) (0UL - Val1);
+                            Expr->IVal = (IValT) (0 - Val1);
                         } else if (IsSignSigned (Expr->Type)) {
-                            Expr->IVal = ((long)Val1 / (long)Val2);
+                            Expr->IVal = ((IValT) Val1 / (IValT) Val2);
                         } else {
                             Expr->IVal = (Val1 / Val2);
                         }
@@ -2772,13 +2765,13 @@ static void hie_internal (const GenDesc* Ops,   /* List of generators */
                         Expr->IVal = 0;
                     } else {
                         /* Handle signed and unsigned operands differently */
-                        if (IsSignSigned (Expr->Type) && (long) Val2 == -1L) {
+                        if (IsSignSigned (Expr->Type) && (IValT) Val2 == -1) {
                             /* oocc#123: x % -1 is 0 (the host's LLONG_MIN % -1
                             ** would trap)
                             */
                             Expr->IVal = 0;
                         } else if (IsSignSigned (Expr->Type)) {
-                            Expr->IVal = ((long)Val1 % (long)Val2);
+                            Expr->IVal = ((IValT) Val1 % (IValT) Val2);
                         } else {
                             Expr->IVal = (Val1 % Val2);
                         }
@@ -2898,7 +2891,7 @@ static void hie_compare (const GenDesc* Ops,    /* List of generators */
         Expr2.Flags |= Expr->Flags & E_MASK_KEEP_SUBEXPR;
 
         /* Remember the generator function */
-        void (*GenFunc) (CGFlags, unsigned long) = Gen->Func;
+        void (*GenFunc) (CGFlags, UIValT) = Gen->Func;
 
         /* Remember the operator token, then skip it */
         Tok = CurTok.Tok;
@@ -3035,8 +3028,8 @@ static void hie_compare (const GenDesc* Ops,    /* List of generators */
                    Expr->Sym == Expr2.Sym) {
 
             /* Evaluate the result for static addresses */
-            unsigned long Val1 = Expr->IVal;
-            unsigned long Val2 = Expr2.IVal;
+            UIValT Val1 = (UIValT) Expr->IVal;
+            UIValT Val2 = (UIValT) Expr2.IVal;
             switch (Tok) {
                 case TOK_EQ: Expr->IVal = (Val1 == Val2);   break;
                 case TOK_NE: Expr->IVal = (Val1 != Val2);   break;
@@ -3077,16 +3070,16 @@ static void hie_compare (const GenDesc* Ops,    /* List of generators */
             int IntOps = IsClassInt (Expr->Type) && IsClassInt (Expr2.Type);
             const Type* Common = IntOps? ArithmeticConvert (Expr->Type, Expr2.Type) : 0;
             if (IntOps) {
-                Expr->IVal = (long) ValueAs (Expr->IVal, Common);
-                Expr2.IVal = (long) ValueAs (Expr2.IVal, Common);
+                Expr->IVal = (IValT) ValueAs (Expr->IVal, Common);
+                Expr2.IVal = (IValT) ValueAs (Expr2.IVal, Common);
             }
 
             /* Determine if this is a signed or unsigned compare */
             if (IntOps && IsSignSigned (Common)) {
 
                 /* Evaluate the result for signed operands */
-                signed long Val1 = Expr->IVal;
-                signed long Val2 = Expr2.IVal;
+                IValT Val1 = Expr->IVal;
+                IValT Val2 = Expr2.IVal;
                 switch (Tok) {
                     case TOK_EQ: Expr->IVal = (Val1 == Val2);   break;
                     case TOK_NE: Expr->IVal = (Val1 != Val2);   break;
@@ -3100,8 +3093,8 @@ static void hie_compare (const GenDesc* Ops,    /* List of generators */
             } else {
 
                 /* Evaluate the result for unsigned operands */
-                unsigned long Val1 = Expr->IVal;
-                unsigned long Val2 = Expr2.IVal;
+                UIValT Val1 = (UIValT) Expr->IVal;
+                UIValT Val2 = (UIValT) Expr2.IVal;
                 switch (Tok) {
                     case TOK_EQ: Expr->IVal = (Val1 == Val2);   break;
                     case TOK_NE: Expr->IVal = (Val1 != Val2);   break;
@@ -3540,7 +3533,7 @@ static void parseadd (ExprDesc* Expr, int DoArrayRef)
     int rscale;
     int AddDone;                /* No need to generate runtime code */
     int KeepOffs = 0;           /* oocc: a constant subscript kept as the offset, */
-    long ConstOffs = 0;         /* this one */
+    IValT ConstOffs = 0;        /* this one */
     unsigned LMark = P32Get (Expr);     /* oocc#120: the lhs's marks */
 
     ED_Init (&Expr2);
@@ -3609,7 +3602,7 @@ static void parseadd (ExprDesc* Expr, int DoArrayRef)
                     if (IsClassInt (lhst) && IsClassInt (rhst)) {
                         Expr->Type = ArithmeticConvert (Expr->Type, Expr2.Type);
                     }
-                    Expr->IVal = (long) ((unsigned long) Expr->IVal * lscale + (unsigned long) Expr2.IVal * rscale);
+                    Expr->IVal = (IValT) ((UIValT) Expr->IVal * lscale + (UIValT) Expr2.IVal * rscale);
                     if (flags == CF_PTR || (flags & CF_FAR) != 0) {
                         WrapAddrOffs (Expr);
                     } else {
@@ -3621,7 +3614,7 @@ static void parseadd (ExprDesc* Expr, int DoArrayRef)
                     if (IsClassInt (lhst) && IsClassInt (rhst)) {
                         Expr2.Type = ArithmeticConvert (Expr2.Type, Expr->Type);
                     }
-                    Expr2.IVal = (long) ((unsigned long) Expr->IVal * lscale + (unsigned long) Expr2.IVal * rscale);
+                    Expr2.IVal = (IValT) ((UIValT) Expr->IVal * lscale + (UIValT) Expr2.IVal * rscale);
                     /* Adjust the flags */
                     Expr2.Flags |= Expr->Flags & ~E_MASK_KEEP_SUBEXPR;
                     /* Get the symbol and the name */
@@ -4246,7 +4239,7 @@ static void parsesub (ExprDesc* Expr)
 
             /* We can't make all subtraction expressions constant */
             if (ED_IsConstAbs (&Expr2)) {
-                Expr->IVal = (long) ((unsigned long) Expr->IVal - (unsigned long) Expr2.IVal * rscale);
+                Expr->IVal = (IValT) ((UIValT) Expr->IVal - (UIValT) Expr2.IVal * rscale);
                 if (IsClassPtr (lhst)) {
                     WrapAddrOffs (Expr);
                 } else {

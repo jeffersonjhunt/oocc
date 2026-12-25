@@ -722,12 +722,12 @@ static SymEntry* ParseEnumSpec (const char* Name, unsigned* DSFlags)
 /* Parse an enum specifier */
 {
     SymTable*       FieldTab;
-    long            EnumVal;
+    IValT           EnumVal;                /* oocc#123: a constant expression's */
     int             IsSigned;
     int             IsIncremented;
     ident           Ident;
-    long            MinConstant = 0;
-    unsigned long   MaxConstant = 0;
+    IValT           MinConstant = 0;
+    UIValT          MaxConstant = 0;
     const Type*     NewType     = 0;        /* new member type */
     const Type*     MemberType  = type_int; /* default member type */
     SymFlags        Flags       = 0;
@@ -750,7 +750,7 @@ static SymEntry* ParseEnumSpec (const char* Name, unsigned* DSFlags)
     NextToken ();
 
     /* Read the enum tags */
-    EnumVal = -1L;
+    EnumVal = -1;
     while (CurTok.Tok != TOK_RCURLY) {
 
         /* We expect an identifier */
@@ -786,13 +786,13 @@ static SymEntry* ParseEnumSpec (const char* Name, unsigned* DSFlags)
             ** if it fits, and is an error otherwise
             */
             if (IsRankLongLong (MemberType)) {
-                if (IsSigned? (EnumVal < -0x80000000L || EnumVal > 0xFFFFFFFFL)
-                            : (unsigned long) EnumVal > 0xFFFFFFFFUL) {
+                if (IsSigned? (EnumVal < -0x7FFFFFFFLL - 1 || EnumVal > 0xFFFFFFFFLL)
+                            : (UIValT) EnumVal > 0xFFFFFFFFULL) {
                     Error ("Enumerator '%s' is outside the range of 'long' and 'unsigned long'",
                            Ident);
                     EnumVal = 0;
                 }
-                IsSigned   = EnumVal <= 0x7FFFFFFFL;
+                IsSigned   = EnumVal <= 0x7FFFFFFFLL;
                 MemberType = IsSigned? type_long : type_ulong;
             }
 
@@ -800,7 +800,7 @@ static SymEntry* ParseEnumSpec (const char* Name, unsigned* DSFlags)
 
             /* Defaulted with the same signedness as the previous member's */
             IsSigned = IsSignSigned (MemberType) &&
-                       (unsigned long)EnumVal != GetIntegerTypeMax (MemberType);
+                       (UIValT) EnumVal != GetIntegerTypeMax (MemberType);
 
             /* Enumerate by adding one to the previous value. oocc#180: a
             ** signed one as a long (it can't overflow: IsSigned is clear at
@@ -810,9 +810,9 @@ static SymEntry* ParseEnumSpec (const char* Name, unsigned* DSFlags)
             ** stopped the compiler.
             */
             if (IsSigned) {
-                EnumVal = EnumVal + 1L;
+                EnumVal = EnumVal + 1;
             } else {
-                EnumVal = (long)(((unsigned long)EnumVal + 1UL) & 0xFFFFFFFFUL);
+                EnumVal = (IValT) (((UIValT) EnumVal + 1) & 0xFFFFFFFFULL);
             }
 
             if (GetUnqualRawTypeCode (MemberType) == T_ULONG && EnumVal == 0) {
@@ -831,20 +831,20 @@ static SymEntry* ParseEnumSpec (const char* Name, unsigned* DSFlags)
         ** using GetEnumeratorType in a tricky way.
         */
         if (!IsSigned || EnumVal >= 0) {
-            if ((unsigned long)EnumVal > MaxConstant) {
-                MaxConstant = (unsigned long)EnumVal;
+            if ((UIValT) EnumVal > MaxConstant) {
+                MaxConstant = (UIValT) EnumVal;
             }
-            NewType = GetEnumeratorType (0, EnumVal, IsSigned);
+            NewType = GetEnumeratorType (0, (unsigned long) EnumVal, IsSigned);
         } else {
             if (EnumVal < MinConstant) {
                 MinConstant = EnumVal;
             }
-            NewType = GetEnumeratorType (EnumVal, 0, 1);
+            NewType = GetEnumeratorType ((long) EnumVal, 0, 1);
         }
 
         /* GetEnumeratorType above should never fail, but just in case */
         if (NewType == 0) {
-            Internal ("Unexpected failure with GetEnumeratorType: %lx", EnumVal);
+            Internal ("Unexpected failure with GetEnumeratorType: %lx", (unsigned long) EnumVal);
             NewType = type_ulong;
         } else if (SizeOf (NewType) < SizeOf (type_int)) {
             /* Integer constants are not shorter than int */
@@ -876,7 +876,7 @@ static SymEntry* ParseEnumSpec (const char* Name, unsigned* DSFlags)
                 Warning ("ISO C restricts enumerator values to range of 'int'\n"
                          "\tEnumerator '%s' (value = %ld) is too small",
                          Ident,
-                         EnumVal);
+                         (long) EnumVal);
             }
         }
 
@@ -904,7 +904,7 @@ static SymEntry* ParseEnumSpec (const char* Name, unsigned* DSFlags)
         }
 
         /* Add an entry of the enumerator to the symbol table */
-        AddConstSym (Ident, NewType, SC_DEF | SC_ENUMERATOR, EnumVal);
+        AddConstSym (Ident, NewType, SC_DEF | SC_ENUMERATOR, (long) EnumVal);
 
         /* Use this type for following members */
         MemberType = NewType;
@@ -927,7 +927,8 @@ static SymEntry* ParseEnumSpec (const char* Name, unsigned* DSFlags)
     }
 
     /* This evaluates the underlying type of the whole enum */
-    MemberType = GetEnumeratorType (MinConstant, MaxConstant, 0);
+    /* (oocc#123: both within long's or unsigned long's range: checked above) */
+    MemberType = GetEnumeratorType ((long) MinConstant, (unsigned long) MaxConstant, 0);
     if (MemberType != 0 && IntEnumsHere) {
         /* oocc#173: --int-enums (#pragma int-enums): every enum type is int,
         ** as 16-bit DOS compilers lay enums out, so a struct holding one has
@@ -958,8 +959,8 @@ static SymEntry* ParseEnumSpec (const char* Name, unsigned* DSFlags)
     if (MemberType == 0) {
         /* It is very likely that the program is wrong */
         Error ("Enumeration values cannot be represented all as 'long'\n"
-               "\tMin enumerator value = %ld, Max enumerator value = %lu",
-               MinConstant, MaxConstant);
+               "\tMin enumerator value = %s, Max enumerator value = %s",
+               IValStr (MinConstant), UIValStr (MaxConstant));
 
         /* Avoid more errors */
         MemberType = type_long;
@@ -2382,8 +2383,19 @@ static void DirectDecl (DeclSpec* Spec, Declarator* D, TypeCode* RemQ, declmode_
                         Error ("Size of array is invalid");
                     }
                     Expr.IVal = 1;
+                } else if (Expr.IVal > 0x7FFFFFFFLL) {
+                    /* oocc#123: a dimension is a long (Type.A.L), 32 bits
+                    ** on the target and on some hosts: one past its range
+                    ** is refused before it is cut, the same on every host
+                    */
+                    if (D->Ident[0] != '\0') {
+                        Error ("Size of array '%s' is too large", D->Ident);
+                    } else {
+                        Error ("Size of array is too large");
+                    }
+                    Expr.IVal = 1;
                 }
-                Size = Expr.IVal;
+                Size = (long) Expr.IVal;
             }
 
             /* Skip the right bracket */

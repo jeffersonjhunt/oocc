@@ -110,30 +110,34 @@ static int IsByteEnum (const Type* T)
 
 
 
-static long CutTo (long Val, const Type* T, unsigned Bytes)
-/* Val as an integer of type T, Bytes wide, holds it */
+static IValT CutTo (IValT Val, const Type* T, unsigned Bytes)
+/* Val as an integer of type T, Bytes wide (at most 4), holds it (oocc#123:
+** in UIValT, so that a sign extends through 64 bits on every host)
+*/
 {
-    unsigned long V = (unsigned long) Val & (0xFFFFFFFFUL >> (32 - Bytes * 8));
-    if (IsSignSigned (T) && (V & (1UL << (Bytes * 8 - 1))) != 0) {
-        V |= ~(0xFFFFFFFFUL >> (32 - Bytes * 8));
+    UIValT V = (UIValT) Val & (0xFFFFFFFFULL >> (32 - Bytes * 8));
+    if (IsSignSigned (T) && (V & ((UIValT) 1 << (Bytes * 8 - 1))) != 0) {
+        V |= ~(0xFFFFFFFFULL >> (32 - Bytes * 8));
     }
-    return (long) V;
+    return (IValT) V;
 }
 
 
 
-static unsigned ValueBits (long Val)
-/* The bits a constant needs: a negative one's with its sign */
+static unsigned ValueBits (IValT Val)
+/* The bits a constant needs: a negative one's with its sign (counted up to
+** 32; oocc#123: in IValT, so that 1 << 31 is no overflow on any host)
+*/
 {
     unsigned Bits = 0;
     if (Val < 0) {
         /* -1 needs 1, -128 needs 8 */
-        while (Bits < 32 && Val < -(1L << Bits)) {
+        while (Bits < 32 && Val < -((IValT) 1 << Bits)) {
             ++Bits;
         }
         return Bits + 1;
     }
-    while (Bits < 32 && (unsigned long) Val >= (1UL << Bits)) {
+    while (Bits < 32 && (UIValT) Val >= ((UIValT) 1 << Bits)) {
         ++Bits;
     }
     return Bits;
@@ -242,7 +246,7 @@ void P32Result (ExprDesc* Expr, token_t Tok, const Type* LT, unsigned LMark, con
     unsigned      LW = WIDTH (LMark), RW = WIDTH (RMark);
     int           LN = NONNEG (LMark), RN = NONNEG (RMark);
     int           RConst = ED_IsConstAbs (Right) && Right->IVal > 0;
-    unsigned long RVal = (unsigned long) Right->IVal;
+    UIValT        RVal = (UIValT) Right->IVal;
     unsigned      Log2;
 
     Expr->Port32      = 0;
@@ -347,10 +351,10 @@ void P32Implicit (const ExprDesc* Expr, const Type* NewType)
         ** below, as into any narrower enum)
         */
         if (ED_IsConstAbs (Expr)) {
-            long NewVal = CutTo (Expr->IVal, NewType, 1);
+            IValT NewVal = CutTo (Expr->IVal, NewType, 1);
             if (NewVal != Expr->IVal && !IS_Get (&WarnConstOverflow)) {
-                Warning ("Converting %ld to 8-bit '%s' changes it to %ld",
-                         Expr->IVal, GetFullTypeName (NewType), NewVal);
+                Warning ("Converting %s to 8-bit '%s' changes it to %s",
+                         IValStr (Expr->IVal), GetFullTypeName (NewType), IValStr (NewVal));
             }
         } else if (WIDTH (Mark) > 8) {
             Warning ("Converting 16-bit '%s' to 8-bit '%s' may lose bits",
@@ -367,11 +371,11 @@ void P32Implicit (const ExprDesc* Expr, const Type* NewType)
         return;
     }
     if (ED_IsConstAbs (Expr)) {
-        long NewVal = CutTo (Expr->IVal, NewType, NewBytes);
+        IValT NewVal = CutTo (Expr->IVal, NewType, NewBytes);
         if (NewVal != Expr->IVal && !IS_Get (&WarnConstOverflow)) {
             /* (const-overflow, when on, says so itself) */
-            Warning ("Converting %ld to %u-bit '%s' changes it to %ld",
-                     Expr->IVal, NewBytes * 8, GetFullTypeName (NewType), NewVal);
+            Warning ("Converting %s to %u-bit '%s' changes it to %s",
+                     IValStr (Expr->IVal), NewBytes * 8, GetFullTypeName (NewType), IValStr (NewVal));
         }
     } else if (WIDTH (Mark) > TypeBits (NewType)) {
         /* (else the value fits) */
@@ -397,7 +401,7 @@ void P32Converted (ExprDesc* Expr, unsigned OldMark)
 
 
 
-void P32Cast (ExprDesc* Expr, const Type* OldType, unsigned OldMark, int WasConst, long OldVal)
+void P32Cast (ExprDesc* Expr, const Type* OldType, unsigned OldMark, int WasConst, IValT OldVal)
 /* Expr has just been cast from OldType (its marks OldMark, its value OldVal if
 ** WasConst): mark it if a 32-bit value was made a 16-bit int, else clear its
 ** marks

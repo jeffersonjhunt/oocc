@@ -270,7 +270,7 @@ struct ExprDesc {
     struct SymEntry*    BareSym;
     unsigned long       BareFirst;
     unsigned long       BareNext;
-    long                IVal;           /* Integer value if expression constant */
+    IValT               IVal;           /* Integer value if expression constant (oocc#123: 64 bits) */
     unsigned char       Port32;         /* oocc#120: P32_ marks of the value's last operation (port32.h) */
     unsigned char       Port32Op;       /* oocc#120: and its operator, for P32_ARITH */
     unsigned char       Port32Width;    /* oocc#120: and the bits its value needs, for P32_RANGE */
@@ -557,13 +557,13 @@ int ED_IsBool (const ExprDesc* Expr);
 
 
 
-ExprDesc* ED_MakeConstAbs (ExprDesc* Expr, long Value, const Type* Type);
+ExprDesc* ED_MakeConstAbs (ExprDesc* Expr, IValT Value, const Type* Type);
 /* Replace Expr with an absolute const with the given value and type */
 
-ExprDesc* ED_MakeConstAbsInt (ExprDesc* Expr, long Value);
+ExprDesc* ED_MakeConstAbsInt (ExprDesc* Expr, IValT Value);
 /* Replace Expr with an constant integer with the given value */
 
-ExprDesc* ED_MakeConstBool (ExprDesc* Expr, long Value);
+ExprDesc* ED_MakeConstBool (ExprDesc* Expr, IValT Value);
 /* Replace Expr with a constant boolean expression with the given value */
 
 ExprDesc* ED_FinalizeRValLoad (ExprDesc* Expr);

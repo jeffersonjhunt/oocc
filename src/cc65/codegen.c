@@ -282,7 +282,7 @@ static unsigned TmpRegionClose (void);
 
 /* oocc#123: the 64-bit operations, below (with the temporaries) */
 static int IsLL (CGFlags Flags);
-static void LLConst (unsigned long Val);
+static void LLConst (UIValT Val);
 static void LLTest (void);
 static void LLLoadSR (int Offs, CGFlags Flags);
 static void LLStoreSR (int Offs);
@@ -290,19 +290,19 @@ static void LLLoadAbs (CGFlags Flags, uintptr_t Label, long Offs);
 static void LLStoreAbs (CGFlags Flags, uintptr_t Label, long Offs);
 static void LLLoadInd (CGFlags Flags, unsigned Offs);
 static void LLStoreInd (CGFlags Flags, unsigned Offs);
-static void LLPush (CGFlags Flags, unsigned long Val);
-static void LLArith (CGFlags Flags, unsigned long Val, const char* First, const char* Insn);
+static void LLPush (CGFlags Flags, UIValT Val);
+static void LLArith (CGFlags Flags, UIValT Val, const char* First, const char* Insn);
 static void LLNeg (void);
 static void LLCom (void);
-static void LLShift (CGFlags Flags, unsigned long Val, int Left);
-static int LLLog2 (unsigned long Val);
-static void LLHelper (CGFlags Flags, unsigned long Val, const char* Name);
-static void LLAddEqLocal (CGFlags Flags, int Offs, unsigned long Val, int Sub);
-static void LLAddEqStatic (CGFlags Flags, uintptr_t Label, long Offs, unsigned long Val, int Sub);
-static void LLAddEqInd (CGFlags Flags, unsigned Offs, unsigned long Val, int Sub);
+static void LLShift (CGFlags Flags, UIValT Val, int Left);
+static int LLLog2 (UIValT Val);
+static void LLHelper (CGFlags Flags, UIValT Val, const char* Name);
+static void LLAddEqLocal (CGFlags Flags, int Offs, UIValT Val, int Sub);
+static void LLAddEqStatic (CGFlags Flags, uintptr_t Label, long Offs, UIValT Val, int Sub);
+static void LLAddEqInd (CGFlags Flags, unsigned Offs, UIValT Val, int Sub);
 static void LLTosNarrow (unsigned Size);
 static void LLSwap (void);
-static void LLSwitch (Collection* Nodes, unsigned Depth, unsigned long Prefix);
+static void LLSwitch (Collection* Nodes, unsigned Depth, UIValT Prefix);
 static void MarkVolatile (CGFlags Flags);
 static void FarLoad (CGFlags Flags, unsigned Offs);
 
@@ -610,7 +610,7 @@ void g_leave (void)
 
 
 
-void g_getimmed (CGFlags Flags, uintptr_t Val, long Offs)
+void g_getimmed (CGFlags Flags, UIValT Val, long Offs)
 /* Load a constant into the primary register */
 {
     if ((Flags & CF_CONST) != 0) {
@@ -620,7 +620,7 @@ void g_getimmed (CGFlags Flags, uintptr_t Val, long Offs)
                 if ((Flags & CF_UNSIGNED) != 0) {
                     Val &= 0xFF;
                 } else {
-                    Val = (uintptr_t) (long) (signed char) Val;
+                    Val = (UIValT) (IValT) (signed char) Val;
                 }
                 AddCodeLine ("lda #$%04X", (unsigned) (Val & 0xFFFF));
                 break;
@@ -632,7 +632,7 @@ void g_getimmed (CGFlags Flags, uintptr_t Val, long Offs)
                 AddCodeLine ("lda #$%04X", (unsigned) (Val & 0xFFFF));
                 break;
             case CF_LLONG:
-                LLConst ((unsigned long) Val);
+                LLConst (Val);
                 break;
             default:
                 g_todo ("a constant of this type");
@@ -644,7 +644,7 @@ void g_getimmed (CGFlags Flags, uintptr_t Val, long Offs)
         */
         g_todo ("an address as a long long");
     } else {
-        const char* L = GetLabelName (Flags, Val, Offs);
+        const char* L = GetLabelName (Flags, (uintptr_t) Val, Offs);
         if ((Flags & CF_TYPEMASK) == CF_LONG) {
             /* 24 bits: a function's address (or an address made a long):
             ** A the low 16, X the bank (section 4). With CF_OBJBANK, an
@@ -657,11 +657,11 @@ void g_getimmed (CGFlags Flags, uintptr_t Val, long Offs)
             ** static: each name is used before the next.
             */
             if ((Flags & CF_OBJBANK) != 0 && Offs != 0) {
-                AddCodeLine ("ldx #^(%s)", GetLabelName (Flags, Val, 0));
+                AddCodeLine ("ldx #^(%s)", GetLabelName (Flags, (uintptr_t) Val, 0));
             } else {
                 AddCodeLine ("ldx #^(%s)", L);
             }
-            AddCodeLine ("lda #.loword(%s)", GetLabelName (Flags, Val, Offs));
+            AddCodeLine ("lda #.loword(%s)", GetLabelName (Flags, (uintptr_t) Val, Offs));
         } else if (Offs < 0 || (Flags & CF_OBJBANK) != 0) {
             /* A data address with an offset outside its object (undefined
             ** in C, but what a wrapped constant index folds to: expr.c's
@@ -726,13 +726,13 @@ void g_getlocal (CGFlags Flags, int Offs)
 
 
 
-void g_putlocal (CGFlags Flags, int Offs, long Val)
+void g_putlocal (CGFlags Flags, int Offs, IValT Val)
 /* Store the primary (or a constant) into a local, keeping the primary */
 {
     UnrollWrite (Offs, TypeBytes (Flags));
     if (IsLL (Flags)) {
         if ((Flags & CF_CONST) != 0) {
-            LLConst ((unsigned long) Val);
+            LLConst ((UIValT) Val);
         }
         LLStoreSR (Offs);
         return;
@@ -742,13 +742,13 @@ void g_putlocal (CGFlags Flags, int Offs, long Val)
         FarOp F;
         FarPtr (&F, Offs, "r0", (Flags & CF_CONST) == 0);
         if ((Flags & CF_CONST) != 0) {
-            g_getimmed (Flags, (uintptr_t) Val, 0);
+            g_getimmed (Flags, (UIValT) Val, 0);
         }
         FarPut (Flags, &F);
         return;
     }
     if ((Flags & CF_CONST) != 0) {
-        g_getimmed (Flags, (uintptr_t) Val, 0);
+        g_getimmed (Flags, (UIValT) Val, 0);
     }
     switch (Flags & CF_TYPEMASK) {
         case CF_CHAR:
@@ -775,7 +775,7 @@ void g_putlocal (CGFlags Flags, int Offs, long Val)
 
 
 
-void g_push (CGFlags Flags, unsigned long Val)
+void g_push (CGFlags Flags, UIValT Val)
 /* Push the primary, or a constant, and count it in StackPtr */
 {
     unsigned Size = PushSize (Flags);
@@ -941,7 +941,7 @@ static int PtrLow (CGFlags Flags)
 
 
 
-static void PtrLowConst (unsigned long Val, int Sub)
+static void PtrLowConst (UIValT Val, int Sub)
 /* C4(e): A (a pointer's low word) += Val, or -=; X, the bank, kept. CLC or
 ** SEC as any add or subtraction has it, so C after is the ADC's or SBC's, not
 ** one left from before (codeopt.c's steps see C made here, not live).
@@ -958,23 +958,23 @@ static void PtrLowConst (unsigned long Val, int Sub)
 
 
 typedef enum { REL_EQ, REL_NE, REL_LT, REL_LE, REL_GT, REL_GE } rel_t;
-static void LLCompare (CGFlags Flags, unsigned long Val, rel_t Rel);   /* oocc#123 */
+static void LLCompare (CGFlags Flags, UIValT Val, rel_t Rel);   /* oocc#123 */
 
 /* The 32-bit operations, at the end */
-static void LongArith (CGFlags Flags, unsigned long Val, const char* First, const char* Insn);
-static void LongShift (CGFlags Flags, unsigned long Val, int Left);
-static void LongHelper (CGFlags Flags, unsigned long Val, const char* Name);
+static void LongArith (CGFlags Flags, UIValT Val, const char* First, const char* Insn);
+static void LongShift (CGFlags Flags, UIValT Val, int Left);
+static void LongHelper (CGFlags Flags, UIValT Val, const char* Name);
 static void LongNeg (void);
 static void LongCom (void);
 static void LongBneg (void);
-static void LongCompare (CGFlags Flags, unsigned long Val, rel_t Rel);
-static void LongIncDec (unsigned long Val, int Dec);
-static void LongOpEq (CGFlags Flags, unsigned long Val, int Sub);
+static void LongCompare (CGFlags Flags, UIValT Val, rel_t Rel);
+static void LongIncDec (UIValT Val, int Dec);
+static void LongOpEq (CGFlags Flags, UIValT Val, int Sub);
 static void Bool (unsigned LTrue);
 
 
 
-static unsigned ConstWord (CGFlags Flags, unsigned long Val)
+static unsigned ConstWord (CGFlags Flags, UIValT Val)
 /* A constant operand as the 16-bit value it has as an int */
 {
     if (IsLL (Flags)) {
@@ -984,7 +984,7 @@ static unsigned ConstWord (CGFlags Flags, unsigned long Val)
         if (Flags & CF_UNSIGNED) {
             return (unsigned) (Val & 0xFF);
         }
-        return (unsigned) ((long) (signed char) Val) & 0xFFFF;
+        return (unsigned) ((IValT) (signed char) Val) & 0xFFFF;
     }
     return (unsigned) (Val & 0xFFFF);
 }
@@ -1020,7 +1020,7 @@ static void PopTOS (CGFlags Flags)
 
 
 
-static const char* Operands (CGFlags Flags, unsigned long Val)
+static const char* Operands (CGFlags Flags, UIValT Val)
 /* Set up a 16-bit binary operation: the left operand in A, and return the
 ** right one as an operand: "#$nnnn" for a constant, else "r0". Without
 ** CF_CONST the left is on the stack, the right in the primary; with it, the
@@ -1113,7 +1113,7 @@ static int OnStack (CGFlags Flags, const char* First, const char* Insn)
 
 
 
-void g_add (CGFlags Flags, unsigned long Val)
+void g_add (CGFlags Flags, UIValT Val)
 /* Primary = TOS + Primary, or Primary + Val for a constant */
 {
     if (IsLL (Flags)) {
@@ -1149,7 +1149,7 @@ void g_add (CGFlags Flags, unsigned long Val)
 
 
 
-void g_sub (CGFlags Flags, unsigned long Val)
+void g_sub (CGFlags Flags, UIValT Val)
 /* Primary = TOS - Primary, or Primary - Val for a constant */
 {
     if (IsLL (Flags)) {
@@ -1181,7 +1181,7 @@ void g_sub (CGFlags Flags, unsigned long Val)
 
 
 
-static void LongLogicConst (unsigned long Val, const char* Insn)
+static void LongLogicConst (UIValT Val, const char* Insn)
 /* A/X = A/X Insn Val (and, ora, eor), each word only as it needs (C3(b)):
 ** a word ANDed with $FFFF or ORed or XORed with 0 is left as it is, one
 ** ANDed with 0 is 0, and one ORed with $FFFF is $FFFF.
@@ -1214,7 +1214,7 @@ static void LongLogicConst (unsigned long Val, const char* Insn)
 
 
 
-static void Logic (CGFlags Flags, unsigned long Val, const char* Insn)
+static void Logic (CGFlags Flags, UIValT Val, const char* Insn)
 /* Primary = TOS op Primary, or Primary op Val: and, or, eor */
 {
     if (IsLL (Flags)) {
@@ -1234,13 +1234,13 @@ static void Logic (CGFlags Flags, unsigned long Val, const char* Insn)
     }
 }
 
-void g_and (CGFlags Flags, unsigned long Val) { Logic (Flags, Val, "and"); }
-void g_or  (CGFlags Flags, unsigned long Val) { Logic (Flags, Val, "ora"); }
-void g_xor (CGFlags Flags, unsigned long Val) { Logic (Flags, Val, "eor"); }
+void g_and (CGFlags Flags, UIValT Val) { Logic (Flags, Val, "and"); }
+void g_or  (CGFlags Flags, UIValT Val) { Logic (Flags, Val, "ora"); }
+void g_xor (CGFlags Flags, UIValT Val) { Logic (Flags, Val, "eor"); }
 
 
 
-static int Log2 (unsigned long Val, CGFlags Flags)
+static int Log2 (UIValT Val, CGFlags Flags)
 /* k if Val is 2^k, 0 < k < the operation's width (16 or 32), else -1 */
 {
     int K;
@@ -1271,7 +1271,7 @@ static void ShiftConst (const char* Insn, unsigned Count, int Arith)
 
 
 
-static void Shift (CGFlags Flags, unsigned long Val, int Left)
+static void Shift (CGFlags Flags, UIValT Val, int Left)
 /* Primary = TOS shifted by Primary, or Primary shifted by Val */
 {
     int Arith = !Left && (Flags & CF_UNSIGNED) == 0;
@@ -1303,12 +1303,12 @@ static void Shift (CGFlags Flags, unsigned long Val, int Left)
     }
 }
 
-void g_asl (CGFlags Flags, unsigned long Val) { Shift (Flags, Val, 1); }
-void g_asr (CGFlags Flags, unsigned long Val) { Shift (Flags, Val, 0); }
+void g_asl (CGFlags Flags, UIValT Val) { Shift (Flags, Val, 1); }
+void g_asr (CGFlags Flags, UIValT Val) { Shift (Flags, Val, 0); }
 
 
 
-static void Helper (CGFlags Flags, unsigned long Val, const char* Name)
+static void Helper (CGFlags Flags, UIValT Val, const char* Name)
 /* Primary = a runtime helper's result, the left operand in A and the right in
 ** r0 (test/oocc/run816/rt816.s)
 */
@@ -1325,14 +1325,14 @@ static void Helper (CGFlags Flags, unsigned long Val, const char* Name)
 
 
 
-void g_mul (CGFlags Flags, unsigned long Val)
+void g_mul (CGFlags Flags, UIValT Val)
 /* Primary = TOS * Primary, or Primary * Val */
 {
     int K;
     if (IsLL (Flags)) {
         K = LLLog2 (Val);
         if ((Flags & CF_CONST) && K > 0) {
-            LLShift (Flags, (unsigned long) K, 1);
+            LLShift (Flags, (UIValT) K, 1);
         } else {
             LLHelper (Flags, Val, "n816_mul64");
         }
@@ -1341,7 +1341,7 @@ void g_mul (CGFlags Flags, unsigned long Val)
     K = Log2 (Val, Flags);
     if (IsL (Flags)) {
         if ((Flags & CF_CONST) && K > 0) {
-            LongShift (Flags, (unsigned long) K, 1);
+            LongShift (Flags, (UIValT) K, 1);
         } else {
             LongHelper (Flags, Val, "n816_mul32");
         }
@@ -1357,14 +1357,14 @@ void g_mul (CGFlags Flags, unsigned long Val)
 
 
 
-void g_div (CGFlags Flags, unsigned long Val)
+void g_div (CGFlags Flags, UIValT Val)
 /* Primary = TOS / Primary, or Primary / Val; C's division, toward zero */
 {
     int K;
     if (IsLL (Flags)) {
         K = LLLog2 (Val);
         if ((Flags & CF_CONST) && K > 0 && (Flags & CF_UNSIGNED)) {
-            LLShift (Flags, (unsigned long) K, 0);
+            LLShift (Flags, (UIValT) K, 0);
         } else {
             LLHelper (Flags, Val, (Flags & CF_UNSIGNED)? "n816_udiv64" : "n816_sdiv64");
         }
@@ -1373,7 +1373,7 @@ void g_div (CGFlags Flags, unsigned long Val)
     K = Log2 (Val, Flags);
     if (IsL (Flags)) {
         if ((Flags & CF_CONST) && K > 0 && (Flags & CF_UNSIGNED)) {
-            LongShift (Flags, (unsigned long) K, 0);
+            LongShift (Flags, (UIValT) K, 0);
         } else {
             LongHelper (Flags, Val, (Flags & CF_UNSIGNED)? "n816_udiv32" : "n816_sdiv32");
         }
@@ -1398,7 +1398,7 @@ void g_div (CGFlags Flags, unsigned long Val)
 
 
 
-void g_mod (CGFlags Flags, unsigned long Val)
+void g_mod (CGFlags Flags, UIValT Val)
 /* Primary = TOS % Primary, or Primary % Val */
 {
     if (IsLL (Flags)) {
@@ -1530,7 +1530,7 @@ void g_tobool (CGFlags Flags)
 
 
 
-static void Compare (CGFlags Flags, unsigned long Val, rel_t Rel)
+static void Compare (CGFlags Flags, UIValT Val, rel_t Rel)
 /* Primary = (TOS rel Primary), or (Primary rel Val), as 0 or 1 */
 {
     unsigned LTrue = GetLocalLabel ();
@@ -1581,12 +1581,12 @@ static void Compare (CGFlags Flags, unsigned long Val, rel_t Rel)
     Bool (LTrue);
 }
 
-void g_eq (CGFlags Flags, unsigned long Val) { Compare (Flags, Val, REL_EQ); }
-void g_ne (CGFlags Flags, unsigned long Val) { Compare (Flags, Val, REL_NE); }
-void g_lt (CGFlags Flags, unsigned long Val) { Compare (Flags, Val, REL_LT); }
-void g_le (CGFlags Flags, unsigned long Val) { Compare (Flags, Val, REL_LE); }
-void g_gt (CGFlags Flags, unsigned long Val) { Compare (Flags, Val, REL_GT); }
-void g_ge (CGFlags Flags, unsigned long Val) { Compare (Flags, Val, REL_GE); }
+void g_eq (CGFlags Flags, UIValT Val) { Compare (Flags, Val, REL_EQ); }
+void g_ne (CGFlags Flags, UIValT Val) { Compare (Flags, Val, REL_NE); }
+void g_lt (CGFlags Flags, UIValT Val) { Compare (Flags, Val, REL_LT); }
+void g_le (CGFlags Flags, UIValT Val) { Compare (Flags, Val, REL_LE); }
+void g_gt (CGFlags Flags, UIValT Val) { Compare (Flags, Val, REL_GT); }
+void g_ge (CGFlags Flags, UIValT Val) { Compare (Flags, Val, REL_GE); }
 
 
 
@@ -1639,7 +1639,7 @@ void g_branch (unsigned Label)
 
 
 
-void g_inc (CGFlags Flags, unsigned long Val)
+void g_inc (CGFlags Flags, UIValT Val)
 /* Primary += Val */
 {
     if (IsLL (Flags)) {
@@ -1663,7 +1663,7 @@ void g_inc (CGFlags Flags, unsigned long Val)
 
 
 
-void g_dec (CGFlags Flags, unsigned long Val)
+void g_dec (CGFlags Flags, UIValT Val)
 /* Primary -= Val */
 {
     if (IsLL (Flags)) {
@@ -2259,7 +2259,7 @@ void g_addstatic (CGFlags Flags, uintptr_t Label, long Offs)
 
 
 
-static void OpEq (CGFlags Flags, unsigned long Val, int Sub)
+static void OpEq (CGFlags Flags, UIValT Val, int Sub)
 /* With the variable's value in A (and X) and the right operand in r0 (or
 ** Val), do the addition or subtraction, leaving the result in A (and X).
 */
@@ -2287,7 +2287,7 @@ static void OpEq (CGFlags Flags, unsigned long Val, int Sub)
 
 
 
-static int LongStep (CGFlags Flags, unsigned long Val, int Sub,
+static int LongStep (CGFlags Flags, UIValT Val, int Sub,
                      const char* Lo, const char* Hi)
 /* C3(e): a long variable, its words' operands Lo and Hi, stepped by 1 (n--,
 ** i++: DoInc and DoDec) when the result isn't wanted, the old value having
@@ -2329,7 +2329,7 @@ static int LongStep (CGFlags Flags, unsigned long Val, int Sub,
 
 
 
-static int PtrLowOpEq (CGFlags Flags, unsigned long Val, int Sub,
+static int PtrLowOpEq (CGFlags Flags, UIValT Val, int Sub,
                        const char* Lo, const char* Hi, int HiByA)
 /* C4(e): a pointer variable, its words' operands Lo and Hi, += (or -=) Val,
 ** or the 16-bit integer in A, on its low word (CF_PTRLOW), the bank left as
@@ -2371,7 +2371,7 @@ static int PtrLowOpEq (CGFlags Flags, unsigned long Val, int Sub,
 
 
 
-static void FarAddEqLocal (CGFlags Flags, int Offs, unsigned long Val, int Sub)
+static void FarAddEqLocal (CGFlags Flags, int Offs, UIValT Val, int Sub)
 /* AddEqLocal for a local past n,s's reach: the right operand in r0 as there,
 ** the local reached through r1
 */
@@ -2420,7 +2420,7 @@ static void FarAddEqLocal (CGFlags Flags, int Offs, unsigned long Val, int Sub)
 
 
 
-static void AddEqLocal (CGFlags Flags, int Offs, unsigned long Val, int Sub)
+static void AddEqLocal (CGFlags Flags, int Offs, UIValT Val, int Sub)
 /* A local += (or -=) the primary or Val; the result in the primary */
 {
     if (IsLL (Flags)) {
@@ -2457,7 +2457,7 @@ static void AddEqLocal (CGFlags Flags, int Offs, unsigned long Val, int Sub)
 
 
 
-void g_addeqlocal (CGFlags Flags, int Offs, unsigned long Val)
+void g_addeqlocal (CGFlags Flags, int Offs, UIValT Val)
 /* Emit += for a local variable */
 {
     UnrollWrite (Offs, TypeBytes (Flags));
@@ -2466,7 +2466,7 @@ void g_addeqlocal (CGFlags Flags, int Offs, unsigned long Val)
 
 
 
-void g_subeqlocal (CGFlags Flags, int Offs, unsigned long Val)
+void g_subeqlocal (CGFlags Flags, int Offs, UIValT Val)
 /* Emit -= for a local variable */
 {
     UnrollWrite (Offs, TypeBytes (Flags));
@@ -2476,7 +2476,7 @@ void g_subeqlocal (CGFlags Flags, int Offs, unsigned long Val)
 
 
 static void AddEqStatic (CGFlags Flags, uintptr_t Label, long Offs,
-                         unsigned long Val, int Sub)
+                         UIValT Val, int Sub)
 /* A global or static += (or -=) the primary or Val; the result in the primary */
 {
     char Lo[300], Hi[304];
@@ -2511,7 +2511,7 @@ static void AddEqStatic (CGFlags Flags, uintptr_t Label, long Offs,
 
 
 void g_addeqstatic (CGFlags Flags, uintptr_t Label, long Offs,
-                    unsigned long Val)
+                    UIValT Val)
 /* Emit += for a static variable */
 {
     AddEqStatic (Flags, Label, Offs, Val, 0);
@@ -2520,7 +2520,7 @@ void g_addeqstatic (CGFlags Flags, uintptr_t Label, long Offs,
 
 
 void g_subeqstatic (CGFlags Flags, uintptr_t Label, long Offs,
-                    unsigned long Val)
+                    UIValT Val)
 /* Emit -= for a static variable */
 {
     AddEqStatic (Flags, Label, Offs, Val, 1);
@@ -2528,7 +2528,7 @@ void g_subeqstatic (CGFlags Flags, uintptr_t Label, long Offs,
 
 
 
-static void AddEqInd (CGFlags Flags, unsigned Offs, unsigned long Val, int Sub)
+static void AddEqInd (CGFlags Flags, unsigned Offs, UIValT Val, int Sub)
 /* The object at the address in the primary, plus Offs, += (or -=) Val; the
 ** result in the primary.
 */
@@ -2601,7 +2601,7 @@ static void AddEqInd (CGFlags Flags, unsigned Offs, unsigned long Val, int Sub)
 
 
 
-void g_addeqind (CGFlags Flags, unsigned Offs, unsigned long Val)
+void g_addeqind (CGFlags Flags, unsigned Offs, UIValT Val)
 /* Emit += for the location with address in the primary */
 {
     AddEqInd (Flags, Offs, Val, 0);
@@ -2609,7 +2609,7 @@ void g_addeqind (CGFlags Flags, unsigned Offs, unsigned long Val)
 
 
 
-void g_subeqind (CGFlags Flags, unsigned Offs, unsigned long Val)
+void g_subeqind (CGFlags Flags, unsigned Offs, UIValT Val)
 /* Emit -= for the location with address in the primary */
 {
     AddEqInd (Flags, Offs, Val, 1);
@@ -2810,7 +2810,7 @@ void g_argframe_copy (CGFlags Flags, unsigned Size, unsigned At)
 
 
 
-static const char* LongOperands (CGFlags Flags, unsigned long Val, char* Hi)
+static const char* LongOperands (CGFlags Flags, UIValT Val, char* Hi)
 /* Set up a 32-bit binary operation: the left operand in A/X, and return the
 ** right one's low word as an operand, its high word's in Hi: "#$nnnn" for a
 ** constant, else r0 and r0+2. Without CF_CONST the left is on the stack, the
@@ -2853,7 +2853,7 @@ static void LongPair (const char* First, const char* Insn, const char* Lo, const
 
 
 
-static void LongArith (CGFlags Flags, unsigned long Val, const char* First,
+static void LongArith (CGFlags Flags, UIValT Val, const char* First,
                        const char* Insn)
 /* Primary = TOS op Primary, or Primary op Val: adc, sbc, and, ora, eor */
 {
@@ -2884,7 +2884,7 @@ static void LongShift1 (int Left, int Arith)
 
 
 
-static void LongShift (CGFlags Flags, unsigned long Val, int Left)
+static void LongShift (CGFlags Flags, UIValT Val, int Left)
 /* Primary = TOS shifted by Primary, or Primary shifted by Val */
 {
     int Arith = !Left && (Flags & CF_UNSIGNED) == 0;
@@ -2977,7 +2977,7 @@ static void LongShift (CGFlags Flags, unsigned long Val, int Left)
 
 
 
-static void LongHelper (CGFlags Flags, unsigned long Val, const char* Name)
+static void LongHelper (CGFlags Flags, UIValT Val, const char* Name)
 /* Primary = a runtime helper's result: the left operand in A/X, the right
 ** in r0 (test/oocc/run816/rt816.s)
 */
@@ -3037,7 +3037,7 @@ static void LongBneg (void)
 
 
 
-static void LongCompare (CGFlags Flags, unsigned long Val, rel_t Rel)
+static void LongCompare (CGFlags Flags, UIValT Val, rel_t Rel)
 /* A = (TOS rel Primary), or (Primary rel Val), as 0 or 1: the high words
 ** decide, signed or not; the low words, always unsigned, when they are equal.
 */
@@ -3102,7 +3102,7 @@ static void LongCompare (CGFlags Flags, unsigned long Val, rel_t Rel)
 
 
 
-static void LongIncDec (unsigned long Val, int Dec)
+static void LongIncDec (UIValT Val, int Dec)
 /* A/X += Val, or -= */
 {
     char Lo[16], Hi[16];
@@ -3114,7 +3114,7 @@ static void LongIncDec (unsigned long Val, int Dec)
 
 
 
-static void LongOpEq (CGFlags Flags, unsigned long Val, int Sub)
+static void LongOpEq (CGFlags Flags, UIValT Val, int Sub)
 /* With the variable's value in A/X and the right operand in r0 (or Val), do
 ** the addition or subtraction, leaving the result in A/X.
 */
@@ -3226,7 +3226,7 @@ void g_callind (unsigned PullSlot, unsigned ArgSize, int RetTmp)
 
 
 static void SwitchCases (Collection* Nodes, unsigned Depth, unsigned Size,
-                         unsigned long Prefix)
+                         UIValT Prefix)
 /* Compare the selector with each case in the tree (one level a byte, the
 ** most significant first) and jump to the case's label if equal.
 */
@@ -3234,7 +3234,7 @@ static void SwitchCases (Collection* Nodes, unsigned Depth, unsigned Size,
     unsigned I;
     for (I = 0; I < CollCount (Nodes); ++I) {
         CaseNode* N = CollAtUnchecked (Nodes, I);
-        unsigned long V = (Prefix << 8) | CN_GetValue (N);
+        UIValT V = (Prefix << 8) | CN_GetValue (N);
         if (Depth > 1) {
             SwitchCases (N->Nodes, Depth - 1, Size, V);
         } else if (Size == 4) {
@@ -3853,7 +3853,7 @@ static int IsLL (CGFlags Flags)
 
 
 
-static unsigned LLWord (unsigned long Val, unsigned I)
+static unsigned LLWord (UIValT Val, unsigned I)
 /* Word I (0 the lowest) of a 64-bit constant */
 {
     return (unsigned) ((Val >> (16 * I)) & 0xFFFF);
@@ -3872,7 +3872,7 @@ static void LLTest (void)
 
 
 
-static void LLConst (unsigned long Val)
+static void LLConst (UIValT Val)
 /* rq = Val */
 {
     unsigned I;
@@ -4057,7 +4057,7 @@ static void LLStoreInd (CGFlags Flags, unsigned Offs)
 
 
 
-static void LLPush (CGFlags Flags, unsigned long Val)
+static void LLPush (CGFlags Flags, UIValT Val)
 /* Push rq, or a constant: 8 bytes, the low word at 1,s */
 {
     int I;
@@ -4074,7 +4074,7 @@ static void LLPush (CGFlags Flags, unsigned long Val)
 
 
 
-static void LLArith (CGFlags Flags, unsigned long Val, const char* First, const char* Insn)
+static void LLArith (CGFlags Flags, UIValT Val, const char* First, const char* Insn)
 /* rq = TOS Insn rq, or rq Insn Val: adc, sbc, and, ora, eor, word by word,
 ** the carry passing between the words (only LDA and STA come between)
 */
@@ -4146,7 +4146,7 @@ static void LLCom (void)
 
 
 
-static void LLCompare (CGFlags Flags, unsigned long Val, rel_t Rel)
+static void LLCompare (CGFlags Flags, UIValT Val, rel_t Rel)
 /* A = (TOS rel rq), or (rq rel Val), as 0 or 1. The left is r0 and r1 (the
 ** TOS pulled) or rq, the right rq or the constant. == and != compare word by
 ** word; the others subtract all four words, C then "left >= right"
@@ -4276,7 +4276,7 @@ static const char* LLShiftHelper (int Left, int Arith)
 
 
 
-static void LLShift (CGFlags Flags, unsigned long Val, int Left)
+static void LLShift (CGFlags Flags, UIValT Val, int Left)
 /* rq = TOS shifted by the primary (an int, in A), or rq shifted by Val.
 ** A constant count is inline when its bits past whole words are under 4:
 ** word moves, then a step a bit; any other by the helper.
@@ -4316,12 +4316,12 @@ static void LLShift (CGFlags Flags, unsigned long Val, int Left)
 
 
 
-static int LLLog2 (unsigned long Val)
+static int LLLog2 (UIValT Val)
 /* k if Val is 2^k, 0 < k < 64, else -1 */
 {
     int K;
     for (K = 1; K < 64; ++K) {
-        if (Val == ((unsigned long) 1 << K)) {
+        if (Val == ((UIValT) 1 << K)) {
             return K;
         }
     }
@@ -4330,7 +4330,7 @@ static int LLLog2 (unsigned long Val)
 
 
 
-static void LLHelper (CGFlags Flags, unsigned long Val, const char* Name)
+static void LLHelper (CGFlags Flags, UIValT Val, const char* Name)
 /* rq = a 64-bit helper's result (libsrc/rt816ll.s): the left operand in r0
 ** and r1, the right in rq. TOS op rq pulls the TOS into r0 and r1; rq op Val
 ** moves rq there and loads Val into rq.
@@ -4354,7 +4354,7 @@ static void LLHelper (CGFlags Flags, unsigned long Val, const char* Name)
 
 
 
-static void LLStep (const char* Op[4], unsigned long Val, int Sub, int Keep)
+static void LLStep (const char* Op[4], UIValT Val, int Sub, int Keep)
 /* The object whose words' operands Op gives (each loaded and stored by A)
 ** += Val (or -=), in place; rq = the result if Keep, else rq untouched
 */
@@ -4390,7 +4390,7 @@ static void LLOpEq (const char* Op[4], int Sub)
 
 
 
-static void LLAddEq (CGFlags Flags, const char* Op[4], unsigned long Val, int Sub)
+static void LLAddEq (CGFlags Flags, const char* Op[4], UIValT Val, int Sub)
 /* An object += (or -=) Val or rq, in place */
 {
     if (Flags & CF_CONST) {
@@ -4405,7 +4405,7 @@ static void LLAddEq (CGFlags Flags, const char* Op[4], unsigned long Val, int Su
 
 
 
-static void LLAddEqLocal (CGFlags Flags, int Offs, unsigned long Val, int Sub)
+static void LLAddEqLocal (CGFlags Flags, int Offs, UIValT Val, int Sub)
 /* A local += (or -=) rq or Val, in place */
 {
     char        B[4][160];
@@ -4445,7 +4445,7 @@ static void LLAddEqLocal (CGFlags Flags, int Offs, unsigned long Val, int Sub)
 
 
 
-static void LLAddEqStatic (CGFlags Flags, uintptr_t Label, long Offs, unsigned long Val, int Sub)
+static void LLAddEqStatic (CGFlags Flags, uintptr_t Label, long Offs, UIValT Val, int Sub)
 /* A global or static += (or -=) rq or Val, in place */
 {
     char        B[4][300];
@@ -4460,7 +4460,7 @@ static void LLAddEqStatic (CGFlags Flags, uintptr_t Label, long Offs, unsigned l
 
 
 
-static void LLAddEqR1 (CGFlags Flags, unsigned Offs, unsigned long Val, int Sub, int Far)
+static void LLAddEqR1 (CGFlags Flags, unsigned Offs, UIValT Val, int Sub, int Far)
 /* The object at r1's address plus Offs += (or -=) rq or Val, in place */
 {
     unsigned I;
@@ -4487,7 +4487,7 @@ static void LLAddEqR1 (CGFlags Flags, unsigned Offs, unsigned long Val, int Sub,
 
 
 
-static void LLAddEqInd (CGFlags Flags, unsigned Offs, unsigned long Val, int Sub)
+static void LLAddEqInd (CGFlags Flags, unsigned Offs, UIValT Val, int Sub)
 /* The object at the address in the primary (A, and X if far) plus Offs +=
 ** (or -=) rq or Val, in place
 */
@@ -4502,7 +4502,7 @@ static void LLAddEqInd (CGFlags Flags, unsigned Offs, unsigned long Val, int Sub
 
 
 
-void g_llstepind (CGFlags Flags, unsigned Offs, unsigned long Val, int Sub)
+void g_llstepind (CGFlags Flags, unsigned Offs, UIValT Val, int Sub)
 /* oocc#123: the object at the address at the top of the stack (pushed by
 ** PushAddr: 4 bytes if far, else 2) plus Offs += (or -=) Val, in place, the
 ** address popped; rq is kept (DoInc's and DoDec's old value)
@@ -4635,13 +4635,13 @@ static void LLSwap (void)
 
 
 
-static void LLSwitch (Collection* Nodes, unsigned Depth, unsigned long Prefix)
+static void LLSwitch (Collection* Nodes, unsigned Depth, UIValT Prefix)
 /* g_switch's cases for an 8-byte selector, in rq: compared word by word */
 {
     unsigned I, W;
     for (I = 0; I < CollCount (Nodes); ++I) {
         CaseNode* N = CollAtUnchecked (Nodes, I);
-        unsigned long V = (Prefix << 8) | CN_GetValue (N);
+        UIValT V = (Prefix << 8) | CN_GetValue (N);
         if (Depth > 1) {
             LLSwitch (N->Nodes, Depth - 1, V);
         } else {
@@ -5293,7 +5293,7 @@ CGFlags g_typecast (CGFlags to, CGFlags from)
 
 
 
-void g_scale (CGFlags flags, long val)
+void g_scale (CGFlags flags, IValT val)
 /* Scale the value in the primary register by the given value. If val is positive,
 ** scale up, is val is negative, scale down. This function is used to scale
 ** the operands or results of pointer arithmetic by the size of the type, the
@@ -5338,7 +5338,7 @@ void g_jump (unsigned Label)
 
 
 
-void g_rsub (CGFlags flags attribute ((unused)), unsigned long val attribute ((unused)))
+void g_rsub (CGFlags flags attribute ((unused)), UIValT val attribute ((unused)))
 /* Primary = Primary - TOS */
 {
     g_todo ("a subtraction");
@@ -5383,7 +5383,7 @@ void g_res (unsigned n)
 
 
 
-void g_defdata (CGFlags flags, uintptr_t val, long offs)
+void g_defdata (CGFlags flags, UIValT val, long offs)
 /* Define data with the size given in flags */
 {
     if (flags & CF_CONST) {
@@ -5392,24 +5392,26 @@ void g_defdata (CGFlags flags, uintptr_t val, long offs)
         switch (flags & CF_TYPEMASK) {
 
             case CF_CHAR:
-                AddDataLine ("\t.byte\t$%02"PRIXPTR, val & 0xFF);
+                AddDataLine ("\t.byte\t$%02lX", (unsigned long) (val & 0xFF));
                 DataBytes += 1;
                 break;
 
             case CF_INT:
-                AddDataLine ("\t.word\t$%04"PRIXPTR, val & 0xFFFF);
+                AddDataLine ("\t.word\t$%04lX", (unsigned long) (val & 0xFFFF));
                 DataBytes += 2;
                 break;
 
             case CF_LONG:
-                AddDataLine ("\t.dword\t$%08"PRIXPTR, val & 0xFFFFFFFF);
+                AddDataLine ("\t.dword\t$%08lX", (unsigned long) (val & 0xFFFFFFFFULL));
                 DataBytes += 4;
                 break;
 
             case CF_LLONG:
-                /* oocc#123: the low 32 bits first */
-                AddDataLine ("\t.dword\t$%08"PRIXPTR",$%08"PRIXPTR,
-                             val & 0xFFFFFFFF, (val >> 16 >> 16) & 0xFFFFFFFF);
+                /* oocc#123: the low 32 bits first, each printed as a 32-bit
+                ** piece (cc65's xsprintf has no %ll)
+                */
+                AddDataLine ("\t.dword\t$%08lX,$%08lX",
+                             (unsigned long) (val & 0xFFFFFFFFULL), (unsigned long) ((val >> 32) & 0xFFFFFFFFULL));
                 DataBytes += 8;
                 break;
 
@@ -5422,7 +5424,7 @@ void g_defdata (CGFlags flags, uintptr_t val, long offs)
     } else {
 
         /* Create the correct label name */
-        const char* Label = GetLabelName (flags, val, offs);
+        const char* Label = GetLabelName (flags, (uintptr_t) val, offs);
 
         if ((flags & CF_TYPEMASK) == CF_LLONG) {
             /* oocc#123: an address as a long long's initialiser */
@@ -5436,7 +5438,7 @@ void g_defdata (CGFlags flags, uintptr_t val, long offs)
             ** loaded at run time does (codegen.c's g_getimmed)
             */
             AddDataLine ("\t.word\t.loword(%s)", Label);
-            AddDataLine ("\t.byte\t^(%s)", GetLabelName (flags, val, 0));
+            AddDataLine ("\t.byte\t^(%s)", GetLabelName (flags, (uintptr_t) val, 0));
             AddDataLine ("\t.byte\t$00");
             DataBytes += 4;
         } else if ((flags & CF_TYPEMASK) == CF_LONG) {

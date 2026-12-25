@@ -284,7 +284,7 @@ void g_regllong (CGFlags from);
 void g_tosllong (CGFlags flags);
 /* oocc#123: make the value at the top of the stack a long long */
 
-void g_llstepind (CGFlags Flags, unsigned Offs, unsigned long Val, int Sub);
+void g_llstepind (CGFlags Flags, unsigned Offs, UIValT Val, int Sub);
 /* oocc#123: the object at the address at the top of the stack += Val (or
 ** -=), in place, the address popped, rq kept
 */
@@ -306,7 +306,7 @@ CGFlags g_typecast (CGFlags to, CGFlags from);
 ** signedness. Return the result flags.
 */
 
-void g_scale (CGFlags flags, long val);
+void g_scale (CGFlags flags, IValT val);
 /* Scale the value in the primary register by the given value. If val is positive,
 ** scale up, is val is negative, scale down. This function is used to scale
 ** the operands or results of pointer arithmetic by the size of the type, the
@@ -335,7 +335,7 @@ void g_leave (void);
 
 
 
-void g_getimmed (CGFlags Flags, uintptr_t Val, long Offs);
+void g_getimmed (CGFlags Flags, UIValT Val, long Offs);
 /* Load a constant into the primary register */
 
 void g_getstatic (CGFlags Flags, uintptr_t Label, long Offs);
@@ -363,7 +363,7 @@ void g_leasp (CGFlags Flags, int Offs);
 void g_putstatic (CGFlags flags, uintptr_t label, long offs);
 /* Store the primary register into the specified static memory cell */
 
-void g_putlocal (CGFlags Flags, int Offs, long Val);
+void g_putlocal (CGFlags Flags, int Offs, IValT Val);
 /* Put data into local object. */
 
 void g_putind (CGFlags flags, unsigned offs);
@@ -394,23 +394,23 @@ void g_addstatic (CGFlags flags, uintptr_t label, long offs);
 
 
 void g_addeqstatic (CGFlags flags, uintptr_t label, long offs,
-                    unsigned long val);
+                    UIValT val);
 /* Emit += for a static variable */
 
-void g_addeqlocal (CGFlags flags, int offs, unsigned long val);
+void g_addeqlocal (CGFlags flags, int offs, UIValT val);
 /* Emit += for a local variable */
 
-void g_addeqind (CGFlags flags, unsigned offs, unsigned long val);
+void g_addeqind (CGFlags flags, unsigned offs, UIValT val);
 /* Emit += for the location with address in ax */
 
 void g_subeqstatic (CGFlags flags, uintptr_t label, long offs,
-                    unsigned long val);
+                    UIValT val);
 /* Emit -= for a static variable */
 
-void g_subeqlocal (CGFlags flags, int offs, unsigned long val);
+void g_subeqlocal (CGFlags flags, int offs, UIValT val);
 /* Emit -= for a local variable */
 
-void g_subeqind (CGFlags flags, unsigned offs, unsigned long val);
+void g_subeqind (CGFlags flags, unsigned offs, UIValT val);
 /* Emit -= for the location with address in ax */
 
 
@@ -444,7 +444,7 @@ void g_restore (CGFlags flags);
 void g_test (CGFlags flags);
 /* Test the value in the primary and set the condition codes */
 
-void g_push (CGFlags flags, unsigned long val);
+void g_push (CGFlags flags, UIValT val);
 /* Push the primary register or a constant value onto the stack */
 
 void g_swap (CGFlags flags);
@@ -480,35 +480,35 @@ void g_drop (unsigned Space);
 void g_space (int space);
 /* Create or drop space on the stack */
 
-void g_add (CGFlags flags, unsigned long val);
-void g_sub (CGFlags flags, unsigned long val);
-void g_rsub (CGFlags flags, unsigned long val);
-void g_mul (CGFlags flags, unsigned long val);
-void g_div (CGFlags flags, unsigned long val);
-void g_mod (CGFlags flags, unsigned long val);
-void g_or (CGFlags flags, unsigned long val);
-void g_xor (CGFlags flags, unsigned long val);
-void g_and (CGFlags flags, unsigned long val);
-void g_asr (CGFlags flags, unsigned long val);
-void g_asl (CGFlags flags, unsigned long val);
+void g_add (CGFlags flags, UIValT val);
+void g_sub (CGFlags flags, UIValT val);
+void g_rsub (CGFlags flags, UIValT val);
+void g_mul (CGFlags flags, UIValT val);
+void g_div (CGFlags flags, UIValT val);
+void g_mod (CGFlags flags, UIValT val);
+void g_or (CGFlags flags, UIValT val);
+void g_xor (CGFlags flags, UIValT val);
+void g_and (CGFlags flags, UIValT val);
+void g_asr (CGFlags flags, UIValT val);
+void g_asl (CGFlags flags, UIValT val);
 void g_neg (CGFlags flags);
 void g_bneg (CGFlags flags);
 void g_tobool (CGFlags flags);
 /* oocc#176: primary = (primary != 0), 0 or 1: a value converted to _Bool */
 void g_com (CGFlags flags);
-void g_inc (CGFlags flags, unsigned long n);
-void g_dec (CGFlags flags, unsigned long n);
-void g_eq (CGFlags flags, unsigned long val);
-void g_ne (CGFlags flags, unsigned long val);
-void g_lt (CGFlags flags, unsigned long val);
-void g_le (CGFlags flags, unsigned long val);
-void g_gt (CGFlags flags, unsigned long val);
-void g_ge (CGFlags flags, unsigned long val);
+void g_inc (CGFlags flags, UIValT n);
+void g_dec (CGFlags flags, UIValT n);
+void g_eq (CGFlags flags, UIValT val);
+void g_ne (CGFlags flags, UIValT val);
+void g_lt (CGFlags flags, UIValT val);
+void g_le (CGFlags flags, UIValT val);
+void g_gt (CGFlags flags, UIValT val);
+void g_ge (CGFlags flags, UIValT val);
 
 void g_res (unsigned n);
 /* Reserve static storage, n bytes */
 
-void g_defdata (CGFlags flags, uintptr_t val, long offs);
+void g_defdata (CGFlags flags, UIValT val, long offs);
 /* Define data with the size given in flags */
 
 void g_defbytes (const void* bytes, unsigned count);

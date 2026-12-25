@@ -168,7 +168,7 @@ int SignExtendChar (int C)
 
 
 
-long GetIntegerTypeMin (const Type* Type)
+IValT GetIntegerTypeMin (const Type* Type)
 /* Get the smallest possible value of the integer type.
 ** The type must have a known size.
 */
@@ -179,7 +179,7 @@ long GetIntegerTypeMin (const Type* Type)
 
     if (IsSignSigned (Type)) {
         /* The smallest possible signed value of N-byte integer is -pow(2, 8*N-1) */
-        return (long)((unsigned long)(-1L) << (CHAR_BITS * SizeOf (Type) - 1U));
+        return (IValT) ((UIValT) -1 << (CHAR_BITS * SizeOf (Type) - 1U));
     } else {
         return 0;
     }
@@ -187,7 +187,7 @@ long GetIntegerTypeMin (const Type* Type)
 
 
 
-unsigned long GetIntegerTypeMax (const Type* Type)
+UIValT GetIntegerTypeMax (const Type* Type)
 /* Get the largest possible value of the integer type.
 ** The type must have a known size.
 */
@@ -198,13 +198,13 @@ unsigned long GetIntegerTypeMax (const Type* Type)
 
     if (IsSignSigned (Type)) {
         /* Min signed value of N-byte integer is pow(2, 8*N-1) - 1 */
-        return (1UL << (CHAR_BITS * SizeOf (Type) - 1U)) - 1UL;
+        return ((UIValT) 1 << (CHAR_BITS * SizeOf (Type) - 1U)) - 1;
     } else {
         /* Max signed value of N-byte integer is pow(2, 8*N) - 1. However,
         ** workaround is needed as in ISO C it is UB if the shift count is
         ** equal to the bit width of the left operand type.
         */
-        return (1UL << 1U << (CHAR_BITS * SizeOf (Type) - 1U)) - 1UL;
+        return ((UIValT) 1 << 1U << (CHAR_BITS * SizeOf (Type) - 1U)) - 1;
     }
 }
 

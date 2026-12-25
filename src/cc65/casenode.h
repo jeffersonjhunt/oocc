@@ -41,6 +41,9 @@
 /* common */
 #include "coll.h"
 
+/* cc65 */
+#include "ival.h"
+
 
 
 /*****************************************************************************/
@@ -104,7 +107,7 @@ int SearchCaseNode (const Collection* Nodes, unsigned char Key, int* Index);
 ** false.
 */
 
-unsigned InsertCaseValue (Collection* Nodes, unsigned long Val, unsigned Depth);
+unsigned InsertCaseValue (Collection* Nodes, UIValT Val, unsigned Depth);
 /* Insert a new case value into a CaseNode tree with the given depth. Return
 ** the code label for the value.
 */

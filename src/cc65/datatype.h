@@ -48,6 +48,7 @@
 
 /* cc65 */
 #include "funcdesc.h"
+#include "ival.h"
 
 
 
@@ -294,12 +295,12 @@ static inline void CopyTypeAttr (const Type* Src, Type* Dest)
 int SignExtendChar (int C);
 /* Do correct sign extension of a character to an int */
 
-long GetIntegerTypeMin (const Type* Type);
+IValT GetIntegerTypeMin (const Type* Type);
 /* Get the smallest possible value of the integer type.
 ** The type must have a known size.
 */
 
-unsigned long GetIntegerTypeMax (const Type* Type);
+UIValT GetIntegerTypeMax (const Type* Type);
 /* Get the largest possible value of the integer type.
 ** The type must have a known size.
 */

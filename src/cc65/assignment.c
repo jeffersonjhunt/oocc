@@ -372,13 +372,13 @@ static void OpAssignBitField (const GenDesc* Gen, ExprDesc* Expr, const char* Op
                         ** the standard.
                         */
                         if (Expr2.IVal < 0) {
-                            Warning ("Negative shift count %ld treated as %u for %s",
-                                     Expr2.IVal,
+                            Warning ("Negative shift count %s treated as %u for %s",
+                                     IValStr (Expr2.IVal),
                                      (unsigned)Expr2.IVal & (ExprBits - 1),
                                      GetBasicTypeName (CalType));
-                        } else if (Expr2.IVal >= (long)ExprBits) {
-                            Warning ("Shift count %ld >= width of %s treated as %u",
-                                     Expr2.IVal,
+                        } else if (Expr2.IVal >= (IValT) ExprBits) {
+                            Warning ("Shift count %s >= width of %s treated as %u",
+                                     IValStr (Expr2.IVal),
                                      GetBasicTypeName (CalType),
                                      (unsigned)Expr2.IVal & (ExprBits - 1));
                         }
@@ -387,8 +387,8 @@ static void OpAssignBitField (const GenDesc* Gen, ExprDesc* Expr, const char* Op
                         Expr2.IVal &= ExprBits - 1;
 
                         /* Additional check for bit-fields */
-                        if (Expr2.IVal >= (long)Expr->Type->A.B.Width) {
-                            Warning ("Shift count %ld >= width of bit-field", Expr2.IVal);
+                        if (Expr2.IVal >= (IValT) Expr->Type->A.B.Width) {
+                            Warning ("Shift count %s >= width of bit-field", IValStr (Expr2.IVal));
                         }
                     }
                 }
@@ -593,13 +593,13 @@ static void OpAssignArithmetic (const GenDesc* Gen, ExprDesc* Expr, const char* 
                         ** the standard.
                         */
                         if (Expr2.IVal < 0) {
-                            Warning ("Negative shift count %ld treated as %u for %s",
-                                     Expr2.IVal,
+                            Warning ("Negative shift count %s treated as %u for %s",
+                                     IValStr (Expr2.IVal),
                                      (unsigned)Expr2.IVal & (ExprBits - 1),
                                      GetBasicTypeName (CalType));
-                        } else if (Expr2.IVal >= (long)ExprBits) {
-                            Warning ("Shift count %ld >= width of %s treated as %u",
-                                     Expr2.IVal,
+                        } else if (Expr2.IVal >= (IValT) ExprBits) {
+                            Warning ("Shift count %s >= width of %s treated as %u",
+                                     IValStr (Expr2.IVal),
                                      GetBasicTypeName (CalType),
                                      (unsigned)Expr2.IVal & (ExprBits - 1));
                         }
@@ -608,9 +608,9 @@ static void OpAssignArithmetic (const GenDesc* Gen, ExprDesc* Expr, const char* 
                         Expr2.IVal &= ExprBits - 1;
 
                         /* Additional check for bit width */
-                        if (Expr2.IVal >= (long)BitSizeOf (Expr->Type)) {
-                            Warning ("Shift count %ld >= width of %s",
-                                     Expr2.IVal, GetBasicTypeName (Expr->Type));
+                        if (Expr2.IVal >= (IValT) BitSizeOf (Expr->Type)) {
+                            Warning ("Shift count %s >= width of %s",
+                                     IValStr (Expr2.IVal), GetBasicTypeName (Expr->Type));
                         }
                     }
                 }

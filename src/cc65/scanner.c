@@ -169,7 +169,7 @@ static const struct Keyword {
 /* Internal type for numeric constant scanning.
 ** Size must be explicit for cross-platform uniformity.
 */
-typedef uint64_t scan_t;         /* oocc#123: 64 bits, for long long */
+typedef UIValT scan_t;           /* oocc#123: 64 bits, for long long, on every host (ival.h) */
 
 
 /* ParseChar return values */
@@ -563,6 +563,8 @@ static void NumericConst (void)
     char     C;
     unsigned DigitVal;
     scan_t   IVal;              /* Scanned value. */
+    scan_t   Lim;               /* oocc#123: the largest value a digit can follow */
+    unsigned LimD;              /* oocc#123: the largest digit that can follow Lim */
     int      Overflow;
     unsigned SuffixStart;
 
@@ -615,10 +617,22 @@ static void NumericConst (void)
         Base = 8;
     }
 
-    /* Since we now know the correct base, convert the input into a number */
+    /* Since we now know the correct base, convert the input into a number.
+    ** oocc#123 (design revision 3, R2-11): a digit overflows if the value
+    ** is over Lim, or is Lim and the digit over LimD, the limits fixed for
+    ** each base; the step is a shift, or two shifts and an add for base 10,
+    ** with no multiply or divide a digit (each a helper call in CC65.816).
+    ** The value wraps as before once it has overflowed.
+    */
     SB_SetIndex (&Src, Index);
     IVal = 0;
     Overflow = 0;
+    switch (Base) {
+        case 2:  Lim = UIVAL_MAX >> 1; LimD = 1;  break;
+        case 8:  Lim = UIVAL_MAX >> 3; LimD = 7;  break;
+        case 16: Lim = UIVAL_MAX >> 4; LimD = 15; break;
+        default: Lim = UIVAL_MAX / 10; LimD = (unsigned) (UIVAL_MAX % 10); break;
+    }
     while ((C = SB_Peek (&Src)) != '\0' && (Base <= 10 ? IsDigit (C) : IsXDigit (C))) {
         DigitVal = HexVal (C);
         if (DigitVal >= Base) {
@@ -627,10 +641,16 @@ static void NumericConst (void)
             break;
         }
         /* Test result of adding digit for overflow. */
-        if (((scan_t)(IVal * Base + DigitVal) / Base) != IVal) {
+        if (IVal > Lim || (IVal == Lim && DigitVal > LimD)) {
             Overflow = 1;
         }
-        IVal = IVal * Base + DigitVal;
+        switch (Base) {
+            case 2:  IVal <<= 1; break;
+            case 8:  IVal <<= 3; break;
+            case 16: IVal <<= 4; break;
+            default: IVal = (IVal << 3) + (IVal << 1); break;
+        }
+        IVal += DigitVal;
         SB_Skip (&Src);
     }
     if (Overflow) {
@@ -722,11 +742,11 @@ static void NumericConst (void)
             /* Out of range for unsigned int */
             Types &= ~IT_UINT;
         }
-        if (IVal > 0x7FFFFFFF) {
+        if (IVal > 0x7FFFFFFFULL) {
             /* Out of range for long int */
             Types &= ~IT_LONG;
         }
-        if (IVal > 0x7FFFFFFF && IVal <= 0xFFFFFFFF && (Types & IT_ULONG) != 0) {
+        if (IVal > 0x7FFFFFFFULL && IVal <= 0xFFFFFFFFULL && (Types & IT_ULONG) != 0) {
             /* If the value is in the range 0x80000000..0xFFFFFFFF, decimal,
             ** and we have no unsigned type specifying suffix, emit a warning,
             ** because the constant is of type unsigned long while the user
@@ -737,11 +757,11 @@ static void NumericConst (void)
                 Warning ("Integer constant implies unsigned long");
             }
         }
-        if (IVal > 0xFFFFFFFF) {
+        if (IVal > 0xFFFFFFFFULL) {
             /* oocc#123: out of range for unsigned long */
             Types &= ~IT_ULONG;
         }
-        if (IVal > 0x7FFFFFFFFFFFFFFF) {
+        if (IVal > 0x7FFFFFFFFFFFFFFFULL) {
             /* oocc#123: out of range for long long */
             Types &= ~IT_LLONG;
             if (Types == 0) {
@@ -778,7 +798,7 @@ static void NumericConst (void)
         ** fraction's digits then scale: in Base 10 by powers of 10, in Base 16
         ** by powers of 2
         */
-        Double FVal = FP_D_FromULong (IVal);
+        Double FVal = FP_D_FromUIVal (IVal);
         long   Scale = 0;
 
         /* Check for a fractional part and read it */
