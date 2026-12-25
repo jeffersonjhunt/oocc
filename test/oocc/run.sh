@@ -786,15 +786,16 @@ else
     fail=$((fail + 1))
 fi
 # test/oocc/err/port32byte.c (oocc#175: a wider value into a one-byte enum) must compile with -W +port32, warning on
-# exactly the lines it marks WARN and nothing else; with no option, and with --int-enums as well (every enum an int),
-# with no message. Its look-alikes that are safe, test/oocc/err/port32byteok.c, must compile with -W +port32 and none.
+# exactly the lines it marks WARN, once each and of 8 bits, and nothing else; with no option, and with --int-enums as
+# well (every enum an int), with no message. Its look-alikes that are safe, test/oocc/err/port32byteok.c, must compile
+# with -W +port32 and none.
 want=$(grep -n '/\* WARN \*/' "$H/err/port32byte.c" | cut -d: -f1 | tr '\n' ' ')
 msgs=$("$BIN/cc65" $MODEL $OOCC_OPT $INC -W +port32 -o "$W/port32b.s" "$H/err/port32byte.c" 2>&1) || msgs="failed: $msgs"
 def=$("$BIN/cc65" $MODEL $OOCC_OPT $INC -o "$W/port32bd.s" "$H/err/port32byte.c" 2>&1) || def="failed: $def"
 ie=$("$BIN/cc65" $MODEL $OOCC_OPT $INC -W +port32 --int-enums -o "$W/port32bi.s" "$H/err/port32byte.c" 2>&1) ||
     ie="failed: $ie"
 ok=$("$BIN/cc65" $MODEL $OOCC_OPT $INC -W +port32 -o "$W/port32bok.s" "$H/err/port32byteok.c" 2>&1) || ok="failed: $ok"
-got=$(echo "$msgs" | sed -n 's/^.*port32byte\.c:\([0-9]*\): Warning: .*/\1/p' | sort -un | tr '\n' ' ')
+got=$(echo "$msgs" | sed -n "s/^.*port32byte\\.c:\\([0-9]*\\): Warning: .*8-bit '.*/\\1/p" | sort -n | tr '\n' ' ')
 if [ -n "$want" ] && [ "$got" = "$want" ] &&
     [ -z "$(echo "$msgs" | grep -v 'port32byte\.c:[0-9]*: Warning: ')" ] &&
     [ -z "$def" ] && [ -z "$ie" ] && [ -z "$ok" ]; then

@@ -4,6 +4,7 @@
 enum dir { NORTH, EAST, SOUTH, WEST };
 typedef enum { IDLE, RUN, DEAD } state_t;
 struct mobj { enum dir d; state_t s; };
+static struct mobj g = { 255 };     /* a constant in range */
 void go(enum dir d);
 enum dir pick(int i)
 {
@@ -17,6 +18,10 @@ int main(void)
     enum dir d = SOUTH;             /* an enumerator */
     enum dir d2 = 255;              /* a constant in range */
     struct mobj m;
+    struct mobj* p = &m;
+    enum dir t[2] = { 1, 255 };
+    enum dir a[4];
+    int k = 1;
     state_t s = RUN;
     d = 2;
     d = c;                          /* not wider */
@@ -35,5 +40,10 @@ int main(void)
     go(i > 3);
     d += 1;                         /* a constant that fits */
     d++;
-    return d + d2 + m.s + m.d + pick(j);
+    d |= 2;
+    d *= 2;
+    d |= i & 3;                     /* what & leaves */
+    p->d = i & 3;
+    a[k] = i > 1;
+    return d + d2 + m.s + m.d + pick(j) + g.d + t[1] + a[k];
 }

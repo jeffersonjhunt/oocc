@@ -7,10 +7,11 @@ tag's Gitea release.
 
 - **`-W +port32` warns when a wider value is stored into a one-byte enum** (oocc#175, DOOM's requirement C5). An enum
   is a byte where its values fit, an `int` on a 32-bit machine, and such a store keeps the low byte: an `int`, an
-  `unsigned` or a wider enum assigned (`=`, `+=` and the rest), initialised, passed or returned into one, or a
-  constant out of its range, as a `long` into one already warned. A value that fits doesn't: a constant in range, a
-  comparison, `!`, `&&`, `||`, `i & 3`, a `?:` whose arms fit, a cast. `--int-enums` makes it silent.
-  doc/guide/cc65.md; `test/oocc/err/port32byte.c` and `port32byteok.c`.
+  `unsigned` or a wider enum assigned (`=` and the compound assignments but shifts), initialised, passed or returned
+  into one, or a constant out of its range, as a `long` into one already warned. A value that fits doesn't: a
+  constant in range, a comparison, `!`, `&&`, `||`, `i & 3`, a `?:` whose arms fit, a cast. It is by width, not sign.
+  `--int-enums` makes it silent. A `boolean` byte has no rule of its own: `typedef _Bool boolean` (oocc#176) makes
+  each store 0 or 1. doc/guide/cc65.md; `test/oocc/err/port32byte.c` and `port32byteok.c`.
 - **`read` and `write` give an `ssize_t`, 32 bits, for counts past 32,767** (oocc#178). `<sys/types.h>` and
   `<unistd.h>` define `ssize_t`, a `long` (`size_t` stays a 16-bit `unsigned`), and `read` and `write` return it:
   a count up to 65,535, the most one call moves, comes back as itself, not negative as the `int` they returned
