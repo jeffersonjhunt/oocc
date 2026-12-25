@@ -5,6 +5,16 @@ tag's Gitea release.
 
 ## Unreleased
 
+- **A large `fread` or `fwrite` moves by DMA** (oocc#177). A request at least as large as the stream's buffer (2 KB)
+  takes `ungetc`'s byte and what the buffer holds (or writes what it holds), then goes straight to `FS_READ` or
+  `FS_WRITE` on the caller's memory, which OODOS moves by DMA, instead of being copied through the buffer by the
+  CPU. Each call is at most a bank's piece, split where the caller's buffer crosses a bank. Smaller requests keep the
+  buffer, but one whose bytes cross a bank goes straight too (through the buffer its tail wrapped to the bank's
+  start); `fwrite` copies into the buffer a run at a time, not a byte at a time; the console's streams are as they
+  were, a request on them within one bank. A call moves at most 65,535 bytes. `fwrite` with a size or count of 0 now gives 0, as C says (it gave the count). doc/oodos.md;
+  `test/oodos/streams.c` (mixed small and large requests, `fseek`, `ftell` and `ungetc` between them, update and
+  append streams, 65,535 bytes at once, a buffer across a bank, records of 512 across one) and fread's OOCLib
+  driver.
 - **`-W +port32` warns when a wider value is stored into a one-byte enum** (oocc#175, DOOM's requirement C5). An enum
   is a byte where its values fit, an `int` on a 32-bit machine, and such a store keeps the low byte: an `int`, an
   `unsigned` or a wider enum assigned (`=` and the compound assignments but shifts), initialised, passed or returned

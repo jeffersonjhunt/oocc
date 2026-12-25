@@ -151,9 +151,9 @@ $(1)_C_OBJS := $(addprefix $(1)/,$(C_NAMES))
 $(1)_S_OBJS := $(foreach o,$(S_NAMES),$(if $(filter $(o),$(MODEL_FREE:.s=.o)),$(RT_OBJ),$(1)/$(o)))
 
 # The OO-2's: the shared objects (all but the run816 startup and system layer), and oo2/'s
-$(1)_SHARED := $$(filter-out $(1)/crt0.o $(1)/host.o $(1)/sys.o,$$($(1)_C_OBJS) $$($(1)_S_OBJS))
+$(1)_SHARED := $$(filter-out $(1)/crt0.o $(1)/host.o $(1)/sys.o $(1)/sysl.o,$$($(1)_C_OBJS) $$($(1)_S_OBJS))
 
-$(5): $$($(1)_SHARED) $(2)/crt0.o $(BIOS_OBJ) $(2)/sys.o | $(TOP)/lib
+$(5): $$($(1)_SHARED) $(2)/crt0.o $(BIOS_OBJ) $(2)/sys.o $(2)/sysl.o | $(TOP)/lib
 	$$(RM) $$@
 	$$(AR65) a $$@ $$^
 
@@ -164,6 +164,10 @@ $(2)/sys.o: oo2/sys.c sys/oocc_sys.h $(wildcard $(TOP)/include/*.h $(TOP)/includ
                $(CC65) Makefile | $(2)
 	$$(CC65) $$(CFLAGS) $(9) -o $(2)/sys.s $$<
 	$$(CA65) -o $$@ $(2)/sys.s
+
+$(2)/sysl.o: oo2/sysl.c sys/oocc_sys.h $(CC65) Makefile | $(2)
+	$$(CC65) $$(CFLAGS) $(9) -o $(2)/sysl.s $$<
+	$$(CA65) -o $$@ $(2)/sysl.s
 
 $(2)/crt0.o: oo2/crt0.s Makefile | $(2)
 	$$(CA65) $(10) -o $$@ $$<
@@ -230,11 +234,12 @@ $(LIBL) $(LIB2L) $(LIBD): $(FAR_L)
 # (getcwd ... spawn) are a module each, so a program with its own of any (D-Flat's getcwd and chdir) still links.
 # getenv is oodos/'s, in place of OOCLib's, which finds nothing; setenv and unsetenv a module of their own (oocc#158).
 # The POSIX file calls (open ... rmdir; oocc#174) are a module each too, on stdio's descriptors; close and unlink are
-# oodos/'s, in place of cc65/'s
+# oodos/'s, in place of cc65/'s. sysl.o is fread's and fwrite's large requests' system calls (oocc#177), linked only
+# with them
 OODOS_OBJS := $(addprefix $(WRKD)/,crt0.o mainargs.o args.o oscall.o sys.o heap.o clock.o filemode.o oserr.o \
                 fattime.o getcwd.o chdir.o getpid.o isatty.o stat.o access.o utime.o realpath.o spawn.o ooap.o \
                 ooapop.o sixel.o sixquant.o getenv.o setenv.o open.o read.o write.o lseek.o close.o unlink.o \
-                mkdir.o rmdir.o)
+                mkdir.o rmdir.o sysl.o)
 OODOS_SHARED := $(filter-out $(WRKL)/heap.o $(WRKL)/_OOCLIB_filemode.o $(WRKL)/getenv.o $(WRKL)/close.o \
                 $(WRKL)/unlink.o,$($(WRKL)_SHARED))
 

@@ -20,6 +20,13 @@ int _oocc_write (int fd, const char* buf, unsigned n);
 /* Read up to n bytes from fd: the number read, 0 at the end of the file */
 int _oocc_read (int fd, char* buf, unsigned n);
 
+/* oocc#177: as _oocc_write and _oocc_read, for fwrite's and fread's large
+** requests, on a file's fd (3 and up): up to 65,535 bytes in one bank, the
+** count as a long (32,768 and more are negative in an int), or -1
+*/
+long _oocc_writel (int fd, const char* buf, unsigned n);
+long _oocc_readl (int fd, char* buf, unsigned n);
+
 /* Open a file with OOCLib's mode flags (_OOCLIB_FREAD ...): a handle */
 int _oocc_open (const char* name, unsigned mode);
 
