@@ -4709,6 +4709,8 @@ static void hieQuest (ExprDesc* Expr)
     ExprDesc    Expr3;          /* Expression 3 */
     int         Expr2IsNULL;    /* Expression 2 is a NULL pointer */
     int         Expr3IsNULL;    /* Expression 3 is a NULL pointer */
+    unsigned    Mark2 = 0;      /* oocc#175: the arms' marks, as parsed */
+    unsigned    Mark3 = 0;
     Type*       ResultType;     /* Type of result */
     int         ByAddr = 0;     /* oocc: a struct's address is the result */
     ExprFlags    Need = Expr->Flags & E_MASK_NEED;
@@ -4785,6 +4787,7 @@ static void hieQuest (ExprDesc* Expr)
         ** constant expression, then load it into the primary.
         */
         ExprWithCheck (hie0, &Expr2);
+        Mark2 = P32Get (&Expr2);
         Expr2IsNULL = ED_IsNullPtrConstant (&Expr2);
         if (!IsTypeVoid (Expr2.Type)    &&
             ED_YetToLoad (&Expr2)       &&
@@ -4841,6 +4844,7 @@ static void hieQuest (ExprDesc* Expr)
         ** constant expression, then load it into the primary.
         */
         ExprWithCheck (hieQuest, &Expr3);
+        Mark3 = P32Get (&Expr3);
         Expr3IsNULL = ED_IsNullPtrConstant (&Expr3);
         if (!IsTypeVoid (Expr3.Type)    &&
             ED_YetToLoad (&Expr3)       &&
@@ -5100,8 +5104,10 @@ static void hieQuest (ExprDesc* Expr)
             ED_PropagateFrom (Expr, &Expr3);
         }
 
-        /* oocc#120: the arms were checked where they were converted */
-        Expr->Port32 = 0;
+        /* oocc#120: the arms were checked where they were converted;
+        ** oocc#175: the result needs the bits the wider arm needs
+        */
+        P32Choose (Expr, Mark2, Mark3);
     }
 }
 

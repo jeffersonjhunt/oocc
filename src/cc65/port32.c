@@ -23,7 +23,13 @@
 **     whose result is then converted to a 32-bit type;
 **   - a cast of a 32-bit value to a 16-bit int or unsigned, whose result (or
 **     arithmetic on it) is then converted to a 32-bit type;
-**   - a compound assignment into a narrower integer of a 32-bit value.
+**   - a compound assignment into a narrower integer of a 32-bit value;
+**
+** and a fifth, from DOOM's requirement C5 (oocc#175): a value of a wider type
+** stored into an enum that is one byte (an assignment, a compound one, an
+** argument, a return value, an initialiser). An enum is a byte here where its
+** values fit, an int on a 32-bit machine, so the store keeps only the low
+** byte. --int-enums makes every enum an int, and so this one silent.
 **
 ** The second and third are found by marks on the ExprDesc (port32.h): the
 ** operator that makes the value sets them, every other operation clears them,
@@ -58,6 +64,7 @@ static const char* const OpNames[] = { "?", "*", "<<", "+", "-" };
 #define OPOF(M)         (((M) >> 8) & 0xFFU)
 #define WIDTH(M)        (((M) >> 16) & 0xFFU)
 #define NONNEG(M)       (((M) >> 24) & 1U)
+#define HASWIDTH(M)     (((M) >> 25) & 1U)  /* an integer's: WIDTH may be 0, a 0's */
 
 
 
@@ -91,6 +98,14 @@ static unsigned TypeBits (const Type* T)
         return T->A.B.Width;
     }
     return SizeOf (T) * 8;
+}
+
+
+
+static int IsByteEnum (const Type* T)
+/* oocc#175: T is an enum one byte wide (not with --int-enums) */
+{
+    return T != 0 && IsTypeEnum (T) && SizeOf (T) == 1;
 }
 
 
@@ -162,6 +177,10 @@ unsigned P32Get (const ExprDesc* Expr)
     if (ED_IsConstAbs (Expr)) {
         Width  = ValueBits (Expr->IVal);
         NonNeg = Expr->IVal >= 0;
+    } else if (ED_IsZeroOne (Expr)) {
+        /* oocc#175: a comparison, !, && or || (oocc#176's mark): 0 or 1 */
+        Width  = 1;
+        NonNeg = 1;
     } else if ((Expr->Port32 & P32_RANGE) != 0) {
         Width  = Expr->Port32Width;
         NonNeg = (Expr->Port32 & P32_NONNEG) != 0;
@@ -169,7 +188,7 @@ unsigned P32Get (const ExprDesc* Expr)
         Width  = TypeBits (Expr->Type);
         NonNeg = IsSignUnsigned (Expr->Type);
     }
-    return Marks | (Width << 16) | (NonNeg << 24);
+    return Marks | (Width << 16) | (NonNeg << 24) | (1U << 25);
 }
 
 
@@ -323,6 +342,22 @@ void P32Implicit (const ExprDesc* Expr, const Type* NewType)
 
     OldBytes = IntBytes (Expr->Type);
     NewBytes = IntBytes (NewType);
+    if (OldBytes == 2 && IsByteEnum (NewType)) {
+        /* oocc#175: a 16-bit value into a one-byte enum (a 32-bit one is
+        ** below, as into any narrower enum)
+        */
+        if (ED_IsConstAbs (Expr)) {
+            long NewVal = CutTo (Expr->IVal, NewType, 1);
+            if (NewVal != Expr->IVal && !IS_Get (&WarnConstOverflow)) {
+                Warning ("Converting %ld to 8-bit '%s' changes it to %ld",
+                         Expr->IVal, GetFullTypeName (NewType), NewVal);
+            }
+        } else if (WIDTH (Mark) > 8) {
+            Warning ("Converting 16-bit '%s' to 8-bit '%s' may lose bits",
+                     GetFullTypeName (Expr->Type), GetFullTypeName (NewType));
+        }
+        return;
+    }
     if (OldBytes != 4 || NewBytes == 0 || NewBytes >= OldBytes) {
         /* Not narrowing, or a sign change alone */
         return;
@@ -382,6 +417,23 @@ void P32Cast (ExprDesc* Expr, const Type* OldType, unsigned OldMark, int WasCons
 
 
 
+void P32Choose (ExprDesc* Expr, unsigned Mark2, unsigned Mark3)
+/* oocc#175: Expr is a ?: whose arms, as parsed, had the marks Mark2 and
+** Mark3: it needs the bits the wider needs (its arms were checked where they
+** were converted)
+*/
+{
+    Expr->Port32      = 0;
+    Expr->Port32Op    = 0;
+    Expr->Port32Width = 0;
+    if (HASWIDTH (Mark2) && HASWIDTH (Mark3)) {
+        SetRange (Expr, WIDTH (Mark2) > WIDTH (Mark3)? WIDTH (Mark2) : WIDTH (Mark3),
+                  NONNEG (Mark2) && NONNEG (Mark3));
+    }
+}
+
+
+
 void P32OpAssign (const ExprDesc* Expr, const ExprDesc* Expr2, const char* Op)
 /* A compound assignment Expr Op Expr2: warn (port32) if a 32-bit value goes
 ** into a narrower integer, or if Expr2, marked, is widened for a 32-bit Expr
@@ -402,7 +454,11 @@ void P32OpAssign (const ExprDesc* Expr, const ExprDesc* Expr2, const char* Op)
     Common = ArithmeticConvert (Expr->Type, Expr2->Type);
     P32Widen (Expr2->Type, RMark, Common);
 
-    if (LBytes < 4 && IntBytes (Common) == 4 && WIDTH (RMark) > TypeBits (Expr->Type)) {
+    if (LBytes == 1 && IsByteEnum (Expr->Type) && IntBytes (Common) == 2 && WIDTH (RMark) > 8) {
+        /* oocc#175: a 16-bit value into a one-byte enum */
+        Warning ("'%s' of a 16-bit '%s' into 8-bit '%s' may lose bits",
+                 Op, GetFullTypeName (Expr2->Type), GetFullTypeName (Expr->Type));
+    } else if (LBytes < 4 && IntBytes (Common) == 4 && WIDTH (RMark) > TypeBits (Expr->Type)) {
         Warning ("'%s' of a 32-bit '%s' into %u-bit '%s' may lose bits",
                  Op, GetFullTypeName (Expr2->Type), LBytes * 8, GetFullTypeName (Expr->Type));
     }
