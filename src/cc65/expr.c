@@ -491,6 +491,22 @@ void LimitExprValue (ExprDesc* Expr, int WarnOverflow)
 
 
 
+static unsigned long ValueAs (long Val, const Type* T)
+/* oocc#123 (design revision 3, R2-2): a constant as the integer type T holds
+** it, cut to T's width and sign- or zero-extended, as C converts an operand to
+** its operation's common type before the operation
+*/
+{
+    ExprDesc D;
+    ED_Init (&D);
+    D.Type = T;
+    D.IVal = Val;
+    LimitExprValue (&D, 0);
+    return (unsigned long) D.IVal;
+}
+
+
+
 static const GenDesc* FindGen (token_t Tok, const GenDesc* Table)
 /* Find a token in a generator table */
 {
@@ -2694,6 +2710,16 @@ static void hie_internal (const GenDesc* Ops,   /* List of generators */
             /* Both operands are constant, remove the generated code */
             RemoveCode (&Mark1);
 
+            /* oocc#123 (R2-2): each operand converted to the common type
+            ** first, so that / and % take a signed operand of an unsigned
+            ** operation as that type holds it (-1 / 2u is 0x7FFF)
+            */
+            if (IsClassInt (Expr->Type) && IsClassInt (Expr2.Type)) {
+                const Type* Common = ArithmeticConvert (Expr->Type, Expr2.Type);
+                Val1 = ValueAs ((long) Val1, Common);
+                Val2 = ValueAs ((long) Val2, Common);
+            }
+
             /* Get the type of the result */
             Expr->Type = ArithmeticConvert (Expr->Type, Expr2.Type);
 
@@ -3043,9 +3069,20 @@ static void hie_compare (const GenDesc* Ops,    /* List of generators */
             /* Both operands are numeric constant, remove the generated code */
             RemoveCode (&Mark1);
 
+            /* oocc#123 (R2-2): integer operands are compared in their
+            ** common type, as the code generated for them is (CmpSigned
+            ** below): each converted to it first, the compare signed if it
+            ** is (-1 == 0xFFFFu and -1L < 1u are true)
+            */
+            int IntOps = IsClassInt (Expr->Type) && IsClassInt (Expr2.Type);
+            const Type* Common = IntOps? ArithmeticConvert (Expr->Type, Expr2.Type) : 0;
+            if (IntOps) {
+                Expr->IVal = (long) ValueAs (Expr->IVal, Common);
+                Expr2.IVal = (long) ValueAs (Expr2.IVal, Common);
+            }
+
             /* Determine if this is a signed or unsigned compare */
-            if (IsClassInt (Expr->Type) && IsSignSigned (Expr->Type) &&
-                IsClassInt (Expr2.Type) && IsSignSigned (Expr2.Type)) {
+            if (IntOps && IsSignSigned (Common)) {
 
                 /* Evaluate the result for signed operands */
                 signed long Val1 = Expr->IVal;

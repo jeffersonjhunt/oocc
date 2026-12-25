@@ -13,7 +13,9 @@ Over every value: each shift by each of COUNTS, with the count a variable and a 
 truth, and the conversions to and from char, signed char, unsigned char, short, int, unsigned, long and unsigned
 long. Over every value and each of CONSTS: the operators with a constant right operand, which the compiler
 generates differently. In llongfold.c, over every pair of FOLDED: + - ^ * / % and the compares folded by the
-compiler, as static initialisers, against the host's values and the same operations at run time. In llongmul.c
+compiler, as static initialisers, against the host's values and the same operations at run time; and
+MIXEDTYPES' operands of mixed signedness under / % and the compares, folded in their common type (design
+revision 3, R2-2). In llongmul.c
 (stage 2), over every pair of VALUES: * and the signed and unsigned / and %, and *= /= %=; over every value and
 each of MULCONSTS (powers of two among them, which the code generator turns into shifts and masks): the same
 with a constant right operand. A divisor of 0, and INT64_MIN / -1 signed, are left out: C leaves them undefined.
@@ -38,6 +40,16 @@ FOLDED = [0, 1, -1, 7, -0x8000000000000000, 0x7FFFFFFFFFFFFFFF, 0xFFFFFFFF, 0x10
 
 # The constant right operands of * / %: powers of two (shifts and masks), and others (the helpers)
 MULCONSTS = [1, 2, 16, 0x10000, 0x100000000, 1 << 63, 7, 10, -7, -1, 0xFFFFFFFF, 0x100000001, 0x123456789ABCDEF0]
+
+# R2-2's mixed signedness, folded: each (C type, bits, signed) with two values; every pair of a signed and an
+# unsigned operand, in both orders, under MIXEDOPS. C converts both to the common type first: the wider one, or
+# the unsigned one of equal width.
+MIXEDTYPES = [("int", 16, True, [-1, -7]), ("unsigned", 16, False, [0xFFFF, 2]),
+              ("long", 32, True, [-1, -7]), ("unsigned long", 32, False, [0xFFFFFFFF, 2]),
+              ("long long", 64, True, [-1, -7]), ("unsigned long long", 64, False, [0xFFFFFFFF, 2])]
+MIXEDOPS = ["/", "%", "==", "!=", "<", "<=", ">", ">="]
+SUFFIX = {"int": "", "unsigned": "U", "long": "L", "unsigned long": "UL", "long long": "LL",
+          "unsigned long long": "ULL"}
 
 
 def u(x):
@@ -84,6 +96,38 @@ def muldiv(a, b):
     r = [u(a * b)]
     r += [u(a) // u(b), u(a) % u(b)] if defined(a, b, False) else [0, 0]
     r += [u(x) for x in sdiv(a, b)] if defined(a, b, True) else [0, 0]
+    return r
+
+
+def mixed():
+    """(the C expression, its value as an unsigned 64-bit one) for each of R2-2's mixed-signedness folds"""
+    r = []
+    for ta in MIXEDTYPES:
+        for tb in MIXEDTYPES:
+            if ta[2] == tb[2]:
+                continue
+            bits = max(ta[1], tb[1])
+            signed = ta[2] if ta[1] > tb[1] else tb[2] if tb[1] > ta[1] else False
+            for a in ta[3]:
+                for b in tb[3]:
+                    ca, cb = sx(a, bits) if signed else a % (1 << bits), sx(b, bits) if signed else b % (1 << bits)
+                    for op in MIXEDOPS:
+                        if op == "/" or op == "%":
+                            q = abs(ca) // abs(cb)
+                            if (ca < 0) != (cb < 0):
+                                q = -q
+                            v = q if op == "/" else ca - cb * q
+                            v = sx(v, bits) if signed else v % (1 << bits)
+                        else:
+                            v = int({"==": ca == cb, "!=": ca != cb, "<": ca < cb, "<=": ca <= cb, ">": ca > cb,
+                                     ">=": ca >= cb}[op])
+                        la = "((%s) %s%s)" % (ta[0], a if a >= 0 else "-%d" % -a, SUFFIX[ta[0]])
+                        lb = "((%s) %s%s)" % (tb[0], b if b >= 0 else "-%d" % -b, SUFFIX[tb[0]])
+                        if a > 0x7FFF and ta[1] == 16:
+                            la = "((%s) 0x%XU)" % (ta[0], a)
+                        if b > 0x7FFF and tb[1] == 16:
+                            lb = "((%s) 0x%XU)" % (tb[0], b)
+                        r.append(("(unsigned long long) (%s %s %s)" % (la, op, lb), u(v)))
     return r
 
 
@@ -312,6 +356,17 @@ def fold():
         for b in FOLDED:
             w("    { %s }," % ", ".join(ull(x) for x in muldiv(a, b)))
     w("};")
+    mx = mixed()
+    w("/* R2-2: 16-, 32- and 64-bit operands of mixed signedness, folded in their common type */")
+    w("#define NM %d" % len(mx))
+    w("static const unsigned long long mixed[NM] = {")
+    for e, v in mx:
+        w("    %s," % e)
+    w("};")
+    w("static const unsigned long long mixedhost[NM] = {")
+    for e, v in mx:
+        w("    %s," % ull(v))
+    w("};")
     w("static const struct fold host[NF * NF] = {")
     for a in FOLDED:
         for b in FOLDED:
@@ -339,6 +394,9 @@ def fold():
     w("        if (mfolded[i].mul != mhost[i].mul || mfolded[i].udiv != mhost[i].udiv ||")
     w("            mfolded[i].umod != mhost[i].umod || mfolded[i].sdiv != mhost[i].sdiv ||")
     w("            mfolded[i].smod != mhost[i].smod) { fail_i = i; return 3; }")
+    w("    }")
+    w("    for (i = 0; i < NM; ++i) {")
+    w("        if (mixed[i] != mixedhost[i]) { fail_i = i; return 4; }")
     w("    }")
     w("    return 42;")
     w("}")
