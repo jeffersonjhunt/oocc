@@ -6,14 +6,21 @@ oocc is run from the oocs repository, as the other core repositories are: its ru
 ## How work is run
 
 - This repository follows the rules across the OOCS repositories in the oocs repository's `AGENTS.md`, and the
-  **sdlc skill** (code-monkeys, 1.4.1 or later) with these settings:
+  **sdlc skill** (code-monkeys, 1.6.0 or later) with these settings:
 
   <!-- sdlc:begin -->
   tracker: gitea
   release.model: train
   roles.coordinator: claude-coord
   roles.builder: claude-builder
+  skill.min_version: 1.6.0
+  setup.roles: coordinated
+  setup.hub: oocs
+  setup.model: none
   <!-- sdlc:end -->
+
+  `setup.hub: oocs`: what OOCS is, how its work reaches the owner and what it uses of the machine are in the
+  oocs repository's `AGENTS.md`, and are not repeated here.
 
 - **Work is tracked on the OOCS project board in Gitea:** each piece of work is an issue in the repository whose
   code it changes, a long design is a page in the oocs wiki, and the owner's decisions are quoted on the issue.
@@ -27,5 +34,7 @@ oocc is run from the oocs repository, as the other core repositories are: its ru
 
 ## Testing: in proportion to the change
 
-- **A branch, once, at its end:** `ci/check.sh changed`. While building, only the tests the change touches.
+- **A branch, once, at its end, the gate:** `ci/check.sh changed`. While building, only the tests the change touches.
+- **What the gate takes today:** 13 minutes, the median of its 14 recent passing runs in the gate logs on 2026-12-25
+  (11 to 21, lock waits included). Reported, not pinned.
 - No test that only records a size, a count or a time: a measurement is reported, not pinned.
