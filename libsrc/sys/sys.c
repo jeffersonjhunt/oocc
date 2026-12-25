@@ -76,20 +76,6 @@ int _oocc_read (int fd, char* buf, unsigned n)
 
 
 
-long _oocc_writel (int fd, const char* buf, unsigned n)
-{
-    return Host (OP_WRITE, fd, buf, 0, n, 0);
-}
-
-
-
-long _oocc_readl (int fd, char* buf, unsigned n)
-{
-    return Host (OP_READ, fd, buf, 0, n, 0);
-}
-
-
-
 int _oocc_open (const char* name, unsigned mode)
 {
     return (int) Host (OP_OPEN, mode, name, 0, 0, 0);

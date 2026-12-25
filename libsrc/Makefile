@@ -151,9 +151,9 @@ $(1)_C_OBJS := $(addprefix $(1)/,$(C_NAMES))
 $(1)_S_OBJS := $(foreach o,$(S_NAMES),$(if $(filter $(o),$(MODEL_FREE:.s=.o)),$(RT_OBJ),$(1)/$(o)))
 
 # The OO-2's: the shared objects (all but the run816 startup and system layer), and oo2/'s
-$(1)_SHARED := $$(filter-out $(1)/crt0.o $(1)/host.o $(1)/sys.o,$$($(1)_C_OBJS) $$($(1)_S_OBJS))
+$(1)_SHARED := $$(filter-out $(1)/crt0.o $(1)/host.o $(1)/sys.o $(1)/sysl.o,$$($(1)_C_OBJS) $$($(1)_S_OBJS))
 
-$(5): $$($(1)_SHARED) $(2)/crt0.o $(BIOS_OBJ) $(2)/sys.o | $(TOP)/lib
+$(5): $$($(1)_SHARED) $(2)/crt0.o $(BIOS_OBJ) $(2)/sys.o $(2)/sysl.o | $(TOP)/lib
 	$$(RM) $$@
 	$$(AR65) a $$@ $$^
 
@@ -164,6 +164,10 @@ $(2)/sys.o: oo2/sys.c sys/oocc_sys.h $(wildcard $(TOP)/include/*.h $(TOP)/includ
                $(CC65) Makefile | $(2)
 	$$(CC65) $$(CFLAGS) $(9) -o $(2)/sys.s $$<
 	$$(CA65) -o $$@ $(2)/sys.s
+
+$(2)/sysl.o: oo2/sysl.c sys/oocc_sys.h $(CC65) Makefile | $(2)
+	$$(CC65) $$(CFLAGS) $(9) -o $(2)/sysl.s $$<
+	$$(CA65) -o $$@ $(2)/sysl.s
 
 $(2)/crt0.o: oo2/crt0.s Makefile | $(2)
 	$$(CA65) $(10) -o $$@ $$<

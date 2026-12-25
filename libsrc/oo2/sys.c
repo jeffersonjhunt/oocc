@@ -51,27 +51,7 @@ int _oocc_read (int fd, char* buf, unsigned n)
     return 1;
 }
 
-/* No files: the monitor's OO-2 has none (OODOS's come with .816 programs),
-** so a file's fd is never one (oocc#177's calls are for a file's)
-*/
-long _oocc_writel (int fd, const char* buf, unsigned n)
-{
-    (void) fd;
-    (void) buf;
-    (void) n;
-    errno = EBADF;
-    return -1;
-}
-
-long _oocc_readl (int fd, char* buf, unsigned n)
-{
-    (void) fd;
-    (void) buf;
-    (void) n;
-    errno = EBADF;
-    return -1;
-}
-
+/* No files: the monitor's OO-2 has none (OODOS's come with .816 programs) */
 int _oocc_open (const char* name, unsigned mode)
 {
     (void) name;
