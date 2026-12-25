@@ -82,6 +82,12 @@ struct _OOCLIB_file_t * fopen( const char * _OOCLIB_restrict filename, const cha
         rc->status &= ~( _OOCLIB_FREAD | _OOCLIB_FWRITE );
     }
 
+    /* oocc#203: an append stream's position comes from the file's end */
+    if ( rc->status & _OOCLIB_FAPPEND )
+    {
+        _OOCLIB_appendpos_hook = _OOCLIB_appendpos;
+    }
+
     /* Adding to list of open files */
     _OOCLIB_LOCK( _OOCLIB_filelist_mtx );
     rc->next = _OOCLIB_filelist;

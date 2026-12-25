@@ -15,23 +15,6 @@
 #include "ooclib/_OOCLIB_glue.h"
 #include "oocc_sys.h"
 
-void _OOCLIB_appendpos( struct _OOCLIB_file_t * stream )
-{
-    long rc;
-
-    if ( ( stream->status & _OOCLIB_FAPPEND ) && stream->bufidx == 0 )
-    {
-        /* The system puts each write at the end (OODOS's FSO_APPEND moves the
-           handle there before it), so the end is where these bytes go */
-        rc = _oocc_seek( stream->handle, 0, SEEK_END );
-
-        if ( rc >= 0 )
-        {
-            stream->pos.offset = rc;
-        }
-    }
-}
-
 int _OOCLIB_flushbuffer( struct _OOCLIB_file_t * stream )
 {
     /* No text stream conversion: '\n' is written as it is */

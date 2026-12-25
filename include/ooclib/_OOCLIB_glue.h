@@ -49,6 +49,12 @@ _OOCLIB_LOCAL int _OOCLIB_flushbuffer( struct _OOCLIB_file_t * stream );
 */
 _OOCLIB_LOCAL void _OOCLIB_appendpos( struct _OOCLIB_file_t * stream );
 
+/* oocc#203: _OOCLIB_appendpos, once fopen() or freopen() has opened an
+   append stream (prepwrite calls it); NULL before, so a program that opens
+   none doesn't link it
+*/
+_OOCLIB_LOCAL extern void ( * _OOCLIB_appendpos_hook )( struct _OOCLIB_file_t * stream );
+
 /* A system call that fills a stream's buffer.
    Returns 0 on success, EOF on read error / EOF.
    Sets stream EOF / error flags and errno appropriately on error.

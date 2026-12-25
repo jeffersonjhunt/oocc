@@ -10,6 +10,9 @@
 
 #include "ooclib/_OOCLIB_glue.h"
 
+/* oocc#203: set by fopen() and freopen() for an append stream */
+void ( * _OOCLIB_appendpos_hook )( struct _OOCLIB_file_t * stream );
+
 int _OOCLIB_prepwrite( struct _OOCLIB_file_t * stream )
 {
     if ( ( stream->bufidx < stream->bufend ) || ( stream->ungetidx > 0 ) ||
@@ -24,7 +27,10 @@ int _OOCLIB_prepwrite( struct _OOCLIB_file_t * stream )
 
     stream->status |= _OOCLIB_FWRITE | _OOCLIB_BYTESTREAM;
     /* oocc#203: an append stream's bytes go at the end */
-    _OOCLIB_appendpos( stream );
+    if ( _OOCLIB_appendpos_hook != NULL )
+    {
+        _OOCLIB_appendpos_hook( stream );
+    }
     /* oocc: what's written is flushed at exit (_Exit.c) */
     _OOCLIB_closeall_hook = _OOCLIB_closeall;
     return 0;
