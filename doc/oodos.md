@@ -101,6 +101,13 @@ this):
   A stream on a file is fully buffered, with 2 KB from the heap: what is written reaches the file when the buffer
   fills, and at `fflush`, `fseek`, `fclose` and the program's end (it was a line at a time before). A
   program ended by Break, or by a fault, loses what is still in its buffers; `setvbuf` changes a stream's buffering.
+  **A large `fread` or `fwrite` moves by DMA** (from oocc 1.13, oocc#177): a request at least as large as the
+  stream's buffer (2 KB, or what `setvbuf` gave) takes what the buffer holds, then goes straight to `FS_READ` or
+  `FS_WRITE` on your memory, which OODOS fills or empties by DMA, as `read` and `write` do: the CPU doesn't copy it.
+  Smaller requests go through the buffer, and the console's streams are as they were. A request is split where
+  your buffer crosses a bank (OODOS refuses one that does), so a block from `MEM_ALLOC` with `MAF_CROSS` may be read
+  into whole. `ftell`, `fseek`, `ungetc`, the end-of-file and error indicators and update streams work as they do
+  for a small request.
 - **POSIX's file calls** (`<fcntl.h>`, `<unistd.h>`; from oocc 1.13): `open`, `read`, `write`, `lseek`, `close`,
   `unlink`, `mkdir` and `rmdir`, and `<stdio.h>`'s `remove` and `fileno`, over OODOS's file calls, so a program
   ported from a POSIX system needs no file layer of its own.

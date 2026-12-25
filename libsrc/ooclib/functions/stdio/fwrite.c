@@ -17,10 +17,26 @@
 
 size_t fwrite( const void * _OOCLIB_restrict ptr, size_t size, size_t nmemb, struct _OOCLIB_file_t * _OOCLIB_restrict stream )
 {
+    const char * src = ( const char * )ptr;
     _OOCLIB_size_t offset = 0;
-    /* TODO: lineend */
-    /* int lineend = 0; */
-    size_t nmemb_i;
+    size_t total;
+    size_t done = 0;
+    size_t n;
+    size_t k;
+
+    /* oocc: nothing to write is 0 written (C 7.21.8.2); the byte loop gave nmemb for a size of 0 */
+    if ( size == 0 || nmemb == 0 )
+    {
+        return 0;
+    }
+
+    /* oocc: the bytes asked for, as fread()'s (oocc#91) */
+    if ( size != 1 && nmemb != 1 && nmemb > ( size_t )-1 / size )
+    {
+        nmemb = ( size_t )-1 / size;
+    }
+
+    total = size * nmemb;
 
     _OOCLIB_LOCK( stream->mtx );
 
@@ -30,31 +46,60 @@ size_t fwrite( const void * _OOCLIB_restrict ptr, size_t size, size_t nmemb, str
         return 0;
     }
 
-    for ( nmemb_i = 0; nmemb_i < nmemb; ++nmemb_i )
+    /* oocc#177: a request at least as large as the buffer writes what the buffer holds, then the rest straight from
+       the caller's memory (under OODOS by DMA), not through the buffer: nothing is left buffered, for any mode */
+    if ( _OOCLIB_LARGEIO( stream, total ) )
     {
-        size_t size_i;
-
-        for ( size_i = 0; size_i < size; ++size_i )
+        if ( stream->bufidx != 0 && _OOCLIB_flushbuffer( stream ) == EOF )
         {
-            if ( ( stream->buffer[ stream->bufidx++ ] = ( ( char * )ptr )[ nmemb_i * size + size_i ] ) == '\n' )
-            {
-                /* Remember last newline, in case we have to do a partial line-buffered flush */
-                offset = stream->bufidx;
-                /* lineend = true; */
-            }
+            _OOCLIB_UNLOCK( stream->mtx );
+            return 0;
+        }
 
-            if ( stream->bufidx == stream->bufsize )
+        done = _OOCLIB_writelarge( stream, src, total );
+        _OOCLIB_UNLOCK( stream->mtx );
+        return size == 1 ? done : nmemb == 1 ? ( done == total ) : done / size;
+    }
+
+    /* oocc#177: into the buffer a run at a time, by memcpy(), not a byte at a time */
+    while ( done < total )
+    {
+        n = stream->bufsize - stream->bufidx;
+
+        if ( n > total - done )
+        {
+            n = total - done;
+        }
+
+        memcpy( stream->buffer + stream->bufidx, src + done, n );
+
+        if ( stream->status & _IOLBF )
+        {
+            /* Remember the last newline, in case we have to do a partial line-buffered flush */
+            for ( k = n; k != 0; --k )
             {
-                if ( _OOCLIB_flushbuffer( stream ) == EOF )
+                if ( src[ done + k - 1 ] == '\n' )
                 {
-                    /* Returning number of objects completely buffered */
-                    _OOCLIB_UNLOCK( stream->mtx );
-                    return nmemb_i;
+                    offset = stream->bufidx + k;
+                    break;
                 }
-
-                offset = 0;
-                /* lineend = false; */
             }
+        }
+
+        stream->bufidx += n;
+        done += n;
+
+        if ( stream->bufidx == stream->bufsize )
+        {
+            if ( _OOCLIB_flushbuffer( stream ) == EOF )
+            {
+                /* Returning number of objects completely buffered before the one whose byte filled the buffer, as
+                   the byte loop did */
+                _OOCLIB_UNLOCK( stream->mtx );
+                return ( done - 1 ) / size;
+            }
+
+            offset = 0;
         }
     }
 
@@ -74,7 +119,7 @@ size_t fwrite( const void * _OOCLIB_restrict ptr, size_t size, size_t nmemb, str
                    error, and can't really do anything about the inconsistency.
                 */
                 _OOCLIB_UNLOCK( stream->mtx );
-                return nmemb_i - 1;
+                return nmemb - 1;
             }
 
             break;
@@ -90,7 +135,7 @@ size_t fwrite( const void * _OOCLIB_restrict ptr, size_t size, size_t nmemb, str
                     /* See comment above. */
                     stream->bufidx = bufidx;
                     _OOCLIB_UNLOCK( stream->mtx );
-                    return nmemb_i - 1;
+                    return nmemb - 1;
                 }
 
                 stream->bufidx = bufidx - offset;
@@ -99,7 +144,7 @@ size_t fwrite( const void * _OOCLIB_restrict ptr, size_t size, size_t nmemb, str
     }
 
     _OOCLIB_UNLOCK( stream->mtx );
-    return nmemb_i;
+    return nmemb;
 }
 
 #endif

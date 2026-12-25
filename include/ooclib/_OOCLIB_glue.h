@@ -48,6 +48,25 @@ _OOCLIB_LOCAL int _OOCLIB_flushbuffer( struct _OOCLIB_file_t * stream );
 */
 _OOCLIB_LOCAL int _OOCLIB_fillbuffer( struct _OOCLIB_file_t * stream );
 
+/* oocc#177: a stream whose requests at least as large as its buffer go
+   straight between the caller's memory and the file: a file's (not the
+   console's, 0 to 2, whose streams are as they were)
+*/
+#define _OOCLIB_LARGEIO( stream, total ) ( ( total ) >= ( stream )->bufsize && ( stream )->handle > 2 )
+
+/* oocc#177: fread()'s large request, after _OOCLIB_prepread(): ungetc()'s
+   byte, what the buffer holds, then the rest straight from the file into
+   dest. Returns the bytes read; sets the stream's EOF or error flag (and
+   errno) if fewer.
+*/
+_OOCLIB_LOCAL _OOCLIB_size_t _OOCLIB_readlarge( struct _OOCLIB_file_t * stream, char * dest, _OOCLIB_size_t total );
+
+/* oocc#177: fwrite()'s large request, after _OOCLIB_prepwrite() and the
+   buffer written: straight from src to the file. Returns the bytes written;
+   sets the stream's error flag (and errno) if fewer.
+*/
+_OOCLIB_LOCAL _OOCLIB_size_t _OOCLIB_writelarge( struct _OOCLIB_file_t * stream, const char * src, _OOCLIB_size_t total );
+
 /* A system call that repositions within a file. Returns new offset on success,
    -1 / errno on error.
 */

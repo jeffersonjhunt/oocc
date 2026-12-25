@@ -17,6 +17,9 @@
 # its POSIX file calls (open, read, write, lseek, close, unlink, remove, mkdir and rmdir) and their errno's, their
 # descriptors shared with stdio's streams (fileno), and One Off Doom's and Wolfenstein's patterns (a file read in
 # pieces by lseek, a save written and read back, a failed one removed); compared with its host build in the same way.
+# STREAMS.816 (streams.c; oocc#177) checks fread and fwrite of requests at least as large as a stream's buffer, which go
+# straight to FS_READ and FS_WRITE: mixed with small ones, with fseek, ftell and ungetc, on update and append streams,
+# 65,535 bytes at once, and a buffer that crosses a bank; compared with its host build in the same way.
 #
 # SPLIT.816 is the code split's program (plans/code-split.md; test/oocc/split.sh --gen writes it): one file with
 # more code than a bank, which the compiler splits across code segments. Its .816 must have more than one code
@@ -109,6 +112,7 @@ cmake -S "$H" -B "$W/harness" -DCMAKE_BUILD_TYPE=Release -Dooe-6502_DIR="$OOE/bu
 "$BIN/cl65" -t oodos -O -o "$W/HANG.816" "$H/hang.c"
 "$BIN/cl65" -t oodos -O -o "$W/POSIX.816" "$H/posix.c"
 "$BIN/cl65" -t oodos -O -o "$W/FILES.816" "$H/files.c"
+"$BIN/cl65" -t oodos -O -o "$W/STREAMS.816" "$H/streams.c"
 sh "$R/test/oocc/split.sh" --gen >"$W/split.c"
 "$BIN/cl65" -t oodos -O -o "$W/SPLIT.816" "$W/split.c"
 "$BIN/cl65" -t oodos -O --code-bank-limit 16384 -o "$W/SPLIT9.816" "$W/split.c"
@@ -117,6 +121,7 @@ mkdir "$W/host"
 "$HOSTCC" -std=c99 -D_POSIX_C_SOURCE=200809L -O1 -o "$W/host/FIRST.816" "$H/first.c"
 "$HOSTCC" -std=c99 -D_POSIX_C_SOURCE=200809L -O1 -o "$W/host/POSIX.816" "$H/posix.c"
 "$HOSTCC" -std=c99 -D_POSIX_C_SOURCE=200809L -O1 -o "$W/host/FILES.816" "$H/files.c"
+"$HOSTCC" -std=c99 -D_POSIX_C_SOURCE=200809L -O1 -o "$W/host/STREAMS.816" "$H/streams.c"
 "$HOSTCC" -std=c99 -O1 -o "$W/host/SPLIT.816" "$W/split.c"
 cp "$W/host/SPLIT.816" "$W/host/SPLIT9.816"
 # Constructor tables (oocc#116): two modules, a constructor each
@@ -159,6 +164,7 @@ FIRST.816 tmpfile
 FIRST.816 buffer
 POSIX.816
 FILES.816
+STREAMS.816
 SPLIT.816
 SPLIT9.816
 CONDES.816
@@ -188,7 +194,7 @@ echo in >"$W/IN.TXT"
 
 # The volume
 "$W/mkfs.oofs" -q -s 2048K -b 1024 -n 2048 -L Tests -T 2026-12-04T12:00:00 "$W/TESTS.IMG"
-for f in RUNNER.816 FIRST.816 POSIX.816 FILES.816 SPLIT.816 SPLIT9.816 CONDES.816 OBJC.816 DATABANK.816 BANKS.816 LIST.TXT; do "$W/oofs" "$W/TESTS.IMG" cp "$W/$f" ":/$f"; done
+for f in RUNNER.816 FIRST.816 POSIX.816 FILES.816 STREAMS.816 SPLIT.816 SPLIT9.816 CONDES.816 OBJC.816 DATABANK.816 BANKS.816 LIST.TXT; do "$W/oofs" "$W/TESTS.IMG" cp "$W/$f" ":/$f"; done
 "$W/oofs" "$W/TESTS.IMG" mkdir :/DIR
 "$W/oofs" "$W/TESTS.IMG" cp "$W/IN.TXT" :/DIR/IN.TXT
 "$W/oofs" "$W/TESTS.IMG" mkdir :/LEAN

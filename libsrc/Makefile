@@ -230,11 +230,12 @@ $(LIBL) $(LIB2L) $(LIBD): $(FAR_L)
 # (getcwd ... spawn) are a module each, so a program with its own of any (D-Flat's getcwd and chdir) still links.
 # getenv is oodos/'s, in place of OOCLib's, which finds nothing; setenv and unsetenv a module of their own (oocc#158).
 # The POSIX file calls (open ... rmdir; oocc#174) are a module each too, on stdio's descriptors; close and unlink are
-# oodos/'s, in place of cc65/'s
+# oodos/'s, in place of cc65/'s. sysl.o is fread's and fwrite's large requests' system calls (oocc#177), linked only
+# with them
 OODOS_OBJS := $(addprefix $(WRKD)/,crt0.o mainargs.o args.o oscall.o sys.o heap.o clock.o filemode.o oserr.o \
                 fattime.o getcwd.o chdir.o getpid.o isatty.o stat.o access.o utime.o realpath.o spawn.o ooap.o \
                 ooapop.o sixel.o sixquant.o getenv.o setenv.o open.o read.o write.o lseek.o close.o unlink.o \
-                mkdir.o rmdir.o)
+                mkdir.o rmdir.o sysl.o)
 OODOS_SHARED := $(filter-out $(WRKL)/heap.o $(WRKL)/_OOCLIB_filemode.o $(WRKL)/getenv.o $(WRKL)/close.o \
                 $(WRKL)/unlink.o,$($(WRKL)_SHARED))
 
