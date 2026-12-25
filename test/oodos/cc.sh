@@ -126,15 +126,16 @@ sort -u "$W/files" >"$W/files.u"
 sort -k2,2nr -k1,1n "$W/runlist" |
     awk -v j="$JOBS" '{ b = 0; for (i = 1; i < j; i++) if (load[i] < load[b]) b = i; load[b] += $2 + 300; print $1, b }' |
     sort -k1,1n >"$W/batches"
-# (batch 0's list starts with the runner's "mem" line: MEM_INFO's figures with CC65.816 loaded)
 i=0
 while [ "$i" -lt "$JOBS" ]; do
     printf '# test/oodos/cc.sh: batch %s\ncd T:/\n' "$i" >"$W/LIST$i.TXT"
-    [ "$i" -ne 0 ] || echo "mem CC65.816" >>"$W/LIST$i.TXT"
     i=$((i + 1))
 done
+# (batch 0's list starts with the runner's "mem" line: MEM_INFO's figures with CC65.816 loaded. awk's first print to
+# a list truncates it, so the line is awk's own)
 awk -v w="$W" '
     FNR == NR { batch[$1] = $2; next }
+    batch[$1] == 0 && !mem { print "mem CC65.816" > (w "/LIST0.TXT"); mem = 1 }
     {
         line = "CC65.816"
         for (i = 4; i <= NF; i++) line = line " " $i
