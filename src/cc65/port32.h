@@ -83,6 +83,12 @@ void P32Cast (ExprDesc* Expr, const Type* OldType, unsigned OldMark, int WasCons
 ** marks
 */
 
+void P32Choose (ExprDesc* Expr, unsigned Mark2, unsigned Mark3);
+/* oocc#175: Expr is a ?: whose arms, as parsed, had the marks Mark2 and
+** Mark3: it needs the bits the wider needs (its arms were checked where they
+** were converted)
+*/
+
 void P32OpAssign (const ExprDesc* Expr, const ExprDesc* Expr2, const char* Op);
 /* A compound assignment Expr Op Expr2: warn (port32) if a 32-bit value goes
 ** into a narrower integer, or if Expr2, marked, is widened for a 32-bit Expr
