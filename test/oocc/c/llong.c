@@ -6,9 +6,11 @@
 ** array element, compound assignments narrowed into a narrower target, and printf's ll with no long long
 ** conversions, which must still consume its argument; then the usual conversions between long long and the
 ** narrower types, conversion to _Bool and the truth of values with only a high word set, i[p], deferred
-** operations while rq is live, and (in LARGE) pointers made long longs and back. expect: 42 */
+** operations while rq is live, (in LARGE) pointers made long longs and back, variadic long longs, a call through
+** a function pointer, slots mixed with an 8-byte struct, and discarded results. expect: 42 */
 
 #include <limits.h>
+#include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -43,6 +45,27 @@ static int sel (ll v)
     }
 }
 static int count (ll a, ll b, ll c) { return (int) (a + b + c); }
+
+/* Variadic: va_arg (ap, long long) must step 8 bytes; a caller or va_arg that took 4 (a long's slot) reads the
+** next argument's halves as this one's */
+static ll vsum (int n, ...)
+{
+    va_list ap;
+    ll t = 0;
+    va_start (ap, n);
+    while (n--) t += va_arg (ap, ll);
+    va_end (ap);
+    return t;
+}
+/* An 8-byte struct, then long long, long and long long arguments: each slot its own size, so a wrong slot size
+** for either 8-byte kind misplaces every argument after it */
+struct s8 { int a, b, c, d; };
+static ll mix (struct s8 s, ll a, long b, ll c) { return a + b + c + s.a + s.d; }
+/* Through a function pointer (__callr0): the hidden result address must reach the callee in A unchanged */
+static ll (*vfp) (int, ...) = vsum;
+/* A result discarded: the caller must still make the space and pass its address, or the callee writes through
+** whatever A held */
+static void drop (ll x) { (void) x; }
 static ll pair (ll a, ll b) { return a - b; }
 #define FLL ((ll __far *) 0x0A3000L)        /* bank $0A */
 static volatile ll high[3] = { 0x100000000LL, 0x1000000000000LL, (ll) 0x8000000000000000ULL };
@@ -257,6 +280,17 @@ int main (void)
     if (strcmp (buf, "1 %llx ok") != 0) return 46;
 
     if ((n = more ()) != 0) return n;
+
+    /* variadic long longs, a call through a pointer, mixed slots, and discarded results */
+    {
+        struct s8 s8v = { 1, 2, 3, 4 };
+        if (vsum (3, 1LL, 0x100000000LL, -2LL) != 0xFFFFFFFFLL) return 128;
+        if (vfp (2, 5LL, 6LL) != 11) return 129;
+        if (mix (s8v, 10, 20L, 0x100000000LL) != 0x100000023LL) return 130;
+        vsum (1, 7LL);
+        drop (vsum (1, 7LL));
+        if (vsum (1, 7LL) != 7) return 131;
+    }
 
     return 42;
 }
