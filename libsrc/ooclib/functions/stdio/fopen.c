@@ -82,12 +82,6 @@ struct _OOCLIB_file_t * fopen( const char * _OOCLIB_restrict filename, const cha
         rc->status &= ~( _OOCLIB_FREAD | _OOCLIB_FWRITE );
     }
 
-    /* oocc#203: an append stream's position comes from the file's end */
-    if ( rc->status & _OOCLIB_FAPPEND )
-    {
-        _OOCLIB_appendpos_hook = _OOCLIB_appendpos;
-    }
-
     /* Adding to list of open files */
     _OOCLIB_LOCK( _OOCLIB_filelist_mtx );
     rc->next = _OOCLIB_filelist;
@@ -144,6 +138,18 @@ int main( void )
         TESTCASE( ( fh = fopen( testfile, "a+" ) ) != NULL );
         TESTCASE( fseek( fh, 2, SEEK_SET ) == 0 && fgetc( fh ) == 'c' );
         TESTCASE( fseek( fh, 0, SEEK_CUR ) == 0 && fwrite( "l", 1, 1, fh ) == 1 && ftell( fh ) == 12 );
+        TESTCASE( fclose( fh ) == 0 );
+        /* output straight after input that met the end, no fseek (C 7.21.5.3) */
+        TESTCASE( ( fh = fopen( testfile, "a+" ) ) != NULL );
+        TESTCASE( fread( buf, 1, 8, fh ) == 8 && fread( buf, 1, 8, fh ) == 4 && feof( fh ) );
+        TESTCASE( fwrite( "mn", 1, 2, fh ) == 2 && !ferror( fh ) && ftell( fh ) == 14 && fclose( fh ) == 0 );
+        TESTCASE( ( fh = fopen( testfile, "r+" ) ) != NULL );
+        TESTCASE( fseek( fh, 10, SEEK_SET ) == 0 && fread( buf, 1, 8, fh ) == 4 && feof( fh ) );
+        TESTCASE( fputc( 'o', fh ) == 'o' && !ferror( fh ) && ftell( fh ) == 15 );
+        TESTCASE( fseek( fh, 12, SEEK_SET ) == 0 && fread( buf, 1, 8, fh ) == 3 && memcmp( buf, "mno", 3 ) == 0 );
+        /* not with an ungetc() byte pending: still refused */
+        TESTCASE( feof( fh ) && ungetc( 'x', fh ) == 'x' );
+        TESTCASE_NOREG( fputc( 'p', fh ) == EOF && ferror( fh ) );
         TESTCASE( fclose( fh ) == 0 );
         TESTCASE( remove( testfile ) == 0 );
     }

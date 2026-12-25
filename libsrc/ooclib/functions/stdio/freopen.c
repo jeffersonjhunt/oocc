@@ -206,12 +206,6 @@ struct _OOCLIB_file_t * freopen( const char * _OOCLIB_restrict filename, const c
         stream->status &= ~( _OOCLIB_FREAD | _OOCLIB_FWRITE );
     }
 
-    /* oocc#203: an append stream's position comes from the file's end */
-    if ( stream->status & _OOCLIB_FAPPEND )
-    {
-        _OOCLIB_appendpos_hook = _OOCLIB_appendpos;
-    }
-
     /* Getting absolute filename */
     stream->filename = _OOCLIB_realpath( filename );
 

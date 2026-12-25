@@ -97,9 +97,11 @@ this):
 - **Files.** C's files are OODOS's (`FS_OPEN` and the rest), with paths as OODOS takes them (`NAME:/path`, or
   relative to the current folder). fopen's `x` (`"wx"`) is refused if the file exists. A `"+"` stream's first
   operation may be a read or a write (from oocc 1.13, oocc#203: it was refused until an `fseek`), and on an append
-  stream (`"a"`, `"a+"`) `ftell` and `fgetpos` count from the file's end, where each write goes. `rename` to
-  another volume fails with `EXDEV`. OODOS's errors appear as errno's (`ENOENT`, `EEXIST`, `ENOTDIR`, `EISDIR`, `ENOTEMPTY`,
-  `ENOSPC`, `EROFS`, `ENOMEM`, `EINVAL`, `EBUSY`, `EMFILE`; anything else `EIO`), and `strerror` gives their words.
+  stream (`"a"`, `"a+"`), after a write, `ftell` and `fgetpos` count from the file's end, where each write goes.
+  Output may follow input on a `"+"` stream without an `fseek` when the input met the end of the file. `rename` to
+  another volume fails with `EXDEV`. OODOS's errors appear as errno's (`ENOENT`, `EEXIST`, `ENOTDIR`, `EISDIR`,
+  `ENOTEMPTY`, `ENOSPC`, `EROFS`, `ENOMEM`, `EINVAL`, `EBUSY`, `EMFILE`; anything else `EIO`), and `strerror` gives
+  their words.
   A stream on a file is fully buffered, with 2 KB from the heap: what is written reaches the file when the buffer
   fills, and at `fflush`, `fseek`, `fclose` and the program's end (it was a line at a time before). A
   program ended by Break, or by a fault, loses what is still in its buffers; `setvbuf` changes a stream's buffering.

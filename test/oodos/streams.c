@@ -204,6 +204,21 @@ static void Update (void)
     if (F != 0) {
         fclose (F);
     }
+    /* a+ and r+: read to the end, then written with no fseek (C 7.21.5.3; oocc#203) */
+    F = fopen ("APP.DAT", "a+");
+    Check (F != 0 && fread (Got, 1, 7048, F) == 7048 && fgetc (F) == EOF && feof (F) &&
+           fwrite (Buf, 1, 952, F) == 952 && !ferror (F) && ftell (F) == 8000L && fclose (F) == 0,
+           "append: a+ read to the end, fwrite 952");
+    F = fopen ("APP.DAT", "r+");
+    Check (F != 0 && fseek (F, 7900, SEEK_SET) == 0 && fread (Got, 1, 500, F) == 100 && feof (F) &&
+           fwrite (Buf + 952, 1, 100, F) == 100 && !ferror (F) && ftell (F) == 8100L && fclose (F) == 0,
+           "update: r+ read to the end, fwrite 100");
+    F = fopen ("APP.DAT", "r");
+    Check (F != 0 && fseek (F, 7048, SEEK_SET) == 0 && fread (Got, 1, 2000, F) == 1052 && Same (Got, 0, 1052),
+           "update: what the two hold");
+    if (F != 0) {
+        fclose (F);
+    }
     Check (remove ("APP.DAT") == 0 && remove ("MIX.DAT") == 0, "update: remove");
 }
 

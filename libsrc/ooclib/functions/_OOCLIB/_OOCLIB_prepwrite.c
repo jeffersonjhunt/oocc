@@ -8,13 +8,21 @@
 
 #ifndef REGTEST
 
-#include "ooclib/_OOCLIB_glue.h"
-
-/* oocc#203: set by fopen() and freopen() for an append stream */
-void ( * _OOCLIB_appendpos_hook )( struct _OOCLIB_file_t * stream );
-
 int _OOCLIB_prepwrite( struct _OOCLIB_file_t * stream )
 {
+    /* oocc#203: on an update stream, output may follow input without an
+       fseek() when the input met the end of the file (C 7.21.5.3), with
+       nothing left unread and no ungetc() byte
+    */
+    if ( ( stream->status & ( _OOCLIB_FRW | _OOCLIB_FREAD | _OOCLIB_EOFFLAG ) ) ==
+         ( _OOCLIB_FRW | _OOCLIB_FREAD | _OOCLIB_EOFFLAG ) &&
+         stream->bufidx == stream->bufend && stream->ungetidx == 0 )
+    {
+        stream->status &= ~( _OOCLIB_FREAD | _OOCLIB_EOFFLAG );
+        stream->bufidx = 0;
+        stream->bufend = 0;
+    }
+
     if ( ( stream->bufidx < stream->bufend ) || ( stream->ungetidx > 0 ) ||
          ( stream->status & ( _OOCLIB_FREAD | _OOCLIB_ERRORFLAG | _OOCLIB_WIDESTREAM | _OOCLIB_EOFFLAG ) ) ||
          !( stream->status & ( _OOCLIB_FWRITE | _OOCLIB_FAPPEND | _OOCLIB_FRW ) ) )
@@ -26,11 +34,6 @@ int _OOCLIB_prepwrite( struct _OOCLIB_file_t * stream )
     }
 
     stream->status |= _OOCLIB_FWRITE | _OOCLIB_BYTESTREAM;
-    /* oocc#203: an append stream's bytes go at the end */
-    if ( _OOCLIB_appendpos_hook != NULL )
-    {
-        _OOCLIB_appendpos_hook( stream );
-    }
     /* oocc: what's written is flushed at exit (_Exit.c) */
     _OOCLIB_closeall_hook = _OOCLIB_closeall;
     return 0;

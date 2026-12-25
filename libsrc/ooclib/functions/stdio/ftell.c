@@ -9,6 +9,8 @@
 
 #ifndef REGTEST
 
+#include "ooclib/_OOCLIB_glue.h"
+
 #ifndef __STDC_NO_THREADS__
 #include <threads.h>
 #endif
@@ -35,6 +37,13 @@ long int ftell( struct _OOCLIB_file_t * stream )
     */
     long int rc;
     _OOCLIB_LOCK( stream->mtx );
+
+    /* oocc#203: an append stream's position is the system's */
+    if ( ( stream->status & _OOCLIB_FAPPEND ) && ( rc = _OOCLIB_appendpos( stream ) ) >= 0 )
+    {
+        _OOCLIB_UNLOCK( stream->mtx );
+        return rc;
+    }
 
     if ( ( stream->pos.offset - stream->bufend ) > ( LONG_MAX - ( stream->bufidx - stream->ungetidx ) ) )
     {
