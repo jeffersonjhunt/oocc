@@ -28,7 +28,7 @@
 #endif
 
 #define BIG         65535U
-#define CROSS       0x11000UL   /* the crossing block: a bank and 16 pages */
+#define CROSS       0x12000UL   /* the crossing block: a bank and 32 pages (the furthest read ends at 0x11C00) */
 
 static unsigned Fails;
 static unsigned char Buf[5000];
@@ -206,8 +206,8 @@ static void Update (void)
     }
     /* a+ and r+: read to the end, then written with no fseek (C 7.21.5.3; oocc#203) */
     F = fopen ("APP.DAT", "a+");
-    Check (F != 0 && fread (Got, 1, 7048, F) == 7048 && fgetc (F) == EOF && feof (F) &&
-           fwrite (Buf, 1, 952, F) == 952 && !ferror (F) && ftell (F) == 8000L && fclose (F) == 0,
+    Check (F != 0 && fread (Got, 1, 5000, F) == 5000 && fread (Got, 1, 3000, F) == 2048 && fgetc (F) == EOF &&
+           feof (F) && fwrite (Buf, 1, 952, F) == 952 && !ferror (F) && ftell (F) == 8000L && fclose (F) == 0,
            "append: a+ read to the end, fwrite 952");
     F = fopen ("APP.DAT", "r+");
     Check (F != 0 && fseek (F, 7900, SEEK_SET) == 0 && fread (Got, 1, 500, F) == 100 && feof (F) &&
