@@ -5,6 +5,14 @@ tag's Gitea release.
 
 ## Unreleased
 
+- **A `"+"` stream's first operation, and `ftell` on an append stream** (oocc#203). `fopen` and `freopen` left a
+  `"+"` stream's direction set by its mode, so `"r+"` refused a write and `"w+"` and `"a+"` a read until an `fseek`,
+  with `EBADF` and the error indicator: now the first read or write sets it, as after an `fseek`. Output may also
+  follow input without an `fseek` when the input met the end of the file, as C allows (not with an `ungetc` byte
+  pending). And an append stream counted its position from 0, while each write goes at the end: after 10 bytes
+  appended to a file of 1,000, `ftell` gave 10, and `fsetpos` from `fgetpos` went to the wrong place. Now, after a
+  write, `ftell` and `fgetpos` count from the file's end: on an append stream they ask the system where the handle
+  is (one seek, in those two calls only). doc/oodos.md; `test/oodos/streams.c` and fopen's OOCLib driver.
 - **A large `fread` or `fwrite` moves by DMA** (oocc#177). A request at least as large as the stream's buffer (2 KB)
   takes `ungetc`'s byte and what the buffer holds (or writes what it holds), then goes straight to `FS_READ` or
   `FS_WRITE` on the caller's memory, which OODOS moves by DMA, instead of being copied through the buffer by the

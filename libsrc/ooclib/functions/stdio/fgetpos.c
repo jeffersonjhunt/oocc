@@ -8,16 +8,26 @@
 
 #ifndef REGTEST
 
+#include "ooclib/_OOCLIB_glue.h"
+
 #ifndef __STDC_NO_THREADS__
 #include <threads.h>
 #endif
 
 int fgetpos( struct _OOCLIB_file_t * _OOCLIB_restrict stream, struct _OOCLIB_fpos_t * _OOCLIB_restrict pos )
 {
+    long int rc;
     _OOCLIB_LOCK( stream->mtx );
     /* oocc: in long, as ftell(): int plus the unsigned size_t ungetidx is
        unsigned where both are 16 bits, 65533 for -3 */
     pos->offset = ( stream->pos.offset - ( ( ( long int )stream->bufend - ( long int )stream->bufidx ) + ( long int )stream->ungetidx ) );
+
+    /* oocc#203: an append stream's position is the system's */
+    if ( ( stream->status & _OOCLIB_FAPPEND ) && ( rc = _OOCLIB_appendpos( stream ) ) >= 0 )
+    {
+        pos->offset = rc;
+    }
+
     pos->status = stream->pos.status;
     /* TODO: Add mbstate. */
     _OOCLIB_UNLOCK( stream->mtx );

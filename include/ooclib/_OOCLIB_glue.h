@@ -42,6 +42,14 @@ _OOCLIB_LOCAL _OOCLIB_fd_t _OOCLIB_open( const char * const filename, unsigned i
 */
 _OOCLIB_LOCAL int _OOCLIB_flushbuffer( struct _OOCLIB_file_t * stream );
 
+/* oocc#203: an append stream's position for ftell() and fgetpos(), from
+   the system, as every write goes at the file's end wherever the stream was:
+   where the handle is, less what is read ahead or plus what is buffered to
+   write. -1 if the system can't say (the caller then counts as for any
+   stream).
+*/
+_OOCLIB_LOCAL long _OOCLIB_appendpos( struct _OOCLIB_file_t * stream );
+
 /* A system call that fills a stream's buffer.
    Returns 0 on success, EOF on read error / EOF.
    Sets stream EOF / error flags and errno appropriately on error.
