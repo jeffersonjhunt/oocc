@@ -171,7 +171,7 @@ static void Update (void)
     Check (F != 0 && fwrite (Buf + 1000, 1, 3000, F) == 3000 && fwrite (Buf + 4000, 1, 10, F) == 10 &&
            fclose (F) == 0, "append: fopen a, fwrite 3,000 and 10");
     /* a+: read from the start, then written at the end. (An fseek first: oodos.lib's "a+" stream, opened as
-    ** written, refuses a read until one, as main's library did before oocc#177)
+    ** written, refuses a read until one, as main's library did before oocc#177: oocc#203)
     */
     F = fopen ("APP.DAT", "a+");
     Check (F != 0, "append: fopen a+");
@@ -267,6 +267,40 @@ static void Crossing (void)
         fclose (F);
     }
 
+    /* Records of 512, small requests, read one after another into it from 3,840 bytes before the bank's end: the
+    ** eighth crosses it (oocc#177's review, R177-1), and goes straight to the file as a large one does
+    */
+    F = fopen ("BIG.DAT", "r");
+    Check (F != 0, "crossing: fopen for records");
+    for (Ok = F != 0, I = 0; I < 15 && Ok; ++I) {
+        Ok = fread (At (B, 0xF100UL + I * 512), 1, 512, F) == 512;
+    }
+    Check (Ok && ftell (F) == 7680L, "crossing: fread 15 records of 512 across a bank");
+    for (Ok = 1, I = 0; I < 7680; ++I) {
+        if (*At (B, 0xF100UL + I) != Pat (I)) {
+            Ok = 0;
+            break;
+        }
+    }
+    Check (Ok, "crossing: the records read");
+    if (F != 0) {
+        fclose (F);
+    }
+    for (I = 0; I < 7680; ++I) {
+        *At (B, 0xF100UL + I) = Pat (I + 3);
+    }
+    F = fopen ("REC.DAT", "w");
+    for (Ok = F != 0, I = 0; I < 15 && Ok; ++I) {
+        Ok = fwrite (At (B, 0xF100UL + I * 512), 1, 512, F) == 512;
+    }
+    Check (Ok && ftell (F) == 7680L && fclose (F) == 0, "crossing: fwrite 15 records of 512 across a bank");
+    F = fopen ("REC.DAT", "r");
+    Check (F != 0 && fread (Got, 1, 3840, F) == 3840 && Same (Got, 3, 3840) && fread (Got, 1, 3840, F) == 3840 &&
+           Same (Got, 3843, 3840) && fread (Got, 1, 1, F) == 0, "crossing: the records written");
+    if (F != 0) {
+        fclose (F);
+    }
+
     /* A large fwrite from it */
     for (I = 0; I < 8192; ++I) {
         *At (B, 0xF000UL + I) = Pat (I + 7);
@@ -280,7 +314,7 @@ static void Crossing (void)
     if (F != 0) {
         fclose (F);
     }
-    Check (remove ("CROSS.DAT") == 0 && remove ("BIG.DAT") == 0, "crossing: remove");
+    Check (remove ("CROSS.DAT") == 0 && remove ("REC.DAT") == 0 && remove ("BIG.DAT") == 0, "crossing: remove");
 }
 
 int main (void)

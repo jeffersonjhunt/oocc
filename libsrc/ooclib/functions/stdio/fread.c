@@ -44,9 +44,9 @@ size_t fread( void * _OOCLIB_restrict ptr, size_t size, size_t nmemb, struct _OO
         return 0;
     }
 
-    /* oocc#177: a request at least as large as the buffer takes ungetc()'s byte and what the buffer holds, then reads
-       the rest straight into the destination (under OODOS by DMA), not through the buffer */
-    if ( _OOCLIB_LARGEIO( stream, total ) )
+    /* oocc#177: a request at least as large as the buffer, or one across a bank, takes ungetc()'s byte and what the
+       buffer holds, then reads the rest straight into the destination (under OODOS by DMA), not through the buffer */
+    if ( _OOCLIB_LARGEIO( stream, dest, total ) )
     {
         done = _OOCLIB_readlarge( stream, dest, total );
     }

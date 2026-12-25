@@ -46,9 +46,10 @@ size_t fwrite( const void * _OOCLIB_restrict ptr, size_t size, size_t nmemb, str
         return 0;
     }
 
-    /* oocc#177: a request at least as large as the buffer writes what the buffer holds, then the rest straight from
-       the caller's memory (under OODOS by DMA), not through the buffer: nothing is left buffered, for any mode */
-    if ( _OOCLIB_LARGEIO( stream, total ) )
+    /* oocc#177: a request at least as large as the buffer, or one across a bank, writes what the buffer holds, then
+       the rest straight from the caller's memory (under OODOS by DMA), not through the buffer: nothing is left
+       buffered, for any mode */
+    if ( _OOCLIB_LARGEIO( stream, src, total ) )
     {
         if ( stream->bufidx != 0 && _OOCLIB_flushbuffer( stream ) == EOF )
         {
@@ -78,7 +79,8 @@ size_t fwrite( const void * _OOCLIB_restrict ptr, size_t size, size_t nmemb, str
             /* Remember the last newline, in case we have to do a partial line-buffered flush */
             for ( k = n; k != 0; --k )
             {
-                if ( src[ done + k - 1 ] == '\n' )
+                /* (the buffer's copy: the source's index would wrap within its bank) */
+                if ( stream->buffer[ stream->bufidx + k - 1 ] == '\n' )
                 {
                     offset = stream->bufidx + k;
                     break;

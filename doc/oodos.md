@@ -104,10 +104,12 @@ this):
   **A large `fread` or `fwrite` moves by DMA** (from oocc 1.13, oocc#177): a request at least as large as the
   stream's buffer (2 KB, or what `setvbuf` gave) takes what the buffer holds, then goes straight to `FS_READ` or
   `FS_WRITE` on your memory, which OODOS fills or empties by DMA, as `read` and `write` do: the CPU doesn't copy it.
-  Smaller requests go through the buffer, and the console's streams are as they were. A request is split where
-  your buffer crosses a bank (OODOS refuses one that does), so a block from `MEM_ALLOC` with `MAF_CROSS` may be read
-  into whole. `ftell`, `fseek`, `ungetc`, the end-of-file and error indicators and update streams work as they do
-  for a small request.
+  Smaller requests go through the buffer, but one whose bytes cross a bank goes straight too, and is split where
+  your buffer crosses it (OODOS refuses a buffer that does), so a block from `MEM_ALLOC` with `MAF_CROSS` may be
+  read into or written from whole, or a record at a time. The console's streams (`stdin`, `stdout`, `stderr`) are
+  as they were, through the buffer: a request on them needs a buffer within one bank. A call moves at most 65,535
+  bytes (`size_t`); a larger block is read in several. `ftell`, `fseek`, `ungetc`, the end-of-file and error
+  indicators and update streams work as they do for a small request.
 - **POSIX's file calls** (`<fcntl.h>`, `<unistd.h>`; from oocc 1.13): `open`, `read`, `write`, `lseek`, `close`,
   `unlink`, `mkdir` and `rmdir`, and `<stdio.h>`'s `remove` and `fileno`, over OODOS's file calls, so a program
   ported from a POSIX system needs no file layer of its own.

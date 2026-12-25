@@ -48,11 +48,14 @@ _OOCLIB_LOCAL int _OOCLIB_flushbuffer( struct _OOCLIB_file_t * stream );
 */
 _OOCLIB_LOCAL int _OOCLIB_fillbuffer( struct _OOCLIB_file_t * stream );
 
-/* oocc#177: a stream whose requests at least as large as its buffer go
-   straight between the caller's memory and the file: a file's (not the
-   console's, 0 to 2, whose streams are as they were)
+/* oocc#177: a request of total bytes at p that goes straight between the
+   caller's memory and the file: on a file's stream (not the console's, 0 to
+   2, whose streams are as they were), one at least as large as the buffer,
+   or one whose bytes cross a bank (through the buffer, a C step and memcpy
+   would wrap within the bank: spec/abi-65816.md 9.5)
 */
-#define _OOCLIB_LARGEIO( stream, total ) ( ( total ) >= ( stream )->bufsize && ( stream )->handle > 2 )
+#define _OOCLIB_LARGEIO( stream, p, total ) ( ( stream )->handle > 2 && ( ( total ) >= ( stream )->bufsize || \
+    ( ( unsigned long )( p ) & 0xFFFFUL ) + ( total ) > 0x10000UL ) )
 
 /* oocc#177: fread()'s large request, after _OOCLIB_prepread(): ungetc()'s
    byte, what the buffer holds, then the rest straight from the file into
