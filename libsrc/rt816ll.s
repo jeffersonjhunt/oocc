@@ -1,15 +1,23 @@
 ; oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
 ; oocc#123: the native 65816 runtime's 64-bit (long long) helpers, a module of their own beside rt816.s, so that
 ; only a program that calls one links them. Called by JSL from the code cc65 generates: the value in rq, the
-; long long primary ($22-$29 of the direct page, spec/abi-65816.md section 5), its low word first; a shift's
-; count in A (taken modulo 64: C leaves a count of 64 or more undefined); the result in rq. They use A, X and Y,
-; read none of r0 to r3, and keep D, DBR, S and r0 to r7.
+; long long primary ($22-$29 of the direct page, spec/abi-65816.md section 5), its low word first; the result in
+; rq. They keep D, DBR, S and r4 to r7, and use A, X and Y.
+; - The shifts: the value in rq, the count in A (taken modulo 64: C leaves a count of 64 or more undefined). They
+;   read none of r0 to r3 and keep them.
+; - Multiply, divide and remainder (stage 2): the left operand in r0 and r1 (r0 its low half), the right in rq.
+;   They change r0 to r3. A divisor of 0 gives what the loop gives (C leaves it undefined).
 
         .setcpu "65816"
         .a16
         .i16
         .export n816_shl64, n816_shr64, n816_sar64
+        .export n816_mul64, n816_udiv64, n816_umod64, n816_sdiv64, n816_smod64
 
+r0      = $00
+r1      = $04
+r2      = $08
+r3      = $0C
 rq      = $22
 
         .segment "LIBCODE"     ; the library's code: bank 2 (run816.cfg)
@@ -84,3 +92,176 @@ shr:    and     #$003F
         dey
         bne     @bit
 @done:  rtl
+
+; rq = r0:r1 * rq, the low 64 bits, signed and unsigned alike: shift and add. The multiplier, rq, is shifted
+; right a bit a pass until it is 0, so a small one takes few passes; the multiplicand, r0:r1, left; the product
+; is built in r2:r3.
+n816_mul64:
+        stz     r2
+        stz     r2+2
+        stz     r3
+        stz     r3+2
+@loop:  lda     rq
+        ora     rq+2
+        ora     rq+4
+        ora     rq+6
+        beq     @done
+        lsr     rq+6
+        ror     rq+4
+        ror     rq+2
+        ror     rq
+        bcc     @skip
+        clc
+        lda     r2
+        adc     r0
+        sta     r2
+        lda     r2+2
+        adc     r0+2
+        sta     r2+2
+        lda     r3
+        adc     r1
+        sta     r3
+        lda     r3+2
+        adc     r1+2
+        sta     r3+2
+@skip:  asl     r0
+        rol     r0+2
+        rol     r1
+        rol     r1+2
+        bra     @loop
+@done:  ldx     #r2
+        brl     toq
+
+; r0:r1 = r0:r1 / rq, r2:r3 = r0:r1 % rq, unsigned: a pass a bit, the dividend shifted into the remainder and
+; the quotient's bits into the dividend's bottom. Whole words of 0 at the dividend's top are skipped first, a
+; word a time, so a small dividend takes few passes. The remainder's 65th bit, which a divisor over 2^63 can
+; give, is the carry out of the shift: with it set the remainder is over the divisor.
+udiv:   stz     r2
+        stz     r2+2
+        stz     r3
+        stz     r3+2
+        ldy     #64
+@skip:  lda     r1+2
+        bne     @loop
+        cpy     #16
+        beq     @loop                   ; the last word: its bits are passed one at a time
+        lda     r1
+        sta     r1+2
+        lda     r0+2
+        sta     r1
+        lda     r0
+        sta     r0+2
+        stz     r0
+        tya
+        sec
+        sbc     #16
+        tay
+        bra     @skip
+@loop:  asl     r0
+        rol     r0+2
+        rol     r1
+        rol     r1+2
+        rol     r2
+        rol     r2+2
+        rol     r3
+        rol     r3+2
+        bcs     @sub                    ; the 65th bit
+        lda     r3+2
+        cmp     rq+6
+        bne     @cmp
+        lda     r3
+        cmp     rq+4
+        bne     @cmp
+        lda     r2+2
+        cmp     rq+2
+        bne     @cmp
+        lda     r2
+        cmp     rq
+@cmp:   bcc     @next                   ; the remainder below the divisor
+@sub:   sec
+        lda     r2
+        sbc     rq
+        sta     r2
+        lda     r2+2
+        sbc     rq+2
+        sta     r2+2
+        lda     r3
+        sbc     rq+4
+        sta     r3
+        lda     r3+2
+        sbc     rq+6
+        sta     r3+2
+        inc     r0                      ; the quotient's bit: bit 0 is 0 after the shift
+@next:  dey
+        bne     @loop
+        rts
+
+; The 8 bytes at X on the direct page = their negation
+negx:   sec
+        lda     #$0000
+        sbc     0,x
+        sta     0,x
+        lda     #$0000
+        sbc     2,x
+        sta     2,x
+        lda     #$0000
+        sbc     4,x
+        sta     4,x
+        lda     #$0000
+        sbc     6,x
+        sta     6,x
+        rts
+
+; r0:r1 and rq made positive, for the signed divide and remainder
+sabs:   lda     r1+2
+        bpl     @q
+        ldx     #r0
+        jsr     negx
+@q:     lda     rq+6
+        bpl     @done
+        ldx     #rq
+        jsr     negx
+@done:  rts
+
+; rq = the 8 bytes at X on the direct page
+toq:    lda     0,x
+        sta     rq
+        lda     2,x
+        sta     rq+2
+        lda     4,x
+        sta     rq+4
+        lda     6,x
+        sta     rq+6
+        rtl
+
+n816_udiv64:
+        jsr     udiv
+        ldx     #r0
+        bra     toq
+
+n816_umod64:
+        jsr     udiv
+        ldx     #r2
+        bra     toq
+
+; C's division: toward 0, the quotient negative if the operands' signs differ
+n816_sdiv64:
+        lda     r1+2
+        eor     rq+6
+        pha                             ; bit 15: the quotient's sign
+        jsr     sabs
+        jsr     udiv
+        ldx     #r0
+        bra     sfix
+
+; The remainder takes the dividend's sign
+n816_smod64:
+        lda     r1+2
+        pha                             ; bit 15: the remainder's sign
+        jsr     sabs
+        jsr     udiv
+        ldx     #r2
+sfix:   pla
+        bpl     @pos
+        jsr     negx
+@pos:   bra     toq

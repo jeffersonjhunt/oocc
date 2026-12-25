@@ -295,6 +295,8 @@ static void LLArith (CGFlags Flags, unsigned long Val, const char* First, const 
 static void LLNeg (void);
 static void LLCom (void);
 static void LLShift (CGFlags Flags, unsigned long Val, int Left);
+static int LLLog2 (unsigned long Val);
+static void LLHelper (CGFlags Flags, unsigned long Val, const char* Name);
 static void LLAddEqLocal (CGFlags Flags, int Offs, unsigned long Val, int Sub);
 static void LLAddEqStatic (CGFlags Flags, uintptr_t Label, long Offs, unsigned long Val, int Sub);
 static void LLAddEqInd (CGFlags Flags, unsigned Offs, unsigned long Val, int Sub);
@@ -1328,8 +1330,12 @@ void g_mul (CGFlags Flags, unsigned long Val)
 {
     int K;
     if (IsLL (Flags)) {
-        /* oocc#123: stage 2 */
-        g_todo ("a long long multiply");
+        K = LLLog2 (Val);
+        if ((Flags & CF_CONST) && K > 0) {
+            LLShift (Flags, (unsigned long) K, 1);
+        } else {
+            LLHelper (Flags, Val, "n816_mul64");
+        }
         return;
     }
     K = Log2 (Val, Flags);
@@ -1356,8 +1362,12 @@ void g_div (CGFlags Flags, unsigned long Val)
 {
     int K;
     if (IsLL (Flags)) {
-        /* oocc#123: stage 2 */
-        g_todo ("a long long division");
+        K = LLLog2 (Val);
+        if ((Flags & CF_CONST) && K > 0 && (Flags & CF_UNSIGNED)) {
+            LLShift (Flags, (unsigned long) K, 0);
+        } else {
+            LLHelper (Flags, Val, (Flags & CF_UNSIGNED)? "n816_udiv64" : "n816_sdiv64");
+        }
         return;
     }
     K = Log2 (Val, Flags);
@@ -1392,8 +1402,13 @@ void g_mod (CGFlags Flags, unsigned long Val)
 /* Primary = TOS % Primary, or Primary % Val */
 {
     if (IsLL (Flags)) {
-        /* oocc#123: stage 2 */
-        g_todo ("a long long remainder");
+        /* ModMask's rule below, at 64 bits */
+        if ((Flags & CF_CONST) && (Flags & CF_UNSIGNED) && LLLog2 (Val) > 0 &&
+            IS_Get (&Optimize) && StepOn ("ModMask")) {
+            LLArith (Flags, Val - 1, 0, "and");
+        } else {
+            LLHelper (Flags, Val, (Flags & CF_UNSIGNED)? "n816_umod64" : "n816_smod64");
+        }
         return;
     }
     /* ModMask (oocc#54), under -O: an unsigned remainder by a constant 2^k,
@@ -4297,6 +4312,44 @@ static void LLShift (CGFlags Flags, unsigned long Val, int Left)
     StackPtr += 8;
     AddCodeLine ("txa");
     AddCodeLine ("jsl f:%s", LLShiftHelper (Left, Arith));
+}
+
+
+
+static int LLLog2 (unsigned long Val)
+/* k if Val is 2^k, 0 < k < 64, else -1 */
+{
+    int K;
+    for (K = 1; K < 64; ++K) {
+        if (Val == ((unsigned long) 1 << K)) {
+            return K;
+        }
+    }
+    return -1;
+}
+
+
+
+static void LLHelper (CGFlags Flags, unsigned long Val, const char* Name)
+/* rq = a 64-bit helper's result (libsrc/rt816ll.s): the left operand in r0
+** and r1, the right in rq. TOS op rq pulls the TOS into r0 and r1; rq op Val
+** moves rq there and loads Val into rq.
+*/
+{
+    if (Flags & CF_CONST) {
+        AddCodeLine ("lda rq");
+        AddCodeLine ("sta r0");
+        AddCodeLine ("lda rq+2");
+        AddCodeLine ("sta r0+2");
+        AddCodeLine ("lda rq+4");
+        AddCodeLine ("sta r1");
+        AddCodeLine ("lda rq+6");
+        AddCodeLine ("sta r1+2");
+        LLConst (Val);
+    } else {
+        LLPopR01 ();
+    }
+    AddCodeLine ("jsl f:%s", Name);
 }
 
 

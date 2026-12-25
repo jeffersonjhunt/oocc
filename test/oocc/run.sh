@@ -146,8 +146,9 @@ fail=0
 # oocc#8, F4: DeadScratch's table of the bytes of r0-r3 each runtime helper reads (HelperReads, src/cc65/codeopt.c)
 # against libsrc/rt816.s: its names must be the helpers rt816.s exports, and each helper, called with the bytes its
 # entry gives set to its operand and every other byte of r0-r3 filled with $5A, then with $A5, must return the same A
-# and X both times (a byte read outside the entry changes the result: a divisor's or multiplier's high word, or
-# __callr0's return address on the stack)
+# and X, and the same rq (oocc#123: the 64-bit helpers' result, rq set to 3 before each call), both times (a byte
+# read outside the entry changes the result: a divisor's or multiplier's high word, or __callr0's return address on
+# the stack)
 table=$(sed -n '/^} HelperReads\[\] = {$/,/^};$/s/^ *{ "\([A-Za-z0-9_]*\)", *0x\([0-9A-Fa-f]*\) },$/\1 \2/p' \
     "$H/../../src/cc65/codeopt.c")
 echo "$table" | while read -r name mask; do
@@ -174,10 +175,14 @@ echo "$table" | while read -r name mask; do
                 fi
                 b=$((b + 1))
             done
-            printf '\trep #$20\n\tlda #$7654\n\tldx #$8765\n\tjsl f:%s\n\tpha\n\tphx\n' "$name"
+            printf '\trep #$20\n\tlda #$0003\n\tsta $22\n\tstz $24\n\tstz $26\n\tstz $28\n'
+            printf '\tlda #$7654\n\tldx #$8765\n\tjsl f:%s\n\tpha\n\tphx\n' "$name"
+            printf '\tlda $22\n\tpha\n\tlda $24\n\tpha\n\tlda $26\n\tpha\n\tlda $28\n\tpha\n'
         done
-        printf '\tldy #42\n\tlda 7,s\n\tcmp 3,s\n\tbne bad\n\tlda 5,s\n\tcmp 1,s\n\tbeq good\nbad:\tldy #1\n'
-        printf 'good:\tpla\n\tpla\n\tpla\n\tpla\n\ttya\n\trtl\ntarget:\trtl\n'
+        printf '\tldy #42\n'
+        for k in 0 2 4 6 8 10; do printf '\tlda %d,s\n\tcmp %d,s\n\tbne bad\n' $((13 + k)) $((1 + k)); done
+        printf '\tbra good\nbad:\tldy #1\n'
+        printf 'good:\ttsc\n\tclc\n\tadc #24\n\ttcs\n\ttya\n\trtl\ntarget:\trtl\n'
     } >"$W/helper.s"
     if ! "$BIN/ca65" -o "$W/helper.o" "$W/helper.s" ||
        ! "$BIN/ld65" -C "$L/$CFGNAME.cfg" -o "$W/helper.bin" "$W/helper.o" "$L/$LIBNAME.lib"; then
