@@ -169,6 +169,10 @@ static void FarPtrFromInt (unsigned OldBits, const Type* OldType)
     if (OldBits <= 16) {
         g_typecast (CF_LONG | CF_UNSIGNED, CG_TypeOf (OldType) | CF_UNSIGNED);
     } else {
+        if (OldBits > 32) {
+            /* oocc#123: a long long's low 24 bits, byte 3 cleared (9.5) */
+            g_typecast (CF_LONG | CF_UNSIGNED, CG_TypeOf (OldType) | CF_UNSIGNED);
+        }
         g_and (CF_LONG | CF_UNSIGNED | CF_CONST, 0x00FFFFFFUL);
     }
 }
@@ -348,7 +352,8 @@ static void DoConversion (ExprDesc* Expr, const Type* NewType, int Explicit)
         ** has a larger range, things are OK, since the value is
         ** internally already represented by a long.
         */
-        if (NewBits <= OldBits) {
+        if (NewBits <= OldBits && NewBits < 64) {
+            /* (oocc#123: to 64 bits, the host's long, nothing is cut) */
             long OldVal = Expr->IVal;
 
             /* Cut the value to the new size */

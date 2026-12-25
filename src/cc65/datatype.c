@@ -71,6 +71,8 @@ const Type type_int[]       = { TYPE(T_INT),    TYPE(T_END) };
 const Type type_uint[]      = { TYPE(T_UINT),   TYPE(T_END) };
 const Type type_long[]      = { TYPE(T_LONG),   TYPE(T_END) };
 const Type type_ulong[]     = { TYPE(T_ULONG),  TYPE(T_END) };
+const Type type_llong[]     = { TYPE(T_LONGLONG),  TYPE(T_END) };   /* oocc#123 */
+const Type type_ullong[]    = { TYPE(T_ULONGLONG), TYPE(T_END) };   /* oocc#123 */
 const Type type_bool[]      = { TYPE(T_INT),    TYPE(T_END) };
 const Type type_c99bool[]   = { TYPE(T_BOOL),   TYPE(T_END) };
 const Type type_void[]      = { TYPE(T_VOID),   TYPE(T_END) };
@@ -740,6 +742,19 @@ const Type* ArithmeticConvert (const Type* lhst, const Type* rhst)
     lhst = IntPromotion (lhst);
     rhst = IntPromotion (rhst);
 
+    /* oocc#123: C99's long long, the highest rank. If either operand is
+    ** unsigned long long, the result is; otherwise, if either is long long,
+    ** the result is long long, which holds every value of the other (an
+    ** unsigned long's included).
+    */
+    if ((IsRankLongLong (lhst) && IsSignUnsigned (lhst)) ||
+        (IsRankLongLong (rhst) && IsSignUnsigned (rhst))) {
+        return type_ullong;
+    }
+    if (IsRankLongLong (lhst) || IsRankLongLong (rhst)) {
+        return type_llong;
+    }
+
     /* If either operand has type unsigned long int, the other operand is converted to
     ** unsigned long int.
     */
@@ -799,6 +814,9 @@ const Type* GetSignedType (const Type* T)
         case T_RANK_LONG:
             return type_long;
 
+        case T_RANK_LONGLONG:
+            return type_llong;
+
         default:
             Internal ("Unknown type code: %lX", GetUnderlyingTypeCode (T));
             return T;
@@ -822,6 +840,9 @@ const Type* GetUnsignedType (const Type* T)
 
         case T_RANK_LONG:
             return type_ulong;
+
+        case T_RANK_LONGLONG:
+            return type_ullong;
 
         default:
             Internal ("Unknown type code: %lX", GetUnderlyingTypeCode (T));

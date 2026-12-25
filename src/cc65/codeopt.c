@@ -3651,7 +3651,8 @@ static unsigned OptPromoteSlots (CodeSeg* S)
 ** libsrc/rt816.s has them (oocc#8, F4): the 16-bit ones their right operand
 ** in r0 and r0+1, the 32-bit ones in r0 to r0+3, and __callr0 its target in
 ** r0 to r0+2 (the bank byte read with A 8 bits wide). Each writes the r1 and
-** r2 it uses before reading them, and none reads r3. test/oocc/run.sh checks
+** r2 it uses before reading them, and none reads r3. oocc#123: the 64-bit
+** ones (libsrc/rt816ll.s) read none of them: their value is in rq. test/oocc/run.sh checks
 ** this table against rt816.s: its names are the helpers rt816.s exports, and
 ** each helper, run with the bytes outside its entry filled one way and then
 ** another, gives the same result. A call to any other name not a C
@@ -3664,9 +3665,12 @@ static const struct {
     { "__callr0",       0x0007 },
     { "n816_mul16",     0x0003 },
     { "n816_mul32",     0x000F },
+    { "n816_sar64",     0x0000 },
     { "n816_sdiv16",    0x0003 },
     { "n816_sdiv32",    0x000F },
     { "n816_smod16",    0x0003 },
+    { "n816_shl64",     0x0000 },
+    { "n816_shr64",     0x0000 },
     { "n816_smod32",    0x000F },
     { "n816_udiv16",    0x0003 },
     { "n816_udiv32",    0x000F },

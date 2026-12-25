@@ -844,6 +844,8 @@ static unsigned ParseInitInternal (Type* T, int *Braces, int AllowFlexibleMember
         case T_UINT:
         case T_LONG:
         case T_ULONG:
+        case T_LONGLONG:        /* oocc#123 */
+        case T_ULONGLONG:
         case T_FLOAT:
         case T_DOUBLE:
             return ParseScalarInit (T);

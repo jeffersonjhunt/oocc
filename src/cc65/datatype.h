@@ -237,6 +237,8 @@ extern const Type type_int[];
 extern const Type type_uint[];
 extern const Type type_long[];
 extern const Type type_ulong[];
+extern const Type type_llong[];       /* oocc#123 */
+extern const Type type_ullong[];      /* oocc#123 */
 extern const Type type_bool[];
 extern const Type type_c99bool[];       /* oocc#176: _Bool; type_bool is a comparison's int */
 extern const Type type_void[];
@@ -497,6 +499,12 @@ static inline int IsRankLong (const Type* T)
 /* Return true if this is a long int type (signed or unsigned) */
 {
     return (GetTypeRank (T) == T_RANK_LONG);
+}
+
+static inline int IsRankLongLong (const Type* T)
+/* oocc#123: return true if this is a long long int type (signed or unsigned) */
+{
+    return (GetTypeRank (T) == T_RANK_LONGLONG);
 }
 
 static inline int IsTypeBool (const Type* T)

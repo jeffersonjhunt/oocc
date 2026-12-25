@@ -162,12 +162,14 @@ static const struct Keyword {
 #define IT_UINT         0x02
 #define IT_LONG         0x04
 #define IT_ULONG        0x08
+#define IT_LLONG        0x10    /* oocc#123 */
+#define IT_ULLONG       0x20    /* oocc#123 */
 
 
 /* Internal type for numeric constant scanning.
 ** Size must be explicit for cross-platform uniformity.
 */
-typedef uint32_t scan_t;
+typedef uint64_t scan_t;         /* oocc#123: 64 bits, for long long */
 
 
 /* ParseChar return values */
@@ -647,33 +649,51 @@ static void NumericConst (void)
         ** flag were not set, but we are not doing that.
         */
         SuffixStart = SB_GetIndex (&Src);
-        if (toupper (SB_Peek (&Src)) == 'U') {
-            /* Unsigned type */
-            SB_Skip (&Src);
-            if (toupper (SB_Peek (&Src)) != 'L') {
-                Types = IT_UINT | IT_ULONG;
-            } else {
+        {
+            /* oocc#123: C99's suffixes, u or U, and l, L, ll or LL, in either
+            ** order (lL and Ll are not suffixes). Decimal constants without a
+            ** u are never unsigned in C99 (int, long, long long); oocc's
+            ** default and C89 keep C89's unsigned long for one from 2^31 to
+            ** 2^32-1, with its warning, as before.
+            */
+            int U = 0, L = 0;
+            int C99 = IS_Get (&Standard) == STD_C99;
+            if (toupper (SB_Peek (&Src)) == 'U') {
+                U = 1;
                 SB_Skip (&Src);
-                Types = IT_ULONG;
             }
-        } else if (toupper (SB_Peek (&Src)) == 'L') {
-            /* Long type */
-            SB_Skip (&Src);
-            if (toupper (SB_Peek (&Src)) != 'U') {
-                Types = IT_LONG | IT_ULONG;
+            if (SB_Peek (&Src) == 'l' || SB_Peek (&Src) == 'L') {
+                char LC = SB_Peek (&Src);
+                SB_Skip (&Src);
+                L = 1;
+                if (SB_Peek (&Src) == LC) {
+                    SB_Skip (&Src);
+                    L = 2;
+                }
+            }
+            if (!U && toupper (SB_Peek (&Src)) == 'U') {
+                U = 1;
+                SB_Skip (&Src);
+            }
+            if (U) {
+                Types = (L == 0)? (IT_UINT | IT_ULONG | IT_ULLONG) :
+                        (L == 1)? (IT_ULONG | IT_ULLONG) : IT_ULLONG;
+            } else if (L == 1) {
+                Types = IT_LONG | IT_ULONG | IT_LLONG | IT_ULLONG;
                 WarnTypes = IT_ULONG;
-            } else {
-                SB_Skip (&Src);
-                Types = IT_ULONG;
-            }
-        } else {
-            if (Base == 10) {
+                if (Base == 10 && C99) {
+                    Types = IT_LONG | IT_LLONG;
+                }
+            } else if (L == 2) {
+                Types = (Base == 10)? IT_LLONG : (IT_LLONG | IT_ULLONG);
+            } else if (Base == 10) {
                 /* Decimal constants are of any type but uint */
-                Types = IT_INT | IT_LONG | IT_ULONG;
+                Types = C99? (IT_INT | IT_LONG | IT_LLONG) :
+                             (IT_INT | IT_LONG | IT_ULONG | IT_LLONG);
                 WarnTypes = IT_LONG | IT_ULONG;
             } else {
                 /* Binary, octal and hex constants can be of any type */
-                Types = IT_INT | IT_UINT | IT_LONG | IT_ULONG;
+                Types = IT_INT | IT_UINT | IT_LONG | IT_ULONG | IT_LLONG | IT_ULLONG;
             }
         }
 
@@ -705,6 +725,8 @@ static void NumericConst (void)
         if (IVal > 0x7FFFFFFF) {
             /* Out of range for long int */
             Types &= ~IT_LONG;
+        }
+        if (IVal > 0x7FFFFFFF && IVal <= 0xFFFFFFFF && (Types & IT_ULONG) != 0) {
             /* If the value is in the range 0x80000000..0xFFFFFFFF, decimal,
             ** and we have no unsigned type specifying suffix, emit a warning,
             ** because the constant is of type unsigned long while the user
@@ -715,6 +737,19 @@ static void NumericConst (void)
                 Warning ("Integer constant implies unsigned long");
             }
         }
+        if (IVal > 0xFFFFFFFF) {
+            /* oocc#123: out of range for unsigned long */
+            Types &= ~IT_ULONG;
+        }
+        if (IVal > 0x7FFFFFFFFFFFFFFF) {
+            /* oocc#123: out of range for long long */
+            Types &= ~IT_LLONG;
+            if (Types == 0) {
+                /* A decimal one without a u: C99 gives it no type */
+                Warning ("Integer constant is so large that it is unsigned long long");
+                Types = IT_ULLONG;
+            }
+        }
 
         /* Now set the type string to the smallest type in types */
         if (Types & IT_INT) {
@@ -723,8 +758,12 @@ static void NumericConst (void)
             NextTok.Type = type_uint;
         } else if (Types & IT_LONG) {
             NextTok.Type = type_long;
-        } else {
+        } else if (Types & IT_ULONG) {
             NextTok.Type = type_ulong;
+        } else if (Types & IT_LLONG) {
+            NextTok.Type = type_llong;
+        } else {
+            NextTok.Type = type_ullong;
         }
 
         /* Set the value and the token */

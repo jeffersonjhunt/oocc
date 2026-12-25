@@ -8,7 +8,7 @@
 # or the number its "cycles: N" comment gives (C4(c): qsortbig.c).
 # run816 turns a crash into 255 and a hang into 254; a function that leaves the stack unbalanced does one or the
 # other, since its RTL returns somewhere else.
-# DeadScratch's table of what each runtime helper reads must name rt816.s's helpers, and each helper's result must
+# DeadScratch's table of what each runtime helper reads must name rt816.s's and rt816ll.s's helpers, and each helper's result must
 # not change with the bytes of r0-r3 outside its entry (oocc#8, F4).
 # Under -O, c/signloop.c's signed loops must have no PHA with a PLA straight after it (oocc#8, F3).
 # Under -O, c/modmask.c's unsigned remainders by a power of two must call no remainder helper (oocc#54, ModMask).
@@ -62,6 +62,8 @@
 # so does c/negenums.c, negative enum constants followed by implied ones (oocc#180), but not through cl65;
 # test/oocc/err/intenums.c must warn under --int-enums on each line it marks, an enum that can't be int, and on none
 # without it or with -W -int-enums.
+# test/oocc/err/llerr.c must be refused on each line it marks, and test/oocc/err/llwarn.c compile under --standard
+# c89, warning on each line it marks (oocc#123, long long).
 # test/oocc/err/farerr.c must be refused in MEDIUM on each line it marks (a far pointer made near without a cast, and
 # __far on an object), and test/oocc/err/farwarn.c compile there, warning on each line it marks (a far pointer cast
 # to a near one or a narrow integer): spec/abi-65816.md 9.10.
@@ -577,13 +579,14 @@ set +e
 rc=$?
 set -e
 if [ "$rc" -eq 42 ]; then pass=$((pass + 1)); else echo "abi/calls.s: exit $rc, expected 42"; fail=$((fail + 1)); fi
-# HelperReads's names are the helpers rt816.s exports
+# HelperReads's names are the helpers rt816.s and rt816ll.s (oocc#123) export
 names=$(echo "$table" | cut -d' ' -f1 | sort | tr '\n' ' ')
-exports=$(sed -n 's/^ *\.export  *//p' "$H/../../libsrc/rt816.s" | tr ',' '\n' | tr -d ' \t' | sort | tr '\n' ' ')
+exports=$(sed -n 's/^ *\.export  *//p' "$H/../../libsrc/rt816.s" "$H/../../libsrc/rt816ll.s" | tr ',' '\n' |
+    tr -d ' \t' | sort | tr '\n' ' ')
 if [ -n "$table" ] && [ "$names" = "$exports" ]; then
     pass=$((pass + 1))
 else
-    echo "HelperReads names '$names', rt816.s exports '$exports'"
+    echo "HelperReads names '$names', rt816.s and rt816ll.s export '$exports'"
     fail=$((fail + 1))
 fi
 # lda GXA, lda GXA ,y, lda GXB, lda GXB ,y (2.19's, measured by oodos), lda #ADD(1, 2), lda #K, NOP2
@@ -668,6 +671,31 @@ if got=$("$BIN/cc65" $MODEL $OOCC_OPT $INC -o "$W/c99goto.s" "$H/err/c99goto.c" 
     fi
 else
     echo "err/c99goto.c: didn't compile: $got"
+    fail=$((fail + 1))
+fi
+# oocc#123: test/oocc/err/llerr.c must be refused, with an error on each line marked ERR and on no other (what long
+# long refuses), and test/oocc/err/llwarn.c compile under --standard c89, warning on each line marked WARN and on no
+# other (long long is C99's; LLONG_MIN / -1 folded, in code and in #if)
+want=$(grep -n 'ERR \*/' "$H/err/llerr.c" | cut -d: -f1 | tr '\n' ' ')
+got=$("$BIN/cc65" $MODEL $OOCC_OPT -o "$W/llerr.s" "$H/err/llerr.c" 2>&1 |
+    sed -n 's/.*llerr\.c:\([0-9]*\): Error: .*/\1/p' | sort -un | tr '\n' ' ')
+if [ -n "$want" ] && [ "$want" = "$got" ]; then
+    pass=$((pass + 1))
+else
+    echo "err/llerr.c: errors on lines '$got', expected '$want'"
+    fail=$((fail + 1))
+fi
+want=$(grep -n 'WARN \*/' "$H/err/llwarn.c" | cut -d: -f1 | tr '\n' ' ')
+if got=$("$BIN/cc65" $MODEL $OOCC_OPT --standard c89 -o "$W/llwarn.s" "$H/err/llwarn.c" 2>&1); then
+    got=$(echo "$got" | sed -n 's/.*llwarn\.c:\([0-9]*\): Warning: .*/\1/p' | sort -un | tr '\n' ' ')
+    if [ -n "$want" ] && [ "$want" = "$got" ]; then
+        pass=$((pass + 1))
+    else
+        echo "err/llwarn.c: warnings on lines '$got', expected '$want'"
+        fail=$((fail + 1))
+    fi
+else
+    echo "err/llwarn.c: didn't compile: $got"
     fail=$((fail + 1))
 fi
 # test/oocc/err/bigfunc.c (the code split, plans/code-split.md) must be refused, its function larger than the code

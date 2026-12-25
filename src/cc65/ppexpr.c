@@ -31,6 +31,8 @@
 
 
 /* cc65 */
+#include <limits.h>
+
 #include "error.h"
 #include "scanner.h"
 #include "ppexpr.h"
@@ -337,7 +339,15 @@ static void PPhie_internal (const token_t* Ops,   /* List of generators */
                         Expr->IVal = 0;
                     } else {
                         /* Handle signed and unsigned operands differently */
-                        if ((Expr->Flags & PPEXPR_UNSIGNED) == 0) {
+                        if ((Expr->Flags & PPEXPR_UNSIGNED) == 0 && (long) Val2 == -1L) {
+                            /* oocc#123: wrapping, LONG_MIN / -1 is LONG_MIN
+                            ** (the host's division would trap)
+                            */
+                            if ((long) Val1 == LONG_MIN) {
+                                PPWarning ("Integer overflow in preprocessor expression");
+                            }
+                            Expr->IVal = (long) (0UL - Val1);
+                        } else if ((Expr->Flags & PPEXPR_UNSIGNED) == 0) {
                             Expr->IVal = ((long)Val1 / (long)Val2);
                         } else {
                             Expr->IVal = (Val1 / Val2);
@@ -350,7 +360,10 @@ static void PPhie_internal (const token_t* Ops,   /* List of generators */
                         Expr->IVal = 0;
                     } else {
                         /* Handle signed and unsigned operands differently */
-                        if ((Expr->Flags & PPEXPR_UNSIGNED) == 0) {
+                        if ((Expr->Flags & PPEXPR_UNSIGNED) == 0 && (long) Val2 == -1L) {
+                            /* oocc#123: the host's LONG_MIN % -1 would trap */
+                            Expr->IVal = 0;
+                        } else if ((Expr->Flags & PPEXPR_UNSIGNED) == 0) {
                             Expr->IVal = ((long)Val1 % (long)Val2);
                         } else {
                             Expr->IVal = (Val1 % Val2);

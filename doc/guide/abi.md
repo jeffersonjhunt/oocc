@@ -16,12 +16,13 @@ Y and the C, Z, N and V flags are scratch; the I flag is left as the caller had 
 | `char` (unsigned by default) | 1 |
 | `short`, `int` | 2 |
 | `long` | 4 |
+| `long long` (1.14) | 8 |
 | a function pointer | 4 (24 bits used) |
 | a data pointer | 2 in MEDIUM, 4 (24 bits used) in LARGE |
 | a `__far` data pointer | 4 (24 bits used) in both |
 | `size_t`, `ptrdiff_t` | 2 |
 
-Little-endian; no alignment: any object may be at any address. No `long long`, `float` or `double`.
+Little-endian; no alignment: any object may be at any address. No `float` or `double`.
 
 ## The memory models
 
@@ -90,7 +91,10 @@ MEDIUM they are LARGE's routines; in LARGE each is the plain function under a se
 - **A variadic function** takes every argument on the stack, the first one too.
 - Each argument takes 2 bytes, or 4 for a `long`, a function pointer, a large-model data pointer or a 4-byte struct.
   A `char` is widened to 16 bits.
-- **Results**: 1 and 2 bytes in A; 4 bytes in A (low word) and X (high word).
+- A `long long` (1.14) takes 8 bytes, low word first, and is never in A: as the first argument it is at `4,s`.
+- **Results**: 1 and 2 bytes in A; 4 bytes in A (low word) and X (high word). A `long long`, and a struct of 3 or
+  more than 4 bytes, comes back by a hidden address: the caller passes the address of the result's space in A (and
+  X in LARGE), every argument then on the stack, and the callee stores the result there and returns the address.
 - `__fastcall__` and `__cdecl__` mean the same.
 
 ## The direct page
@@ -102,7 +106,9 @@ registers only through D, never at a fixed address. It gives the compiler 64 byt
 |---|---|---|
 | `$00`-`$0F` | `r0`-`r3`, 4 bytes each | scratch |
 | `$10`-`$1F` | `r4`-`r7` | kept: code that changes one puts it back |
-| `$20`-`$3F` | | reserved: nothing may use them |
+| `$20`-`$21` | `ssp` | reserved in MEDIUM and LARGE (SMALL's software stack pointer, if SMALL is built) |
+| `$22`-`$29` | `rq` | scratch: compiled code's `long long` value (1.14) |
+| `$2A`-`$3F` | | reserved: nothing may use them |
 
 `asminc/oocc816.inc` names them for assembly (`.include "oocc816.inc"`).
 

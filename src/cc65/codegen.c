@@ -164,6 +164,10 @@ unsigned ArgSlot (const Type* T)
     } else if (Size <= 4) {
         return 4;
     }
+    if (IsClassInt (T) && Size == 8) {
+        /* oocc#123: a long long, on the stack only */
+        return 8;
+    }
     if (!IsPassByRefType (T)) {
         g_todo ("an argument of more than 4 bytes");
         return 4;
@@ -182,7 +186,8 @@ int FirstInRegister (const FuncDesc* D)
 */
 {
     return D->ParamCount > 0 && (D->Flags & (FD_VARIADIC | FD_HIDDEN_RET)) == 0 &&
-           !IsPassByRefType (D->SymTab->SymHead->Type);
+           !IsPassByRefType (D->SymTab->SymHead->Type) &&
+           !IsRankLongLong (D->SymTab->SymHead->Type);     /* oocc#123: never in A */
 }
 
 
@@ -207,6 +212,11 @@ int HiddenRet (const Type* FuncType)
         D->Flags |= FD_HIDDEN_RET;
         return 1;
     }
+    if (IsClassInt (R) && IsRankLongLong (R)) {
+        /* oocc#123: a long long result too, as every result over 4 bytes */
+        D->Flags |= FD_HIDDEN_RET;
+        return 1;
+    }
     return 0;
 }
 
@@ -218,6 +228,7 @@ static unsigned TypeBytes (CGFlags Flags)
     switch (Flags & CF_TYPEMASK) {
         case CF_CHAR:   return 1;
         case CF_INT:    return 2;
+        case CF_LLONG:  return 8;       /* oocc#123 */
         default:        return 4;
     }
 }
@@ -233,6 +244,7 @@ static unsigned PushSize (CGFlags Flags)
         case CF_CHAR:   return (Flags & CF_FORCECHAR)? 1 : 2;
         case CF_INT:    return 2;
         case CF_LONG:   return 4;
+        case CF_LLONG:  return 8;       /* oocc#123 */
         default:        g_todo ("this type"); return 2;
     }
 }
@@ -267,6 +279,31 @@ static unsigned TmpSize;        /* The bytes of temporaries made so far */
 static unsigned TmpTop;
 static void TmpRegionOpen (void);
 static unsigned TmpRegionClose (void);
+
+/* oocc#123: the 64-bit operations, below (with the temporaries) */
+static int IsLL (CGFlags Flags);
+static void LLConst (unsigned long Val);
+static void LLTest (void);
+static void LLLoadSR (int Offs, CGFlags Flags);
+static void LLStoreSR (int Offs);
+static void LLLoadAbs (CGFlags Flags, uintptr_t Label, long Offs);
+static void LLStoreAbs (CGFlags Flags, uintptr_t Label, long Offs);
+static void LLLoadInd (CGFlags Flags, unsigned Offs);
+static void LLStoreInd (CGFlags Flags, unsigned Offs);
+static void LLPush (CGFlags Flags, unsigned long Val);
+static void LLArith (CGFlags Flags, unsigned long Val, const char* First, const char* Insn);
+static void LLNeg (void);
+static void LLCom (void);
+static void LLShift (CGFlags Flags, unsigned long Val, int Left);
+static void LLAddEqLocal (CGFlags Flags, int Offs, unsigned long Val, int Sub);
+static void LLAddEqStatic (CGFlags Flags, uintptr_t Label, long Offs, unsigned long Val, int Sub);
+static void LLAddEqInd (CGFlags Flags, unsigned Offs, unsigned long Val, int Sub);
+static void LLTosNarrow (unsigned Size);
+static void LLSwap (void);
+static void LLSwitch (Collection* Nodes, unsigned Depth, unsigned long Prefix);
+static void MarkVolatile (CGFlags Flags);
+static void FarLoad (CGFlags Flags, unsigned Offs);
+
 
 
 
@@ -506,6 +543,10 @@ void g_preamble (void)
     AddTextLine ("r1\t= $04");
     AddTextLine ("r2\t= $08");
     AddTextLine ("r3\t= $0C");
+    /* oocc#123: the long long primary, 8 bytes (section 5): defined here,
+    ** before any use, so that it assembles as direct page
+    */
+    AddTextLine ("rq\t= $22");
     /* The callee-saved ones, for -O's PromoteSlots (plans/r0-loop.md): only
     ** where it may run, so that other output is as it was
     */
@@ -588,10 +629,18 @@ void g_getimmed (CGFlags Flags, uintptr_t Val, long Offs)
                 AddCodeLine ("ldx #$%04X", (unsigned) ((Val >> 16) & 0xFFFF));
                 AddCodeLine ("lda #$%04X", (unsigned) (Val & 0xFFFF));
                 break;
+            case CF_LLONG:
+                LLConst ((unsigned long) Val);
+                break;
             default:
                 g_todo ("a constant of this type");
                 break;
         }
+    } else if (IsLL (Flags)) {
+        /* oocc#123: an address is loaded as its pointer's type, then made
+        ** a long long (g_regllong)
+        */
+        g_todo ("an address as a long long");
     } else {
         const char* L = GetLabelName (Flags, Val, Offs);
         if ((Flags & CF_TYPEMASK) == CF_LONG) {
@@ -633,6 +682,10 @@ static void GetLocal (CGFlags Flags, int Offs, const char* Reg)
 ** reach, through Reg
 */
 {
+    if (IsLL (Flags)) {
+        LLLoadSR (Offs, Flags);
+        return;
+    }
     if (SRFar (Offs, (Flags & CF_TYPEMASK) == CF_LONG? 2 : 0)) {
         FarOp F;
         FarPtr (&F, Offs, Reg, 0);
@@ -675,6 +728,13 @@ void g_putlocal (CGFlags Flags, int Offs, long Val)
 /* Store the primary (or a constant) into a local, keeping the primary */
 {
     UnrollWrite (Offs, TypeBytes (Flags));
+    if (IsLL (Flags)) {
+        if ((Flags & CF_CONST) != 0) {
+            LLConst ((unsigned long) Val);
+        }
+        LLStoreSR (Offs);
+        return;
+    }
     if (SRFar (Offs, (Flags & CF_TYPEMASK) == CF_LONG? 2 : 0)) {
         /* A constant loaded once the address is made; else A kept */
         FarOp F;
@@ -717,6 +777,10 @@ void g_push (CGFlags Flags, unsigned long Val)
 /* Push the primary, or a constant, and count it in StackPtr */
 {
     unsigned Size = PushSize (Flags);
+    if (IsLL (Flags)) {
+        LLPush (Flags, Val);
+        return;
+    }
     if ((Flags & CF_CONST) != 0 && Size != 1) {
         if (Size == 4) {
             AddCodeLine ("pea $%04X", (unsigned) ((Val >> 16) & 0xFFFF));
@@ -843,8 +907,13 @@ static int IsForcedChar (CGFlags Flags)
 
 
 static void Extend (CGFlags Flags)
-/* Make a forced char in A a proper 16-bit value */
+/* Make a forced char in A a proper 16-bit value; never a long long's, which
+** is in rq (oocc#123: a 16-bit path reached by one fails here)
+*/
 {
+    if (IsLL (Flags)) {
+        Internal ("Extend: a long long (oocc#123)");
+    }
     if (IsForcedChar (Flags)) {
         ExtendChar (Flags);
     }
@@ -887,6 +956,7 @@ static void PtrLowConst (unsigned long Val, int Sub)
 
 
 typedef enum { REL_EQ, REL_NE, REL_LT, REL_LE, REL_GT, REL_GE } rel_t;
+static void LLCompare (CGFlags Flags, unsigned long Val, rel_t Rel);   /* oocc#123 */
 
 /* The 32-bit operations, at the end */
 static void LongArith (CGFlags Flags, unsigned long Val, const char* First, const char* Insn);
@@ -905,6 +975,9 @@ static void Bool (unsigned LTrue);
 static unsigned ConstWord (CGFlags Flags, unsigned long Val)
 /* A constant operand as the 16-bit value it has as an int */
 {
+    if (IsLL (Flags)) {
+        Internal ("ConstWord: a long long (oocc#123)");
+    }
     if ((Flags & CF_TYPEMASK) == CF_CHAR) {
         if (Flags & CF_UNSIGNED) {
             return (unsigned) (Val & 0xFF);
@@ -922,6 +995,9 @@ static void PopTOS (CGFlags Flags)
 */
 {
     unsigned Size = PushSize (Flags);
+    if (IsLL (Flags)) {
+        Internal ("PopTOS: a long long (oocc#123)");
+    }
     switch (Size) {
         case 1:
             AddCodeLine ("sep #$20");
@@ -950,6 +1026,9 @@ static const char* Operands (CGFlags Flags, unsigned long Val)
 */
 {
     static char Buf[16];
+    if (IsLL (Flags)) {
+        Internal ("Operands: a long long (oocc#123)");
+    }
     Extend (Flags);
     if (Flags & CF_CONST) {
         sprintf (Buf, "#$%04X", ConstWord (Flags, Val));
@@ -1035,6 +1114,10 @@ static int OnStack (CGFlags Flags, const char* First, const char* Insn)
 void g_add (CGFlags Flags, unsigned long Val)
 /* Primary = TOS + Primary, or Primary + Val for a constant */
 {
+    if (IsLL (Flags)) {
+        LLArith (Flags, Val, "clc", "adc");
+        return;
+    }
     if (PtrLow (Flags)) {
         /* C4(e): Val, or the 16-bit index in A, added to the pointer's low
         ** word; the pointer's bank is X, or the pushed one's high word
@@ -1067,6 +1150,10 @@ void g_add (CGFlags Flags, unsigned long Val)
 void g_sub (CGFlags Flags, unsigned long Val)
 /* Primary = TOS - Primary, or Primary - Val for a constant */
 {
+    if (IsLL (Flags)) {
+        LLArith (Flags, Val, "sec", "sbc");
+        return;
+    }
     if (PtrLow (Flags)) {
         /* C4(e): Val, or the 16-bit index in A, from the pointer's low word */
         if (Flags & CF_CONST) {
@@ -1128,6 +1215,10 @@ static void LongLogicConst (unsigned long Val, const char* Insn)
 static void Logic (CGFlags Flags, unsigned long Val, const char* Insn)
 /* Primary = TOS op Primary, or Primary op Val: and, or, eor */
 {
+    if (IsLL (Flags)) {
+        LLArith (Flags, Val, 0, Insn);
+        return;
+    }
     if (OnStack (Flags, 0, Insn)) {
         return;
     }
@@ -1183,6 +1274,10 @@ static void Shift (CGFlags Flags, unsigned long Val, int Left)
 {
     int Arith = !Left && (Flags & CF_UNSIGNED) == 0;
     const char* Insn = Left? "asl" : (Arith? "ror" : "lsr");
+    if (IsLL (Flags)) {
+        LLShift (Flags, Val, Left);
+        return;
+    }
     if (IsL (Flags)) {
         LongShift (Flags, Val, Left);
         return;
@@ -1231,7 +1326,13 @@ static void Helper (CGFlags Flags, unsigned long Val, const char* Name)
 void g_mul (CGFlags Flags, unsigned long Val)
 /* Primary = TOS * Primary, or Primary * Val */
 {
-    int K = Log2 (Val, Flags);
+    int K;
+    if (IsLL (Flags)) {
+        /* oocc#123: stage 2 */
+        g_todo ("a long long multiply");
+        return;
+    }
+    K = Log2 (Val, Flags);
     if (IsL (Flags)) {
         if ((Flags & CF_CONST) && K > 0) {
             LongShift (Flags, (unsigned long) K, 1);
@@ -1253,7 +1354,13 @@ void g_mul (CGFlags Flags, unsigned long Val)
 void g_div (CGFlags Flags, unsigned long Val)
 /* Primary = TOS / Primary, or Primary / Val; C's division, toward zero */
 {
-    int K = Log2 (Val, Flags);
+    int K;
+    if (IsLL (Flags)) {
+        /* oocc#123: stage 2 */
+        g_todo ("a long long division");
+        return;
+    }
+    K = Log2 (Val, Flags);
     if (IsL (Flags)) {
         if ((Flags & CF_CONST) && K > 0 && (Flags & CF_UNSIGNED)) {
             LongShift (Flags, (unsigned long) K, 0);
@@ -1284,6 +1391,11 @@ void g_div (CGFlags Flags, unsigned long Val)
 void g_mod (CGFlags Flags, unsigned long Val)
 /* Primary = TOS % Primary, or Primary % Val */
 {
+    if (IsLL (Flags)) {
+        /* oocc#123: stage 2 */
+        g_todo ("a long long remainder");
+        return;
+    }
     /* ModMask (oocc#54), under -O: an unsigned remainder by a constant 2^k,
     ** 0 < k < the width, is its low k bits, x & (2^k - 1): for any unsigned
     ** x, x = (x >> k) * 2^k + (x & (2^k - 1)), the last below 2^k. Not a
@@ -1312,6 +1424,10 @@ void g_mod (CGFlags Flags, unsigned long Val)
 void g_neg (CGFlags Flags)
 /* Primary = -Primary */
 {
+    if (IsLL (Flags)) {
+        LLNeg ();
+        return;
+    }
     if (IsL (Flags)) {
         LongNeg ();
     } else {
@@ -1326,6 +1442,10 @@ void g_neg (CGFlags Flags)
 void g_com (CGFlags Flags)
 /* Primary = ~Primary */
 {
+    if (IsLL (Flags)) {
+        LLCom ();
+        return;
+    }
     if (IsL (Flags)) {
         LongCom ();
     } else {
@@ -1353,6 +1473,12 @@ void g_bneg (CGFlags Flags)
 /* Primary = !Primary */
 {
     unsigned LTrue = GetLocalLabel ();
+    if (IsLL (Flags)) {
+        LLTest ();
+        AddCodeLine ("beq %s", LocalLabelName (LTrue));
+        Bool (LTrue);
+        return;
+    }
     if (IsL (Flags)) {
         LongBneg ();
         return;
@@ -1371,7 +1497,10 @@ void g_tobool (CGFlags Flags)
 */
 {
     unsigned Zero = GetLocalLabel ();
-    if (IsL (Flags)) {
+    if (IsLL (Flags)) {
+        /* oocc#123: 0 only if all four words are */
+        LLTest ();
+    } else if (IsL (Flags)) {
         /* A long's two words or'ed: 0 only if both are */
         AddCodeLine ("stx r0");
         AddCodeLine ("ora r0");
@@ -1392,6 +1521,10 @@ static void Compare (CGFlags Flags, unsigned long Val, rel_t Rel)
     unsigned LTrue = GetLocalLabel ();
     unsigned LFalse = GetLocalLabel ();
     const char* Op;
+    if (IsLL (Flags)) {
+        LLCompare (Flags, Val, Rel);
+        return;
+    }
     if (IsL (Flags)) {
         LongCompare (Flags, Val, Rel);
         return;
@@ -1457,6 +1590,9 @@ void g_test (CGFlags Flags)
             AddCodeLine ("stx r0");
             AddCodeLine ("ora r0");
             break;
+        case CF_LLONG:
+            LLTest ();
+            break;
         default:
             g_todo ("a test of this type");
             break;
@@ -1491,6 +1627,10 @@ void g_branch (unsigned Label)
 void g_inc (CGFlags Flags, unsigned long Val)
 /* Primary += Val */
 {
+    if (IsLL (Flags)) {
+        LLArith (Flags | CF_CONST, Val, "clc", "adc");
+        return;
+    }
     if (PtrLow (Flags)) {
         PtrLowConst (Val, 0);
     } else if (IsL (Flags)) {
@@ -1511,6 +1651,10 @@ void g_inc (CGFlags Flags, unsigned long Val)
 void g_dec (CGFlags Flags, unsigned long Val)
 /* Primary -= Val */
 {
+    if (IsLL (Flags)) {
+        LLArith (Flags | CF_CONST, Val, "sec", "sbc");
+        return;
+    }
     if (PtrLow (Flags)) {
         PtrLowConst (Val, 1);
     } else if (IsL (Flags)) {
@@ -1530,9 +1674,13 @@ void g_dec (CGFlags Flags, unsigned long Val)
 
 void g_regint (CGFlags From)
 /* Make the primary an int: a forced char is extended; a long's low word is
-** already in A.
+** already in A. oocc#123: a long long's low word is loaded from rq.
 */
 {
+    if (IsLL (From)) {
+        AddCodeLine ("lda rq");
+        return;
+    }
     Extend (From);
 }
 
@@ -1541,6 +1689,10 @@ void g_regint (CGFlags From)
 void g_tosint (CGFlags Flags)
 /* Make the top of the stack an int */
 {
+    if (IsLL (Flags)) {
+        LLTosNarrow (2);
+        return;
+    }
     if (IsL (Flags)) {
         /* The high word goes: the low word is moved up over it */
         AddCodeLine ("tay");
@@ -1554,8 +1706,14 @@ void g_tosint (CGFlags Flags)
 
 
 void g_save (CGFlags Flags)
-/* Copy the primary to the hold register, r3 */
+/* Copy the primary to the hold register, r3. oocc#123: a long long is kept
+** in rq itself: nothing between g_save and g_restore changes rq (++, -- and
+** += on a long long are done in place)
+*/
 {
+    if (IsLL (Flags)) {
+        return;
+    }
     AddCodeLine ("sta r3");
     if ((Flags & CF_TYPEMASK) == CF_LONG) {
         AddCodeLine ("stx r3+2");
@@ -1567,6 +1725,9 @@ void g_save (CGFlags Flags)
 void g_restore (CGFlags Flags)
 /* Copy the hold register, r3, to the primary */
 {
+    if (IsLL (Flags)) {
+        return;
+    }
     if ((Flags & CF_TYPEMASK) == CF_LONG) {
         AddCodeLine ("ldx r3+2");
     }
@@ -1578,6 +1739,10 @@ void g_restore (CGFlags Flags)
 void g_swap (CGFlags Flags)
 /* Swap the primary and the top of the stack (both of these flags) */
 {
+    if (IsLL (Flags)) {
+        LLSwap ();
+        return;
+    }
     switch (PushSize (Flags)) {
         case 2:
             AddCodeLine ("tay");
@@ -1611,7 +1776,12 @@ void g_swap (CGFlags Flags)
 void g_getstatic (CGFlags Flags, uintptr_t Label, long Offs)
 /* Load a global or static into the primary (absolute: DBR is 0) */
 {
-    const char* L = AbsName (Flags, Label, Offs);
+    const char* L;
+    if (IsLL (Flags)) {
+        LLLoadAbs (Flags, Label, Offs);
+        return;
+    }
+    L = AbsName (Flags, Label, Offs);
     switch (Flags & CF_TYPEMASK) {
         case CF_CHAR:
             AddCodeLine ("lda %s", L);
@@ -1643,7 +1813,12 @@ void g_getstatic (CGFlags Flags, uintptr_t Label, long Offs)
 void g_putstatic (CGFlags Flags, uintptr_t Label, long Offs)
 /* Store the primary into a global or static, keeping the primary */
 {
-    const char* L = AbsName (Flags, Label, Offs);
+    const char* L;
+    if (IsLL (Flags)) {
+        LLStoreAbs (Flags, Label, Offs);
+        return;
+    }
+    L = AbsName (Flags, Label, Offs);
     switch (Flags & CF_TYPEMASK) {
         case CF_CHAR:
             AddCodeLine ("sep #$20");
@@ -1740,6 +1915,10 @@ void g_getind (CGFlags Flags, unsigned Offs)
 ** r0 and read by (r0),y, twice the cycles)
 */
 {
+    if (IsLL (Flags)) {
+        LLLoadInd (Flags, Offs);
+        return;
+    }
     if (IsFar (Flags) && (Flags & CF_DATABANK) == 0) {
         FarGetind (Flags, Offs);
         return;
@@ -1823,6 +2002,10 @@ void g_putind (CGFlags Flags, unsigned Offs)
 ** the address. The primary is kept.
 */
 {
+    if (IsLL (Flags)) {
+        LLStoreInd (Flags, Offs);
+        return;
+    }
     if (IsFar (Flags) && (Flags & CF_DATABANK) == 0) {
         FarPutind (Flags, Offs);
         return;
@@ -2017,7 +2200,7 @@ void g_addaddr_static (CGFlags Flags, uintptr_t Label, long Offs)
 void g_addlocal (CGFlags Flags, int Offs)
 /* Primary += a local's value */
 {
-    if (IsL (Flags)) {
+    if (IsL (Flags) || IsLL (Flags)) {
         /* expr.c adds only a char variable this way */
         g_todo ("a long variable added in place");
         return;
@@ -2043,7 +2226,7 @@ void g_addlocal (CGFlags Flags, int Offs)
 void g_addstatic (CGFlags Flags, uintptr_t Label, long Offs)
 /* Primary += a global's or static's value */
 {
-    if (IsL (Flags)) {
+    if (IsL (Flags) || IsLL (Flags)) {
         /* expr.c adds only a char variable this way */
         g_todo ("a long variable added in place");
         return;
@@ -2225,6 +2408,10 @@ static void FarAddEqLocal (CGFlags Flags, int Offs, unsigned long Val, int Sub)
 static void AddEqLocal (CGFlags Flags, int Offs, unsigned long Val, int Sub)
 /* A local += (or -=) the primary or Val; the result in the primary */
 {
+    if (IsLL (Flags)) {
+        LLAddEqLocal (Flags, Offs, Val, Sub);
+        return;
+    }
     if (SRFar (Offs, IsL (Flags)? 2 : 0)) {
         FarAddEqLocal (Flags, Offs, Val, Sub);
         return;
@@ -2278,6 +2465,10 @@ static void AddEqStatic (CGFlags Flags, uintptr_t Label, long Offs,
 /* A global or static += (or -=) the primary or Val; the result in the primary */
 {
     char Lo[300], Hi[304];
+    if (IsLL (Flags)) {
+        LLAddEqStatic (Flags, Label, Offs, Val, Sub);
+        return;
+    }
     snprintf (Lo, sizeof (Lo), "%s", AbsName (Flags, Label, Offs));
     snprintf (Hi, sizeof (Hi), "%s+2", Lo);
     if (!IsFarAbs (Flags) && PtrLowOpEq (Flags, Val, Sub, Lo, Hi, 0)) {
@@ -2333,6 +2524,10 @@ static void AddEqInd (CGFlags Flags, unsigned Offs, unsigned long Val, int Sub)
     */
     int Far = IsFar (Flags) && (Flags & CF_DATABANK) == 0;
     const char* R = Far? "[r1],y" : "(r1),y";
+    if (IsLL (Flags)) {
+        LLAddEqInd (Flags, Offs, Val, Sub);
+        return;
+    }
     AddCodeLine ("sta r1");
     if (Far) {
         AddCodeLine ("stx r1+2");
@@ -2921,6 +3116,12 @@ static void LongOpEq (CGFlags Flags, unsigned long Val, int Sub)
 void g_reglong (CGFlags From)
 /* Make the primary a long: X = 0, or the sign of A */
 {
+    if (IsLL (From)) {
+        /* oocc#123: a long long's low half, from rq */
+        AddCodeLine ("ldx rq+2");
+        AddCodeLine ("lda rq");
+        return;
+    }
     if (IsL (From)) {
         return;
     }
@@ -2940,6 +3141,11 @@ void g_reglong (CGFlags From)
 void g_toslong (CGFlags Flags)
 /* Make the int at the top of the stack a long, keeping the primary */
 {
+    if (IsLL (Flags)) {
+        /* oocc#123: a long long's low half */
+        LLTosNarrow (4);
+        return;
+    }
     if (IsL (Flags)) {
         return;
     }
@@ -3038,6 +3244,12 @@ void g_switch (Collection* Nodes, unsigned DefaultLabel, unsigned Depth)
 ** its cases are byte values.
 */
 {
+    if (Depth == 8) {
+        /* oocc#123: a long long selector, in rq */
+        LLSwitch (Nodes, Depth, 0);
+        AddCodeLine ("jmp %s", LocalLabelName (DefaultLabel));
+        return;
+    }
     if (Depth != 1 && Depth != 2 && Depth != 4) {
         g_todo ("a switch on this type");
         return;
@@ -3085,6 +3297,30 @@ void g_argframe_put (CGFlags Flags, unsigned At)
     int D = F->Base - StackPtr + 1 + (int) At;
     if (D < 1) {
         g_todo ("an argument below the stack pointer");
+        return;
+    }
+    if (IsLL (Flags)) {
+        /* oocc#123: rq into its 8-byte slot, word by word */
+        unsigned I;
+        if (D + 6 > 255) {
+            AddCodeLine ("tsc");
+            AddCodeLine ("clc");
+            AddCodeLine ("adc #%d", D);
+            AddCodeLine ("sta r0");
+            if (DataModelLarge) {
+                AddCodeLine ("stz r0+2");
+            }
+            for (I = 0; I < 4; ++I) {
+                AddCodeLine ("ldy #$%04X", 2 * I);
+                AddCodeLine ("lda rq+%u", 2 * I);
+                AddCodeLine (DataModelLarge? "sta [r0],y" : "sta (r0),y");
+            }
+        } else {
+            for (I = 0; I < 4; ++I) {
+                AddCodeLine ("lda rq+%u", 2 * I);
+                AddCodeLine ("sta %d,s", D + 2 * (int) I);
+            }
+        }
         return;
     }
     if (D + ((Flags & CF_TYPEMASK) == CF_LONG? 2 : 0) > 255) {
@@ -3480,6 +3716,9 @@ void g_tmpaddr (CGFlags Flags)
 {
     unsigned Size = (Flags & CF_TYPEMASK) == CF_LONG? 4 : 2;
     int      D    = ArgFrames[0].Base - StackPtr + 1 + (int) TmpTop;
+    if (IsLL (Flags)) {
+        Internal ("g_tmpaddr: a long long (oocc#123)");
+    }
     char     Lo[160];
     char     Hi[160];
     if (ArgFrameCount < 1) {
@@ -3568,6 +3807,841 @@ void g_tmpfree (void)
 /* 1.5: a full expression has ended: its temporaries' bytes are free again */
 {
     TmpTop = 0;
+}
+
+
+
+/*****************************************************************************/
+/*                     oocc#123: 64-bit operations (long long)               */
+/*****************************************************************************/
+
+
+
+/* A long long is never in A or X: the primary for it is rq, 8 bytes of the
+** direct page at $22 (spec/abi-65816.md section 5), low word first: rq,
+** rq+2, rq+4 and rq+6. Pushed, it is 8 bytes, the low word at 1,s (pushed
+** last), through A: there is no PEI in the compiler's opcode table. A binary
+** operation is TOS op rq, into rq, the 8 bytes then dropped; a compare or a
+** swap first pulls the TOS into r0 and r1. ++, -- and += on an object are
+** done in place, so rq is kept through them (DoInc's old value, and the
+** deferred ones at a sequence point: g_save of 8 bytes does nothing). The
+** helpers (libsrc/rt816ll.s) take the value in rq and a count in A.
+*/
+
+
+
+static int IsLL (CGFlags Flags)
+/* True for a long long operation */
+{
+    return (Flags & CF_TYPEMASK) == CF_LLONG;
+}
+
+
+
+static unsigned LLWord (unsigned long Val, unsigned I)
+/* Word I (0 the lowest) of a 64-bit constant */
+{
+    return (unsigned) ((Val >> (16 * I)) & 0xFFFF);
+}
+
+
+
+static void LLTest (void)
+/* Z (and A) from rq: 0 only if every word is */
+{
+    AddCodeLine ("lda rq");
+    AddCodeLine ("ora rq+2");
+    AddCodeLine ("ora rq+4");
+    AddCodeLine ("ora rq+6");
+}
+
+
+
+static void LLConst (unsigned long Val)
+/* rq = Val */
+{
+    unsigned I;
+    for (I = 0; I < 4; ++I) {
+        unsigned W = LLWord (Val, I);
+        if (W == 0) {
+            AddCodeLine ("stz rq+%u", 2 * I);
+        } else {
+            AddCodeLine ("lda #$%04X", W);
+            AddCodeLine ("sta rq+%u", 2 * I);
+        }
+    }
+}
+
+
+
+static void LLPopR01 (void)
+/* Pull the 8 bytes at the top of the stack into r0 (the low half) and r1 */
+{
+    AddCodeLine ("pla");
+    AddCodeLine ("sta r0");
+    AddCodeLine ("pla");
+    AddCodeLine ("sta r0+2");
+    AddCodeLine ("pla");
+    AddCodeLine ("sta r1");
+    AddCodeLine ("pla");
+    AddCodeLine ("sta r1+2");
+    StackPtr += 8;
+}
+
+
+
+static const char* R01Word (unsigned I)
+/* The operand of word I of r0 and r1 */
+{
+    static const char* const W[4] = { "r0", "r0+2", "r1", "r1+2" };
+    return W[I];
+}
+
+
+
+static void LLLoadSR (int Offs, CGFlags Flags)
+/* rq = the local at cc65's offset Offs */
+{
+    unsigned I;
+    if (SRFar (Offs, 6)) {
+        FarOp F;
+        FarPtr (&F, Offs, "r0", 0);
+        AddCodeLine ("lda %s", F.P);
+        AddCodeLine ("sta rq");
+        for (I = 1; I < 4; ++I) {
+            AddCodeLine ("ldy #$%04X", 2 * I);
+            AddCodeLine ("lda %s", F.PY);
+            AddCodeLine ("sta rq+%u", 2 * I);
+        }
+    } else {
+        for (I = 0; I < 4; ++I) {
+            AddCodeLine ("lda %s,s", SROffs (Offs, 2 * I));
+            AddCodeLine ("sta rq+%u", 2 * I);
+        }
+    }
+    if (Flags & CF_TEST) {
+        LLTest ();
+    }
+}
+
+
+
+static void LLStoreSR (int Offs)
+/* The local at cc65's offset Offs = rq, rq kept */
+{
+    unsigned I;
+    if (SRFar (Offs, 6)) {
+        FarOp F;
+        FarPtr (&F, Offs, "r0", 0);
+        AddCodeLine ("lda rq");
+        AddCodeLine ("sta %s", F.P);
+        for (I = 1; I < 4; ++I) {
+            AddCodeLine ("ldy #$%04X", 2 * I);
+            AddCodeLine ("lda rq+%u", 2 * I);
+            AddCodeLine ("sta %s", F.PY);
+        }
+    } else {
+        for (I = 0; I < 4; ++I) {
+            AddCodeLine ("lda rq+%u", 2 * I);
+            AddCodeLine ("sta %s,s", SROffs (Offs, 2 * I));
+        }
+    }
+}
+
+
+
+static void LLLoadAbs (CGFlags Flags, uintptr_t Label, long Offs)
+/* rq = a global or static (or one at a numeric address) */
+{
+    unsigned I;
+    for (I = 0; I < 4; ++I) {
+        AddCodeLine ("lda %s", AbsName (Flags, Label, Offs + 2 * (long) I));
+        AddCodeLine ("sta rq+%u", 2 * I);
+    }
+    if (Flags & CF_TEST) {
+        LLTest ();
+    }
+}
+
+
+
+static void LLStoreAbs (CGFlags Flags, uintptr_t Label, long Offs)
+/* A global or static = rq, rq kept */
+{
+    unsigned I;
+    for (I = 0; I < 4; ++I) {
+        AddCodeLine ("lda rq+%u", 2 * I);
+        AddCodeLine ("sta %s", AbsName (Flags, Label, Offs + 2 * (long) I));
+    }
+}
+
+
+
+static void LLLoadInd (CGFlags Flags, unsigned Offs)
+/* rq = the object at the address in the primary (A, and X if far) plus Offs */
+{
+    unsigned I;
+    if (IsFar (Flags) && (Flags & CF_DATABANK) == 0) {
+        AddCodeLine ("sta r0");
+        AddCodeLine ("stx r0+2");
+        for (I = 0; I < 4; ++I) {
+            FarLoad (Flags, (Offs + 2 * I) & 0xFFFF);
+            AddCodeLine ("sta rq+%u", 2 * I);
+        }
+    } else {
+        AddCodeLine ("tay");
+        for (I = 0; I < 4; ++I) {
+            AddCodeLine ("lda a:$%04X,y", (Offs + 2 * I) & 0xFFFF);
+            MarkVolatile (Flags);
+            AddCodeLine ("sta rq+%u", 2 * I);
+        }
+    }
+    if (Flags & CF_TEST) {
+        LLTest ();
+    }
+}
+
+
+
+static void LLStoreInd (CGFlags Flags, unsigned Offs)
+/* The object at the address at the top of the stack plus Offs = rq, the
+** address popped, rq kept
+*/
+{
+    unsigned I;
+    if (IsFar (Flags) && (Flags & CF_DATABANK) == 0) {
+        AddCodeLine ("pla");
+        AddCodeLine ("sta r0");
+        AddCodeLine ("pla");
+        AddCodeLine ("sta r0+2");
+        StackPtr += 4;
+        for (I = 0; I < 4; ++I) {
+            unsigned O = (Offs + 2 * I) & 0xFFFF;
+            AddCodeLine ("lda rq+%u", 2 * I);
+            if (O == 0) {
+                AddCodeLine ("sta [r0]");
+            } else {
+                AddCodeLine ("ldy #$%04X", O);
+                AddCodeLine ("sta [r0],y");
+            }
+        }
+        return;
+    }
+    for (I = 0; I < 4; ++I) {
+        AddCodeLine ("ldy #$%04X", (Offs + 2 * I) & 0xFFFF);
+        AddCodeLine ("lda rq+%u", 2 * I);
+        AddCodeLine ("sta (1,s),y");
+    }
+    AddCodeLine ("ply");
+    StackPtr += 2;
+    if (DataModelLarge) {
+        AddCodeLine ("ply");
+        StackPtr += 2;
+    }
+}
+
+
+
+static void LLPush (CGFlags Flags, unsigned long Val)
+/* Push rq, or a constant: 8 bytes, the low word at 1,s */
+{
+    int I;
+    for (I = 3; I >= 0; --I) {
+        if (Flags & CF_CONST) {
+            AddCodeLine ("pea $%04X", LLWord (Val, (unsigned) I));
+        } else {
+            AddCodeLine ("lda rq+%d", 2 * I);
+            AddCodeLine ("pha");
+        }
+    }
+    StackPtr -= 8;
+}
+
+
+
+static void LLArith (CGFlags Flags, unsigned long Val, const char* First, const char* Insn)
+/* rq = TOS Insn rq, or rq Insn Val: adc, sbc, and, ora, eor, word by word,
+** the carry passing between the words (only LDA and STA come between)
+*/
+{
+    unsigned I;
+    int And = strcmp (Insn, "and") == 0;
+    int Ora = strcmp (Insn, "ora") == 0;
+    int Eor = strcmp (Insn, "eor") == 0;
+    if (Flags & CF_CONST) {
+        if (First) {
+            AddCodeLine ("%s", First);
+        }
+        for (I = 0; I < 4; ++I) {
+            unsigned W = LLWord (Val, I);
+            if (First == 0) {
+                /* A logic word that changes nothing is left as it is */
+                if ((And && W == 0xFFFF) || ((Ora || Eor) && W == 0)) {
+                    continue;
+                }
+                if (And && W == 0) {
+                    AddCodeLine ("stz rq+%u", 2 * I);
+                    continue;
+                }
+            }
+            AddCodeLine ("lda rq+%u", 2 * I);
+            AddCodeLine ("%s #$%04X", Insn, W);
+            AddCodeLine ("sta rq+%u", 2 * I);
+        }
+        return;
+    }
+    if (First) {
+        AddCodeLine ("%s", First);
+    }
+    for (I = 0; I < 4; ++I) {
+        AddCodeLine ("lda %u,s", 1 + 2 * I);
+        AddCodeLine ("%s rq+%u", Insn, 2 * I);
+        AddCodeLine ("sta rq+%u", 2 * I);
+    }
+    MoveS (8);
+    StackPtr += 8;
+}
+
+
+
+static void LLNeg (void)
+/* rq = -rq */
+{
+    unsigned I;
+    AddCodeLine ("sec");
+    for (I = 0; I < 4; ++I) {
+        AddCodeLine ("lda #$0000");
+        AddCodeLine ("sbc rq+%u", 2 * I);
+        AddCodeLine ("sta rq+%u", 2 * I);
+    }
+}
+
+
+
+static void LLCom (void)
+/* rq = ~rq */
+{
+    unsigned I;
+    for (I = 0; I < 4; ++I) {
+        AddCodeLine ("lda rq+%u", 2 * I);
+        AddCodeLine ("eor #$FFFF");
+        AddCodeLine ("sta rq+%u", 2 * I);
+    }
+}
+
+
+
+static void LLCompare (CGFlags Flags, unsigned long Val, rel_t Rel)
+/* A = (TOS rel rq), or (rq rel Val), as 0 or 1. The left is r0 and r1 (the
+** TOS pulled) or rq, the right rq or the constant. == and != compare word by
+** word; the others subtract all four words, C then "left >= right"
+** unsigned and N xor V "left < right" signed; Z covers only the top word, so
+** > and <= subtract the other way round (right - left) and test < and >=.
+*/
+{
+    unsigned    LTrue  = GetLocalLabel ();
+    unsigned    LFalse = GetLocalLabel ();
+    char        L[4][16], R[4][16];
+    unsigned    I;
+    int         Swap, Less;
+
+    if (Flags & CF_CONST) {
+        for (I = 0; I < 4; ++I) {
+            sprintf (L[I], "rq+%u", 2 * I);
+            sprintf (R[I], "#$%04X", LLWord (Val, I));
+        }
+    } else {
+        LLPopR01 ();
+        for (I = 0; I < 4; ++I) {
+            strcpy (L[I], R01Word (I));
+            sprintf (R[I], "rq+%u", 2 * I);
+        }
+    }
+    if (Rel == REL_EQ || Rel == REL_NE) {
+        for (I = 0; I < 4; ++I) {
+            AddCodeLine ("lda %s", L[I]);
+            AddCodeLine ("cmp %s", R[I]);
+            if (I < 3) {
+                AddCodeLine ("bne %s", LocalLabelName (Rel == REL_EQ? LFalse : LTrue));
+            } else {
+                AddCodeLine ("%s %s", Rel == REL_EQ? "beq" : "bne", LocalLabelName (LTrue));
+            }
+        }
+    } else {
+        /* x > y is y < x; x <= y is y >= x */
+        Swap = (Rel == REL_GT || Rel == REL_LE);
+        Less = (Rel == REL_LT || Rel == REL_GT);
+        for (I = 0; I < 4; ++I) {
+            AddCodeLine ("lda %s", Swap? R[I] : L[I]);
+            AddCodeLine ("%s %s", I == 0? "cmp" : "sbc", Swap? L[I] : R[I]);
+        }
+        if (Flags & CF_UNSIGNED) {
+            AddCodeLine ("%s %s", Less? "bcc" : "bcs", LocalLabelName (LTrue));
+        } else {
+            unsigned NoV = GetLocalLabel ();
+            AddCodeLine ("bvc %s", LocalLabelName (NoV));
+            AddCodeLine ("eor #$8000");
+            g_defcodelabel (NoV);
+            AddCodeLine ("%s %s", Less? "bmi" : "bpl", LocalLabelName (LTrue));
+        }
+    }
+    g_defcodelabel (LFalse);
+    Bool (LTrue);
+}
+
+
+
+static void LLShift1 (int Left, int Arith)
+/* Shift rq by one bit */
+{
+    if (Left) {
+        AddCodeLine ("asl rq");
+        AddCodeLine ("rol rq+2");
+        AddCodeLine ("rol rq+4");
+        AddCodeLine ("rol rq+6");
+    } else {
+        if (Arith) {
+            AddCodeLine ("lda rq+6");
+            AddCodeLine ("cmp #$8000");     /* C = the sign */
+            AddCodeLine ("ror rq+6");
+        } else {
+            AddCodeLine ("lsr rq+6");
+        }
+        AddCodeLine ("ror rq+4");
+        AddCodeLine ("ror rq+2");
+        AddCodeLine ("ror rq");
+    }
+}
+
+
+
+static void LLShiftWords (unsigned K, int Left, int Arith)
+/* Shift rq by K words (1 to 3), filling with 0 or, for an arithmetic right
+** shift, the sign
+*/
+{
+    unsigned I;
+    if (Left) {
+        for (I = 3; I >= K; --I) {
+            AddCodeLine ("lda rq+%u", 2 * (I - K));
+            AddCodeLine ("sta rq+%u", 2 * I);
+        }
+        for (I = 0; I < K; ++I) {
+            AddCodeLine ("stz rq+%u", 2 * I);
+        }
+    } else {
+        for (I = 0; I + K < 4; ++I) {
+            AddCodeLine ("lda rq+%u", 2 * (I + K));
+            AddCodeLine ("sta rq+%u", 2 * I);
+        }
+        if (Arith) {
+            /* The sign, spread: C = 1 gives $FFFF (A is the top word) */
+            AddCodeLine ("asl a");
+            AddCodeLine ("lda #$0000");
+            AddCodeLine ("adc #$FFFF");
+            AddCodeLine ("eor #$FFFF");
+            for (I = 4 - K; I < 4; ++I) {
+                AddCodeLine ("sta rq+%u", 2 * I);
+            }
+        } else {
+            for (I = 4 - K; I < 4; ++I) {
+                AddCodeLine ("stz rq+%u", 2 * I);
+            }
+        }
+    }
+}
+
+
+
+static const char* LLShiftHelper (int Left, int Arith)
+/* The runtime helper for a shift of rq by the count in A */
+{
+    return Left? "n816_shl64" : Arith? "n816_sar64" : "n816_shr64";
+}
+
+
+
+static void LLShift (CGFlags Flags, unsigned long Val, int Left)
+/* rq = TOS shifted by the primary (an int, in A), or rq shifted by Val.
+** A constant count is inline when its bits past whole words are under 4:
+** word moves, then a step a bit; any other by the helper.
+*/
+{
+    int Arith = !Left && (Flags & CF_UNSIGNED) == 0;
+    if (Flags & CF_CONST) {
+        unsigned Count = (unsigned) (Val & 63);
+        if ((Count & 15) < 4) {
+            if (Count >= 16) {
+                LLShiftWords (Count / 16, Left, Arith);
+            }
+            Count &= 15;
+            while (Count--) {
+                LLShift1 (Left, Arith);
+            }
+        } else {
+            AddCodeLine ("lda #$%04X", Count);
+            AddCodeLine ("jsl f:%s", LLShiftHelper (Left, Arith));
+        }
+        return;
+    }
+    /* The count in A; the value from the stack into rq */
+    AddCodeLine ("tax");
+    AddCodeLine ("pla");
+    AddCodeLine ("sta rq");
+    AddCodeLine ("pla");
+    AddCodeLine ("sta rq+2");
+    AddCodeLine ("pla");
+    AddCodeLine ("sta rq+4");
+    AddCodeLine ("pla");
+    AddCodeLine ("sta rq+6");
+    StackPtr += 8;
+    AddCodeLine ("txa");
+    AddCodeLine ("jsl f:%s", LLShiftHelper (Left, Arith));
+}
+
+
+
+static void LLStep (const char* Op[4], unsigned long Val, int Sub, int Keep)
+/* The object whose words' operands Op gives (each loaded and stored by A)
+** += Val (or -=), in place; rq = the result if Keep, else rq untouched
+*/
+{
+    unsigned I;
+    AddCodeLine (Sub? "sec" : "clc");
+    for (I = 0; I < 4; ++I) {
+        AddCodeLine ("lda %s", Op[I]);
+        AddCodeLine ("%s #$%04X", Sub? "sbc" : "adc", LLWord (Val, I));
+        AddCodeLine ("sta %s", Op[I]);
+        if (Keep) {
+            AddCodeLine ("sta rq+%u", 2 * I);
+        }
+    }
+}
+
+
+
+static void LLOpEq (const char* Op[4], int Sub)
+/* The object whose words' operands Op gives += rq (or -=), in place; rq =
+** the result
+*/
+{
+    unsigned I;
+    AddCodeLine (Sub? "sec" : "clc");
+    for (I = 0; I < 4; ++I) {
+        AddCodeLine ("lda %s", Op[I]);
+        AddCodeLine ("%s rq+%u", Sub? "sbc" : "adc", 2 * I);
+        AddCodeLine ("sta %s", Op[I]);
+        AddCodeLine ("sta rq+%u", 2 * I);
+    }
+}
+
+
+
+static void LLAddEq (CGFlags Flags, const char* Op[4], unsigned long Val, int Sub)
+/* An object += (or -=) Val or rq, in place */
+{
+    if (Flags & CF_CONST) {
+        LLStep (Op, Val, Sub, (Flags & CF_NOKEEP) == 0);
+    } else {
+        LLOpEq (Op, Sub);
+    }
+    if (Flags & CF_TEST) {
+        LLTest ();
+    }
+}
+
+
+
+static void LLAddEqLocal (CGFlags Flags, int Offs, unsigned long Val, int Sub)
+/* A local += (or -=) rq or Val, in place */
+{
+    char        B[4][160];
+    const char* Op[4];
+    unsigned    I;
+    if (SRFar (Offs, 6)) {
+        /* Through r1, Y the word's offset: an operand per word, each LDA
+        ** and STA after its LDY
+        */
+        FarOp F;
+        FarPtr (&F, Offs, "r1", 0);
+        AddCodeLine (Sub? "sec" : "clc");
+        for (I = 0; I < 4; ++I) {
+            AddCodeLine ("ldy #$%04X", 2 * I);
+            AddCodeLine ("lda %s", F.PY);
+            if (Flags & CF_CONST) {
+                AddCodeLine ("%s #$%04X", Sub? "sbc" : "adc", LLWord (Val, I));
+            } else {
+                AddCodeLine ("%s rq+%u", Sub? "sbc" : "adc", 2 * I);
+            }
+            AddCodeLine ("sta %s", F.PY);
+            if ((Flags & CF_CONST) == 0 || (Flags & CF_NOKEEP) == 0) {
+                AddCodeLine ("sta rq+%u", 2 * I);
+            }
+        }
+        if (Flags & CF_TEST) {
+            LLTest ();
+        }
+        return;
+    }
+    for (I = 0; I < 4; ++I) {
+        snprintf (B[I], sizeof (B[I]), "%s,s", SROffs (Offs, 2 * I));
+        Op[I] = B[I];
+    }
+    LLAddEq (Flags, Op, Val, Sub);
+}
+
+
+
+static void LLAddEqStatic (CGFlags Flags, uintptr_t Label, long Offs, unsigned long Val, int Sub)
+/* A global or static += (or -=) rq or Val, in place */
+{
+    char        B[4][300];
+    const char* Op[4];
+    unsigned    I;
+    for (I = 0; I < 4; ++I) {
+        snprintf (B[I], sizeof (B[I]), "%s", AbsName (Flags, Label, Offs + 2 * (long) I));
+        Op[I] = B[I];
+    }
+    LLAddEq (Flags, Op, Val, Sub);
+}
+
+
+
+static void LLAddEqR1 (CGFlags Flags, unsigned Offs, unsigned long Val, int Sub, int Far)
+/* The object at r1's address plus Offs += (or -=) rq or Val, in place */
+{
+    unsigned I;
+    const char* R = Far? "[r1],y" : "(r1),y";
+    AddCodeLine (Sub? "sec" : "clc");
+    for (I = 0; I < 4; ++I) {
+        AddCodeLine ("ldy #$%04X", (Offs + 2 * I) & 0xFFFF);
+        AddCodeLine ("lda %s", R);
+        MarkVolatile (Flags);
+        if (Flags & CF_CONST) {
+            AddCodeLine ("%s #$%04X", Sub? "sbc" : "adc", LLWord (Val, I));
+        } else {
+            AddCodeLine ("%s rq+%u", Sub? "sbc" : "adc", 2 * I);
+        }
+        AddCodeLine ("sta %s", R);
+        if ((Flags & CF_CONST) == 0 || (Flags & CF_NOKEEP) == 0) {
+            AddCodeLine ("sta rq+%u", 2 * I);
+        }
+    }
+    if (Flags & CF_TEST) {
+        LLTest ();
+    }
+}
+
+
+
+static void LLAddEqInd (CGFlags Flags, unsigned Offs, unsigned long Val, int Sub)
+/* The object at the address in the primary (A, and X if far) plus Offs +=
+** (or -=) rq or Val, in place
+*/
+{
+    int Far = IsFar (Flags) && (Flags & CF_DATABANK) == 0;
+    AddCodeLine ("sta r1");
+    if (Far) {
+        AddCodeLine ("stx r1+2");
+    }
+    LLAddEqR1 (Flags, Offs, Val, Sub, Far);
+}
+
+
+
+void g_llstepind (CGFlags Flags, unsigned Offs, unsigned long Val, int Sub)
+/* oocc#123: the object at the address at the top of the stack (pushed by
+** PushAddr: 4 bytes if far, else 2) plus Offs += (or -=) Val, in place, the
+** address popped; rq is kept (DoInc's and DoDec's old value)
+*/
+{
+    int Far = IsFar (Flags);
+    AddCodeLine ("pla");
+    AddCodeLine ("sta r1");
+    StackPtr += 2;
+    if (Far) {
+        AddCodeLine ("pla");
+        AddCodeLine ("sta r1+2");
+        StackPtr += 2;
+    }
+    LLAddEqR1 (Flags | CF_CONST | CF_NOKEEP, Offs, Val, Sub, Far);
+}
+
+
+
+void g_regllong (CGFlags From)
+/* oocc#123: rq = the primary (A, and X for a long), extended by its type */
+{
+    if (IsLL (From)) {
+        return;
+    }
+    Extend (From);
+    AddCodeLine ("sta rq");
+    if (IsL (From)) {
+        AddCodeLine ("stx rq+2");
+        if (From & CF_UNSIGNED) {
+            AddCodeLine ("stz rq+4");
+            AddCodeLine ("stz rq+6");
+            return;
+        }
+        AddCodeLine ("txa");
+    } else if (From & CF_UNSIGNED) {
+        AddCodeLine ("stz rq+2");
+        AddCodeLine ("stz rq+4");
+        AddCodeLine ("stz rq+6");
+        return;
+    }
+    /* The sign, spread: C = 1 gives $FFFF */
+    AddCodeLine ("asl a");
+    AddCodeLine ("lda #$0000");
+    AddCodeLine ("adc #$FFFF");
+    AddCodeLine ("eor #$FFFF");
+    if (!IsL (From)) {
+        AddCodeLine ("sta rq+2");
+    }
+    AddCodeLine ("sta rq+4");
+    AddCodeLine ("sta rq+6");
+}
+
+
+
+void g_tosllong (CGFlags Flags)
+/* oocc#123: make the int or long at the top of the stack a long long, by its
+** type, keeping rq (through A, X and Y only)
+*/
+{
+    unsigned Size;
+    if (IsLL (Flags)) {
+        return;
+    }
+    /* A char is pushed in 2 bytes, held extended, as g_toslong takes it */
+    Size = IsL (Flags)? 4 : 2;
+    AddCodeLine ("pla");                        /* the low word */
+    AddCodeLine ("tay");
+    if (Size == 4) {
+        AddCodeLine ("pla");                    /* the high word */
+        AddCodeLine ("tax");
+    }
+    if (Flags & CF_UNSIGNED) {
+        AddCodeLine ("lda #$0000");
+    } else {
+        if (Size == 4) {
+            AddCodeLine ("txa");
+        } else {
+            AddCodeLine ("tya");
+        }
+        AddCodeLine ("asl a");
+        AddCodeLine ("lda #$0000");
+        AddCodeLine ("adc #$FFFF");
+        AddCodeLine ("eor #$FFFF");
+    }
+    AddCodeLine ("pha");
+    AddCodeLine ("pha");
+    if (Size == 4) {
+        AddCodeLine ("phx");
+    } else {
+        AddCodeLine ("pha");
+    }
+    AddCodeLine ("phy");
+    StackPtr += (int) Size;
+    StackPtr -= 8;
+}
+
+
+
+static void LLTosNarrow (unsigned Size)
+/* Make the long long at the top of the stack its low Size (2 or 4) bytes,
+** keeping A and X (the primary)
+*/
+{
+    AddCodeLine ("sta r1");
+    AddCodeLine ("lda 1,s");
+    AddCodeLine ("sta %u,s", 9 - Size);
+    if (Size == 4) {
+        AddCodeLine ("lda 3,s");
+        AddCodeLine ("sta 7,s");
+    }
+    MoveS ((int) (8 - Size));       /* Y only: A kept below */
+    StackPtr += (int) (8 - Size);
+    AddCodeLine ("lda r1");
+}
+
+
+
+static void LLSwap (void)
+/* Swap rq and the 8 bytes at the top of the stack */
+{
+    unsigned I;
+    LLPopR01 ();
+    LLPush (CF_NONE, 0);
+    for (I = 0; I < 4; ++I) {
+        AddCodeLine ("lda %s", R01Word (I));
+        AddCodeLine ("sta rq+%u", 2 * I);
+    }
+}
+
+
+
+static void LLSwitch (Collection* Nodes, unsigned Depth, unsigned long Prefix)
+/* g_switch's cases for an 8-byte selector, in rq: compared word by word */
+{
+    unsigned I, W;
+    for (I = 0; I < CollCount (Nodes); ++I) {
+        CaseNode* N = CollAtUnchecked (Nodes, I);
+        unsigned long V = (Prefix << 8) | CN_GetValue (N);
+        if (Depth > 1) {
+            LLSwitch (N->Nodes, Depth - 1, V);
+        } else {
+            unsigned Next = GetLocalLabel ();
+            for (W = 0; W < 4; ++W) {
+                AddCodeLine ("lda rq+%u", 2 * W);
+                AddCodeLine ("cmp #$%04X", LLWord (V, W));
+                if (W < 3) {
+                    AddCodeLine ("bne %s", LocalLabelName (Next));
+                } else {
+                    AddCodeLine ("jeq %s", LocalLabelName (CN_GetLabel (N)));
+                }
+            }
+            g_defcodelabel (Next);
+        }
+    }
+}
+
+
+
+void g_tmpgetllong (unsigned At)
+/* oocc#123: rq = the long long result a call left in the temporary At
+** (g_tmpspace's, the hidden address's space)
+*/
+{
+    char     Lo[160];
+    char     Hi[160];
+    unsigned I;
+    int      D;
+    if (ArgFrameCount < 1) {
+        Internal ("No frame of temporaries");
+    }
+    D = ArgFrames[0].Base - StackPtr + 1 + (int) At;
+    if (D + 6 > 255) {
+        /* Past n,s's reach: by its address, in r0 */
+        TmpOperand (At, Lo, Hi);
+        TmpAddr (Lo);
+        AddCodeLine ("sta r0");
+        if (DataModelLarge) {
+            AddCodeLine ("stz r0+2");
+        }
+        for (I = 0; I < 4; ++I) {
+            AddCodeLine ("ldy #$%04X", 2 * I);
+            AddCodeLine (DataModelLarge? "lda [r0],y" : "lda (r0),y");
+            AddCodeLine ("sta rq+%u", 2 * I);
+        }
+        return;
+    }
+    for (I = 0; I < 4; ++I) {
+        TmpOperand (At + 2 * I, Lo, Hi);
+        AddCodeLine ("lda %s,s", Lo);
+        AddCodeLine ("sta rq+%u", 2 * I);
+    }
 }
 
 
@@ -3767,6 +4841,9 @@ unsigned sizeofarg (CGFlags flags)
 
         case CF_LONG:
             return 4;
+
+        case CF_LLONG:
+            return 8;           /* oocc#123 */
 
         case CF_FLOAT:
             return 4;
@@ -3996,6 +5073,25 @@ CGFlags g_typeadjust (CGFlags lhs, CGFlags rhs)
     CGFlags ltype = lhs & CF_TYPEMASK;
     CGFlags rtype = rhs & CF_TYPEMASK;
 
+    /* oocc#123: long long, the highest rank (as ArithmeticConvert): the other
+    ** operand made one, in rq (the primary) or on the stack; the result
+    ** unsigned if either is an unsigned long long
+    */
+    if (ltype == CF_LLONG || rtype == CF_LLONG) {
+        if (ltype == CF_LLONG && rtype != CF_LLONG && (rhs & CF_CONST) == 0) {
+            g_regllong (rhs);
+        } else if (ltype != CF_LLONG && rtype == CF_LLONG && (lhs & CF_CONST) == 0) {
+            if (lhs & CF_PRIMARY) {
+                g_regllong (lhs);
+            } else {
+                g_tosllong (lhs);
+            }
+        }
+        return ((lhs & CF_CONST) & (rhs & CF_CONST)) | CF_LLONG |
+               (((ltype == CF_LLONG && (lhs & CF_UNSIGNED)) ||
+                 (rtype == CF_LLONG && (rhs & CF_UNSIGNED)))? CF_UNSIGNED : 0);
+    }
+
     /* Check if a conversion is needed */
     if (ltype == CF_LONG && rtype != CF_LONG && (rhs & CF_CONST) == 0) {
         /* We must promote the primary register to long */
@@ -4092,7 +5188,19 @@ CGFlags g_typecast (CGFlags to, CGFlags from)
 {
     /* Check if a conversion is needed */
     if ((from & CF_CONST) == 0) {
+        /* oocc#123: from a long long to a narrower type, its low half out of
+        ** rq first, then as from a long
+        */
+        if ((from & CF_TYPEMASK) == CF_LLONG && (to & CF_TYPEMASK) != CF_LLONG) {
+            g_reglong (from);
+            from = (from & ~CF_TYPEMASK) | CF_LONG;
+        }
         switch (to & CF_TYPEMASK) {
+
+            case CF_LLONG:
+                /* oocc#123: into rq, extended by its type */
+                g_regllong (from);
+                break;
 
             case CF_LONG:
                 /* We must promote the primary register to long in EAX */
@@ -4245,6 +5353,13 @@ void g_defdata (CGFlags flags, uintptr_t val, long offs)
                 DataBytes += 4;
                 break;
 
+            case CF_LLONG:
+                /* oocc#123: the low 32 bits first */
+                AddDataLine ("\t.dword\t$%08"PRIXPTR",$%08"PRIXPTR,
+                             val & 0xFFFFFFFF, (val >> 16 >> 16) & 0xFFFFFFFF);
+                DataBytes += 8;
+                break;
+
             default:
                 typeerror (flags);
                 break;
@@ -4256,6 +5371,11 @@ void g_defdata (CGFlags flags, uintptr_t val, long offs)
         /* Create the correct label name */
         const char* Label = GetLabelName (flags, val, offs);
 
+        if ((flags & CF_TYPEMASK) == CF_LLONG) {
+            /* oocc#123: an address as a long long's initialiser */
+            Error ("An address can't initialise a long long");
+            return;
+        }
         if ((flags & CF_TYPEMASK) == CF_LONG &&
             (flags & CF_OBJBANK) != 0 && offs != 0) {
             /* oocc (the upstream fixes, the second review's N2): an offset

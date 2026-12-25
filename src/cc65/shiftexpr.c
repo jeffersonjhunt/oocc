@@ -136,6 +136,11 @@ void ShiftExpr (struct ExprDesc* Expr)
             /* Not constant, load into the primary */
             LoadExpr (CF_NONE, &Expr2);
 
+            /* oocc#123: a long long count is its low word, in A */
+            if (IsRankLongLong (Expr2.Type)) {
+                g_regint (CG_TypeOf (Expr2.Type));
+            }
+
         } else {
 
             /* The rhs is a constant numeric value. */
@@ -181,8 +186,21 @@ void ShiftExpr (struct ExprDesc* Expr)
 
                 /* Evaluate the result */
                 switch (Tok) {
-                    case TOK_SHL: Expr->IVal <<= Expr2.IVal; break;
-                    case TOK_SHR: Expr->IVal >>= Expr2.IVal; break;
+                    /* oocc#123: a left shift in unsigned bits (no host
+                    ** overflow), and an unsigned value's right shift too
+                    ** (an unsigned long long's top bit is the host long's
+                    ** sign)
+                    */
+                    case TOK_SHL:
+                        Expr->IVal = (long) ((unsigned long) Expr->IVal << Expr2.IVal);
+                        break;
+                    case TOK_SHR:
+                        if (IsSignUnsigned (ResultType)) {
+                            Expr->IVal = (long) ((unsigned long) Expr->IVal >> Expr2.IVal);
+                        } else {
+                            Expr->IVal >>= Expr2.IVal;
+                        }
+                        break;
                     default: /* Shutup gcc */                break;
                 }
 

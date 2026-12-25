@@ -409,27 +409,56 @@ static void OptionalSpecifiers (DeclSpec* Spec, TypeCode* Qualifiers, typespec_t
 
 
 
-static void OptionalInt (void)
-/* Eat an optional "int" token */
+static void ParseIntSpec (DeclSpec* Spec)
+/* oocc#123: an integer type's specifier words, char, short, int, long,
+** signed and unsigned, in any order, as C allows ("long unsigned int long"
+** is unsigned long long). Two longs make C99's long long; under
+** --standard c89 it is accepted with a warning.
+*/
 {
-    if (CurTok.Tok == TOK_INT) {
-        /* Skip it */
-        NextToken ();
-    }
-}
-
-
-
-static void OptionalSigned (DeclSpec* Spec)
-/* Eat an optional "signed" token */
-{
-    if (CurTok.Tok == TOK_SIGNED) {
-        /* Skip it */
-        NextToken ();
-        if (Spec != NULL) {
-            Spec->Flags |= DS_EXPLICIT_SIGNEDNESS;
+    unsigned Char = 0, Short = 0, Int = 0, Long = 0, Signed = 0, Unsigned = 0;
+    int      Bad = 0;
+    for (;;) {
+        switch (CurTok.Tok) {
+            case TOK_CHAR:      ++Char;     break;
+            case TOK_SHORT:     ++Short;    break;
+            case TOK_INT:       ++Int;      break;
+            case TOK_LONG:      ++Long;     break;
+            case TOK_SIGNED:    ++Signed;   break;
+            case TOK_UNSIGNED:  ++Unsigned; break;
+            default:            goto Done;
         }
+        NextToken ();
     }
+Done:
+    if (Signed || Unsigned) {
+        Spec->Flags |= DS_EXPLICIT_SIGNEDNESS;
+    }
+    if (Char > 1 || Short > 1 || Int > 1 || Signed > 1 || Unsigned > 1 ||
+        (Signed && Unsigned) || (Short && Long) ||
+        (Char && (Short || Int || Long))) {
+        Bad = 1;
+    }
+    if (Long > 2) {
+        Error ("'long long long' is too long for oocc");
+    } else if (Bad) {
+        Error ("Invalid combination of type specifiers");
+    }
+    if (Char) {
+        Spec->Type[0].C = Signed? T_SCHAR : Unsigned? T_UCHAR : T_CHAR;
+    } else if (Short) {
+        Spec->Type[0].C = Unsigned? T_USHORT : T_SHORT;
+    } else if (Long >= 2) {
+        if (IS_Get (&Standard) < STD_C99) {
+            Warning ("'long long' is C99, not C89");
+        }
+        Spec->Type[0].C = Unsigned? T_ULONGLONG : T_LONGLONG;
+    } else if (Long) {
+        Spec->Type[0].C = Unsigned? T_ULONG : T_LONG;
+    } else {
+        Spec->Type[0].C = Unsigned? T_UINT : T_INT;
+    }
+    Spec->Type[1].C = T_END;
 }
 
 
@@ -476,12 +505,6 @@ static void ParseTypeSpec (DeclSpec* Spec, typespec_t TSFlags)
             Spec->Type[1].C = T_END;
             break;
 
-        case TOK_CHAR:
-            NextToken ();
-            Spec->Type[0].C = T_CHAR;
-            Spec->Type[1].C = T_END;
-            break;
-
         case TOK__BOOL:
             /* oocc#176: C99's _Bool */
             NextToken ();
@@ -489,114 +512,14 @@ static void ParseTypeSpec (DeclSpec* Spec, typespec_t TSFlags)
             Spec->Type[1].C = T_END;
             break;
 
-        case TOK_LONG:
-            NextToken ();
-            if (CurTok.Tok == TOK_UNSIGNED) {
-                Spec->Flags |= DS_EXPLICIT_SIGNEDNESS;
-                NextToken ();
-                OptionalInt ();
-                Spec->Type[0].C = T_ULONG;
-                Spec->Type[1].C = T_END;
-            } else {
-                OptionalSigned (Spec);
-                OptionalInt ();
-                Spec->Type[0].C = T_LONG;
-                Spec->Type[1].C = T_END;
-            }
-            break;
-
+        case TOK_CHAR:
         case TOK_SHORT:
-            NextToken ();
-            if (CurTok.Tok == TOK_UNSIGNED) {
-                Spec->Flags |= DS_EXPLICIT_SIGNEDNESS;
-                NextToken ();
-                OptionalInt ();
-                Spec->Type[0].C = T_USHORT;
-                Spec->Type[1].C = T_END;
-            } else {
-                OptionalSigned (Spec);
-                OptionalInt ();
-                Spec->Type[0].C = T_SHORT;
-                Spec->Type[1].C = T_END;
-            }
-            break;
-
         case TOK_INT:
-            NextToken ();
-            Spec->Type[0].C = T_INT;
-            Spec->Type[1].C = T_END;
-            break;
-
+        case TOK_LONG:
         case TOK_SIGNED:
-            Spec->Flags |= DS_EXPLICIT_SIGNEDNESS;
-            NextToken ();
-            switch (CurTok.Tok) {
-
-                case TOK_CHAR:
-                    NextToken ();
-                    Spec->Type[0].C = T_SCHAR;
-                    Spec->Type[1].C = T_END;
-                    break;
-
-                case TOK_SHORT:
-                    NextToken ();
-                    OptionalInt ();
-                    Spec->Type[0].C = T_SHORT;
-                    Spec->Type[1].C = T_END;
-                    break;
-
-                case TOK_LONG:
-                    NextToken ();
-                    OptionalInt ();
-                    Spec->Type[0].C = T_LONG;
-                    Spec->Type[1].C = T_END;
-                    break;
-
-                case TOK_INT:
-                    NextToken ();
-                    /* FALL THROUGH */
-
-                default:
-                    Spec->Type[0].C = T_INT;
-                    Spec->Type[1].C = T_END;
-                    break;
-            }
-            break;
-
         case TOK_UNSIGNED:
-            Spec->Flags |= DS_EXPLICIT_SIGNEDNESS;
-            NextToken ();
-            switch (CurTok.Tok) {
-
-                case TOK_CHAR:
-                    NextToken ();
-                    Spec->Type[0].C = T_UCHAR;
-                    Spec->Type[1].C = T_END;
-                    break;
-
-                case TOK_SHORT:
-                    NextToken ();
-                    OptionalInt ();
-                    Spec->Type[0].C = T_USHORT;
-                    Spec->Type[1].C = T_END;
-                    break;
-
-                case TOK_LONG:
-                    NextToken ();
-                    OptionalInt ();
-                    Spec->Type[0].C = T_ULONG;
-                    Spec->Type[1].C = T_END;
-                    break;
-
-                case TOK_INT:
-                    NextToken ();
-                    /* FALL THROUGH */
-
-                default:
-                    Spec->Type[0].C = T_UINT;
-                    Spec->Type[1].C = T_END;
-                    break;
-            }
+            /* oocc#123: the integer type's words, in any order */
+            ParseIntSpec (Spec);
             break;
 
         case TOK_FLOAT:
@@ -857,6 +780,21 @@ static SymEntry* ParseEnumSpec (const char* Name, unsigned* DSFlags)
             MemberType    = Expr.Type;
             IsSigned      = IsSignSigned (MemberType);
             IsIncremented = 0;
+
+            /* oocc#123: an enumerator stays within long's range (or unsigned
+            ** long's): a long long one is taken as long or unsigned long
+            ** if it fits, and is an error otherwise
+            */
+            if (IsRankLongLong (MemberType)) {
+                if (IsSigned? (EnumVal < -0x80000000L || EnumVal > 0xFFFFFFFFL)
+                            : (unsigned long) EnumVal > 0xFFFFFFFFUL) {
+                    Error ("Enumerator '%s' is outside the range of 'long' and 'unsigned long'",
+                           Ident);
+                    EnumVal = 0;
+                }
+                IsSigned   = EnumVal <= 0x7FFFFFFFL;
+                MemberType = IsSigned? type_long : type_ulong;
+            }
 
         } else {
 

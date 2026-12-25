@@ -82,6 +82,7 @@ typedef uint32_t CGFlags;
 */
 #define CF_PTR          (DataModelLarge? CF_LONG : CF_INT)
 #define CF_LONG         UINT32_C(0x0001)  /* Operation on longs */
+#define CF_LLONG        UINT32_C(0x0005)  /* oocc#123: operation on long longs, in rq */
 #define CF_FLOAT        UINT32_C(0x0010)  /* Operation on a float */
 
 /* Signedness */
@@ -276,6 +277,20 @@ void g_regint (CGFlags from);
 */
 
 void g_reglong (CGFlags from);
+
+void g_regllong (CGFlags from);
+/* oocc#123: make the primary a long long, in rq */
+
+void g_tosllong (CGFlags flags);
+/* oocc#123: make the value at the top of the stack a long long */
+
+void g_llstepind (CGFlags Flags, unsigned Offs, unsigned long Val, int Sub);
+/* oocc#123: the object at the address at the top of the stack += Val (or
+** -=), in place, the address popped, rq kept
+*/
+
+void g_tmpgetllong (unsigned At);
+/* oocc#123: rq = a long long call result in the temporary At */
 /* Convert the value in the primary register to a long (whose representation
 ** is irrelevent of signedness).
 */
