@@ -10,8 +10,9 @@
 ** - Mixed: small and large writes and reads on one "w+" stream, ftell after
 **   each, fseek between them, ungetc then a large fread, a large write over
 **   the middle after a read, a large fread cut short at the end of the file.
-** - Update streams: "r+" read, then written, then read; "a" and "a+", whose
-**   writes go at the end.
+** - Update streams: "r+" read, then written, then read; "r+" written first
+**   and "w+" read first (oocc#203); "a" and "a+", whose writes go at the end,
+**   "a+" read first, and ftell after each append (oocc#203).
 ** - 65,535 bytes, the most one request can be, written and read whole.
 ** - A buffer that crosses a bank (OODOS's MEM_ALLOC with MAF_CROSS): a large
 **   fread into it, fresh and after a small one, and a large fwrite from it.
@@ -163,24 +164,37 @@ static void Update (void)
         Check (fclose (F) == 0, "update: fclose");
     }
 
-    /* a: each write at the end, small and large */
+    /* oocc#203: an update stream's first operation either way: r+ written first, w+ read first (the end) */
+    F = fopen ("MIX.DAT", "r+");
+    Check (F != 0 && fwrite ("HEAD", 1, 4, F) == 4 && ftell (F) == 4L && !ferror (F), "update: r+, fwrite first");
+    Check (F != 0 && fseek (F, 0, SEEK_SET) == 0 && fread (Got, 1, 6, F) == 6 && memcmp (Got, "HEAD", 4) == 0 &&
+           Same (Got + 4, 4, 2), "update: r+, what it holds");
+    if (F != 0) {
+        fclose (F);
+    }
+    F = fopen ("NEW.DAT", "w+");
+    Check (F != 0 && fread (Got, 1, 10, F) == 0 && feof (F) && !ferror (F), "update: w+, fread first: the end");
+    Check (F != 0 && fseek (F, 0, SEEK_SET) == 0 && fwrite (Buf, 1, 3, F) == 3 && fclose (F) == 0 &&
+           remove ("NEW.DAT") == 0, "update: then written");
+
+    /* a: each write at the end, small and large; ftell counts from the end (oocc#203) */
     Fill (Buf, 0, 5000);
     F = fopen ("APP.DAT", "w");
     Check (F != 0 && fwrite (Buf, 1, 1000, F) == 1000 && fclose (F) == 0, "append: a file of 1,000");
     F = fopen ("APP.DAT", "a");
-    Check (F != 0 && fwrite (Buf + 1000, 1, 3000, F) == 3000 && fwrite (Buf + 4000, 1, 10, F) == 10 &&
-           fclose (F) == 0, "append: fopen a, fwrite 3,000 and 10");
-    /* a+: read from the start, then written at the end. (An fseek first: oodos.lib's "a+" stream, opened as
-    ** written, refuses a read until one, as main's library did before oocc#177: oocc#203)
-    */
+    Check (F != 0 && fwrite (Buf + 1000, 1, 3000, F) == 3000 && ftell (F) == 4000L &&
+           fwrite (Buf + 4000, 1, 10, F) == 10 && ftell (F) == 4010L && fclose (F) == 0,
+           "append: fopen a, fwrite 3,000 and 10, ftell 4,000 and 4,010");
+    /* a+: read from the start first (oocc#203), then written at the end, wherever the stream was */
     F = fopen ("APP.DAT", "a+");
     Check (F != 0, "append: fopen a+");
     if (F != 0) {
         memset (Got, 0, sizeof (Got));
-        Check (fseek (F, 0, SEEK_SET) == 0 && fread (Got, 1, 2500, F) == 2500 && Same (Got, 0, 2500),
-               "append: fseek to the start, fread 2,500");
-        Check (fseek (F, 0, SEEK_END) == 0 && fwrite (Buf + 4010, 1, 990, F) == 990 &&
-               fwrite (Buf, 1, 2048, F) == 2048, "append: fwrite 990 and 2,048 at the end");
+        Check (fread (Got, 1, 2500, F) == 2500 && Same (Got, 0, 2500) && ftell (F) == 2500L,
+               "append: fread 2,500 first, from the start");
+        Check (fseek (F, 0, SEEK_CUR) == 0 && fwrite (Buf + 4010, 1, 990, F) == 990 && ftell (F) == 5000L &&
+               fwrite (Buf, 1, 2048, F) == 2048 && ftell (F) == 7048L,
+               "append: fwrite 990 and 2,048 at the end, ftell 5,000 and 7,048");
         Check (fclose (F) == 0, "append: fclose");
     }
     F = fopen ("APP.DAT", "r");

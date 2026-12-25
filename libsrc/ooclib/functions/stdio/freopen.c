@@ -199,6 +199,13 @@ struct _OOCLIB_file_t * freopen( const char * _OOCLIB_restrict filename, const c
         return NULL;
     }
 
+    /* oocc#203: an update stream's first operation may be a read or a write (C 7.21.5.3): the first sets the
+       direction, as after an fseek(). filemode's FWRITE ("w+", "a+") and FREAD ("r+") were for the open alone */
+    if ( stream->status & _OOCLIB_FRW )
+    {
+        stream->status &= ~( _OOCLIB_FREAD | _OOCLIB_FWRITE );
+    }
+
     /* Getting absolute filename */
     stream->filename = _OOCLIB_realpath( filename );
 

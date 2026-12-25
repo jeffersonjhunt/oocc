@@ -75,6 +75,13 @@ struct _OOCLIB_file_t * fopen( const char * _OOCLIB_restrict filename, const cha
         return NULL;
     }
 
+    /* oocc#203: an update stream's first operation may be a read or a write (C 7.21.5.3): the first sets the
+       direction, as after an fseek(). filemode's FWRITE ("w+", "a+") and FREAD ("r+") were for the open alone */
+    if ( rc->status & _OOCLIB_FRW )
+    {
+        rc->status &= ~( _OOCLIB_FREAD | _OOCLIB_FWRITE );
+    }
+
     /* Adding to list of open files */
     _OOCLIB_LOCK( _OOCLIB_filelist_mtx );
     rc->next = _OOCLIB_filelist;
@@ -109,6 +116,31 @@ int main( void )
     TESTCASE( ( fh = fopen( testfile, "w" ) ) != NULL );
     TESTCASE( fclose( fh ) == 0 );
     TESTCASE( remove( testfile ) == 0 );
+    /* oocc#203: an update stream's first operation either way; ftell on an append stream counts from the end */
+    {
+        char buf[ 8 ];
+        TESTCASE( ( fh = fopen( testfile, "w+" ) ) != NULL );
+        TESTCASE( fread( buf, 1, 4, fh ) == 0 && feof( fh ) && !ferror( fh ) );
+        TESTCASE( fclose( fh ) == 0 );
+        TESTCASE( ( fh = fopen( testfile, "w" ) ) != NULL );
+        TESTCASE( fwrite( "abcdefgh", 1, 8, fh ) == 8 && fclose( fh ) == 0 );
+        TESTCASE( ( fh = fopen( testfile, "r+" ) ) != NULL );
+        TESTCASE( fwrite( "XY", 1, 2, fh ) == 2 && ftell( fh ) == 2 && !ferror( fh ) );
+        TESTCASE( fseek( fh, 0, SEEK_SET ) == 0 && fread( buf, 1, 8, fh ) == 8 && memcmp( buf, "XYcdefgh", 8 ) == 0 );
+        TESTCASE( fclose( fh ) == 0 );
+        TESTCASE( ( fh = fopen( testfile, "a+" ) ) != NULL );
+        TESTCASE( fread( buf, 1, 3, fh ) == 3 && memcmp( buf, "XYc", 3 ) == 0 );
+        TESTCASE( fclose( fh ) == 0 );
+        TESTCASE( ( fh = fopen( testfile, "a" ) ) != NULL );
+        TESTCASE( fwrite( "ij", 1, 2, fh ) == 2 && ftell( fh ) == 10 );
+        TESTCASE( fflush( fh ) == 0 && ftell( fh ) == 10 );
+        TESTCASE( fputc( 'k', fh ) == 'k' && ftell( fh ) == 11 && fclose( fh ) == 0 );
+        TESTCASE( ( fh = fopen( testfile, "a+" ) ) != NULL );
+        TESTCASE( fseek( fh, 2, SEEK_SET ) == 0 && fgetc( fh ) == 'c' );
+        TESTCASE( fseek( fh, 0, SEEK_CUR ) == 0 && fwrite( "l", 1, 1, fh ) == 1 && ftell( fh ) == 12 );
+        TESTCASE( fclose( fh ) == 0 );
+        TESTCASE( remove( testfile ) == 0 );
+    }
     return TEST_RESULTS;
 }
 
