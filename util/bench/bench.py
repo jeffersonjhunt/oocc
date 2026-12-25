@@ -140,7 +140,7 @@ def env_off(off):
 STAMP = re.compile(rb"\(\w{3} \w{3} +\d+ \d\d:\d\d:\d\d \d{4}\)$")
 
 
-# What the tools write of their own version: their banner, "cc65 (oocc) 1.12.0 - Git abc1234", in an object's
+# What the tools write of their own version: their banner, "cc65 (oocc) 1.13.0 - Git abc1234", in an object's
 # options and at the top of cc65's output. It changes with every commit, so it is no part of what a program does.
 BANNER = re.compile(rb"\b(?:cc65|ca65|ld65) \(oocc\) [0-9.]+(?: - [^\"\n]*)?")
 
