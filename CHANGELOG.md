@@ -5,6 +5,9 @@ tag's Gitea release.
 
 ## Unreleased
 
+- **A designator may name a member of an anonymous struct or union** (oocc#221): `.b` in `struct s { int a; union {
+  int b; char c; }; } x = { .b = 1 };` was refused, "has no member named"; it now names `b`, through anonymous
+  members nested in each other too, and the elements after it go on in the anonymous member, as in C11 and gcc.
 - **A compound literal in a function has automatic storage** (oocc#213), as C99 has it: each call of the function
   has its own object. It was one static object, set again at each evaluation (oocc#122's D1), so a recursive call,
   or an interrupt handler, that evaluated the same literal changed the object an outer call still held. Its object

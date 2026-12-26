@@ -1310,10 +1310,37 @@ static unsigned ParseArrayInit (Type* T, int* Braces, int AllowFlexibleMembers, 
 
 
 
-static SymEntry* MemberDesignator (Type* T)
-/* oocc#122: '.' name, the member of T it names, or null on an error */
+static SymEntry* AnonMemberOf (SymTable* Tab, const SymEntry* Alias)
+/* oocc#221: the anonymous member of Tab whose type's table holds the field
+** that Alias is made for (declare.c's AliasAnonStructFields), or null
+*/
+{
+    SymEntry* A;
+    for (A = Tab->SymHead; A; A = A->NextSym) {
+        if ((A->Flags & SC_ALIAS) != SC_ALIAS && IsAnonName (A->Name) &&
+            IsClassStruct (A->Type) && !SymIsBitField (A)) {
+            SymTable* Inner = GetESUTagSym (A->Type)->V.S.SymTab;
+            SymEntry* F;
+            for (F = Inner? Inner->SymHead : 0; F; F = F->NextSym) {
+                if (F == Alias->V.A.Field) {
+                    return A;
+                }
+            }
+        }
+    }
+    return 0;
+}
+
+
+
+static SymEntry* MemberDesignator (Type* T, SymEntry** Inner)
+/* oocc#122: '.' name, the member of T it names, or null on an error.
+** oocc#221: a name of a member of an anonymous struct or union gives the
+** anonymous member, and *Inner the member named, in its type (else null)
+*/
 {
     SymEntry* M = 0;
+    *Inner = 0;
     DesignatorStandard ();
     NextToken ();
     if (CurTok.Tok != TOK_IDENT) {
@@ -1324,10 +1351,20 @@ static SymEntry* MemberDesignator (Type* T)
         Error ("Member designator '.%s' into a type that has no members", CurTok.Ident);
     } else {
         SymEntry* TagSym = GetESUTagSym (T);
+        SymEntry* Alias  = 0;
         if (TagSym->V.S.SymTab) {
             for (M = TagSym->V.S.SymTab->SymHead; M; M = M->NextSym) {
-                if ((M->Flags & SC_ALIAS) != SC_ALIAS && strcmp (M->Name, CurTok.Ident) == 0) {
-                    break;
+                if (strcmp (M->Name, CurTok.Ident) == 0) {
+                    if ((M->Flags & SC_ALIAS) != SC_ALIAS) {
+                        break;
+                    }
+                    Alias = M;
+                }
+            }
+            if (M == 0 && Alias != 0) {
+                M = AnonMemberOf (TagSym->V.S.SymTab, Alias);
+                if (M != 0) {
+                    *Inner = Alias->V.A.Field;
                 }
             }
         }
@@ -1341,8 +1378,13 @@ static SymEntry* MemberDesignator (Type* T)
 
 
 
-static unsigned ParseStructInit (Type* T, int* Braces, int AllowFlexibleMembers, int Desig)
-/* Parse initialization of a struct or union. Return the number of data bytes. */
+static unsigned ParseStructInit (Type* T, int* Braces, int AllowFlexibleMembers, int Desig,
+                                 SymEntry* Named)
+/* Parse initialization of a struct or union. Return the number of data bytes.
+** oocc#221: with Named, Desig is set and the designator into T was a name of
+** its member Named, read already (a member of an anonymous struct or union,
+** whose level this is)
+*/
 {
     SymEntry*       TagSym;
     SymTable*       Tab;
@@ -1395,7 +1437,7 @@ static unsigned ParseStructInit (Type* T, int* Braces, int AllowFlexibleMembers,
     SI.BitVal   = 0;
     SI.ValBits  = 0;
     SI.SkipBits = 0;
-    while (CurTok.Tok != TOK_RCURLY) {
+    while (Desig || CurTok.Tok != TOK_RCURLY) {
 
         /* oocc#122: a designator: '.' name, at the braced level (or the
         ** level a designator's step entered), then what it names
@@ -1417,12 +1459,25 @@ static unsigned ParseStructInit (Type* T, int* Braces, int AllowFlexibleMembers,
         }
         if (Designated) {
             SymEntry* M;
-            if (CurTok.Tok != TOK_DOT) {
+            SymEntry* Inner = 0;
+            if (Named != 0) {
+                /* oocc#221: the member named, in the anonymous member's type */
+                M = Named;
+                Named = 0;
+                if ((M->Flags & SC_ALIAS) == SC_ALIAS) {
+                    /* Itself in an anonymous member, one level further */
+                    SymEntry* Alias = M;
+                    M = AnonMemberOf (GetESUTagSym (T)->V.S.SymTab, Alias);
+                    CHECK (M != 0);
+                    Inner = Alias->V.A.Field;
+                }
+            } else if (CurTok.Tok != TOK_DOT) {
                 Error ("Array designator '[' into '%s'", GetFullTypeName (T));
                 SkipInitializer (0);
                 break;
+            } else {
+                M = MemberDesignator (T, &Inner);
             }
-            M = MemberDesignator (T);
             if (M == 0) {
                 SkipInitializer (0);
                 break;
@@ -1445,6 +1500,13 @@ static unsigned ParseStructInit (Type* T, int* Braces, int AllowFlexibleMembers,
                 SI.SkipBits = SI.ValBits;
             }
             Image->Cur = Start + SI.Offs;
+            if (Inner != 0) {
+                /* oocc#221: the anonymous member's level, at the member named */
+                SI.Offs += ParseStructInit (TagSym->Type, Braces,
+                                            AllowFlexibleMembers && TagSym->NextSym == 0, 1, Inner);
+                Image->Cur = Start + SI.Offs;
+                goto Member;
+            }
             if (DesignatorAhead (&CurTok)) {
                 if (SymIsBitField (TagSym) || (!IsTypeArray (TagSym->Type) && !IsClassStruct (TagSym->Type))) {
                     Error ("Designator into a type that has no elements or members");
@@ -1456,11 +1518,15 @@ static unsigned ParseStructInit (Type* T, int* Braces, int AllowFlexibleMembers,
                 Image->Cur = Start + SI.Offs;
                 goto Member;
             }
-            if (CurTok.Tok == TOK_ASSIGN) {
-                NextToken ();
-            } else {
+            if (CurTok.Tok != TOK_ASSIGN) {
+                /* oocc#221 (R229-1): no value read in its place, so that one
+                ** error is said, not the value's too
+                */
                 Error ("'=' expected after the designator");
+                SkipInitializer (0);
+                break;
             }
+            NextToken ();
             goto Value;
         }
 
@@ -1774,7 +1840,7 @@ static unsigned ParseInitInternal (Type* T, int *Braces, int AllowFlexibleMember
 
         case T_STRUCT:
         case T_UNION:
-            return ParseStructInit (T, Braces, AllowFlexibleMembers, Desig);
+            return ParseStructInit (T, Braces, AllowFlexibleMembers, Desig, 0);
 
         case T_ENUM:
             /* Incomplete enum type must have already raised errors.
