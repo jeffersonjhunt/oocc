@@ -27,32 +27,32 @@ int raise( int sig )
     {
         case SIGABRT:
             sighandler = _OOCLIB_sigabrt;
-            message = "Abnormal termination (SIGABRT)";
+            message = "Abnormal termination (SIGABRT)\n";
             break;
 
         case SIGFPE:
             sighandler = _OOCLIB_sigfpe;
-            message = "Arithmetic exception (SIGFPE)";
+            message = "Arithmetic exception (SIGFPE)\n";
             break;
 
         case SIGILL:
             sighandler = _OOCLIB_sigill;
-            message = "Illegal instruction (SIGILL)";
+            message = "Illegal instruction (SIGILL)\n";
             break;
 
         case SIGINT:
             sighandler = _OOCLIB_sigint;
-            message = "Interactive attention signal (SIGINT)";
+            message = "Interactive attention signal (SIGINT)\n";
             break;
 
         case SIGSEGV:
             sighandler = _OOCLIB_sigsegv;
-            message = "Invalid memory access (SIGSEGV)";
+            message = "Invalid memory access (SIGSEGV)\n";
             break;
 
         case SIGTERM:
             sighandler = _OOCLIB_sigterm;
-            message = "Termination request (SIGTERM)";
+            message = "Termination request (SIGTERM)\n";
             break;
 
         default:

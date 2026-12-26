@@ -77,6 +77,9 @@
 # exit 0, and say what the host's build of main.c, sub.c and api.c with host.c (the same classes and a runtime in C)
 # says; and abort.c, linked with them (main.c without its main()), must end by abort(), exit 1, its output the
 # runtime's line "objc: Base doesn't respond to twice:" (a method Base lacks, with no doesNotRecognizeSelector:).
+# test/oodos/abort.c (oocc#196) must end with 1 for abort() with no handler and with a handler that returns, 5 for
+# raise() with a handler that returns, 6 and 7 for a handler left by longjmp from abort() and raise(), and 1 for a
+# second abort() after the jump (the handler reset to SIG_DFL).
 # cl65 builds ret42.c for run816 in one line, its config and library named alone (found in cfg/ and lib/ beside
 # bin/) and the model by --model, and it must exit 42 (plans/clean-fork.md, unit 5's answers 3 and 4).
 # The model options (spec/abi-65816.md 9.1): cc65 -t oodos with --model medium, in either order, must stop at once,
@@ -521,6 +524,18 @@ else
         pass=$((pass + 1))
     fi
 fi
+# abort() and SIGABRT's handlers (oocc#196), test/oodos/abort.c, each case by its argument: no handler and a handler
+# that returns end abort() with 1; raise() with a handler that returns goes on (5); a handler left by longjmp is back
+# at setjmp from abort() (6) and raise() (7); and a second abort() after the jump takes the default (1)
+CYCLES=10000000
+for c in none:1 returns:1 raise:5 jump:6 raisejump:7 again:1; do
+    if one "$H/../oodos/abort.c" "${c#*:}" "${c%:*}"; then
+        pass=$((pass + 1))
+    else
+        echo "abort.c ${c%:*}: failed (above)"
+        fail=$((fail + 1))
+    fi
+done
 # cl65 for run816: target none adds no library, --model reaches the compiler (a MEDIUM object doesn't link
 # with the large library), and ld65 finds the config and library by name
 set +e

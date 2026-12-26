@@ -1,0 +1,30 @@
+run: ABORT.816 none
+abort: none
+Abnormal termination (SIGABRT)
+exit: code 1 how 0
+run: ABORT.816 returns
+abort: returns
+abort: handler, SIGABRT 1
+exit: code 1 how 0
+run: ABORT.816 raise
+abort: raise
+abort: handler, SIGABRT 1
+abort: raise returned 0, got SIGABRT 1
+exit: code 5 how 0
+run: ABORT.816 jump
+abort: jump
+abort: handler, SIGABRT 1, jumping
+abort: jumped back, 3
+exit: code 6 how 0
+run: ABORT.816 raisejump
+abort: raisejump
+abort: handler, SIGABRT 1, jumping
+abort: jumped back, 3
+exit: code 7 how 0
+run: ABORT.816 again
+abort: again
+abort: handler, SIGABRT 1, jumping
+abort: jumped back, 3
+Abnormal termination (SIGABRT)
+exit: code 1 how 0
+runner: 6 run
