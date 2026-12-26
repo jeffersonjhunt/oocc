@@ -4805,6 +4805,23 @@ const char* GetLabelName (CGFlags Flags, uintptr_t Label, long Offs)
 
 
 
+void g_forceimport_ll (int Scan)
+/* oocc#216 (design D5, D123-4): a long long (Scan 0) or a pointer to one (Scan
+** 1) passed to a variadic or unprototyped function: printf's or scanf's 64-bit
+** conversions are linked, by an import of the module that installs them (its
+** constructor sets the library's hook). Forced: ca65 drops an import nothing
+** uses. Once a file, in the global text, whichever function the call is in.
+*/
+{
+    static unsigned char Done[2];
+    if (!Done[Scan != 0]) {
+        Done[Scan != 0] = 1;
+        TS_AddLine (GS->Text, "\t.forceimport\t__ooclib_%s_ll", Scan? "scan" : "print");
+    }
+}
+
+
+
 void g_fileinfo (const char* Name, unsigned long Size, unsigned long MTime)
 /* If debug info is enabled, place a file info into the source */
 {

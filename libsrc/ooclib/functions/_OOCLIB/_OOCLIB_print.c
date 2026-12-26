@@ -158,27 +158,9 @@ const char * _OOCLIB_print( const char * spec, struct _OOCLIB_status_t * status 
         case 'l':
             if ( *spec == 'l' )
             {
-#ifdef _OOCLIB_NO_LLONG
-                /* oocc: no long long conversions: printed as it stands, but
-                ** (oocc#123) its argument consumed, so that the arguments
-                ** after it are still the right ones: a long long's 8 bytes,
-                ** or %lln's pointer
-                */
-                if ( spec[1] == 'n' )
-                {
-                    ( void )va_arg( status->arg, long long * );
-                }
-                else
-                {
-                    ( void )va_arg( status->arg, unsigned long );
-                    ( void )va_arg( status->arg, unsigned long );
-                }
-                return orig_spec;
-#else
                 /* ll -> long long */
-                status->flags |= E_llong;
                 ++spec;
-#endif
+                goto llong;
             }
             else
             {
@@ -189,9 +171,30 @@ const char * _OOCLIB_print( const char * spec, struct _OOCLIB_status_t * status 
             break;
 
         case 'j':
-            /* j -> intmax_t, which might or might not be long long */
-            status->flags |= E_intmax;
-            break;
+            /* j -> intmax_t, which is long long (oocc#216) */
+        llong:
+            /* oocc#216 (design D5): the 64-bit conversions are a module of
+            ** their own, which sets the hook when the program links it.
+            ** Without it the conversion is printed as it stands, but its
+            ** argument consumed (oocc#123), so that the arguments after it
+            ** are still the right ones: a long long's 8 bytes; and %lln's
+            ** count stored, as it needs no 64-bit arithmetic
+            */
+            if ( _OOCLIB_print_ll_hook != NULL )
+            {
+                const char * end = _OOCLIB_print_ll_hook( spec, status );
+                return ( end != NULL ) ? end : orig_spec;
+            }
+
+            if ( *spec == 'n' )
+            {
+                *va_arg( status->arg, long long * ) = status->i;
+                return ++spec;
+            }
+
+            ( void )va_arg( status->arg, unsigned long );
+            ( void )va_arg( status->arg, unsigned long );
+            return orig_spec;
 
         case 'z':
             /* z -> size_t, which might or might not be unsigned int */
@@ -352,46 +355,38 @@ const char * _OOCLIB_print( const char * spec, struct _OOCLIB_status_t * status 
 
             if ( status->flags & E_unsigned )
             {
-                /* Integer conversions (unsigned) */
-                uintmax_t value;
+                /* Integer conversions (unsigned): oocc#216, in 32 bits, as ll
+                ** and j are converted by the hook
+                */
+                _OOCLIB_uxmax_t value;
 #ifndef _OOCLIB_NO_BIG_STRUCT_VALUE
                 imaxdiv_t div;
 #endif
 
-                switch ( status->flags & ( E_char | E_short | E_long | E_llong | E_size | E_pointer | E_intmax ) )
+                switch ( status->flags & ( E_char | E_short | E_long | E_size | E_pointer ) )
                 {
                     case E_char:
-                        value = ( uintmax_t )( unsigned char )va_arg( status->arg, int );
+                        value = ( _OOCLIB_uxmax_t )( unsigned char )va_arg( status->arg, int );
                         break;
 
                     case E_short:
-                        value = ( uintmax_t )( unsigned short )va_arg( status->arg, int );
+                        value = ( _OOCLIB_uxmax_t )( unsigned short )va_arg( status->arg, int );
                         break;
 
                     case 0:
-                        value = ( uintmax_t )va_arg( status->arg, unsigned int );
+                        value = ( _OOCLIB_uxmax_t )va_arg( status->arg, unsigned int );
                         break;
 
                     case E_long:
-                        value = ( uintmax_t )va_arg( status->arg, unsigned long );
+                        value = ( _OOCLIB_uxmax_t )va_arg( status->arg, unsigned long );
                         break;
-
-#ifndef _OOCLIB_NO_LLONG /* oocc */
-                    case E_llong:
-                        value = ( uintmax_t )va_arg( status->arg, unsigned long long );
-                        break;
-#endif
 
                     case E_size:
-                        value = ( uintmax_t )va_arg( status->arg, size_t );
+                        value = ( _OOCLIB_uxmax_t )va_arg( status->arg, size_t );
                         break;
 
                     case E_pointer:
-                        value = ( uintmax_t )( uintptr_t )va_arg( status->arg, void * );
-                        break;
-
-                    case E_intmax:
-                        value = va_arg( status->arg, uintmax_t );
+                        value = ( _OOCLIB_uxmax_t )( uintptr_t )va_arg( status->arg, void * );
                         break;
 
                     default:
@@ -409,40 +404,30 @@ const char * _OOCLIB_print( const char * spec, struct _OOCLIB_status_t * status 
             }
             else
             {
-                /* Integer conversions (signed) */
-                intmax_t value;
+                /* Integer conversions (signed): oocc#216, in 32 bits */
+                _OOCLIB_xmax_t value;
 
-                switch ( status->flags & ( E_char | E_short | E_long | E_llong | E_intmax ) )
+                switch ( status->flags & ( E_char | E_short | E_long ) )
                 {
                     case E_char:
                         /* oocc: signed char, not char: %hhd is signed where char isn't */
-                        value = ( intmax_t )( signed char )va_arg( status->arg, int );
+                        value = ( _OOCLIB_xmax_t )( signed char )va_arg( status->arg, int );
                         break;
 
                     case E_short:
-                        value = ( intmax_t )( short )va_arg( status->arg, int );
+                        value = ( _OOCLIB_xmax_t )( short )va_arg( status->arg, int );
                         break;
 
                     case 0:
-                        value = ( intmax_t )va_arg( status->arg, int );
+                        value = ( _OOCLIB_xmax_t )va_arg( status->arg, int );
                         break;
 
                     case E_long:
-                        value = ( intmax_t )va_arg( status->arg, long );
+                        value = ( _OOCLIB_xmax_t )va_arg( status->arg, long );
                         break;
-
-#ifndef _OOCLIB_NO_LLONG /* oocc */
-                    case E_llong:
-                        value = ( intmax_t )va_arg( status->arg, long long );
-                        break;
-#endif
 
                     case E_ptrdiff:
-                        value = ( intmax_t )va_arg( status->arg, ptrdiff_t );
-                        break;
-
-                    case E_intmax:
-                        value = va_arg( status->arg, intmax_t );
+                        value = ( _OOCLIB_xmax_t )va_arg( status->arg, ptrdiff_t );
                         break;
 
                     default:

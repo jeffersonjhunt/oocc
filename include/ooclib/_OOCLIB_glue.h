@@ -81,10 +81,10 @@ _OOCLIB_LOCAL _OOCLIB_size_t _OOCLIB_writelarge( struct _OOCLIB_file_t * stream,
 /* A system call that repositions within a file. Returns new offset on success,
    -1 / errno on error.
 */
-#ifndef _OOCLIB_NO_LLONG
+#ifndef _OOCLIB_FILE_OFFSET32
 _OOCLIB_LOCAL _OOCLIB_int_least64_t _OOCLIB_seek( struct _OOCLIB_file_t * stream, _OOCLIB_int_least64_t offset, int whence );
 #else
-/* oocc: no 64-bit integers */
+/* oocc: 32 bits, as before long long (oocc#216) */
 _OOCLIB_LOCAL _OOCLIB_int_least32_t _OOCLIB_seek( struct _OOCLIB_file_t * stream, _OOCLIB_int_least32_t offset, int whence );
 #endif
 

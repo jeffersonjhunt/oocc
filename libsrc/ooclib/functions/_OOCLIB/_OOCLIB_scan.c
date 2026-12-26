@@ -33,13 +33,18 @@
 /* oocc: a long constant, as _OOCLIB_print.h has them: 1<<16 is 0 where int is 16 bits */
 #define E_unsigned   (1L<<16)
 
+#define GET   _OOCLIB_scan_get
+#define UNGET _OOCLIB_scan_unget
+
 
 /* Helper function to get a character from the string or stream, whatever is
    used for input. When reading from a string, returns EOF on end-of-string
    so that handling of the return value can be uniform for both streams and
    strings.
+   oocc#216: GET() and UNGET() are the library's, not this module's, for the
+   64-bit conversions' module (_OOCLIB_scan_ll.c) too.
 */
-static int GET( struct _OOCLIB_status_t * status )
+int _OOCLIB_scan_get( struct _OOCLIB_status_t * status )
 {
     int rc = EOF;
 
@@ -68,7 +73,7 @@ static int GET( struct _OOCLIB_status_t * status )
 /* Helper function to put a read character back into the string or stream,
    whatever is used for input.
 */
-static void UNGET( int c, struct _OOCLIB_status_t * status )
+void _OOCLIB_scan_unget( int c, struct _OOCLIB_status_t * status )
 {
     if ( status->stream != NULL )
     {
@@ -212,14 +217,9 @@ const char * _OOCLIB_scan( const char * spec, struct _OOCLIB_status_t * status )
         case 'l':
             if ( *spec == 'l' )
             {
-#ifdef _OOCLIB_NO_LLONG
-                /* oocc: no long long: a bad conversion, so the scan stops here */
-                return NULL;
-#else
                 /* ll -> long long */
-                status->flags |= E_llong;
                 ++spec;
-#endif
+                goto llong;
             }
             else
             {
@@ -230,9 +230,18 @@ const char * _OOCLIB_scan( const char * spec, struct _OOCLIB_status_t * status )
             break;
 
         case 'j':
-            /* j -> intmax_t, which might or might not be long long */
-            status->flags |= E_intmax;
-            break;
+            /* j -> intmax_t, which is long long (oocc#216) */
+        llong:
+            /* oocc#216 (design D5): the 64-bit conversions are a module of
+            ** their own, which sets the hook when the program links it;
+            ** without it, a bad conversion, so the scan stops here
+            */
+            if ( _OOCLIB_scan_ll_hook != NULL )
+            {
+                return _OOCLIB_scan_ll_hook( spec, status );
+            }
+
+            return NULL;
 
         case 'z':
             /* z -> size_t, which might or might not be unsigned int */
@@ -511,7 +520,7 @@ const char * _OOCLIB_scan( const char * spec, struct _OOCLIB_status_t * status )
     if ( status->base != -1 )
     {
         /* integer conversion */
-        uintmax_t value = 0;         /* absolute value read */
+        _OOCLIB_uxmax_t value = 0;   /* absolute value read: oocc#216, in 32 bits */
         int prefix_parsed = 0;
         int sign = 0;
 
@@ -650,8 +659,8 @@ const char * _OOCLIB_scan( const char * spec, struct _OOCLIB_status_t * status )
         /* convert value to target type and assign to parameter */
         if ( !( status->flags & E_suppressed ) )
         {
-            switch ( status->flags & ( E_char | E_short | E_long | E_llong |
-                                       E_intmax | E_size | E_ptrdiff | E_pointer |
+            switch ( status->flags & ( E_char | E_short | E_long |
+                                       E_size | E_ptrdiff | E_pointer |
                                        E_unsigned ) )
             {
                 case E_char:
@@ -684,24 +693,6 @@ const char * _OOCLIB_scan( const char * spec, struct _OOCLIB_status_t * status )
 
                 case E_long | E_unsigned:
                     *( va_arg( status->arg,      unsigned long * ) ) = ( unsigned long )( value * sign );
-                    break;
-
-#ifndef _OOCLIB_NO_LLONG /* oocc */
-                case E_llong:
-                    *( va_arg( status->arg,          long long * ) ) = ( long long )( value * sign );
-                    break;
-
-                case E_llong | E_unsigned:
-                    *( va_arg( status->arg, unsigned long long * ) ) = ( unsigned long long )( value * sign );
-                    break;
-#endif
-
-                case E_intmax:
-                    *( va_arg( status->arg,           intmax_t * ) ) = ( intmax_t )( value * sign );
-                    break;
-
-                case E_intmax | E_unsigned:
-                    *( va_arg( status->arg,          uintmax_t * ) ) = ( uintmax_t )( value * sign );
                     break;
 
                 case E_size:

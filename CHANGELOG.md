@@ -5,6 +5,33 @@ tag's Gitea release.
 
 ## Unreleased
 
+- **`long long`, C99's 64-bit integer** (oocc#123, oocc#216). The type, signed and unsigned, with every operator,
+  conversion and constant: inline but for `*`, `/` and `%`, which call the runtime's 64-bit helpers
+  (`libsrc/rt816ll.s`) unless the right operand is a constant power of two; arguments in 8-byte slots, results by a
+  hidden address, and `rq`, the direct page's `$22-$29`, a 64-bit accumulator (spec/abi-65816.md). The
+  preprocessor's `#if` arithmetic is 64 bits, as C99's `intmax_t`. Under `--standard c99`, an unsuffixed decimal
+  constant from 2^31 to 2^32-1 is a `long long`, as C99 has it; the default mode keeps it `unsigned long` with its
+  warning. The library: `<stdint.h>`'s 64-bit types and `INT64_C`/`UINT64_C`, `<limits.h>`'s `LLONG_MIN`,
+  `LLONG_MAX` and `ULLONG_MAX` (they were `long`'s values), `strtoll`, `strtoull`, `atoll`, `llabs` and `lldiv`, and
+  `printf`'s and `scanf`'s `ll`. `intmax_t` and `uintmax_t` are now 64 bits, so `%jd`, `PRIdMAX`, `imaxabs`,
+  `imaxdiv` (new), `strtoimax` and `strtoumax` are too: an object built against 1.13 that calls those three must be
+  rebuilt, their results now by the hidden address, and so must one that uses `intmax_t` or `uintmax_t` otherwise:
+  that passes one to `printf` or `scanf` (`%jd`, `PRIdMAX`, `SCNdMAX`) or keeps one in a struct it shares, as its
+  `intmax_t` was 4 bytes. The 64-bit conversions are modules of their own, linked when a
+  program passes a `long long` (`printf`'s) or a pointer to one (`scanf`'s) to a variadic or unprototyped function:
+  1.7 KB and 1.2 KB in MEDIUM, 2.2 KB and 1.4 KB in LARGE, with the runtime's helpers, 0.5 KB, in a program that
+  links `printf` or `scanf` already (one without stdio links it too: 6.7 KB and 10.9 KB in MEDIUM, measured; see
+  doc/guide/cc65.md); and when a literal format with `ll` or `j` is given to the `printf` or `scanf` families or a
+  function with the `format` attribute, whatever its arguments' types. A program that passes neither links nothing
+  new, and its `%lld` is printed as it stands. The library's headers declare their 64-bit parts in every mode, and
+  `--standard c89`'s `long long` warning isn't given in them, as gcc keeps quiet in a system header: a C89 program
+  includes them under `--warnings-as-errors`. `%d`, `%ld`, `strtol`, `atoi` and `atol` are
+  unchanged, byte for byte; `printf`'s own module, which every program that prints links, is 5 bytes larger in
+  MEDIUM and 13 smaller in LARGE, and `scanf`'s 136 and 202 smaller (the hook's test in, the `j` cases out, to the
+  64-bit modules). The
+  format warning checks `ll` and `j`. doc/guide/cc65.md and ooclib.md; `test/oocc/c/llprintf.c` and `llscan.c`,
+  compared with the host's gcc build under run816, on the OO-2 and under OODOS, `test/oocc/c/noll.c`'s map,
+  `test/oocc/err/llfmt.c`, and the differential suite's `llong` programs.
 - **`-W +port32` for `long long`** (oocc#211). Arithmetic done in 16 or 32 bits whose result becomes a `long long`
   warns (`long long t = a_long * b_long`; write `(long long) a_long * b_long`), as does a `long long` stored,
   passed, returned or compound-assigned into a narrower integer where bits may be lost (not into a `_Bool`), and

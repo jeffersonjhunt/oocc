@@ -31,6 +31,7 @@
 typedef struct FmtCheck FmtCheck;
 struct FmtCheck {
     unsigned    Kind;           /* FMT_PRINTF or FMT_SCANF (declattr.h) */
+    int         Warn;           /* oocc#216: the format warning is on */
     unsigned    FmtArg;         /* The format's argument, from 1; 0: no check */
     unsigned    FirstArg;       /* The first argument it formats, 0 for none */
     char*       Fmt;            /* The format, if it is a string literal */

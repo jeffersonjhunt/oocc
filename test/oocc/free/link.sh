@@ -7,6 +7,7 @@
 # name, instead of being pulled in from elsewhere.
 # And no module has static data (spec/abi-65816.md 9.7): a member with bytes in any segment but LIBCODE, its code,
 # fails, by od65's segment sizes.
+# And a program that passes a long long, or a pointer to one, to a variadic function links (oocc#216).
 # And a program that calls a function the library leaves out (strtok, strerror, the _s functions but strnlen_s,
 # cc65's extras: doc/oodos.md) fails to link against it alone, as does an object of the other model.
 #
@@ -83,6 +84,20 @@ if [ -z "$2" ]; then
     else
         bad "a call to strtok failed to link, but not for strtok"
         cat "$W/out.log"
+    fi
+    # oocc#216: a long long, and a pointer to one, passed to a variadic function link against the library alone: the
+    # compiler's imports of printf's and scanf's 64-bit conversions (design D5) are met by free/llhooks.s
+    printf 'long log2 (int f, ...);\nint start (void) { long long v = 5; return (int) log2 (1, v, &v); }\nlong log2 (int f, ...) { return f; }\n' >"$W/ll.c"
+    # shellcheck disable=SC2086 # MODEL is words
+    "$BIN/cc65" $MODEL -O -I "$R/include" -o "$W/ll.s" "$W/ll.c"
+    "$BIN/ca65" -o "$W/ll.o" "$W/ll.s"
+    if ! grep -q 'forceimport.*__ooclib_print_ll' "$W/ll.s" || ! grep -q 'forceimport.*__ooclib_scan_ll' "$W/ll.s"; then
+        bad "a long long and a pointer to one passed to a variadic function didn't import __ooclib_print_ll and _scan_ll"
+    elif "$BIN/ld65" -C "$W/out.cfg" -o "$W/ll.bin" "$W/ll.o" "$LIB" >"$W/ll.log" 2>&1; then
+        ok
+    else
+        bad "a long long passed to a variadic function didn't link against the library alone"
+        cat "$W/ll.log"
     fi
     # The other model's object: refused by its marker, which this library doesn't export (spec/abi-65816.md 9.1)
     case ${OOCC_MODEL:-medium} in

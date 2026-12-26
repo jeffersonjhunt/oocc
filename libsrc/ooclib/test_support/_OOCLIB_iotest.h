@@ -189,8 +189,6 @@
 #endif
 
 
-/* oocc: no long long */
-#ifndef _OOCLIB_NO_LLONG
 #if ULLONG_MAX >> 63 == 1
 
 #define ULLONG_DIG 20
@@ -223,5 +221,4 @@
 
 #error Unsupported width of 'long long' (neither 64 nor 128 bit).
 
-#endif
 #endif

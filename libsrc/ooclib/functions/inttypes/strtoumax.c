@@ -22,7 +22,7 @@ uintmax_t strtoumax( const char * _OOCLIB_restrict nptr, char ** _OOCLIB_restric
         return 0;
     }
 
-    rc = _OOCLIB_strtox_main( &p, ( unsigned )base, ( uintmax_t )UINTMAX_MAX, ( uintmax_t )UINTMAX_MAX, &sign );
+    rc = _OOCLIB_strtox_ll( &p, ( unsigned )base, ( uintmax_t )UINTMAX_MAX, ( uintmax_t )UINTMAX_MAX, &sign );
 
     if ( endptr != NULL )
     {
