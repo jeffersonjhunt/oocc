@@ -21,11 +21,12 @@
 # test/oocc/err/fpcast.c (a file the compiler refuses). test/oodos's C files include branches.c (oocc#181): a
 # function of many branches, compiled at `-t oodos -O` whatever its place in the list (FIXED, below), which
 # CC65.816 took past the limit below while PromoteSlots, an -O pass, searched the function for every branch's
-# target from every insn. And long long (oocc#123, design revision 3's T2): test/oocc/c/llong.c, llongtable.c,
-# llongfold.c, llongmul.c and llrq.c, test/oocc/err/llerr.c and llwarn.c, and test/oocc/c/llconst.c and
-# llswitch.c in both models (FIXED: -t oodos -O, LARGE, and -O, MEDIUM), the constants whose high words a
-# CC65.816 that held them in its host's 32-bit long would lose. "all", the default, adds test/corpus/ref,
-# test/corpus/val, test/corpus/misc and test/oocc/err: every C file there.
+# target from every insn. And long long (oocc#123, design revision 3's T2): test/oocc/c/llong.c, llongfold.c,
+# llongmul.c and llrq.c, test/oocc/err/llerr.c and llwarn.c, and test/oocc/c/llconst.c and llswitch.c in both
+# models (FIXED: -t oodos -O, LARGE, and -O, MEDIUM), the constants whose high words a CC65.816 that held them in
+# its host's 32-bit long would lose. "all", the default, adds test/oocc/c/llongtable.c (every operator on every
+# pair of types: about 27,000 million cycles at -t oodos -O, a third of the subset's, so it is left to "all", the
+# owner's choice), test/corpus/ref, test/corpus/val, test/corpus/misc and test/oocc/err: every C file there.
 #
 # One run there is expected to differ, by a limit doc/oodos.md gives: test/oocc/err/bigfunc.c's body is one line of
 # 139,267 bytes once its macros are expanded, more than a string can be in CC65.816 (32,768 bytes), so on the OO-2
@@ -100,13 +101,13 @@ test/oocc/c/llswitch.c:-t oodos -O
 test/oocc/c/llswitch.c:-O"
 (
     cd "$R"
-    ls test/oodos/*.c test/oocc/c/llong.c test/oocc/c/llongtable.c test/oocc/c/llongfold.c test/oocc/c/llongmul.c \
-        test/oocc/c/llrq.c | grep -v -x -F "$(echo "$FIXED" | cut -d: -f1)"
+    ls test/oodos/*.c test/oocc/c/llong.c test/oocc/c/llongfold.c test/oocc/c/llongmul.c test/oocc/c/llrq.c | grep -v -x -F "$(echo "$FIXED" | cut -d: -f1)"
     echo test/corpus/val/float-const-convert.c
     echo test/oocc/err/fpcast.c
     echo test/oocc/err/llerr.c
     echo test/oocc/err/llwarn.c
-    [ "$SUBSET" = subset ] || ls test/corpus/ref/*.c test/corpus/val/*.c test/corpus/misc/*.c test/oocc/err/*.c
+    [ "$SUBSET" = subset ] || ls test/oocc/c/llongtable.c test/corpus/ref/*.c test/corpus/val/*.c test/corpus/misc/*.c \
+        test/oocc/err/*.c
 ) | awk '!seen[$0]++' >"$W/files"
 nfiles=$(wc -l <"$W/files")
 
