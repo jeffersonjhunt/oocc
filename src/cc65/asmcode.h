@@ -79,6 +79,11 @@ void MoveCode (const CodeMark* Start, const CodeMark* End, const CodeMark* Targe
 ** (before) Target. The code marks aren't updated.
 */
 
+void MoveCodeAhead (const CodeMark* Start, const CodeMark* End, const CodeMark* Target);
+/* oocc#122: MoveCode, the labels on the entry at Target then on the first of
+** the code moved, so that a jump to Target runs it
+*/
+
 int CodeRangeIsEmpty (const CodeMark* Start, const CodeMark* End);
 /* Return true if the given code range is empty (no code between Start and End) */
 
