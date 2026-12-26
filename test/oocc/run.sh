@@ -65,6 +65,7 @@
 # test/oocc/err/port32.c must warn on each line it marks, and port32ok.c on none (oocc#120, -W +port32).
 # test/oocc/err/port32byte.c must warn on each line it marks, and port32byteok.c on none (oocc#175: a wider value into
 # a one-byte enum), and neither with --int-enums.
+# test/oocc/err/port32ll.c must warn on each line it marks and on none of its others (oocc#211, long long).
 # c/intenums.c runs again compiled with --int-enums -DINT_ENUMS, and built so by cl65, every enum type int (oocc#173);
 # so does c/negenums.c, negative enum constants followed by implied ones (oocc#180), but not through cl65; and
 # c/llconst.c under --standard c99 -DSTD_C99 (oocc#123), its unsuffixed decimals over 2^31 - 1 long long;
@@ -1032,6 +1033,20 @@ if [ -n "$want" ] && [ "$got" = "$want" ] &&
 else
     echo "err/port32byte.c: expected warnings on '$want', got '$got': $msgs; by default: $def; with --int-enums: $ie;" \
         "port32byteok.c: $ok"
+    fail=$((fail + 1))
+fi
+# test/oocc/err/port32ll.c (oocc#211: arithmetic in 16 or 32 bits stored into a long long, a long long stored into a
+# narrower integer) must compile with -W +port32, warning on exactly the lines it marks WARN, once each, and nothing
+# else (its safe look-alikes are in the same file); with no option, with no message.
+want=$(grep -n '/\* WARN \*/' "$H/err/port32ll.c" | cut -d: -f1 | tr '\n' ' ')
+msgs=$("$BIN/cc65" $MODEL $OOCC_OPT $INC -W +port32 -o "$W/port32ll.s" "$H/err/port32ll.c" 2>&1) || msgs="failed: $msgs"
+def=$("$BIN/cc65" $MODEL $OOCC_OPT $INC -o "$W/port32lld.s" "$H/err/port32ll.c" 2>&1) || def="failed: $def"
+got=$(echo "$msgs" | sed -n 's/^.*port32ll\.c:\([0-9]*\): Warning: .*/\1/p' | sort -n | tr '\n' ' ')
+if [ -n "$want" ] && [ "$got" = "$want" ] &&
+    [ -z "$(echo "$msgs" | grep -v 'port32ll\.c:[0-9]*: Warning: ')" ] && [ -z "$def" ]; then
+    pass=$((pass + 1))
+else
+    echo "err/port32ll.c: expected warnings on '$want', got '$got': $msgs; by default: $def"
     fail=$((fail + 1))
 fi
 # test/oocc/err/intenums.c (oocc#173) must compile with --int-enums, warning that an enum keeps its type on exactly the
