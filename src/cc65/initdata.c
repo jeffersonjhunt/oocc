@@ -131,7 +131,9 @@ struct InitPiece {
         } D;
         struct {                        /* IP_CONSTS, IP_BYTES */
             unsigned char* Bytes;       /* Low byte first */
-            unsigned char* Sizes;       /* IP_CONSTS: each constant's bytes */
+            unsigned char* Sizes;       /* IP_CONSTS: each constant's bytes,
+                                        ** 2 bits each (RunSize)
+                                        */
             unsigned    Count;          /* IP_CONSTS: its constants */
             unsigned    Cap;            /* Room in Bytes and Sizes */
         } B;
@@ -150,8 +152,8 @@ struct InitImage {
     InitImage*      Prev;               /* The image this one is within */
 };
 
-/* The most bytes a run of constants holds: a large table is held in pieces
-** of this size, none moved again as it grows (CC65.816's heap)
+/* The most bytes a run of constants holds: a large table is held in runs of
+** this size, so that no block of CC65.816's heap grows past it
 */
 #define RUN_MAX         256
 
@@ -249,9 +251,26 @@ static void RunRoom (InitPiece* P, unsigned Need)
         }
         P->U.B.Bytes = xrealloc (P->U.B.Bytes, P->U.B.Cap);
         if (P->Kind == IP_CONSTS) {
-            P->U.B.Sizes = xrealloc (P->U.B.Sizes, P->U.B.Cap);
+            P->U.B.Sizes = xrealloc (P->U.B.Sizes, (P->U.B.Cap + 3) / 4);
         }
     }
+}
+
+
+
+static unsigned RunSize (const InitPiece* P, unsigned K)
+/* A run's constant K's bytes: 1, 2 or 4 */
+{
+    return 1U << ((P->U.B.Sizes[K / 4] >> (2 * (K % 4))) & 3);
+}
+
+
+
+static void SetRunSize (InitPiece* P, unsigned K, unsigned Size)
+{
+    unsigned Shift = 2 * (K % 4);
+    unsigned Code  = (Size == 1)? 0 : (Size == 2)? 1 : 2;
+    P->U.B.Sizes[K / 4] = (unsigned char) ((P->U.B.Sizes[K / 4] & ~(3U << Shift)) | (Code << Shift));
 }
 
 
@@ -298,7 +317,7 @@ static InitPiece* PartOf (const InitPiece* P, unsigned long Lo, unsigned long Hi
                 HiCut = 1;
             }
             if (K < P->U.B.Count) {
-                At += P->U.B.Sizes[K];
+                At += RunSize (P, K);
             }
         }
         if (!LoCut || !HiCut) {
@@ -311,8 +330,11 @@ static InitPiece* PartOf (const InitPiece* P, unsigned long Lo, unsigned long Hi
         N->U.B.Bytes[I - Lo] = PieceByte (P, I);
     }
     if (First < Last) {
+        unsigned K;
         N->U.B.Count = Last - First;
-        memcpy (N->U.B.Sizes, P->U.B.Sizes + First, N->U.B.Count);
+        for (K = First; K < Last; ++K) {
+            SetRunSize (N, K - First, RunSize (P, K));
+        }
     }
     return N;
 }
@@ -387,7 +409,7 @@ static int JoinRun (InitPiece* Run, InitPiece* P, int Front)
 ** P is freed).
 */
 {
-    unsigned Size, Count;
+    unsigned Size, Count, K;
     if (Run == 0 || P->Kind != IP_CONSTS || Run->Kind != IP_CONSTS || Run->Size + P->Size > RUN_MAX ||
         (Front? P->Offs + P->Size != Run->Offs : Run->Offs + Run->Size != P->Offs)) {
         return 0;
@@ -398,12 +420,18 @@ static int JoinRun (InitPiece* Run, InitPiece* P, int Front)
     if (Front) {
         memmove (Run->U.B.Bytes + P->Size, Run->U.B.Bytes, Run->Size);
         memcpy (Run->U.B.Bytes, P->U.B.Bytes, P->Size);
-        memmove (Run->U.B.Sizes + P->U.B.Count, Run->U.B.Sizes, Run->U.B.Count);
-        memcpy (Run->U.B.Sizes, P->U.B.Sizes, P->U.B.Count);
+        for (K = Run->U.B.Count; K > 0; --K) {
+            SetRunSize (Run, K - 1 + P->U.B.Count, RunSize (Run, K - 1));
+        }
+        for (K = 0; K < P->U.B.Count; ++K) {
+            SetRunSize (Run, K, RunSize (P, K));
+        }
         Run->Offs = P->Offs;
     } else {
         memcpy (Run->U.B.Bytes + Run->Size, P->U.B.Bytes, P->Size);
-        memcpy (Run->U.B.Sizes + Run->U.B.Count, P->U.B.Sizes, P->U.B.Count);
+        for (K = 0; K < P->U.B.Count; ++K) {
+            SetRunSize (Run, Run->U.B.Count + K, RunSize (P, K));
+        }
     }
     Run->Size     = Size;
     Run->U.B.Count = Count;
@@ -549,7 +577,7 @@ static void WriteImage (InitImage* I, unsigned long Size)
             case IP_CONSTS:
                 N = 0;
                 for (E = 0; E < P->U.B.Count; ++E) {
-                    unsigned Size = P->U.B.Sizes[E];
+                    unsigned Size = RunSize (P, E);
                     unsigned long V = 0;
                     unsigned B;
                     for (B = Size; B > 0; --B) {
@@ -717,11 +745,26 @@ static void AddConst (CGFlags Flags, unsigned long Val)
 /* oocc#122: a constant, of the size its flags give, into the image */
 {
     unsigned Size = ((Flags & CF_TYPEMASK) == CF_CHAR)? 1 : ((Flags & CF_TYPEMASK) == CF_INT)? 2 : 4;
-    InitPiece* P = NewPiece (IP_CONSTS, Image->Cur, Size);
+    unsigned Count = CollCount (&Image->Pieces);
+    InitPiece* P = Count? CollAtUnchecked (&Image->Pieces, Count - 1) : 0;
     unsigned B;
+    if (P && P->Kind == IP_CONSTS && P->Offs + P->Size == Image->Cur && P->Size + Size <= RUN_MAX) {
+        /* The next of the run at the image's end, as AddPiece would join it,
+        ** without a piece of its own
+        */
+        RunRoom (P, (unsigned) P->Size + Size);
+        SetRunSize (P, P->U.B.Count++, Size);
+        for (B = 0; B < Size; ++B) {
+            P->U.B.Bytes[P->Size + B] = (unsigned char) (Val >> (8 * B));
+        }
+        P->Size    += Size;
+        Image->Cur += Size;
+        return;
+    }
+    P = NewPiece (IP_CONSTS, Image->Cur, Size);
     RunRoom (P, Size);
-    P->U.B.Count    = 1;
-    P->U.B.Sizes[0] = (unsigned char) Size;
+    P->U.B.Count = 1;
+    SetRunSize (P, 0, Size);
     for (B = 0; B < Size; ++B) {
         P->U.B.Bytes[B] = (unsigned char) (Val >> (8 * B));
     }
