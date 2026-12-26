@@ -5,6 +5,9 @@ tag's Gitea release.
 
 ## Unreleased
 
+- **A designator may name a member of an anonymous struct or union** (oocc#221): `.b` in `struct s { int a; union {
+  int b; char c; }; } x = { .b = 1 };` was refused, "has no member named"; it now names `b`, through anonymous
+  members nested in each other too, and the elements after it go on in the anonymous member, as in C11 and gcc.
 - **CC65.816 compiles compare-rev12.c and compare-rev31.c at `-O` in time** (oocc#212): AWidths, which the -O passes
   ask where A is 8 bits wide, searched the whole function for every branch's target, so the cost grew with the
   cube of the function's size and CC65.816 on the OO-2 ran past `test/oodos/cc.sh`'s limit of 40,000 million cycles.
