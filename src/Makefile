@@ -86,6 +86,10 @@ CFLAGS += -MMD -MP -O3 -I common \
 
 LDLIBS += -lm
 
+# oocc#123: a compile-time value (IValT, 64 bits on every host) printed with a narrower format is an error, on a
+# 64-bit host as on a 32-bit one
+../wrk/cc65/%.o ../wrk/common/%.o: CFLAGS += -Werror=format
+
 ifdef CMD_EXE
   EXE_SUFFIX=.exe
 endif

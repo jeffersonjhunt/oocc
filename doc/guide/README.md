@@ -36,4 +36,5 @@ W65C816S in native mode, with its own C library. The tools keep cc65's names. Ea
 oocc is its own fork of cc65 (README.md, "Origins"). It compiles for the 65816 alone: cc65's 6502 code generator,
 its 6502 targets and libraries, the other CPUs, the o65 and Atari formats, and the tools sim65, da65, grc65, sp65,
 co65 and chrcvt65 are gone. ca65 and ld65 still assemble and link for the 6502, 65C02 and W65C02, in the `bin` format.
-There is no floating point yet (stage CF) and no `long long`.
+There is no floating point yet (stage CF). `long long` is 64 bits since 1.14, all its operators with it; its
+library functions (`strtoll`, printf's `ll`) come with the library's next stage (oocc#123).

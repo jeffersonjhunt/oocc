@@ -372,13 +372,13 @@ static void OpAssignBitField (const GenDesc* Gen, ExprDesc* Expr, const char* Op
                         ** the standard.
                         */
                         if (Expr2.IVal < 0) {
-                            Warning ("Negative shift count %ld treated as %u for %s",
-                                     Expr2.IVal,
+                            Warning ("Negative shift count %s treated as %u for %s",
+                                     IValStr (Expr2.IVal),
                                      (unsigned)Expr2.IVal & (ExprBits - 1),
                                      GetBasicTypeName (CalType));
-                        } else if (Expr2.IVal >= (long)ExprBits) {
-                            Warning ("Shift count %ld >= width of %s treated as %u",
-                                     Expr2.IVal,
+                        } else if (Expr2.IVal >= (IValT) ExprBits) {
+                            Warning ("Shift count %s >= width of %s treated as %u",
+                                     IValStr (Expr2.IVal),
                                      GetBasicTypeName (CalType),
                                      (unsigned)Expr2.IVal & (ExprBits - 1));
                         }
@@ -387,8 +387,8 @@ static void OpAssignBitField (const GenDesc* Gen, ExprDesc* Expr, const char* Op
                         Expr2.IVal &= ExprBits - 1;
 
                         /* Additional check for bit-fields */
-                        if (Expr2.IVal >= (long)Expr->Type->A.B.Width) {
-                            Warning ("Shift count %ld >= width of bit-field", Expr2.IVal);
+                        if (Expr2.IVal >= (IValT) Expr->Type->A.B.Width) {
+                            Warning ("Shift count %s >= width of bit-field", IValStr (Expr2.IVal));
                         }
                     }
                 }
@@ -491,6 +491,7 @@ static void OpAssignArithmetic (const GenDesc* Gen, ExprDesc* Expr, const char* 
     CodeMark PushPos;
 
     CGFlags Flags;
+    CGFlags OpFlags;            /* oocc#123: the type the operation was done in */
     int MustScale;
 
     ED_Init (&Expr2);
@@ -498,6 +499,7 @@ static void OpAssignArithmetic (const GenDesc* Gen, ExprDesc* Expr, const char* 
 
     /* Determine code generator flags */
     Flags = CG_TypeOf (Expr->Type);
+    OpFlags = Flags;
 
     /* Determine the type of the lhs */
     MustScale = Gen != 0 && (Gen->Func == g_add || Gen->Func == g_sub) &&
@@ -591,13 +593,13 @@ static void OpAssignArithmetic (const GenDesc* Gen, ExprDesc* Expr, const char* 
                         ** the standard.
                         */
                         if (Expr2.IVal < 0) {
-                            Warning ("Negative shift count %ld treated as %u for %s",
-                                     Expr2.IVal,
+                            Warning ("Negative shift count %s treated as %u for %s",
+                                     IValStr (Expr2.IVal),
                                      (unsigned)Expr2.IVal & (ExprBits - 1),
                                      GetBasicTypeName (CalType));
-                        } else if (Expr2.IVal >= (long)ExprBits) {
-                            Warning ("Shift count %ld >= width of %s treated as %u",
-                                     Expr2.IVal,
+                        } else if (Expr2.IVal >= (IValT) ExprBits) {
+                            Warning ("Shift count %s >= width of %s treated as %u",
+                                     IValStr (Expr2.IVal),
                                      GetBasicTypeName (CalType),
                                      (unsigned)Expr2.IVal & (ExprBits - 1));
                         }
@@ -606,9 +608,9 @@ static void OpAssignArithmetic (const GenDesc* Gen, ExprDesc* Expr, const char* 
                         Expr2.IVal &= ExprBits - 1;
 
                         /* Additional check for bit width */
-                        if (Expr2.IVal >= (long)BitSizeOf (Expr->Type)) {
-                            Warning ("Shift count %ld >= width of %s",
-                                     Expr2.IVal, GetBasicTypeName (Expr->Type));
+                        if (Expr2.IVal >= (IValT) BitSizeOf (Expr->Type)) {
+                            Warning ("Shift count %s >= width of %s",
+                                     IValStr (Expr2.IVal), GetBasicTypeName (Expr->Type));
                         }
                     }
                 }
@@ -623,6 +625,7 @@ static void OpAssignArithmetic (const GenDesc* Gen, ExprDesc* Expr, const char* 
                     unsigned CalFlags = CG_TypeOf (ArithmeticConvert (Expr->Type, Expr2.Type));
                     g_typecast (CalFlags, Flags);
                     Gen->Func (CalFlags | CF_CONST, Expr2.IVal);
+                    OpFlags = CalFlags;
                 } else {
                     Gen->Func (Flags | CF_CONST, Expr2.IVal);
                 }
@@ -632,6 +635,26 @@ static void OpAssignArithmetic (const GenDesc* Gen, ExprDesc* Expr, const char* 
 
             /* If necessary, load the value into the primary register */
             LoadExpr (CF_NONE, &Expr2);
+
+            /* oocc#123: a long long shift count is its low word, and a long
+            ** long shifted by an int count stays one (the count in A)
+            */
+            if ((Gen->Func == g_asl || Gen->Func == g_asr) && IsClassInt (Expr2.Type) &&
+                (IsRankLongLong (Expr2.Type) || IsRankLongLong (Expr->Type))) {
+                if (IsRankLongLong (Expr2.Type)) {
+                    g_regint (CG_TypeOf (Expr2.Type));
+                    Expr2.Type = type_uint;
+                }
+                if (IsRankLongLong (Expr->Type)) {
+                    Gen->Func (Flags, 0);
+                    goto Stored;
+                }
+            }
+            /* oocc#123: a pointer stepped by a long long, by its low half */
+            if (MustScale && IsClassInt (Expr2.Type) && IsRankLongLong (Expr2.Type)) {
+                g_reglong (CG_TypeOf (Expr2.Type));
+                Expr2.Type = IsSignUnsigned (Expr2.Type)? type_ulong : type_long;
+            }
 
             if (MustScale && LongPtr (Expr->Type)) {
                 /* oocc: in the large data model the pointer is a long: rhs
@@ -662,13 +685,22 @@ static void OpAssignArithmetic (const GenDesc* Gen, ExprDesc* Expr, const char* 
                     Gen->Func (ResFlags, 0);
                     g_tobool (ResFlags);
                 } else {
-                    Gen->Func (g_typeadjust (Flags, CG_TypeOf (Expr2.Type)), 0);
+                    OpFlags = g_typeadjust (Flags, CG_TypeOf (Expr2.Type));
+                    Gen->Func (OpFlags, 0);
                 }
             }
 
         }
     }
 
+    /* oocc#123: an operation done in long long, made the target's type (a
+    ** narrower one's store takes only the low part, which rq doesn't give)
+    */
+    if ((OpFlags & CF_TYPEMASK) == CF_LLONG && (Flags & CF_TYPEMASK) != CF_LLONG) {
+        g_typecast (Flags & (CF_TYPEMASK | CF_UNSIGNED), OpFlags & (CF_TYPEMASK | CF_UNSIGNED));
+    }
+
+Stored:
     /* Generate a store instruction */
     Store (Expr, 0);
 
@@ -849,7 +881,8 @@ void OpAddSubAssign (const GenDesc* Gen, ExprDesc *Expr, const char* Op)
                 /* lhs is a pointer, scale rhs (oocc: in the large data model
                 ** as the long the cast above made it)
                 */
-                g_scale (LongPtr (Expr->Type)? (lflags & (CF_TYPEMASK | CF_UNSIGNED)) : CG_TypeOf (Expr2.Type),
+                g_scale (LongPtr (Expr->Type)? (lflags & (CF_TYPEMASK | CF_UNSIGNED)) :
+                         IsRankLongLong (Expr2.Type)? CF_INT : CG_TypeOf (Expr2.Type),
                          CheckedSizeOf (Indirect (Expr->Type)));
             }
         }

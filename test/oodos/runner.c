@@ -12,7 +12,18 @@
 ** folder becomes PATH (chdir), and so the folder of the programs after it, or
 ** the runner says "runner: can't cd to PATH" and ends with 255 (the -s count
 ** doesn't count it, so it is done after a restart too; test/oodos/asm.sh runs
-** test/asm's commands in their own folders by it). For each run it says
+** test/asm's commands in their own folders by it). A line "mem PATH" isn't a
+** run either (oocc#123): the runner says what MEM_INFO gives before PATH is
+** loaded and again once PROC_START has loaded it, before it has run (PROC_LIST
+** says it has had no ticks; it is started with no command line and collected
+** by PROC_WAIT), so the memory a program has for its heap is OODOS's own
+** figure, not one worked out from the file:
+**
+**     mem: before PATH: free F pages, the longest in a bank L, the runner holds H
+**     mem: PATH loaded: free F pages, the longest in a bank L, its ticks T
+**
+** (test/oodos/cc.sh's figures). The host's build says nothing for it, as the
+** other lines outside a run aren't compared. For each run it says
 **
 **     run: LINE
 **     ... what the program says ...
@@ -124,6 +135,69 @@ static unsigned Run (const char* Path, const char* Args, unsigned* Code, unsigne
     return E;
 }
 
+/* "mem PATH" (oocc#123): MEM_INFO before PATH is loaded, and once PROC_START
+** has loaded it, while it hasn't run. The calls of OODOS 2.3's interface 2
+** that oodos.h doesn't name, from the OODOS 2.x Programmer's Guide.
+*/
+#define R_PROC_START    0x0404u
+#define R_PROC_WAIT     0x0405u
+#define R_PROC_LIST     0x0407u
+
+struct r_proc_wait {
+    unsigned len, flags, id, code, how, out;
+};
+struct r_proc_entry {
+    unsigned char id, parent, state, flags;
+    char          name[16];
+    unsigned long ticks;
+};
+struct r_proc_list {
+    unsigned            len, count;
+    struct r_proc_entry e[8];
+};
+
+static void Mem (const char* Path)
+{
+    struct oodos_mem_info I;
+    struct oodos_proc_run B;
+    struct r_proc_wait    W;
+    static struct r_proc_list L;
+    unsigned              E, Id, K;
+    long                  Ticks = -1;
+
+    I.len = sizeof (I);
+    oodos_callp (MEM_INFO, &I);
+    printf ("mem: before %s: free %u pages, the longest in a bank %u, the runner holds %u\n",
+            Path, I.free, I.largest1, I.held);
+    B.len = sizeof (B);
+    B.flags = 0;
+    B.path = Path;
+    B.args = 0;
+    fflush (stdout);
+    if ((E = oodos_callp (R_PROC_START, &B)) != 0) {
+        printf ("mem: %s: PROC_START error %u\n", Path, E);
+        return;
+    }
+    Id = oodos_a;
+    I.len = sizeof (I);
+    oodos_callp (MEM_INFO, &I);
+    L.len = sizeof (L);
+    if (oodos_callp (R_PROC_LIST, &L) == 0) {
+        for (K = 0; K < L.count && K < sizeof (L.e) / sizeof (L.e[0]); ++K) {
+            if (L.e[K].id == Id) {
+                Ticks = (long) L.e[K].ticks;
+            }
+        }
+    }
+    printf ("mem: %s loaded: free %u pages, the longest in a bank %u, its ticks %ld\n",
+            Path, I.free, I.largest1, Ticks);
+    W.len = sizeof (W);
+    W.flags = 0;
+    W.id = Id;
+    oodos_callp (R_PROC_WAIT, &W);
+    fflush (stdout);
+}
+
 #endif
 
 
@@ -169,6 +243,12 @@ int main (int argc, char** argv)
                 printf ("runner: can't cd to %s\n", Line + 3);
                 return 255;
             }
+            continue;
+        }
+        if (strncmp (Line, "mem ", 4) == 0) {
+#ifndef RUNNER_HOST
+            Mem (Line + 4);
+#endif
             continue;
         }
         if (Skip > 0) {

@@ -24,8 +24,9 @@ the descriptors stdio's streams have (`read` and `write` give an `ssize_t`, 32 b
 `realpath`, `spawnv` and `spawnvp`, `getenv`, `setenv` and `unsetenv`: [doc/oodos.md](../oodos.md), "Files, the
 console and the rest".
 
-What isn't there: floating point (`math.h` and `printf`'s `%f`, `%e` and `%g`, until stage CF), `long long`, and
-`ldiv` and `imaxdiv` (which return 8-byte structs).
+What isn't there: floating point (`math.h` and `printf`'s `%f`, `%e` and `%g`, until stage CF), `long long`'s
+functions (`strtoll`, `llabs`, and `printf`'s and `scanf`'s `ll`: `printf` prints `%lld` as it stands, its argument
+consumed, and `scanf` stops there), and `ldiv` and `imaxdiv` (which return 8-byte structs).
 
 The library's origins, its configuration, the bugs fixed, its choices where C leaves one, and its known limits are
 in [libsrc/ooclib/README.md](../../libsrc/ooclib/README.md). What an OODOS program links, its files, console, heap and

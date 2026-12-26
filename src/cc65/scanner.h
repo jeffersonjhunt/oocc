@@ -215,7 +215,7 @@ struct Literal;
 typedef struct Token Token;
 struct Token {
     token_t         Tok;        /* The token itself */
-    long            IVal;       /* The integer attribute */
+    IValT           IVal;       /* The integer attribute (oocc#123: 64 bits) */
     int             Cooked;     /* The "cooked" flag for char constants */
     Double          FVal;       /* The float attribute */
     struct Literal* SVal;       /* String literal is any */
@@ -235,7 +235,7 @@ extern int      PPParserRunning;    /* Is tokenizer used by the preprocessor */
 typedef struct SeenTok SeenTok;
 struct SeenTok {
     token_t         Tok;        /* The token */
-    long            IVal;       /* Its integer attribute */
+    IValT           IVal;       /* Its integer attribute */
     ident           Ident;      /* Its identifier, if IDENT */
     const Type*     Type;       /* Its type, if an integer constant */
 };

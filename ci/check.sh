@@ -188,6 +188,9 @@ step make -j"$J" checkstyle
 step make -j"$J" sorted
 step make -j"$J" bin USER_CFLAGS=-Werror QUIET=1 "$B"
 step sh ci/check-banner.sh bin
+# oocc#123 (design revision 3's T1): a cc65 built where long is 32 bits, as CC65.816's is, compiles the corpus as
+# this one does; in a linux/386 container (Docker, through the host's socket: nothing installed, nothing mounted)
+when native ilp32 sh ci/ilp32.sh bin
 # ca65 and ld65 for the 6502, 65C02, W65C02 and 65816: cc65's tests that need no sim65
 when asm asm make -C test/asm QUIET=1
 # SOURCE_DATE_EPOCH (oocc#106): the same sources compiled, assembled, archived and linked twice, the same bytes

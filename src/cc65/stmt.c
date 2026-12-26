@@ -458,7 +458,14 @@ static StatementFlags ReturnStatement (void)
             TypeConversion (&Expr, ReturnType);
 
             /* Load the value into the primary */
-            if (ByAddr) {
+            if (ByAddr && IsClassInt (ReturnType) && IsRankLongLong (ReturnType)) {
+                /* oocc#123: a long long, stored through the hidden address
+                ** (popped), which is then the result, in A (and X)
+                */
+                LoadExpr (CF_NONE, &Expr);
+                g_putind (CG_TypeOf (ReturnType), 0);
+                g_getlocal (CF_PTR | CF_UNSIGNED, 0);
+            } else if (ByAddr) {
                 if (IsClassStruct (Expr.Type)) {
                     LoadStructAddr (&Expr);
                 } else {

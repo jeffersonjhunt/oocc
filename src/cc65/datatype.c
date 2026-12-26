@@ -71,6 +71,8 @@ const Type type_int[]       = { TYPE(T_INT),    TYPE(T_END) };
 const Type type_uint[]      = { TYPE(T_UINT),   TYPE(T_END) };
 const Type type_long[]      = { TYPE(T_LONG),   TYPE(T_END) };
 const Type type_ulong[]     = { TYPE(T_ULONG),  TYPE(T_END) };
+const Type type_llong[]     = { TYPE(T_LONGLONG),  TYPE(T_END) };   /* oocc#123 */
+const Type type_ullong[]    = { TYPE(T_ULONGLONG), TYPE(T_END) };   /* oocc#123 */
 const Type type_bool[]      = { TYPE(T_INT),    TYPE(T_END) };
 const Type type_c99bool[]   = { TYPE(T_BOOL),   TYPE(T_END) };
 const Type type_void[]      = { TYPE(T_VOID),   TYPE(T_END) };
@@ -166,7 +168,7 @@ int SignExtendChar (int C)
 
 
 
-long GetIntegerTypeMin (const Type* Type)
+IValT GetIntegerTypeMin (const Type* Type)
 /* Get the smallest possible value of the integer type.
 ** The type must have a known size.
 */
@@ -177,7 +179,7 @@ long GetIntegerTypeMin (const Type* Type)
 
     if (IsSignSigned (Type)) {
         /* The smallest possible signed value of N-byte integer is -pow(2, 8*N-1) */
-        return (long)((unsigned long)(-1L) << (CHAR_BITS * SizeOf (Type) - 1U));
+        return (IValT) ((UIValT) -1 << (CHAR_BITS * SizeOf (Type) - 1U));
     } else {
         return 0;
     }
@@ -185,7 +187,7 @@ long GetIntegerTypeMin (const Type* Type)
 
 
 
-unsigned long GetIntegerTypeMax (const Type* Type)
+UIValT GetIntegerTypeMax (const Type* Type)
 /* Get the largest possible value of the integer type.
 ** The type must have a known size.
 */
@@ -196,13 +198,13 @@ unsigned long GetIntegerTypeMax (const Type* Type)
 
     if (IsSignSigned (Type)) {
         /* Min signed value of N-byte integer is pow(2, 8*N-1) - 1 */
-        return (1UL << (CHAR_BITS * SizeOf (Type) - 1U)) - 1UL;
+        return ((UIValT) 1 << (CHAR_BITS * SizeOf (Type) - 1U)) - 1;
     } else {
         /* Max signed value of N-byte integer is pow(2, 8*N) - 1. However,
         ** workaround is needed as in ISO C it is UB if the shift count is
         ** equal to the bit width of the left operand type.
         */
-        return (1UL << 1U << (CHAR_BITS * SizeOf (Type) - 1U)) - 1UL;
+        return ((UIValT) 1 << 1U << (CHAR_BITS * SizeOf (Type) - 1U)) - 1;
     }
 }
 
@@ -740,6 +742,19 @@ const Type* ArithmeticConvert (const Type* lhst, const Type* rhst)
     lhst = IntPromotion (lhst);
     rhst = IntPromotion (rhst);
 
+    /* oocc#123: C99's long long, the highest rank. If either operand is
+    ** unsigned long long, the result is; otherwise, if either is long long,
+    ** the result is long long, which holds every value of the other (an
+    ** unsigned long's included).
+    */
+    if ((IsRankLongLong (lhst) && IsSignUnsigned (lhst)) ||
+        (IsRankLongLong (rhst) && IsSignUnsigned (rhst))) {
+        return type_ullong;
+    }
+    if (IsRankLongLong (lhst) || IsRankLongLong (rhst)) {
+        return type_llong;
+    }
+
     /* If either operand has type unsigned long int, the other operand is converted to
     ** unsigned long int.
     */
@@ -799,6 +814,9 @@ const Type* GetSignedType (const Type* T)
         case T_RANK_LONG:
             return type_long;
 
+        case T_RANK_LONGLONG:
+            return type_llong;
+
         default:
             Internal ("Unknown type code: %lX", GetUnderlyingTypeCode (T));
             return T;
@@ -822,6 +840,9 @@ const Type* GetUnsignedType (const Type* T)
 
         case T_RANK_LONG:
             return type_ulong;
+
+        case T_RANK_LONGLONG:
+            return type_ullong;
 
         default:
             Internal ("Unknown type code: %lX", GetUnderlyingTypeCode (T));

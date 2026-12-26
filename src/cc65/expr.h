@@ -34,7 +34,7 @@
 typedef struct GenDesc {
     long        Tok;                /* Token to map to */
     unsigned    Flags;              /* Flags for generator function */
-    void        (*Func) (CGFlags, unsigned long);  /* Generator func */
+    void        (*Func) (CGFlags, UIValT);  /* Generator func */
 } GenDesc;
 
 

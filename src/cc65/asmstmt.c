@@ -38,6 +38,7 @@
 #include <string.h>
 
 /* common */
+#include "strutil.h"
 #include "xsprintf.h"
 
 /* cc65 */
@@ -164,7 +165,7 @@ static void ParseByteArg (StrBuf* T, unsigned Arg)
     }
 
     /* Convert into a hex number */
-    xsprintf (Buf, sizeof (Buf), "$%02lX", Expr.IVal & 0xFF);
+    xsprintf (Buf, sizeof (Buf), "$%02lX", (unsigned long) (Expr.IVal & 0xFF));
 
     /* Add the number to the target buffer */
     SB_AppendStr (T, Buf);
@@ -197,7 +198,7 @@ static void ParseWordArg (StrBuf* T, unsigned Arg)
     }
 
     /* Convert into a hex number */
-    xsprintf (Buf, sizeof (Buf), "$%04lX", Expr.IVal & 0xFFFF);
+    xsprintf (Buf, sizeof (Buf), "$%04lX", (unsigned long) (Expr.IVal & 0xFFFF));
 
     /* Add the number to the target buffer */
     SB_AppendStr (T, Buf);
@@ -217,7 +218,7 @@ static void ParseLongArg (StrBuf* T, unsigned Arg attribute ((unused)))
     ExprDesc Expr = NoCodeConstAbsIntExpr (hie1);
 
     /* Convert into a hex number */
-    xsprintf (Buf, sizeof (Buf), "$%08lX", Expr.IVal & 0xFFFFFFFF);
+    xsprintf (Buf, sizeof (Buf), "$%08lX", (unsigned long) (Expr.IVal & 0xFFFFFFFFLL));
 
     /* Add the number to the target buffer */
     SB_AppendStr (T, Buf);
@@ -344,7 +345,8 @@ static void ParseStrArg (StrBuf* T, unsigned Arg attribute ((unused)))
 
         default:
             Expr = NoCodeConstAbsIntExpr (hie1);
-            xsprintf (Buf, sizeof (Buf), "%ld", Expr.IVal);
+            /* (oocc#123: the whole value, which may be 64 bits) */
+            FmtIVal (Buf, sizeof (Buf), Expr.IVal);
             SB_AppendStr (T, Buf);
             break;
     }

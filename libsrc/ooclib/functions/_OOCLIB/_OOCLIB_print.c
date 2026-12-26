@@ -159,7 +159,20 @@ const char * _OOCLIB_print( const char * spec, struct _OOCLIB_status_t * status 
             if ( *spec == 'l' )
             {
 #ifdef _OOCLIB_NO_LLONG
-                /* oocc: no long long: a bad conversion, printed as it stands */
+                /* oocc: no long long conversions: printed as it stands, but
+                ** (oocc#123) its argument consumed, so that the arguments
+                ** after it are still the right ones: a long long's 8 bytes,
+                ** or %lln's pointer
+                */
+                if ( spec[1] == 'n' )
+                {
+                    ( void )va_arg( status->arg, long long * );
+                }
+                else
+                {
+                    ( void )va_arg( status->arg, unsigned long );
+                    ( void )va_arg( status->arg, unsigned long );
+                }
                 return orig_spec;
 #else
                 /* ll -> long long */

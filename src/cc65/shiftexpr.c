@@ -136,6 +136,11 @@ void ShiftExpr (struct ExprDesc* Expr)
             /* Not constant, load into the primary */
             LoadExpr (CF_NONE, &Expr2);
 
+            /* oocc#123: a long long count is its low word, in A */
+            if (IsRankLongLong (Expr2.Type)) {
+                g_regint (CG_TypeOf (Expr2.Type));
+            }
+
         } else {
 
             /* The rhs is a constant numeric value. */
@@ -150,13 +155,13 @@ void ShiftExpr (struct ExprDesc* Expr)
             */
             if (!ED_IsUneval (Expr)) {
                 if (Expr2.IVal < 0) {
-                    Warning ("Negative shift count %ld treated as %u for %s",
-                             Expr2.IVal,
+                    Warning ("Negative shift count %s treated as %u for %s",
+                             IValStr (Expr2.IVal),
                              (unsigned)Expr2.IVal & (ExprBits - 1),
                              GetBasicTypeName (ResultType));
-                } else if (Expr2.IVal >= (long) ExprBits) {
-                    Warning ("Shift count %ld >= width of %s treated as %u",
-                             Expr2.IVal,
+                } else if (Expr2.IVal >= (IValT) ExprBits) {
+                    Warning ("Shift count %s >= width of %s treated as %u",
+                             IValStr (Expr2.IVal),
                              GetBasicTypeName (ResultType),
                              (unsigned)Expr2.IVal & (ExprBits - 1));
                 }
@@ -168,9 +173,9 @@ void ShiftExpr (struct ExprDesc* Expr)
             /* Additional check for bit-fields */
             if (IsTypeBitField (Expr->Type) &&
                 Tok == TOK_SHR              &&
-                Expr2.IVal >= (long) Expr->Type->A.B.Width) {
+                Expr2.IVal >= (IValT) Expr->Type->A.B.Width) {
                 if (!ED_IsUneval (Expr)) {
-                    Warning ("Right-shift count %ld >= width of bit-field", Expr2.IVal);
+                    Warning ("Right-shift count %s >= width of bit-field", IValStr (Expr2.IVal));
                 }
             }
 
@@ -181,8 +186,20 @@ void ShiftExpr (struct ExprDesc* Expr)
 
                 /* Evaluate the result */
                 switch (Tok) {
-                    case TOK_SHL: Expr->IVal <<= Expr2.IVal; break;
-                    case TOK_SHR: Expr->IVal >>= Expr2.IVal; break;
+                    /* oocc#123: a left shift in unsigned bits (no host
+                    ** overflow), and an unsigned value's right shift too
+                    ** (an unsigned long long's top bit is IValT's sign)
+                    */
+                    case TOK_SHL:
+                        Expr->IVal = (IValT) ((UIValT) Expr->IVal << Expr2.IVal);
+                        break;
+                    case TOK_SHR:
+                        if (IsSignUnsigned (ResultType)) {
+                            Expr->IVal = (IValT) ((UIValT) Expr->IVal >> Expr2.IVal);
+                        } else {
+                            Expr->IVal >>= Expr2.IVal;
+                        }
+                        break;
                     default: /* Shutup gcc */                break;
                 }
 

@@ -45,7 +45,7 @@ struct UnrollLoop {
     unsigned long       Tok;            /* CurTokNum where the test (or step) began */
     SymEntry*           V;              /* the counter */
     SymEntry*           E;              /* the bound, a variable; or 0 */
-    long                EVal;           /* the bound, a constant */
+    IValT               EVal;           /* the bound, a constant (oocc#123: 64 bits) */
     int                 Up;             /* the for statement's step: 1 ++, 0 --, -1 either */
     unsigned            Labels;         /* UnrollLabels at the body's start */
     int                 Watch;          /* the body's watch on V and E, or -1 */

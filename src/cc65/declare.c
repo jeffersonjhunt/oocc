@@ -409,27 +409,56 @@ static void OptionalSpecifiers (DeclSpec* Spec, TypeCode* Qualifiers, typespec_t
 
 
 
-static void OptionalInt (void)
-/* Eat an optional "int" token */
+static void ParseIntSpec (DeclSpec* Spec)
+/* oocc#123: an integer type's specifier words, char, short, int, long,
+** signed and unsigned, in any order, as C allows ("long unsigned int long"
+** is unsigned long long). Two longs make C99's long long; under
+** --standard c89 it is accepted with a warning.
+*/
 {
-    if (CurTok.Tok == TOK_INT) {
-        /* Skip it */
-        NextToken ();
-    }
-}
-
-
-
-static void OptionalSigned (DeclSpec* Spec)
-/* Eat an optional "signed" token */
-{
-    if (CurTok.Tok == TOK_SIGNED) {
-        /* Skip it */
-        NextToken ();
-        if (Spec != NULL) {
-            Spec->Flags |= DS_EXPLICIT_SIGNEDNESS;
+    unsigned Char = 0, Short = 0, Int = 0, Long = 0, Signed = 0, Unsigned = 0;
+    int      Bad = 0;
+    for (;;) {
+        switch (CurTok.Tok) {
+            case TOK_CHAR:      ++Char;     break;
+            case TOK_SHORT:     ++Short;    break;
+            case TOK_INT:       ++Int;      break;
+            case TOK_LONG:      ++Long;     break;
+            case TOK_SIGNED:    ++Signed;   break;
+            case TOK_UNSIGNED:  ++Unsigned; break;
+            default:            goto Done;
         }
+        NextToken ();
     }
+Done:
+    if (Signed || Unsigned) {
+        Spec->Flags |= DS_EXPLICIT_SIGNEDNESS;
+    }
+    if (Char > 1 || Short > 1 || Int > 1 || Signed > 1 || Unsigned > 1 ||
+        (Signed && Unsigned) || (Short && Long) ||
+        (Char && (Short || Int || Long))) {
+        Bad = 1;
+    }
+    if (Long > 2) {
+        Error ("'long long long' is too long for oocc");
+    } else if (Bad) {
+        Error ("Invalid combination of type specifiers");
+    }
+    if (Char) {
+        Spec->Type[0].C = Signed? T_SCHAR : Unsigned? T_UCHAR : T_CHAR;
+    } else if (Short) {
+        Spec->Type[0].C = Unsigned? T_USHORT : T_SHORT;
+    } else if (Long >= 2) {
+        if (IS_Get (&Standard) < STD_C99) {
+            Warning ("'long long' is C99, not C89");
+        }
+        Spec->Type[0].C = Unsigned? T_ULONGLONG : T_LONGLONG;
+    } else if (Long) {
+        Spec->Type[0].C = Unsigned? T_ULONG : T_LONG;
+    } else {
+        Spec->Type[0].C = Unsigned? T_UINT : T_INT;
+    }
+    Spec->Type[1].C = T_END;
 }
 
 
@@ -476,12 +505,6 @@ static void ParseTypeSpec (DeclSpec* Spec, typespec_t TSFlags)
             Spec->Type[1].C = T_END;
             break;
 
-        case TOK_CHAR:
-            NextToken ();
-            Spec->Type[0].C = T_CHAR;
-            Spec->Type[1].C = T_END;
-            break;
-
         case TOK__BOOL:
             /* oocc#176: C99's _Bool */
             NextToken ();
@@ -489,114 +512,14 @@ static void ParseTypeSpec (DeclSpec* Spec, typespec_t TSFlags)
             Spec->Type[1].C = T_END;
             break;
 
-        case TOK_LONG:
-            NextToken ();
-            if (CurTok.Tok == TOK_UNSIGNED) {
-                Spec->Flags |= DS_EXPLICIT_SIGNEDNESS;
-                NextToken ();
-                OptionalInt ();
-                Spec->Type[0].C = T_ULONG;
-                Spec->Type[1].C = T_END;
-            } else {
-                OptionalSigned (Spec);
-                OptionalInt ();
-                Spec->Type[0].C = T_LONG;
-                Spec->Type[1].C = T_END;
-            }
-            break;
-
+        case TOK_CHAR:
         case TOK_SHORT:
-            NextToken ();
-            if (CurTok.Tok == TOK_UNSIGNED) {
-                Spec->Flags |= DS_EXPLICIT_SIGNEDNESS;
-                NextToken ();
-                OptionalInt ();
-                Spec->Type[0].C = T_USHORT;
-                Spec->Type[1].C = T_END;
-            } else {
-                OptionalSigned (Spec);
-                OptionalInt ();
-                Spec->Type[0].C = T_SHORT;
-                Spec->Type[1].C = T_END;
-            }
-            break;
-
         case TOK_INT:
-            NextToken ();
-            Spec->Type[0].C = T_INT;
-            Spec->Type[1].C = T_END;
-            break;
-
+        case TOK_LONG:
         case TOK_SIGNED:
-            Spec->Flags |= DS_EXPLICIT_SIGNEDNESS;
-            NextToken ();
-            switch (CurTok.Tok) {
-
-                case TOK_CHAR:
-                    NextToken ();
-                    Spec->Type[0].C = T_SCHAR;
-                    Spec->Type[1].C = T_END;
-                    break;
-
-                case TOK_SHORT:
-                    NextToken ();
-                    OptionalInt ();
-                    Spec->Type[0].C = T_SHORT;
-                    Spec->Type[1].C = T_END;
-                    break;
-
-                case TOK_LONG:
-                    NextToken ();
-                    OptionalInt ();
-                    Spec->Type[0].C = T_LONG;
-                    Spec->Type[1].C = T_END;
-                    break;
-
-                case TOK_INT:
-                    NextToken ();
-                    /* FALL THROUGH */
-
-                default:
-                    Spec->Type[0].C = T_INT;
-                    Spec->Type[1].C = T_END;
-                    break;
-            }
-            break;
-
         case TOK_UNSIGNED:
-            Spec->Flags |= DS_EXPLICIT_SIGNEDNESS;
-            NextToken ();
-            switch (CurTok.Tok) {
-
-                case TOK_CHAR:
-                    NextToken ();
-                    Spec->Type[0].C = T_UCHAR;
-                    Spec->Type[1].C = T_END;
-                    break;
-
-                case TOK_SHORT:
-                    NextToken ();
-                    OptionalInt ();
-                    Spec->Type[0].C = T_USHORT;
-                    Spec->Type[1].C = T_END;
-                    break;
-
-                case TOK_LONG:
-                    NextToken ();
-                    OptionalInt ();
-                    Spec->Type[0].C = T_ULONG;
-                    Spec->Type[1].C = T_END;
-                    break;
-
-                case TOK_INT:
-                    NextToken ();
-                    /* FALL THROUGH */
-
-                default:
-                    Spec->Type[0].C = T_UINT;
-                    Spec->Type[1].C = T_END;
-                    break;
-            }
+            /* oocc#123: the integer type's words, in any order */
+            ParseIntSpec (Spec);
             break;
 
         case TOK_FLOAT:
@@ -799,12 +722,12 @@ static SymEntry* ParseEnumSpec (const char* Name, unsigned* DSFlags)
 /* Parse an enum specifier */
 {
     SymTable*       FieldTab;
-    long            EnumVal;
+    IValT           EnumVal;                /* oocc#123: a constant expression's */
     int             IsSigned;
     int             IsIncremented;
     ident           Ident;
-    long            MinConstant = 0;
-    unsigned long   MaxConstant = 0;
+    IValT           MinConstant = 0;
+    UIValT          MaxConstant = 0;
     const Type*     NewType     = 0;        /* new member type */
     const Type*     MemberType  = type_int; /* default member type */
     SymFlags        Flags       = 0;
@@ -827,7 +750,7 @@ static SymEntry* ParseEnumSpec (const char* Name, unsigned* DSFlags)
     NextToken ();
 
     /* Read the enum tags */
-    EnumVal = -1L;
+    EnumVal = -1;
     while (CurTok.Tok != TOK_RCURLY) {
 
         /* We expect an identifier */
@@ -858,11 +781,26 @@ static SymEntry* ParseEnumSpec (const char* Name, unsigned* DSFlags)
             IsSigned      = IsSignSigned (MemberType);
             IsIncremented = 0;
 
+            /* oocc#123: an enumerator stays within long's range (or unsigned
+            ** long's): a long long one is taken as long or unsigned long
+            ** if it fits, and is an error otherwise
+            */
+            if (IsRankLongLong (MemberType)) {
+                if (IsSigned? (EnumVal < -0x7FFFFFFFLL - 1 || EnumVal > 0xFFFFFFFFLL)
+                            : (UIValT) EnumVal > 0xFFFFFFFFULL) {
+                    Error ("Enumerator '%s' is outside the range of 'long' and 'unsigned long'",
+                           Ident);
+                    EnumVal = 0;
+                }
+                IsSigned   = EnumVal <= 0x7FFFFFFFLL;
+                MemberType = IsSigned? type_long : type_ulong;
+            }
+
         } else {
 
             /* Defaulted with the same signedness as the previous member's */
             IsSigned = IsSignSigned (MemberType) &&
-                       (unsigned long)EnumVal != GetIntegerTypeMax (MemberType);
+                       (UIValT) EnumVal != GetIntegerTypeMax (MemberType);
 
             /* Enumerate by adding one to the previous value. oocc#180: a
             ** signed one as a long (it can't overflow: IsSigned is clear at
@@ -872,9 +810,9 @@ static SymEntry* ParseEnumSpec (const char* Name, unsigned* DSFlags)
             ** stopped the compiler.
             */
             if (IsSigned) {
-                EnumVal = EnumVal + 1L;
+                EnumVal = EnumVal + 1;
             } else {
-                EnumVal = (long)(((unsigned long)EnumVal + 1UL) & 0xFFFFFFFFUL);
+                EnumVal = (IValT) (((UIValT) EnumVal + 1) & 0xFFFFFFFFULL);
             }
 
             if (GetUnqualRawTypeCode (MemberType) == T_ULONG && EnumVal == 0) {
@@ -893,20 +831,20 @@ static SymEntry* ParseEnumSpec (const char* Name, unsigned* DSFlags)
         ** using GetEnumeratorType in a tricky way.
         */
         if (!IsSigned || EnumVal >= 0) {
-            if ((unsigned long)EnumVal > MaxConstant) {
-                MaxConstant = (unsigned long)EnumVal;
+            if ((UIValT) EnumVal > MaxConstant) {
+                MaxConstant = (UIValT) EnumVal;
             }
-            NewType = GetEnumeratorType (0, EnumVal, IsSigned);
+            NewType = GetEnumeratorType (0, (unsigned long) EnumVal, IsSigned);
         } else {
             if (EnumVal < MinConstant) {
                 MinConstant = EnumVal;
             }
-            NewType = GetEnumeratorType (EnumVal, 0, 1);
+            NewType = GetEnumeratorType ((long) EnumVal, 0, 1);
         }
 
         /* GetEnumeratorType above should never fail, but just in case */
         if (NewType == 0) {
-            Internal ("Unexpected failure with GetEnumeratorType: %lx", EnumVal);
+            Internal ("Unexpected failure with GetEnumeratorType: %lx", (unsigned long) EnumVal);
             NewType = type_ulong;
         } else if (SizeOf (NewType) < SizeOf (type_int)) {
             /* Integer constants are not shorter than int */
@@ -938,7 +876,7 @@ static SymEntry* ParseEnumSpec (const char* Name, unsigned* DSFlags)
                 Warning ("ISO C restricts enumerator values to range of 'int'\n"
                          "\tEnumerator '%s' (value = %ld) is too small",
                          Ident,
-                         EnumVal);
+                         (long) EnumVal);
             }
         }
 
@@ -966,7 +904,7 @@ static SymEntry* ParseEnumSpec (const char* Name, unsigned* DSFlags)
         }
 
         /* Add an entry of the enumerator to the symbol table */
-        AddConstSym (Ident, NewType, SC_DEF | SC_ENUMERATOR, EnumVal);
+        AddConstSym (Ident, NewType, SC_DEF | SC_ENUMERATOR, (long) EnumVal);
 
         /* Use this type for following members */
         MemberType = NewType;
@@ -989,7 +927,8 @@ static SymEntry* ParseEnumSpec (const char* Name, unsigned* DSFlags)
     }
 
     /* This evaluates the underlying type of the whole enum */
-    MemberType = GetEnumeratorType (MinConstant, MaxConstant, 0);
+    /* (oocc#123: both within long's or unsigned long's range: checked above) */
+    MemberType = GetEnumeratorType ((long) MinConstant, (unsigned long) MaxConstant, 0);
     if (MemberType != 0 && IntEnumsHere) {
         /* oocc#173: --int-enums (#pragma int-enums): every enum type is int,
         ** as 16-bit DOS compilers lay enums out, so a struct holding one has
@@ -1020,8 +959,8 @@ static SymEntry* ParseEnumSpec (const char* Name, unsigned* DSFlags)
     if (MemberType == 0) {
         /* It is very likely that the program is wrong */
         Error ("Enumeration values cannot be represented all as 'long'\n"
-               "\tMin enumerator value = %ld, Max enumerator value = %lu",
-               MinConstant, MaxConstant);
+               "\tMin enumerator value = %s, Max enumerator value = %s",
+               IValStr (MinConstant), UIValStr (MaxConstant));
 
         /* Avoid more errors */
         MemberType = type_long;
@@ -2444,8 +2383,19 @@ static void DirectDecl (DeclSpec* Spec, Declarator* D, TypeCode* RemQ, declmode_
                         Error ("Size of array is invalid");
                     }
                     Expr.IVal = 1;
+                } else if (Expr.IVal > 0x7FFFFFFFLL) {
+                    /* oocc#123: a dimension is a long (Type.A.L), 32 bits
+                    ** on the target and on some hosts: one past its range
+                    ** is refused before it is cut, the same on every host
+                    */
+                    if (D->Ident[0] != '\0') {
+                        Error ("Size of array '%s' is too large", D->Ident);
+                    } else {
+                        Error ("Size of array is too large");
+                    }
+                    Expr.IVal = 1;
                 }
-                Size = Expr.IVal;
+                Size = (long) Expr.IVal;
             }
 
             /* Skip the right bracket */

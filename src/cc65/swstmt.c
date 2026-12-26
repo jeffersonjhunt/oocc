@@ -66,7 +66,7 @@
 /* Flow control data for one switch label */
 typedef struct LabelCtrl LabelCtrl;
 struct LabelCtrl {
-    long        Value;          /* Numeric value if any */
+    IValT       Value;          /* Numeric value if any (oocc#123: 64 bits) */
     StatementFlags StmtFlags;        /* Collected statement flags for this label */
     uint8_t     Default;        /* Is this the default label? */
     uint8_t     Unreachable;    /* Label is unreachable */
@@ -106,7 +106,7 @@ static SwitchCtrl* Switch = 0;
 
 
 
-static void AddLabelCtrl (SwitchCtrl* Switch, uint8_t Default, long Value,
+static void AddLabelCtrl (SwitchCtrl* Switch, uint8_t Default, IValT Value,
                           uint8_t Unreachable)
 /* Create a new LabelCtrl structure and add it to the current switch */
 {
@@ -368,7 +368,7 @@ void CaseLabel (void)
 
         /* Check the range of the expression */
         const Type* CaseT       = CaseExpr.Type;
-        long        CaseVal     = CaseExpr.IVal;
+        IValT       CaseVal     = CaseExpr.IVal;
         int         OutOfRange  = 0;
 
         CaseExpr.Type = IntPromotion (Switch->ExprType);
@@ -377,34 +377,31 @@ void CaseLabel (void)
         if (CaseVal != CaseExpr.IVal ||
             (IsSignSigned (CaseT) != IsSignSigned (CaseExpr.Type) &&
             (IsSignSigned (CaseT) ? CaseVal < 0 : CaseExpr.IVal < 0))) {
-            Warning (IsSignSigned (CaseT) ?
-                     IsSignSigned (CaseExpr.Type) ?
-                     "Case value is implicitly converted (%ld to %ld)" :
-                     "Case value is implicitly converted (%ld to %lu)" :
-                     IsSignSigned (CaseExpr.Type) ?
-                     "Case value is implicitly converted (%lu to %ld)" :
-                     "Case value is implicitly converted (%lu to %lu)",
-                     CaseVal, CaseExpr.IVal);
+            /* (oocc#123: each printed as its type has it, IValStr) */
+            Warning ("Case value is implicitly converted (%s to %s)",
+                     IsSignSigned (CaseT) ? IValStr (CaseVal) : UIValStr ((UIValT) CaseVal),
+                     IsSignSigned (CaseExpr.Type) ? IValStr (CaseExpr.IVal) :
+                                                    UIValStr ((UIValT) CaseExpr.IVal));
         }
 
         /* Check the range of the expression */
         if (IsSignSigned (CaseExpr.Type)) {
             if (CaseExpr.IVal < GetIntegerTypeMin (Switch->ExprType)) {
                 OutOfRange = 1;
-                Warning ("Case value (%ld) out of range for switch condition type",
-                         CaseExpr.IVal);
+                Warning ("Case value (%s) out of range for switch condition type",
+                         IValStr (CaseExpr.IVal));
             } else if (IsSignSigned (Switch->ExprType) ?
-                       CaseExpr.IVal > (long)GetIntegerTypeMax (Switch->ExprType) :
+                       CaseExpr.IVal > (IValT) GetIntegerTypeMax (Switch->ExprType) :
                        SizeOf (CaseExpr.Type) > SizeOf (Switch->ExprType) &&
-                       (unsigned long)CaseExpr.IVal > GetIntegerTypeMax (Switch->ExprType)) {
+                       (UIValT) CaseExpr.IVal > GetIntegerTypeMax (Switch->ExprType)) {
                 OutOfRange = 1;
-                Warning ("Case value (%ld) out of range for switch condition type",
-                         CaseExpr.IVal);
+                Warning ("Case value (%s) out of range for switch condition type",
+                         IValStr (CaseExpr.IVal));
             }
-        } else if ((unsigned long)CaseExpr.IVal > GetIntegerTypeMax (Switch->ExprType)) {
+        } else if ((UIValT) CaseExpr.IVal > GetIntegerTypeMax (Switch->ExprType)) {
             OutOfRange = 1;
-            Warning ("Case value (%lu) out of range for switch condition type",
-                     (unsigned long) CaseExpr.IVal);
+            Warning ("Case value (%s) out of range for switch condition type",
+                     UIValStr ((UIValT) CaseExpr.IVal));
         }
 
         if (OutOfRange == 0) {
