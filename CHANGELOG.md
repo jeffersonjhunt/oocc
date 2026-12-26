@@ -15,10 +15,17 @@ tag's Gitea release.
   `LLONG_MAX` and `ULLONG_MAX` (they were `long`'s values), `strtoll`, `strtoull`, `atoll`, `llabs` and `lldiv`, and
   `printf`'s and `scanf`'s `ll`. `intmax_t` and `uintmax_t` are now 64 bits, so `%jd`, `PRIdMAX`, `imaxabs`,
   `imaxdiv` (new), `strtoimax` and `strtoumax` are too: an object built against 1.13 that calls those three must be
-  rebuilt, their results now by the hidden address. The 64-bit conversions are modules of their own, linked when a
+  rebuilt, their results now by the hidden address, and so must one that uses `intmax_t` or `uintmax_t` otherwise:
+  that passes one to `printf` or `scanf` (`%jd`, `PRIdMAX`, `SCNdMAX`) or keeps one in a struct it shares, as its
+  `intmax_t` was 4 bytes. The 64-bit conversions are modules of their own, linked when a
   program passes a `long long` (`printf`'s) or a pointer to one (`scanf`'s) to a variadic or unprototyped function:
-  1.7 KB and 1.2 KB in MEDIUM, 2.2 KB and 1.4 KB in LARGE, with the runtime's helpers, 0.5 KB; a program that passes
-  neither links nothing new, and its `%lld` is printed as it stands. `%d`, `%ld`, `strtol`, `atoi` and `atol` are
+  1.7 KB and 1.2 KB in MEDIUM, 2.2 KB and 1.4 KB in LARGE, with the runtime's helpers, 0.5 KB, in a program that
+  links `printf` or `scanf` already (one without stdio links it too: 6.7 KB and 10.9 KB in MEDIUM, measured; see
+  doc/guide/cc65.md); and when a literal format with `ll` or `j` is given to the `printf` or `scanf` families or a
+  function with the `format` attribute, whatever its arguments' types. A program that passes neither links nothing
+  new, and its `%lld` is printed as it stands. The library's headers declare their 64-bit parts in every mode, and
+  `--standard c89`'s `long long` warning isn't given in them, as gcc keeps quiet in a system header: a C89 program
+  includes them under `--warnings-as-errors`. `%d`, `%ld`, `strtol`, `atoi` and `atol` are
   unchanged, byte for byte; `printf`'s own module, which every program that prints links, is 5 bytes larger in
   MEDIUM and 13 smaller in LARGE, and `scanf`'s 136 and 202 smaller (the hook's test in, the `j` cases out, to the
   64-bit modules). The

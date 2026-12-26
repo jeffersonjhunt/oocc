@@ -51,6 +51,10 @@
 
 extern SearchPaths*     SysIncSearchPath;       /* System include path */
 extern SearchPaths*     UsrIncSearchPath;       /* User include path */
+extern SearchPaths*     StdIncSearchPath;       /* oocc: the library's own
+                                                ** folders, not -I's: a file
+                                                ** in one is a system header
+                                                */
 
 
 

@@ -82,6 +82,7 @@ struct IFile {
     unsigned long   Size;       /* File size */
     unsigned long   MTime;      /* Time of last modification */
     InputType       Type;       /* Type of input file */
+    int             System;     /* oocc: in one of the library's folders */
     GuardFlags      GFlags;     /* Flags for include guard processing */
     StrBuf          GuardMacro; /* Include guard macro name */
     char            Name[1];    /* Name of file (dynamically allocated) */
@@ -159,6 +160,13 @@ int HasFileInclusionChanged (const struct LineInfo* LI);
 
 const char* GetInputFileName (const struct IFile* IF);
 /* Return the name of the file from an IFile struct */
+
+int IsSystemInputFile (const struct IFile* IF);
+/* oocc (oocc#216): return true if the file is a system header, one in a
+** folder the compiler finds for itself (the library's include folder) or one
+** below it, however it was found; a folder only -I gives holds none, as gcc
+** has it
+*/
 
 const char* GetCurrentFileName (void);
 /* Return the name of the current input file */

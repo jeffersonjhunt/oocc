@@ -69,8 +69,11 @@
 # __far on an object), and test/oocc/err/farwarn.c compile there, warning on each line it marks (a far pointer cast
 # to a near one or a narrow integer): spec/abi-65816.md 9.10.
 # test/oocc/c/llprintf.c's and llscan.c's output must be the host gcc build's, byte for byte; test/oocc/c/noll.c's map
-# must name no 64-bit module, and with -DLLVALUE or -DLLPOINTER printf's or scanf's 64-bit conversions; and
-# test/oocc/err/llfmt.c compile, warning on each line it marks (oocc#216, long long's library).
+# must name no 64-bit module, and with -DLLVALUE or -DLLPOINTER printf's or scanf's 64-bit conversions, as with
+# -DLLVFORMAT or -DLLVOIDPTR, a literal format's ll and no long long's type passed; and
+# test/oocc/err/llfmt.c compile, warning on each line it marks (oocc#216, long long's library). Each header in
+# include/ and include/sys/, included alone, must compile under --standard c89 --warnings-as-errors: no C89 long long
+# warning from a system header (oocc#216, review R216-1).
 # The lean start's exit and flush cases (plans/lean-start.md), test/oocc/lean/*.c: each is run as above, and what it
 # writes to stdout must be its NAME.out exactly; unclosed.c's file, never closed, must hold what it wrote.
 # Constructor tables (oocc#116), test/oocc/condes/: main.c and other.c, each with a constructor, other.c's compiled into
@@ -271,10 +274,12 @@ for n in llprintf llscan; do
 done
 # oocc#216 (design D5): c/noll.c, printf, scanf and strtol in 32 bits and no long long, linked with a map, must link no
 # 64-bit module; built with -DLLVALUE (a long long passed to printf) its map must name printf's 64-bit conversions,
-# and with -DLLPOINTER (a pointer to one passed to sscanf) scanf's: the compiler's import, both ways
+# and with -DLLPOINTER (a pointer to one passed to sscanf) scanf's: the compiler's import, both ways; with -DLLVOIDPTR
+# (the pointer passed as a void *) scanf's and -DLLVFORMAT ("%lld" given to a printf-like function of a va_list)
+# printf's, by the literal format's ll (review R216-2)
 LL64="_OOCLIB_print_ll _OOCLIB_scan_ll _OOCLIB_strtox_ll printll scanll rt816ll strtoll strtoull atoll llabs lldiv
 imaxabs imaxdiv strtoimax strtoumax"
-for v in none LLVALUE LLPOINTER; do
+for v in none LLVALUE LLPOINTER LLVOIDPTR LLVFORMAT; do
     d=; [ "$v" = none ] || d=-D$v
     # shellcheck disable=SC2086 # options are words
     if ! { "$BIN/cc65" $MODEL $OOCC_OPT $INC $d -o "$W/noll-$v.s" "$H/c/noll.c" &&
@@ -289,7 +294,8 @@ for v in none LLVALUE LLPOINTER; do
     case $v in
         none) want= ;;
         LLVALUE) want="_OOCLIB_print_ll printll" ;;
-        LLPOINTER) want="_OOCLIB_scan_ll scanll" ;;
+        LLPOINTER | LLVOIDPTR) want="_OOCLIB_scan_ll scanll" ;;
+        LLVFORMAT) want="_OOCLIB_print_ll printll" ;;
     esac
     bad=
     for m in $LL64; do
@@ -798,6 +804,27 @@ if got=$("$BIN/cc65" $MODEL $OOCC_OPT $INC -o "$W/llfmt.s" "$H/err/llfmt.c" 2>&1
     fi
 else
     echo "err/llfmt.c: didn't compile: $got"
+    fail=$((fail + 1))
+fi
+# oocc#216 (review R216-1): each header the library gives, include/*.h and include/sys/*.h, included alone by a C89
+# program and compiled by -t oodos under --standard c89 --warnings-as-errors, in either model, with no -I (the
+# compiler's own include folder, a system header's): it must compile. Its 64-bit parts, declared in every mode, gave
+# C89's long long warning, and a C89 program that included <string.h> no longer built
+mkdir "$W/c89h"
+hbad=
+for h in "$H"/../../include/*.h "$H"/../../include/sys/*.h; do
+    n=${h#"$H"/../../include/}
+    printf '#include <%s>\nint main (void) { return 0; }\n' "$n" >"$W/c89h/h.c"
+    for m in "" "--model large"; do
+        # shellcheck disable=SC2086 # options are words
+        "$BIN/cc65" -t oodos $m --standard c89 --warnings-as-errors -o "$W/c89h/h.s" "$W/c89h/h.c" \
+            >"$W/c89h/h.log" 2>&1 || hbad="$hbad $n${m:+ (large)}: $(head -1 "$W/c89h/h.log");"
+    done
+done
+if [ -z "$hbad" ]; then
+    pass=$((pass + 1))
+else
+    echo "the headers under --standard c89 --warnings-as-errors:$hbad"
     fail=$((fail + 1))
 fi
 # test/oocc/err/bigfunc.c (the code split, plans/code-split.md) must be refused, its function larger than the code
