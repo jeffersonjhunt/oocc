@@ -6,7 +6,7 @@ tag's Gitea release.
 ## Unreleased
 
 - **CC65.816 compiles compare-rev12.c and compare-rev31.c at `-O` in time** (oocc#212): AWidths, which the -O passes
-  passes ask where A is 8 bits wide, searched the whole function for every branch's target, so the cost grew with the
+  ask where A is 8 bits wide, searched the whole function for every branch's target, so the cost grew with the
   cube of the function's size and CC65.816 on the OO-2 ran past `test/oodos/cc.sh`'s limit of 40,000 million cycles.
   It now looks only inside the 8-bit stretches. The code made is unchanged.
 
