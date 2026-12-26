@@ -68,6 +68,9 @@
 # test/oocc/err/farerr.c must be refused in MEDIUM on each line it marks (a far pointer made near without a cast, and
 # __far on an object), and test/oocc/err/farwarn.c compile there, warning on each line it marks (a far pointer cast
 # to a near one or a narrow integer): spec/abi-65816.md 9.10.
+# test/oocc/c/llprintf.c's and llscan.c's output must be the host gcc build's, byte for byte; test/oocc/c/noll.c's map
+# must name no 64-bit module, and with -DLLVALUE or -DLLPOINTER printf's or scanf's 64-bit conversions; and
+# test/oocc/err/llfmt.c compile, warning on each line it marks (oocc#216, long long's library).
 # The lean start's exit and flush cases (plans/lean-start.md), test/oocc/lean/*.c: each is run as above, and what it
 # writes to stdout must be its NAME.out exactly; unclosed.c's file, never closed, must hold what it wrote.
 # Constructor tables (oocc#116), test/oocc/condes/: main.c and other.c, each with a constructor, other.c's compiled into
@@ -249,6 +252,59 @@ else
     fail=$((fail + 1))
 fi
 ONE_OPTS=
+# oocc#216: c/llprintf.c's and c/llscan.c's output (printf's and scanf's 64-bit conversions, strtoll's and the rest),
+# run above, must be what the same program built by the host's gcc says, byte for byte
+for n in llprintf llscan; do
+    if ! "${HOSTCC:-gcc}" -std=c99 -O1 -o "$W/$n-host" "$H/c/$n.c" >"$W/$n-host.log" 2>&1; then
+        echo "c/$n.c: the host's gcc didn't build it: $(grep -m1 error "$W/$n-host.log")"
+        fail=$((fail + 1))
+    elif ! "$W/$n-host" >"$W/$n-host.out" 2>&1; then
+        echo "c/$n.c: the host's build exited $?, so its output can't be trusted"
+        fail=$((fail + 1))
+    elif cmp -s "$W/$n-host.out" "$W/$n.out"; then
+        pass=$((pass + 1))
+    else
+        echo "c/$n.c: its output isn't the host's:"
+        diff "$W/$n-host.out" "$W/$n.out" | head -6
+        fail=$((fail + 1))
+    fi
+done
+# oocc#216 (design D5): c/noll.c, printf, scanf and strtol in 32 bits and no long long, linked with a map, must link no
+# 64-bit module; built with -DLLVALUE (a long long passed to printf) its map must name printf's 64-bit conversions,
+# and with -DLLPOINTER (a pointer to one passed to sscanf) scanf's: the compiler's import, both ways
+LL64="_OOCLIB_print_ll _OOCLIB_scan_ll _OOCLIB_strtox_ll printll scanll rt816ll strtoll strtoull atoll llabs lldiv
+imaxabs imaxdiv strtoimax strtoumax"
+for v in none LLVALUE LLPOINTER; do
+    d=; [ "$v" = none ] || d=-D$v
+    # shellcheck disable=SC2086 # options are words
+    if ! { "$BIN/cc65" $MODEL $OOCC_OPT $INC $d -o "$W/noll-$v.s" "$H/c/noll.c" &&
+           "$BIN/ca65" -o "$W/noll-$v.o" "$W/noll-$v.s" &&
+           "$BIN/ld65" -C "$L/$CFGNAME.cfg" -m "$W/noll-$v.map" -o "$W/noll-$v.bin" "$W/noll-$v.o" "$L/$LIBNAME.lib"
+         } >"$W/noll-$v.log" 2>&1; then
+        echo "c/noll.c ($v): didn't build: $(grep -i -m1 error "$W/noll-$v.log")"
+        fail=$((fail + 1))
+        continue
+    fi
+    mods=" $(sed -n 's/^.*lib(\(.*\)\.o):$/\1/p' "$W/noll-$v.map" | tr '\n' ' ') "
+    case $v in
+        none) want= ;;
+        LLVALUE) want="_OOCLIB_print_ll printll" ;;
+        LLPOINTER) want="_OOCLIB_scan_ll scanll" ;;
+    esac
+    bad=
+    for m in $LL64; do
+        case "$mods" in
+            *" $m "*) case " $want " in *" $m "*) ;; *) [ "$m" = rt816ll ] && [ -n "$want" ] || bad="$bad $m" ;; esac ;;
+            *) case " $want " in *" $m "*) bad="$bad no-$m" ;; esac ;;
+        esac
+    done
+    if [ -z "$bad" ]; then
+        pass=$((pass + 1))
+    else
+        echo "c/noll.c ($v): its map is wrong:$bad (no-NAME: a module it should link and doesn't)"
+        fail=$((fail + 1))
+    fi
+done
 if [ $((pass + fail)) -eq 0 ]; then
     echo "FAIL: no native tests found in $H/c"
     rm -rf "$W"
@@ -727,6 +783,21 @@ if got=$("$BIN/cc65" $MODEL $OOCC_OPT --standard c89 -o "$W/llwarn.s" "$H/err/ll
     fi
 else
     echo "err/llwarn.c: didn't compile: $got"
+    fail=$((fail + 1))
+fi
+# oocc#216: test/oocc/err/llfmt.c must compile, warning on each line marked WARN and on no other (the format check's
+# ll and j)
+want=$(grep -n 'WARN \*/' "$H/err/llfmt.c" | cut -d: -f1 | tr '\n' ' ')
+if got=$("$BIN/cc65" $MODEL $OOCC_OPT $INC -o "$W/llfmt.s" "$H/err/llfmt.c" 2>&1); then
+    got=$(echo "$got" | sed -n 's/.*llfmt\.c:\([0-9]*\): Warning: .*/\1/p' | sort -un | tr '\n' ' ')
+    if [ -n "$want" ] && [ "$want" = "$got" ]; then
+        pass=$((pass + 1))
+    else
+        echo "err/llfmt.c: warnings on lines '$got', expected '$want'"
+        fail=$((fail + 1))
+    fi
+else
+    echo "err/llfmt.c: didn't compile: $got"
     fail=$((fail + 1))
 fi
 # test/oocc/err/bigfunc.c (the code split, plans/code-split.md) must be refused, its function larger than the code
