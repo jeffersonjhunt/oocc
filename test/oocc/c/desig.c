@@ -10,9 +10,8 @@
 ** it replaced, what the new one doesn't give 0 (C99 6.7.8p19), and in a function the computed elements given over
 ** not evaluated; (l) oocc#221: designators naming members of an anonymous struct and an anonymous union, one nested in
 ** the other, and the positional elements after them going on in the anonymous member, static and automatic (anonymous
-** members are C11's: not under --standard c99, which refuses them). Each check returns its own number; all pass: 0.
-** The host's
-** gcc -std=c99 builds it too and must exit 0. expect: 0 */
+** members are C11's: not under --standard c99, which drops them, with a warning). Each check returns its own number;
+** all pass: 0. The host's gcc -std=c99 builds it too and must exit 0. expect: 0 */
 
 #include <string.h>
 

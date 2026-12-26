@@ -1305,15 +1305,6 @@ static unsigned ParseArrayInit (Type* T, int* Braces, int AllowFlexibleMembers, 
 
 
 
-/* oocc#221: a member designator that named a member of an anonymous struct
-** or union: MemberDesignator gives the anonymous member, and this is the
-** member of its type that the name is, to be taken by the level entered
-** for it as though its designator had been read there
-*/
-static SymEntry* PendingMember = 0;
-
-
-
 static SymEntry* AnonMemberOf (SymTable* Tab, const SymEntry* Alias)
 /* oocc#221: the anonymous member of Tab whose type's table holds the field
 ** that Alias is made for (declare.c's AliasAnonStructFields), or null
@@ -1337,13 +1328,14 @@ static SymEntry* AnonMemberOf (SymTable* Tab, const SymEntry* Alias)
 
 
 
-static SymEntry* MemberDesignator (Type* T)
+static SymEntry* MemberDesignator (Type* T, SymEntry** Inner)
 /* oocc#122: '.' name, the member of T it names, or null on an error.
 ** oocc#221: a name of a member of an anonymous struct or union gives the
-** anonymous member, and leaves the member named in PendingMember
+** anonymous member, and *Inner the member named, in its type (else null)
 */
 {
     SymEntry* M = 0;
+    *Inner = 0;
     DesignatorStandard ();
     NextToken ();
     if (CurTok.Tok != TOK_IDENT) {
@@ -1367,7 +1359,7 @@ static SymEntry* MemberDesignator (Type* T)
             if (M == 0 && Alias != 0) {
                 M = AnonMemberOf (TagSym->V.S.SymTab, Alias);
                 if (M != 0) {
-                    PendingMember = Alias->V.A.Field;
+                    *Inner = Alias->V.A.Field;
                 }
             }
         }
@@ -1381,8 +1373,13 @@ static SymEntry* MemberDesignator (Type* T)
 
 
 
-static unsigned ParseStructInit (Type* T, int* Braces, int AllowFlexibleMembers, int Desig)
-/* Parse initialization of a struct or union. Return the number of data bytes. */
+static unsigned ParseStructInit (Type* T, int* Braces, int AllowFlexibleMembers, int Desig,
+                                 SymEntry* Named)
+/* Parse initialization of a struct or union. Return the number of data bytes.
+** oocc#221: with Named, Desig is set and the designator into T was a name of
+** its member Named, read already (a member of an anonymous struct or union,
+** whose level this is)
+*/
 {
     SymEntry*       TagSym;
     SymTable*       Tab;
@@ -1435,7 +1432,7 @@ static unsigned ParseStructInit (Type* T, int* Braces, int AllowFlexibleMembers,
     SI.BitVal   = 0;
     SI.ValBits  = 0;
     SI.SkipBits = 0;
-    while (CurTok.Tok != TOK_RCURLY) {
+    while (Desig || CurTok.Tok != TOK_RCURLY) {
 
         /* oocc#122: a designator: '.' name, at the braced level (or the
         ** level a designator's step entered), then what it names
@@ -1457,26 +1454,25 @@ static unsigned ParseStructInit (Type* T, int* Braces, int AllowFlexibleMembers,
         }
         if (Designated) {
             SymEntry* M;
-            int       Anon;
-            if (PendingMember != 0) {
+            SymEntry* Inner = 0;
+            if (Named != 0) {
                 /* oocc#221: the member named, in the anonymous member's type */
-                M = PendingMember;
-                PendingMember = 0;
+                M = Named;
+                Named = 0;
                 if ((M->Flags & SC_ALIAS) == SC_ALIAS) {
                     /* Itself in an anonymous member, one level further */
                     SymEntry* Alias = M;
                     M = AnonMemberOf (GetESUTagSym (T)->V.S.SymTab, Alias);
                     CHECK (M != 0);
-                    PendingMember = Alias->V.A.Field;
+                    Inner = Alias->V.A.Field;
                 }
             } else if (CurTok.Tok != TOK_DOT) {
                 Error ("Array designator '[' into '%s'", GetFullTypeName (T));
                 SkipInitializer (0);
                 break;
             } else {
-                M = MemberDesignator (T);
+                M = MemberDesignator (T, &Inner);
             }
-            Anon = (PendingMember != 0);
             if (M == 0) {
                 SkipInitializer (0);
                 break;
@@ -1499,7 +1495,14 @@ static unsigned ParseStructInit (Type* T, int* Braces, int AllowFlexibleMembers,
                 SI.SkipBits = SI.ValBits;
             }
             Image->Cur = Start + SI.Offs;
-            if (Anon || DesignatorAhead (&CurTok)) {
+            if (Inner != 0) {
+                /* oocc#221: the anonymous member's level, at the member named */
+                SI.Offs += ParseStructInit (TagSym->Type, Braces,
+                                            AllowFlexibleMembers && TagSym->NextSym == 0, 1, Inner);
+                Image->Cur = Start + SI.Offs;
+                goto Member;
+            }
+            if (DesignatorAhead (&CurTok)) {
                 if (SymIsBitField (TagSym) || (!IsTypeArray (TagSym->Type) && !IsClassStruct (TagSym->Type))) {
                     Error ("Designator into a type that has no elements or members");
                     SkipInitializer (0);
@@ -1510,11 +1513,15 @@ static unsigned ParseStructInit (Type* T, int* Braces, int AllowFlexibleMembers,
                 Image->Cur = Start + SI.Offs;
                 goto Member;
             }
-            if (CurTok.Tok == TOK_ASSIGN) {
-                NextToken ();
-            } else {
+            if (CurTok.Tok != TOK_ASSIGN) {
+                /* oocc#221 (R229-1): no value read in its place, so that one
+                ** error is said, not the value's too
+                */
                 Error ("'=' expected after the designator");
+                SkipInitializer (0);
+                break;
             }
+            NextToken ();
             goto Value;
         }
 
@@ -1828,7 +1835,7 @@ static unsigned ParseInitInternal (Type* T, int *Braces, int AllowFlexibleMember
 
         case T_STRUCT:
         case T_UNION:
-            return ParseStructInit (T, Braces, AllowFlexibleMembers, Desig);
+            return ParseStructInit (T, Braces, AllowFlexibleMembers, Desig, 0);
 
         case T_ENUM:
             /* Incomplete enum type must have already raised errors.
