@@ -3,7 +3,8 @@
 ** oocc: write() under OODOS 2.x (<unistd.h>; oocc#174). 1 and 2 go where
 ** stdout's and stderr's bytes go, by the same call (sys.c's _oocc_write: the
 ** console, '\n' as CR LF, wherever OODOS has it redirected); 0 isn't for
-** writing (EBADF).
+** writing (EBADF). A redirected output whose file takes no more gives the
+** bytes taken, fewer, or -1, errno ENOSPC for a full volume (oocc#200).
 ** stdout's buffer is stdio's: what printf left in it (a line not ended, or
 ** any of it when stdout isn't line-buffered) comes out after write's bytes,
 ** unless fflush(stdout) is called first. A file's descriptor (open's, or a
@@ -29,12 +30,22 @@ ssize_t __fastcall__ write (int Fd, const void* Buf, unsigned Count)
 
     if (Fd < 3) {
         /* 1 and 2, the console: its code's count, an unsigned in an int
-        ** (65,535 would be -1 as an int), so zero-extended. ConWrite gives N,
-        ** ignoring a short count from CON_WRITE (oocc#200). 0, or a negative
-        ** descriptor, is EBADF: -1, sign-extended.
+        ** (65,535 would be -1 as an int), so zero-extended. A short count
+        ** from CON_WRITE (a redirected output's file full) is the bytes
+        ** taken (at most 65,534), with errno set, or -1 if none were
+        ** (oocc#200): 65,535 all taken is told from that by errno, set only
+        ** then. 0, or a negative descriptor, is EBADF: -1, sign-extended.
         */
-        int R = _oocc_write (Fd, (const char*) Buf, Count);
-        return (Fd == 1 || Fd == 2)? (ssize_t) (unsigned) R : R;
+        int Was = errno;
+        int R;
+        errno = 0;
+        R = _oocc_write (Fd, (const char*) Buf, Count);
+        if (errno == 0) {
+            errno = Was;
+        } else if (R == -1) {
+            return -1;
+        }
+        return (ssize_t) (unsigned) R;
     }
     B.len = sizeof (B);
     B.handle = (unsigned) Fd - 2;

@@ -29,23 +29,61 @@
 
 
 /* The console's output: '\n' as CR LF, in runs through CON_WRITE, which ends a
-** string at a 0, so a 0 byte goes by CON_OUT
+** string at a 0, so a 0 byte goes by CON_OUT (whose failure OODOS doesn't
+** tell). CON_WRITE's count is the characters its stream took: fewer than the
+** run once a redirected output's file takes no more (a full volume, its card
+** gone; the OODOS 2.x Programmer's Guide, chapter 2, "Standard streams";
+** oocc#200). Then the count is the caller's bytes taken, a '\n' only once its
+** CR and LF both went, and errno OODOS's error, which CON_WRITE doesn't give
+** but FS_SYNC does (E_NOSPACE ENOSPC; EIO when it gives none): -1 if none was
+** taken. The rest isn't written again, so no byte is written twice.
 */
+static int Short (const char* Buf, unsigned From, unsigned Took)
+/* The caller's bytes from From that Took characters of a run were, with what
+** came before them, and errno set
+*/
+{
+    unsigned E;
+    while (Took != 0) {
+        unsigned W = Buf[From] == '\n'? 2 : 1;
+        if (W > Took) {
+            break;
+        }
+        Took -= W;
+        ++From;
+    }
+    E = oodos_call (FS_SYNC, 0);
+    if (E == 0) {
+        errno = EIO;
+    } else {
+        Fail (E);
+    }
+    return From != 0? (int) From : -1;
+}
+
 static int ConWrite (const char* Buf, unsigned N)
 {
     char        Run[66];
-    unsigned    K = 0;
+    unsigned    K = 0;          /* the run's characters */
+    unsigned    From = 0;       /* the caller's byte the run starts at */
     unsigned    I;
 
     for (I = 0; I < N; ++I) {
         char C = Buf[I];
         if (K >= 64 || C == 0) {
-            Run[K] = 0;
-            oodos_callp (CON_WRITE, Run);
-            K = 0;
+            if (K != 0) {
+                Run[K] = 0;
+                oodos_callp (CON_WRITE, Run);
+                if (oodos_a != K) {
+                    return Short (Buf, From, oodos_a);
+                }
+                K = 0;
+            }
+            From = I;
         }
         if (C == 0) {
             oodos_call (CON_OUT, 0);
+            From = I + 1;
         } else {
             if (C == '\n') {
                 Run[K++] = '\r';
@@ -56,6 +94,9 @@ static int ConWrite (const char* Buf, unsigned N)
     if (K != 0) {
         Run[K] = 0;
         oodos_callp (CON_WRITE, Run);
+        if (oodos_a != K) {
+            return Short (Buf, From, oodos_a);
+        }
     }
     return (int) N;
 }

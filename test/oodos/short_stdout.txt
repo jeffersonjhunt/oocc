@@ -1,0 +1,10 @@
+run: SHORTOUT.816
+short: the volume filled: ok
+short: printf negative: ok
+short: ferror(stdout): ok
+short: printf's errno ENOSPC: ok
+short: write(1) short or -1: ok
+short: write's errno ENOSPC: ok
+short: OUT.TXT a leading part of what was printed: ok
+exit: code 0 how 0
+runner: 1 run

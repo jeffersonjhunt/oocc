@@ -124,6 +124,12 @@ this):
     and `stderr` go. `stdout` is line-buffered: `printf` with a newline, then `write(1, ...)`, come out in that
     order; a line not ended comes out after `write`'s bytes unless `fflush(stdout)` comes first. `close` of 0 to 2
     does nothing and gives 0.
+  - **Output redirected to a file that takes no more** (its volume full, its card gone; from oocc 1.14, oocc#200):
+    `write(1, ...)` and `write(2, ...)` give the bytes OODOS took, fewer than asked, or -1 when it took none, with
+    `errno` OODOS's error (`ENOSPC` for a full volume, else `EIO`); `printf` then gives a negative count, `fputs`
+    and `fflush` `EOF`, and `ferror` is set. What was taken isn't written again. OODOS's count is of bytes taken
+    into its buffer for the file (the OODOS 2.x Programmer's Guide, chapter 2): those may still fail to reach it,
+    which OODOS tells when the file is closed. (To oocc 1.13, every byte was said to be written.)
   - **`open`**: `O_RDONLY`, `O_WRONLY` or `O_RDWR`; `O_CREAT`, and `O_EXCL` with it (`EEXIST` if the file is
     there); `O_TRUNC` and `O_APPEND` (each write at the end, wherever `lseek` put the position), with write access,
     and left out without it. The mode argument is taken and not used: OODOS has no permissions. A folder opens
