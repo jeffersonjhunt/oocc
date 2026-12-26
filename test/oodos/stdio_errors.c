@@ -16,16 +16,18 @@
 **   - stdio_fclose_failed_flush: on the volume full again, fclose of a stream
 **     whose flush fails is EOF and closes it: its handle is closed (EBADF)
 **     and, round after round, more than OODOS's 32 handles, fopen gets a
-**     stream. Then a stream whose handle was stdout, which OODOS's FS_CLOSE
-**     fails (E_NOSPACE: what was printed to it didn't reach the file): fclose
-**     is EOF, errno ENOSPC.
+**     stream. Then a stream whose handle was the errors stream, which
+**     OODOS's FS_CLOSE fails (E_NOSPACE: what was printed to it didn't reach
+**     the file): fclose is EOF, errno ENOSPC.
 **   - stdio_vfprintf_failed_flush: stdout, its buffer the first 256 bytes of
 **     Area, to H.TXT on the volume full again: a printf whose %s, longer
 **     than the buffer, fails its flush part way, then verbatim bytes. It is
-**     EOF, and Area's bytes past the buffer are as they were: the verbatim
-**     bytes weren't stored past its end. Then room is made (SPARE3.TXT
-**     removed) and what the buffer holds written to G.TXT, so the next test
-**     starts from an empty buffer, and the volume is filled again.
+**     EOF, errno the flush's ENOSPC (not EBADF, from the putc's refused
+**     after it), and Area's bytes past the buffer are as they were: the
+**     verbatim bytes weren't stored past its end. Then room is made
+**     (SPARE3.TXT removed) and what the buffer holds written to G.TXT, so
+**     the next test starts from an empty buffer, and the volume is filled
+**     again.
 **   - stdio_clearerr_after_failed_flush: stdout, its buffer the first 256
 **     bytes of Area, to C.TXT on the full volume: 256 fputc's, the last one's
 **     flush failing, clearerr(stdout), then fputc, puts and printf. Each is
@@ -214,7 +216,9 @@ int main (void)
     memset (Long, 'v', sizeof (Long) - 1);
     Fd = open ("H.TXT", O_WRONLY);
     Stdout (Fd);
+    errno = 0;
     R = printf ("%sZZZZ", Long);
+    E = errno;
     Ok = 1;
     for (I = BUF; I < sizeof (Area); ++I) {
         if (Area[I] != 'G') {
@@ -232,6 +236,7 @@ int main (void)
     close (Fb);
     memset (Area + BUF, 'G', GUARD);
     Say ("stdio_vfprintf_failed_flush: printf EOF", R == EOF && Failed);
+    Say ("stdio_vfprintf_failed_flush: its errno ENOSPC", E == ENOSPC);
     Say ("stdio_vfprintf_failed_flush: past the buffer as it was", Ok);
     Say ("stdio_vfprintf_failed_flush: the buffer written with room", Fl == 0);
     Say ("stdio: the volume filled again", Fill ("FILL3.TXT"));

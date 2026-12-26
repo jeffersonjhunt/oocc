@@ -6,6 +6,7 @@ stdio_fwrite_lbf_short_flush: fflush with room: ok
 stdio_fwrite_lbf_short_flush: each byte written once: ok
 stdio: the volume filled again: ok
 stdio_vfprintf_failed_flush: printf EOF: ok
+stdio_vfprintf_failed_flush: its errno ENOSPC: ok
 stdio_vfprintf_failed_flush: past the buffer as it was: ok
 stdio_vfprintf_failed_flush: the buffer written with room: ok
 stdio: the volume filled again: ok
