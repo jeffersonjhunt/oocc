@@ -34,6 +34,13 @@
 # c/bool.c's storeb(), a comparison stored into a bool, must be storec()'s code, the same stored into an unsigned char,
 # without its "and #$00FF", in every model, plain and -O; and a _Bool must be refused by --standard c89 and taken by
 # c99 and the default, and <stdbool.h>'s bool compile in all three (oocc#176).
+# c/desig.c and c/complit.c (oocc#122: designated initializers and compound literals) run again compiled with
+# --standard c99; the host's gcc -std=c99 build of each must exit 0 too, so that their values are C's.
+# test/oocc/err/desig.c must be refused, an error on each line it marks (a designator naming no element or member, a
+# file-scope compound literal not constant, an array of unknown size too large); test/oocc/err/desigc89.c must be
+# refused under --standard c89 on each line it marks, and compile with no message under c99 and the default; and
+# test/oocc/err/initfloat.c, a floating-point initializer, must stop with its fatal error on the line it marks
+# (oocc#122).
 # Under -O, c/loopkind.c's counted() must keep a word in r4-r7 (oocc#101, PromoteSlots by the kind of loop).
 # Under -O, c/dupext.c's isnl() and isminus() must have no "and #$00FF" or signed char extension twice in a row
 # (oocc#99, DupExt).
@@ -254,6 +261,18 @@ else
     echo "c/llconst.c, --standard c99: failed (above)"
     fail=$((fail + 1))
 fi
+# oocc#122: c/desig.c and c/complit.c again under --standard c99, which takes them as the default does
+mkdir -p "$W/c99"
+ONE_OPTS="--standard c99"
+for n in desig complit; do
+    cp "$H/c/$n.c" "$W/c99/$n-c99.c"
+    if one "$W/c99/$n-c99.c" 0; then
+        pass=$((pass + 1))
+    else
+        echo "c/$n.c, --standard c99: failed (above)"
+        fail=$((fail + 1))
+    fi
+done
 ONE_OPTS=
 # oocc#216: c/llprintf.c's and c/llscan.c's output (printf's and scanf's 64-bit conversions, strtoll's and the rest),
 # run above, must be what the same program built by the host's gcc says, byte for byte
@@ -663,6 +682,59 @@ if ! "$BIN/cc65" --standard c89 -o "$W/bool89.s" "$W/bool89.c" >"$W/bool89.log" 
     pass=$((pass + 1))
 else
     echo "_Bool: --standard c89 should refuse it, c99 and the default take it, and stdbool.h's bool compile in each: $(cat "$W/bool89.log")"
+    fail=$((fail + 1))
+fi
+# oocc#122: c/desig.c's and c/complit.c's values are C's: the host's gcc -std=c99 build of each exits 0 too
+for n in desig complit; do
+    set +e
+    "${HOSTCC:-gcc}" -std=c99 -w -o "$W/$n-host" "$H/c/$n.c" >"$W/$n-host.log" 2>&1 && "$W/$n-host" >>"$W/$n-host.log" 2>&1
+    rc=$?
+    set -e
+    if [ "$rc" -eq 0 ]; then
+        pass=$((pass + 1))
+    else
+        echo "c/$n.c, the host's gcc build: exit $rc, expected 0: $(cat "$W/$n-host.log")"
+        fail=$((fail + 1))
+    fi
+done
+# oocc#122: test/oocc/err/desig.c must be refused, one error on each line marked ERR (a designator naming no element
+# or member, a file-scope compound literal not constant) and no other message, writing no output
+want=$(grep -n 'ERR \*/' "$H/err/desig.c" | cut -d: -f1 | tr '\n' ' ')
+msgs=$("$BIN/cc65" -o "$W/err-desig.s" "$H/err/desig.c" 2>&1 || true)
+got=$(echo "$msgs" | sed -n 's/.*err\/desig\.c:\([0-9]*\): Error: .*/\1/p' | tr '\n' ' ')
+if [ -n "$want" ] && [ "$want" = "$got" ] && [ ! -e "$W/err-desig.s" ] &&
+    echo "$msgs" | grep -q "^$(echo "$want" | wc -w | tr -d ' ') errors and 0 warnings generated"; then
+    pass=$((pass + 1))
+else
+    echo "err/desig.c: errors on lines '$got', expected '$want'; or other messages; or it wrote output: $msgs"
+    fail=$((fail + 1))
+fi
+# oocc#122 (review R122-2): test/oocc/err/initfloat.c's floating-point initializer must still stop the compiler, on
+# the line marked ERR, with "Floating point type is currently unsupported", writing no output (held in the
+# initializer's image, it was written as zeros)
+want=$(grep -n 'ERR \*/' "$H/err/initfloat.c" | cut -d: -f1)
+msgs=$("$BIN/cc65" -o "$W/err-initfloat.s" "$H/err/initfloat.c" 2>&1) && msgs="compiled: $msgs"
+if [ -n "$want" ] && [ ! -e "$W/err-initfloat.s" ] &&
+    [ "$msgs" = "$H/err/initfloat.c:$want: Fatal: Floating point type is currently unsupported" ]; then
+    pass=$((pass + 1))
+else
+    echo "err/initfloat.c: expected only the fatal error on line $want, got: $msgs"
+    fail=$((fail + 1))
+fi
+# oocc#122: designators and compound literals are C99's: test/oocc/err/desigc89.c, under --standard c89, one error
+# on each line marked ERR and no other; under --standard c99 and the default, no message
+want=$(grep -n 'ERR \*/' "$H/err/desigc89.c" | cut -d: -f1 | tr '\n' ' ')
+msgs=$("$BIN/cc65" --standard c89 -o "$W/err-desigc89.s" "$H/err/desigc89.c" 2>&1 || true)
+got=$(echo "$msgs" | sed -n "s/.*desigc89\.c:\([0-9]*\): Error: \(Designated initializers\|Compound literals\) are C99, not C89\$/\1/p" |
+    tr '\n' ' ')
+if [ -n "$want" ] && [ "$want" = "$got" ] && [ ! -e "$W/err-desigc89.s" ] &&
+    echo "$msgs" | grep -q "^$(echo "$want" | wc -w | tr -d ' ') errors and 0 warnings generated" &&
+    ok=$("$BIN/cc65" --standard c99 -o "$W/desig99.s" "$H/err/desigc89.c" 2>&1) && [ -z "$ok" ] &&
+    ok=$("$BIN/cc65" -o "$W/desigcc.s" "$H/err/desigc89.c" 2>&1) && [ -z "$ok" ]; then
+    pass=$((pass + 1))
+else
+    echo "err/desigc89.c: under c89, errors on lines '$got', expected '$want', or other messages: $msgs;" \
+        "or c99 or the default gave a message: $ok"
     fail=$((fail + 1))
 fi
 "$BIN/ca65" -o "$W/calls.o" "$H/abi/calls.s"
