@@ -5,7 +5,8 @@
 ** OO-2's test/oo2/lib.sh and the OODOS run, test/oodos/run.sh). A long long passed to printf links the conversions,
 ** by the compiler's import (D5): a value printed as it stands, "%lld" itself, is the hook not set. Each line also
 ** carries an int after the value, which would be wrong if a conversion took other than 8 bytes. oocc#218: "%#.0llo"
-** over the values, and "%#.0o", "%#.0lo" and "%#.0llo" of 0, which C prints as "0".
+** and "%#.24llo" over the values (a 0 before the precision's zeros was one too many), and "%#.0o", "%#.0lo" and
+** "%#.0llo" of 0, which C prints as "0".
 ** expect: 0 cycles: 400000000 */
 #include <stdio.h>
 #include <stdint.h>
@@ -25,7 +26,8 @@ static const char *const signedfmts[] = {
 };
 static const char *const unsignedfmts[] = {
     "%llu|%d", "%llx|%d", "%llX|%d", "%llo|%d", "%#llx|%d", "%#llX|%d", "%#llo|%d", "%-26llu|%d", "%026llx|%d",
-    "%#026llX|%d", "%.24llo|%d", "%#30.20llx|%d", "%-#25llo|%d", "%.0llu|%d", "%+llu|%d", "% llx|%d", "%#.0llo|%d"
+    "%#026llX|%d", "%.24llo|%d", "%#30.20llx|%d", "%-#25llo|%d", "%.0llu|%d", "%+llu|%d", "% llx|%d", "%#.0llo|%d",
+    "%#.24llo|%d"
 };
 
 int main(void)
