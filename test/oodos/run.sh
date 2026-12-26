@@ -73,8 +73,9 @@
 # STDIOERR.816 (stdio_errors.c; oocc#225), on a volume of its own and against stdio_errors.txt, by the same full volume:
 # stdio's error paths. test_stdio_fwrite_lbf_short_flush: a line-buffered fwrite whose flush the volume cuts short,
 # the rest written once room is made, each byte once. test_stdio_vfprintf_failed_flush: a printf whose conversion's
-# putc fails its flush is EOF, and its verbatim bytes after it aren't stored past the buffer. test_stdio_clearerr_after_failed_flush: stdout's buffer full
-# and its flush failed, then clearerr, fputc, puts and printf: each EOF, and nothing stored past the buffer.
+# putc fails its flush is EOF, and its verbatim bytes after it aren't stored past the buffer.
+# test_stdio_clearerr_after_failed_flush: stdout's buffer full and its flush failed, then clearerr, fputc, puts and
+# printf: each EOF, and nothing stored past the buffer.
 # test_stdio_fclose_failed_flush: fclose whose flush fails, or whose close does (a handle the errors stream was,
 # short), is EOF, and the stream closed: its handle EBADF, and fopen a stream round after round.
 #
