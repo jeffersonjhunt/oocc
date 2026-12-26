@@ -5,6 +5,10 @@ tag's Gitea release.
 
 ## Unreleased
 
+- **Output redirected to a file that takes no more reports it** (oocc#200). Under OODOS, `stdout`, `stderr` and
+  `write()` to 1 and 2 said every byte was written when a redirected output's file was full or its card gone. Now
+  `write` gives the bytes OODOS took, or -1, with `errno` OODOS's error (`ENOSPC` for a full volume), and `printf`
+  goes negative, `fputs` and `fflush` give `EOF`, and `ferror` is set. `test/oodos/short_stdout.c`.
 - **C99's designated initializers and compound literals** (oocc#122). An initializer's element may name what it sets:
   `struct p a = { .y = 2, .x = 1 };`, `int b[4] = { [2] = 5 };`, in any order and through several steps (`{
   [1].to.y = 9 }`), in static and automatic objects alike; an array of unknown size takes its count from the highest

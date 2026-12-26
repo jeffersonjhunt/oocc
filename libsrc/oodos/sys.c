@@ -35,8 +35,11 @@
 ** gone; the OODOS 2.x Programmer's Guide, chapter 2, "Standard streams";
 ** oocc#200). Then the count is the caller's bytes taken, a '\n' only once its
 ** CR and LF both went, and errno OODOS's error, which CON_WRITE doesn't give
-** but FS_SYNC does (E_NOSPACE ENOSPC; EIO when it gives none): -1 if none was
-** taken. The rest isn't written again, so no byte is written twice.
+** but FS_SYNC does, as oserr.c maps it (E_NOSPACE ENOSPC, E_WPROT EROFS, and
+** so on; EIO when it gives none): -1 if none was taken. stdio keeps what
+** wasn't taken and offers it again, and no byte is written twice only because
+** OODOS keeps the handle failed: once a stream's write has failed it takes no
+** more (the OODOS 2.x Programmer's Guide, chapter 2).
 */
 static int Short (const char* Buf, unsigned From, unsigned Took)
 /* The caller's bytes from From that Took characters of a run were, with what

@@ -1,5 +1,10 @@
 run: SHORTOUT.816
 short: the volume filled: ok
+short: no buffer: the counts the file's length: ok
+short: no buffer: errno ENOSPC: ok
+short: no buffer: the count stops before a newline cut after its CR: ok
+short: no buffer: its errno ENOSPC: ok
+short: no buffer: the file the bytes counted and the CR: ok
 short: printf negative: ok
 short: ferror(stdout): ok
 short: printf's errno ENOSPC: ok

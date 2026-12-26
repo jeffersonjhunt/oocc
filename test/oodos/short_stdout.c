@@ -7,9 +7,21 @@
 ** the library must say so, not tell the program every byte went.
 **
 ** The volume is filled here: SPARE.TXT, two blocks, then FILL.TXT until the
-** volume takes no more, then SPARE.TXT removed. Then stdout is OUT.TXT, by
-** PROC_STDIO, with OODOS's default buffer, as the shell's > gives it, and
-** lines are printed until printf fails. Then:
+** volume takes no more, then SPARE.TXT removed.
+**
+** First with no buffer (PROC_OUTBUF 0), where OODOS's count is the bytes
+** that reached the file, so it must stop at an exact byte (R200-1):
+**
+**   - PROBE.TXT as stdout, written by write(1, ...) until it runs short: the
+**     counts, added, are the file's length, and errno is ENOSPC;
+**   - PROBE.TXT removed, the volume as it was, and EXACT.TXT written so that
+**     a '\n' falls where the volume ends: its CR is the file's last byte, its
+**     LF doesn't fit. write's count must stop before the '\n', and the file
+**     hold the bytes counted and that CR, nothing else.
+**
+** Then the buffer as it was. stdout is OUT.TXT, by PROC_STDIO, with OODOS's
+** default buffer, as the shell's > gives it, and lines are printed until
+** printf fails. Then:
 **
 **   - printf went negative, ferror(stdout) is set and errno is ENOSPC;
 **   - write(1, ...) gives a short count or -1, and errno is ENOSPC;
@@ -33,12 +45,43 @@
 #include <oodos.h>
 
 #define CON_EWRITE      0x0104u         /* OODOS 2.3; not yet <oodos.h>'s */
+#define PROC_OUTBUF     0x040Eu         /* OODOS 2.3; likewise */
 
 #define LINES   2000            /* more than the volume's 256 KB */
 
 static char             Chunk[1024];
 static char             Got[64];
 static char             Said[80];
+
+/* stdout to the file Fd (a handle plus 2), or with -1 the console again */
+static void Stdout (int Fd)
+{
+    struct oodos_proc_stdio B;
+    B.len = sizeof (B);
+    B.flags = SIF_OUT;
+    B.out = Fd < 0? PROC_CONSOLE : (unsigned) Fd - 2;
+    oodos_callp (PROC_STDIO, &B);
+}
+
+/* The file Name: Len bytes, every one 'x' but the last, which is Last */
+static int Holds (const char* Name, long Len, char Last)
+{
+    long N = 0;
+    int  R, I, Ok = 1;
+    int  Fd = open (Name, O_RDONLY);
+    if (Fd < 0) {
+        return 0;
+    }
+    while ((R = (int) read (Fd, Got, sizeof (Got))) > 0) {
+        for (I = 0; I < R; ++I, ++N) {
+            if (Got[I] != (N == Len - 1? Last : 'x')) {
+                Ok = 0;
+            }
+        }
+    }
+    close (Fd);
+    return Ok && N == Len;
+}
 
 static void Say (const char* What, int Ok)
 {
@@ -59,6 +102,8 @@ int main (void)
     int         C;
     FILE*       F;
     struct oodos_proc_stdio B;
+    long        Took, Left;
+    unsigned    Was;
 
     /* The volume, nearly full */
     memset (Chunk, 'f', sizeof (Chunk));
@@ -74,6 +119,54 @@ int main (void)
     close (Fill);
     remove ("SPARE.TXT");
     Say ("the volume filled", R == 2 * (int) sizeof (Chunk) && E == ENOSPC);
+
+    /* No buffer: PROBE.TXT written until it runs short */
+    oodos_call (PROC_OUTBUF, 0);
+    Was = oodos_a;
+    memset (Chunk, 'x', sizeof (Chunk));
+    Fd = open ("PROBE.TXT", O_WRONLY | O_CREAT | O_TRUNC);
+    Stdout (Fd);
+    Took = 0;
+    errno = 0;
+    while ((R = (int) write (1, Chunk, sizeof (Chunk))) == (int) sizeof (Chunk)) {
+        Took += R;
+    }
+    if (R > 0) {
+        Took += R;
+    }
+    E = errno;
+    Stdout (-1);
+    close (Fd);
+    Say ("no buffer: the counts the file's length", Took > 8 && Holds ("PROBE.TXT", Took, 'x'));
+    Say ("no buffer: errno ENOSPC", E == ENOSPC);
+    remove ("PROBE.TXT");
+
+    /* No buffer: EXACT.TXT, Took - 1 bytes, then a '\n' whose CR is the last
+    ** byte the volume takes: the last write's 8 bytes "xxxxx\nyy" go as
+    ** "xxxxx\r", and 5 are counted
+    */
+    Fd = open ("EXACT.TXT", O_WRONLY | O_CREAT | O_TRUNC);
+    Stdout (Fd);
+    Left = Took - 1 - 5;
+    R = 0;
+    while (Left > 0) {
+        unsigned K = Left < (long) sizeof (Chunk)? (unsigned) Left : sizeof (Chunk);
+        R = (int) write (1, Chunk, K);
+        if (R != (int) K) {
+            break;
+        }
+        Left -= K;
+    }
+    errno = 0;
+    WR = Left == 0? (int) write (1, "xxxxx\nyy", 8) : -2;
+    WE = errno;
+    Stdout (-1);
+    close (Fd);
+    Say ("no buffer: the count stops before a newline cut after its CR", WR == 5);
+    Say ("no buffer: its errno ENOSPC", WE == ENOSPC);
+    Say ("no buffer: the file the bytes counted and the CR", Holds ("EXACT.TXT", Took, '\r'));
+    remove ("EXACT.TXT");
+    oodos_call (PROC_OUTBUF, Was);
 
     /* stdout to OUT.TXT, and printed to until printf fails */
     Fd = open ("OUT.TXT", O_WRONLY | O_CREAT | O_TRUNC);
