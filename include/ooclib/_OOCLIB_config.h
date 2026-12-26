@@ -34,11 +34,10 @@
 #define _OOCLIB_NO_FLOAT 1
 
 /* oocc: cc65 passed and returned a struct by value only up to 4 bytes, so
-   ldiv() (8 bytes) is left out under this switch, as cc65's own library leaves
-   out ldiv(), and _OOCLIB_print_integer() takes the quotient and the remainder
-   separately. Since 1.5 a struct of any size is passed, and lldiv() and
-   imaxdiv() (16 bytes, oocc#216) are built; ldiv() and the 32-bit printing
-   stay as they are.
+   _OOCLIB_print_integer() takes the quotient and the remainder separately
+   under this switch. Since 1.5 a struct of any size is passed: lldiv() and
+   imaxdiv() (16 bytes, oocc#216) and ldiv() (8 bytes, oocc#210) are built, and
+   the 32-bit printing stays as it is.
 */
 #define _OOCLIB_NO_BIG_STRUCT_VALUE 1
 

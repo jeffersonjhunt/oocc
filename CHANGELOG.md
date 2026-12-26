@@ -5,6 +5,10 @@ tag's Gitea release.
 
 ## Unreleased
 
+- **`ldiv`** (oocc#210), its 8-byte `ldiv_t` returned by value, by the hidden address, beside `div` and `lldiv`: all
+  three truncate toward zero, as C99 has it, and are modules of their own, so a program that doesn't call them links
+  nothing new. `test/oocc/c/divs.c`, compared with the host's gcc build under run816 and under OODOS, and
+  `test/oocc/c/noll.c`'s maps.
 - **`long long`, C99's 64-bit integer** (oocc#123, oocc#216). The type, signed and unsigned, with every operator,
   conversion and constant: inline but for `*`, `/` and `%`, which call the runtime's 64-bit helpers
   (`libsrc/rt816ll.s`) unless the right operand is a constant power of two; arguments in 8-byte slots, results by a
