@@ -25,15 +25,23 @@ static void intformat( _OOCLIB_xmax_t value, struct _OOCLIB_status_t * status )
         status->prec = 1;
     }
 
-    if ( ( status->flags & E_alt ) && ( status->base == 16 || status->base == 8 ) && ( value != 0 ) )
+    if ( ( status->flags & E_alt ) && status->base == 8 )
     {
-        /* Octal / hexadecimal prefix for "%#" conversions */
-        preface[ preidx++ ] = '0';
-
-        if ( status->base == 16 )
+        /* oocc#218: "%#o" raises the precision so that the first digit is a
+           0 (C99 7.19.6.1), not a prefix before the precision's zeros: a value
+           whose first digit is not 0 gets one more, and a 0 that prints no
+           digit (precision 0) prints one. value is the first digit here.
+        */
+        if ( ( value != 0 || status->current == 0 ) && ( _OOCLIB_size_t )status->prec <= status->current )
         {
-            preface[ preidx++ ] = ( status->flags & E_lower ) ? 'x' : 'X';
+            status->prec = ( int )status->current + 1;
         }
+    }
+    else if ( ( status->flags & E_alt ) && status->base == 16 && ( value != 0 ) )
+    {
+        /* Hexadecimal prefix for "%#" conversions */
+        preface[ preidx++ ] = '0';
+        preface[ preidx++ ] = ( status->flags & E_lower ) ? 'x' : 'X';
     }
 
     if ( value < 0 )

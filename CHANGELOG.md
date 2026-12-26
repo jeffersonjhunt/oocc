@@ -3,6 +3,12 @@
 oocc's releases, newest first, and what has changed on main since the last. Each release's full notes are on its
 tag's Gitea release.
 
+## Unreleased
+
+- **`printf`'s `#` on `o`** (oocc#218): `%#.0o` of 0 printed nothing, and `%#.5o` of 8 printed `000010`, a `0` before
+  the precision's zeros; `#` now raises the precision so that the first digit is 0, as C says: `0` and `00010`, for
+  `o`, `lo` and `llo`. `test/oocc/c/llprintf.c`.
+
 ## 1.14.0 (2026-12-26, tag `oocc-1.14.0`)
 
 Since 1.13.0: C99's `long long`, signed and unsigned, with every operator, its constants, the preprocessor's 64-bit

@@ -4,7 +4,8 @@
 ** PRId64, PRIu64, PRIx64 and %lln. Its output must be the host gcc build's, byte for byte (test/oocc/run.sh, the
 ** OO-2's test/oo2/lib.sh and the OODOS run, test/oodos/run.sh). A long long passed to printf links the conversions,
 ** by the compiler's import (D5): a value printed as it stands, "%lld" itself, is the hook not set. Each line also
-** carries an int after the value, which would be wrong if a conversion took other than 8 bytes.
+** carries an int after the value, which would be wrong if a conversion took other than 8 bytes. oocc#218: "%#.0llo"
+** over the values, and "%#.0o", "%#.0lo" and "%#.0llo" of 0, which C prints as "0".
 ** expect: 0 cycles: 400000000 */
 #include <stdio.h>
 #include <stdint.h>
@@ -24,7 +25,7 @@ static const char *const signedfmts[] = {
 };
 static const char *const unsignedfmts[] = {
     "%llu|%d", "%llx|%d", "%llX|%d", "%llo|%d", "%#llx|%d", "%#llX|%d", "%#llo|%d", "%-26llu|%d", "%026llx|%d",
-    "%#026llX|%d", "%.24llo|%d", "%#30.20llx|%d", "%-#25llo|%d", "%.0llu|%d", "%+llu|%d", "% llx|%d"
+    "%#026llX|%d", "%.24llo|%d", "%#30.20llx|%d", "%-#25llo|%d", "%.0llu|%d", "%+llu|%d", "% llx|%d", "%#.0llo|%d"
 };
 
 int main(void)
@@ -49,6 +50,8 @@ int main(void)
            (uint64_t) 0xDEADBEEFCAFEULL, (uint64_t) 0xDEADBEEFCAFEULL, (uint64_t) 8, (int64_t) -9, 88);
     printf("%lld%lln and %d%lln|%d\n", 1234567890123LL, &n1, 5, &n2, 99);
     printf("%lld %lld\n", n1, n2);
+    /* oocc#218: '#' on o raises the precision so the first digit is 0, so a 0 printed with precision 0 is "0" */
+    printf("%#.0o %#.0lo %#.0llo|%d\n", 0U, 0UL, 0ULL, 66);
     /* the 32-bit conversions beside them, as they were */
     printf("%ld %lu %lx %d %u|%lld\n", -2147483647L - 1, 4294967295UL, 0xCAFEF00DUL, -32767, 65535U, -1LL);
     return 0;
