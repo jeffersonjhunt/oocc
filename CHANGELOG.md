@@ -3,6 +3,12 @@
 oocc's releases, newest first, and what has changed on main since the last. Each release's full notes are on its
 tag's Gitea release.
 
+## Unreleased
+
+- **A designator may name a member of an anonymous struct or union** (oocc#221): `.b` in `struct s { int a; union {
+  int b; char c; }; } x = { .b = 1 };` was refused, "has no member named"; it now names `b`, through anonymous
+  members nested in each other too, and the elements after it go on in the anonymous member, as in C11 and gcc.
+
 ## 1.14.0 (2026-12-26, tag `oocc-1.14.0`)
 
 Since 1.13.0: C99's `long long`, signed and unsigned, with every operator, its constants, the preprocessor's 64-bit

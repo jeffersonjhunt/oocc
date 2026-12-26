@@ -1305,8 +1305,43 @@ static unsigned ParseArrayInit (Type* T, int* Braces, int AllowFlexibleMembers, 
 
 
 
+/* oocc#221: a member designator that named a member of an anonymous struct
+** or union: MemberDesignator gives the anonymous member, and this is the
+** member of its type that the name is, to be taken by the level entered
+** for it as though its designator had been read there
+*/
+static SymEntry* PendingMember = 0;
+
+
+
+static SymEntry* AnonMemberOf (SymTable* Tab, const SymEntry* Alias)
+/* oocc#221: the anonymous member of Tab whose type's table holds the field
+** that Alias is made for (declare.c's AliasAnonStructFields), or null
+*/
+{
+    SymEntry* A;
+    for (A = Tab->SymHead; A; A = A->NextSym) {
+        if ((A->Flags & SC_ALIAS) != SC_ALIAS && IsAnonName (A->Name) &&
+            IsClassStruct (A->Type) && !SymIsBitField (A)) {
+            SymTable* Inner = GetESUTagSym (A->Type)->V.S.SymTab;
+            SymEntry* F;
+            for (F = Inner? Inner->SymHead : 0; F; F = F->NextSym) {
+                if (F == Alias->V.A.Field) {
+                    return A;
+                }
+            }
+        }
+    }
+    return 0;
+}
+
+
+
 static SymEntry* MemberDesignator (Type* T)
-/* oocc#122: '.' name, the member of T it names, or null on an error */
+/* oocc#122: '.' name, the member of T it names, or null on an error.
+** oocc#221: a name of a member of an anonymous struct or union gives the
+** anonymous member, and leaves the member named in PendingMember
+*/
 {
     SymEntry* M = 0;
     DesignatorStandard ();
@@ -1319,10 +1354,20 @@ static SymEntry* MemberDesignator (Type* T)
         Error ("Member designator '.%s' into a type that has no members", CurTok.Ident);
     } else {
         SymEntry* TagSym = GetESUTagSym (T);
+        SymEntry* Alias  = 0;
         if (TagSym->V.S.SymTab) {
             for (M = TagSym->V.S.SymTab->SymHead; M; M = M->NextSym) {
-                if ((M->Flags & SC_ALIAS) != SC_ALIAS && strcmp (M->Name, CurTok.Ident) == 0) {
-                    break;
+                if (strcmp (M->Name, CurTok.Ident) == 0) {
+                    if ((M->Flags & SC_ALIAS) != SC_ALIAS) {
+                        break;
+                    }
+                    Alias = M;
+                }
+            }
+            if (M == 0 && Alias != 0) {
+                M = AnonMemberOf (TagSym->V.S.SymTab, Alias);
+                if (M != 0) {
+                    PendingMember = Alias->V.A.Field;
                 }
             }
         }
@@ -1412,12 +1457,26 @@ static unsigned ParseStructInit (Type* T, int* Braces, int AllowFlexibleMembers,
         }
         if (Designated) {
             SymEntry* M;
-            if (CurTok.Tok != TOK_DOT) {
+            int       Anon;
+            if (PendingMember != 0) {
+                /* oocc#221: the member named, in the anonymous member's type */
+                M = PendingMember;
+                PendingMember = 0;
+                if ((M->Flags & SC_ALIAS) == SC_ALIAS) {
+                    /* Itself in an anonymous member, one level further */
+                    SymEntry* Alias = M;
+                    M = AnonMemberOf (GetESUTagSym (T)->V.S.SymTab, Alias);
+                    CHECK (M != 0);
+                    PendingMember = Alias->V.A.Field;
+                }
+            } else if (CurTok.Tok != TOK_DOT) {
                 Error ("Array designator '[' into '%s'", GetFullTypeName (T));
                 SkipInitializer (0);
                 break;
+            } else {
+                M = MemberDesignator (T);
             }
-            M = MemberDesignator (T);
+            Anon = (PendingMember != 0);
             if (M == 0) {
                 SkipInitializer (0);
                 break;
@@ -1440,7 +1499,7 @@ static unsigned ParseStructInit (Type* T, int* Braces, int AllowFlexibleMembers,
                 SI.SkipBits = SI.ValBits;
             }
             Image->Cur = Start + SI.Offs;
-            if (DesignatorAhead (&CurTok)) {
+            if (Anon || DesignatorAhead (&CurTok)) {
                 if (SymIsBitField (TagSym) || (!IsTypeArray (TagSym->Type) && !IsClassStruct (TagSym->Type))) {
                     Error ("Designator into a type that has no elements or members");
                     SkipInitializer (0);
