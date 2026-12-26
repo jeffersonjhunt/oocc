@@ -6,8 +6,9 @@ tag's Gitea release.
 ## Unreleased
 
 - **The format warning's `hh`** (oocc#219): `%hhd`, `%hhu` and `%hhx` warned on every argument, a `char` too, as the
-  check took the argument after its promotion to `int`; an `hh` conversion's argument is now checked as it was given:
-  a `char`, `signed char` or `unsigned char` is right, and a wider type warns. `test/oocc/err/hhfmt.c`.
+  check wanted a 1-byte argument after its promotion to `int`; now a `char`, a `short` or an `int` is right, promoted
+  and converted back as C says, and only a wider integer (`long`, `long long`) or what isn't an integer warns.
+  `test/oocc/err/hhfmt.c`.
 
 ## 1.14.0 (2026-12-26, tag `oocc-1.14.0`)
 

@@ -889,7 +889,7 @@ else
     fail=$((fail + 1))
 fi
 # oocc#219: test/oocc/err/hhfmt.c must compile, warning on each line marked WARN and on no other (the format check's
-# hh: a char or a signed char, as given, is right; a long isn't)
+# hh: a char, a signed char, a short or an int is right; a long isn't)
 want=$(grep -n 'WARN \*/' "$H/err/hhfmt.c" | cut -d: -f1 | tr '\n' ' ')
 if got=$("$BIN/cc65" $MODEL $OOCC_OPT $INC -o "$W/hhfmt.s" "$H/err/hhfmt.c" 2>&1); then
     got=$(echo "$got" | sed -n 's/.*hhfmt\.c:\([0-9]*\): Warning: .*/\1/p' | sort -un | tr '\n' ' ')

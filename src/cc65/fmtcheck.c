@@ -332,10 +332,9 @@ static const char* IntName (unsigned Size)
 
 
 
-static void Check (const FmtCheck* F, unsigned What, unsigned Size, unsigned N, const Type* Raw)
-/* Warn if argument N, of type Raw as it was given, isn't what is wanted */
+static void Check (const FmtCheck* F, unsigned What, unsigned Size, unsigned N, const Type* T)
+/* Warn if argument N, of type T as promoted, isn't what is wanted */
 {
-    const Type* T = StdConversion (Raw);    /* As promoted */
     int         Ok;
     const char* Expects;
     const char* PtrTo = "";
@@ -343,16 +342,17 @@ static void Check (const FmtCheck* F, unsigned What, unsigned Size, unsigned N, 
     switch (What) {
         case W_INT:
             if (Size == SIZEOF_CHAR) {
-                /* oocc#219: hh's argument is a character type, promoted to
-                ** int as it is passed, and converted back by the conversion:
-                ** checked as it was given, before its promotion
+                /* oocc#219: hh's argument is promoted to int as it is passed,
+                ** and converted back by the conversion (C11 7.21.6.1), so a
+                ** char, a short or an int is right: only an integer wider
+                ** than an int, or what isn't an integer, is wrong
                 */
-                T = Raw;
-                Ok = IsClassInt (T) && IsRankChar (T);
+                Ok = IsClassInt (T) && SizeOf (T) == SizeOf (type_int);
+                Expects = "a 'char' or a 16-bit 'int'";
             } else {
                 Ok = IsClassInt (T) && SizeOf (T) == Size;
+                Expects = IntName (Size);
             }
-            Expects = IntName (Size);
             break;
         case W_DOUBLE:
             Ok = IsClassFloat (T);
@@ -483,7 +483,7 @@ void FC_Arg (FmtCheck* F, unsigned N, const ExprDesc* Arg)
             F->WantSize[I - 1] = F->WantSize[I];
         }
         --F->Pending;
-        Check (F, What, Size, N, Arg->Type);
+        Check (F, What, Size, N, StdConversion (Arg->Type));
     }
 }
 
