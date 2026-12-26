@@ -38,6 +38,7 @@
 
 /* cc65 */
 #include "asmcode.h"
+#include "codeent.h"
 #include "codeseg.h"
 #include "dataseg.h"
 #include "segments.h"
@@ -90,6 +91,24 @@ void MoveCode (const CodeMark* Start, const CodeMark* End, const CodeMark* Targe
 */
 {
     CS_MoveEntries (CS->Code, Start->Pos, End->Pos - Start->Pos, Target->Pos);
+}
+
+
+
+void MoveCodeAhead (const CodeMark* Start, const CodeMark* End, const CodeMark* Target)
+/* oocc#122: MoveCode, the labels on the entry at Target then on the first of
+** the code moved: a jump to Target runs it too (a label defined before Target
+** is put on the next entry made, which may be after Target)
+*/
+{
+    unsigned Count = End->Pos - Start->Pos;
+    MoveCode (Start, End, Target);
+    if (Count > 0 && Target->Pos + Count < CS_GetEntryCount (CS->Code)) {
+        CodeEntry* Old = CS_GetEntry (CS->Code, Target->Pos + Count);
+        if (CE_HasLabel (Old)) {
+            CS_MoveLabels (CS->Code, Old, CS_GetEntry (CS->Code, Target->Pos));
+        }
+    }
 }
 
 
