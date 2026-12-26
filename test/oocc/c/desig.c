@@ -5,7 +5,8 @@
 ** only the subobject it names; (e) arrays of unknown size, their count the highest index given; (f) unions; (g)
 ** bit-fields designated out of order, one given twice, an unnamed one between them left 0; (h) strings and addresses
 ** at their places; (i) automatic aggregates with computed elements out of order and one overridden, made again on
-** each pass of a loop, the bytes around them untouched. Each check returns its own number; all pass: 0. The host's
+** each pass of a loop, the bytes around them untouched; (j) long long and unsigned long long members and elements
+** designated, static and automatic (8 bytes each). Each check returns its own number; all pass: 0. The host's
 ** gcc -std=c99 builds it too and must exit 0. expect: 0 */
 
 #include <string.h>
@@ -67,6 +68,25 @@ static char h2[4][3] = { [2] = "xy", [0] = "a" };
 static const char* h3[3] = { [2] = "two", [0] = "str" };
 static int* h4[3] = { [2] = &g, [1] = 0 };
 static struct fp h5 = { .q = &g, .f = inc, .s = "s" };
+
+/* (j) */
+struct ll { char c; long long a; unsigned long long b; int after; };
+static struct ll j1 = { .b = 0x8000000000000001ULL, .after = 9, .a = -5LL, .c = 1 };
+static long long j2[4] = { [3] = 0x123456789ALL, [1] = -1LL };
+static unsigned long long j3[] = { [2] = 0xFFFFFFFFFFFFFFFFULL, [0] = 0x0102030405060708ULL };
+static unsigned j3count = sizeof j3 / sizeof j3[0];
+
+static int longlongs (long long k)
+{
+    struct ll a = { .after = (int) k, .b = (unsigned long long) k << 40, .a = k * -3, .c = 2 };
+    long long b[3] = { [2] = k + 0x100000000LL, [0] = 7 };
+    if (j1.c != 1 || j1.a != -5LL || j1.b != 0x8000000000000001ULL || j1.after != 9) return 36;
+    if (j2[0] != 0 || j2[1] != -1LL || j2[2] != 0 || j2[3] != 0x123456789ALL) return 37;
+    if (j3count != 3 || j3[0] != 0x0102030405060708ULL || j3[1] != 0 || j3[2] != 0xFFFFFFFFFFFFFFFFULL) return 38;
+    if (a.c != 2 || a.a != k * -3 || a.b != (unsigned long long) k << 40 || a.after != (int) k) return 39;
+    if (b[0] != 7 || b[1] != 0 || b[2] != k + 0x100000000LL) return 40;
+    return 0;
+}
 
 static int statics (void)
 {
@@ -143,6 +163,9 @@ int main (void)
     }
     for (k = 1; k < 4; ++k) {
         r = autos (k);
+        if (r == 0) {
+            r = longlongs (k);
+        }
         if (r != 0) {
             return r;
         }

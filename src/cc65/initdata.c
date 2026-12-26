@@ -109,7 +109,7 @@ struct StructInitData {
 */
 typedef enum {
     IP_DATA,                            /* An address: g_defdata's label */
-    IP_CONSTS,                          /* A run of constants, each 1, 2 or 4 bytes */
+    IP_CONSTS,                          /* A run of constants of 1, 2, 4 or 8 bytes */
     IP_BYTES,                           /* A row of bytes: g_defbytes */
     IP_ZERO,                            /* Zeros: g_zerobytes */
     IP_BITS                             /* A byte of bit-fields */
@@ -259,7 +259,7 @@ static void RunRoom (InitPiece* P, unsigned Need)
 
 
 static unsigned RunSize (const InitPiece* P, unsigned K)
-/* A run's constant K's bytes: 1, 2 or 4 */
+/* A run's constant K's bytes: 1, 2, 4 or 8 */
 {
     return 1U << ((P->U.B.Sizes[K / 4] >> (2 * (K % 4))) & 3);
 }
@@ -269,7 +269,7 @@ static unsigned RunSize (const InitPiece* P, unsigned K)
 static void SetRunSize (InitPiece* P, unsigned K, unsigned Size)
 {
     unsigned Shift = 2 * (K % 4);
-    unsigned Code  = (Size == 1)? 0 : (Size == 2)? 1 : 2;
+    unsigned Code  = (Size == 1)? 0 : (Size == 2)? 1 : (Size == 4)? 2 : 3;
     P->U.B.Sizes[K / 4] = (unsigned char) ((P->U.B.Sizes[K / 4] & ~(3U << Shift)) | (Code << Shift));
 }
 
@@ -578,12 +578,13 @@ static void WriteImage (InitImage* I, unsigned long Size)
                 N = 0;
                 for (E = 0; E < P->U.B.Count; ++E) {
                     unsigned Size = RunSize (P, E);
-                    unsigned long V = 0;
+                    UIValT V = 0;
                     unsigned B;
                     for (B = Size; B > 0; --B) {
                         V = (V << 8) | P->U.B.Bytes[N + B - 1];
                     }
-                    g_defdata (CF_CONST | ((Size == 1)? CF_CHAR : (Size == 2)? CF_INT : CF_LONG), V, 0);
+                    g_defdata (CF_CONST | ((Size == 1)? CF_CHAR : (Size == 2)? CF_INT :
+                                           (Size == 4)? CF_LONG : CF_LLONG), V, 0);
                     N += Size;
                 }
                 break;
@@ -741,10 +742,13 @@ static CGFlags AddrType (const ExprDesc* Expr)
 
 
 
-static void AddConst (CGFlags Flags, unsigned long Val)
-/* oocc#122: a constant, of the size its flags give, into the image */
+static void AddConst (CGFlags Flags, UIValT Val)
+/* oocc#122: a constant, of the size its flags give (1, 2, 4 or, a long long,
+** 8 bytes), into the image
+*/
 {
-    unsigned Size = ((Flags & CF_TYPEMASK) == CF_CHAR)? 1 : ((Flags & CF_TYPEMASK) == CF_INT)? 2 : 4;
+    unsigned Size = ((Flags & CF_TYPEMASK) == CF_CHAR)? 1 : ((Flags & CF_TYPEMASK) == CF_INT)? 2 :
+                    ((Flags & CF_TYPEMASK) == CF_LLONG)? 8 : 4;
     unsigned Count = CollCount (&Image->Pieces);
     InitPiece* P = Count? CollAtUnchecked (&Image->Pieces, Count - 1) : 0;
     unsigned B;
@@ -1089,10 +1093,10 @@ static long ArrayDesignator (long ElementCount)
         return -1;
     }
     if (ElementCount != UNSPECIFIED && ElementCount != FLEXIBLE && Index.IVal >= ElementCount) {
-        Error ("Array designator index %ld is past the array's end", Index.IVal);
+        Error ("Array designator index %s is past the array's end", IValStr (Index.IVal));
         return -1;
     }
-    return Index.IVal;
+    return (long) Index.IVal;
 }
 
 
