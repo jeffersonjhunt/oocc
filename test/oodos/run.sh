@@ -66,6 +66,10 @@
 # one returns; a handler left by longjmp is back at setjmp from abort() and from raise(); and a second abort() after
 # that takes the default, the handler reset to SIG_DFL when it was called.
 #
+# SHORTOUT.816 (short_stdout.c; oocc#200), test_short_stdout, on a volume of its own and against short_stdout.txt:
+# stdout redirected (PROC_STDIO) to a file on a volume it fills, printf until it fails: printf negative, ferror(stdout)
+# set, errno ENOSPC, write(1, ...) short or -1 with ENOSPC, and the file a leading part of what was printed.
+#
 # CONDES.816 is test/oocc/condes/main.c and other.c (oocc#116): a constructor in each, run by crt0 before main(), one
 # of them calling malloc() and printf(); compared with the host's build (gcc's constructors) in the same way.
 #
@@ -124,6 +128,7 @@ cmake -S "$H" -B "$W/harness" -DCMAKE_BUILD_TYPE=Release -Dooe-6502_DIR="$OOE/bu
 "$BIN/cl65" -t oodos -O -o "$W/FIRST.816" "$H/first.c"
 "$BIN/cl65" -t oodos -O -o "$W/HANG.816" "$H/hang.c"
 "$BIN/cl65" -t oodos -O -o "$W/ABORT.816" "$H/abort.c"
+"$BIN/cl65" -t oodos -O -o "$W/SHORTOUT.816" "$H/short_stdout.c"
 "$BIN/cl65" -t oodos -O -o "$W/POSIX.816" "$H/posix.c"
 "$BIN/cl65" -t oodos -O -o "$W/FILES.816" "$H/files.c"
 "$BIN/cl65" -t oodos -O -o "$W/STREAMS.816" "$H/streams.c"
@@ -340,6 +345,20 @@ if ! cmp -s "$H/abort.txt" "$OUT/abort.txt"; then
     fail=1
 fi
 
+# test_short_stdout (oocc#200): stdout redirected to a file on a nearly full volume, on a volume of its own (filled
+# by the program): COM1 must be short_stdout.txt
+"$W/mkfs.oofs" -q -s 256K -b 1024 -n 2048 -L Short -T 2026-12-04T12:00:00 "$W/SHORT.IMG"
+printf 'SHORTOUT.816\n' >"$W/SHORTLIST.TXT"
+for f in RUNNER.816 SHORTOUT.816; do "$W/oofs" "$W/SHORT.IMG" cp "$W/$f" ":/$f"; done
+"$W/oofs" "$W/SHORT.IMG" cp "$W/SHORTLIST.TXT" :/LIST.TXT
+"$W/harness/oodosrun" "$OOE/$KIT" "$CARD" "$W/SHORT.IMG" "$STACK" >"$OUT/short.txt" 2>"$OUT/short-err.txt" ||
+    { cat "$OUT/short-err.txt"; echo "FAIL: the harness, on SHORTOUT.816"; fail=1; }
+if ! cmp -s "$H/short_stdout.txt" "$OUT/short.txt"; then
+    echo "FAIL: test_short_stdout: SHORTOUT.816's COM1 isn't short_stdout.txt:"
+    diff "$H/short_stdout.txt" "$OUT/short.txt" | head -20
+    fail=1
+fi
+
 # Every line of LIST.TXT run and ended (an exit line ends a line: it starts one unless the program's output had no
 # newline at its end)
 listed=$(grep -c '^[^#]' "$W/LIST.TXT")
@@ -351,5 +370,5 @@ runs=$(grep -c 'exit: code [0-9]* how [0-9]*$' "$OUT/com1.txt" || true)
 starts=$(grep -c '^stack: [0-9]* bytes of [0-9]*: ' "$OUT/stack.txt" || true)
 [ "$starts" -eq "$listed" ] || { echo "FAIL: $starts runs' starts found, not LIST.TXT's $listed"; fail=1; }
 rm -rf "$W"
-if [ "$fail" -eq 0 ]; then echo "OODOS programs: $runs runs, COM1 the host's; SPLIT.816 $ncode code segments, SPLIT9.816 $ncode9; $hangs hangs reported and gone on from; ABORT.816 abort.txt"; else echo "OODOS programs: FAILED"; fi
+if [ "$fail" -eq 0 ]; then echo "OODOS programs: $runs runs, COM1 the host's; SPLIT.816 $ncode code segments, SPLIT9.816 $ncode9; $hangs hangs reported and gone on from; ABORT.816 abort.txt; SHORTOUT.816 short_stdout.txt"; else echo "OODOS programs: FAILED"; fi
 [ "$fail" -eq 0 ]

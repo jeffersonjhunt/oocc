@@ -9,6 +9,10 @@ tag's Gitea release.
   three truncate toward zero, as C99 has it, and are modules of their own, so a program that doesn't call them links
   nothing new. `test/oocc/c/divs.c`, compared with the host's gcc build under run816 and under OODOS, and
   `test/oocc/c/noll.c`'s maps.
+- **Output redirected to a file that takes no more reports it** (oocc#200). Under OODOS, `stdout`, `stderr` and
+  `write()` to 1 and 2 said every byte was written when a redirected output's file was full or its card gone. Now
+  `write` gives the bytes OODOS took, or -1, with `errno` OODOS's error (`ENOSPC` for a full volume), and `printf`
+  goes negative, `fputs` and `fflush` give `EOF`, and `ferror` is set. `test/oodos/short_stdout.c`.
 - **`long long`, C99's 64-bit integer** (oocc#123, oocc#216). The type, signed and unsigned, with every operator,
   conversion and constant: inline but for `*`, `/` and `%`, which call the runtime's 64-bit helpers
   (`libsrc/rt816ll.s`) unless the right operand is a constant power of two; arguments in 8-byte slots, results by a
