@@ -95,8 +95,8 @@ size_t FP_F_Size (void);
 size_t FP_D_Size (void);
 /* Return the size of the data type double */
 
-Double FP_D_FromULong (unsigned long Val);
-/* An integer as a Double */
+Double FP_D_FromUIVal (unsigned long long Val);
+/* An integer as a Double (oocc#123: 64 bits on every host, cc65's IValT) */
 
 int FP_D_AddDigit (Double* Val, unsigned Digit, unsigned Base);
 /* *Val, an integer, times Base plus Digit: a constant's digits, the
@@ -111,14 +111,15 @@ Double FP_D_Scale (Double Val, unsigned Base, int Negative, unsigned Exp);
 Double FP_D_Neg (Double Val);
 /* -Val */
 
-long FP_D_ToLong (Double Val);
-/* Val as a long, its fraction dropped (towards zero), its integer part taken
-** modulo the long's range as a cast from unsigned long takes it
+long long FP_D_ToIVal (Double Val);
+/* Val as a long long (oocc#123: cc65's IValT), its fraction dropped (towards
+** zero), its integer part taken modulo 2^64 as a cast from unsigned long long
+** takes it
 */
 
-int FP_D_IsLong (Double Val);
-/* Is Val an integer that a 64-bit long holds exactly, as converting it to one
-** and back would show? (The same answer whatever long's size on this host.)
+int FP_D_IsIVal (Double Val);
+/* Is Val an integer that a 64-bit long long holds exactly, as converting it to
+** one and back would show?
 */
 
 void FP_D_ToStr (char* Buf, size_t Size, Double Val);

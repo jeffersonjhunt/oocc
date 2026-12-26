@@ -97,12 +97,14 @@
 #define _OOCLIB_LONG_MIN _OOCLIB_MIN_CALC( 2147483647L )
 #define _OOCLIB_ULONG_MAX 4294967295UL
 
-/* No long long: its limits stand for long's, for the preprocessor's
-   comparisons in _OOCLIB_internal.h only (oocc).
+/* oocc#123: long long is 64 bits (spec/abi-65816.md section 2), its limits
+   written with no LL suffix (a hexadecimal constant takes the first type it
+   fits), so that they read the same under C89. The library's long long
+   functions are still left out under _OOCLIB_NO_LLONG.
 */
-#define _OOCLIB_LLONG_MAX _OOCLIB_LONG_MAX
-#define _OOCLIB_LLONG_MIN _OOCLIB_LONG_MIN
-#define _OOCLIB_ULLONG_MAX _OOCLIB_ULONG_MAX
+#define _OOCLIB_LLONG_MAX 0x7FFFFFFFFFFFFFFF
+#define _OOCLIB_LLONG_MIN ( -_OOCLIB_LLONG_MAX - 1 )
+#define _OOCLIB_ULLONG_MAX 0xFFFFFFFFFFFFFFFFU
 
 #define _OOCLIB_int_fast8_t        signed char
 #define _OOCLIB_INT_FAST8_MAX      127

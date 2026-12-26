@@ -8,7 +8,7 @@
 # or the number its "cycles: N" comment gives (C4(c): qsortbig.c).
 # run816 turns a crash into 255 and a hang into 254; a function that leaves the stack unbalanced does one or the
 # other, since its RTL returns somewhere else.
-# DeadScratch's table of what each runtime helper reads must name rt816.s's helpers, and each helper's result must
+# DeadScratch's table of what each runtime helper reads must name rt816.s's and rt816ll.s's helpers, and each helper's result must
 # not change with the bytes of r0-r3 outside its entry (oocc#8, F4).
 # Under -O, c/signloop.c's signed loops must have no PHA with a PLA straight after it (oocc#8, F3).
 # Under -O, c/modmask.c's unsigned remainders by a power of two must call no remainder helper (oocc#54, ModMask).
@@ -59,9 +59,12 @@
 # test/oocc/err/port32byte.c must warn on each line it marks, and port32byteok.c on none (oocc#175: a wider value into
 # a one-byte enum), and neither with --int-enums.
 # c/intenums.c runs again compiled with --int-enums -DINT_ENUMS, and built so by cl65, every enum type int (oocc#173);
-# so does c/negenums.c, negative enum constants followed by implied ones (oocc#180), but not through cl65;
+# so does c/negenums.c, negative enum constants followed by implied ones (oocc#180), but not through cl65; and
+# c/llconst.c under --standard c99 -DSTD_C99 (oocc#123), its unsuffixed decimals over 2^31 - 1 long long;
 # test/oocc/err/intenums.c must warn under --int-enums on each line it marks, an enum that can't be int, and on none
 # without it or with -W -int-enums.
+# test/oocc/err/llerr.c must be refused on each line it marks, and test/oocc/err/llwarn.c compile under --standard
+# c89, warning on each line it marks (oocc#123, long long).
 # test/oocc/err/farerr.c must be refused in MEDIUM on each line it marks (a far pointer made near without a cast, and
 # __far on an object), and test/oocc/err/farwarn.c compile there, warning on each line it marks (a far pointer cast
 # to a near one or a narrow integer): spec/abi-65816.md 9.10.
@@ -147,8 +150,9 @@ fail=0
 # oocc#8, F4: DeadScratch's table of the bytes of r0-r3 each runtime helper reads (HelperReads, src/cc65/codeopt.c)
 # against libsrc/rt816.s: its names must be the helpers rt816.s exports, and each helper, called with the bytes its
 # entry gives set to its operand and every other byte of r0-r3 filled with $5A, then with $A5, must return the same A
-# and X both times (a byte read outside the entry changes the result: a divisor's or multiplier's high word, or
-# __callr0's return address on the stack)
+# and X, and the same rq (oocc#123: the 64-bit helpers' result, rq set to 3 before each call), both times (a byte
+# read outside the entry changes the result: a divisor's or multiplier's high word, or __callr0's return address on
+# the stack)
 table=$(sed -n '/^} HelperReads\[\] = {$/,/^};$/s/^ *{ "\([A-Za-z0-9_]*\)", *0x\([0-9A-Fa-f]*\) },$/\1 \2/p' \
     "$H/../../src/cc65/codeopt.c")
 echo "$table" | while read -r name mask; do
@@ -175,10 +179,14 @@ echo "$table" | while read -r name mask; do
                 fi
                 b=$((b + 1))
             done
-            printf '\trep #$20\n\tlda #$7654\n\tldx #$8765\n\tjsl f:%s\n\tpha\n\tphx\n' "$name"
+            printf '\trep #$20\n\tlda #$0003\n\tsta $22\n\tstz $24\n\tstz $26\n\tstz $28\n'
+            printf '\tlda #$7654\n\tldx #$8765\n\tjsl f:%s\n\tpha\n\tphx\n' "$name"
+            printf '\tlda $22\n\tpha\n\tlda $24\n\tpha\n\tlda $26\n\tpha\n\tlda $28\n\tpha\n'
         done
-        printf '\tldy #42\n\tlda 7,s\n\tcmp 3,s\n\tbne bad\n\tlda 5,s\n\tcmp 1,s\n\tbeq good\nbad:\tldy #1\n'
-        printf 'good:\tpla\n\tpla\n\tpla\n\tpla\n\ttya\n\trtl\ntarget:\trtl\n'
+        printf '\tldy #42\n'
+        for k in 0 2 4 6 8 10; do printf '\tlda %d,s\n\tcmp %d,s\n\tbne bad\n' $((13 + k)) $((1 + k)); done
+        printf '\tbra good\nbad:\tldy #1\n'
+        printf 'good:\ttsc\n\tclc\n\tadc #24\n\ttcs\n\ttya\n\trtl\ntarget:\trtl\n'
     } >"$W/helper.s"
     if ! "$BIN/ca65" -o "$W/helper.o" "$W/helper.s" ||
        ! "$BIN/ld65" -C "$L/$CFGNAME.cfg" -o "$W/helper.bin" "$W/helper.o" "$L/$LIBNAME.lib"; then
@@ -230,6 +238,16 @@ for n in intenums negenums; do
         fail=$((fail + 1))
     fi
 done
+# oocc#123 (code review CR-3): c/llconst.c again under --standard c99, its unsuffixed decimals from 2^31 to 2^32 - 1
+# long long (decision 13)
+cp "$H/c/llconst.c" "$W/intenums/llconst-c99.c"
+ONE_OPTS="--standard c99 -DSTD_C99"
+if one "$W/intenums/llconst-c99.c" 42; then
+    pass=$((pass + 1))
+else
+    echo "c/llconst.c, --standard c99: failed (above)"
+    fail=$((fail + 1))
+fi
 ONE_OPTS=
 if [ $((pass + fail)) -eq 0 ]; then
     echo "FAIL: no native tests found in $H/c"
@@ -592,13 +610,14 @@ set +e
 rc=$?
 set -e
 if [ "$rc" -eq 42 ]; then pass=$((pass + 1)); else echo "abi/calls.s: exit $rc, expected 42"; fail=$((fail + 1)); fi
-# HelperReads's names are the helpers rt816.s exports
+# HelperReads's names are the helpers rt816.s and rt816ll.s (oocc#123) export
 names=$(echo "$table" | cut -d' ' -f1 | sort | tr '\n' ' ')
-exports=$(sed -n 's/^ *\.export  *//p' "$H/../../libsrc/rt816.s" | tr ',' '\n' | tr -d ' \t' | sort | tr '\n' ' ')
+exports=$(sed -n 's/^ *\.export  *//p' "$H/../../libsrc/rt816.s" "$H/../../libsrc/rt816ll.s" | tr ',' '\n' |
+    tr -d ' \t' | sort | tr '\n' ' ')
 if [ -n "$table" ] && [ "$names" = "$exports" ]; then
     pass=$((pass + 1))
 else
-    echo "HelperReads names '$names', rt816.s exports '$exports'"
+    echo "HelperReads names '$names', rt816.s and rt816ll.s export '$exports'"
     fail=$((fail + 1))
 fi
 # lda GXA, lda GXA ,y, lda GXB, lda GXB ,y (2.19's, measured by oodos), lda #ADD(1, 2), lda #K, NOP2
@@ -683,6 +702,31 @@ if got=$("$BIN/cc65" $MODEL $OOCC_OPT $INC -o "$W/c99goto.s" "$H/err/c99goto.c" 
     fi
 else
     echo "err/c99goto.c: didn't compile: $got"
+    fail=$((fail + 1))
+fi
+# oocc#123: test/oocc/err/llerr.c must be refused, with an error on each line marked ERR and on no other (what long
+# long refuses), and test/oocc/err/llwarn.c compile under --standard c89, warning on each line marked WARN and on no
+# other (long long is C99's; LLONG_MIN / -1 folded, in code and in #if)
+want=$(grep -n 'ERR \*/' "$H/err/llerr.c" | cut -d: -f1 | tr '\n' ' ')
+got=$("$BIN/cc65" $MODEL $OOCC_OPT -o "$W/llerr.s" "$H/err/llerr.c" 2>&1 |
+    sed -n 's/.*llerr\.c:\([0-9]*\): Error: .*/\1/p' | sort -un | tr '\n' ' ')
+if [ -n "$want" ] && [ "$want" = "$got" ]; then
+    pass=$((pass + 1))
+else
+    echo "err/llerr.c: errors on lines '$got', expected '$want'"
+    fail=$((fail + 1))
+fi
+want=$(grep -n 'WARN \*/' "$H/err/llwarn.c" | cut -d: -f1 | tr '\n' ' ')
+if got=$("$BIN/cc65" $MODEL $OOCC_OPT --standard c89 -o "$W/llwarn.s" "$H/err/llwarn.c" 2>&1); then
+    got=$(echo "$got" | sed -n 's/.*llwarn\.c:\([0-9]*\): Warning: .*/\1/p' | sort -un | tr '\n' ' ')
+    if [ -n "$want" ] && [ "$want" = "$got" ]; then
+        pass=$((pass + 1))
+    else
+        echo "err/llwarn.c: warnings on lines '$got', expected '$want'"
+        fail=$((fail + 1))
+    fi
+else
+    echo "err/llwarn.c: didn't compile: $got"
     fail=$((fail + 1))
 fi
 # test/oocc/err/bigfunc.c (the code split, plans/code-split.md) must be refused, its function larger than the code

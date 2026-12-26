@@ -162,12 +162,14 @@ static const struct Keyword {
 #define IT_UINT         0x02
 #define IT_LONG         0x04
 #define IT_ULONG        0x08
+#define IT_LLONG        0x10    /* oocc#123 */
+#define IT_ULLONG       0x20    /* oocc#123 */
 
 
 /* Internal type for numeric constant scanning.
 ** Size must be explicit for cross-platform uniformity.
 */
-typedef uint32_t scan_t;
+typedef UIValT scan_t;           /* oocc#123: 64 bits, for long long, on every host (ival.h) */
 
 
 /* ParseChar return values */
@@ -561,6 +563,8 @@ static void NumericConst (void)
     char     C;
     unsigned DigitVal;
     scan_t   IVal;              /* Scanned value. */
+    scan_t   Lim;               /* oocc#123: the largest value a digit can follow */
+    unsigned LimD;              /* oocc#123: the largest digit that can follow Lim */
     int      Overflow;
     unsigned SuffixStart;
 
@@ -613,10 +617,22 @@ static void NumericConst (void)
         Base = 8;
     }
 
-    /* Since we now know the correct base, convert the input into a number */
+    /* Since we now know the correct base, convert the input into a number.
+    ** oocc#123 (design revision 3, R2-11): a digit overflows if the value
+    ** is over Lim, or is Lim and the digit over LimD, the limits fixed for
+    ** each base; the step is a shift, or two shifts and an add for base 10,
+    ** with no multiply or divide a digit (each a helper call in CC65.816).
+    ** The value wraps as before once it has overflowed.
+    */
     SB_SetIndex (&Src, Index);
     IVal = 0;
     Overflow = 0;
+    switch (Base) {
+        case 2:  Lim = UIVAL_MAX >> 1; LimD = 1;  break;
+        case 8:  Lim = UIVAL_MAX >> 3; LimD = 7;  break;
+        case 16: Lim = UIVAL_MAX >> 4; LimD = 15; break;
+        default: Lim = UIVAL_MAX / 10; LimD = (unsigned) (UIVAL_MAX % 10); break;
+    }
     while ((C = SB_Peek (&Src)) != '\0' && (Base <= 10 ? IsDigit (C) : IsXDigit (C))) {
         DigitVal = HexVal (C);
         if (DigitVal >= Base) {
@@ -625,10 +641,16 @@ static void NumericConst (void)
             break;
         }
         /* Test result of adding digit for overflow. */
-        if (((scan_t)(IVal * Base + DigitVal) / Base) != IVal) {
+        if (IVal > Lim || (IVal == Lim && DigitVal > LimD)) {
             Overflow = 1;
         }
-        IVal = IVal * Base + DigitVal;
+        switch (Base) {
+            case 2:  IVal <<= 1; break;
+            case 8:  IVal <<= 3; break;
+            case 16: IVal <<= 4; break;
+            default: IVal = (IVal << 3) + (IVal << 1); break;
+        }
+        IVal += DigitVal;
         SB_Skip (&Src);
     }
     if (Overflow) {
@@ -647,33 +669,51 @@ static void NumericConst (void)
         ** flag were not set, but we are not doing that.
         */
         SuffixStart = SB_GetIndex (&Src);
-        if (toupper (SB_Peek (&Src)) == 'U') {
-            /* Unsigned type */
-            SB_Skip (&Src);
-            if (toupper (SB_Peek (&Src)) != 'L') {
-                Types = IT_UINT | IT_ULONG;
-            } else {
+        {
+            /* oocc#123: C99's suffixes, u or U, and l, L, ll or LL, in either
+            ** order (lL and Ll are not suffixes). Decimal constants without a
+            ** u are never unsigned in C99 (int, long, long long); oocc's
+            ** default and C89 keep C89's unsigned long for one from 2^31 to
+            ** 2^32-1, with its warning, as before.
+            */
+            int U = 0, L = 0;
+            int C99 = IS_Get (&Standard) == STD_C99;
+            if (toupper (SB_Peek (&Src)) == 'U') {
+                U = 1;
                 SB_Skip (&Src);
-                Types = IT_ULONG;
             }
-        } else if (toupper (SB_Peek (&Src)) == 'L') {
-            /* Long type */
-            SB_Skip (&Src);
-            if (toupper (SB_Peek (&Src)) != 'U') {
-                Types = IT_LONG | IT_ULONG;
+            if (SB_Peek (&Src) == 'l' || SB_Peek (&Src) == 'L') {
+                char LC = SB_Peek (&Src);
+                SB_Skip (&Src);
+                L = 1;
+                if (SB_Peek (&Src) == LC) {
+                    SB_Skip (&Src);
+                    L = 2;
+                }
+            }
+            if (!U && toupper (SB_Peek (&Src)) == 'U') {
+                U = 1;
+                SB_Skip (&Src);
+            }
+            if (U) {
+                Types = (L == 0)? (IT_UINT | IT_ULONG | IT_ULLONG) :
+                        (L == 1)? (IT_ULONG | IT_ULLONG) : IT_ULLONG;
+            } else if (L == 1) {
+                Types = IT_LONG | IT_ULONG | IT_LLONG | IT_ULLONG;
                 WarnTypes = IT_ULONG;
-            } else {
-                SB_Skip (&Src);
-                Types = IT_ULONG;
-            }
-        } else {
-            if (Base == 10) {
+                if (Base == 10 && C99) {
+                    Types = IT_LONG | IT_LLONG;
+                }
+            } else if (L == 2) {
+                Types = (Base == 10)? IT_LLONG : (IT_LLONG | IT_ULLONG);
+            } else if (Base == 10) {
                 /* Decimal constants are of any type but uint */
-                Types = IT_INT | IT_LONG | IT_ULONG;
+                Types = C99? (IT_INT | IT_LONG | IT_LLONG) :
+                             (IT_INT | IT_LONG | IT_ULONG | IT_LLONG);
                 WarnTypes = IT_LONG | IT_ULONG;
             } else {
                 /* Binary, octal and hex constants can be of any type */
-                Types = IT_INT | IT_UINT | IT_LONG | IT_ULONG;
+                Types = IT_INT | IT_UINT | IT_LONG | IT_ULONG | IT_LLONG | IT_ULLONG;
             }
         }
 
@@ -702,9 +742,11 @@ static void NumericConst (void)
             /* Out of range for unsigned int */
             Types &= ~IT_UINT;
         }
-        if (IVal > 0x7FFFFFFF) {
+        if (IVal > 0x7FFFFFFFULL) {
             /* Out of range for long int */
             Types &= ~IT_LONG;
+        }
+        if (IVal > 0x7FFFFFFFULL && IVal <= 0xFFFFFFFFULL && (Types & IT_ULONG) != 0) {
             /* If the value is in the range 0x80000000..0xFFFFFFFF, decimal,
             ** and we have no unsigned type specifying suffix, emit a warning,
             ** because the constant is of type unsigned long while the user
@@ -715,6 +757,19 @@ static void NumericConst (void)
                 Warning ("Integer constant implies unsigned long");
             }
         }
+        if (IVal > 0xFFFFFFFFULL) {
+            /* oocc#123: out of range for unsigned long */
+            Types &= ~IT_ULONG;
+        }
+        if (IVal > 0x7FFFFFFFFFFFFFFFULL) {
+            /* oocc#123: out of range for long long */
+            Types &= ~IT_LLONG;
+            if (Types == 0) {
+                /* A decimal one without a u: C99 gives it no type */
+                Warning ("Integer constant is so large that it is unsigned long long");
+                Types = IT_ULLONG;
+            }
+        }
 
         /* Now set the type string to the smallest type in types */
         if (Types & IT_INT) {
@@ -723,8 +778,12 @@ static void NumericConst (void)
             NextTok.Type = type_uint;
         } else if (Types & IT_LONG) {
             NextTok.Type = type_long;
-        } else {
+        } else if (Types & IT_ULONG) {
             NextTok.Type = type_ulong;
+        } else if (Types & IT_LLONG) {
+            NextTok.Type = type_llong;
+        } else {
+            NextTok.Type = type_ullong;
         }
 
         /* Set the value and the token */
@@ -739,7 +798,7 @@ static void NumericConst (void)
         ** fraction's digits then scale: in Base 10 by powers of 10, in Base 16
         ** by powers of 2
         */
-        Double FVal = FP_D_FromULong (IVal);
+        Double FVal = FP_D_FromUIVal (IVal);
         long   Scale = 0;
 
         /* Check for a fractional part and read it */

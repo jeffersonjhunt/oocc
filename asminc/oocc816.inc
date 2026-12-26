@@ -10,5 +10,7 @@ r4      = $10           ; callee-saved: kept by any code that changes it
 r5      = $14           ; callee-saved
 r6      = $18           ; callee-saved
 r7      = $1C           ; callee-saved
-; $20-$3F: reserved for later versions of the convention; nothing may use them.
+; $20-$21: ssp, SMALL's software stack pointer if it is built; reserved in MEDIUM and LARGE.
+rq      = $22           ; oocc#123: the long long primary, 64 bits ($22-$29), low word first: scratch
+; $2A-$3F: reserved for later versions of the convention; nothing may use them.
 N816_DPSIZE = $40       ; the bytes a context's direct page gives the compiler

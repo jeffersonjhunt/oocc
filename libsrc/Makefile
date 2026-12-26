@@ -13,7 +13,8 @@
 #   objc/                   2.0's groundwork (oocc#117, #118, #183): the Objective-C messenger, its cache, its lookup,
 #                           the tables of classes and categories, +load, the records' layout symbol, and the object
 #                           API (oocc#184)
-#   crt0.s, rt816.s         the startup code and the runtime helpers the code generator calls
+#   crt0.s, rt816.s         the startup code and the runtime helpers the code generator calls (rt816ll.s: the
+#                           64-bit ones, oocc#123)
 #   setjmp.s                setjmp() and longjmp()
 #   string/                 C3(a): memcpy(), memmove(), memset() and memcmp() in assembly, PDCLib's C out; 1.8:
 #                           memchr(), strchr(), strrchr() and strcpy() too (oocc#90)
@@ -115,16 +116,19 @@ C_SRCS :=                                                                       
     $(wildcard conio/*.c)                                                                                     \
     $(wildcard objc/*.c)
 
-# Assembled once per model, but for the model-free rt816.s (MODEL_FREE), assembled once, into MEDIUM's folder
-S_SRCS := crt0.s rt816.s setjmp.s sys/host.s string/memcpy.s string/memmove.s string/memset.s string/memcmp.s \
+# Assembled once per model, but for the model-free rt816.s and rt816ll.s (MODEL_FREE), assembled once, into
+# MEDIUM's folder. rt816ll.s is the 64-bit helpers (oocc#123), a module of their own, linked only by a program
+# that calls them
+S_SRCS := crt0.s rt816.s rt816ll.s setjmp.s sys/host.s string/memcpy.s string/memmove.s string/memset.s string/memcmp.s \
           string/memchr.s string/strchr.s string/strrchr.s string/strcpy.s objc/msgsend.s objc/cache.s objc/seltab.s \
           objc/cattab.s objc/classtab.s objc/abi.s
-MODEL_FREE := rt816.s
+MODEL_FREE := rt816.s rt816ll.s
 
 # One object per source, named by its file (ar65 keeps modules by name, so no two sources share one)
 C_NAMES := $(notdir $(C_SRCS:.c=.o))
 S_NAMES := $(notdir $(S_SRCS:.s=.o))
 RT_OBJ  := $(WRK)/rt816.o
+RTLL_OBJ := $(WRK)/rt816ll.o
 BIOS_OBJ := $(WRK2)/bios.o
 
 vpath %.c $(sort $(dir $(C_SRCS)))
@@ -141,6 +145,9 @@ all: $(LIB) $(CFG) $(LIB2) $(CFG2) $(LIBL) $(CFGL) $(LIB2L) $(CFG2L) $(LIBD) $(C
 $(RT_OBJ): rt816.s Makefile | $(WRK)
 	$(CA65) -o $@ $<
 
+$(RTLL_OBJ): rt816ll.s Makefile | $(WRK)
+	$(CA65) -o $@ $<
+
 $(BIOS_OBJ): oo2/bios.s Makefile | $(WRK2)
 	$(CA65) -o $@ $<
 
@@ -148,7 +155,7 @@ $(BIOS_OBJ): oo2/bios.s Makefile | $(WRK2)
 # objects in W (run816's and the shared ones) and W2 (the OO-2's), and their link configurations
 define MODEL_RULES
 $(1)_C_OBJS := $(addprefix $(1)/,$(C_NAMES))
-$(1)_S_OBJS := $(foreach o,$(S_NAMES),$(if $(filter $(o),$(MODEL_FREE:.s=.o)),$(RT_OBJ),$(1)/$(o)))
+$(1)_S_OBJS := $(foreach o,$(S_NAMES),$(if $(filter $(o),$(MODEL_FREE:.s=.o)),$(WRK)/$(o),$(1)/$(o)))
 
 # The OO-2's: the shared objects (all but the run816 startup and system layer), and oo2/'s
 $(1)_SHARED := $$(filter-out $(1)/crt0.o $(1)/host.o $(1)/sys.o $(1)/sysl.o,$$($(1)_C_OBJS) $$($(1)_S_OBJS))
@@ -277,8 +284,8 @@ $(WRKD):
 FREE_STRING := memchr memcmp memcpy memmove memset strcat strchr strcmp strcoll strcpy strcspn strlen strncat \
                strncmp strncpy strnlen_s strpbrk strrchr strspn strstr strxfrm
 FREE_FAR := $(notdir $(basename $(wildcard far/large/_f*.s)))
-FREE_OBJS := $(addprefix $(WRKL)/,$(addsuffix .o,$(FREE_STRING) $(FREE_FAR))) $(RT_OBJ) $(WRKF)/model.o
-FREE_OBJS_M := $(addprefix $(WRK)/,$(addsuffix .o,$(FREE_STRING) $(FREE_FAR))) $(RT_OBJ) $(WRKFM)/model.o
+FREE_OBJS := $(addprefix $(WRKL)/,$(addsuffix .o,$(FREE_STRING) $(FREE_FAR))) $(RT_OBJ) $(RTLL_OBJ) $(WRKF)/model.o
+FREE_OBJS_M := $(addprefix $(WRK)/,$(addsuffix .o,$(FREE_STRING) $(FREE_FAR))) $(RT_OBJ) $(RTLL_OBJ) $(WRKFM)/model.o
 
 $(LIBF): $(FREE_OBJS) Makefile | $(TOP)/lib
 	$(RM) $@

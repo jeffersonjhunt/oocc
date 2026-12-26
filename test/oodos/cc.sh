@@ -21,8 +21,12 @@
 # test/oocc/err/fpcast.c (a file the compiler refuses). test/oodos's C files include branches.c (oocc#181): a
 # function of many branches, compiled at `-t oodos -O` whatever its place in the list (FIXED, below), which
 # CC65.816 took past the limit below while PromoteSlots, an -O pass, searched the function for every branch's
-# target from every insn. "all", the default, adds test/corpus/ref, test/corpus/val, test/corpus/misc
-# and test/oocc/err: every C file there.
+# target from every insn. And long long (oocc#123, design revision 3's T2): test/oocc/c/llong.c, llongfold.c,
+# llongmul.c and llrq.c, test/oocc/err/llerr.c and llwarn.c, and test/oocc/c/llconst.c and llswitch.c in both
+# models (FIXED: -t oodos -O, LARGE, and -O, MEDIUM), the constants whose high words a CC65.816 that held them in
+# its host's 32-bit long would lose. "all", the default, adds test/oocc/c/llongtable.c (every operator on every
+# pair of types: about 27,000 million cycles at -t oodos -O, a third of the subset's, so it is left to "all", the
+# owner's choice), test/corpus/ref, test/corpus/val, test/corpus/misc and test/oocc/err: every C file there.
 #
 # One run there is expected to differ, by a limit doc/oodos.md gives: test/oocc/err/bigfunc.c's body is one line of
 # 139,267 bytes once its macros are expanded, more than a string can be in CC65.816 (32,768 bytes), so on the OO-2
@@ -30,7 +34,8 @@
 # function. That run is checked against that, as strictly as any other against the host's, and named as expected.
 #
 # Figures, records and not checks: CC65.816's size (file, code, data), its cycles per run (the median and the
-# largest), the deepest stack, and the time the boots took.
+# largest), the deepest stack, the memory OODOS has free for its heap (MEM_INFO's, with CC65.816 loaded: the
+# runner's "mem" line, oocc#123), and the time the boots took.
 #
 # Usage: test/oodos/cc.sh BINDIR [OUTDIR]     (BINDIR the host tools; OUTDIR keeps the transcripts and figures)
 set -e
@@ -87,14 +92,22 @@ STACK=$(od -An -tu2 -j16 -N2 "$W/tools/CC65.816" | tr -d ' ')
 
 # The files, relative to the tree's top. FIXED's files are compiled with their own options, whatever their place,
 # and left out of the list's turns, so that every other file keeps its options: branches.c at -O (oocc#181), which
-# it is there to test
-FIXED="test/oodos/branches.c:-t oodos -O"
+# it is there to test, and llconst.c and llswitch.c in each model (oocc#123), a run each (a file's second run
+# writes its .s as NAME-2.s)
+FIXED="test/oodos/branches.c:-t oodos -O
+test/oocc/c/llconst.c:-t oodos -O
+test/oocc/c/llconst.c:-O
+test/oocc/c/llswitch.c:-t oodos -O
+test/oocc/c/llswitch.c:-O"
 (
     cd "$R"
-    ls test/oodos/*.c | grep -v -x -F "$(echo "$FIXED" | cut -d: -f1)"
+    ls test/oodos/*.c test/oocc/c/llong.c test/oocc/c/llongfold.c test/oocc/c/llongmul.c test/oocc/c/llrq.c | grep -v -x -F "$(echo "$FIXED" | cut -d: -f1)"
     echo test/corpus/val/float-const-convert.c
     echo test/oocc/err/fpcast.c
-    [ "$SUBSET" = subset ] || ls test/corpus/ref/*.c test/corpus/val/*.c test/corpus/misc/*.c test/oocc/err/*.c
+    echo test/oocc/err/llerr.c
+    echo test/oocc/err/llwarn.c
+    [ "$SUBSET" = subset ] || ls test/oocc/c/llongtable.c test/corpus/ref/*.c test/corpus/val/*.c test/corpus/misc/*.c \
+        test/oocc/err/*.c
 ) | awk '!seen[$0]++' >"$W/files"
 nfiles=$(wc -l <"$W/files")
 
@@ -107,6 +120,7 @@ echo "$FIXED" | while IFS=: read -r f o; do
     echo "$nfiles $(wc -l <"$R/$f") $f $o" >>"$W/runlist"
 done
 nfiles=$(wc -l <"$W/files")
+sort -u "$W/files" >"$W/files.u"
 
 # The lists: the runs dealt out to batches 0 to JOBS-1, the longest first, each to the batch with the least so far
 # (a run's weight its file's lines and 300 more, for the program's load), each list in the runs' order
@@ -118,12 +132,16 @@ while [ "$i" -lt "$JOBS" ]; do
     printf '# test/oodos/cc.sh: batch %s\ncd T:/\n' "$i" >"$W/LIST$i.TXT"
     i=$((i + 1))
 done
+# (batch 0's list starts with the runner's "mem" line: MEM_INFO's figures with CC65.816 loaded. awk's first print to
+# a list truncates it, so the line is awk's own)
 awk -v w="$W" '
     FNR == NR { batch[$1] = $2; next }
+    batch[$1] == 0 && !mem { print "mem CC65.816" > (w "/LIST0.TXT"); mem = 1 }
     {
         line = "CC65.816"
         for (i = 4; i <= NF; i++) line = line " " $i
-        s = $3; sub(/\.c$/, ".s", s)
+        s = $3; sub(/\.c$/, "", s)
+        s = s ((++runs[$3] > 1) ? "-" runs[$3] : "") ".s"
         print line " -I include -o out/" s " " $3 > (w "/LIST" batch[$1] ".TXT")
     }' "$W/batches" "$W/runlist"
 
@@ -134,8 +152,8 @@ cp -r "$R/include" "$W/tree/include"
 while read -r f; do
     mkdir -p "$W/tree/$(dirname "$f")" "$W/tree/out/$(dirname "$f")"
     cp "$R/$f" "$W/tree/$f"
-done <"$W/files"
-sed 's#/[^/]*$##' "$W/files" | sort -u | while read -r d; do
+done <"$W/files.u"
+sed 's#/[^/]*$##' "$W/files.u" | sort -u | while read -r d; do
     for h in "$R/$d"/*.h; do
         [ ! -f "$h" ] || cp "$h" "$W/tree/$d/"
     done
@@ -296,6 +314,9 @@ grep -h '^cycles: ' "$OUT"/stack-*.txt >"$OUT/cycles.txt" || true
 awk '{ sub(/:$/, "", $2); print $2 }' "$OUT/cycles.txt" | sort -n |
     awk '{ a[NR] = $1; s += $1 } END { if (NR) printf "CC65: %d runs, the median %.1f million cycles, the largest %.1f million, %.0f million in all\n", NR, a[int((NR + 1) / 2)] / 1e6, a[NR] / 1e6, s / 1e6 }'
 grep -h '^stack: ' "$OUT"/stack-*.txt | awk '{ print $2 }' | sort -n | tail -1 | sed 's/^/stack: the deepest /; s/$/ bytes/'
+# MEM_INFO's figures, the runner's "mem" lines in batch 0's transcript (a page 256 bytes)
+grep -h '^mem: ' "$OUT/com1-0.txt" | head -2 | tr -d '\r' |
+    awk '{ print } / loaded: / { sub(/,$/, "", $5); printf "heap: %d pages (%d bytes) free with CC65.816 loaded\n", $5, $5 * 256 }'
 echo "time: $JOBS boots at once, $took s; $nruns runs, $nsame files the host's of $(wc -l <"$W/files.host")"
 if [ "$fail" -eq 0 ]; then
     if [ "$nexpected" -eq 0 ]; then

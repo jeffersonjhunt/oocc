@@ -306,7 +306,7 @@ int ED_IsBool (const ExprDesc* Expr)
 
 
 
-ExprDesc* ED_MakeConstAbs (ExprDesc* Expr, long Value, const Type* Type)
+ExprDesc* ED_MakeConstAbs (ExprDesc* Expr, IValT Value, const Type* Type)
 /* Replace Expr with an absolute const with the given value and type */
 {
     Expr->Type  = Type;
@@ -321,7 +321,7 @@ ExprDesc* ED_MakeConstAbs (ExprDesc* Expr, long Value, const Type* Type)
 
 
 
-ExprDesc* ED_MakeConstAbsInt (ExprDesc* Expr, long Value)
+ExprDesc* ED_MakeConstAbsInt (ExprDesc* Expr, IValT Value)
 /* Replace Expr with a constant integer expression with the given value */
 {
     Expr->Type  = type_int;
@@ -336,7 +336,7 @@ ExprDesc* ED_MakeConstAbsInt (ExprDesc* Expr, long Value)
 
 
 
-ExprDesc* ED_MakeConstBool (ExprDesc* Expr, long Value)
+ExprDesc* ED_MakeConstBool (ExprDesc* Expr, IValT Value)
 /* Replace Expr with a constant boolean expression with the given value */
 {
     Expr->Sym   = 0;
@@ -498,7 +498,8 @@ void PrintExprDesc (FILE* F, ExprDesc* E)
         fprintf (F, "Type:     (unknown)\n"
                     "Raw type: (unknown)\n");
     }
-    fprintf (F, "IVal:     0x%08lX\n", E->IVal);
+    /* (oocc#123: the low 32 bits of the value, as before) */
+    fprintf (F, "IVal:     0x%08lX\n", (unsigned long) (E->IVal & 0xFFFFFFFFLL));
     FP_D_ToStr (FVal, sizeof (FVal), E->V.FVal);
     fprintf (F, "FVal:     %s\n", FVal);
 

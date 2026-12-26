@@ -7,6 +7,7 @@
 
 
 
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -92,12 +93,12 @@ static struct {
     CodeMark         Start;     /* before the add */
     unsigned         End;       /* the position after it */
     const CodeEntry* Last;      /* the add's last entry */
-    long             Offs;      /* the constant, scaled */
+    IValT            Offs;      /* the constant, scaled */
 } LastPtrAdd;
 
 
 
-static int TakePtrAdd (long* Offs)
+static int TakePtrAdd (IValT* Offs)
 /* True if the code ends with LastPtrAdd's add, made last, which is then
 ** removed and its constant given in *Offs
 */
@@ -289,6 +290,13 @@ CGFlags CG_TypeOf (const Type* T)
         case T_ULONG:
             return CF_LONG | CF_UNSIGNED;
 
+        case T_LONGLONG:
+            /* oocc#123: 8 bytes, the primary rq (spec/abi-65816.md 5) */
+            return CF_LLONG;
+
+        case T_ULONGLONG:
+            return CF_LLONG | CF_UNSIGNED;
+
         case T_FLOAT:
         case T_DOUBLE:
             /* These two are identical in the backend */
@@ -453,6 +461,11 @@ void LimitExprValue (ExprDesc* Expr, int WarnOverflow)
             Expr->IVal = (uint32_t)Expr->IVal;
             break;
 
+        case T_LONGLONG:
+        case T_ULONGLONG:
+            /* oocc#123: 64 bits, IValT's (ival.h) */
+            break;
+
         case T_SCHAR:
             if (WarnOverflow && ((Expr->IVal < -0x80) || (Expr->IVal > 0x7F))) {
                 Warning ("Signed character constant overflow");
@@ -467,6 +480,22 @@ void LimitExprValue (ExprDesc* Expr, int WarnOverflow)
         default:
             Internal ("hie_internal: constant result type %s\n", GetFullTypeName (Expr->Type));
     }
+}
+
+
+
+static UIValT ValueAs (IValT Val, const Type* T)
+/* oocc#123 (design revision 3, R2-2): a constant as the integer type T holds
+** it, cut to T's width and sign- or zero-extended, as C converts an operand to
+** its operation's common type before the operation
+*/
+{
+    ExprDesc D;
+    ED_Init (&D);
+    D.Type = T;
+    D.IVal = Val;
+    LimitExprValue (&D, 0);
+    return (UIValT) D.IVal;
 }
 
 
@@ -611,7 +640,7 @@ static void WarnRangeCompare (const ExprDesc* Expr, const Type* VarType,
                  GetFullTypeName (VarType));
     } else {
         Warning ("Result of comparison is always %s: %ld is out of the range of '%s'",
-                 Result? "true" : "false", Const->IVal, GetFullTypeName (VarType));
+                 Result? "true" : "false", (long) Const->IVal, GetFullTypeName (VarType));  /* (32 bits) */
     }
 }
 
@@ -759,7 +788,37 @@ static void DoInc (ExprDesc* Expr, unsigned KeepResult)
     }
     Flags |= PtrLowFlags (Expr);
 
-    if (KeepResult == OA_NEED_OLD) {
+    if (KeepResult == OA_NEED_OLD && IsClassInt (Expr->Type) && IsRankLongLong (Expr->Type)) {
+
+        /* oocc#123: the old value loaded into rq, then the object stepped in
+        ** place, rq kept (for a pointer's target, its address pushed)
+        */
+        PushAddr (Expr);
+        LoadExpr (CF_NONE, Expr);
+        Flags |= CF_NOKEEP;
+        switch (ED_GetLoc (Expr)) {
+            case E_LOC_ABS:
+                g_addeqstatic (Flags, Expr->IVal, 0, Val);
+                break;
+            case E_LOC_GLOBAL:
+            case E_LOC_STATIC:
+            case E_LOC_LITERAL:
+            case E_LOC_CODE:
+                g_addeqstatic (Flags, Expr->Name, Expr->IVal, Val);
+                break;
+            case E_LOC_STACK:
+                g_addeqlocal (Flags, Expr->IVal, Val);
+                break;
+            case E_LOC_EXPR:
+                g_llstepind (Flags | (IsQualVolatile (Expr->Type)? CF_VOLATILE : CF_NONE),
+                             Expr->IVal, Val, 0);
+                break;
+            default:
+                g_todo ("this long long's old value");
+                break;
+        }
+
+    } else if (KeepResult == OA_NEED_OLD) {
 
         Flags |= CF_FORCECHAR;
 
@@ -855,7 +914,37 @@ static void DoDec (ExprDesc* Expr, unsigned KeepResult)
     }
     Flags |= PtrLowFlags (Expr);
 
-    if (KeepResult == OA_NEED_OLD) {
+    if (KeepResult == OA_NEED_OLD && IsClassInt (Expr->Type) && IsRankLongLong (Expr->Type)) {
+
+        /* oocc#123: the old value loaded into rq, then the object stepped in
+        ** place, rq kept (for a pointer's target, its address pushed)
+        */
+        PushAddr (Expr);
+        LoadExpr (CF_NONE, Expr);
+        Flags |= CF_NOKEEP;
+        switch (ED_GetLoc (Expr)) {
+            case E_LOC_ABS:
+                g_subeqstatic (Flags, Expr->IVal, 0, Val);
+                break;
+            case E_LOC_GLOBAL:
+            case E_LOC_STATIC:
+            case E_LOC_LITERAL:
+            case E_LOC_CODE:
+                g_subeqstatic (Flags, Expr->Name, Expr->IVal, Val);
+                break;
+            case E_LOC_STACK:
+                g_subeqlocal (Flags, Expr->IVal, Val);
+                break;
+            case E_LOC_EXPR:
+                g_llstepind (Flags | (IsQualVolatile (Expr->Type)? CF_VOLATILE : CF_NONE),
+                             Expr->IVal, Val, 1);
+                break;
+            default:
+                g_todo ("this long long's old value");
+                break;
+        }
+
+    } else if (KeepResult == OA_NEED_OLD) {
 
         Flags |= CF_FORCECHAR;
 
@@ -964,6 +1053,12 @@ void DoDeferred (unsigned Flags, ExprDesc* Expr)
                ((Flags & SQP_KEEP_TEST) != 0 && ED_NeedsTest (Expr));
     if ((Flags & SQP_MASK_EAX) != 0 && ED_NeedsPrimary (Expr)) {
         Size = SizeOf (Expr->Type);
+        if (IsClassInt (Expr->Type) && IsRankLongLong (Expr->Type)) {
+            /* oocc#123: a long long in rq, which the deferred ++ and --
+            ** leave alone (done in place): nothing to save
+            */
+            Size = 0;
+        }
     }
     if ((StmtFlags & SQP_MASK_EAX) == SQP_KEEP_EAX) {
         Size = 4;
@@ -1075,8 +1170,16 @@ static unsigned FunctionArgListOpen (FuncDesc* Func, ExprDesc* ED, unsigned* Pul
                 FirstByRef = 1;
             }
         } else {
-            if (IsClassStruct (Expr.Type) || SizeOf (Expr.Type) > 4 || SizeOf (Expr.Type) == 3) {
+            if (IsClassStruct (Expr.Type) ||
+                (SizeOf (Expr.Type) > 4 && !IsRankLongLong (Expr.Type)) ||
+                SizeOf (Expr.Type) == 3) {
                 g_todo ("an argument of this type");
+            }
+            if (Count == 1 && IsRankLongLong (Expr.Type)) {
+                /* oocc#123: a long long is never in A: on the stack, as a
+                ** struct copied into the frame is
+                */
+                FirstByRef = 1;
             }
             Slot = ArgSlot (Expr.Type);
             LoadExpr (CF_NONE, &Expr);
@@ -1366,6 +1469,13 @@ static void FunctionCall (ExprDesc* Expr)
     /* The function result is an rvalue in the primary register */
     ED_FinalizeRValLoad (Expr);
     ReturnType = GetFuncReturnType (Expr->Type);
+
+    /* oocc#123: a long long result came back in its space, by the hidden
+    ** address: into rq from there
+    */
+    if (RetTmp >= 0 && IsClassInt (ReturnType) && IsRankLongLong (ReturnType)) {
+        g_tmpgetllong ((unsigned) RetTmp);
+    }
 
     /* Handle struct/union specially */
     if (IsClassStruct (ReturnType)) {
@@ -2262,7 +2372,7 @@ static void UnaryOp (ExprDesc* Expr)
 
             /* Value is numeric */
             switch (Tok) {
-                case TOK_MINUS: Expr->IVal = -Expr->IVal;   break;
+                case TOK_MINUS: Expr->IVal = (IValT) (0 - (UIValT) Expr->IVal); break;  /* oocc#123: wraps */
                 case TOK_PLUS:                              break;
                 case TOK_COMP:  Expr->IVal = ~Expr->IVal;   break;
                 default:        Internal ("Unexpected token: %d", Tok);
@@ -2367,7 +2477,7 @@ void hie10 (ExprDesc* Expr)
                 /* Expression not storable */
                 ED_MarkExprAsRVal (Expr);
             } else {
-                long Offs;
+                IValT Offs;
                 if (IsClassPtr (Expr->Type) && !IsTypeArray (Indirect (Expr->Type)) &&
                     ED_IsLocPrimary (Expr) && ED_IsRVal (Expr) && Expr->IVal == 0 &&
                     TakePtrAdd (&Offs)) {
@@ -2587,11 +2697,21 @@ static void hie_internal (const GenDesc* Ops,   /* List of generators */
         if (lconst && rconst) {
 
             /* Evaluate the result for operands */
-            unsigned long Val1 = Expr->IVal;
-            unsigned long Val2 = Expr2.IVal;
+            UIValT Val1 = (UIValT) Expr->IVal;
+            UIValT Val2 = (UIValT) Expr2.IVal;
 
             /* Both operands are constant, remove the generated code */
             RemoveCode (&Mark1);
+
+            /* oocc#123 (R2-2): each operand converted to the common type
+            ** first, so that / and % take a signed operand of an unsigned
+            ** operation as that type holds it (-1 / 2u is 0x7FFF)
+            */
+            if (IsClassInt (Expr->Type) && IsClassInt (Expr2.Type)) {
+                const Type* Common = ArithmeticConvert (Expr->Type, Expr2.Type);
+                Val1 = ValueAs ((IValT) Val1, Common);
+                Val2 = ValueAs ((IValT) Val2, Common);
+            }
 
             /* Get the type of the result */
             Expr->Type = ArithmeticConvert (Expr->Type, Expr2.Type);
@@ -2615,11 +2735,23 @@ static void hie_internal (const GenDesc* Ops,   /* List of generators */
                         if (!ED_IsUneval (Expr)) {
                             Warning ("Division by zero");
                         }
-                        Expr->IVal = 0xFFFFFFFF;
+                        /* oocc#123: all ones of the type's width, as the
+                        ** helpers give (LimitExprValue makes it the width)
+                        */
+                        Expr->IVal = -1;
                     } else {
                         /* Handle signed and unsigned operands differently */
-                        if (IsSignSigned (Expr->Type)) {
-                            Expr->IVal = ((long)Val1 / (long)Val2);
+                        if (IsSignSigned (Expr->Type) && (IValT) Val2 == -1) {
+                            /* oocc#123: x / -1 is -x, wrapping: LLONG_MIN / -1
+                            ** is LLONG_MIN, as the helpers give (the host's
+                            ** own division would trap)
+                            */
+                            if ((IValT) Val1 == IVAL_MIN && !ED_IsUneval (Expr)) {
+                                Warning ("Integer overflow in constant division");
+                            }
+                            Expr->IVal = (IValT) (0 - Val1);
+                        } else if (IsSignSigned (Expr->Type)) {
+                            Expr->IVal = ((IValT) Val1 / (IValT) Val2);
                         } else {
                             Expr->IVal = (Val1 / Val2);
                         }
@@ -2633,8 +2765,13 @@ static void hie_internal (const GenDesc* Ops,   /* List of generators */
                         Expr->IVal = 0;
                     } else {
                         /* Handle signed and unsigned operands differently */
-                        if (IsSignSigned (Expr->Type)) {
-                            Expr->IVal = ((long)Val1 % (long)Val2);
+                        if (IsSignSigned (Expr->Type) && (IValT) Val2 == -1) {
+                            /* oocc#123: x % -1 is 0 (the host's LLONG_MIN % -1
+                            ** would trap)
+                            */
+                            Expr->IVal = 0;
+                        } else if (IsSignSigned (Expr->Type)) {
+                            Expr->IVal = ((IValT) Val1 % (IValT) Val2);
                         } else {
                             Expr->IVal = (Val1 % Val2);
                         }
@@ -2754,7 +2891,7 @@ static void hie_compare (const GenDesc* Ops,    /* List of generators */
         Expr2.Flags |= Expr->Flags & E_MASK_KEEP_SUBEXPR;
 
         /* Remember the generator function */
-        void (*GenFunc) (CGFlags, unsigned long) = Gen->Func;
+        void (*GenFunc) (CGFlags, UIValT) = Gen->Func;
 
         /* Remember the operator token, then skip it */
         Tok = CurTok.Tok;
@@ -2891,8 +3028,8 @@ static void hie_compare (const GenDesc* Ops,    /* List of generators */
                    Expr->Sym == Expr2.Sym) {
 
             /* Evaluate the result for static addresses */
-            unsigned long Val1 = Expr->IVal;
-            unsigned long Val2 = Expr2.IVal;
+            UIValT Val1 = (UIValT) Expr->IVal;
+            UIValT Val2 = (UIValT) Expr2.IVal;
             switch (Tok) {
                 case TOK_EQ: Expr->IVal = (Val1 == Val2);   break;
                 case TOK_NE: Expr->IVal = (Val1 != Val2);   break;
@@ -2925,13 +3062,24 @@ static void hie_compare (const GenDesc* Ops,    /* List of generators */
             /* Both operands are numeric constant, remove the generated code */
             RemoveCode (&Mark1);
 
+            /* oocc#123 (R2-2): integer operands are compared in their
+            ** common type, as the code generated for them is (CmpSigned
+            ** below): each converted to it first, the compare signed if it
+            ** is (-1 == 0xFFFFu and -1L < 1u are true)
+            */
+            int IntOps = IsClassInt (Expr->Type) && IsClassInt (Expr2.Type);
+            const Type* Common = IntOps? ArithmeticConvert (Expr->Type, Expr2.Type) : 0;
+            if (IntOps) {
+                Expr->IVal = (IValT) ValueAs (Expr->IVal, Common);
+                Expr2.IVal = (IValT) ValueAs (Expr2.IVal, Common);
+            }
+
             /* Determine if this is a signed or unsigned compare */
-            if (IsClassInt (Expr->Type) && IsSignSigned (Expr->Type) &&
-                IsClassInt (Expr2.Type) && IsSignSigned (Expr2.Type)) {
+            if (IntOps && IsSignSigned (Common)) {
 
                 /* Evaluate the result for signed operands */
-                signed long Val1 = Expr->IVal;
-                signed long Val2 = Expr2.IVal;
+                IValT Val1 = Expr->IVal;
+                IValT Val2 = Expr2.IVal;
                 switch (Tok) {
                     case TOK_EQ: Expr->IVal = (Val1 == Val2);   break;
                     case TOK_NE: Expr->IVal = (Val1 != Val2);   break;
@@ -2945,8 +3093,8 @@ static void hie_compare (const GenDesc* Ops,    /* List of generators */
             } else {
 
                 /* Evaluate the result for unsigned operands */
-                unsigned long Val1 = Expr->IVal;
-                unsigned long Val2 = Expr2.IVal;
+                UIValT Val1 = (UIValT) Expr->IVal;
+                UIValT Val2 = (UIValT) Expr2.IVal;
                 switch (Tok) {
                     case TOK_EQ: Expr->IVal = (Val1 == Val2);   break;
                     case TOK_NE: Expr->IVal = (Val1 != Val2);   break;
@@ -3335,6 +3483,14 @@ static void ScaleIndex (CGFlags Flags, const Type* IdxType, long Scale, const Ty
 ** (oocc 1.5).
 */
 {
+    if (IsClassInt (IdxType) && IsRankLongLong (IdxType)) {
+        /* oocc#123: a long long index, by its low half (a pointer's
+        ** arithmetic is in its own width)
+        */
+        g_reglong (CG_TypeOf (IdxType));
+        IdxType = IsSignUnsigned (IdxType)? type_ulong : type_long;
+        Flags = (Flags & ~(CF_TYPEMASK | CF_UNSIGNED)) | CF_INT;
+    }
     if (LongPtr (PtrType)) {
         CGFlags F = CG_TypeOf (IdxType);
         g_reglong (F);
@@ -3342,6 +3498,21 @@ static void ScaleIndex (CGFlags Flags, const Type* IdxType, long Scale, const Ty
     } else {
         g_scale (Flags, Scale);
     }
+}
+
+
+
+static const Type* LLIndex (const Type* PtrType, ExprDesc* Idx)
+/* oocc#123: a long long added to or subtracted from a pointer made a long
+** (an unsigned one if it is unsigned) first: a pointer's arithmetic is in its
+** own width, which the index's low half holds (an lvalue's is just read, a
+** value in rq narrowed). Return the index's type.
+*/
+{
+    if (IsClassPtr (PtrType) && IsClassInt (Idx->Type) && IsRankLongLong (Idx->Type)) {
+        TypeConversion (Idx, IsSignUnsigned (Idx->Type)? type_ulong : type_long);
+    }
+    return Idx->Type;
 }
 
 
@@ -3362,7 +3533,7 @@ static void parseadd (ExprDesc* Expr, int DoArrayRef)
     int rscale;
     int AddDone;                /* No need to generate runtime code */
     int KeepOffs = 0;           /* oocc: a constant subscript kept as the offset, */
-    long ConstOffs = 0;         /* this one */
+    IValT ConstOffs = 0;        /* this one */
     unsigned LMark = P32Get (Expr);     /* oocc#120: the lhs's marks */
 
     ED_Init (&Expr2);
@@ -3400,6 +3571,7 @@ static void parseadd (ExprDesc* Expr, int DoArrayRef)
 
         /* Right hand side is constant. Get the rhs type */
         rhst = Expr2.Type;
+        rhst = LLIndex (lhst, &Expr2);
         if (ED_IsQuasiConst (&Expr2)) {
 
             /* Both expressions are constants. Check for pointer arithmetic */
@@ -3430,7 +3602,7 @@ static void parseadd (ExprDesc* Expr, int DoArrayRef)
                     if (IsClassInt (lhst) && IsClassInt (rhst)) {
                         Expr->Type = ArithmeticConvert (Expr->Type, Expr2.Type);
                     }
-                    Expr->IVal = Expr->IVal * lscale + Expr2.IVal * rscale;
+                    Expr->IVal = (IValT) ((UIValT) Expr->IVal * lscale + (UIValT) Expr2.IVal * rscale);
                     if (flags == CF_PTR || (flags & CF_FAR) != 0) {
                         WrapAddrOffs (Expr);
                     } else {
@@ -3442,7 +3614,7 @@ static void parseadd (ExprDesc* Expr, int DoArrayRef)
                     if (IsClassInt (lhst) && IsClassInt (rhst)) {
                         Expr2.Type = ArithmeticConvert (Expr2.Type, Expr->Type);
                     }
-                    Expr2.IVal = Expr->IVal * lscale + Expr2.IVal * rscale;
+                    Expr2.IVal = (IValT) ((UIValT) Expr->IVal * lscale + (UIValT) Expr2.IVal * rscale);
                     /* Adjust the flags */
                     Expr2.Flags |= Expr->Flags & ~E_MASK_KEEP_SUBEXPR;
                     /* Get the symbol and the name */
@@ -3654,6 +3826,7 @@ static void parseadd (ExprDesc* Expr, int DoArrayRef)
 
         /* Get the rhs type */
         rhst = Expr2.Type;
+        rhst = LLIndex (lhst, &Expr2);
 
         /* Check for a constant rhs expression */
         if (ED_IsConstAbs (&Expr2) && ED_CodeRangeIsEmpty (&Expr2)) {
@@ -3920,6 +4093,7 @@ static void parsesub (ExprDesc* Expr)
 
     /* Get the rhs type */
     rhst = Expr2.Type;
+    rhst = LLIndex (lhst, &Expr2);
 
     if (IsClassPtr (lhst)) {
         /* We'll have to scale the result */
@@ -4065,7 +4239,7 @@ static void parsesub (ExprDesc* Expr)
 
             /* We can't make all subtraction expressions constant */
             if (ED_IsConstAbs (&Expr2)) {
-                Expr->IVal -= Expr2.IVal * rscale;
+                Expr->IVal = (IValT) ((UIValT) Expr->IVal - (UIValT) Expr2.IVal * rscale);
                 if (IsClassPtr (lhst)) {
                     WrapAddrOffs (Expr);
                 } else {

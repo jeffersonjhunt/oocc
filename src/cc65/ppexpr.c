@@ -31,6 +31,8 @@
 
 
 /* cc65 */
+#include <limits.h>
+
 #include "error.h"
 #include "scanner.h"
 #include "ppexpr.h"
@@ -249,7 +251,7 @@ void PPhie10 (PPExpr* Expr)
         case TOK_MINUS:
             NextToken ();
             PPhie10 (Expr);
-            Expr->IVal = -Expr->IVal;
+            Expr->IVal = (IValT) (0 - (UIValT) Expr->IVal);    /* (oocc#123: wraps, no host overflow) */
             break;
 
         case TOK_COMP:
@@ -306,8 +308,8 @@ static void PPhie_internal (const token_t* Ops,   /* List of generators */
         if (PPEvaluationEnabled && !PPEvaluationFailed) {
 
             /* Evaluate the result for operands */
-            unsigned long Val1 = Expr->IVal;
-            unsigned long Val2 = Rhs.IVal;
+            UIValT Val1 = (UIValT) Expr->IVal;     /* (oocc#123: 64 bits, ival.h) */
+            UIValT Val2 = (UIValT) Rhs.IVal;
 
             /* If either side is unsigned, the result is unsigned */
             Expr->Flags |= Rhs.Flags & PPEXPR_UNSIGNED;
@@ -337,8 +339,16 @@ static void PPhie_internal (const token_t* Ops,   /* List of generators */
                         Expr->IVal = 0;
                     } else {
                         /* Handle signed and unsigned operands differently */
-                        if ((Expr->Flags & PPEXPR_UNSIGNED) == 0) {
-                            Expr->IVal = ((long)Val1 / (long)Val2);
+                        if ((Expr->Flags & PPEXPR_UNSIGNED) == 0 && (IValT) Val2 == -1) {
+                            /* oocc#123: wrapping, IVAL_MIN / -1 is IVAL_MIN
+                            ** (the host's division would trap)
+                            */
+                            if ((IValT) Val1 == IVAL_MIN) {
+                                PPWarning ("Integer overflow in preprocessor expression");
+                            }
+                            Expr->IVal = (IValT) (0 - Val1);
+                        } else if ((Expr->Flags & PPEXPR_UNSIGNED) == 0) {
+                            Expr->IVal = ((IValT) Val1 / (IValT) Val2);
                         } else {
                             Expr->IVal = (Val1 / Val2);
                         }
@@ -350,8 +360,11 @@ static void PPhie_internal (const token_t* Ops,   /* List of generators */
                         Expr->IVal = 0;
                     } else {
                         /* Handle signed and unsigned operands differently */
-                        if ((Expr->Flags & PPEXPR_UNSIGNED) == 0) {
-                            Expr->IVal = ((long)Val1 % (long)Val2);
+                        if ((Expr->Flags & PPEXPR_UNSIGNED) == 0 && (IValT) Val2 == -1) {
+                            /* oocc#123: the host's IVAL_MIN % -1 would trap */
+                            Expr->IVal = 0;
+                        } else if ((Expr->Flags & PPEXPR_UNSIGNED) == 0) {
+                            Expr->IVal = ((IValT) Val1 % (IValT) Val2);
                         } else {
                             Expr->IVal = (Val1 % Val2);
                         }
@@ -396,8 +409,8 @@ static void PPhie_compare (const token_t* Ops,    /* List of generators */
             if ((Expr->Flags & PPEXPR_UNSIGNED) == 0) {
 
                 /* Evaluate the result for signed operands */
-                signed long Val1 = Expr->IVal;
-                signed long Val2 = Rhs.IVal;
+                IValT Val1 = Expr->IVal;
+                IValT Val2 = Rhs.IVal;
                 switch (Tok) {
                     case TOK_EQ: Expr->IVal = (Val1 == Val2);   break;
                     case TOK_NE: Expr->IVal = (Val1 != Val2);   break;
@@ -411,8 +424,8 @@ static void PPhie_compare (const token_t* Ops,    /* List of generators */
             } else {
 
                 /* Evaluate the result for unsigned operands */
-                unsigned long Val1 = Expr->IVal;
-                unsigned long Val2 = Rhs.IVal;
+                UIValT Val1 = (UIValT) Expr->IVal;
+                UIValT Val2 = (UIValT) Rhs.IVal;
                 switch (Tok) {
                     case TOK_EQ: Expr->IVal = (Val1 == Val2);   break;
                     case TOK_NE: Expr->IVal = (Val1 != Val2);   break;
@@ -482,15 +495,18 @@ static void PPhie7 (PPExpr* Expr)
 
         /* Evaluate */
         if (PPEvaluationEnabled && !PPEvaluationFailed) {
-            /* For now we use 32-bit integer types for PP integer constants */
+            /* oocc#123: #if's values are IValT, 64 bits, as its other
+            ** arithmetic is (code review CR-1): the counts are limited at
+            ** 64, so (0x123456789 >> 32) == 1 and 1LL << 40 is not 0
+            */
             if ((Rhs.Flags & PPEXPR_UNSIGNED) != 0) {
-                if ((unsigned long)Rhs.IVal > LONG_BITS) {
-                    Rhs.IVal = (long)LONG_BITS;
+                if ((UIValT) Rhs.IVal > IVAL_BITS) {
+                    Rhs.IVal = (IValT) IVAL_BITS;
                 }
-            } else if (Rhs.IVal > (long)LONG_BITS) {
-                Rhs.IVal = (long)LONG_BITS;
-            } else if (Rhs.IVal < -(long)LONG_BITS) {
-                Rhs.IVal = -(long)LONG_BITS;
+            } else if (Rhs.IVal > (IValT) IVAL_BITS) {
+                Rhs.IVal = (IValT) IVAL_BITS;
+            } else if (Rhs.IVal < -(IValT) IVAL_BITS) {
+                Rhs.IVal = -(IValT) IVAL_BITS;
             }
 
             /* Positive count for left-shift and negative for right-shift. So
@@ -503,27 +519,28 @@ static void PPhie7 (PPExpr* Expr)
 
             /* Evaluate the result */
             if ((Expr->Flags & PPEXPR_UNSIGNED) != 0) {
-                if (Rhs.IVal >= (long)LONG_BITS) {
+                if (Rhs.IVal >= (IValT) IVAL_BITS) {
                     PPWarning ("Integer overflow in preprocessor expression");
                     Expr->IVal = 0;
                 } else if (Rhs.IVal > 0) {
-                    Expr->IVal <<= Rhs.IVal;
-                } else if (Rhs.IVal <= -(long)LONG_BITS) {
+                    Expr->IVal = (IValT) ((UIValT) Expr->IVal << Rhs.IVal);
+                } else if (Rhs.IVal <= -(IValT) IVAL_BITS) {
                     Expr->IVal = 0;
                 } else if (Rhs.IVal < 0) {
-                    Expr->IVal = (unsigned long)Expr->IVal >> -Rhs.IVal;
+                    Expr->IVal = (IValT) ((UIValT) Expr->IVal >> -Rhs.IVal);
                 }
             } else {
                 /* -1 for sign bit */
-                if (Rhs.IVal >= (long)(LONG_BITS - 1)) {
+                if (Rhs.IVal >= (IValT) (IVAL_BITS - 1)) {
                     PPWarning ("Integer overflow in preprocessor expression");
                     Expr->IVal = 0;
                 } else if (Rhs.IVal > 0) {
-                    Expr->IVal <<= Rhs.IVal;
-                } else if (Rhs.IVal <= -(long)LONG_BITS) {
+                    /* (oocc#123: in unsigned bits, no host overflow) */
+                    Expr->IVal = (IValT) ((UIValT) Expr->IVal << Rhs.IVal);
+                } else if (Rhs.IVal <= -(IValT) IVAL_BITS) {
                     Expr->IVal = Expr->IVal >= 0 ? 0 : -1;
                 } else if (Rhs.IVal < 0) {
-                    Expr->IVal = (long)Expr->IVal >> -Rhs.IVal;
+                    Expr->IVal = Expr->IVal >> -Rhs.IVal;
                 }
             }
         }

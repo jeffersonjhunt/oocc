@@ -639,29 +639,33 @@ static unsigned ParseStructInit (Type* T, int* Braces, int AllowFlexibleMembers)
             /* Truncate the initializer value to the width of the bit-field and check if we lost
             ** any useful bits.
             */
-            Val = (unsigned long) Field.IVal & Mask;
+            Val = (unsigned long) (Field.IVal & (IValT) Mask);
             if (IsSignUnsigned (TagSym->Type)) {
-                if (Field.IVal < 0 || (unsigned long) Field.IVal != Val) {
-                    Warning (IsSignUnsigned (Field.Type) ?
-                             "Implicit truncation from '%s' to '%s : %u' in bit-field initializer"
-                             " changes value from %lu to %lu" :
-                             "Implicit truncation from '%s' to '%s : %u' in bit-field initializer"
-                             " changes value from %ld to %lu",
+                if (Field.IVal < 0 || (UIValT) Field.IVal != Val) {
+                    /* (oocc#123: the value printed as its type has it) */
+                    Warning ("Implicit truncation from '%s' to '%s : %u' in bit-field initializer"
+                             " changes value from %s to %lu",
                              GetFullTypeName (Field.Type), GetFullTypeName (TagSym->Type),
-                             TagSym->Type->A.B.Width, Field.IVal, Val);
+                             TagSym->Type->A.B.Width,
+                             IsSignUnsigned (Field.Type)? UIValStr ((UIValT) Field.IVal) :
+                                                          IValStr (Field.IVal), Val);
                 }
             } else {
-                /* Sign extend back to full width of host long. */
-                unsigned ShiftBits = sizeof (long) * CHAR_BIT - TagSym->Type->A.B.Width;
-                long RestoredVal = asr_l (asl_l (Val, ShiftBits), ShiftBits);
+                /* Sign extend back to 64 bits (oocc#123: IValT, on every
+                ** host; the field is at most 32 bits wide)
+                */
+                unsigned W = TagSym->Type->A.B.Width;
+                IValT RestoredVal = (IValT) Val;
+                if ((Val & (1UL << (W - 1))) != 0) {
+                    RestoredVal = (IValT) ((UIValT) Val | (UIVAL_MAX << W));
+                }
                 if (Field.IVal != RestoredVal) {
-                    Warning (IsSignUnsigned (Field.Type) ?
-                             "Implicit truncation from '%s' to '%s : %u' in bit-field initializer"
-                             " changes value from %lu to %ld" :
-                             "Implicit truncation from '%s' to '%s : %u' in bit-field initializer"
-                             " changes value from %ld to %ld",
+                    Warning ("Implicit truncation from '%s' to '%s : %u' in bit-field initializer"
+                             " changes value from %s to %s",
                              GetFullTypeName (Field.Type), GetFullTypeName (TagSym->Type),
-                             TagSym->Type->A.B.Width, Field.IVal, RestoredVal);
+                             TagSym->Type->A.B.Width,
+                             IsSignUnsigned (Field.Type)? UIValStr ((UIValT) Field.IVal) :
+                                                          IValStr (Field.IVal), IValStr (RestoredVal));
                 }
             }
 
@@ -844,6 +848,8 @@ static unsigned ParseInitInternal (Type* T, int *Braces, int AllowFlexibleMember
         case T_UINT:
         case T_LONG:
         case T_ULONG:
+        case T_LONGLONG:        /* oocc#123 */
+        case T_ULONGLONG:
         case T_FLOAT:
         case T_DOUBLE:
             return ParseScalarInit (T);
