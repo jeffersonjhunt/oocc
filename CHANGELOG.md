@@ -3,6 +3,12 @@
 oocc's releases, newest first, and what has changed on main since the last. Each release's full notes are on its
 tag's Gitea release.
 
+## Unreleased
+
+- **The format warning's `hh`** (oocc#219): `%hhd`, `%hhu` and `%hhx` warned on every argument, a `char` too, as the
+  check took the argument after its promotion to `int`; an `hh` conversion's argument is now checked as it was given:
+  a `char`, `signed char` or `unsigned char` is right, and a wider type warns. `test/oocc/err/hhfmt.c`.
+
 ## 1.14.0 (2026-12-26, tag `oocc-1.14.0`)
 
 Since 1.13.0: C99's `long long`, signed and unsigned, with every operator, its constants, the preprocessor's 64-bit

@@ -332,16 +332,26 @@ static const char* IntName (unsigned Size)
 
 
 
-static void Check (const FmtCheck* F, unsigned What, unsigned Size, unsigned N, const Type* T)
-/* Warn if argument N, of type T as promoted, isn't what is wanted */
+static void Check (const FmtCheck* F, unsigned What, unsigned Size, unsigned N, const Type* Raw)
+/* Warn if argument N, of type Raw as it was given, isn't what is wanted */
 {
+    const Type* T = StdConversion (Raw);    /* As promoted */
     int         Ok;
     const char* Expects;
     const char* PtrTo = "";
 
     switch (What) {
         case W_INT:
-            Ok = IsClassInt (T) && SizeOf (T) == Size;
+            if (Size == SIZEOF_CHAR) {
+                /* oocc#219: hh's argument is a character type, promoted to
+                ** int as it is passed, and converted back by the conversion:
+                ** checked as it was given, before its promotion
+                */
+                T = Raw;
+                Ok = IsClassInt (T) && IsRankChar (T);
+            } else {
+                Ok = IsClassInt (T) && SizeOf (T) == Size;
+            }
             Expects = IntName (Size);
             break;
         case W_DOUBLE:
@@ -473,7 +483,7 @@ void FC_Arg (FmtCheck* F, unsigned N, const ExprDesc* Arg)
             F->WantSize[I - 1] = F->WantSize[I];
         }
         --F->Pending;
-        Check (F, What, Size, N, StdConversion (Arg->Type));
+        Check (F, What, Size, N, Arg->Type);
     }
 }
 
