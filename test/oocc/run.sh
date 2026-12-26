@@ -36,7 +36,8 @@
 # c99 and the default, and <stdbool.h>'s bool compile in all three (oocc#176).
 # c/desig.c and c/complit.c (oocc#122: designated initializers and compound literals) run again compiled with
 # --standard c99; the host's gcc -std=c99 build of each must exit 0 too, so that their values are C's; and of
-# c/cliteral_recursive.c (oocc#213: a block-scope compound literal's object, one for each call).
+# c/cliteral_recursive.c and c/cliteral_far.c (oocc#213: a block-scope compound literal's object, one for each call;
+# its computed elements' stores past 255 bytes and inside a variadic call's frame).
 # test/oocc/err/desig.c must be refused, an error on each line it marks (a designator naming no element or member, a
 # file-scope compound literal not constant, an array of unknown size too large); test/oocc/err/desigc89.c must be
 # refused under --standard c89 on each line it marks, and compile with no message under c99 and the default; and
@@ -695,8 +696,8 @@ else
     fail=$((fail + 1))
 fi
 # oocc#122: c/desig.c's and c/complit.c's values are C's: the host's gcc -std=c99 build of each exits 0 too; and
-# oocc#213's c/cliteral_recursive.c's
-for n in desig complit cliteral_recursive; do
+# oocc#213's c/cliteral_recursive.c's and c/cliteral_far.c's
+for n in desig complit cliteral_recursive cliteral_far; do
     set +e
     "${HOSTCC:-gcc}" -std=c99 -w -o "$W/$n-host" "$H/c/$n.c" >"$W/$n-host.log" 2>&1 && "$W/$n-host" >>"$W/$n-host.log" 2>&1
     rc=$?
