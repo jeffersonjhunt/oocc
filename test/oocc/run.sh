@@ -71,6 +71,8 @@
 # test/oocc/c/llprintf.c's and llscan.c's output must be the host gcc build's, byte for byte; test/oocc/c/noll.c's map
 # must name no 64-bit module, and with -DLLVALUE or -DLLPOINTER printf's or scanf's 64-bit conversions; and
 # test/oocc/err/llfmt.c compile, warning on each line it marks (oocc#216, long long's library).
+# test/oocc/c/divs.c's output (div, ldiv and lldiv) must be the host gcc build's too, and noll.c's maps must name no
+# div module, since none of them calls one (oocc#210).
 # The lean start's exit and flush cases (plans/lean-start.md), test/oocc/lean/*.c: each is run as above, and what it
 # writes to stdout must be its NAME.out exactly; unclosed.c's file, never closed, must hold what it wrote.
 # Constructor tables (oocc#116), test/oocc/condes/: main.c and other.c, each with a constructor, other.c's compiled into
@@ -253,8 +255,9 @@ else
 fi
 ONE_OPTS=
 # oocc#216: c/llprintf.c's and c/llscan.c's output (printf's and scanf's 64-bit conversions, strtoll's and the rest),
-# run above, must be what the same program built by the host's gcc says, byte for byte
-for n in llprintf llscan; do
+# run above, must be what the same program built by the host's gcc says, byte for byte; and c/divs.c's (oocc#210:
+# div, ldiv and lldiv, a wrong rounding or a wrong struct return)
+for n in llprintf llscan divs; do
     if ! "${HOSTCC:-gcc}" -std=c99 -O1 -o "$W/$n-host" "$H/c/$n.c" >"$W/$n-host.log" 2>&1; then
         echo "c/$n.c: the host's gcc didn't build it: $(grep -m1 error "$W/$n-host.log")"
         fail=$((fail + 1))
@@ -285,13 +288,17 @@ for v in none LLVALUE LLPOINTER; do
         fail=$((fail + 1))
         continue
     fi
+    bad=
     mods=" $(sed -n 's/^.*lib(\(.*\)\.o):$/\1/p' "$W/noll-$v.map" | tr '\n' ' ') "
+    # oocc#210: none of them calls div, ldiv or lldiv, so none links their modules (what they cost everyone else)
+    for m in div ldiv; do
+        case "$mods" in *" $m "*) bad="$bad $m" ;; esac
+    done
     case $v in
         none) want= ;;
         LLVALUE) want="_OOCLIB_print_ll printll" ;;
         LLPOINTER) want="_OOCLIB_scan_ll scanll" ;;
     esac
-    bad=
     for m in $LL64; do
         case "$mods" in
             *" $m "*) case " $want " in *" $m "*) ;; *) [ "$m" = rt816ll ] && [ -n "$want" ] || bad="$bad $m" ;; esac ;;
