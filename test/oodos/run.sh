@@ -57,6 +57,12 @@
 # HANG.816 (hang.c) checks the harness's hang check, below the main list on a volume of its own: a program that
 # stops the CPU and one that loops must each be reported as a hang and gone on from, and oodosrun must end.
 #
+# ABORT.816 (abort.c; oocc#196) checks abort(), raise(SIGABRT) and SIGABRT's handlers, on a volume of its own and
+# against abort.txt, not the host's (the host's abort() ends by a signal, with no message): abort() with no handler
+# says SIGABRT's message and ends with 1, not by a fault; with a handler that returns it ends with 1 too; raise() with
+# one returns; a handler left by longjmp is back at setjmp from abort() and from raise(); and a second abort() after
+# that takes the default, the handler reset to SIG_DFL when it was called.
+#
 # CONDES.816 is test/oocc/condes/main.c and other.c (oocc#116): a constructor in each, run by crt0 before main(), one
 # of them calling malloc() and printf(); compared with the host's build (gcc's constructors) in the same way.
 #
@@ -110,6 +116,7 @@ cmake -S "$H" -B "$W/harness" -DCMAKE_BUILD_TYPE=Release -Dooe-6502_DIR="$OOE/bu
 "$BIN/cl65" -t oodos -O -o "$W/RUNNER.816" "$H/runner.c"
 "$BIN/cl65" -t oodos -O -o "$W/FIRST.816" "$H/first.c"
 "$BIN/cl65" -t oodos -O -o "$W/HANG.816" "$H/hang.c"
+"$BIN/cl65" -t oodos -O -o "$W/ABORT.816" "$H/abort.c"
 "$BIN/cl65" -t oodos -O -o "$W/POSIX.816" "$H/posix.c"
 "$BIN/cl65" -t oodos -O -o "$W/FILES.816" "$H/files.c"
 "$BIN/cl65" -t oodos -O -o "$W/STREAMS.816" "$H/streams.c"
@@ -300,6 +307,20 @@ grep -q 'oodosrun: a hang, after [0-9]* cycles (the CPU stopped at [0-9A-F:]*): 
     "$OUT/hang-err.txt" || { echo "FAIL: the stopped CPU isn't stderr's hang line"; fail=1; }
 grep -q '^exit: code 42 how 0$' "$OUT/hang.txt" || { echo "FAIL: FIRST.816 didn't run after the hangs"; fail=1; }
 
+# abort() and SIGABRT's handlers (oocc#196), on a volume of their own: COM1 must be abort.txt
+"$W/mkfs.oofs" -q -s 256K -b 1024 -n 2048 -L Aborts -T 2026-12-04T12:00:00 "$W/ABORTS.IMG"
+printf 'ABORT.816 none\nABORT.816 returns\nABORT.816 raise\nABORT.816 jump\nABORT.816 raisejump\nABORT.816 again\n' \
+    >"$W/ABORTLIST.TXT"
+for f in RUNNER.816 ABORT.816; do "$W/oofs" "$W/ABORTS.IMG" cp "$W/$f" ":/$f"; done
+"$W/oofs" "$W/ABORTS.IMG" cp "$W/ABORTLIST.TXT" :/LIST.TXT
+"$W/harness/oodosrun" "$OOE/$KIT" "$CARD" "$W/ABORTS.IMG" "$STACK" >"$OUT/abort.txt" 2>"$OUT/abort-err.txt" ||
+    { cat "$OUT/abort-err.txt"; echo "FAIL: the harness, on ABORT.816"; fail=1; }
+if ! cmp -s "$H/abort.txt" "$OUT/abort.txt"; then
+    echo "FAIL: ABORT.816's COM1 isn't abort.txt:"
+    diff "$H/abort.txt" "$OUT/abort.txt" | head -20
+    fail=1
+fi
+
 # Every line of LIST.TXT run and ended (an exit line ends a line: it starts one unless the program's output had no
 # newline at its end)
 listed=$(grep -c '^[^#]' "$W/LIST.TXT")
@@ -311,5 +332,5 @@ runs=$(grep -c 'exit: code [0-9]* how [0-9]*$' "$OUT/com1.txt" || true)
 starts=$(grep -c '^stack: [0-9]* bytes of [0-9]*: ' "$OUT/stack.txt" || true)
 [ "$starts" -eq "$listed" ] || { echo "FAIL: $starts runs' starts found, not LIST.TXT's $listed"; fail=1; }
 rm -rf "$W"
-if [ "$fail" -eq 0 ]; then echo "OODOS programs: $runs runs, COM1 the host's; SPLIT.816 $ncode code segments, SPLIT9.816 $ncode9; $hangs hangs reported and gone on from"; else echo "OODOS programs: FAILED"; fi
+if [ "$fail" -eq 0 ]; then echo "OODOS programs: $runs runs, COM1 the host's; SPLIT.816 $ncode code segments, SPLIT9.816 $ncode9; $hangs hangs reported and gone on from; ABORT.816 abort.txt"; else echo "OODOS programs: FAILED"; fi
 [ "$fail" -eq 0 ]
