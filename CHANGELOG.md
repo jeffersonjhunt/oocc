@@ -5,6 +5,11 @@ tag's Gitea release.
 
 ## Unreleased
 
+- **stdio's error paths** (oocc#225). After a flush failed and `clearerr`, the next `fputc`, `puts`, `printf` or
+  `fwrite` wrote past the stream's buffer; now it flushes first and fails if it can't (and `printf` stops at a
+  conversion whose output failed). A line-buffered `fwrite` cut short wrote some bytes twice once room came; and
+  `fclose` left a stream open when its flush failed and ignored a failing close: it now closes the stream either way
+  and gives `EOF`. `test/oodos/stdio_errors.c`.
 - **`ldiv`** (oocc#210), its 8-byte `ldiv_t` returned by value, by the hidden address, beside `div` and `lldiv`: all
   three truncate toward zero, as C99 has it, and are modules of their own, so a program that doesn't call them links
   nothing new. `test/oocc/c/divs.c`, compared with the host's gcc build under run816 and under OODOS, and

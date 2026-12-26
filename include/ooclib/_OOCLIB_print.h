@@ -19,13 +19,17 @@
    i - pointer to number of characters already delivered in this call
    n - pointer to maximum number of characters to be delivered in this call
    s - the buffer into which the character shall be delivered
+   oocc#225: once a putc() on the stream has failed (its error flag set), no
+   more are made: each would be refused, errno EBADF over the failure's own.
 */
 #define PUT( x ) \
     do { \
         int character = x; \
         if ( status->i < status->n ) { \
-            if ( status->stream != NULL ) \
-                putc( character, status->stream ); \
+            if ( status->stream != NULL ) { \
+                if ( ! ( status->stream->status & _OOCLIB_ERRORFLAG ) ) \
+                    putc( character, status->stream ); \
+            } \
             else \
                 status->s[status->i] = character; \
         } \

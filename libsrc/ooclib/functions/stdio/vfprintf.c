@@ -68,6 +68,17 @@ int vfprintf( struct _OOCLIB_file_t * _OOCLIB_restrict stream, const char * _OOC
         {
             /* Continue parsing after conversion specifier */
             format = rc;
+
+            /* oocc#225: a conversion's putc() whose flush failed left the
+               buffer full, which the next verbatim byte would go past; the
+               stream's error, clear at the start (prepwrite), is printf's
+            */
+            if ( stream->status & _OOCLIB_ERRORFLAG )
+            {
+                va_end( status.arg );
+                _OOCLIB_UNLOCK( stream->mtx );
+                return EOF;
+            }
         }
     }
 

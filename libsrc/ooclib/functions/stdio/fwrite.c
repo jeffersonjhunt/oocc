@@ -134,8 +134,13 @@ size_t fwrite( const void * _OOCLIB_restrict ptr, size_t size, size_t nmemb, str
 
                 if ( _OOCLIB_flushbuffer( stream ) == EOF )
                 {
-                    /* See comment above. */
-                    stream->bufidx = bufidx;
+                    /* See comment above. oocc#225: a short flush moved what
+                       it didn't write of the lines to the buffer's start, now
+                       stream->bufidx long: what came after them follows it,
+                       so no byte the flush wrote is kept to be written again
+                    */
+                    memmove( stream->buffer + stream->bufidx, stream->buffer + offset, bufidx - offset );
+                    stream->bufidx += bufidx - offset;
                     _OOCLIB_UNLOCK( stream->mtx );
                     return nmemb - 1;
                 }
