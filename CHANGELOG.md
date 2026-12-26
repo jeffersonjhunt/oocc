@@ -11,14 +11,16 @@ tag's Gitea release.
   index given (`int u[] = { [9] = 1 }` has 10 elements), and a later element replaces an earlier one for the same
   place. `(type) { list }` is a compound literal, an object of that type and an lvalue: `f (&(struct p){ 1, 2 })`,
   `int *q = (int[]){ 4, 5 };`, `sizeof (int[]){ 1, 2, 3 }`. Both were refused ("Expression expected"). Both are
-  C99's: `--standard c89` refuses them, `c99` and the default take them. Two differences from C, in
+  C99's: `--standard c89` refuses them, `c99` and the default take them. One difference from C, in
   doc/guide/cc65.md: a compound literal in a function is one static object, set again each time it is evaluated,
-  not an automatic one (a recursive call or an interrupt evaluating the same literal shares it); and an element
-  computed in a function and replaced by a later one isn't evaluated (C leaves this open). A designator that names
-  no element or member, an index past an array's end or below 0 is an error. An initializer is now held until its
-  end and then written out in order: every program without designators compiles to the same output as before.
-  `test/oocc/c/desig.c`, `test/oocc/c/complit.c`, `test/oocc/err/desig.c`, `test/oocc/err/desigc89.c`,
-  `test/oodos/desig.c`.
+  not an automatic one (a recursive call or an interrupt evaluating the same literal shares it; and a static local
+  may hold its address). Where C leaves the choice open: an element computed in a function and replaced by a later
+  one isn't evaluated, as in gcc, and naming another member of a union keeps the rest of the earlier member's
+  bytes. A designator can't yet name a member of an anonymous struct or union (oocc#221). A designator that names no
+  element or member, an index past an array's end or below 0, or one that makes an array larger than 64 KB, is an
+  error. An initializer is now held until its end and then written out in order: every program without designators
+  compiles to the same output as before. `test/oocc/c/desig.c`, `test/oocc/c/complit.c`, `test/oocc/err/desig.c`,
+  `test/oocc/err/desigc89.c`, `test/oocc/err/initfloat.c`, `test/oodos/desig.c`.
 
 ## 1.13.0 (2026-12-25, tag `oocc-1.13.0`)
 

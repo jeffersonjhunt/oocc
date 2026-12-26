@@ -37,8 +37,10 @@
 # c/desig.c and c/complit.c (oocc#122: designated initializers and compound literals) run again compiled with
 # --standard c99; the host's gcc -std=c99 build of each must exit 0 too, so that their values are C's.
 # test/oocc/err/desig.c must be refused, an error on each line it marks (a designator naming no element or member, a
-# file-scope compound literal not constant); test/oocc/err/desigc89.c must be refused under --standard c89 on each
-# line it marks, and compile with no message under c99 and the default (oocc#122).
+# file-scope compound literal not constant, an array of unknown size too large); test/oocc/err/desigc89.c must be
+# refused under --standard c89 on each line it marks, and compile with no message under c99 and the default; and
+# test/oocc/err/initfloat.c, a floating-point initializer, must stop with its fatal error on the line it marks
+# (oocc#122).
 # Under -O, c/loopkind.c's counted() must keep a word in r4-r7 (oocc#101, PromoteSlots by the kind of loop).
 # Under -O, c/dupext.c's isnl() and isminus() must have no "and #$00FF" or signed char extension twice in a row
 # (oocc#99, DupExt).
@@ -643,6 +645,18 @@ if [ -n "$want" ] && [ "$want" = "$got" ] && [ ! -e "$W/err-desig.s" ] &&
     pass=$((pass + 1))
 else
     echo "err/desig.c: errors on lines '$got', expected '$want'; or other messages; or it wrote output: $msgs"
+    fail=$((fail + 1))
+fi
+# oocc#122 (review R122-2): test/oocc/err/initfloat.c's floating-point initializer must still stop the compiler, on
+# the line marked ERR, with "Floating point type is currently unsupported", writing no output (held in the
+# initializer's image, it was written as zeros)
+want=$(grep -n 'ERR \*/' "$H/err/initfloat.c" | cut -d: -f1)
+msgs=$("$BIN/cc65" -o "$W/err-initfloat.s" "$H/err/initfloat.c" 2>&1) && msgs="compiled: $msgs"
+if [ -n "$want" ] && [ ! -e "$W/err-initfloat.s" ] &&
+    [ "$msgs" = "$H/err/initfloat.c:$want: Fatal: Floating point type is currently unsupported" ]; then
+    pass=$((pass + 1))
+else
+    echo "err/initfloat.c: expected only the fatal error on line $want, got: $msgs"
     fail=$((fail + 1))
 fi
 # oocc#122: designators and compound literals are C99's: test/oocc/err/desigc89.c, under --standard c89, one error

@@ -752,6 +752,13 @@ static void AddConst (CGFlags Flags, UIValT Val)
     unsigned Count = CollCount (&Image->Pieces);
     InitPiece* P = Count? CollAtUnchecked (&Image->Pieces, Count - 1) : 0;
     unsigned B;
+    if ((Flags & CF_TYPEMASK) == CF_FLOAT) {
+        /* Refused as before, by g_defdata: "Floating point type is currently
+        ** unsupported"
+        */
+        g_defdata (Flags, Val, 0);
+        return;
+    }
     if (P && P->Kind == IP_CONSTS && P->Offs + P->Size == Image->Cur && P->Size + Size <= RUN_MAX) {
         /* The next of the run at the image's end, as AddPiece would join it,
         ** without a piece of its own
@@ -1078,9 +1085,9 @@ static void DesignatorStandard (void)
 
 
 
-static long ArrayDesignator (long ElementCount)
-/* oocc#122: '[' index ']', the index checked against the array's size; -1
-** on an error
+static long ArrayDesignator (long ElementCount, unsigned ElementSize)
+/* oocc#122: '[' index ']', the index checked against the array's size, or
+** for an array of unknown size against the largest object; -1 on an error
 */
 {
     ExprDesc Index;
@@ -1094,6 +1101,13 @@ static long ArrayDesignator (long ElementCount)
     }
     if (ElementCount != UNSPECIFIED && ElementCount != FLEXIBLE && Index.IVal >= ElementCount) {
         Error ("Array designator index %s is past the array's end", IValStr (Index.IVal));
+        return -1;
+    }
+    if (ElementSize > 0 && Index.IVal >= (IValT) (0x10000 / ElementSize)) {
+        /* An object is less than 64 KB (declare.c's limit), checked before
+        ** the index is cut to a long
+        */
+        Error ("Array designator index %s makes the array too large", IValStr (Index.IVal));
         return -1;
     }
     return (long) Index.IVal;
@@ -1165,6 +1179,13 @@ static unsigned ParseArrayInit (Type* T, int* Braces, int AllowFlexibleMembers, 
             --Count;
         }
 
+        /* oocc#122: a string replaces all of an array given before (C99
+        ** 6.7.8p19: what it doesn't give is 0, not what was there)
+        */
+        if (ElementCount != UNSPECIFIED && ElementCount != FLEXIBLE) {
+            ClearRange (Start, Start + (unsigned long) ElementCount * ElementSize);
+        }
+
         /* Output the data */
         DefineStrData (CurTok.SVal, Count);
 
@@ -1189,6 +1210,13 @@ static unsigned ParseArrayInit (Type* T, int* Braces, int AllowFlexibleMembers, 
             /* Consume the opening curly brace */
             HasCurly = ConsumeLCurly ();
             *Braces += HasCurly;
+            /* oocc#122: a braced list replaces all of an array given before,
+            ** what it doesn't give then 0, and drops the stores of its
+            ** computed elements (C99 6.7.8p19)
+            */
+            if (HasCurly && ElementCount != UNSPECIFIED && ElementCount != FLEXIBLE) {
+                ClearRange (Start, Start + (unsigned long) ElementCount * ElementSize);
+            }
         }
 
         /* Initialize the array members */
@@ -1205,7 +1233,7 @@ static unsigned ParseArrayInit (Type* T, int* Braces, int AllowFlexibleMembers, 
                 break;
             } else if (Desig || (HasCurly && DesignatorAhead (&CurTok))) {
                 /* oocc#122: [index], then what it names */
-                long Index = ArrayDesignator (ElementCount);
+                long Index = ArrayDesignator (ElementCount, ElementSize);
                 Desig = 0;
                 if (Index >= 0) {
                     Count = Index;
@@ -1334,6 +1362,13 @@ static unsigned ParseStructInit (Type* T, int* Braces, int AllowFlexibleMembers,
 
     /* Get the size of the struct from the symbol table entry */
     SI.Size = TagSym->V.S.Size;
+
+    /* oocc#122: a braced list replaces all of a struct or union given before,
+    ** as an array's does
+    */
+    if (HasCurly) {
+        ClearRange (Start, Start + SI.Size);
+    }
 
     /* Check if this struct definition has a field table. If it doesn't, it
     ** is an incomplete definition.

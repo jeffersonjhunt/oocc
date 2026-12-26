@@ -6,7 +6,9 @@
 ** bit-fields designated out of order, one given twice, an unnamed one between them left 0; (h) strings and addresses
 ** at their places; (i) automatic aggregates with computed elements out of order and one overridden, made again on
 ** each pass of a loop, the bytes around them untouched; (j) long long and unsigned long long members and elements
-** designated, static and automatic (8 bytes each). Each check returns its own number; all pass: 0. The host's
+** designated, static and automatic (8 bytes each); (k) a subobject given again by its own braces or a string, all of
+** it replaced, what the new one doesn't give 0 (C99 6.7.8p19), and in a function the computed elements given over
+** not evaluated. Each check returns its own number; all pass: 0. The host's
 ** gcc -std=c99 builds it too and must exit 0. expect: 0 */
 
 #include <string.h>
@@ -88,6 +90,28 @@ static int longlongs (long long k)
     return 0;
 }
 
+/* (k) */
+struct ent { char name[6]; struct p at; int flags; };
+static struct p k1[2] = { [0] = { 1, 2 }, [0] = { 7 } };
+static struct named k2 = { .name = "abc", .n = 4, .name = "x" };
+static struct ent k3[2] = { [1] = { "dflt", { 1, 2 }, 3 }, [1].at = { .y = 5 }, [1].name = "b" };
+static int kcalls;
+static int kf (int v) { ++kcalls; return v; }
+
+static int replaced (int k)
+{
+    struct p a[2] = { [0] = { kf (k), kf (k + 1) }, [1].y = 4, [0] = { 7 } };
+    struct ent e = { "dflt", { kf (k), 2 }, 3, .at = { .y = k } };
+    if (k1[0].x != 7 || k1[0].y != 0 || k1[1].x != 0 || k1[1].y != 0) return 41;
+    if (strcmp (k2.name, "x") != 0 || k2.name[1] != 0 || k2.name[2] != 0 || k2.name[3] != 0 || k2.n != 4) return 42;
+    if (strcmp (k3[1].name, "b") != 0 || k3[1].name[2] != 0 || k3[1].name[3] != 0 || k3[1].at.x != 0 ||
+        k3[1].at.y != 5 || k3[1].flags != 3 || k3[0].flags != 0) return 43;
+    if (a[0].x != 7 || a[0].y != 0 || a[1].x != 0 || a[1].y != 4) return 44;
+    if (strcmp (e.name, "dflt") != 0 || e.at.x != 0 || e.at.y != k || e.flags != 3) return 45;
+    if (kcalls != 0) return 46;
+    return 0;
+}
+
 static int statics (void)
 {
     unsigned i;
@@ -165,6 +189,9 @@ int main (void)
         r = autos (k);
         if (r == 0) {
             r = longlongs (k);
+        }
+        if (r == 0) {
+            r = replaced (k);
         }
         if (r != 0) {
             return r;
