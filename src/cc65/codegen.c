@@ -277,6 +277,17 @@ static unsigned TmpSize;        /* The bytes of temporaries made so far */
 ** function returned, each a slot of its own).
 */
 static unsigned TmpTop;
+/* oocc#213: the block-scope compound literals' objects are in the frame of
+** temporaries too (C99 6.5.2.5p6, automatic storage), each a place of its own
+** for the whole call: being in the function's frame, each call has its own.
+** LitTop is the top of them, which a full expression's end keeps
+** (g_tmpfree). A place isn't made again for a later block's literal: a goto
+** back into an earlier block, or a do statement's body run again after its
+** condition, would evaluate that block's literal while one evaluated later is
+** still in use.
+*/
+static unsigned LitTop;
+static unsigned LitNextId;      /* oocc#213: the last placeholder's, __clN */
 static void TmpRegionOpen (void);
 static unsigned TmpRegionClose (void);
 
@@ -3600,6 +3611,7 @@ static void TmpRegionOpen (void)
     ArgFrameCount = 1;
     TmpSize = 0;
     TmpTop = 0;
+    LitTop = 0;
     F->Base = 0;
     F->Id = ++ArgFrameNextId;
     AddCodeLine ("tsc");
@@ -3819,9 +3831,128 @@ void g_tmpspaceaddr (unsigned At)
 
 
 void g_tmpfree (void)
-/* 1.5: a full expression has ended: its temporaries' bytes are free again */
+/* 1.5: a full expression has ended: its temporaries' bytes are free again
+** (oocc#213: not the compound literals' objects, which live to their block's
+** end)
+*/
 {
-    TmpTop = 0;
+    TmpTop = LitTop;
+}
+
+
+
+unsigned g_tmplit (unsigned Size)
+/* oocc#213: Size bytes in the function's frame of temporaries for a
+** block-scope compound literal's object, kept to the function's return, past
+** the end of the full expression that made it (LitTop); returns where they
+** are. Size is made even.
+*/
+{
+    unsigned At = g_tmpspace (Size);
+    LitTop = TmpTop;
+    return At;
+}
+
+
+
+void g_inittmp (unsigned Label, unsigned At, unsigned Size)
+/* oocc#213: copy Size bytes of static data at Label into the temporary At
+** (g_tmplit's), as g_initauto does a local's
+*/
+{
+    char Lo[160];
+    char Hi[160];
+    if (ArgFrameCount < 1) {
+        Internal ("No frame of temporaries");
+    }
+    TmpOperand (At, Lo, Hi);
+    TmpAddr (Lo);
+    AddCodeLine ("sta r0");
+    if (DataModelLarge) {
+        AddCodeLine ("stz r0+2");
+        CopyBytes (AbsName (CF_STATIC, Label, 0), "[r0]", Size);
+        return;
+    }
+    CopyBytes (AbsName (CF_STATIC, Label, 0), "(r0)", Size);
+}
+
+
+
+unsigned g_tmplitbegin (void)
+/* oocc#213: a compound literal's list is read: its object's place, not known
+** until its size is (an array of unknown size), is a placeholder (__clN) in
+** the stores g_puttmp makes for it, put in by g_tmplitplace; returns N
+*/
+{
+    return ++LitNextId;
+}
+
+
+
+void g_puttmp (CGFlags Flags, unsigned Id, unsigned Offs)
+/* oocc#213: store the primary, not kept, Offs bytes into the object of the
+** compound literal whose list g_tmplitbegin gave Id, its place to come
+*/
+{
+    char     Lo[200];
+    unsigned Size = TypeBytes (Flags);
+    unsigned I;
+    if (ArgFrameCount < 1) {
+        Internal ("No frame of temporaries");
+    }
+    for (I = 0; I < Size; I += 2) {
+        /* The operand of byte Offs + I: n,s, and n made long by FarExpand
+        ** if the place put in makes it pass 255
+        */
+        char Hi[160];
+        int  Len;
+        TmpOperand (Offs + I, Lo, Hi);
+        Len = (int) strlen (Lo);
+        sprintf (Lo + Len, "+__cl%u", Id);
+        if (IsLL (Flags)) {
+            AddCodeLine ("lda rq+%u", I);
+            AddCodeLine ("sta %s,s", Lo);
+            continue;
+        }
+        switch (Flags & CF_TYPEMASK) {
+            case CF_CHAR:
+                AddCodeLine ("sep #$20");
+                AddCodeLine ("sta %s,s", Lo);
+                AddCodeLine ("rep #$20");
+                break;
+            case CF_INT:
+                AddCodeLine ("sta %s,s", Lo);
+                break;
+            case CF_LONG:
+                if (I == 0) {
+                    AddCodeLine ("sta %s,s", Lo);
+                } else {
+                    AddCodeLine ("txa");
+                    AddCodeLine ("sta %s,s", Lo);
+                }
+                break;
+            default:
+                g_todo ("a temporary of this type");
+                return;
+        }
+    }
+}
+
+
+
+void g_tmplitplace (unsigned Id, unsigned At)
+/* oocc#213: the compound literal's object whose list g_tmplitbegin gave Id is
+** at At in the frame of temporaries (g_tmplit's): put it into its stores
+*/
+{
+    char Name[32];
+    unsigned I;
+    sprintf (Name, "__cl%u", Id);
+    for (I = 0; I < CS_GetEntryCount (CS->Code); ++I) {
+        if (ReplacePlaceholder (CS_GetEntry (CS->Code, I), Name, At)) {
+            I += FarExpand (CS->Code, I);
+        }
+    }
 }
 
 

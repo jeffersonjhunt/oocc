@@ -3,6 +3,15 @@
 oocc's releases, newest first, and what has changed on main since the last. Each release's full notes are on its
 tag's Gitea release.
 
+## Unreleased
+
+- **A compound literal in a function has automatic storage** (oocc#213), as C99 has it: each call of the function
+  has its own object. It was one static object, set again at each evaluation (oocc#122's D1), so a recursive call,
+  or an interrupt handler, that evaluated the same literal changed the object an outer call still held. Its object
+  is now in the function's frame of temporaries, a place of its own for the whole call, wherever in an expression
+  the literal is (an argument after others pushed too). The guide's note of the difference is gone.
+  `test/oocc/c/cliteral_recursive.c`.
+
 ## 1.14.0 (2026-12-26, tag `oocc-1.14.0`)
 
 Since 1.13.0: C99's `long long`, signed and unsigned, with every operator, its constants, the preprocessor's 64-bit
