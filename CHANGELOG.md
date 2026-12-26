@@ -5,6 +5,12 @@ tag's Gitea release.
 
 ## Unreleased
 
+- **A designator may name a member of an anonymous struct or union** (oocc#221): `.b` in `struct s { int a; union {
+  int b; char c; }; } x = { .b = 1 };` was refused, "has no member named"; it now names `b`, through anonymous
+  members nested in each other too, and the elements after it go on in the anonymous member, as in C11 and gcc.
+- **`printf`'s `#` on `o`** (oocc#218): `%#.0o` of 0 printed nothing, and `%#.5o` of 8 printed `000010`, a `0` before
+  the precision's zeros; `#` now raises the precision so that the first digit is 0, as C says: `0` and `00010`, for
+  `o`, `lo` and `llo`. `test/oocc/c/llprintf.c`.
 - **The format warning's `hh`** (oocc#219): `%hhd`, `%hhu` and `%hhx` warned on every argument, a `char` too, as the
   check wanted a 1-byte argument after its promotion to `int`; now a `char`, a `short` or an `int` is right, promoted
   and converted back as C says, and only a wider integer (`long`, `long long`) or what isn't an integer warns.
