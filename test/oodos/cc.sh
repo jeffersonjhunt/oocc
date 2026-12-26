@@ -187,6 +187,22 @@ while [ "$i" -lt "$JOBS" ]; do
 done
 kb=$(( $(du -sk "$W/tree" | cut -f1) + $(du -sk "$W/tools/CC65.816" | cut -f1) + $(du -sk "$W/RUNNER.816" | cut -f1) +
     big * 2 + 2048 ))
+# The card's free space, which oodosrun adds the volume to as TESTS.IMG: its FAT16's free clusters, read from the
+# card itself (its boot sector's figures, little-endian, and the first FAT's entries; 0 is free). A volume that
+# doesn't fit stops the run here, as oodosrun would say only "the card is full" for every batch
+u() { od -An -tu"$2" -j"$1" -N"$2" "$CARD" | tr -d ' '; } # OFFSET SIZE: a number of the boot sector's
+bps=$(u 11 2) spc=$(u 13 1) rsvd=$(u 14 2) nfat=$(u 16 1) roots=$(u 17 2) fatsz=$(u 22 2) tot=$(u 19 2)
+[ "$tot" -ne 0 ] || tot=$(u 32 4)
+clusters=$(( (tot - rsvd - nfat * fatsz - (roots * 32 + bps - 1) / bps) / spc ))
+free=$(od -An -v -tu2 -j$((rsvd * bps + 4)) -N$((clusters * 2)) "$CARD" |
+    awk '{ for (i = 1; i <= NF; i++) if ($i == 0) n++ } END { print n + 0 }')
+freekb=$(( free * spc * bps / 1024 ))
+echo "volume: $kb KB a batch, of the card's $freekb KB free ($JOBS batches)"
+if [ $(( (kb * 1024 + spc * bps - 1) / (spc * bps) )) -gt "$free" ]; then
+    echo "FAIL: the volume, $kb KB, is more than the card's free space, $freekb KB: raise OOCC_OODOS_JOBS (now $JOBS)," \
+        "so that each batch writes less"
+    exit 1
+fi
 "$W/mkfs.oofs" -q -s "${kb}K" -b 1024 -n 4096 -L Tests -T 2026-12-04T12:00:00 "$W/BASE.IMG"
 "$W/oofs" "$W/BASE.IMG" cp "$W/tools/CC65.816" :/CC65.816
 "$W/oofs" "$W/BASE.IMG" cp "$W/RUNNER.816" :/RUNNER.816
