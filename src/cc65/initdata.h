@@ -40,6 +40,8 @@
 
 /* cc65 */
 #include "datatype.h"
+#include "exprdesc.h"
+#include "scanner.h"
 
 
 
@@ -57,6 +59,17 @@ unsigned ParseAutoInit (Type* T, int Offs);
 unsigned ParseInit (Type* T);
 /* Parse initialization of variables. Return the number of initialized data
 ** bytes.
+*/
+
+int DesignatorAhead (const Token* T);
+/* oocc#122: true if an initializer's element beginning with T begins with a
+** designator ('[' or '.' in C): the one place that decides it, where
+** Objective-C's message expressions join (2.0's step E)
+*/
+
+void ParseCompoundLiteral (const Type* Spec, ExprDesc* Expr);
+/* oocc#122: a compound literal of type Spec, the current token its '{': Expr
+** is made the object, an lvalue
 */
 
 

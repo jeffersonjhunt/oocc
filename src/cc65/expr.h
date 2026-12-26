@@ -122,6 +122,11 @@ void CheckDeferredOpAllDone (void);
 void DoDeferred (unsigned Flags, ExprDesc* Expr);
 /* Do deferred operations such as post-inc/dec at sequence points */
 
+void PostfixOps (ExprDesc* Expr);
+/* oocc#122: the postfix operators after a primary expression, or after a
+** compound literal
+*/
+
 void Store (ExprDesc* Expr, const Type* StoreType);
 /* Store the primary register into the location denoted by lval. If StoreType
 ** is given, use this type when storing instead of lval->Type. If StoreType

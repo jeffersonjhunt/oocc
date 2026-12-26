@@ -211,6 +211,7 @@ test/oodos/first.c               oodos
 test/oodos/run.sh                oodos-run
 test/oodos/databank.c            oodos-run oodos-cc
 test/oodos/hang.c                oodos-run oodos-cc
+test/oodos/desig.c               oodos-run oodos-cc
 test/oodos/abort.*               oodos-run run
 test/oodos/short_stdout.*        oodos-run oodos-cc
 test/oodos/branches.c            oodos-cc

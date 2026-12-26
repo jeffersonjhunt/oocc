@@ -46,6 +46,7 @@
 #include "global.h"
 #include "expr.h"
 #include "funcdesc.h"
+#include "initdata.h"
 #include "loadexpr.h"
 #include "port32.h"
 #include "typecmp.h"
@@ -588,6 +589,15 @@ void TypeCast (ExprDesc* Expr)
 
     /* Read the type enclosed in parentheses */
     ParseType (NewType);
+
+    /* oocc#122: '{' after it begins a compound literal, not a cast: the
+    ** object, an lvalue, with its postfix operators
+    */
+    if (CurTok.Tok == TOK_LCURLY) {
+        ParseCompoundLiteral (NewType, Expr);
+        PostfixOps (Expr);
+        return;
+    }
 
     /* Read the expression we have to cast */
     hie10 (Expr);
