@@ -31,6 +31,13 @@
 ** values fit, an int on a 32-bit machine, so the store keeps only the low
 ** byte. --int-enums makes every enum an int, and so this one silent.
 **
+** The same for long long (oocc#211): the second and third warn when the value
+** is converted to a long long as to a long, and arithmetic done in a 32-bit
+** long is marked as a 16-bit int's is, and warned of when converted to a long
+** long; a long long converted implicitly, or compound-assigned, into any
+** narrower integer (a long, an int, a short or a char) warns as the first and
+** fourth.
+**
 ** The second and third are found by marks on the ExprDesc (port32.h): the
 ** operator that makes the value sets them, every other operation clears them,
 ** and a conversion to 32 bits reads them.
@@ -125,19 +132,20 @@ static IValT CutTo (IValT Val, const Type* T, unsigned Bytes)
 
 
 static unsigned ValueBits (IValT Val)
-/* The bits a constant needs: a negative one's with its sign (counted up to
-** 32; oocc#123: in IValT, so that 1 << 31 is no overflow on any host)
+/* The bits a constant needs: a negative one's with its sign (oocc#211: counted
+** up to 64, for a long long's; oocc#123: in IValT, so that 1 << 31 is no
+** overflow on any host)
 */
 {
     unsigned Bits = 0;
     if (Val < 0) {
         /* -1 needs 1, -128 needs 8 */
-        while (Bits < 32 && Val < -((IValT) 1 << Bits)) {
+        while (Bits < 63 && Val < -((IValT) 1 << Bits)) {
             ++Bits;
         }
         return Bits + 1;
     }
-    while (Bits < 32 && (UIValT) Val >= ((UIValT) 1 << Bits)) {
+    while (Bits < 64 && (UIValT) Val >= ((UIValT) 1 << Bits)) {
         ++Bits;
     }
     return Bits;
@@ -199,13 +207,15 @@ unsigned P32Get (const ExprDesc* Expr)
 
 void P32Widen (const Type* T, unsigned Mark, const Type* NewType)
 /* A value of type T with the marks Mark is converted to NewType: warn
-** (port32) if NewType is 32 bits and T 16 or fewer and the value is marked
+** (port32) if the value is marked and NewType is 32 bits or more and wider
+** than T (oocc#211: a long long, from 32 bits as from 16)
 */
 {
-    unsigned Bytes = IntBytes (T);
+    unsigned Bytes    = IntBytes (T);
+    unsigned NewBytes = IntBytes (NewType);
 
     if ((MARKS (Mark) & (P32_ARITH | P32_NARROWED)) == 0 || !IS_Get (&WarnPort32) ||
-        Bytes == 0 || Bytes > 2 || IntBytes (NewType) != 4) {
+        Bytes == 0 || Bytes > 4 || NewBytes < 4 || NewBytes <= Bytes) {
         return;
     }
     if ((MARKS (Mark) & P32_NARROWED) != 0) {
@@ -213,9 +223,9 @@ void P32Widen (const Type* T, unsigned Mark, const Type* NewType)
                  GetFullTypeName (T), GetFullTypeName (NewType));
     } else {
         unsigned Op = OPOF (Mark);
-        Warning ("'%s' done in 16-bit '%s', then widened to '%s'",
+        Warning ("'%s' done in %u-bit '%s', then widened to '%s'",
                  OpNames[Op < sizeof (OpNames) / sizeof (OpNames[0])? Op : 0],
-                 GetFullTypeName (T), GetFullTypeName (NewType));
+                 Bytes * 8, GetFullTypeName (T), GetFullTypeName (NewType));
     }
 }
 
@@ -267,7 +277,15 @@ void P32Result (ExprDesc* Expr, token_t Tok, const Type* LT, unsigned LMark, con
     }
 
     /* Arithmetic done in 16 bits */
-    if (Op != 0 && IntBytes (Expr->Type) == 2) {
+    if (Op != 0 && IntBytes (Expr->Type) == 4) {
+        /* oocc#211: or in 32, suspect when widened to a long long (a narrowed
+        ** operand was warned of where it was widened to the long)
+        */
+        if (!ED_IsConstAbs (Expr)) {
+            Expr->Port32   = P32_ARITH;
+            Expr->Port32Op = Op;
+        }
+    } else if (Op != 0 && IntBytes (Expr->Type) == 2) {
         if (((LMark | RMark) & P32_NARROWED) != 0) {
             /* Arithmetic on a narrowed value is as narrowed: (unsigned) x * 9 */
             Expr->Port32 = P32_NARROWED;
@@ -303,7 +321,7 @@ void P32Result (ExprDesc* Expr, token_t Tok, const Type* LT, unsigned LMark, con
             break;
         case TOK_DIV:
             if (RConst) {
-                for (Log2 = 0; Log2 < 31 && (RVal >> (Log2 + 1)) != 0; ++Log2) {
+                for (Log2 = 0; Log2 < 63 && (RVal >> (Log2 + 1)) != 0; ++Log2) {
                 }
                 SetRange (Expr, Log2 >= LW? !LN : LW - Log2, LN);
             } else {
@@ -362,12 +380,14 @@ void P32Implicit (const ExprDesc* Expr, const Type* NewType)
         }
         return;
     }
-    if (OldBytes != 4 || NewBytes == 0 || NewBytes >= OldBytes) {
+    if ((OldBytes != 4 && OldBytes != 8) || NewBytes == 0 || NewBytes >= OldBytes) {
         /* Not narrowing, or a sign change alone */
         return;
     }
-    if (!IsRankInt (NewType) && !IsTypeEnum (NewType)) {
-        /* A char or a short is as narrow on a 32-bit machine */
+    if (OldBytes == 4 && !IsRankInt (NewType) && !IsTypeEnum (NewType)) {
+        /* A char or a short is as narrow on a 32-bit machine (oocc#211: a
+        ** long long into any narrower integer may lose bits)
+        */
         return;
     }
     if (ED_IsConstAbs (Expr)) {
@@ -379,8 +399,8 @@ void P32Implicit (const ExprDesc* Expr, const Type* NewType)
         }
     } else if (WIDTH (Mark) > TypeBits (NewType)) {
         /* (else the value fits) */
-        Warning ("Converting 32-bit '%s' to %u-bit '%s' may lose bits",
-                 GetFullTypeName (Expr->Type), NewBytes * 8, GetFullTypeName (NewType));
+        Warning ("Converting %u-bit '%s' to %u-bit '%s' may lose bits",
+                 OldBytes * 8, GetFullTypeName (Expr->Type), NewBytes * 8, GetFullTypeName (NewType));
     }
 }
 
@@ -462,8 +482,9 @@ void P32OpAssign (const ExprDesc* Expr, const ExprDesc* Expr2, const char* Op)
         /* oocc#175: a 16-bit value into a one-byte enum */
         Warning ("'%s' of a 16-bit '%s' into 8-bit '%s' may lose bits",
                  Op, GetFullTypeName (Expr2->Type), GetFullTypeName (Expr->Type));
-    } else if (LBytes < 4 && IntBytes (Common) == 4 && WIDTH (RMark) > TypeBits (Expr->Type)) {
-        Warning ("'%s' of a 32-bit '%s' into %u-bit '%s' may lose bits",
-                 Op, GetFullTypeName (Expr2->Type), LBytes * 8, GetFullTypeName (Expr->Type));
+    } else if (IntBytes (Common) >= 4 && LBytes < IntBytes (Common) && WIDTH (RMark) > TypeBits (Expr->Type)) {
+        /* (oocc#211: a long long's into a long, as a long's into an int) */
+        Warning ("'%s' of a %u-bit '%s' into %u-bit '%s' may lose bits",
+                 Op, IntBytes (Common) * 8, GetFullTypeName (Expr2->Type), LBytes * 8, GetFullTypeName (Expr->Type));
     }
 }

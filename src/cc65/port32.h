@@ -34,7 +34,7 @@
 ** makes a new one, and is read only where the value is converted to a 32-bit
 ** type.
 */
-#define P32_ARITH       0x01U   /* * << + - done in 16 bits, an operand not constant */
+#define P32_ARITH       0x01U   /* * << + - done in 16 bits (or 32, oocc#211), an operand not constant */
 #define P32_NARROWED    0x02U   /* a cast of a 32-bit value to a 16-bit int, or arithmetic on one */
 #define P32_RANGE       0x04U   /* Port32Width is the bits the value needs */
 #define P32_NONNEG      0x08U   /* and the value is never negative */
