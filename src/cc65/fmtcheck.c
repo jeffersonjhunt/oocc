@@ -341,8 +341,18 @@ static void Check (const FmtCheck* F, unsigned What, unsigned Size, unsigned N, 
 
     switch (What) {
         case W_INT:
-            Ok = IsClassInt (T) && SizeOf (T) == Size;
-            Expects = IntName (Size);
+            if (Size == SIZEOF_CHAR) {
+                /* oocc#219: hh's argument is promoted to int as it is passed,
+                ** and converted back by the conversion (C11 7.21.6.1), so a
+                ** char, a short or an int is right: only an integer wider
+                ** than an int, or what isn't an integer, is wrong
+                */
+                Ok = IsClassInt (T) && SizeOf (T) == SizeOf (type_int);
+                Expects = "a 'char' or a 16-bit 'int'";
+            } else {
+                Ok = IsClassInt (T) && SizeOf (T) == Size;
+                Expects = IntName (Size);
+            }
             break;
         case W_DOUBLE:
             Ok = IsClassFloat (T);

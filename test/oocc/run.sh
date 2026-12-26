@@ -79,7 +79,8 @@
 # test/oocc/c/llprintf.c's and llscan.c's output must be the host gcc build's, byte for byte; test/oocc/c/noll.c's map
 # must name no 64-bit module, and with -DLLVALUE or -DLLPOINTER printf's or scanf's 64-bit conversions, as with
 # -DLLVFORMAT or -DLLVOIDPTR, a literal format's ll and no long long's type passed; and
-# test/oocc/err/llfmt.c compile, warning on each line it marks (oocc#216, long long's library). Each header in
+# test/oocc/err/llfmt.c compile, warning on each line it marks (oocc#216, long long's library); so must
+# test/oocc/err/hhfmt.c (oocc#219, hh given a char, a short or an int). Each header in
 # include/ and include/sys/, included alone, must compile under --standard c89 --warnings-as-errors: no C89 long long
 # warning from a system header (oocc#216, review R216-1).
 # test/oocc/c/divs.c's output (div, ldiv and lldiv) must be the host gcc build's too, and noll.c's maps must name no
@@ -885,6 +886,21 @@ if got=$("$BIN/cc65" $MODEL $OOCC_OPT $INC -o "$W/llfmt.s" "$H/err/llfmt.c" 2>&1
     fi
 else
     echo "err/llfmt.c: didn't compile: $got"
+    fail=$((fail + 1))
+fi
+# oocc#219: test/oocc/err/hhfmt.c must compile, warning on each line marked WARN and on no other (the format check's
+# hh: a char, a signed char, a short or an int is right; a long isn't)
+want=$(grep -n 'WARN \*/' "$H/err/hhfmt.c" | cut -d: -f1 | tr '\n' ' ')
+if got=$("$BIN/cc65" $MODEL $OOCC_OPT $INC -o "$W/hhfmt.s" "$H/err/hhfmt.c" 2>&1); then
+    got=$(echo "$got" | sed -n 's/.*hhfmt\.c:\([0-9]*\): Warning: .*/\1/p' | sort -un | tr '\n' ' ')
+    if [ -n "$want" ] && [ "$want" = "$got" ]; then
+        pass=$((pass + 1))
+    else
+        echo "err/hhfmt.c: warnings on lines '$got', expected '$want'"
+        fail=$((fail + 1))
+    fi
+else
+    echo "err/hhfmt.c: didn't compile: $got"
     fail=$((fail + 1))
 fi
 # oocc#216 (review R216-1): each header the library gives, include/*.h and include/sys/*.h, included alone by a C89
