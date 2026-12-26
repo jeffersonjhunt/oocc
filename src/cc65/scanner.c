@@ -59,6 +59,7 @@
 #include "litpool.h"
 #include "pragma.h"
 #include "preproc.h"
+#include "objc.h"
 #include "scanner.h"
 #include "standard.h"
 #include "symtab.h"
@@ -1221,6 +1222,25 @@ static void GetNextInputToken (void)
                 SetTok (TOK_DOUBLE_HASH);
             } else {
                 NextTok.Tok = TOK_HASH;
+            }
+            break;
+
+        case '@':
+            /* oocc#185: in Objective-C mode, '@', or '@' and a name: an '@'
+            ** keyword, or TOK_AT_NAME with the name; in C, an error as before
+            */
+            if (!ObjC) {
+                UnknownChar (CurC);
+                break;
+            }
+            NextChar ();
+            if (IsSym (token)) {
+                NextTok.Tok = ObjCKeyword (token);
+                if (NextTok.Tok == TOK_AT_NAME) {
+                    strcpy (NextTok.Ident, token);
+                }
+            } else {
+                NextTok.Tok = TOK_AT;
             }
             break;
 

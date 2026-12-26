@@ -52,7 +52,8 @@ typedef enum {
     FILETYPE_OBJ,               /* Object file */
     FILETYPE_LIB,               /* Library file */
     FILETYPE_GR,                /* GEOS resource file */
-    FILETYPE_O65                /* O65 object file */
+    FILETYPE_O65,               /* O65 object file */
+    FILETYPE_OBJC               /* oocc#185: Objective-C source file (.m) */
 } FILETYPE;
 
 

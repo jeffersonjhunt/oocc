@@ -1550,7 +1550,10 @@ int main (int argc, char* argv [])
             switch (GetTypeOfFile (Arg)) {
 
                 case FILETYPE_C:
-                    /* Compile the file */
+                case FILETYPE_OBJC:
+                    /* Compile the file: oocc#185, cc65 reads a .m file as
+                    ** Objective-C
+                    */
                     Compile (Arg);
                     break;
 

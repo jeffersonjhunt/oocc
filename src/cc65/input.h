@@ -84,6 +84,7 @@ struct IFile {
     InputType       Type;       /* Type of input file */
     int             System;     /* oocc: in one of the library's folders */
     GuardFlags      GFlags;     /* Flags for include guard processing */
+    int             Once;       /* oocc#185: #imported: never read again */
     StrBuf          GuardMacro; /* Include guard macro name */
     char            Name[1];    /* Name of file (dynamically allocated) */
 };
@@ -106,8 +107,10 @@ extern char NextC;
 void OpenMainFile (const char* Name);
 /* Open the main file. Will call Fatal() in case of failures. */
 
-void OpenIncludeFile (const char* Name, InputType IT);
-/* Open an include file and insert it into the tables. */
+void OpenIncludeFile (const char* Name, InputType IT, int Import);
+/* Open an include file and insert it into the tables. oocc#185: with Import
+** (#import), not if it has been read already, and never again after.
+*/
 
 void CloseIncludeFile (void);
 /* Close an include file and switch to the higher level file. Set Input to

@@ -125,6 +125,7 @@ static void Usage (void)
             "  --list-warnings\t\tList available warning types for -W\n"
             "  --local-strings\t\tEmit string literals immediately\n"
             "  --model model\t\t\tThe memory model: medium or large (oocc)\n"
+            "  --objc\t\t\tRead the input as Objective-C, as a .m file is (oocc)\n"
             "  --opt-off name[,...]\t\tTurn these optimizer steps off (oocc)\n"
             "  --rodata-name seg\t\tSet the name of the RODATA segment\n"
             "  --signed-chars\t\tDefault characters are signed\n"
@@ -478,6 +479,15 @@ static const char* MediumGiven = 0;
 
 
 
+static void OptObjC (const char* Opt attribute ((unused)),
+                     const char* Arg attribute ((unused)))
+/* oocc#185: read the input as Objective-C, whatever its name */
+{
+    ObjC = 1;
+}
+
+
+
 static void SetModel (const char* Opt, unsigned char Large)
 /* oocc: natively, the memory model (spec/abi-65816.md 9.1), given by Opt:
 ** MEDIUM (16-bit data pointers, data in bank 0) or LARGE (24-bit data
@@ -697,6 +707,7 @@ int main (int argc, char* argv[])
         { "--list-warnings",        0,      OptListWarnings         },
         { "--local-strings",        0,      OptLocalStrings         },
         { "--model",                1,      OptModel                },
+        { "--objc",                 0,      OptObjC                 },
         { "--opt-off",              1,      OptOptOff               },
         { "--rodata-name",          1,      OptRodataName           },
         { "--signed-chars",         0,      OptSignedChars          },
@@ -882,6 +893,14 @@ int main (int argc, char* argv[])
     /* Did we have a file spec on the command line? */
     if (InputFile == 0) {
         AbEnd ("No input files");
+    }
+
+    /* oocc#185: a .m file is Objective-C */
+    {
+        const char* Ext = FindExt (InputFile);
+        if (Ext != 0 && (strcmp (Ext, ".m") == 0 || strcmp (Ext, ".M") == 0)) {
+            ObjC = 1;
+        }
     }
 
     /* The options to output macros can only be used with -E */

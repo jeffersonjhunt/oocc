@@ -36,6 +36,7 @@
 #include "litpool.h"
 #include "loadexpr.h"
 #include "macrotab.h"
+#include "objc.h"
 #include "port32.h"
 #include "preproc.h"
 #include "scanner.h"
@@ -1539,6 +1540,13 @@ static void Primary (ExprDesc* E)
 
     /* oocc: no variable holds the result unless it is one named here */
     E->StoreSym = 0;
+
+    /* oocc#185: an Objective-C '@' construct, refused for now: the constant 0 */
+    if (TokIsObjC (&CurTok)) {
+        ObjCRefuse (OBJC_EXPR, E);
+        E->Flags |= Flags;
+        return;
+    }
 
     switch (CurTok.Tok) {
 

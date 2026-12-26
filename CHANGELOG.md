@@ -21,6 +21,11 @@ tag's Gitea release.
   is now in the function's frame of temporaries, a place of its own for the whole call, wherever in an expression
   the literal is (an argument after others pushed too). The guide's note of the difference is gone.
   `test/oocc/c/cliteral_recursive.c`, `test/oocc/c/cliteral_far.c`.
+- **Objective-C sources: `.m` files, the `@` tokens and `#import`** (oocc#185, the 2.0 plan's step C). A `.m` file,
+  or any file with `--objc`, is read as Objective-C: `__OBJC__` is 1, and `@` and the names after it are Objective-C's
+  tokens. Each `@` construct is refused for now, one error on its first line and the construct skipped whole, until
+  the steps that build them; C files are unchanged. cl65 compiles a `.m` file as it does a `.c` one. `#import`, in C
+  too, reads a file once. `test/oocc/objc/plain_m.m`, `import_once.m`, `objc_macro.m`, `test/oocc/err/objc_at.m`.
 
 ## 1.14.0 (2026-12-26, tag `oocc-1.14.0`)
 

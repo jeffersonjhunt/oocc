@@ -172,6 +172,7 @@ static IFile* NewIFile (const char* Name, InputType Type)
     IF->Type    = Type;
     IF->System  = (Type & (IT_SYSINC | IT_USRINC)) != 0 && InStdIncDir (Name);
     IF->GFlags  = IG_NONE;
+    IF->Once    = 0;
     SB_Init (&IF->GuardMacro);
     memcpy (IF->Name, Name, Len+1);
 
@@ -332,8 +333,10 @@ void OpenMainFile (const char* Name)
 
 
 
-void OpenIncludeFile (const char* Name, InputType IT)
-/* Open an include file and insert it into the tables. */
+void OpenIncludeFile (const char* Name, InputType IT, int Import)
+/* Open an include file and insert it into the tables. oocc#185: with Import
+** (#import), not if it has been read already, and never again after.
+*/
 {
     char*  N;
     FILE*  F;
@@ -361,6 +364,13 @@ void OpenIncludeFile (const char* Name, InputType IT)
     IF = FindFile (N);
     if (IF == 0) {
         IF = NewIFile (N, IT);
+    } else if (IF->Once || (Import && IF->Usage > 0)) {
+        /* oocc#185: #imported before, or #imported after it was read: a file
+        ** #import reads is read once, by #import or #include, as gcc has it
+        */
+        IF->Once = 1;
+        xfree (N);
+        return;
     } else if ((IF->GFlags & IG_ISGUARDED) != 0 &&
               IsMacro (SB_GetConstBuf (&IF->GuardMacro))) {
         if (Debug) {
@@ -373,6 +383,11 @@ void OpenIncludeFile (const char* Name, InputType IT)
 
     /* We don't need N any longer, since we may now use IF->Name */
     xfree (N);
+
+    /* oocc#185: what #import reads isn't read again */
+    if (Import) {
+        IF->Once = 1;
+    }
 
     /* Open the file */
     F = fopen (IF->Name, "r");

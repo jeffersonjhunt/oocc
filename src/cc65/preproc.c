@@ -204,6 +204,7 @@ typedef enum {
     PPD_IF,
     PPD_IFDEF,
     PPD_IFNDEF,
+    PPD_IMPORT,                 /* oocc#185 */
     PPD_INCLUDE,
     PPD_LINE,
     PPD_PRAGMA,
@@ -228,6 +229,7 @@ static const struct PPDType {
     {   "if",           PPD_IF          },
     {   "ifdef",        PPD_IFDEF       },
     {   "ifndef",       PPD_IFNDEF      },
+    {   "import",       PPD_IMPORT      },
     {   "include",      PPD_INCLUDE     },
     {   "line",         PPD_LINE        },
     {   "pragma",       PPD_PRAGMA      },
@@ -2830,9 +2832,10 @@ static int DoIfDef (int Skip, int Flag)
 
 
 
-static void DoInclude (void)
-/* Open an include file. */
+static void DoInclude (int Import)
+/* Open an include file. oocc#185: with Import, #import's: a file read once */
 {
+    const char* Dir = Import? "import" : "include";
     char        RTerm;
     InputType   IT;
     StrBuf      Filename = AUTO_STRBUF_INITIALIZER;
@@ -2880,7 +2883,7 @@ static void DoInclude (void)
             break;
 
         default:
-            PPError ("#include expects \"FILENAME\" or <FILENAME>");
+            PPError ("#%s expects \"FILENAME\" or <FILENAME>", Dir);
             goto Done;
     }
     NextChar ();
@@ -2897,12 +2900,12 @@ static void DoInclude (void)
         /* Skip the terminator */
         NextChar ();
         /* Check for extra tokens following the filename */
-        CheckExtraTokens ("include");
+        CheckExtraTokens (Dir);
         /* Open the include file */
-        OpenIncludeFile (SB_GetConstBuf (&Filename), IT);
+        OpenIncludeFile (SB_GetConstBuf (&Filename), IT, Import);
     } else {
         /* No terminator found */
-        PPError ("#include expects \"FILENAME\" or <FILENAME>");
+        PPError ("#%s expects \"FILENAME\" or <FILENAME>", Dir);
     }
 
 Done:
@@ -3228,7 +3231,15 @@ static int ParseDirectives (unsigned ModeFlags)
                 case PPD_INCLUDE:
                     CurInput->GFlags &= ~IG_NEWFILE;
                     if (!PPSkip) {
-                        DoInclude ();
+                        DoInclude (0);
+                    }
+                    break;
+
+                case PPD_IMPORT:
+                    /* oocc#185: #include, a file read once (input.c) */
+                    CurInput->GFlags &= ~IG_NEWFILE;
+                    if (!PPSkip) {
+                        DoInclude (1);
                     }
                     break;
 
