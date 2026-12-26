@@ -3,6 +3,29 @@
 oocc's releases, newest first, and what has changed on main since the last. Each release's full notes are on its
 tag's Gitea release.
 
+## Unreleased
+
+- **`long long`, C99's 64-bit integer** (oocc#123, oocc#216). The type, signed and unsigned, with every operator,
+  conversion and constant: inline but for `*`, `/` and `%`, which call the runtime's 64-bit helpers
+  (`libsrc/rt816ll.s`) unless the right operand is a constant power of two; arguments in 8-byte slots, results by a
+  hidden address, and `rq`, the direct page's `$22-$29`, a 64-bit accumulator (spec/abi-65816.md). The
+  preprocessor's `#if` arithmetic is 64 bits, as C99's `intmax_t`. Under `--standard c99`, an unsuffixed decimal
+  constant from 2^31 to 2^32-1 is a `long long`, as C99 has it; the default mode keeps it `unsigned long` with its
+  warning. The library: `<stdint.h>`'s 64-bit types and `INT64_C`/`UINT64_C`, `<limits.h>`'s `LLONG_MIN`,
+  `LLONG_MAX` and `ULLONG_MAX` (they were `long`'s values), `strtoll`, `strtoull`, `atoll`, `llabs` and `lldiv`, and
+  `printf`'s and `scanf`'s `ll`. `intmax_t` and `uintmax_t` are now 64 bits, so `%jd`, `PRIdMAX`, `imaxabs`,
+  `imaxdiv` (new), `strtoimax` and `strtoumax` are too: an object built against 1.13 that calls those three must be
+  rebuilt, their results now by the hidden address. The 64-bit conversions are modules of their own, linked when a
+  program passes a `long long` (`printf`'s) or a pointer to one (`scanf`'s) to a variadic or unprototyped function:
+  1.7 KB and 1.2 KB in MEDIUM, 2.2 KB and 1.4 KB in LARGE, with the runtime's helpers, 0.5 KB; a program that passes
+  neither links nothing new, and its `%lld` is printed as it stands. `%d`, `%ld`, `strtol`, `atoi` and `atol` are
+  unchanged, byte for byte; `printf`'s own module, which every program that prints links, is 5 bytes larger in
+  MEDIUM and 13 smaller in LARGE, and `scanf`'s 136 and 202 smaller (the hook's test in, the `j` cases out, to the
+  64-bit modules). The
+  format warning checks `ll` and `j`. doc/guide/cc65.md and ooclib.md; `test/oocc/c/llprintf.c` and `llscan.c`,
+  compared with the host's gcc build under run816, on the OO-2 and under OODOS, `test/oocc/c/noll.c`'s map,
+  `test/oocc/err/llfmt.c`, and the differential suite's `llong` programs.
+
 ## 1.13.0 (2026-12-25, tag `oocc-1.13.0`)
 
 Since 1.12.0: C99's `_Bool`, a store made 0 or 1, with `<stdbool.h>`'s `bool` it; `--int-enums` and `#pragma
