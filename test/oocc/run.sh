@@ -315,7 +315,8 @@ for v in none LLVALUE LLPOINTER LLVOIDPTR LLVFORMAT; do
     fi
     bad=
     mods=" $(sed -n 's/^.*lib(\(.*\)\.o):$/\1/p' "$W/noll-$v.map" | tr '\n' ' ') "
-    # oocc#210: none of them calls div, ldiv or lldiv, so none links their modules (what they cost everyone else)
+    # oocc#210 (review R210-3): none of them calls div or ldiv, so their maps hold neither module; this fails if a
+    # library module they link, such as printf's integer printing, starts to call div or ldiv, a cost to every program
     for m in div ldiv; do
         case "$mods" in *" $m "*) bad="$bad $m" ;; esac
     done

@@ -94,8 +94,9 @@ OOCLIB_FLAGS := --standard c99
 
 # OOCLib's functions are all built but for these, which the library has in assembly (string/, C3(a)); their
 # files stay for their test drivers (test/oocc/ooclib.sh). What PDCLib had that oocc doesn't build (floating point,
-# long long, the 8-byte structs by value, dlmalloc, its time functions and tzcode, rand()) went in the clean fork's
-# unit 6 (plans/clean-fork.md): see ooclib/README.md
+# dlmalloc, its time functions and tzcode, rand()) went in the clean fork's unit 6 (plans/clean-fork.md), with its
+# long long and 8-byte-struct functions, written again since: long long's and imaxdiv by oocc#216, ldiv by oocc#210.
+# See ooclib/README.md
 OOCLIB_OUT :=
 OOCLIB_OUT += ooclib/functions/string/memcpy.c
 OOCLIB_OUT += ooclib/functions/string/memmove.c
