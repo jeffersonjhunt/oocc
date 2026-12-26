@@ -5,6 +5,10 @@ tag's Gitea release.
 
 ## Unreleased
 
+- **`-W +port32` for `long long`** (oocc#211). Arithmetic done in 16 or 32 bits whose result becomes a `long long`
+  warns (`long long t = a_long * b_long`; write `(long long) a_long * b_long`), as does a `long long` stored,
+  passed, returned or compound-assigned into a narrower integer where bits may be lost (not into a `_Bool`), and
+  one cast to an `int` and widened again. doc/guide/cc65.md; `test/oocc/err/port32ll.c`.
 - **C99's designated initializers and compound literals** (oocc#122). An initializer's element may name what it sets:
   `struct p a = { .y = 2, .x = 1 };`, `int b[4] = { [2] = 5 };`, in any order and through several steps (`{
   [1].to.y = 9 }`), in static and automatic objects alike; an array of unknown size takes its count from the highest
