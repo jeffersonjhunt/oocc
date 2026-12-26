@@ -70,6 +70,13 @@
 # stdout redirected (PROC_STDIO) to a file on a volume it fills, printf until it fails: printf negative, ferror(stdout)
 # set, errno ENOSPC, write(1, ...) short or -1 with ENOSPC, and the file a leading part of what was printed.
 #
+# STDIOERR.816 (stdio_errors.c; oocc#225), on a volume of its own and against stdio_errors.txt, by the same full volume:
+# stdio's error paths. test_stdio_fwrite_lbf_short_flush: a line-buffered fwrite whose flush the volume cuts short,
+# the rest written once room is made, each byte once. test_stdio_clearerr_after_failed_flush: stdout's buffer full
+# and its flush failed, then clearerr, fputc, puts and printf: each EOF, and nothing stored past the buffer.
+# test_stdio_fclose_failed_flush: fclose whose flush fails, or whose close does (a handle the errors stream was,
+# short), is EOF, and the stream closed: its handle EBADF, and fopen a stream round after round.
+#
 # CONDES.816 is test/oocc/condes/main.c and other.c (oocc#116): a constructor in each, run by crt0 before main(), one
 # of them calling malloc() and printf(); compared with the host's build (gcc's constructors) in the same way.
 #
@@ -128,6 +135,7 @@ cmake -S "$H" -B "$W/harness" -DCMAKE_BUILD_TYPE=Release -Dooe-6502_DIR="$OOE/bu
 "$BIN/cl65" -t oodos -O -o "$W/HANG.816" "$H/hang.c"
 "$BIN/cl65" -t oodos -O -o "$W/ABORT.816" "$H/abort.c"
 "$BIN/cl65" -t oodos -O -o "$W/SHORTOUT.816" "$H/short_stdout.c"
+"$BIN/cl65" -t oodos -O -o "$W/STDIOERR.816" "$H/stdio_errors.c"
 "$BIN/cl65" -t oodos -O -o "$W/POSIX.816" "$H/posix.c"
 "$BIN/cl65" -t oodos -O -o "$W/FILES.816" "$H/files.c"
 "$BIN/cl65" -t oodos -O -o "$W/STREAMS.816" "$H/streams.c"
@@ -355,6 +363,20 @@ if ! cmp -s "$H/short_stdout.txt" "$OUT/short.txt"; then
     fail=1
 fi
 
+# test_stdio_fwrite_lbf_short_flush, test_stdio_clearerr_after_failed_flush and test_stdio_fclose_failed_flush
+# (oocc#225): stdio's error paths, on a volume of their own (filled by the program): COM1 must be stdio_errors.txt
+"$W/mkfs.oofs" -q -s 256K -b 1024 -n 2048 -L Errors -T 2026-12-04T12:00:00 "$W/ERRORS.IMG"
+printf 'STDIOERR.816\n' >"$W/ERRLIST.TXT"
+for f in RUNNER.816 STDIOERR.816; do "$W/oofs" "$W/ERRORS.IMG" cp "$W/$f" ":/$f"; done
+"$W/oofs" "$W/ERRORS.IMG" cp "$W/ERRLIST.TXT" :/LIST.TXT
+"$W/harness/oodosrun" "$OOE/$KIT" "$CARD" "$W/ERRORS.IMG" "$STACK" >"$OUT/stdioerr.txt" 2>"$OUT/stdioerr-err.txt" ||
+    { cat "$OUT/stdioerr-err.txt"; echo "FAIL: the harness, on STDIOERR.816"; fail=1; }
+if ! cmp -s "$H/stdio_errors.txt" "$OUT/stdioerr.txt"; then
+    echo "FAIL: stdio's error paths: STDIOERR.816's COM1 isn't stdio_errors.txt:"
+    diff "$H/stdio_errors.txt" "$OUT/stdioerr.txt" | head -20
+    fail=1
+fi
+
 # Every line of LIST.TXT run and ended (an exit line ends a line: it starts one unless the program's output had no
 # newline at its end)
 listed=$(grep -c '^[^#]' "$W/LIST.TXT")
@@ -366,5 +388,5 @@ runs=$(grep -c 'exit: code [0-9]* how [0-9]*$' "$OUT/com1.txt" || true)
 starts=$(grep -c '^stack: [0-9]* bytes of [0-9]*: ' "$OUT/stack.txt" || true)
 [ "$starts" -eq "$listed" ] || { echo "FAIL: $starts runs' starts found, not LIST.TXT's $listed"; fail=1; }
 rm -rf "$W"
-if [ "$fail" -eq 0 ]; then echo "OODOS programs: $runs runs, COM1 the host's; SPLIT.816 $ncode code segments, SPLIT9.816 $ncode9; $hangs hangs reported and gone on from; ABORT.816 abort.txt; SHORTOUT.816 short_stdout.txt"; else echo "OODOS programs: FAILED"; fi
+if [ "$fail" -eq 0 ]; then echo "OODOS programs: $runs runs, COM1 the host's; SPLIT.816 $ncode code segments, SPLIT9.816 $ncode9; $hangs hangs reported and gone on from; ABORT.816 abort.txt; SHORTOUT.816 short_stdout.txt; STDIOERR.816 stdio_errors.txt"; else echo "OODOS programs: FAILED"; fi
 [ "$fail" -eq 0 ]

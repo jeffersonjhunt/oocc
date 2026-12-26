@@ -20,6 +20,12 @@ extern struct _OOCLIB_file_t * _OOCLIB_filelist;
 
 int fclose( struct _OOCLIB_file_t * stream )
 {
+    /* oocc#225: the stream is closed whether or not its flush or its close
+       fails (C 7.21.5.1), and either failing is EOF, errno the first's
+    */
+    int rc = 0;
+    int err = 0;
+
     _OOCLIB_LOCK( _OOCLIB_filelist_mtx );
     _OOCLIB_LOCK( stream->mtx );
 
@@ -29,14 +35,17 @@ int fclose( struct _OOCLIB_file_t * stream )
         if ( _OOCLIB_flushbuffer( stream ) == EOF )
         {
             /* Flush failed, errno already set */
-            _OOCLIB_UNLOCK( stream->mtx );
-            _OOCLIB_UNLOCK( _OOCLIB_filelist_mtx );
-            return EOF;
+            rc = EOF;
+            err = *_OOCLIB_errno_func();
         }
     }
 
     /* Close handle */
-    _OOCLIB_close( stream->handle );
+    if ( _OOCLIB_close( stream->handle ) != 0 && rc == 0 )
+    {
+        rc = EOF;
+        err = *_OOCLIB_errno_func();
+    }
 
     /* Remove stream from list */
     if ( _OOCLIB_getstream( stream ) )
@@ -77,7 +86,12 @@ int fclose( struct _OOCLIB_file_t * stream )
 
     _OOCLIB_UNLOCK( _OOCLIB_filelist_mtx );
 
-    return 0;
+    if ( rc != 0 )
+    {
+        *_OOCLIB_errno_func() = err;
+    }
+
+    return rc;
 }
 
 #endif

@@ -1,0 +1,19 @@
+run: STDIOERR.816
+stdio: the volume filled: ok
+stdio: the probe: ok
+stdio_fwrite_lbf_short_flush: fwrite cut short: ok
+stdio_fwrite_lbf_short_flush: fflush with room: ok
+stdio_fwrite_lbf_short_flush: each byte written once: ok
+stdio: the volume filled again: ok
+stdio_clearerr_after_failed_flush: the flush failed: ok
+stdio_clearerr_after_failed_flush: past the buffer as it was: ok
+stdio_clearerr_after_failed_flush: fputc, puts and printf EOF: ok
+stdio_fclose_failed_flush: the errors stream short: ok
+stdio_fclose_failed_flush: a failing close EOF: ok
+stdio_fclose_failed_flush: its errno ENOSPC: ok
+stdio_fclose_failed_flush: a failing flush EOF: ok
+stdio_fclose_failed_flush: its errno ENOSPC: ok
+stdio_fclose_failed_flush: its handle closed: ok
+stdio_fclose_failed_flush: fopen a stream every round: ok
+exit: code 0 how 0
+runner: 1 run

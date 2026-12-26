@@ -5,6 +5,11 @@ tag's Gitea release.
 
 ## Unreleased
 
+- **stdio's error paths** (oocc#225). After a flush failed and `clearerr`, the next `fputc`, `puts`, `printf` or
+  `fwrite` wrote past the stream's buffer; now it flushes first and fails if it can't (and `printf` stops at a
+  conversion whose output failed). A line-buffered `fwrite` cut short wrote some bytes twice once room came; and
+  `fclose` left a stream open when its flush failed and ignored a failing close: it now closes the stream either way
+  and gives `EOF`. `test/oodos/stdio_errors.c`.
 - **Output redirected to a file that takes no more reports it** (oocc#200). Under OODOS, `stdout`, `stderr` and
   `write()` to 1 and 2 said every byte was written when a redirected output's file was full or its card gone. Now
   `write` gives the bytes OODOS took, or -1, with `errno` OODOS's error (`ENOSPC` for a full volume), and `printf`

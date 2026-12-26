@@ -8,6 +8,8 @@
 
 #ifndef REGTEST
 
+#include "ooclib/_OOCLIB_glue.h"
+
 int _OOCLIB_prepwrite( struct _OOCLIB_file_t * stream )
 {
     unsigned int read;
@@ -38,6 +40,18 @@ int _OOCLIB_prepwrite( struct _OOCLIB_file_t * stream )
     }
 
     stream->status |= _OOCLIB_FWRITE | _OOCLIB_BYTESTREAM;
+
+    /* oocc#225: the writers store a byte, then flush once the buffer is full,
+       so they need room for one on entry. A flush that failed left the buffer
+       full (what wasn't written is kept), and after clearerr() the next byte
+       went past its end: such a buffer is flushed first, and a write it
+       can't make room for fails.
+    */
+    if ( stream->bufidx >= stream->bufsize && _OOCLIB_flushbuffer( stream ) == EOF )
+    {
+        return EOF;
+    }
+
     /* oocc: what's written is flushed at exit (_Exit.c) */
     _OOCLIB_closeall_hook = _OOCLIB_closeall;
     return 0;
