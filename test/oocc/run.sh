@@ -34,6 +34,13 @@
 # c/bool.c's storeb(), a comparison stored into a bool, must be storec()'s code, the same stored into an unsigned char,
 # without its "and #$00FF", in every model, plain and -O; and a _Bool must be refused by --standard c89 and taken by
 # c99 and the default, and <stdbool.h>'s bool compile in all three (oocc#176).
+# c/desig.c and c/complit.c (oocc#122: designated initializers and compound literals) run again compiled with
+# --standard c99; the host's gcc -std=c99 build of each must exit 0 too, so that their values are C's.
+# test/oocc/err/desig.c must be refused, an error on each line it marks (a designator naming no element or member, a
+# file-scope compound literal not constant, an array of unknown size too large); test/oocc/err/desigc89.c must be
+# refused under --standard c89 on each line it marks, and compile with no message under c99 and the default; and
+# test/oocc/err/initfloat.c, a floating-point initializer, must stop with its fatal error on the line it marks
+# (oocc#122).
 # Under -O, c/loopkind.c's counted() must keep a word in r4-r7 (oocc#101, PromoteSlots by the kind of loop).
 # Under -O, c/dupext.c's isnl() and isminus() must have no "and #$00FF" or signed char extension twice in a row
 # (oocc#99, DupExt).
@@ -69,8 +76,11 @@
 # __far on an object), and test/oocc/err/farwarn.c compile there, warning on each line it marks (a far pointer cast
 # to a near one or a narrow integer): spec/abi-65816.md 9.10.
 # test/oocc/c/llprintf.c's and llscan.c's output must be the host gcc build's, byte for byte; test/oocc/c/noll.c's map
-# must name no 64-bit module, and with -DLLVALUE or -DLLPOINTER printf's or scanf's 64-bit conversions; and
-# test/oocc/err/llfmt.c compile, warning on each line it marks (oocc#216, long long's library).
+# must name no 64-bit module, and with -DLLVALUE or -DLLPOINTER printf's or scanf's 64-bit conversions, as with
+# -DLLVFORMAT or -DLLVOIDPTR, a literal format's ll and no long long's type passed; and
+# test/oocc/err/llfmt.c compile, warning on each line it marks (oocc#216, long long's library). Each header in
+# include/ and include/sys/, included alone, must compile under --standard c89 --warnings-as-errors: no C89 long long
+# warning from a system header (oocc#216, review R216-1).
 # test/oocc/c/divs.c's output (div, ldiv and lldiv) must be the host gcc build's too, and noll.c's maps must name no
 # div module, since none of them calls one (oocc#210).
 # The lean start's exit and flush cases (plans/lean-start.md), test/oocc/lean/*.c: each is run as above, and what it
@@ -253,6 +263,18 @@ else
     echo "c/llconst.c, --standard c99: failed (above)"
     fail=$((fail + 1))
 fi
+# oocc#122: c/desig.c and c/complit.c again under --standard c99, which takes them as the default does
+mkdir -p "$W/c99"
+ONE_OPTS="--standard c99"
+for n in desig complit; do
+    cp "$H/c/$n.c" "$W/c99/$n-c99.c"
+    if one "$W/c99/$n-c99.c" 0; then
+        pass=$((pass + 1))
+    else
+        echo "c/$n.c, --standard c99: failed (above)"
+        fail=$((fail + 1))
+    fi
+done
 ONE_OPTS=
 # oocc#216: c/llprintf.c's and c/llscan.c's output (printf's and scanf's 64-bit conversions, strtoll's and the rest),
 # run above, must be what the same program built by the host's gcc says, byte for byte; and c/divs.c's (oocc#210:
@@ -274,10 +296,12 @@ for n in llprintf llscan divs; do
 done
 # oocc#216 (design D5): c/noll.c, printf, scanf and strtol in 32 bits and no long long, linked with a map, must link no
 # 64-bit module; built with -DLLVALUE (a long long passed to printf) its map must name printf's 64-bit conversions,
-# and with -DLLPOINTER (a pointer to one passed to sscanf) scanf's: the compiler's import, both ways
+# and with -DLLPOINTER (a pointer to one passed to sscanf) scanf's: the compiler's import, both ways; with -DLLVOIDPTR
+# (the pointer passed as a void *) scanf's and -DLLVFORMAT ("%lld" given to a printf-like function of a va_list)
+# printf's, by the literal format's ll (review R216-2)
 LL64="_OOCLIB_print_ll _OOCLIB_scan_ll _OOCLIB_strtox_ll printll scanll rt816ll strtoll strtoull atoll llabs lldiv
 imaxabs imaxdiv strtoimax strtoumax"
-for v in none LLVALUE LLPOINTER; do
+for v in none LLVALUE LLPOINTER LLVOIDPTR LLVFORMAT; do
     d=; [ "$v" = none ] || d=-D$v
     # shellcheck disable=SC2086 # options are words
     if ! { "$BIN/cc65" $MODEL $OOCC_OPT $INC $d -o "$W/noll-$v.s" "$H/c/noll.c" &&
@@ -297,7 +321,8 @@ for v in none LLVALUE LLPOINTER; do
     case $v in
         none) want= ;;
         LLVALUE) want="_OOCLIB_print_ll printll" ;;
-        LLPOINTER) want="_OOCLIB_scan_ll scanll" ;;
+        LLPOINTER | LLVOIDPTR) want="_OOCLIB_scan_ll scanll" ;;
+        LLVFORMAT) want="_OOCLIB_print_ll printll" ;;
     esac
     for m in $LL64; do
         case "$mods" in
@@ -666,6 +691,59 @@ else
     echo "_Bool: --standard c89 should refuse it, c99 and the default take it, and stdbool.h's bool compile in each: $(cat "$W/bool89.log")"
     fail=$((fail + 1))
 fi
+# oocc#122: c/desig.c's and c/complit.c's values are C's: the host's gcc -std=c99 build of each exits 0 too
+for n in desig complit; do
+    set +e
+    "${HOSTCC:-gcc}" -std=c99 -w -o "$W/$n-host" "$H/c/$n.c" >"$W/$n-host.log" 2>&1 && "$W/$n-host" >>"$W/$n-host.log" 2>&1
+    rc=$?
+    set -e
+    if [ "$rc" -eq 0 ]; then
+        pass=$((pass + 1))
+    else
+        echo "c/$n.c, the host's gcc build: exit $rc, expected 0: $(cat "$W/$n-host.log")"
+        fail=$((fail + 1))
+    fi
+done
+# oocc#122: test/oocc/err/desig.c must be refused, one error on each line marked ERR (a designator naming no element
+# or member, a file-scope compound literal not constant) and no other message, writing no output
+want=$(grep -n 'ERR \*/' "$H/err/desig.c" | cut -d: -f1 | tr '\n' ' ')
+msgs=$("$BIN/cc65" -o "$W/err-desig.s" "$H/err/desig.c" 2>&1 || true)
+got=$(echo "$msgs" | sed -n 's/.*err\/desig\.c:\([0-9]*\): Error: .*/\1/p' | tr '\n' ' ')
+if [ -n "$want" ] && [ "$want" = "$got" ] && [ ! -e "$W/err-desig.s" ] &&
+    echo "$msgs" | grep -q "^$(echo "$want" | wc -w | tr -d ' ') errors and 0 warnings generated"; then
+    pass=$((pass + 1))
+else
+    echo "err/desig.c: errors on lines '$got', expected '$want'; or other messages; or it wrote output: $msgs"
+    fail=$((fail + 1))
+fi
+# oocc#122 (review R122-2): test/oocc/err/initfloat.c's floating-point initializer must still stop the compiler, on
+# the line marked ERR, with "Floating point type is currently unsupported", writing no output (held in the
+# initializer's image, it was written as zeros)
+want=$(grep -n 'ERR \*/' "$H/err/initfloat.c" | cut -d: -f1)
+msgs=$("$BIN/cc65" -o "$W/err-initfloat.s" "$H/err/initfloat.c" 2>&1) && msgs="compiled: $msgs"
+if [ -n "$want" ] && [ ! -e "$W/err-initfloat.s" ] &&
+    [ "$msgs" = "$H/err/initfloat.c:$want: Fatal: Floating point type is currently unsupported" ]; then
+    pass=$((pass + 1))
+else
+    echo "err/initfloat.c: expected only the fatal error on line $want, got: $msgs"
+    fail=$((fail + 1))
+fi
+# oocc#122: designators and compound literals are C99's: test/oocc/err/desigc89.c, under --standard c89, one error
+# on each line marked ERR and no other; under --standard c99 and the default, no message
+want=$(grep -n 'ERR \*/' "$H/err/desigc89.c" | cut -d: -f1 | tr '\n' ' ')
+msgs=$("$BIN/cc65" --standard c89 -o "$W/err-desigc89.s" "$H/err/desigc89.c" 2>&1 || true)
+got=$(echo "$msgs" | sed -n "s/.*desigc89\.c:\([0-9]*\): Error: \(Designated initializers\|Compound literals\) are C99, not C89\$/\1/p" |
+    tr '\n' ' ')
+if [ -n "$want" ] && [ "$want" = "$got" ] && [ ! -e "$W/err-desigc89.s" ] &&
+    echo "$msgs" | grep -q "^$(echo "$want" | wc -w | tr -d ' ') errors and 0 warnings generated" &&
+    ok=$("$BIN/cc65" --standard c99 -o "$W/desig99.s" "$H/err/desigc89.c" 2>&1) && [ -z "$ok" ] &&
+    ok=$("$BIN/cc65" -o "$W/desigcc.s" "$H/err/desigc89.c" 2>&1) && [ -z "$ok" ]; then
+    pass=$((pass + 1))
+else
+    echo "err/desigc89.c: under c89, errors on lines '$got', expected '$want', or other messages: $msgs;" \
+        "or c99 or the default gave a message: $ok"
+    fail=$((fail + 1))
+fi
 "$BIN/ca65" -o "$W/calls.o" "$H/abi/calls.s"
 "$BIN/ld65" -C "$H/abi/calls.cfg" -o "$W/calls.bin" "$W/calls.o"
 set +e
@@ -805,6 +883,27 @@ if got=$("$BIN/cc65" $MODEL $OOCC_OPT $INC -o "$W/llfmt.s" "$H/err/llfmt.c" 2>&1
     fi
 else
     echo "err/llfmt.c: didn't compile: $got"
+    fail=$((fail + 1))
+fi
+# oocc#216 (review R216-1): each header the library gives, include/*.h and include/sys/*.h, included alone by a C89
+# program and compiled by -t oodos under --standard c89 --warnings-as-errors, in either model, with no -I (the
+# compiler's own include folder, a system header's): it must compile. Its 64-bit parts, declared in every mode, gave
+# C89's long long warning, and a C89 program that included <string.h> no longer built
+mkdir "$W/c89h"
+hbad=
+for h in "$H"/../../include/*.h "$H"/../../include/sys/*.h; do
+    n=${h#"$H"/../../include/}
+    printf '#include <%s>\nint main (void) { return 0; }\n' "$n" >"$W/c89h/h.c"
+    for m in "" "--model large"; do
+        # shellcheck disable=SC2086 # options are words
+        "$BIN/cc65" -t oodos $m --standard c89 --warnings-as-errors -o "$W/c89h/h.s" "$W/c89h/h.c" \
+            >"$W/c89h/h.log" 2>&1 || hbad="$hbad $n${m:+ (large)}: $(head -1 "$W/c89h/h.log");"
+    done
+done
+if [ -z "$hbad" ]; then
+    pass=$((pass + 1))
+else
+    echo "the headers under --standard c89 --warnings-as-errors:$hbad"
     fail=$((fail + 1))
 fi
 # test/oocc/err/bigfunc.c (the code split, plans/code-split.md) must be refused, its function larger than the code

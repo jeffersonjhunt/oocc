@@ -19,16 +19,39 @@ tag's Gitea release.
   `LLONG_MAX` and `ULLONG_MAX` (they were `long`'s values), `strtoll`, `strtoull`, `atoll`, `llabs` and `lldiv`, and
   `printf`'s and `scanf`'s `ll`. `intmax_t` and `uintmax_t` are now 64 bits, so `%jd`, `PRIdMAX`, `imaxabs`,
   `imaxdiv` (new), `strtoimax` and `strtoumax` are too: an object built against 1.13 that calls those three must be
-  rebuilt, their results now by the hidden address. The 64-bit conversions are modules of their own, linked when a
+  rebuilt, their results now by the hidden address, and so must one that uses `intmax_t` or `uintmax_t` otherwise:
+  that passes one to `printf` or `scanf` (`%jd`, `PRIdMAX`, `SCNdMAX`) or keeps one in a struct it shares, as its
+  `intmax_t` was 4 bytes. The 64-bit conversions are modules of their own, linked when a
   program passes a `long long` (`printf`'s) or a pointer to one (`scanf`'s) to a variadic or unprototyped function:
-  1.7 KB and 1.2 KB in MEDIUM, 2.2 KB and 1.4 KB in LARGE, with the runtime's helpers, 0.5 KB; a program that passes
-  neither links nothing new, and its `%lld` is printed as it stands. `%d`, `%ld`, `strtol`, `atoi` and `atol` are
+  1.7 KB and 1.2 KB in MEDIUM, 2.2 KB and 1.4 KB in LARGE, with the runtime's helpers, 0.5 KB, in a program that
+  links `printf` or `scanf` already (one without stdio links it too: 6.7 KB and 10.9 KB in MEDIUM, measured; see
+  doc/guide/cc65.md); and when a literal format with `ll` or `j` is given to the `printf` or `scanf` families or a
+  function with the `format` attribute, whatever its arguments' types. A program that passes neither links nothing
+  new, and its `%lld` is printed as it stands. The library's headers declare their 64-bit parts in every mode, and
+  `--standard c89`'s `long long` warning isn't given in them, as gcc keeps quiet in a system header: a C89 program
+  includes them under `--warnings-as-errors`. `%d`, `%ld`, `strtol`, `atoi` and `atol` are
   unchanged, byte for byte; `printf`'s own module, which every program that prints links, is 5 bytes larger in
   MEDIUM and 13 smaller in LARGE, and `scanf`'s 136 and 202 smaller (the hook's test in, the `j` cases out, to the
   64-bit modules). The
   format warning checks `ll` and `j`. doc/guide/cc65.md and ooclib.md; `test/oocc/c/llprintf.c` and `llscan.c`,
   compared with the host's gcc build under run816, on the OO-2 and under OODOS, `test/oocc/c/noll.c`'s map,
   `test/oocc/err/llfmt.c`, and the differential suite's `llong` programs.
+- **C99's designated initializers and compound literals** (oocc#122). An initializer's element may name what it sets:
+  `struct p a = { .y = 2, .x = 1 };`, `int b[4] = { [2] = 5 };`, in any order and through several steps (`{
+  [1].to.y = 9 }`), in static and automatic objects alike; an array of unknown size takes its count from the highest
+  index given (`int u[] = { [9] = 1 }` has 10 elements), and a later element replaces an earlier one for the same
+  place. `(type) { list }` is a compound literal, an object of that type and an lvalue: `f (&(struct p){ 1, 2 })`,
+  `int *q = (int[]){ 4, 5 };`, `sizeof (int[]){ 1, 2, 3 }`. Both were refused ("Expression expected"). Both are
+  C99's: `--standard c89` refuses them, `c99` and the default take them. One difference from C, in
+  doc/guide/cc65.md: a compound literal in a function is one static object, set again each time it is evaluated,
+  not an automatic one (a recursive call or an interrupt evaluating the same literal shares it; and a static local
+  may hold its address). Where C leaves the choice open: an element computed in a function and replaced by a later
+  one isn't evaluated, as in gcc, and naming another member of a union keeps the rest of the earlier member's
+  bytes. A designator can't yet name a member of an anonymous struct or union (oocc#221). A designator that names no
+  element or member, an index past an array's end or below 0, or one that makes an array larger than 64 KB, is an
+  error. An initializer is now held until its end and then written out in order: every program without designators
+  compiles to the same output as before. `test/oocc/c/desig.c`, `test/oocc/c/complit.c`, `test/oocc/err/desig.c`,
+  `test/oocc/err/desigc89.c`, `test/oocc/err/initfloat.c`, `test/oodos/desig.c`.
 
 ## 1.13.0 (2026-12-25, tag `oocc-1.13.0`)
 

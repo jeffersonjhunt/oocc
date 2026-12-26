@@ -29,6 +29,7 @@
 #include "xmalloc.h"
 
 /* cc65 */
+#include "codegen.h"
 #include "datatype.h"
 #include "declattr.h"
 #include "error.h"
@@ -119,6 +120,49 @@ static unsigned IntSize (const char* Len)
     }
     /* L: oocc has no long double */
     return 0;
+}
+
+
+
+static void ImportLL (const FmtCheck* F)
+/* oocc#216 (review R216-2): a literal format with an ll or j conversion links
+** printf's or scanf's 64-bit conversions, by the import the arguments' rule
+** gives (expr.c, g_forceimport_ll), whatever its argument's type is: a
+** long long's address passed as a void *, or a suppressed %*lld, which
+** has none. On whether or not the format warning is.
+*/
+{
+    const char* P = F->Fmt;
+
+    while (*P != '\0') {
+        if (*P++ != '%') {
+            continue;
+        }
+        if (*P == '%') {
+            ++P;
+            continue;
+        }
+        /* Flags, width, precision, an argument's position, scanf's '*' */
+        while (*P != '\0' && strchr ("-+ #0'*.$123456789", *P) != 0) {
+            ++P;
+        }
+        if ((P[0] == 'l' && P[1] == 'l') || P[0] == 'j') {
+            g_forceimport_ll (F->Kind == FMT_SCANF);
+            P += P[0] == 'j' ? 1 : 2;
+        } else if (F->Kind == FMT_SCANF && *P == '[') {
+            /* A scan set: what is inside isn't a conversion */
+            ++P;
+            if (*P == '^') {
+                ++P;
+            }
+            if (*P == ']') {
+                ++P;
+            }
+            while (*P != '\0' && *P != ']') {
+                ++P;
+            }
+        }
+    }
 }
 
 
@@ -356,8 +400,12 @@ void FC_Init (FmtCheck* F, const ExprDesc* Func)
     F->Pos      = 0;
     F->Pending  = 0;
     F->Spec[0]  = '\0';
+    F->Warn     = IS_Get (&WarnFormat);
 
-    if (!IS_Get (&WarnFormat) || Sym == 0 || !IsTypeFunc (Sym->Type)) {
+    /* oocc#216: the format is read for its ll and j conversions (ImportLL)
+    ** whether or not it is checked
+    */
+    if (Sym == 0 || !IsTypeFunc (Sym->Type)) {
         return;
     }
 
@@ -397,6 +445,13 @@ void FC_Arg (FmtCheck* F, unsigned N, const ExprDesc* Arg)
             memcpy (F->Fmt, GetLiteralStr (Arg->V.LVal), Size);
             F->Fmt[Size] = '\0';
             F->Pos = F->Fmt;
+            ImportLL (F);
+            if (!F->Warn) {
+                /* Read for its imports only */
+                xfree (F->Fmt);
+                F->Fmt    = 0;
+                F->FmtArg = 0;
+            }
         }
         return;
     }
