@@ -165,6 +165,16 @@ this):
 - **Ending.** `exit()` and main's return run the `atexit` functions, flush and close the streams (if any was
   opened or written: output still in a buffer is written, a file left open is closed with its data), and end the
   program with the status as its exit code.
+- **abort() and signals** (`<signal.h>`; oocc#196). `abort()` raises `SIGABRT`. With no handler, it writes
+  "Abnormal termination (SIGABRT)" to stderr and ends the program by `OS_EXIT` with exit code 1 (`EXIT_FAILURE`),
+  as `_Exit` does: the streams are flushed and closed, the `atexit` functions are not run. It is an ordinary end, not
+  a fault: the parent sees code 1, not `E_FAULT`. A handler set by `signal()` is reset to `SIG_DFL` before it is
+  called. If it returns from `abort()`'s signal, the program still ends with code 1; from `raise()`, `raise()`
+  returns 0. A handler may also leave by `longjmp()` to a `setjmp()` in the program, from `abort()` or `raise()`, and
+  the program goes on from there. Only `raise()` sends a signal: OODOS has none of its own, and `SIGFPE`, `SIGILL`,
+  `SIGINT`, `SIGSEGV` and `SIGTERM` are ignored unless a handler is set. (Issue 196's fault, a program that left
+  a SIGABRT handler by `longjmp()` and then ended by BRK, wasn't abort's: it was the Objective-C runtime's cache
+  write past its end, R184-1, fixed in oocc 1.13.)
 - **Folders, files' details and other programs** (`<unistd.h>`, `<sys/stat.h>`, `<utime.h>`, `<process.h>`):
   - `getcwd` and `chdir` are OODOS's current folder (`PROC_CWD`, `FS_CHDIR`); `getcwd` gives the whole path,
     `NAME:/path`, and `ERANGE` when the buffer is too small.
