@@ -8,8 +8,10 @@
 ** each pass of a loop, the bytes around them untouched; (j) long long and unsigned long long members and elements
 ** designated, static and automatic (8 bytes each); (k) a subobject given again by its own braces or a string, all of
 ** it replaced, what the new one doesn't give 0 (C99 6.7.8p19), and in a function the computed elements given over
-** not evaluated. Each check returns its own number; all pass: 0. The host's
-** gcc -std=c99 builds it too and must exit 0. expect: 0 */
+** not evaluated; (l) oocc#221: designators naming members of an anonymous struct and an anonymous union, one nested in
+** the other, and the positional elements after them going on in the anonymous member, static and automatic (anonymous
+** members are C11's: not under --standard c99, which drops them, with a warning). Each check returns its own number;
+** all pass: 0. The host's gcc -std=c99 builds it too and must exit 0. expect: 0 */
 
 #include <string.h>
 
@@ -112,6 +114,35 @@ static int replaced (int k)
     return 0;
 }
 
+/* (l) */
+#if !defined (__OOCC_STD__) || __OOCC_STD__ == __OOCC_STD_CC65__
+struct anon {
+    int tag;
+    union { int i; char c; long l; };
+    struct { int x; int y; union { int u1; long u2; }; };
+    int after;
+};
+static struct anon l1 = { .c = 'm', .tag = 1 };
+static struct anon l2 = { .y = 3, 4, .after = 5, .i = 6 };
+static struct anon l3 = { .u2 = 0x01020304L, 9, .x = 2 };
+static struct anon l4 = { 1, { 2 }, .y = 3 };
+
+static int anons (int k)
+{
+    struct anon a = { .after = k, .y = f (k), .l = 7 };
+    struct anon b = { .x = k, k + 1, .u1 = inc (k), k + 2 };
+    if (l1.tag != 1 || l1.c != 'm' || l1.x != 0 || l1.y != 0 || l1.u2 != 0 || l1.after != 0) return 47;
+    if (l2.tag != 0 || l2.i != 6 || l2.x != 0 || l2.y != 3 || l2.u1 != 4 || l2.after != 5) return 48;
+    if (l3.u2 != 0x01020304L || l3.x != 2 || l3.y != 0 || l3.after != 9) return 49;
+    if (l4.tag != 1 || l4.i != 2 || l4.x != 0 || l4.y != 3 || l4.u2 != 0 || l4.after != 0) return 50;
+    if (a.tag != 0 || a.l != 7 || a.x != 0 || a.y != k * 10 || a.u2 != 0 || a.after != k) return 51;
+    if (b.tag != 0 || b.l != 0 || b.x != k || b.y != k + 1 || b.u1 != k + 1 || b.after != k + 2) return 52;
+    return 0;
+}
+#else
+static int anons (int k) { return k - k; }
+#endif
+
 static int statics (void)
 {
     unsigned i;
@@ -192,6 +223,9 @@ int main (void)
         }
         if (r == 0) {
             r = replaced (k);
+        }
+        if (r == 0) {
+            r = anons (k);
         }
         if (r != 0) {
             return r;
