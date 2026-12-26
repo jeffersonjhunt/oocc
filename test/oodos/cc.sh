@@ -159,25 +159,10 @@ sed 's#/[^/]*$##' "$W/files.u" | sort -u | while read -r d; do
     done
 done
 
-# The volume: made once, and copied for each batch with its list
-kb=$(( $(du -sk "$W/tree" | cut -f1) * 3 + $(du -sk "$W/tools/CC65.816" | cut -f1) * 2 + 2048 ))
-"$W/mkfs.oofs" -q -s "${kb}K" -b 1024 -n 4096 -L Tests -T 2026-12-04T12:00:00 "$W/BASE.IMG"
-"$W/oofs" "$W/BASE.IMG" cp "$W/tools/CC65.816" :/CC65.816
-"$W/oofs" "$W/BASE.IMG" cp "$W/RUNNER.816" :/RUNNER.816
-(cd "$W/tree" && find . -mindepth 1 -type d | sort) |
-    while read -r d; do "$W/oofs" "$W/BASE.IMG" mkdir ":/${d#./}"; done
-(cd "$W/tree" && find . -type f | sort) |
-    while read -r f; do "$W/oofs" "$W/BASE.IMG" cp "$W/tree/${f#./}" ":/${f#./}"; done
 # The host's copy, and its CC65.816: the host's cc65, with argv[0] "" as runner.c gives it
 cp -r "$W/tree" "$W/host"
 printf '#!/bin/bash\nexec -a "" "%s" "$@"\n' "$BIN/cc65" >"$W/host/CC65.816"
 chmod +x "$W/host/CC65.816"
-i=0
-while [ "$i" -lt "$JOBS" ]; do
-    cp "$W/BASE.IMG" "$W/TESTS$i.IMG"
-    "$W/oofs" "$W/TESTS$i.IMG" cp "$W/LIST$i.TXT" :/LIST.TXT
-    i=$((i + 1))
-done
 
 # The host's runs: every list, in turn, in the host's copy
 i=0
@@ -187,6 +172,35 @@ while [ "$i" -lt "$JOBS" ]; do
     (cd "$W/host" && "$W/runner" "LIST$i.TXT" >>"$W/host.txt" 2>&1) || true
     i=$((i + 1))
 done
+
+# The volume: made once, and copied for each batch with its list. Its size is what it holds (oocc#212): the tree,
+# CC65.816 and RUNNER.816, twice what the largest batch writes (its files in out/ as the host's runs wrote them, in
+# 1,024-byte blocks), and 2,048 KB for OOFS's own; a guess of three times the tree outgrew the card's free space
+big=0
+i=0
+while [ "$i" -lt "$JOBS" ]; do
+    n=$(sed -n 's#.* -o \(out/[^ ]*\) .*#\1#p' "$W/LIST$i.TXT" | while read -r o; do
+        [ ! -f "$W/host/$o" ] || wc -c <"$W/host/$o"
+    done | awk '{ k += int(($1 + 1023) / 1024) } END { print k + 0 }')
+    [ "$n" -le "$big" ] || big=$n
+    i=$((i + 1))
+done
+kb=$(( $(du -sk "$W/tree" | cut -f1) + $(du -sk "$W/tools/CC65.816" | cut -f1) + $(du -sk "$W/RUNNER.816" | cut -f1) +
+    big * 2 + 2048 ))
+"$W/mkfs.oofs" -q -s "${kb}K" -b 1024 -n 4096 -L Tests -T 2026-12-04T12:00:00 "$W/BASE.IMG"
+"$W/oofs" "$W/BASE.IMG" cp "$W/tools/CC65.816" :/CC65.816
+"$W/oofs" "$W/BASE.IMG" cp "$W/RUNNER.816" :/RUNNER.816
+(cd "$W/tree" && find . -mindepth 1 -type d | sort) |
+    while read -r d; do "$W/oofs" "$W/BASE.IMG" mkdir ":/${d#./}"; done
+(cd "$W/tree" && find . -type f | sort) |
+    while read -r f; do "$W/oofs" "$W/BASE.IMG" cp "$W/tree/${f#./}" ":/${f#./}"; done
+i=0
+while [ "$i" -lt "$JOBS" ]; do
+    cp "$W/BASE.IMG" "$W/TESTS$i.IMG"
+    "$W/oofs" "$W/TESTS$i.IMG" cp "$W/LIST$i.TXT" :/LIST.TXT
+    i=$((i + 1))
+done
+
 
 # The boots, at once (bounded as suites.sh's are)
 start=$(date +%s)
