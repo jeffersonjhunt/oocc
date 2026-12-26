@@ -250,9 +250,7 @@ typedef struct _OOCLIB_lldiv_t lldiv_t;
    the structs above.
 */
 _OOCLIB_PUBLIC div_t div( int numer, int denom );
-#ifndef _OOCLIB_NO_BIG_STRUCT_VALUE /* oocc: 8 bytes by value */
 _OOCLIB_PUBLIC ldiv_t ldiv( long int numer, long int denom );
-#endif
 _OOCLIB_PUBLIC lldiv_t lldiv( long long int numer, long long int denom );
 
 /* TODO: Multibyte / wide character conversion functions */

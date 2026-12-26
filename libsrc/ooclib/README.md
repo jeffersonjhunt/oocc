@@ -42,7 +42,7 @@ oocc's own, which leave PDCLib's parts out rather than delete them:
 | Switch | Why | What it leaves out |
 |---|---|---|
 | `_OOCLIB_NO_FLOAT` | no floating point until stage CF ([BRIEF.md](https://github.com/jeffersonjhunt/oocc/blob/7d6b536d21499b7aa7a32212ed7e109443cd38d5/BRIEF.md)) | `math.h`'s contents; `strtod` and its kin; `printf`'s `%f`, `%e`, `%g`, `%a`, which are taken as bad conversions |
-| `_OOCLIB_NO_BIG_STRUCT_VALUE` | cc65 passed and returned a struct by value only up to 4 bytes (1.5 passes any) | `ldiv` (as cc65's own library leaves out `ldiv`); `_OOCLIB_print_integer` takes the quotient and remainder separately |
+| `_OOCLIB_NO_BIG_STRUCT_VALUE` | cc65 passed and returned a struct by value only up to 4 bytes (1.5 passes any) | `_OOCLIB_print_integer` takes the quotient and remainder separately (`ldiv`, once left out under it too, is built since oocc#210) |
 
 `_OOCLIB_NO_LLONG`, a third, left out `long long` and the 64-bit types until oocc#216 brought them in.
 
@@ -55,7 +55,7 @@ What PDCLib had that oocc doesn't build was removed in the clean fork's unit 6 (
 the floating-point ones (`functions/math`, `strtod` and its kin, the `bigint`, `fp` and `print_fp` helpers), the
 `long long` ones (`atoll`, `llabs`, `lldiv`, `strtoll`, `strtoull`: oocc#216 wrote them again, and `imaxdiv`, by
 hand from OOCLib's own 32-bit ones, `strtol.c` and the rest, not from PDCLib), the 8-byte-struct ones (`ldiv`,
-`imaxdiv`),
+`imaxdiv`: oocc#210 and oocc#216 wrote them again),
 `_dlmalloc` (written for 32-bit and 64-bit machines: `libsrc/stdlib/heap.c` instead), PDCLib's time functions and
 `_tzcode` (cc65's are used, in `libsrc/time`, so that `time_t` stays cc65's `unsigned long`), and `rand()`,
 `srand()` and their seed (`libsrc/cc65/rand.c` gives cc65's sequence). Stage CF brings back what it needs. The

@@ -83,7 +83,8 @@
 # of them calling malloc() and printf(); compared with the host's build (gcc's constructors) in the same way.
 #
 # LLPRINT.816 and LLSCAN.816 are test/oocc/c/llprintf.c and llscan.c (oocc#216): printf's and scanf's 64-bit
-# conversions, strtoll's and the rest; compared with the host's build in the same way.
+# conversions, strtoll's and the rest; compared with the host's build in the same way. DIVS.816 is
+# test/oocc/c/divs.c (oocc#210): div, ldiv and lldiv, their results by value; compared in the same way.
 #
 # OBJC.816 is test/oocc/objc/ (oocc#118, oocc#4's done-when; oocc#183): an Objective-C program of two modules, its
 # classes, categories and protocols constant in the .816's OBJC segment (lib/oodos.cfg), sent +load and messages
@@ -161,6 +162,8 @@ cp "$W/host/SPLIT.816" "$W/host/SPLIT9.816"
 "$HOSTCC" -std=c99 -O1 -o "$W/host/LLPRINT.816" "$R/test/oocc/c/llprintf.c"
 "$BIN/cl65" -t oodos -O -o "$W/LLSCAN.816" "$R/test/oocc/c/llscan.c"
 "$HOSTCC" -std=c99 -O1 -o "$W/host/LLSCAN.816" "$R/test/oocc/c/llscan.c"
+"$BIN/cl65" -t oodos -O -o "$W/DIVS.816" "$R/test/oocc/c/divs.c"
+"$HOSTCC" -std=c99 -O1 -o "$W/host/DIVS.816" "$R/test/oocc/c/divs.c"
 # Objective-C (oocc#118): two modules of classes and a category, and the host's build with a runtime in C
 O=$R/test/oocc/objc
 "$BIN/cl65" -t oodos -O -I "$R/include" -o "$W/OBJC.816" "$O/main.c" "$O/sub.c" "$O/api.c" "$O/baseclass.s" \
@@ -205,6 +208,7 @@ SPLIT9.816
 CONDES.816
 LLPRINT.816
 LLSCAN.816
+DIVS.816
 OBJC.816
 LEAN/RET7.816
 LEAN/NONL.816
@@ -231,7 +235,7 @@ echo in >"$W/IN.TXT"
 
 # The volume
 "$W/mkfs.oofs" -q -s 2048K -b 1024 -n 2048 -L Tests -T 2026-12-04T12:00:00 "$W/TESTS.IMG"
-for f in RUNNER.816 FIRST.816 POSIX.816 FILES.816 STREAMS.816 DESIG.816 SPLIT.816 SPLIT9.816 CONDES.816 LLPRINT.816 LLSCAN.816 OBJC.816 DATABANK.816 BANKS.816 LIST.TXT; do "$W/oofs" "$W/TESTS.IMG" cp "$W/$f" ":/$f"; done
+for f in RUNNER.816 FIRST.816 POSIX.816 FILES.816 STREAMS.816 DESIG.816 SPLIT.816 SPLIT9.816 CONDES.816 LLPRINT.816 LLSCAN.816 DIVS.816 OBJC.816 DATABANK.816 BANKS.816 LIST.TXT; do "$W/oofs" "$W/TESTS.IMG" cp "$W/$f" ":/$f"; done
 "$W/oofs" "$W/TESTS.IMG" mkdir :/DIR
 "$W/oofs" "$W/TESTS.IMG" cp "$W/IN.TXT" :/DIR/IN.TXT
 "$W/oofs" "$W/TESTS.IMG" mkdir :/LEAN
