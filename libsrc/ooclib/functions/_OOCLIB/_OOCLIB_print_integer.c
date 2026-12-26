@@ -11,7 +11,10 @@
 
 #include "ooclib/_OOCLIB_print.h"
 
-static void intformat( intmax_t value, struct _OOCLIB_status_t * status )
+/* oocc#216: the 32-bit path's type, as intmax_t is 64 bits; the 64-bit
+   conversions (_OOCLIB_print_ll.c) reach these digits through it
+*/
+static void intformat( _OOCLIB_xmax_t value, struct _OOCLIB_status_t * status )
 {
     /* At worst, we need two prefix characters (hex prefix). */
     char preface[3] = "\0";
@@ -160,7 +163,7 @@ void _OOCLIB_print_integer( imaxdiv_t div, struct _OOCLIB_status_t * status )
 }
 #else
 /* oocc: the same, with the quotient and the remainder passed separately */
-void _OOCLIB_print_integer( intmax_t quot, intmax_t rem, struct _OOCLIB_status_t * status )
+void _OOCLIB_print_integer( _OOCLIB_xmax_t quot, _OOCLIB_xmax_t rem, struct _OOCLIB_status_t * status )
 {
     if ( status->current == 0 && quot == 0 && rem == 0 && status->prec == 0 )
     {

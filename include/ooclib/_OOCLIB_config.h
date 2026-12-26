@@ -7,29 +7,38 @@
    is in the public domain (CC0). This is an altered version.
 
    The model: char 8 bits (unsigned, as cc65 has it), short and int 16, long
-   32; data pointers 16 bits (bank 0) in the small data model and 24 bits in 4
-   bytes in the large one (oocc C4), function pointers 4 bytes; no long
-   long and no floating-point arithmetic (cc65 has neither). _OOCLIB_NO_LLONG
-   is oocc's switch for that: the 64-bit and long long parts of PDCLib's
-   headers and functions are left out under it, not removed. Floating point is
-   for stage CF (BRIEF.md): its parts of the library aren't built.
+   32, long long 64 (oocc#123); data pointers 16 bits (bank 0) in the small
+   data model and 24 bits in 4 bytes in the large one (oocc C4), function
+   pointers 4 bytes; no floating-point arithmetic. intmax_t is long long
+   (oocc#216, design D2), but the library's 32-bit paths (%d and %ld, strtol,
+   atoi) compute in _OOCLIB_xmax_t, long, as they did when intmax_t was long:
+   the 64-bit conversions are modules of their own, linked only by a program
+   that passes a long long to a variadic or unprototyped function (printf's
+   and scanf's hooks) or calls a long long function. Floating point is for
+   stage CF (BRIEF.md): its parts of the library aren't built.
    Derived from PDCLib (CC0), https://github.com/DevSolar/pdclib; part of OOCLib, oocc. */
 
 #ifndef _OOCLIB_CONFIG_H
 #define _OOCLIB_CONFIG_H _OOCLIB_CONFIG_H
 
-/* oocc: no long long and no 64-bit integers */
-#define _OOCLIB_NO_LLONG 1
+/* oocc#216: a file's offset (fpos_t's, and the system layer's seek) stays 32
+   bits, as before long long: the FILE structure and every stdio module are as
+   they were. (_OOCLIB_NO_LLONG, which left long long out of the library, is
+   gone.)
+*/
+#define _OOCLIB_FILE_OFFSET32 1
 
 /* oocc: no floating point yet (stage CF, BRIEF.md): long double, math.h and the
    floating-point parts of the library are left out under this switch.
 */
 #define _OOCLIB_NO_FLOAT 1
 
-/* oocc: cc65 passes and returns a struct by value only up to 4 bytes, so ldiv(),
-   lldiv() and imaxdiv() (8 bytes) are left out under this switch, as cc65's own
-   library leaves out ldiv(); _OOCLIB_print_integer() takes the quotient and the
-   remainder separately.
+/* oocc: cc65 passed and returned a struct by value only up to 4 bytes, so
+   ldiv() (8 bytes) is left out under this switch, as cc65's own library leaves
+   out ldiv(), and _OOCLIB_print_integer() takes the quotient and the remainder
+   separately. Since 1.5 a struct of any size is passed, and lldiv() and
+   imaxdiv() (16 bytes, oocc#216) are built; ldiv() and the 32-bit printing
+   stay as they are.
 */
 #define _OOCLIB_NO_BIG_STRUCT_VALUE 1
 
@@ -99,8 +108,7 @@
 
 /* oocc#123: long long is 64 bits (spec/abi-65816.md section 2), its limits
    written with no LL suffix (a hexadecimal constant takes the first type it
-   fits), so that they read the same under C89. The library's long long
-   functions are still left out under _OOCLIB_NO_LLONG.
+   fits), so that they read the same under C89.
 */
 #define _OOCLIB_LLONG_MAX 0x7FFFFFFFFFFFFFFF
 #define _OOCLIB_LLONG_MIN ( -_OOCLIB_LLONG_MAX - 1 )
@@ -142,12 +150,27 @@
 #define _OOCLIB_uint_least32_t     unsigned long
 #define _OOCLIB_UINT_LEAST32_MAX   4294967295UL
 
+/* oocc#216: the 64-bit types, long long */
+#define _OOCLIB_int_fast64_t       long long
+#define _OOCLIB_INT_FAST64_MAX     _OOCLIB_LLONG_MAX
+#define _OOCLIB_INT_FAST64_MIN     _OOCLIB_LLONG_MIN
+#define _OOCLIB_uint_fast64_t      unsigned long long
+#define _OOCLIB_UINT_FAST64_MAX    _OOCLIB_ULLONG_MAX
+
+#define _OOCLIB_int_least64_t      long long
+#define _OOCLIB_INT_LEAST64_MAX    _OOCLIB_LLONG_MAX
+#define _OOCLIB_INT_LEAST64_MIN    _OOCLIB_LLONG_MIN
+#define _OOCLIB_uint_least64_t     unsigned long long
+#define _OOCLIB_UINT_LEAST64_MAX   _OOCLIB_ULLONG_MAX
+
 #define _OOCLIB_int8_t   signed char
 #define _OOCLIB_int16_t  int
 #define _OOCLIB_int32_t  long
+#define _OOCLIB_int64_t  long long
 #define _OOCLIB_uint8_t  unsigned char
 #define _OOCLIB_uint16_t unsigned int
 #define _OOCLIB_uint32_t unsigned long
+#define _OOCLIB_uint64_t unsigned long long
 
 #define _OOCLIB_INT_LEAST8_C( c )   c
 #define _OOCLIB_UINT_LEAST8_C( c )  c
@@ -155,6 +178,8 @@
 #define _OOCLIB_UINT_LEAST16_C( c ) _OOCLIB_concat( c, u )
 #define _OOCLIB_INT_LEAST32_C( c )  _OOCLIB_concat( c, L )
 #define _OOCLIB_UINT_LEAST32_C( c ) _OOCLIB_concat( c, UL )
+#define _OOCLIB_INT_LEAST64_C( c )  _OOCLIB_concat( c, LL )
+#define _OOCLIB_UINT_LEAST64_C( c ) _OOCLIB_concat( c, ULL )
 
 struct _OOCLIB_div_t
 {
@@ -166,6 +191,12 @@ struct _OOCLIB_ldiv_t
 {
     long int quot;
     long int rem;
+};
+
+struct _OOCLIB_lldiv_t
+{
+    long long int quot;
+    long long int rem;
 };
 
 /* -------------------------------------------------------------------------- */
@@ -210,14 +241,23 @@ struct _OOCLIB_ldiv_t
 #define _OOCLIB_UINTPTR_MAX  65535u
 #endif
 
-/* The largest integer type is long (oocc) */
-#define _OOCLIB_intmax_t     long
-#define _OOCLIB_INTMAX_MAX   2147483647L
-#define _OOCLIB_INTMAX_MIN   _OOCLIB_MIN_CALC( 2147483647L )
-#define _OOCLIB_INTMAX_C( c )  _OOCLIB_concat( c, L )
-#define _OOCLIB_uintmax_t    unsigned long
-#define _OOCLIB_UINTMAX_MAX  4294967295UL
-#define _OOCLIB_UINTMAX_C( c ) _OOCLIB_concat( c, UL )
+/* The largest integer type is long long (oocc#216, design D2: C99 wants
+   intmax_t to hold every signed type; it was long before)
+*/
+#define _OOCLIB_intmax_t     long long
+#define _OOCLIB_INTMAX_MAX   _OOCLIB_LLONG_MAX
+#define _OOCLIB_INTMAX_MIN   _OOCLIB_LLONG_MIN
+#define _OOCLIB_INTMAX_C( c )  _OOCLIB_concat( c, LL )
+#define _OOCLIB_uintmax_t    unsigned long long
+#define _OOCLIB_UINTMAX_MAX  _OOCLIB_ULLONG_MAX
+#define _OOCLIB_UINTMAX_C( c ) _OOCLIB_concat( c, ULL )
+
+/* oocc#216: what the 32-bit paths compute in (printf's %d and %ld, scanf's,
+   strtol's and atoi's), the widest type before long long; the 64-bit
+   conversions are in modules of their own
+*/
+#define _OOCLIB_xmax_t       long
+#define _OOCLIB_uxmax_t      unsigned long
 
 struct _OOCLIB_imaxdiv_t
 {

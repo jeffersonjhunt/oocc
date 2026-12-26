@@ -15,6 +15,9 @@ changed since is in [CHANGELOG.md](CHANGELOG.md).
 - **Two targets:** `none`, programs linked by a config you name (run816's, or the OO-2's `oo2.cfg` with
   `oo2-medium.lib` for images the ROM monitor calls); and `oodos`, programs for OODOS 2.x (`cl65 -t oodos`), which ld65
   writes as `.816` files, the format OODOS loads.
+- **C89, and C99 in part:** `//` comments, declarations where statements go, `_Bool`, and (from 1.14) `long long`,
+  64 bits, with its library; not yet floating point
+  ([doc/guide/cc65.md](doc/guide/cc65.md), "What the compiler doesn't do").
 - **A C library**, OOCLib, for each, from PDCLib, and a freestanding one in each model for an image with no startup
   code.
 

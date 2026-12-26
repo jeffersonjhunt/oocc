@@ -178,8 +178,6 @@ extern "C" {
 #error No matching native type for int_fast32_t. Please check your setup.
 #endif
 
-/* oocc: no long long */
-#ifndef _OOCLIB_NO_LLONG
 #if _OOCLIB_INT_FAST64_MAX == _OOCLIB_SCHAR_MAX
 #define _OOCLIB_INT_FAST64_PREFIX hh
 #elif _OOCLIB_INT_FAST64_MAX == _OOCLIB_SHRT_MAX
@@ -192,7 +190,6 @@ extern "C" {
 #define _OOCLIB_INT_FAST64_PREFIX ll
 #else
 #error No matching native type for int_fast64_t. Please check your setup.
-#endif
 #endif
 
 /* Many of the combinations below can very likely be ruled out logically.
@@ -242,8 +239,6 @@ extern "C" {
 #error No matching native type for int_least32_t. Please check your setup.
 #endif
 
-/* oocc: no long long */
-#ifndef _OOCLIB_NO_LLONG
 #if _OOCLIB_INT_LEAST64_MAX == _OOCLIB_SCHAR_MAX
 #define _OOCLIB_INT_LEAST64_PREFIX hh
 #elif _OOCLIB_INT_LEAST64_MAX == _OOCLIB_SHRT_MAX
@@ -256,7 +251,6 @@ extern "C" {
 #define _OOCLIB_INT_LEAST64_PREFIX ll
 #else
 #error No matching native type for int_least64_t. Please check your setup.
-#endif
 #endif
 
 #if _OOCLIB_INTMAX_MAX == _OOCLIB_SCHAR_MAX
@@ -301,7 +295,7 @@ extern "C" {
 #define _OOCLIB_sig_atomic_t int
 #elif _OOCLIB_SIG_ATOMIC_MAX == _OOCLIB_LONG_MAX
 #define _OOCLIB_sig_atomic_t long
-#elif _OOCLIB_SIG_ATOMIC_MAX == _OOCLIB_LLONG_MAX && !defined( _OOCLIB_NO_LLONG )
+#elif _OOCLIB_SIG_ATOMIC_MAX == _OOCLIB_LLONG_MAX
 #define _OOCLIB_sig_atomic_t long long
 #else
 #error No matching native type for sig_atomic_t. Please check your setup.
@@ -339,10 +333,10 @@ extern "C" {
 /* Position / status structure for getpos() / fsetpos(). */
 struct _OOCLIB_fpos_t
 {
-#ifndef _OOCLIB_NO_LLONG
+#ifndef _OOCLIB_FILE_OFFSET32
     _OOCLIB_uint_least64_t offset; /* File position offset */
 #else
-    _OOCLIB_uint_least32_t offset; /* oocc: no 64-bit integers */
+    _OOCLIB_uint_least32_t offset; /* oocc: 32 bits, as before long long (oocc#216) */
 #endif
     int                    status; /* Multibyte parsing state (unused, reserved) */
 };
@@ -400,11 +394,17 @@ struct _OOCLIB_status_t
 /* -------------------------------------------------------------------------- */
 
 /* This is the main function called by atoi(), atol() and atoll().            */
-_OOCLIB_LOCAL _OOCLIB_intmax_t _OOCLIB_atomax( const char * s );
+/* oocc#216: in the 32-bit path's type; atoll() has its own */
+_OOCLIB_LOCAL _OOCLIB_xmax_t _OOCLIB_atomax( const char * s );
 
 /* Two helper functions used by strtol(), strtoul() and long long variants.   */
 _OOCLIB_LOCAL const char * _OOCLIB_strtox_prelim( const char * p, char * sign, int * base );
-_OOCLIB_LOCAL _OOCLIB_uintmax_t _OOCLIB_strtox_main( const char ** p, unsigned int base, _OOCLIB_uintmax_t error, _OOCLIB_uintmax_t limit, char * sign );
+/* oocc#216: strtox_main() is the 32-bit path's (strtol(), strtoul()), and
+   strtox_ll() the same in 64 bits (strtoll(), strtoull(), strtoimax(),
+   strtoumax()), a module of its own
+*/
+_OOCLIB_LOCAL _OOCLIB_uxmax_t _OOCLIB_strtox_main( const char ** p, unsigned int base, _OOCLIB_uxmax_t error, _OOCLIB_uxmax_t limit, char * sign );
+_OOCLIB_LOCAL unsigned long long _OOCLIB_strtox_ll( const char ** p, unsigned int base, unsigned long long error, unsigned long long limit, char * sign );
 
 /* Helper function used by strtof(), strtod(), and strtold().                 */
 _OOCLIB_LOCAL int _OOCLIB_strtod_prelim( const char * p, char * sign, char ** endptr );
@@ -432,6 +432,19 @@ _OOCLIB_LOCAL const char * _OOCLIB_print( const char * spec, struct _OOCLIB_stat
    FIXME: Should distinguish between matching and input error
 */
 _OOCLIB_LOCAL const char * _OOCLIB_scan( const char * spec, struct _OOCLIB_status_t * status );
+
+/* oocc#216 (design D5): scanf's ll and j conversions, as printf's are
+   (_OOCLIB_print.h): _OOCLIB_scan() calls through the hook at either, with
+   spec at the conversion specifier; it returns what _OOCLIB_scan() would. The
+   hook is null unless the program links _OOCLIB_scan_ll (the compiler imports
+   it for a pointer to a long long passed to a variadic or unprototyped
+   function); null, ll and j are a bad conversion, and the scan stops there.
+*/
+extern const char * ( * _OOCLIB_scan_ll_hook )( const char * spec, struct _OOCLIB_status_t * status );
+_OOCLIB_LOCAL const char * _OOCLIB_scan_ll( const char * spec, struct _OOCLIB_status_t * status );
+/* _OOCLIB_scan()'s input, a character read and put back, the two modules' */
+_OOCLIB_LOCAL int _OOCLIB_scan_get( struct _OOCLIB_status_t * status );
+_OOCLIB_LOCAL void _OOCLIB_scan_unget( int c, struct _OOCLIB_status_t * status );
 
 /* Parsing any fopen() style filemode string into a number of flags. */
 _OOCLIB_LOCAL unsigned int _OOCLIB_filemode( const char * mode );
@@ -692,10 +705,7 @@ _OOCLIB_static_assert( ((char) ~ (char) 0 < 0), "Not two's complement on 'char'.
 _OOCLIB_static_assert( ((short) ~ (short) 0 < 0), "Not two's complement on 'short'." );
 _OOCLIB_static_assert( ((int) ~ (int) 0 < 0), "Not two's complement on 'int'." );
 _OOCLIB_static_assert( ((long) ~ (long) 0 < 0), "Not two's complement on 'long'." );
-/* oocc: no long long */
-#ifndef _OOCLIB_NO_LLONG
 _OOCLIB_static_assert( ((long long) ~ (long long) 0 < 0), "Not two's complement on 'long long'." );
-#endif
 #endif
 
 /* size_t as the result of sizeof */

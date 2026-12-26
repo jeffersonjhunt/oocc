@@ -28,10 +28,15 @@
 # must have a function whose -O build keeps values in r4-r7 (a STY to one, as the restore makes), or the suite fails:
 # the mode no longer reaches the pass. (Not checked when OOCC_OPT_OFF turns PromoteSlots off.)
 #
+# And part of them as its "llong" programs (oocc#216): long long among the types, and the checksum printed in 64
+# bits, by printf's 64-bit conversions. Each is checked the same way.
+#
 # Usage: test/oocc/diff.sh RUN816 BINDIR
 # OOCC_DIFF_SEED: the first seed (default 1001); OOCC_DIFF_COUNT: how many seeds from it, above 0 (default 2000);
 # OOCC_DIFF_PCOUNT: how many of those seeds, from the first, again as "promote" programs (default half of
-# OOCC_DIFF_COUNT, rounded up; 0 for none); OOCC_DIFF_JOBS: programs at a time (default the CPU count). Needs python3 (the standard library only).
+# OOCC_DIFF_COUNT, rounded up; 0 for none); OOCC_DIFF_LCOUNT: how many, from the first, again as "llong" programs
+# (default a quarter of OOCC_DIFF_COUNT, rounded up; 0 for none); OOCC_DIFF_JOBS: programs at a time (default the CPU
+# count). Needs python3 (the standard library only).
 # The default's run time (2026-12-06): 11-17 s on the arm64 machine (16 cores), 89 s on the x86-64 host (4 cores);
 # with the promote programs (2026-12-07), about 20 s on the arm64 machine.
 # The two builds' options are fixed here (none, and -O): OOCC_OPT isn't used.
@@ -45,7 +50,8 @@ case ${OOCC_MODEL:-medium} in
 esac
 
 if [ "$1" = "--one" ]; then
-    # --one KEY: one program, a seed, pSEED (the seed's "promote" program) or a .c file, in W/KEY's name; its result, "ok" or why not, in W/res/NAME.
+    # --one KEY: one program, a seed, pSEED (the seed's "promote" program), lSEED (its "llong" program) or a .c file,
+    # in W/KEY's name; its result, "ok" or why not, in W/res/NAME.
     # Called by the suite itself, through xargs; W, BIN, RUN816, R and H come from the environment.
     : "${W:?--one is the suite's own entry: W, the work folder, isn't set}"
     k=$2
@@ -57,6 +63,8 @@ if [ "$1" = "--one" ]; then
     case "$k" in
         *.c) cp "$k" "$d/t.c" ;;
         p*) python3 -I "$H/gen/gen.py" "${k#p}" promote >"$d/t.c" 2>"$d/gen.log" ||
+               res "the generator failed: $(tail -1 "$d/gen.log")" ;;
+        l*) python3 -I "$H/gen/gen.py" "${k#l}" llong >"$d/t.c" 2>"$d/gen.log" ||
                res "the generator failed: $(tail -1 "$d/gen.log")" ;;
         *) python3 -I "$H/gen/gen.py" "$k" >"$d/t.c" 2>"$d/gen.log" ||
                res "the generator failed: $(tail -1 "$d/gen.log")" ;;
@@ -98,7 +106,8 @@ if [ "$1" = "--one" ]; then
         # its exit is its checksum's low 7 bits, the output's last line
         ck=$(tail -1 "$d/$b.out")
         case "$ck" in ''|*[!0-9a-f]*) res "$l: no checksum in its output" ;; esac
-        [ $((0x$ck & 0x7F)) -eq "$rc" ] || res "$l: exit $rc, but its output says $ck"
+        # its last two digits: an llong program's checksum is 64 bits, beyond the shell's signed arithmetic
+        [ $((0x$(printf %s "$ck" | tail -c 2) & 0x7F)) -eq "$rc" ] || res "$l: exit $rc, but its output says $ck"
     done
     what=
     cmp -s "$d/plain.out" "$d/O.out" || what="stdout"
@@ -139,6 +148,9 @@ done
 PCOUNT=${OOCC_DIFF_PCOUNT:-$(((COUNT + 1) / 2))}
 case "$PCOUNT" in ''|*[!0-9]*) usage ;; esac
 [ "$PCOUNT" -le "$COUNT" ] || PCOUNT=$COUNT
+LCOUNT=${OOCC_DIFF_LCOUNT:-$(((COUNT + 3) / 4))}
+case "$LCOUNT" in ''|*[!0-9]*) usage ;; esac
+[ "$LCOUNT" -le "$COUNT" ] || LCOUNT=$COUNT
 W=$(mktemp -d "${TMPDIR:-/tmp}/oocc-diff.XXXXXX")
 mkdir "$W/res"
 export W BIN RUN816 R H
@@ -151,6 +163,11 @@ done >"$W/seeds"
 i=0
 while [ "$i" -lt "$PCOUNT" ]; do
     echo "p$((FIRST + i))"
+    i=$((i + 1))
+done >>"$W/seeds"
+i=0
+while [ "$i" -lt "$LCOUNT" ]; do
+    echo "l$((FIRST + i))"
     i=$((i + 1))
 done >>"$W/seeds"
 xargs -P "$JOBS" -n 1 sh "$H/diff.sh" --one <"$W/seeds" || true
@@ -178,6 +195,14 @@ while [ "$i" -lt "$PCOUNT" ]; do
         *) no "seed $s (promote): $r (kept: $W/$s; python3 -I $H/gen/gen.py ${s#p} promote)" ;;
     esac
 done
+lagreed=0
+i=0
+while [ "$i" -lt "$LCOUNT" ]; do
+    s=l$((FIRST + i))
+    i=$((i + 1))
+    r=$(cat "$W/res/$s" 2>/dev/null || echo "no result")
+    if [ "$r" = ok ]; then lagreed=$((lagreed + 1)); else no "seed $s (llong): $r (kept: $W/$s; python3 -I $H/gen/gen.py ${s#l} llong)"; fi
+done
 case "${OOCC_OPT_OFF:-}" in
     *PromoteSlots*) ;;
     *) [ $((promoted * 2)) -ge "$PCOUNT" ] ||
@@ -187,5 +212,6 @@ esac
 
 if [ "$failed" -eq 0 ]; then rm -rf "$W"; else echo "kept: $W (a seed's program: python3 -I $H/gen/gen.py SEED)"; fi
 echo "native 65816 differential: $agreed agreed, $failed failed (seeds $FIRST-$((FIRST + COUNT - 1)));" \
-    "promote: $pagreed agreed, $promoted of them promoted (seeds $FIRST-$((FIRST + PCOUNT - 1)))"
+    "promote: $pagreed agreed, $promoted of them promoted (seeds $FIRST-$((FIRST + PCOUNT - 1)));" \
+    "llong: $lagreed agreed (seeds $FIRST-$((FIRST + LCOUNT - 1)))"
 [ "$failed" -eq 0 ]

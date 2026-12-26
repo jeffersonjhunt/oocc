@@ -167,6 +167,11 @@ struct StrBuf;
 void g_preamble (void);
 /* Generate the assembler code preamble */
 
+void g_forceimport_ll (int Scan);
+/* oocc#216: link printf's (Scan 0) or scanf's (Scan 1) long long conversions,
+** once a file
+*/
+
 void g_fileinfo (const char* Name, unsigned long Size, unsigned long MTime);
 /* If debug info is enabled, place a file info into the source */
 
