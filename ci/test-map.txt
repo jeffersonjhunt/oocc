@@ -27,7 +27,8 @@
 #   models  medium large: NAME@medium, NAME@large for a group or suite with steps in that model
 #   run816  run816 built and its self-test (it is built for any native suite or diff anyway)
 #   profile util/profile's tests (ooprof.py's), a few seconds
-#   none    only the quick steps, which always run: checkstyle, sorted, bin with -Werror, the banner, this map's check
+#   none    only the quick steps, which always run: checkstyle, sorted, bin with -Werror, the banner, this map's check,
+#           changelog_gather and the CHANGELOG check
 #   full    everything, as ci/check.sh with no argument runs it (a change to check.sh itself)
 #
 # The owner's answer (2026-12-08): the native code generator and optimiser choose diff, nothing else does. Its
@@ -60,6 +61,10 @@ ci/check.sh                      full
 ci/test_map.py                   none
 ci/test-map.txt                  none
 ci/check-banner.sh               none
+# the CHANGELOG's fragments (oocc#237): the release's gatherer, its test and the branch's check, all quick steps
+ci/check-changelog.sh            none
+tools/changelog.sh               none
+test/changelog/                  none
 # the style and table checks (checkstyle, sorted: quick steps)
 ci/style/                        none
 ci/remote.sh                     none

@@ -12,7 +12,9 @@ entry in CHANGELOG.md. There are no prebuilt binaries and nothing is uploaded ([
       doc/guide/cc65.md (`__OOCC__`) and doc/guide/ca65.md (`.VERSION`), whose examples give the number
       (major × 0x1000 + minor × 0x100 + patch: 1.0.0 is `0x1000`). `grep` the tree for the old
       version as text and as a number.
-- [ ] **The notes:** CHANGELOG.md's Unreleased section becomes the version's entry, with its date; and the release's
+- [ ] **The notes:** `tools/changelog.sh <version> [<date>]` gathers changelog.d/'s fragments into CHANGELOG.md
+      under the version's heading, by issue number, and removes them (the date given, or `SOURCE_DATE_EPOCH`'s
+      day: never the clock); then the version's summary paragraph, under the heading, by hand; and the release's
       notes, for its Gitea release: what changed since the last release, what is gone, every user-visible rename
       (old and new), what a user of the last release (oodos) must change, the known limits, and how to build it.
 - [ ] **A fresh tree builds:** from `git archive HEAD` in a scratch folder, `make -j8 bin lib` exits 0.

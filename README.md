@@ -5,7 +5,7 @@ oocc is the C toolchain for the OO-2 and its operating system, OODOS 2.x. It com
 assembles and links it, with its own C library.
 
 **Status:** oocc 1.14.0 (2026-12-26, tag `oocc-1.14.0`), the native 65816 toolchain for the OO platforms; what has
-changed since is in [CHANGELOG.md](CHANGELOG.md).
+changed since is in [changelog.d/](changelog.d/README.md), one file a change.
 
 - **A native 65816 code generator**, cc65's only one: native mode with 16-bit registers, calls by `JSL`/`RTL`,
   arguments and locals on the hardware stack, the compiler's registers on the direct page
@@ -43,8 +43,8 @@ and this tree, compares their libraries and the corpus compiled, assembled and l
 Documentation
 -------------
 
-- [CHANGELOG.md](CHANGELOG.md): each release, and what has changed since the last (its Unreleased section, when
-  there is one).
+- [CHANGELOG.md](CHANGELOG.md): each release; what has changed since the last is in
+  [changelog.d/](changelog.d/README.md), one file a change.
   [The 1.0.0 release notes](https://github.com/jeffersonjhunt/oocc/blob/8fe07bbf7adac6787855db93dc7e9852999d0f93/doc/release/1.0.0.md) say what oocc supports, what is gone from cc65, the renames, and what
   a user of the earlier names (oodos) changes; they are also the Gitea release's notes for `oocc-1.0.0`. Later
   releases' notes are their tags' Gitea releases.
