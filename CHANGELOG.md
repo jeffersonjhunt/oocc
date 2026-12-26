@@ -5,6 +5,10 @@ tag's Gitea release.
 
 ## Unreleased
 
+- **`ldiv`** (oocc#210), its 8-byte `ldiv_t` returned by value, by the hidden address, beside `div` and `lldiv`: all
+  three truncate toward zero, as C99 has it, and are modules of their own, so a program that doesn't call them links
+  nothing new. `test/oocc/c/divs.c`, compared with the host's gcc build under run816 and under OODOS, and
+  `test/oocc/c/noll.c`'s maps.
 - **Output redirected to a file that takes no more reports it** (oocc#200). Under OODOS, `stdout`, `stderr` and
   `write()` to 1 and 2 said every byte was written when a redirected output's file was full or its card gone. Now
   `write` gives the bytes OODOS took, or -1, with `errno` OODOS's error (`ENOSPC` for a full volume), and `printf`

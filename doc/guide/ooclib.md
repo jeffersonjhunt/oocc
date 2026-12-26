@@ -33,8 +33,10 @@ their own: a program links `printf`'s when it passes a `long long` to a variadic
 `printf` prints `%lld` as it stands, its 8 bytes consumed, and `scanf` stops there. `%d`, `%ld`, `strtol`, `atoi`
 and `atol` compute in 32 bits, as before, and link no 64-bit code.
 
-What isn't there: floating point (`math.h` and `printf`'s `%f`, `%e` and `%g`, until stage CF), and `ldiv` (which
-returns an 8-byte struct).
+`div`, `ldiv` and `lldiv` (oocc#210) each return their struct by value, `ldiv_t` and `lldiv_t` by the hidden
+address, and truncate toward zero, as C99 has it; each is a module of its own, linked only by a program that calls it.
+
+What isn't there: floating point (`math.h` and `printf`'s `%f`, `%e` and `%g`, until stage CF).
 
 The library's origins, its configuration, the bugs fixed, its choices where C leaves one, and its known limits are
 in [libsrc/ooclib/README.md](../../libsrc/ooclib/README.md). What an OODOS program links, its files, console, heap and
