@@ -1160,6 +1160,14 @@ static unsigned FunctionArgListOpen (FuncDesc* Func, ExprDesc* ED, unsigned* Pul
             TypeConversion (&Expr, Param->Type);
         } else {
             TypeConversion (&Expr, StdConversion (Expr.Type));
+            /* oocc#216 (D5): an unnamed long long, or pointer to one, links
+            ** printf's or scanf's 64-bit conversions, whatever the function
+            */
+            if (IsRankLongLong (Expr.Type)) {
+                g_forceimport_ll (0);
+            } else if (IsClassPtr (Expr.Type) && IsRankLongLong (Indirect (Expr.Type))) {
+                g_forceimport_ll (1);
+            }
         }
         if (IsPassByRefType (Expr.Type)) {
             /* 1.5: copied into the frame, never into A (and X) */

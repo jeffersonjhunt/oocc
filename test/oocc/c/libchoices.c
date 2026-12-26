@@ -1,8 +1,9 @@
 /* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
 /* oocc C1(e1): the native library's choices where it differs from PDCLib's or C leaves one open, as cc65 makes
 ** them (plans/c1e-libc.md, answer 6 and review round 1): EXIT_FAILURE is 1; wchar_t is char, as cc65's L"..."
-** is a char array; the case-blind compares fold to upper case, so "_" sorts after "a"; with no long long, "%lld"
-** is a bad conversion that printf prints as it stands and scanf stops at; and snprintf ends output cut short in
+** is a char array; the case-blind compares fold to upper case, so "_" sorts after "a"; in a program that passes no
+** long long (or pointer to one) to a variadic function, which links no 64-bit conversions (oocc#216), "%lld" is a
+** bad conversion that printf prints as it stands and scanf stops at; and snprintf ends output cut short in
 ** plain text with a null character; and "%hhd" converts through signed char, though char is unsigned here.
 ** expect: 42 */
 #include <stddef.h>

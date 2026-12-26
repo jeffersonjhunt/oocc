@@ -51,14 +51,8 @@ int main( void )
 {
     FILE * fh;
     char buffer[100];
-#ifndef _OOCLIB_NO_LLONG
     unsigned long long max = ULLONG_MAX;
     sprintf( buffer, "%llu", max );
-#else
-    /* oocc: no long long; ULONG_MAX overflows strtol() as well */
-    unsigned long max = ULONG_MAX;
-    sprintf( buffer, "%lu", max );
-#endif
     TESTCASE( ( fh = freopen( testfile, "wb+", stderr ) ) != NULL );
     TESTCASE( strtol( buffer, NULL, 10 ) == LONG_MAX );
     perror( "Test" );

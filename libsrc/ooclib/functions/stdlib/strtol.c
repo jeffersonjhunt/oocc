@@ -24,11 +24,11 @@ long int strtol( const char * s, char ** endptr, int base )
 
     if ( sign == '+' )
     {
-        rc = ( long int )_OOCLIB_strtox_main( &p, ( unsigned )base, ( uintmax_t )LONG_MAX, ( uintmax_t )LONG_MAX, &sign );
+        rc = ( long int )_OOCLIB_strtox_main( &p, ( unsigned )base, ( _OOCLIB_uxmax_t )LONG_MAX, ( _OOCLIB_uxmax_t )LONG_MAX, &sign );
     }
     else
     {
-        rc = ( long int )_OOCLIB_strtox_main( &p, ( unsigned )base, ( uintmax_t )( unsigned long )LONG_MIN, ( ( uintmax_t )LONG_MAX + 1 ), &sign );
+        rc = ( long int )_OOCLIB_strtox_main( &p, ( unsigned )base, ( _OOCLIB_uxmax_t )( unsigned long )LONG_MIN, ( ( _OOCLIB_uxmax_t )LONG_MAX + 1 ), &sign );
     }
 
     if ( endptr != NULL )

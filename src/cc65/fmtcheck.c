@@ -107,14 +107,17 @@ static unsigned IntSize (const char* Len)
         return SizeOf (type_int);
     } else if (strcmp (Len, "hh") == 0) {
         return SIZEOF_CHAR;
-    } else if (strcmp (Len, "l") == 0 || strcmp (Len, "j") == 0) {
+    } else if (strcmp (Len, "l") == 0) {
         return SizeOf (type_long);
+    } else if (strcmp (Len, "ll") == 0 || strcmp (Len, "j") == 0) {
+        /* oocc#216: long long, and intmax_t, which is long long (D2) */
+        return 8;
     } else if (strcmp (Len, "z") == 0) {
         return SizeOf (type_size_t);
     } else if (strcmp (Len, "t") == 0) {
         return SizeOf (type_int);
     }
-    /* ll and L: oocc has no long long, nor long double */
+    /* L: oocc has no long double */
     return 0;
 }
 
@@ -278,6 +281,7 @@ static const char* IntName (unsigned Size)
         case 1:  return "an 8-bit 'char'";
         case 2:  return "a 16-bit 'int'";
         case 4:  return "a 32-bit 'long'";
+        case 8:  return "a 64-bit 'long long'";
         default: return "an integer";
     }
 }

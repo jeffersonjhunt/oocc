@@ -62,15 +62,9 @@ _OOCLIB_PUBLIC long double strtold( const char * _OOCLIB_restrict nptr, char ** 
    uintmax_t, if the long long versions do not suit your needs.
 */
 _OOCLIB_PUBLIC long int strtol( const char * _OOCLIB_restrict nptr, char ** _OOCLIB_restrict endptr, int base );
-/* oocc: no long long */
-#ifndef _OOCLIB_NO_LLONG
 _OOCLIB_PUBLIC long long int strtoll( const char * _OOCLIB_restrict nptr, char ** _OOCLIB_restrict endptr, int base );
-#endif
 _OOCLIB_PUBLIC unsigned long int strtoul( const char * _OOCLIB_restrict nptr, char ** _OOCLIB_restrict endptr, int base );
-/* oocc: no long long */
-#ifndef _OOCLIB_NO_LLONG
 _OOCLIB_PUBLIC unsigned long long int strtoull( const char * _OOCLIB_restrict nptr, char ** _OOCLIB_restrict endptr, int base );
-#endif
 
 /* These functions are the equivalent of (int)strtol( nptr, NULL, 10 ),
    strtol( nptr, NULL, 10 ) and strtoll(nptr, NULL, 10 ) respectively, with the
@@ -82,10 +76,7 @@ _OOCLIB_PUBLIC unsigned long long int strtoull( const char * _OOCLIB_restrict np
 */
 _OOCLIB_PUBLIC int atoi( const char * nptr );
 _OOCLIB_PUBLIC long int atol( const char * nptr );
-/* oocc: no long long */
-#ifndef _OOCLIB_NO_LLONG
 _OOCLIB_PUBLIC long long int atoll( const char * nptr );
-#endif
 
 /* Pseudo-random sequence generation functions */
 
@@ -244,10 +235,7 @@ _OOCLIB_PUBLIC void qsort( void * base, size_t nmemb, size_t size, int ( *compar
 */
 _OOCLIB_PUBLIC int abs( int j );
 _OOCLIB_PUBLIC long int labs( long int j );
-/* oocc: no long long */
-#ifndef _OOCLIB_NO_LLONG
 _OOCLIB_PUBLIC long long int llabs( long long int j );
-#endif
 
 /* These structures each have a member quot and a member rem, of type int (for
    div_t), long int (for ldiv_t) and long long it (for lldiv_t) respectively.
@@ -256,10 +244,7 @@ _OOCLIB_PUBLIC long long int llabs( long long int j );
 */
 typedef struct _OOCLIB_div_t     div_t;
 typedef struct _OOCLIB_ldiv_t   ldiv_t;
-/* oocc: no long long */
-#ifndef _OOCLIB_NO_LLONG
 typedef struct _OOCLIB_lldiv_t lldiv_t;
-#endif
 
 /* Return quotient (quot) and remainder (rem) of an integer division in one of
    the structs above.
@@ -268,10 +253,7 @@ _OOCLIB_PUBLIC div_t div( int numer, int denom );
 #ifndef _OOCLIB_NO_BIG_STRUCT_VALUE /* oocc: 8 bytes by value */
 _OOCLIB_PUBLIC ldiv_t ldiv( long int numer, long int denom );
 #endif
-/* oocc: no long long */
-#ifndef _OOCLIB_NO_LLONG
 _OOCLIB_PUBLIC lldiv_t lldiv( long long int numer, long long int denom );
-#endif
 
 /* TODO: Multibyte / wide character conversion functions */
 
