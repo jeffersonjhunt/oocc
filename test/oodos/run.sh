@@ -72,7 +72,8 @@
 #
 # STDIOERR.816 (stdio_errors.c; oocc#225), on a volume of its own and against stdio_errors.txt, by the same full volume:
 # stdio's error paths. test_stdio_fwrite_lbf_short_flush: a line-buffered fwrite whose flush the volume cuts short,
-# the rest written once room is made, each byte once. test_stdio_clearerr_after_failed_flush: stdout's buffer full
+# the rest written once room is made, each byte once. test_stdio_vfprintf_failed_flush: a printf whose conversion's
+# putc fails its flush is EOF, and its verbatim bytes after it aren't stored past the buffer. test_stdio_clearerr_after_failed_flush: stdout's buffer full
 # and its flush failed, then clearerr, fputc, puts and printf: each EOF, and nothing stored past the buffer.
 # test_stdio_fclose_failed_flush: fclose whose flush fails, or whose close does (a handle the errors stream was,
 # short), is EOF, and the stream closed: its handle EBADF, and fopen a stream round after round.
@@ -363,8 +364,8 @@ if ! cmp -s "$H/short_stdout.txt" "$OUT/short.txt"; then
     fail=1
 fi
 
-# test_stdio_fwrite_lbf_short_flush, test_stdio_clearerr_after_failed_flush and test_stdio_fclose_failed_flush
-# (oocc#225): stdio's error paths, on a volume of their own (filled by the program): COM1 must be stdio_errors.txt
+# test_stdio_fwrite_lbf_short_flush, test_stdio_vfprintf_failed_flush, test_stdio_clearerr_after_failed_flush and
+# test_stdio_fclose_failed_flush (oocc#225): stdio's error paths, on a volume of their own (filled by the program): COM1 must be stdio_errors.txt
 "$W/mkfs.oofs" -q -s 256K -b 1024 -n 2048 -L Errors -T 2026-12-04T12:00:00 "$W/ERRORS.IMG"
 printf 'STDIOERR.816\n' >"$W/ERRLIST.TXT"
 for f in RUNNER.816 STDIOERR.816; do "$W/oofs" "$W/ERRORS.IMG" cp "$W/$f" ":/$f"; done
