@@ -67,6 +67,7 @@
 #include "segments.h"
 #include "seqpoint.h"
 #include "shift.h"
+#include "stackptr.h"
 #include "standard.h"
 #include "symtab.h"
 #include "typeconv.h"
@@ -206,6 +207,8 @@ static struct {
     int           Offs;         /* cc65's stack offset of the object */
     unsigned      Label;        /* oocc#122: or a static's label (Static) */
     int           Static;
+    int           Tmp;          /* oocc#213: or a compound literal's object */
+    unsigned      Id;           /* in the frame of temporaries (g_tmplitbegin) */
 } AutoInit;
 
 
@@ -932,7 +935,9 @@ static void DefineOrStore (ExprDesc* Expr, const Type* T, int Run)
         unsigned long At = Image->Cur;
         InitPiece* P = NewPiece (IP_ZERO, At, SizeOf (T));
         LoadExpr (CF_NONE, Expr);
-        if (AutoInit.Static) {
+        if (AutoInit.Tmp) {
+            g_puttmp (CG_TypeOf (T) | CF_NOKEEP, AutoInit.Id, (unsigned) At);
+        } else if (AutoInit.Static) {
             ExprDesc To;
             ED_Init (&To);
             To.Flags = E_LOC_STATIC | E_RTYPE_LVAL;
@@ -1870,6 +1875,8 @@ unsigned ParseAutoInit (Type* T, int Offs)
     AutoInit.Offs   = Offs;
     AutoInit.Static = 0;
     AutoInit.Label  = 0;
+    AutoInit.Tmp    = 0;
+    AutoInit.Id     = 0;
     Size = ParseInit (T);
     AutoInit.Active = 0;
     return Size;
@@ -1938,15 +1945,15 @@ void ParseCompoundLiteral (const Type* Spec, ExprDesc* Expr)
 ** 6.5.2.5), the current token its '{'. Expr is made the object, an lvalue:
 ** an array of unknown size takes its size from the list. At file scope, or
 ** in a static's initializer, the object is static and its elements must be
-** constant. In a function it is a static object too, set again each time the
-** literal is evaluated: a copy of its constant elements, then a store of each
-** that isn't (C has it automatic: a recursive call, or an interrupt, that
-** evaluates the same literal while an outer one's object is in use shares
-** it; doc/guide/cc65.md).
+** constant. oocc#213: in a function it is automatic, as C has it: its object
+** is a place of its own in the function's frame of temporaries, made at the
+** function's entry with a size put in at its exit, so each call has its own,
+** and a literal anywhere in an expression (an argument after others pushed)
+** has one (g_tmplit). It is set at each evaluation by a copy of its constant
+** elements, then a store of each that isn't.
 */
 {
     Type*       T     = TypeDup (Spec);
-    unsigned    Label = GetLocalDataLabel ();
     unsigned    Size;
 
     /* What the literal's parse changes of an initializer it is within */
@@ -1956,6 +1963,8 @@ void ParseCompoundLiteral (const Type* Spec, ExprDesc* Expr)
     int         SavedOffs   = AutoInit.Offs;
     unsigned    SavedLabel  = AutoInit.Label;
     int         SavedStatic = AutoInit.Static;
+    int         SavedTmp    = AutoInit.Tmp;
+    unsigned    SavedId     = AutoInit.Id;
 
     /* In sizeof, its type alone: no data is written, and its code goes */
     int         Uneval = ED_IsUneval (Expr);
@@ -1970,8 +1979,10 @@ void ParseCompoundLiteral (const Type* Spec, ExprDesc* Expr)
     if (CurrentFunc == 0 || (Image != 0 && !AutoInit.Active)) {
 
         /* Static, its elements constant: its data after anything being made */
+        unsigned  Label = GetLocalDataLabel ();
         segment_t Seg = IsQualConst (GetBaseElementType (T))? SEG_RODATA : SEG_DATA;
         AutoInit.Active = 0;
+        AutoInit.Tmp    = 0;
         PushImage (0);
         Size = LiteralInit (T, IS_Get (&Standard) == STD_CC65);
         if (Uneval) {
@@ -1980,33 +1991,54 @@ void ParseCompoundLiteral (const Type* Spec, ExprDesc* Expr)
             AddPending (PopImage (), Seg, Label, Size);
         }
 
+        /* The object: a static's lvalue */
+        Expr->Flags    = (Expr->Flags & E_MASK_EVAL) | E_LOC_STATIC | E_RTYPE_LVAL;
+        Expr->Name     = Label;
+
     } else {
 
         /* Set at each evaluation: its constant elements' image copied (the
         ** copy put before the stores of those that aren't, as for a local
-        ** aggregate: locals.c)
+        ** aggregate: locals.c). Its size, so its place, is known once its
+        ** list is read (an array of unknown size): the stores made in it
+        ** have a placeholder for the place, put in then. Its object is made
+        ** after anything the list's elements made in the frame.
         */
         unsigned InitLabel = GetLocalDataLabel ();
+        unsigned At;
+        int      SP;
         CodeMark AfterSpace, BeforeCopy, AfterCopy;
         InitImage* I;
         AutoInit.Active = 1;
-        AutoInit.Static = 1;
-        AutoInit.Label  = Label;
+        AutoInit.Static = 0;
+        AutoInit.Tmp    = 1;
         AutoInit.Offs   = 0;
+        AutoInit.Label  = 0;
+        AutoInit.Id     = g_tmplitbegin ();
         GetCodePos (&AfterSpace);
+        SP = StackPtr;
         PushImage (0);
         Size = LiteralInit (T, 0);
         I = PopImage ();
         if (Uneval) {
             DiscardImage (I);
+            At = 0;
         } else {
             AddPending (I, SEG_RODATA, InitLabel, Size);
-            AddPending (0, SEG_BSS, Label, Size);
+            At = g_tmplit (Size);
         }
+        g_tmplitplace (AutoInit.Id, At);
+        /* (The copy's operand is made here for the place it moves to) */
+        CHECK (StackPtr == SP);
         GetCodePos (&BeforeCopy);
-        g_initstatic (InitLabel, Label, Size);
+        g_inittmp (InitLabel, At, Size);
         GetCodePos (&AfterCopy);
         MoveCodeAhead (&BeforeCopy, &AfterCopy, &AfterSpace);
+
+        /* The object: an lvalue at the address in the primary */
+        g_tmpspaceaddr (At);
+        Expr->Flags    = (Expr->Flags & E_MASK_EVAL) | E_LOC_EXPR | E_RTYPE_LVAL;
+        Expr->Name     = 0;
     }
 
     ElemStart       = SavedStart;
@@ -2015,10 +2047,9 @@ void ParseCompoundLiteral (const Type* Spec, ExprDesc* Expr)
     AutoInit.Offs   = SavedOffs;
     AutoInit.Label  = SavedLabel;
     AutoInit.Static = SavedStatic;
+    AutoInit.Tmp    = SavedTmp;
+    AutoInit.Id     = SavedId;
 
-    /* The object: a static's lvalue, an array its first element's address */
-    Expr->Flags    = (Expr->Flags & E_MASK_EVAL) | E_LOC_STATIC | E_RTYPE_LVAL;
-    Expr->Name     = Label;
     Expr->IVal     = 0;
     Expr->Type     = T;
     Expr->Sym      = 0;
