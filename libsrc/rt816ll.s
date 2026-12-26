@@ -6,7 +6,9 @@
 ; - The shifts: the value in rq, the count in A (taken modulo 64: C leaves a count of 64 or more undefined). They
 ;   read none of r0 to r3 and keep them.
 ; - Multiply, divide and remainder (stage 2): the left operand in r0 and r1 (r0 its low half), the right in rq.
-;   They change r0 to r3. A divisor of 0 gives what the loop gives (C leaves it undefined).
+;   They change r0 to r3. A divisor of 0 gives a quotient of all ones and the dividend as the remainder, as
+;   rt816.s's 16- and 32-bit helpers do (C leaves it undefined); signed, both are the unsigned ones of the
+;   operands' magnitudes, their signs then fixed as for any other divisor.
 
         .setcpu "65816"
         .a16
@@ -136,7 +138,26 @@ n816_mul64:
 ; the quotient's bits into the dividend's bottom. Whole words of 0 at the dividend's top are skipped first, a
 ; word a time, so a small dividend takes few passes. The remainder's 65th bit, which a divisor over 2^63 can
 ; give, is the carry out of the shift: with it set the remainder is over the divisor.
-udiv:   stz     r2
+udiv:   lda     rq                      ; a divisor of 0 (code review CR-2): the quotient all ones, the
+        ora     rq+2                    ; remainder the dividend, whatever the dividend's size (the loop
+        ora     rq+4                    ; after the skip would give ones only for the words it passed)
+        ora     rq+6
+        bne     @go
+        lda     r0
+        sta     r2
+        lda     r0+2
+        sta     r2+2
+        lda     r1
+        sta     r3
+        lda     r1+2
+        sta     r3+2
+        lda     #$FFFF
+        sta     r0
+        sta     r0+2
+        sta     r1
+        sta     r1+2
+        rts
+@go:    stz     r2
         stz     r2+2
         stz     r3
         stz     r3+2

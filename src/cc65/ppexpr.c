@@ -495,15 +495,18 @@ static void PPhie7 (PPExpr* Expr)
 
         /* Evaluate */
         if (PPEvaluationEnabled && !PPEvaluationFailed) {
-            /* For now we use 32-bit integer types for PP integer constants */
+            /* oocc#123: #if's values are IValT, 64 bits, as its other
+            ** arithmetic is (code review CR-1): the counts are limited at
+            ** 64, so (0x123456789 >> 32) == 1 and 1LL << 40 is not 0
+            */
             if ((Rhs.Flags & PPEXPR_UNSIGNED) != 0) {
-                if ((UIValT) Rhs.IVal > LONG_BITS) {
-                    Rhs.IVal = (long)LONG_BITS;
+                if ((UIValT) Rhs.IVal > IVAL_BITS) {
+                    Rhs.IVal = (IValT) IVAL_BITS;
                 }
-            } else if (Rhs.IVal > (long)LONG_BITS) {
-                Rhs.IVal = (long)LONG_BITS;
-            } else if (Rhs.IVal < -(long)LONG_BITS) {
-                Rhs.IVal = -(long)LONG_BITS;
+            } else if (Rhs.IVal > (IValT) IVAL_BITS) {
+                Rhs.IVal = (IValT) IVAL_BITS;
+            } else if (Rhs.IVal < -(IValT) IVAL_BITS) {
+                Rhs.IVal = -(IValT) IVAL_BITS;
             }
 
             /* Positive count for left-shift and negative for right-shift. So
@@ -516,25 +519,25 @@ static void PPhie7 (PPExpr* Expr)
 
             /* Evaluate the result */
             if ((Expr->Flags & PPEXPR_UNSIGNED) != 0) {
-                if (Rhs.IVal >= (long)LONG_BITS) {
+                if (Rhs.IVal >= (IValT) IVAL_BITS) {
                     PPWarning ("Integer overflow in preprocessor expression");
                     Expr->IVal = 0;
                 } else if (Rhs.IVal > 0) {
                     Expr->IVal = (IValT) ((UIValT) Expr->IVal << Rhs.IVal);
-                } else if (Rhs.IVal <= -(long)LONG_BITS) {
+                } else if (Rhs.IVal <= -(IValT) IVAL_BITS) {
                     Expr->IVal = 0;
                 } else if (Rhs.IVal < 0) {
                     Expr->IVal = (IValT) ((UIValT) Expr->IVal >> -Rhs.IVal);
                 }
             } else {
                 /* -1 for sign bit */
-                if (Rhs.IVal >= (long)(LONG_BITS - 1)) {
+                if (Rhs.IVal >= (IValT) (IVAL_BITS - 1)) {
                     PPWarning ("Integer overflow in preprocessor expression");
                     Expr->IVal = 0;
                 } else if (Rhs.IVal > 0) {
                     /* (oocc#123: in unsigned bits, no host overflow) */
                     Expr->IVal = (IValT) ((UIValT) Expr->IVal << Rhs.IVal);
-                } else if (Rhs.IVal <= -(long)LONG_BITS) {
+                } else if (Rhs.IVal <= -(IValT) IVAL_BITS) {
                     Expr->IVal = Expr->IVal >= 0 ? 0 : -1;
                 } else if (Rhs.IVal < 0) {
                     Expr->IVal = Expr->IVal >> -Rhs.IVal;

@@ -31,6 +31,7 @@ typedef unsigned long long  UIValT;     /* the same, unsigned: what folding comp
 #define IVAL_MIN    (-0x7FFFFFFFFFFFFFFFLL - 1)
 #define IVAL_MAX    0x7FFFFFFFFFFFFFFFLL
 #define UIVAL_MAX   0xFFFFFFFFFFFFFFFFULL
+#define IVAL_BITS   64      /* their width, in bits */
 
 /* The compiler needs 64 bits here: a host with a narrower long long can't
 ** build it

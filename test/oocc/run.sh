@@ -59,7 +59,8 @@
 # test/oocc/err/port32byte.c must warn on each line it marks, and port32byteok.c on none (oocc#175: a wider value into
 # a one-byte enum), and neither with --int-enums.
 # c/intenums.c runs again compiled with --int-enums -DINT_ENUMS, and built so by cl65, every enum type int (oocc#173);
-# so does c/negenums.c, negative enum constants followed by implied ones (oocc#180), but not through cl65;
+# so does c/negenums.c, negative enum constants followed by implied ones (oocc#180), but not through cl65; and
+# c/llconst.c under --standard c99 -DSTD_C99 (oocc#123), its unsuffixed decimals over 2^31 - 1 long long;
 # test/oocc/err/intenums.c must warn under --int-enums on each line it marks, an enum that can't be int, and on none
 # without it or with -W -int-enums.
 # test/oocc/err/llerr.c must be refused on each line it marks, and test/oocc/err/llwarn.c compile under --standard
@@ -234,6 +235,16 @@ for n in intenums negenums; do
         fail=$((fail + 1))
     fi
 done
+# oocc#123 (code review CR-3): c/llconst.c again under --standard c99, its unsuffixed decimals from 2^31 to 2^32 - 1
+# long long (decision 13)
+cp "$H/c/llconst.c" "$W/intenums/llconst-c99.c"
+ONE_OPTS="--standard c99 -DSTD_C99"
+if one "$W/intenums/llconst-c99.c" 42; then
+    pass=$((pass + 1))
+else
+    echo "c/llconst.c, --standard c99: failed (above)"
+    fail=$((fail + 1))
+fi
 ONE_OPTS=
 if [ $((pass + fail)) -eq 0 ]; then
     echo "FAIL: no native tests found in $H/c"

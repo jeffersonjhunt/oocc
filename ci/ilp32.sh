@@ -8,8 +8,9 @@
 # (ci/ilp32.Dockerfile: Alpine, musl; long 32 bits, int 32 as on the host, so it is no substitute for
 # test/oodos/cc.sh, whose CC65.816 has OODOS's 16-bit int) with -Werror=format (src/Makefile) and the shift and
 # signed-overflow sanitizers trapping, and compiles with it, in the container, every C file of test/corpus/ref, val
-# and misc, test/oocc/c and err, and test/oodos, each in cc.sh's three ways (-t oodos -O, -t oodos, -O; each with -I
-# include). BINDIR's cc65 compiles the same here, the same ways. The assembly, the messages and the exit code of
+# and misc, test/oocc/c and err, and test/oodos, each in cc.sh's three ways (-t oodos -O, -t oodos, -O) and a
+# fourth, --standard c99 -O, for the scanner's C99-only paths (an unsuffixed decimal over 2^31 - 1 is long long
+# there: code review CR-3); each with -I include. BINDIR's cc65 compiles the same here, the same ways. The assembly, the messages and the exit code of
 # every compile must be the same, byte for byte; a sanitizer's trap is an exit code no host compile gives.
 #
 # Nothing is installed or mounted: the tree goes into the image build as a tar on stdin (src, include, test and this
@@ -28,15 +29,15 @@ if [ "${1:-}" = --compile ]; then
     OUT=$3
     { find test/corpus/ref test/corpus/val test/corpus/misc -name '*.c' -type f
       ls test/oocc/c/*.c test/oocc/err/*.c test/oodos/*.c; } | LC_ALL=C sort >"$OUT.files"
-    for w in 1 2 3; do
+    for w in 1 2 3 4; do
         while read -r f; do
             mkdir -p "$OUT/$w/$(dirname "$f")"
         done <"$OUT.files"
     done
     # one compile a line, WAY FILE (no path has a space): two words a compile
-    for w in 1 2 3; do sed "s/^/$w /" "$OUT.files"; done |
+    for w in 1 2 3 4; do sed "s/^/$w /" "$OUT.files"; done |
         xargs -P "$(nproc 2>/dev/null || echo 4)" -n 2 sh -c '
-            case $3 in 1) o="-t oodos -O" ;; 2) o="-t oodos" ;; 3) o="-O" ;; esac
+            case $3 in 1) o="-t oodos -O" ;; 2) o="-t oodos" ;; 3) o="-O" ;; 4) o="--standard c99 -O" ;; esac
             set +e
             # shellcheck disable=SC2086 # o is words
             "$1" $o -I include -o "$2/$3/$4.s" "$4" >"$2/$3/$4.msg" 2>&1

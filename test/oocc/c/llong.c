@@ -7,7 +7,9 @@
 ** conversions, which must still consume its argument; then the usual conversions between long long and the
 ** narrower types, conversion to _Bool and the truth of values with only a high word set, i[p], deferred
 ** operations while rq is live, (in LARGE) pointers made long longs and back, variadic long longs, a call through
-** a function pointer, slots mixed with an 8-byte struct, and discarded results. expect: 42 */
+** a function pointer, slots mixed with an 8-byte struct, and discarded results; and a divisor of 0, which the
+** runtime's helpers answer as the 16- and 32-bit ones do, whatever the dividend's size (code review CR-2): the
+** quotient all ones, the remainder the dividend, their signs fixed as for any divisor (rt816ll.s). expect: 42 */
 
 #include <limits.h>
 #include <stdarg.h>
@@ -18,6 +20,8 @@ typedef long long ll;
 typedef unsigned long long ull;
 
 static ll g = 0x0123456789ABCDEFLL;
+static ull zu = 5, uzero = 0, big = 0x8000000000000001ULL;
+static ll zs = 5, szero = 0;
 static ull ug = 0xFFFFFFFFFFFFFFFFULL;
 static ll garr[3] = { 1, -2, 0x100000000LL };
 static struct s { char c; ll v; int i; } gs = { 'x', -5, 7 };
@@ -291,6 +295,13 @@ int main (void)
         drop (vsum (1, 7LL));
         if (vsum (1, 7LL) != 7) return 131;
     }
+
+    /* a divisor of 0: the dividends small and large, so that the helper's skip of a dividend's top zero words
+    ** can't change the answer */
+    if (zu / uzero != ULLONG_MAX || 0x123456789ULL / uzero != ULLONG_MAX) return 132;
+    if (big / uzero != ULLONG_MAX || zu % uzero != 5 || big % uzero != big) return 133;
+    if (zs / szero != -1 || zs % szero != 5) return 134;
+    if (-zs / szero != 1 || -zs % szero != -5) return 135;
 
     return 42;
 }
