@@ -1,0 +1,151 @@
+/* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
+/* oocc#122: C99's designated initializers (6.7.8). (a) the issue's examples; (b) elements given out of order and a
+** nested designator; (c) positional elements after a designator, at the deepest level it reached and then upward, and
+** a designator in a level without braces going back to the braced one; (d) a later initializer over an earlier one,
+** only the subobject it names; (e) arrays of unknown size, their count the highest index given; (f) unions; (g)
+** bit-fields designated out of order, one given twice, an unnamed one between them left 0; (h) strings and addresses
+** at their places; (i) automatic aggregates with computed elements out of order and one overridden, made again on
+** each pass of a loop, the bytes around them untouched. Each check returns its own number; all pass: 0. The host's
+** gcc -std=c99 builds it too and must exit 0. expect: 0 */
+
+#include <string.h>
+
+struct p { int x, y; };
+struct pa { struct p a; int z; };
+struct three { char c; long l; int i; };
+union u { int i; char c; long l; };
+struct withu { int tag; union u v; int after; };
+struct bits { unsigned a : 3; unsigned : 2; unsigned b : 4; unsigned c : 5; int d; };
+struct named { char name[4]; int n; };
+struct fp { int (*f) (int); const char* s; int* q; };
+
+static int g = 7;
+static int inc (int v) { return v + 1; }
+static int f (int v) { return v * 10; }
+
+/* (a) */
+static struct p a1 = { .y = 2, .x = 1 };
+static int a2[4] = { [2] = 5 };
+
+/* (b) */
+static int b1[4] = { [1] = 1, [3] = 3 };
+static struct p b2[3] = { [1].y = 3, [0] = { .x = 1 } };
+static long b3[3] = { [2] = 0x12345678L, [0] = -2L };
+
+/* (c) */
+static int c1[5] = { [2] = 5, 6 };
+static struct pa c2 = { .a.x = 1, 2, 3 };
+static struct p c3[3] = { { 1, 2 }, [2].x = 5, 6, [1] = { 7 } };
+static int c4[2][3] = { [0][1] = 1, 2, 3, [1][0] = 4 };
+
+/* (d) */
+static int d1[3] = { [1] = 1, [1] = 2 };
+static struct pa d2 = { .a = { 1, 2 }, .a.y = 9 };
+static int d3[3] = { [1] = 5, [0] = 1, 2 };
+static struct three d4 = { .l = 0x11223344L, .c = 'q', .l = 5 };
+
+/* (e) */
+static int e1[] = { [9] = 1 };
+static int e2[] = { 1, [5] = 2, 3 };
+static char e3[] = { [3] = 'z', [1] = 'y' };
+static unsigned esizes[3] = { sizeof e1 / sizeof e1[0], sizeof e2 / sizeof e2[0], sizeof e3 };
+
+/* (f) */
+static union u f1 = { .c = 'x' };
+static struct withu f2 = { .v.l = 0x01020304L, .after = 4, .tag = 1 };
+static union u f3 = { .i = 1, .c = 'k' };
+
+/* (g) */
+static struct bits g1 = { .c = 21, .a = 5, .d = -1, .b = 9 };
+static struct bits g2 = { .b = 3, .b = 12 };
+static struct bits g3 = { 6, 7, 30, 8 };
+static struct bits g4 = { .b = 15, 31 };
+
+/* (h) */
+static struct named h1 = { .n = 3, .name = "ab" };
+static char h2[4][3] = { [2] = "xy", [0] = "a" };
+static const char* h3[3] = { [2] = "two", [0] = "str" };
+static int* h4[3] = { [2] = &g, [1] = 0 };
+static struct fp h5 = { .q = &g, .f = inc, .s = "s" };
+
+static int statics (void)
+{
+    unsigned i;
+
+    if (a1.x != 1 || a1.y != 2) return 1;
+    if (a2[0] != 0 || a2[1] != 0 || a2[2] != 5 || a2[3] != 0) return 2;
+
+    if (b1[0] != 0 || b1[1] != 1 || b1[2] != 0 || b1[3] != 3) return 3;
+    if (b2[0].x != 1 || b2[0].y != 0 || b2[1].x != 0 || b2[1].y != 3 || b2[2].x != 0 || b2[2].y != 0) return 4;
+    if (b3[0] != -2L || b3[1] != 0 || b3[2] != 0x12345678L) return 5;
+
+    if (c1[1] != 0 || c1[2] != 5 || c1[3] != 6 || c1[4] != 0) return 6;
+    if (c2.a.x != 1 || c2.a.y != 2 || c2.z != 3) return 7;
+    if (c3[0].x != 1 || c3[0].y != 2 || c3[1].x != 7 || c3[1].y != 0 || c3[2].x != 5 || c3[2].y != 6) return 8;
+    if (c4[0][0] != 0 || c4[0][1] != 1 || c4[0][2] != 2 || c4[1][0] != 4 || c4[1][1] != 0 || c4[1][2] != 0) return 9;
+
+    if (d1[0] != 0 || d1[1] != 2 || d1[2] != 0) return 10;
+    if (d2.a.x != 1 || d2.a.y != 9 || d2.z != 0) return 11;
+    if (d3[0] != 1 || d3[1] != 2 || d3[2] != 0) return 12;
+    if (d4.c != 'q' || d4.l != 5 || d4.i != 0) return 13;
+
+    if (esizes[0] != 10 || e1[9] != 1) return 14;
+    for (i = 0; i < 9; ++i) {
+        if (e1[i] != 0) return 15;
+    }
+    if (esizes[1] != 7 || e2[0] != 1 || e2[1] != 0 || e2[5] != 2 || e2[6] != 3) return 16;
+    if (esizes[2] != 4 || e3[0] != 0 || e3[1] != 'y' || e3[2] != 0 || e3[3] != 'z') return 17;
+
+    if (f1.c != 'x') return 18;
+    if (f2.tag != 1 || f2.v.l != 0x01020304L || f2.after != 4) return 19;
+    if (f3.c != 'k') return 20;
+
+    if (g1.a != 5 || g1.b != 9 || g1.c != 21 || g1.d != -1) return 21;
+    if (g2.a != 0 || g2.b != 12 || g2.c != 0 || g2.d != 0) return 22;
+    if (g3.a != 6 || g3.b != 7 || g3.c != 30 || g3.d != 8) return 23;
+    if (g4.a != 0 || g4.b != 15 || g4.c != 31 || g4.d != 0) return 24;
+
+    if (strcmp (h1.name, "ab") != 0 || h1.n != 3) return 25;
+    if (strcmp (h2[0], "a") != 0 || h2[1][0] != 0 || strcmp (h2[2], "xy") != 0 || h2[3][0] != 0) return 26;
+    if (strcmp (h3[0], "str") != 0 || h3[1] != 0 || strcmp (h3[2], "two") != 0) return 27;
+    if (h4[0] != 0 || h4[1] != 0 || h4[2] != &g || *h4[2] != 7) return 28;
+    if (h5.f (1) != 2 || strcmp (h5.s, "s") != 0 || h5.q != &g) return 29;
+    return 0;
+}
+
+/* (i) */
+static int autos (int k)
+{
+    char guard1 = 0x11;
+    struct p ap = { .y = f (k), .x = 1 };
+    char guard2 = 0x22;
+    int arr[5] = { [3] = f (k + 1), [1] = k, [3] = 4, [0] = inc (k) };
+    char guard3 = 0x33;
+    struct pa pa = { .z = k, .a.y = f (k), .a.x = k + 2, .a.y = 6 };
+    struct three t = { .i = inc (k), .c = (char) k, .l = (long) k * 3 };
+    struct bits bt = { .d = k, .b = (unsigned) 3, .a = 1 };
+
+    if (guard1 != 0x11 || guard2 != 0x22 || guard3 != 0x33) return 30;
+    if (ap.x != 1 || ap.y != k * 10) return 31;
+    if (arr[0] != k + 1 || arr[1] != k || arr[2] != 0 || arr[3] != 4 || arr[4] != 0) return 32;
+    if (pa.a.x != k + 2 || pa.a.y != 6 || pa.z != k) return 33;
+    if (t.c != (char) k || t.l != (long) k * 3 || t.i != k + 1) return 34;
+    if (bt.a != 1 || bt.b != 3 || bt.c != 0 || bt.d != k) return 35;
+    return 0;
+}
+
+int main (void)
+{
+    int r = statics ();
+    int k;
+    if (r != 0) {
+        return r;
+    }
+    for (k = 1; k < 4; ++k) {
+        r = autos (k);
+        if (r != 0) {
+            return r;
+        }
+    }
+    return 0;
+}
