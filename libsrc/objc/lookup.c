@@ -2,9 +2,10 @@
 /*
 ** oocc 2.0's groundwork (oocc#117): the messenger's miss (msgsend.s), written
 ** from doc/design/objc-message-send.md (sections 3 and 4). _objc_lookup finds
-** a method by its selector (class_getInstanceMethod, getmethod.c: a class's
-** categories' method lists, then its own, then its superclass's in the same
-** way and up; a metaclass's are its class's categories' class methods),
+** a method by its selector (_objc_getmethod, getmethod.c, the search under
+** class_getInstanceMethod, called directly (oocc#209): a class's categories'
+** method lists, then its own, then its superclass's in the same way and up; a
+** metaclass's are its class's categories' class methods),
 ** writes the cache entry the messenger probed, and returns the method.
 ** _objc_link, a constructor (cattab.s), links each category into its class's
 ** state record before main(), then has +load sent (load.c). The first send to
@@ -35,6 +36,7 @@ OBJC_SELECTOR (doesNotRecognizeSelector_C);
 void _objc_forward (id self, SEL sel);
 void _objc_forward_stk (unsigned long ret, id self, SEL sel);
 void _objc_initialize (Class cls);
+Method _objc_getmethod (Class cls, SEL sel);
 
 /* +load, to each class and category that has one (load.c) */
 void _objc_sendload (void);
@@ -83,7 +85,7 @@ void _objc_initialize (Class cls)
     if (cls->super_class != Nil) {
         _objc_initialize (cls->super_class);
     }
-    m = class_getInstanceMethod (cls->isa, OBJC_SEL (initialize));
+    m = _objc_getmethod (cls->isa, OBJC_SEL (initialize));
     if (m != 0) {
         ((void (*) (Class, SEL)) m->imp) (cls, OBJC_SEL (initialize));
     }
@@ -100,25 +102,25 @@ IMP _objc_lookup (Class cls, SEL sel, unsigned entry)
     struct objc_cache_entry *e;
     unsigned long a;
     unsigned lo;
-    unsigned stk = entry & 0x8000;              /* the messenger's flag, not part of the offset */
     Method m;
+    IMP imp;
 
-    entry &= 0x7FFF;
     _objc_initialize (cls->state->cls);
-    m = class_getInstanceMethod (cls, sel);
+    m = _objc_getmethod (cls, sel);
     if (m == 0) {
-        return stk != 0 ? (IMP) _objc_forward_stk : (IMP) _objc_forward;
+        return (entry & 0x8000) != 0 ? (IMP) _objc_forward_stk : (IMP) _objc_forward;
     }
-    a = (unsigned long) m->imp;
+    imp = m->imp;
+    a = (unsigned long) imp;
     lo = (unsigned) a - 1;
-    e = (struct objc_cache_entry *) ((char *) _objc_cache + entry);
+    e = (struct objc_cache_entry *) ((char *) _objc_cache + (entry & 0x7FFF));
     e->sel = 0;
     e->cls = (unsigned) (unsigned long) cls;
     e->imp[0] = (unsigned char) lo;
     e->imp[1] = (unsigned char) (lo >> 8);
     e->imp[2] = (unsigned char) (a >> 16);
     e->sel = sel;
-    return m->imp;
+    return imp;
 }
 
 
