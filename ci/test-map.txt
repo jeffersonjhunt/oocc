@@ -213,6 +213,7 @@ test/oodos/databank.c            oodos-run oodos-cc
 test/oodos/hang.c                oodos-run oodos-cc
 test/oodos/desig.c               oodos-run oodos-cc
 test/oodos/abort.*               oodos-run run
+test/oodos/short_stdout.*        oodos-run oodos-cc
 test/oodos/branches.c            oodos-cc
 test/oodos/lean/                 oodos-run
 test/oodos/ld65.sh               oodos-ld65
