@@ -3,7 +3,24 @@
 oocc's releases, newest first, and what has changed on main since the last. Each release's full notes are on its
 tag's Gitea release.
 
-## Unreleased
+## 1.14.0 (2026-12-26, tag `oocc-1.14.0`)
+
+Since 1.13.0: C99's `long long`, signed and unsigned, with every operator, its constants, the preprocessor's 64-bit
+`#if`, and the library's 64-bit parts (`<stdint.h>`'s types, `strtoll` and its kin, `lldiv`, `printf`'s and
+`scanf`'s `ll`), linked only by a program that uses them; `intmax_t` is now 64 bits. `-W +port32` warns of 32-bit
+arithmetic that becomes a `long long`. C99's designated initializers and compound literals. `ldiv`, beside `div` and
+`lldiv`. Under OODOS, output to a file that takes no more says so (`write`'s count, `printf`'s negative result,
+`ferror`), and stdio's error paths are sound: no write past a stream's buffer after a failed flush, no bytes written
+twice by a cut-short `fwrite`, and `fclose` closes the stream whatever its flush did. Objective-C's missed send is
+fast again, and `raise()`'s messages end their line. On the benchmark set, from 1.13.0's ledger to 1.14.0's, all at
+`-O`: every program 379 bytes (MEDIUM) or 649 (LARGE) larger, 85 and 147 of them `long long`'s in `printf` and the
+rest stdio's error checks (oocc#225), and those that print 1.2% to 2.4% slower by those checks; `msgsend` 12.1%
+(MEDIUM) and 11.3% (LARGE) faster (oocc#209); CC65.816 10.8% larger and 4.75% slower, by its 64-bit constants and
+its new code; LD65.816 6.4% slower, on an `oodos.lib` 9% larger. Programs give the same results as before but where
+they relied on what changed: an object built against 1.13 that uses `intmax_t` or `uintmax_t`, or calls `imaxabs`,
+`strtoimax` or `strtoumax`, must be rebuilt; `<limits.h>`'s `LLONG_MIN`, `LLONG_MAX` and `ULLONG_MAX` are now
+`long long`'s; under `--standard c99` an unsuffixed decimal constant from 2^31 to 2^32-1 is a `long long`; and
+`write` to a full redirected output gives its short count, not the whole.
 
 - **stdio's error paths** (oocc#225). After a flush failed and `clearerr`, the next `fputc`, `puts`, `printf` or
   `fwrite` wrote past the stream's buffer; now it flushes first and fails if it can't (and `printf` stops at a
@@ -65,6 +82,11 @@ tag's Gitea release.
   error. An initializer is now held until its end and then written out in order: every program without designators
   compiles to the same output as before. `test/oocc/c/desig.c`, `test/oocc/c/complit.c`, `test/oocc/err/desig.c`,
   `test/oocc/err/desigc89.c`, `test/oocc/err/initfloat.c`, `test/oodos/desig.c`.
+- **Objective-C's missed send is faster again** (oocc#209). A send that misses the cache searches the class's
+  methods directly, not through `class_getInstanceMethod`: `msgsend` 12.1% (MEDIUM) and 11.3% (LARGE) fewer cycles
+  than 1.13.0, near 1.12.0's again, for 46 bytes.
+- **abort() and signals under OODOS** (oocc#196): `raise()`'s default messages end with a newline; what `abort()` and
+  signal handlers do on OODOS is in doc/oodos.md, and `test/oodos/abort.c` tests them under OODOS and in run816.
 
 ## 1.13.0 (2026-12-25, tag `oocc-1.13.0`)
 
