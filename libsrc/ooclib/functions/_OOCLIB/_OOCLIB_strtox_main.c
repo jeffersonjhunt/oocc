@@ -1,4 +1,4 @@
-/* _OOCLIB_strtox_main( const char **, int, _OOCLIB_uintmax_t, _OOCLIB_uintmax_t, int )
+/* _OOCLIB_strtox_main( const char **, int, _OOCLIB_uxmax_t, _OOCLIB_uxmax_t, int )
 
    This file is part of the Public Domain C Library (PDCLib).
    Permission is granted to use, modify, and / or redistribute at will.
@@ -11,12 +11,15 @@
 
 #ifndef REGTEST
 
-_OOCLIB_uintmax_t _OOCLIB_strtox_main( const char ** p, unsigned int base, uintmax_t error, uintmax_t limit, char * sign )
+/* oocc#216: in the 32-bit path's type, for strtol() and strtoul();
+   _OOCLIB_strtox_ll() is the same in 64 bits
+*/
+_OOCLIB_uxmax_t _OOCLIB_strtox_main( const char ** p, unsigned int base, _OOCLIB_uxmax_t error, _OOCLIB_uxmax_t limit, char * sign )
 {
-    _OOCLIB_uintmax_t rc = 0;
+    _OOCLIB_uxmax_t rc = 0;
     int digit = -1;
     const char * x;
-    _OOCLIB_uintmax_t limval = limit / base;
+    _OOCLIB_uxmax_t limval = limit / base;
     int limdigit = limit % base;
 
     while ( ( x = (const char *)memchr( _OOCLIB_digits, tolower( (unsigned char)**p ), base ) ) != NULL )

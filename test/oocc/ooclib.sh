@@ -40,9 +40,7 @@ ELSEWHERE="abort_handler_s ignore_handler_s _OOCLIB_init_file_t strerrorlen_s _O
 #   compiled: whether a main() fits a bank is a size, not a behaviour.
 STREAMS="fprintf printf vfprintf vprintf"
 case " $OOCC_OPT " in *" -O "*) [ "$LIBNAME" = oocc-large ] || STREAMS= ;; esac
-# - they need a 64-bit intmax_t:
-INTMAX64="strtoimax strtoumax"
-SKIP=" $(echo $ELSEWHERE $STREAMS $INTMAX64) "
+SKIP=" $(echo $ELSEWHERE $STREAMS) "
 
 # The functions the library has in assembly (libsrc/string/, C3(a)): their drivers are built with
 # -DREGTEST, which leaves out OOCLib's C copy of the function, so they test the library's.

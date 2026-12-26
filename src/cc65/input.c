@@ -34,6 +34,7 @@
 
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <errno.h>
 
@@ -112,6 +113,48 @@ LineInfo* PrevDiagnosticLI;
 
 
 
+static char* FullPath (const char* Name)
+/* oocc: Name as a full path, malloced, or 0 if it can't be had */
+{
+#if defined(_WIN32)
+    return _fullpath (0, Name, 0);
+#else
+    return realpath (Name, 0);
+#endif
+}
+
+
+
+static int InStdIncDir (const char* Name)
+/* oocc (oocc#216, review R216-1): return true if the file Name is in one of
+** the library's own include folders (StdIncSearchPath), or in one below it,
+** found through it or through -I alike, as gcc does
+*/
+{
+    int    Found = 0;
+    char*  File = FullPath (Name);
+    unsigned I;
+
+    if (File == 0) {
+        return 0;
+    }
+    for (I = 0; !Found && GetSearchPath (StdIncSearchPath, I)[0] != '\0'; ++I) {
+        char* Dir = FullPath (GetSearchPath (StdIncSearchPath, I));
+        if (Dir != 0) {
+            size_t Len = strlen (Dir);
+            while (Len > 0 && (Dir[Len - 1] == '/' || Dir[Len - 1] == '\\')) {
+                --Len;
+            }
+            Found = strncmp (File, Dir, Len) == 0 && (File[Len] == '/' || File[Len] == '\\');
+            free (Dir);
+        }
+    }
+    free (File);
+    return Found;
+}
+
+
+
 static IFile* NewIFile (const char* Name, InputType Type)
 /* Create and return a new IFile */
 {
@@ -127,6 +170,7 @@ static IFile* NewIFile (const char* Name, InputType Type)
     IF->Size    = 0;
     IF->MTime   = 0;
     IF->Type    = Type;
+    IF->System  = (Type & (IT_SYSINC | IT_USRINC)) != 0 && InStdIncDir (Name);
     IF->GFlags  = IG_NONE;
     SB_Init (&IF->GuardMacro);
     memcpy (IF->Name, Name, Len+1);
@@ -780,6 +824,14 @@ const char* GetInputFileName (const struct IFile* IF)
 /* Return the name of the file from an IFile struct */
 {
     return IF->Name;
+}
+
+
+
+int IsSystemInputFile (const struct IFile* IF)
+/* oocc (oocc#216): return true if the file is a system header */
+{
+    return IF != 0 && IF->System;
 }
 
 

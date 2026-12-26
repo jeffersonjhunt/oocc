@@ -13,6 +13,10 @@ sitest.c:436: Warning: Result of comparison is always false
 sitest.c:437: Warning: Unreachable code
 sitest.c:440: Warning: Result of comparison is always false
 sitest.c:441: Warning: Unreachable code
+sitest.c:445: Warning: Result of comparison is always false
+sitest.c:446: Warning: Unreachable code
+sitest.c:450: Warning: Result of comparison is always false
+sitest.c:451: Warning: Unreachable code
 sitest.c:457: Warning: Result of comparison is always false
 sitest.c:458: Warning: Unreachable code
 sitest.c:462: Warning: Result of comparison is always false

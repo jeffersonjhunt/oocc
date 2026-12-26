@@ -121,7 +121,7 @@ C_SRCS :=                                                                       
 # that calls them
 S_SRCS := crt0.s rt816.s rt816ll.s setjmp.s sys/host.s string/memcpy.s string/memmove.s string/memset.s string/memcmp.s \
           string/memchr.s string/strchr.s string/strrchr.s string/strcpy.s objc/msgsend.s objc/cache.s objc/seltab.s \
-          objc/cattab.s objc/classtab.s objc/abi.s
+          objc/cattab.s objc/classtab.s objc/abi.s stdlib/printll.s stdlib/scanll.s
 MODEL_FREE := rt816.s rt816ll.s
 
 # One object per source, named by its file (ar65 keeps modules by name, so no two sources share one)
@@ -132,7 +132,7 @@ RTLL_OBJ := $(WRK)/rt816ll.o
 BIOS_OBJ := $(WRK2)/bios.o
 
 vpath %.c $(sort $(dir $(C_SRCS)))
-vpath %.s . sys string objc
+vpath %.s . sys string objc stdlib
 
 .PHONY: all lib mostlyclean clean install zip ooclib-srcs
 .SUFFIXES:
@@ -275,8 +275,8 @@ $(WRKD):
 # The freestanding libraries, one per model: string.h's functions that need nothing outside the set (strtok,
 # strerror, the _s functions but strnlen_s, which has no runtime-constraints, and cc65's extras reach the constraint
 # handler, OOCLib's locale and stdio, or malloc: doc/oodos.md), memcpy, memmove and memset (LARGE's with their stack
-# stub, string/farmove.inc), the runtime helpers, and the marker (free/model.s, LARGE's; free/model-medium.s,
-# MEDIUM's). test/oocc/free/link.sh checks that every import is met within each.
+# stub, string/farmove.inc), the runtime helpers, the marker (free/model.s, LARGE's; free/model-medium.s,
+# MEDIUM's), and the long long imports' stand-ins (free/llhooks.s). test/oocc/free/link.sh checks that every import is met within each.
 #
 # FREE_FAR (1.5's unit 5, oocc#18): the functions of <far.h> (_fmemcpy and the rest), which need nothing outside the
 # set, by name as FREE_STRING's. In MEDIUM's freestanding library they are LARGE's routines (FAR_M, below); in LARGE's
@@ -284,8 +284,10 @@ $(WRKD):
 FREE_STRING := memchr memcmp memcpy memmove memset strcat strchr strcmp strcoll strcpy strcspn strlen strncat \
                strncmp strncpy strnlen_s strpbrk strrchr strspn strstr strxfrm
 FREE_FAR := $(notdir $(basename $(wildcard far/large/_f*.s)))
-FREE_OBJS := $(addprefix $(WRKL)/,$(addsuffix .o,$(FREE_STRING) $(FREE_FAR))) $(RT_OBJ) $(RTLL_OBJ) $(WRKF)/model.o
-FREE_OBJS_M := $(addprefix $(WRK)/,$(addsuffix .o,$(FREE_STRING) $(FREE_FAR))) $(RT_OBJ) $(RTLL_OBJ) $(WRKFM)/model.o
+FREE_OBJS := $(addprefix $(WRKL)/,$(addsuffix .o,$(FREE_STRING) $(FREE_FAR))) $(RT_OBJ) $(RTLL_OBJ) $(WRKF)/model.o \
+             $(WRKF)/llhooks.o
+FREE_OBJS_M := $(addprefix $(WRK)/,$(addsuffix .o,$(FREE_STRING) $(FREE_FAR))) $(RT_OBJ) $(RTLL_OBJ) $(WRKFM)/model.o \
+               $(WRKF)/llhooks.o
 
 $(LIBF): $(FREE_OBJS) Makefile | $(TOP)/lib
 	$(RM) $@
@@ -299,6 +301,10 @@ $(WRKF)/model.o: free/model.s Makefile | $(WRKF)
 	$(CA65) -o $@ $<
 
 $(WRKFM)/model.o: free/model-medium.s Makefile | $(WRKFM)
+	$(CA65) -o $@ $<
+
+# The long long imports' stand-ins (oocc#216), model-free: one object for both
+$(WRKF)/llhooks.o: free/llhooks.s Makefile | $(WRKF)
 	$(CA65) -o $@ $<
 
 $(WRKF) $(WRKFM):

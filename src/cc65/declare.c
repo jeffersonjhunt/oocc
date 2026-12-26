@@ -57,6 +57,8 @@
 #include "funcdesc.h"
 #include "function.h"
 #include "global.h"
+#include "input.h"
+#include "lineinfo.h"
 #include "litpool.h"
 #include "pragma.h"
 #include "scanner.h"
@@ -409,6 +411,16 @@ static void OptionalSpecifiers (DeclSpec* Spec, TypeCode* Qualifiers, typespec_t
 
 
 
+static int InSystemHeader (void)
+/* oocc#216 (review R216-1): return true if the current token is from a system
+** header (input.c, IsSystemInputFile)
+*/
+{
+    return CurTok.LI != 0 && CurTok.LI->File != 0 && IsSystemInputFile (CurTok.LI->File->InputFile);
+}
+
+
+
 static void ParseIntSpec (DeclSpec* Spec)
 /* oocc#123: an integer type's specifier words, char, short, int, long,
 ** signed and unsigned, in any order, as C allows ("long unsigned int long"
@@ -449,7 +461,11 @@ Done:
     } else if (Short) {
         Spec->Type[0].C = Unsigned? T_USHORT : T_SHORT;
     } else if (Long >= 2) {
-        if (IS_Get (&Standard) < STD_C99) {
+        /* oocc#216 (review R216-1): not in the library's own headers, which
+        ** declare their 64-bit parts in every mode, as gcc keeps quiet in a
+        ** system header: a C89 program includes them without a warning
+        */
+        if (IS_Get (&Standard) < STD_C99 && !InSystemHeader ()) {
             Warning ("'long long' is C99, not C89");
         }
         Spec->Type[0].C = Unsigned? T_ULONGLONG : T_LONGLONG;

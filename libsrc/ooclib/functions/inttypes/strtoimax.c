@@ -24,11 +24,11 @@ intmax_t strtoimax( const char * _OOCLIB_restrict nptr, char ** _OOCLIB_restrict
 
     if ( sign == '+' )
     {
-        rc = ( intmax_t )_OOCLIB_strtox_main( &p, ( unsigned )base, ( uintmax_t )INTMAX_MAX, ( uintmax_t )INTMAX_MAX, &sign );
+        rc = ( intmax_t )_OOCLIB_strtox_ll( &p, ( unsigned )base, ( uintmax_t )INTMAX_MAX, ( uintmax_t )INTMAX_MAX, &sign );
     }
     else
     {
-        rc = ( intmax_t )_OOCLIB_strtox_main( &p, ( unsigned )base, ( uintmax_t )INTMAX_MIN, ( ( uintmax_t )INTMAX_MAX + 1 ), &sign );
+        rc = ( intmax_t )_OOCLIB_strtox_ll( &p, ( unsigned )base, ( uintmax_t )INTMAX_MIN, ( ( uintmax_t )INTMAX_MAX + 1 ), &sign );
     }
 
     if ( endptr != NULL )

@@ -48,6 +48,7 @@
 
 SearchPaths*    SysIncSearchPath;       /* System include path */
 SearchPaths*    UsrIncSearchPath;       /* User include path */
+SearchPaths*    StdIncSearchPath;       /* oocc: the library's own folders */
 
 
 
@@ -63,6 +64,7 @@ void InitIncludePaths (void)
     /* Create the search path lists */
     SysIncSearchPath = NewSearchPath ();
     UsrIncSearchPath = NewSearchPath ();
+    StdIncSearchPath = NewSearchPath ();
 }
 
 
@@ -89,4 +91,15 @@ void FinishIncludePaths (void)
 
     /* Add paths relative to the parent directory of the Windows binary. */
     AddSubSearchPathFromBin (SysIncSearchPath, "include");
+
+    /* oocc (oocc#216, review R216-1): the same folders again, those the
+    ** compiler finds for itself and not those -I gives, for telling a system
+    ** header (input.c, IsSystemInputFile), as gcc does
+    */
+    AddSearchPathFromEnv (StdIncSearchPath, "OOCC_INC");
+    AddSubSearchPathFromEnv (StdIncSearchPath, "OOCC_HOME", "include");
+#if defined(OOCC_INC) && !defined(_WIN32) && !defined(_AMIGA)
+    AddSearchPath (StdIncSearchPath, OOCC_INC);
+#endif
+    AddSubSearchPathFromBin (StdIncSearchPath, "include");
 }

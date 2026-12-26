@@ -5,6 +5,7 @@
 # COM1 must be test/oo2/c/NAME.out, line ends as LF. An empty
 # set fails; a program that doesn't return to the monitor fails. C4(c): NAME.s beside NAME.c, if there is one, is
 # assembled in the same model (__OOCC_LARGE__ defined for the large one) and linked with it.
+# oocc#216: test/oocc/c/llprintf.c and llscan.c are run the same way, against what the host's gcc build prints.
 # The lean start's exit and flush cases (plans/lean-start.md), test/oocc/lean/*.c, are run the same way, each against
 # its NAME.out there, but unclosed.c: the OO-2's library has no files. (Their exit status goes back to the monitor,
 # which doesn't show it: test/oocc/run.sh checks it under run816.)
@@ -79,6 +80,29 @@ for t in "$R"/test/oo2/c/*.c "$R"/test/oocc/lean/*.c; do
     else
         echo "$n: COM1 differs from $n.out:"
         diff "${t%.c}.out" "$W/$n.com1" | head -6
+        fail=$((fail + 1))
+    fi
+done
+# oocc#216: test/oocc/c/llprintf.c and llscan.c, printf's and scanf's 64-bit conversions, strtoll's and the rest: what
+# each prints on COM1 must be what the same program built by the host's gcc prints. (Their exit codes are checked
+# under run816, test/oocc/run.sh.) Two minutes each: llprintf.c makes some 75 million cycles.
+for t in "$R"/test/oocc/c/llprintf.c "$R"/test/oocc/c/llscan.c; do
+    n=$(basename "$t" .c)
+    if ! "${HOSTCC:-gcc}" -std=c99 -O1 -o "$W/$n-host" "$t" >"$W/$n-host.log" 2>&1 ||
+       ! "$W/$n-host" >"$W/$n.host"; then
+        echo "$n: the host's build failed: $(head -1 "$W/$n-host.log")"; fail=$((fail + 1)); continue
+    fi
+    if ! build "$t" "$W/$n.bin"; then
+        echo "$n: didn't build: $(grep -i -m1 error "$W/$n.log")"; fail=$((fail + 1)); continue
+    fi
+    if ! "$W/build/oo2run" "$OOE/oo2/0.9" "$W/$n.bin" 120 >"$W/$n.com1" 2>"$W/$n.com1.err"; then
+        echo "$n: didn't return to the monitor: $(cat "$W/$n.com1.err")"
+        fail=$((fail + 1))
+    elif cmp -s "$W/$n.com1" "$W/$n.host"; then
+        pass=$((pass + 1))
+    else
+        echo "$n: COM1 differs from the host's output:"
+        diff "$W/$n.host" "$W/$n.com1" | head -6
         fail=$((fail + 1))
     fi
 done

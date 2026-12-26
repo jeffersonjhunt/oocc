@@ -30,24 +30,32 @@ PDCLib ([plans/clean-fork.md](https://github.com/jeffersonjhunt/oocc/blob/095fff
 ## The configuration
 
 `include/ooclib/_OOCLIB_config.h` is oocc's, written after PDCLib's example platform's: `char` 8 bits
-and unsigned (as cc65 has it), `short` and `int` 16, `long` 32; data pointers 16 bits; `intmax_t` is `long`;
-`va_list` walks the native convention's stacked argument slots (spec/abi-65816.md, section 3); no threads. It
-sets three switches of oocc's own, which leave PDCLib's parts out rather than delete them:
+and unsigned (as cc65 has it), `short` and `int` 16, `long` 32, `long long` 64; data pointers 16 bits; `intmax_t`
+is `long long` (oocc#216; `long` before); `va_list` walks the native convention's stacked argument slots
+(spec/abi-65816.md, section 3); no threads. The 32-bit paths, `printf`'s and `scanf`'s conversions but `ll` and
+`j`, `strtol`, `strtoul`, `atoi` and `atol`, compute in `_OOCLIB_xmax_t` and `_OOCLIB_uxmax_t`, `long` and
+`unsigned long`, as they did when `intmax_t` was `long`; the 64-bit ones are modules of their own
+(`_OOCLIB_print_ll`, `_OOCLIB_scan_ll`, reached through a hook their constructors set, and `_OOCLIB_strtox_ll`). A
+file's offset (`fpos_t`'s, and `_OOCLIB_seek`'s) stays 32 bits (`_OOCLIB_FILE_OFFSET32`). It sets two switches of
+oocc's own, which leave PDCLib's parts out rather than delete them:
 
 | Switch | Why | What it leaves out |
 |---|---|---|
-| `_OOCLIB_NO_LLONG` | cc65 has no `long long` | `long long` and the 64-bit types in the headers; `atoll`, `llabs`, `lldiv`, `strtoll`, `strtoull`; `printf`'s and `scanf`'s `ll` |
 | `_OOCLIB_NO_FLOAT` | no floating point until stage CF ([BRIEF.md](https://github.com/jeffersonjhunt/oocc/blob/7d6b536d21499b7aa7a32212ed7e109443cd38d5/BRIEF.md)) | `math.h`'s contents; `strtod` and its kin; `printf`'s `%f`, `%e`, `%g`, `%a`, which are taken as bad conversions |
-| `_OOCLIB_NO_BIG_STRUCT_VALUE` | cc65 passes and returns a struct by value only up to 4 bytes | `ldiv`, `imaxdiv` (as cc65's own library leaves out `ldiv`); `_OOCLIB_print_integer` takes the quotient and remainder separately |
+| `_OOCLIB_NO_BIG_STRUCT_VALUE` | cc65 passed and returned a struct by value only up to 4 bytes (1.5 passes any) | `ldiv` (as cc65's own library leaves out `ldiv`); `_OOCLIB_print_integer` takes the quotient and remainder separately |
+
+`_OOCLIB_NO_LLONG`, a third, left out `long long` and the 64-bit types until oocc#216 brought them in.
 
 cc65 defines `__OOCC__` (oocc's version); `_OOCLIB_internal.h` skips its `__STDC__` checks
-under it, since cc65 is not a conforming compiler (no `long long`, no floating point).
+under it, since cc65 is not a conforming compiler (no floating point).
 
 ## Not built, and removed
 
 What PDCLib had that oocc doesn't build was removed in the clean fork's unit 6 ([plans/clean-fork.md](https://github.com/jeffersonjhunt/oocc/blob/095fffe57958f3c05b60d977aff911e5ecd7b02e/plans/clean-fork.md)), 68 files:
 the floating-point ones (`functions/math`, `strtod` and its kin, the `bigint`, `fp` and `print_fp` helpers), the
-`long long` ones (`atoll`, `llabs`, `lldiv`, `strtoll`, `strtoull`), the 8-byte-struct ones (`ldiv`, `imaxdiv`),
+`long long` ones (`atoll`, `llabs`, `lldiv`, `strtoll`, `strtoull`: oocc#216 wrote them again, and `imaxdiv`, by
+hand from OOCLib's own 32-bit ones, `strtol.c` and the rest, not from PDCLib), the 8-byte-struct ones (`ldiv`,
+`imaxdiv`),
 `_dlmalloc` (written for 32-bit and 64-bit machines: `libsrc/stdlib/heap.c` instead), PDCLib's time functions and
 `_tzcode` (cc65's are used, in `libsrc/time`, so that `time_t` stays cc65's `unsigned long`), and `rand()`,
 `srand()` and their seed (`libsrc/cc65/rand.c` gives cc65's sequence). Stage CF brings back what it needs. The

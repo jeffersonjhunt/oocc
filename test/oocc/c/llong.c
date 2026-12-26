@@ -277,11 +277,13 @@ int main (void)
     a >>= i + 42;   /* 40 */
     if (a != 1) return 44;
 
-    /* printf's ll, with no long long conversions: printed as it stands, its 8 bytes consumed */
+    /* printf's ll (oocc#216): a long long passed to it links its 64-bit conversions (the compiler's import), its 8
+    ** bytes consumed; without them it was printed as it stands (stage 1), as test/oocc/c/libchoices.c checks still,
+    ** a program that passes none */
     sprintf (buf, "%lld %d", 0x1111111122222222LL, 42);
-    if (strcmp (buf, "%lld 42") != 0) return 45;
+    if (strcmp (buf, "1229782938533634594 42") != 0) return 45;
     sprintf (buf, "%d %llx %s", 1, (ull) 7, "ok");
-    if (strcmp (buf, "1 %llx ok") != 0) return 46;
+    if (strcmp (buf, "1 7 ok") != 0) return 46;
 
     if ((n = more ()) != 0) return n;
 

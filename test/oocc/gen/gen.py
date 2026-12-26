@@ -19,23 +19,32 @@
 # array is static, and there are no char types (the struct's char members are ints); and some loops count a long
 # down, "while (c0--)", from a few past 65536 (the low word's borrow inside the loop) or from 0-3 (the way out with
 # 0), as DecLong rewrites. Otherwise the same. The default's programs are as they were for every seed.
+#
+# "llong" (oocc#216, design section 5): the default's programs with long long and unsigned long long among the
+# types, their constants beyond 32 bits, and the checksum in 64 bits, printed with printf("%llx\n", ck), which links
+# printf's 64-bit conversions (the compiler's import, D5). Otherwise the same.
 """Random small C programs for -O vs no -O differential testing on the native 65816 back end."""
 import random, sys
 
 seed = int(sys.argv[1])
 PROMOTE = len(sys.argv) > 2 and sys.argv[2] == "promote"
+LLONG = len(sys.argv) > 2 and sys.argv[2] == "llong"
 R = random.Random(seed)
 
 TYPES = ["int", "unsigned", "long", "unsigned long", "char", "unsigned char", "signed char"]
 if PROMOTE:
     TYPES = TYPES[:4]
+if LLONG:
+    TYPES = TYPES + ["long long", "unsigned long long"]
+CK = "unsigned long long" if LLONG else "unsigned long"
+MIX = "long long" if LLONG else "long"
 
 out = []
 def emit(s): out.append(s)
 
 emit("#include <stdio.h>")
-emit("static unsigned long ck;")
-emit("static void mix(long v) { ck = ck * 31 + (unsigned long) v; }")
+emit(f"static {CK} ck;")
+emit(f"static void mix({MIX} v) {{ ck = ck * 31 + ({CK}) v; }}")
 if PROMOTE:
     emit("struct S { int a; long b; int c; unsigned d[3]; } gs = { 7, 70000L, 113, {1,2,3} }, gs2;")
 else:
@@ -56,6 +65,9 @@ for i in range(3):
     emit(f"{st}{t} a{i}[8] = {{ {vals} }};")
 
 def lit(t):
+    if "long long" in t:
+        return str(R.choice([R.randint(-2**40, 2**40), R.randint(-5, 5), 4294967295, 4294967296, -1,
+                             2**63 - 1])) + "LL"
     if "char" in t:
         return str(R.randint(-5, 100))
     if "long" in t:
@@ -210,14 +222,14 @@ for i in range(R.randint(2, 4)):
     gen_func(i)
 
 emit("int main(void) {")
-emit("    long r;")
+emit(f"    {MIX} r;")
 for _ in range(R.randint(2, 5)):
     fn, fps, frt = R.choice(funcs)
     args = ", ".join(lit(t) for _, t in fps)
     emit(f"    r = {fn}({args}); mix(r);")
 for g, t in gvars:
     emit(f"    mix({g});")
-emit('    printf("%lx\\n", ck);')
+emit('    printf("%llx\\n", ck);' if LLONG else '    printf("%lx\\n", ck);')
 emit("    return (int) (ck & 0x7F);")
 emit("}")
 print("\n".join(out))

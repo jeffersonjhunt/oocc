@@ -1160,6 +1160,14 @@ static unsigned FunctionArgListOpen (FuncDesc* Func, ExprDesc* ED, unsigned* Pul
             TypeConversion (&Expr, Param->Type);
         } else {
             TypeConversion (&Expr, StdConversion (Expr.Type));
+            /* oocc#216 (D5): an unnamed long long, or pointer to one, links
+            ** printf's or scanf's 64-bit conversions, whatever the function
+            */
+            if (IsRankLongLong (Expr.Type)) {
+                g_forceimport_ll (0);
+            } else if (IsClassPtr (Expr.Type) && IsRankLongLong (Indirect (Expr.Type))) {
+                g_forceimport_ll (1);
+            }
         }
         if (IsPassByRefType (Expr.Type)) {
             /* 1.5: copied into the frame, never into A (and X) */
@@ -1252,10 +1260,17 @@ static unsigned FunctionArgList (FuncDesc* Func, ExprDesc* ED, unsigned* PullSlo
     int       FrameOffs;
     unsigned  N;
     int       InA;
+    FmtCheck  FC;               /* oocc#216: a format attribute's, (printf, N, 0) */
 
     if (!F_CheckParamList (Func, 1) || (Func->Flags & (FD_EMPTY | FD_VARIADIC)) != 0) {
         return FunctionArgListOpen (Func, ED, PullSlot);
     }
+
+    /* oocc#216 (review R216-2): a function of a va_list with the format
+    ** attribute, given a literal format with an ll or j conversion, links the
+    ** 64-bit conversions (fmtcheck.c, ImportLL)
+    */
+    FC_Init (&FC, ED);
 
     /* C3(b): one parameter, in A, and a call by name: no frame, the argument
     ** left in A (and X) where it is loaded (it was stored to the frame and
@@ -1296,6 +1311,7 @@ static unsigned FunctionArgList (FuncDesc* Func, ExprDesc* ED, unsigned* PullSlo
         }
 
         hie1 (&Expr);
+        FC_Arg (&FC, Count, &Expr);
         if (Param && IsPassByRefType (Param->Type)) {
             /* 1.5: a struct or union copied into its slot */
             TypeConversion (&Expr, Param->Type);
@@ -1341,6 +1357,7 @@ static unsigned FunctionArgList (FuncDesc* Func, ExprDesc* ED, unsigned* PullSlo
     if (Count < Func->ParamCount) {
         Error ("Too few arguments in function call");
     }
+    FC_Done (&FC);
 
     /* The first argument into A (and X) */
     if (PullSlot) {

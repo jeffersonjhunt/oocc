@@ -76,9 +76,7 @@
 #define _OOCLIB_BIGINT_DIGIT_MAX _OOCLIB_UINT_LEAST32_C( 0xFFFFFFFF )
 typedef _OOCLIB_uint_least32_t _OOCLIB_bigint_digit_t;
 typedef _OOCLIB_int_least32_t _OOCLIB_bigint_sdigit_t;
-#ifndef _OOCLIB_NO_LLONG /* oocc */
 typedef _OOCLIB_uint_least64_t _OOCLIB_bigint_arith_t;
-#endif
 #elif _OOCLIB_BIGINT_DIGIT_BITS == 16
 #define _OOCLIB_BIGINT_DIGIT_MAX _OOCLIB_UINT_LEAST16_C( 0xFFFF )
 typedef _OOCLIB_uint_least16_t _OOCLIB_bigint_digit_t;
@@ -143,9 +141,23 @@ unsigned _OOCLIB_bigint_div( _OOCLIB_bigint_t * dividend, _OOCLIB_bigint_t const
 #ifndef _OOCLIB_NO_BIG_STRUCT_VALUE
 void _OOCLIB_print_integer( struct _OOCLIB_imaxdiv_t div, struct _OOCLIB_status_t * status );
 #else
-/* oocc: no 8-byte struct by value */
-void _OOCLIB_print_integer( _OOCLIB_intmax_t quot, _OOCLIB_intmax_t rem, struct _OOCLIB_status_t * status );
+/* oocc: no 8-byte struct by value; and (oocc#216) the 32-bit path's type,
+   not intmax_t, which is 64 bits
+*/
+void _OOCLIB_print_integer( _OOCLIB_xmax_t quot, _OOCLIB_xmax_t rem, struct _OOCLIB_status_t * status );
 #endif
+
+/* oocc#216 (design D5): printf's ll and j conversions. _OOCLIB_print() calls
+   through the hook at either, with spec at the conversion specifier and status
+   holding the flags, width and precision; it returns the specifier's end, or
+   NULL for one it doesn't do, which is then printed as it stands. The hook is
+   null unless the program links _OOCLIB_print_ll (the compiler imports it for
+   a long long passed to a variadic or unprototyped function), whose
+   constructor sets it; null, ll and j consume their 8 bytes (%lln and %jn
+   still store their count) and print as they stand.
+*/
+extern const char * ( * _OOCLIB_print_ll_hook )( const char * spec, struct _OOCLIB_status_t * status );
+const char * _OOCLIB_print_ll( const char * spec, struct _OOCLIB_status_t * status );
 void _OOCLIB_print_string( const char * s, struct _OOCLIB_status_t * status );
 void _OOCLIB_print_fp( _OOCLIB_fp_t * fp, struct _OOCLIB_status_t * status );
 int _OOCLIB_print_fp_deci( _OOCLIB_fp_t * fp, struct _OOCLIB_status_t * status, char * buffer );

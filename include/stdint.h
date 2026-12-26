@@ -31,7 +31,7 @@ typedef _OOCLIB_int32_t int32_t;
 typedef _OOCLIB_uint32_t uint32_t;
 #endif
 
-#if defined( _OOCLIB_int64_t ) && !defined( _OOCLIB_NO_LLONG )
+#if defined( _OOCLIB_int64_t )
 typedef _OOCLIB_int64_t int64_t;
 typedef _OOCLIB_uint64_t uint64_t;
 #endif
@@ -43,16 +43,12 @@ typedef _OOCLIB_uint64_t uint64_t;
 typedef _OOCLIB_int_least8_t  int_least8_t;
 typedef _OOCLIB_int_least16_t int_least16_t;
 typedef _OOCLIB_int_least32_t int_least32_t;
-#ifndef _OOCLIB_NO_LLONG /* oocc */
 typedef _OOCLIB_int_least64_t int_least64_t;
-#endif
 
 typedef _OOCLIB_uint_least8_t  uint_least8_t;
 typedef _OOCLIB_uint_least16_t uint_least16_t;
 typedef _OOCLIB_uint_least32_t uint_least32_t;
-#ifndef _OOCLIB_NO_LLONG /* oocc */
 typedef _OOCLIB_uint_least64_t uint_least64_t;
-#endif
 
 /* 7.18.1.3 Fastest minimum-width integer types */
 
@@ -61,16 +57,12 @@ typedef _OOCLIB_uint_least64_t uint_least64_t;
 typedef _OOCLIB_int_fast8_t  int_fast8_t;
 typedef _OOCLIB_int_fast16_t int_fast16_t;
 typedef _OOCLIB_int_fast32_t int_fast32_t;
-#ifndef _OOCLIB_NO_LLONG /* oocc */
 typedef _OOCLIB_int_fast64_t int_fast64_t;
-#endif
 
 typedef _OOCLIB_uint_fast8_t  uint_fast8_t;
 typedef _OOCLIB_uint_fast16_t uint_fast16_t;
 typedef _OOCLIB_uint_fast32_t uint_fast32_t;
-#ifndef _OOCLIB_NO_LLONG /* oocc */
 typedef _OOCLIB_uint_fast64_t uint_fast64_t;
-#endif
 
 /* 7.18.1.4 Integer types capable of holding object pointers */
 
@@ -114,13 +106,10 @@ typedef _OOCLIB_uintmax_t uintmax_t;
 #define UINT32_MAX _OOCLIB_UINT_LEAST32_MAX
 #endif
 
-/* oocc: no long long */
-#ifndef _OOCLIB_NO_LLONG
 #if _OOCLIB_INT_LEAST64_MAX == 0x7fffffffffffffffll
 #define INT64_MAX _OOCLIB_INT_LEAST64_MAX
 #define INT64_MIN _OOCLIB_INT_LEAST64_MIN
 #define UINT64_MAX _OOCLIB_UINT_LEAST64_MAX
-#endif
 #endif
 
 #endif
@@ -139,12 +128,9 @@ typedef _OOCLIB_uintmax_t uintmax_t;
 #define INT_LEAST32_MAX  _OOCLIB_INT_LEAST32_MAX
 #define UINT_LEAST32_MAX _OOCLIB_UINT_LEAST32_MAX
 
-/* oocc: no long long */
-#ifndef _OOCLIB_NO_LLONG
 #define INT_LEAST64_MIN  _OOCLIB_INT_LEAST64_MIN
 #define INT_LEAST64_MAX  _OOCLIB_INT_LEAST64_MAX
 #define UINT_LEAST64_MAX _OOCLIB_UINT_LEAST64_MAX
-#endif
 
 /* 7.18.2.3 Limits of fastest minimum-width integer types */
 
@@ -160,12 +146,9 @@ typedef _OOCLIB_uintmax_t uintmax_t;
 #define INT_FAST32_MAX  _OOCLIB_INT_FAST32_MAX
 #define UINT_FAST32_MAX _OOCLIB_UINT_FAST32_MAX
 
-/* oocc: no long long */
-#ifndef _OOCLIB_NO_LLONG
 #define INT_FAST64_MIN  _OOCLIB_INT_FAST64_MIN
 #define INT_FAST64_MAX  _OOCLIB_INT_FAST64_MAX
 #define UINT_FAST64_MAX _OOCLIB_UINT_FAST64_MAX
-#endif
 
 /* 7.18.2.4 Limits of integer types capable of holding object pointers */
 
@@ -214,20 +197,14 @@ typedef _OOCLIB_uintmax_t uintmax_t;
 #define INT8_C  _OOCLIB_INT_LEAST8_C
 #define INT16_C _OOCLIB_INT_LEAST16_C
 #define INT32_C _OOCLIB_INT_LEAST32_C
-/* oocc: no long long */
-#ifndef _OOCLIB_NO_LLONG
 #define INT64_C _OOCLIB_INT_LEAST64_C
-#endif
 
 /* Expand to an integer constant of specified value and type uint_leastN_t */
 
 #define UINT8_C  _OOCLIB_UINT_LEAST8_C
 #define UINT16_C _OOCLIB_UINT_LEAST16_C
 #define UINT32_C _OOCLIB_UINT_LEAST32_C
-/* oocc: no long long */
-#ifndef _OOCLIB_NO_LLONG
 #define UINT64_C _OOCLIB_UINT_LEAST64_C
-#endif
 
 /* 7.18.4.2 Macros for greatest-width integer constants */
 

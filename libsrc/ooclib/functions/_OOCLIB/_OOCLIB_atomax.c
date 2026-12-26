@@ -9,9 +9,10 @@
 
 #ifndef REGTEST
 
-_OOCLIB_intmax_t _OOCLIB_atomax( const char * s )
+/* oocc#216: in the 32-bit path's type, for atoi() and atol() */
+_OOCLIB_xmax_t _OOCLIB_atomax( const char * s )
 {
-    _OOCLIB_intmax_t rc = 0;
+    _OOCLIB_xmax_t rc = 0;
     char sign = '+';
     const char * x;
 

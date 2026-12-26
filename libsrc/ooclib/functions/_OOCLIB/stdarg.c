@@ -52,14 +52,12 @@ static int test( int s, ... )
                 break;
             }
 
-#ifndef _OOCLIB_NO_LLONG /* oocc */
             case TAG_LLONG:
             {
                 TESTCASE( va_arg( ap, long long ) == LLONG_MAX );
                 s = va_arg( ap, int );
                 break;
             }
-#endif
 
 #ifndef _OOCLIB_NO_FLOAT /* oocc */
             case TAG_DBL:
@@ -119,11 +117,7 @@ int main( void )
 #endif
     test( TAG_END );
     test( TAG_INT, INT_MAX, TAG_END );
-#ifndef _OOCLIB_NO_LLONG /* oocc */
     test( TAG_LONG, LONG_MAX, TAG_LLONG, LLONG_MAX, TAG_END );
-#else
-    test( TAG_LONG, LONG_MAX, TAG_END );
-#endif
 #ifndef _OOCLIB_NO_FLOAT /* oocc */
     test( TAG_DBL, DBL_MAX, TAG_LDBL, LDBL_MAX, TAG_END );
     test( TAG_INTPTR, &x, TAG_LDBLPTR, &d, TAG_FUNCPTR, dummy, TAG_END );
