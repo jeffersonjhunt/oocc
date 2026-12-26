@@ -42,12 +42,15 @@
 
 /* common */
 #include "addrsize.h"
+#include "coll.h"
 #include "mmodel.h"
 #include "shift.h"
 #include "xmalloc.h"
 
 /* cc65 */
 #include "anonname.h"
+#include "asmcode.h"
+#include "asmlabel.h"
 #include "codegen.h"
 #include "datatype.h"
 #include "declattr.h"
@@ -61,6 +64,7 @@
 #include "loadexpr.h"
 #include "pragma.h"
 #include "scanner.h"
+#include "segments.h"
 #include "seqpoint.h"
 #include "shift.h"
 #include "standard.h"
@@ -85,7 +89,93 @@ struct StructInitData {
                                         ** the 65816)
                                         */
     unsigned    ValBits;                /* Valid bits in Val */
+    unsigned    SkipBits;               /* oocc#122: low bits of the first
+                                        ** byte that aren't this run's (a
+                                        ** bit-field designated in the middle
+                                        ** of its byte)
+                                        */
 };
+
+
+
+/* oocc#122: an initializer's image. Designators ({ [3] = 3, [1] = 1 }, .y
+** before .x, a later one over an earlier one) give an object's elements out
+** of order, so an initializer is held, piece by piece at its offset, until
+** its last '}', and then written out in offset order by the calls that
+** output each piece: g_defdata, g_defbytes and g_zerobytes, as they were made
+** before. An initializer without designators gives its pieces in order with
+** none over another, so it is written exactly as when each was output as it
+** was read.
+*/
+typedef enum {
+    IP_DATA,                            /* An address: g_defdata's label */
+    IP_CONSTS,                          /* A run of constants, each 1, 2 or 4 bytes */
+    IP_BYTES,                           /* A row of bytes: g_defbytes */
+    IP_ZERO,                            /* Zeros: g_zerobytes */
+    IP_BITS                             /* A byte of bit-fields */
+} IPKind;
+
+typedef struct InitPiece InitPiece;
+struct InitPiece {
+    unsigned long   Offs;               /* Where in the object */
+    unsigned long   Size;               /* Its bytes */
+    unsigned char   Kind;               /* IPKind */
+    unsigned char   Weak;               /* IP_ZERO: a fill, never over another */
+    unsigned char   Mask;               /* IP_BITS: the bits it gives */
+    unsigned char   Store;              /* IP_ZERO: an element stored by code */
+    union {
+        struct {                        /* IP_DATA, as g_defdata takes it; */
+            CGFlags     Flags;          /* IP_BITS, its byte in Val */
+            uintptr_t   Val;
+            long        Offs;
+        } D;
+        struct {                        /* IP_CONSTS, IP_BYTES */
+            unsigned char* Bytes;       /* Low byte first */
+            unsigned char* Sizes;       /* IP_CONSTS: each constant's bytes */
+            unsigned    Count;          /* IP_CONSTS: its constants */
+            unsigned    Cap;            /* Room in Bytes and Sizes */
+        } B;
+        struct {                        /* A store: its code */
+            CodeMark    From;
+            CodeMark    To;
+        } S;
+    } U;
+};
+
+typedef struct InitImage InitImage;
+struct InitImage {
+    Collection      Pieces;             /* In offset order, none over another */
+    unsigned long   Cur;                /* Where the next piece goes */
+    Collection      Dropped;            /* Code of stores given over (CodeMark*) */
+    InitImage*      Prev;               /* The image this one is within */
+};
+
+/* The most bytes a run of constants holds: a large table is held in pieces
+** of this size, none moved again as it grows (CC65.816's heap)
+*/
+#define RUN_MAX         256
+
+/* The image being made, or none */
+static InitImage* Image = 0;
+
+/* oocc#122: compound literals' data written while an image was being made,
+** to be written after it (its own data comes first, between its label and
+** what follows)
+*/
+typedef struct PendingLit PendingLit;
+struct PendingLit {
+    InitImage*      Img;                /* Its data */
+    segment_t       Seg;                /* Its segment */
+    unsigned        Label;              /* Its label */
+    unsigned long   Size;               /* Its bytes: if Img is null, BSS's */
+};
+static Collection Pending = STATIC_COLLECTION_INITIALIZER;
+
+/* The store piece last made, for its code's end (StoreEnd) */
+static InitPiece* LastStore = 0;
+
+/* The code position where the element being parsed began (InitExpr) */
+static CodeMark ElemStart;
 
 
 
@@ -95,20 +185,450 @@ struct StructInitData {
 
 
 
-static unsigned ParseInitInternal (Type* T, int* Braces, int AllowFlexibleMembers);
-/* Parse initialization of variables. Return the number of data bytes. */
+static unsigned ParseInitInternal (Type* T, int* Braces, int AllowFlexibleMembers, int Desig);
+/* Parse initialization of variables. Return the number of data bytes.
+** oocc#122: with Desig, the current token continues a designator into T
+** (.a then .x, [1] then [2]): T's level is entered without a brace at the
+** element it names
+*/
 
 
 
 /* oocc 1.5: an automatic aggregate's initialiser (ParseAutoInit), whose
 ** elements need not be constant: each that isn't is stored into the object
-** by code, after the copy of the constant ones (zero in its place)
+** by code, after the copy of the constant ones (zero in its place).
+** oocc#122: or a block-scope compound literal's, a static object (Label)
 */
 static struct {
     int           Active;       /* An automatic aggregate is initialised */
     int           Offs;         /* cc65's stack offset of the object */
-    unsigned long Start;        /* g_databytes () at the object's start */
+    unsigned      Label;        /* oocc#122: or a static's label (Static) */
+    int           Static;
 } AutoInit;
+
+
+
+/*****************************************************************************/
+/*                          The initializer's image                          */
+/*****************************************************************************/
+
+
+
+static InitPiece* NewPiece (IPKind Kind, unsigned long Offs, unsigned long Size)
+{
+    InitPiece* P = xmalloc (sizeof (InitPiece));
+    memset (P, 0, sizeof (InitPiece));
+    P->Kind = Kind;
+    P->Offs = Offs;
+    P->Size = Size;
+    return P;
+}
+
+
+
+static void FreePiece (InitPiece* P)
+{
+    if (P->Kind == IP_CONSTS || P->Kind == IP_BYTES) {
+        xfree (P->U.B.Bytes);
+        xfree (P->U.B.Sizes);
+    }
+    xfree (P);
+}
+
+
+
+static void RunRoom (InitPiece* P, unsigned Need)
+/* Room for Need bytes in a run of constants or a row of bytes */
+{
+    if (Need > P->U.B.Cap) {
+        /* Exact at first; a run that grows, doubled, to RUN_MAX at most */
+        if (P->U.B.Cap == 0 || Need > RUN_MAX) {
+            P->U.B.Cap = Need;
+        } else {
+            P->U.B.Cap = (2 * Need > RUN_MAX)? RUN_MAX : 2 * Need;
+        }
+        P->U.B.Bytes = xrealloc (P->U.B.Bytes, P->U.B.Cap);
+        if (P->Kind == IP_CONSTS) {
+            P->U.B.Sizes = xrealloc (P->U.B.Sizes, P->U.B.Cap);
+        }
+    }
+}
+
+
+
+static unsigned char PieceByte (const InitPiece* P, unsigned long Offs)
+/* The byte a piece gives at Offs, in it: an address's 0 */
+{
+    switch (P->Kind) {
+        case IP_CONSTS:
+        case IP_BYTES:  return P->U.B.Bytes[Offs - P->Offs];
+        case IP_BITS:   return (unsigned char) P->U.D.Val;
+        default:        return 0;
+    }
+}
+
+
+
+static InitPiece* PartOf (const InitPiece* P, unsigned long Lo, unsigned long Hi)
+/* A new piece for the part of P from Lo to Hi: a run of constants cut at its
+** elements stays one; cut within one, or a row of bytes, is bytes; a part of
+** an address, or of an element stored by code, is zeros
+*/
+{
+    InitPiece* N;
+    unsigned long I;
+    unsigned First = 0, Last = 0;
+    if (P->Store || P->Kind == IP_DATA || P->Kind == IP_ZERO) {
+        N = NewPiece (IP_ZERO, Lo, Hi - Lo);
+        N->Weak = P->Weak;
+        return N;
+    }
+    if (P->Kind == IP_CONSTS) {
+        /* Its constants from Lo to Hi, if it is cut between them */
+        unsigned long At = P->Offs;
+        unsigned K;
+        int LoCut = 0, HiCut = 0;
+        for (K = 0; K <= P->U.B.Count; ++K) {
+            if (At == Lo) {
+                First = K;
+                LoCut = 1;
+            }
+            if (At == Hi) {
+                Last = K;
+                HiCut = 1;
+            }
+            if (K < P->U.B.Count) {
+                At += P->U.B.Sizes[K];
+            }
+        }
+        if (!LoCut || !HiCut) {
+            First = Last = 0;
+        }
+    }
+    N = NewPiece ((First < Last)? IP_CONSTS : IP_BYTES, Lo, Hi - Lo);
+    RunRoom (N, (unsigned) (Hi - Lo));
+    for (I = Lo; I < Hi; ++I) {
+        N->U.B.Bytes[I - Lo] = PieceByte (P, I);
+    }
+    if (First < Last) {
+        N->U.B.Count = Last - First;
+        memcpy (N->U.B.Sizes, P->U.B.Sizes + First, N->U.B.Count);
+    }
+    return N;
+}
+
+
+
+static void DropStore (InitPiece* P)
+/* An element stored by code is given over: its code is dropped at the end
+** (C99 6.7.8p19 leaves an overridden initializer's side effects unspecified)
+*/
+{
+    if (P->Store) {
+        CodeMark* M = xmalloc (2 * sizeof (CodeMark));
+        M[0] = P->U.S.From;
+        M[1] = P->U.S.To;
+        CollAppend (&Image->Dropped, M);
+        P->Store = 0;
+        if (LastStore == P) {
+            LastStore = 0;
+        }
+    }
+}
+
+
+
+static unsigned FirstAfter (unsigned long Offs)
+/* The index of the first piece that ends after Offs */
+{
+    unsigned Lo = 0, Hi = CollCount (&Image->Pieces);
+    while (Lo < Hi) {
+        unsigned Mid = (Lo + Hi) / 2;
+        const InitPiece* P = CollAtUnchecked (&Image->Pieces, Mid);
+        if (P->Offs + P->Size <= Offs) {
+            Lo = Mid + 1;
+        } else {
+            Hi = Mid;
+        }
+    }
+    return Lo;
+}
+
+
+
+static void ClearRange (unsigned long Lo, unsigned long Hi)
+/* Take away what the pieces give from Lo to Hi */
+{
+    unsigned I = FirstAfter (Lo);
+    while (I < CollCount (&Image->Pieces)) {
+        InitPiece* P = CollAtUnchecked (&Image->Pieces, I);
+        unsigned long End = P->Offs + P->Size;
+        if (P->Offs >= Hi) {
+            break;
+        }
+        CollDelete (&Image->Pieces, I);
+        DropStore (P);
+        if (P->Offs < Lo) {
+            CollInsert (&Image->Pieces, PartOf (P, P->Offs, Lo), I++);
+        }
+        if (End > Hi) {
+            CollInsert (&Image->Pieces, PartOf (P, Hi, End), I++);
+        }
+        FreePiece (P);
+    }
+}
+
+
+
+static int JoinRun (InitPiece* Run, InitPiece* P, int Front)
+/* Put a run of constants into one it meets (of any sizes: g_defdata's output
+** of a constant is by its size alone): at
+** the run's end, or with Front before its start. Return true if it did (and
+** P is freed).
+*/
+{
+    unsigned Size, Count;
+    if (Run == 0 || P->Kind != IP_CONSTS || Run->Kind != IP_CONSTS || Run->Size + P->Size > RUN_MAX ||
+        (Front? P->Offs + P->Size != Run->Offs : Run->Offs + Run->Size != P->Offs)) {
+        return 0;
+    }
+    Size  = (unsigned) (Run->Size + P->Size);
+    Count = Run->U.B.Count + P->U.B.Count;
+    RunRoom (Run, Size);
+    if (Front) {
+        memmove (Run->U.B.Bytes + P->Size, Run->U.B.Bytes, Run->Size);
+        memcpy (Run->U.B.Bytes, P->U.B.Bytes, P->Size);
+        memmove (Run->U.B.Sizes + P->U.B.Count, Run->U.B.Sizes, Run->U.B.Count);
+        memcpy (Run->U.B.Sizes, P->U.B.Sizes, P->U.B.Count);
+        Run->Offs = P->Offs;
+    } else {
+        memcpy (Run->U.B.Bytes + Run->Size, P->U.B.Bytes, P->Size);
+        memcpy (Run->U.B.Sizes + Run->U.B.Count, P->U.B.Sizes, P->U.B.Count);
+    }
+    Run->Size     = Size;
+    Run->U.B.Count = Count;
+    FreePiece (P);
+    return 1;
+}
+
+
+
+static void AddPiece (InitPiece* P)
+/* Put a piece at its offset, over what was there (a later initializer
+** overrides an earlier: C99 6.7.8p19), and move the image's place past it.
+** A weak zero piece fills only what nothing gives.
+*/
+{
+    unsigned Count = CollCount (&Image->Pieces);
+    InitPiece* Last = Count? CollAtUnchecked (&Image->Pieces, Count - 1) : 0;
+    unsigned long Hi = P->Offs + P->Size;
+
+    Image->Cur = Hi;
+    if (P->Size == 0) {
+        FreePiece (P);
+        return;
+    }
+
+    /* In order, as without designators: at the end */
+    if (Last == 0 || Last->Offs + Last->Size <= P->Offs) {
+        if (!JoinRun (Last, P, 0)) {
+            CollAppend (&Image->Pieces, P);
+        }
+        return;
+    }
+
+    if (P->Kind == IP_ZERO && P->Weak) {
+        /* Only where nothing is */
+        unsigned long At = P->Offs;
+        unsigned I = FirstAfter (At);
+        while (At < Hi) {
+            InitPiece* Q = I < CollCount (&Image->Pieces)? CollAtUnchecked (&Image->Pieces, I) : 0;
+            unsigned long To = (Q && Q->Offs < Hi)? Q->Offs : Hi;
+            if (To > At) {
+                InitPiece* Z = NewPiece (IP_ZERO, At, To - At);
+                Z->Weak = 1;
+                CollInsert (&Image->Pieces, Z, I++);
+            }
+            if (Q == 0 || Q->Offs >= Hi) {
+                break;
+            }
+            At = Q->Offs + Q->Size;
+            ++I;
+        }
+        FreePiece (P);
+        return;
+    }
+
+    if (P->Kind == IP_BITS) {
+        /* Into the byte as it was: its other bits kept */
+        unsigned I = FirstAfter (P->Offs);
+        InitPiece* Q = I < CollCount (&Image->Pieces)? CollAtUnchecked (&Image->Pieces, I) : 0;
+        if (Q && Q->Offs <= P->Offs) {
+            unsigned char Old = PieceByte (Q, P->Offs);
+            unsigned char Had = (Q->Kind == IP_BITS)? Q->Mask : 0xFF;
+            P->U.D.Val = (Old & ~P->Mask) | (P->U.D.Val & P->Mask);
+            P->Mask = (unsigned char) (P->Mask | Had);
+        }
+    }
+
+    ClearRange (P->Offs, Hi);
+    {
+        /* Into a run of constants it meets, or between the pieces */
+        unsigned I = FirstAfter (P->Offs);
+        InitPiece* Prev = I > 0? CollAtUnchecked (&Image->Pieces, I - 1) : 0;
+        InitPiece* Next = I < CollCount (&Image->Pieces)? CollAtUnchecked (&Image->Pieces, I) : 0;
+        if (!JoinRun (Prev, P, 0) && !JoinRun (Next, P, 1)) {
+            CollInsert (&Image->Pieces, P, I);
+        }
+    }
+}
+
+
+
+static void PushImage (unsigned long Cur)
+{
+    InitImage* I = xmalloc (sizeof (InitImage));
+    InitCollection (&I->Pieces);
+    InitCollection (&I->Dropped);
+    I->Cur  = Cur;
+    I->Prev = Image;
+    Image   = I;
+}
+
+
+
+static int CompareMarks (void* Data, const void* A, const void* B)
+/* The later code first */
+{
+    const CodeMark* MA = A;
+    const CodeMark* MB = B;
+    (void) Data;
+    return (MA->Pos < MB->Pos) - (MA->Pos > MB->Pos);
+}
+
+
+
+static InitImage* PopImage (void)
+/* The image made, off the stack, with the code of its stores given over
+** dropped, the later first so that the earlier ranges stay where they were
+*/
+{
+    InitImage* I = Image;
+    unsigned K;
+    CollSort (&I->Dropped, CompareMarks, 0);
+    for (K = 0; K < CollCount (&I->Dropped); ++K) {
+        CodeMark* M = CollAtUnchecked (&I->Dropped, K);
+        RemoveCodeRange (&M[0], &M[1]);
+        xfree (M);
+    }
+    DoneCollection (&I->Dropped);
+    Image = I->Prev;
+    return I;
+}
+
+
+
+static void WriteImage (InitImage* I, unsigned long Size)
+/* Output an image's pieces in their order, zeros where none is, to Size
+** bytes, and free it
+*/
+{
+    unsigned long At = 0;
+    unsigned K;
+    for (K = 0; K < CollCount (&I->Pieces); ++K) {
+        InitPiece* P = CollAtUnchecked (&I->Pieces, K);
+        unsigned long N;
+        unsigned E;
+        if (P->Offs > At) {
+            g_zerobytes (P->Offs - At);
+        }
+        switch (P->Kind) {
+            case IP_DATA:
+                g_defdata (P->U.D.Flags, P->U.D.Val, P->U.D.Offs);
+                break;
+            case IP_CONSTS:
+                N = 0;
+                for (E = 0; E < P->U.B.Count; ++E) {
+                    unsigned Size = P->U.B.Sizes[E];
+                    unsigned long V = 0;
+                    unsigned B;
+                    for (B = Size; B > 0; --B) {
+                        V = (V << 8) | P->U.B.Bytes[N + B - 1];
+                    }
+                    g_defdata (CF_CONST | ((Size == 1)? CF_CHAR : (Size == 2)? CF_INT : CF_LONG), V, 0);
+                    N += Size;
+                }
+                break;
+            case IP_BYTES:
+                g_defbytes (P->U.B.Bytes, P->Size);
+                break;
+            case IP_ZERO:
+                g_zerobytes (P->Size);
+                break;
+            case IP_BITS:
+                g_defdata (CF_CHAR | CF_UNSIGNED | CF_CONST, P->U.D.Val, 0);
+                break;
+        }
+        At = P->Offs + P->Size;
+        FreePiece (P);
+    }
+    if (Size > At) {
+        g_zerobytes (Size - At);
+    }
+    DoneCollection (&I->Pieces);
+    xfree (I);
+}
+
+
+
+static void WritePending (void)
+/* The compound literals' data held while an image was being made */
+{
+    segment_t Seg = CS->CurDSeg;
+    unsigned K;
+    for (K = 0; K < CollCount (&Pending); ++K) {
+        PendingLit* L = CollAtUnchecked (&Pending, K);
+        UseDataSeg (L->Seg);
+        g_defdatalabel (L->Label);
+        if (L->Img) {
+            WriteImage (L->Img, L->Size);
+        } else {
+            g_res (L->Size);
+        }
+        xfree (L);
+    }
+    CollDeleteAll (&Pending);
+    UseDataSeg (Seg);
+}
+
+
+
+static void DiscardImage (InitImage* I)
+/* An image not written (an unevaluated compound literal's: sizeof) */
+{
+    unsigned K;
+    for (K = 0; K < CollCount (&I->Pieces); ++K) {
+        FreePiece (CollAtUnchecked (&I->Pieces, K));
+    }
+    DoneCollection (&I->Pieces);
+    xfree (I);
+}
+
+
+
+static void AddPending (InitImage* Img, segment_t Seg, unsigned Label, unsigned long Size)
+/* A compound literal's data: written now, or after the image being made */
+{
+    PendingLit* L = xmalloc (sizeof (PendingLit));
+    L->Img   = Img;
+    L->Seg   = Seg;
+    L->Label = Label;
+    L->Size  = Size;
+    CollAppend (&Pending, L);
+    if (Image == 0) {
+        WritePending ();
+    }
+}
 
 
 
@@ -193,39 +713,80 @@ static CGFlags AddrType (const ExprDesc* Expr)
 
 
 
+static void AddConst (CGFlags Flags, unsigned long Val)
+/* oocc#122: a constant, of the size its flags give, into the image */
+{
+    unsigned Size = ((Flags & CF_TYPEMASK) == CF_CHAR)? 1 : ((Flags & CF_TYPEMASK) == CF_INT)? 2 : 4;
+    InitPiece* P = NewPiece (IP_CONSTS, Image->Cur, Size);
+    unsigned B;
+    RunRoom (P, Size);
+    P->U.B.Count    = 1;
+    P->U.B.Sizes[0] = (unsigned char) Size;
+    for (B = 0; B < Size; ++B) {
+        P->U.B.Bytes[B] = (unsigned char) (Val >> (8 * B));
+    }
+    AddPiece (P);
+}
+
+
+
+static void AddLabel (CGFlags Flags, uintptr_t Val, long Offs)
+/* oocc#122: an address, in the bytes g_defdata gives it, into the image */
+{
+    InitPiece* P = NewPiece (IP_DATA, Image->Cur, ((Flags & CF_TYPEMASK) == CF_LONG)? 4 : 2);
+    P->U.D.Flags = Flags;
+    P->U.D.Val   = Val;
+    P->U.D.Offs  = Offs;
+    AddPiece (P);
+}
+
+
+
+static void AddZeros (unsigned long Count, int Weak)
+/* oocc#122: zeros into the image; weak ones only where nothing is */
+{
+    InitPiece* P = NewPiece (IP_ZERO, Image->Cur, Count);
+    P->Weak = (unsigned char) Weak;
+    AddPiece (P);
+}
+
+
+
 static void DefineData (ExprDesc* Expr)
-/* Output a data definition for the given expression */
+/* Output a data definition for the given expression (oocc#122: into the
+** initializer's image)
+*/
 {
     switch (ED_GetLoc (Expr)) {
 
         case E_LOC_NONE:
             /* Immediate numeric value with no storage */
-            g_defdata (CF_IMM | CG_TypeOf (Expr->Type) | CF_CONST, Expr->IVal, 0);
+            AddConst (CF_IMM | CG_TypeOf (Expr->Type) | CF_CONST, Expr->IVal);
             break;
 
         case E_LOC_ABS:
             /* Absolute numeric address */
-            g_defdata (CF_ABSOLUTE | CG_TypeOf (Expr->Type) | CF_CONST, Expr->IVal, 0);
+            AddConst (CF_ABSOLUTE | CG_TypeOf (Expr->Type) | CF_CONST, Expr->IVal);
             break;
 
         case E_LOC_GLOBAL:
             /* Global variable */
-            g_defdata (CF_EXTERNAL | AddrType (Expr), Expr->Name, Expr->IVal);
+            AddLabel (CF_EXTERNAL | AddrType (Expr), Expr->Name, Expr->IVal);
             break;
 
         case E_LOC_STATIC:
             /* Static variable */
-            g_defdata (CF_STATIC | AddrType (Expr), Expr->Name, Expr->IVal);
+            AddLabel (CF_STATIC | AddrType (Expr), Expr->Name, Expr->IVal);
             break;
 
         case E_LOC_LITERAL:
             /* Literal in the literal pool */
-            g_defdata (CF_LITERAL | AddrType (Expr), Expr->Name, Expr->IVal);
+            AddLabel (CF_LITERAL | AddrType (Expr), Expr->Name, Expr->IVal);
             break;
 
         case E_LOC_CODE:
             /* Code label location */
-            g_defdata (CF_CODE, Expr->Name, Expr->IVal);
+            AddLabel (CF_CODE, Expr->Name, Expr->IVal);
             break;
 
         case E_LOC_STACK:
@@ -242,13 +803,20 @@ static void DefineData (ExprDesc* Expr)
 
 
 static void DefineBitFieldData (StructInitData* SI)
-/* Output bit field data */
+/* Output bit field data (oocc#122: a byte of them into the image, with the
+** bits it gives: a designated bit-field's byte keeps the others)
+*/
 {
     /* Ignore if we have no data */
     if (SI->ValBits > 0) {
 
         /* Output the data */
-        g_defdata (CF_CHAR | CF_UNSIGNED | CF_CONST, SI->BitVal, 0);
+        unsigned Bits = (SI->ValBits >= CHAR_BITS)? CHAR_BITS : SI->ValBits;
+        InitPiece* P = NewPiece (IP_BITS, Image->Cur, 1);
+        P->U.D.Val = SI->BitVal & 0xFF;
+        P->Mask = (unsigned char) (((1U << Bits) - 1U) & ~((1U << SI->SkipBits) - 1U));
+        SI->SkipBits = 0;
+        AddPiece (P);
 
         /* Update the data from SI and account for the size */
         if (SI->ValBits >= CHAR_BITS) {
@@ -266,8 +834,13 @@ static void DefineBitFieldData (StructInitData* SI)
 
 static void DefineStrData (Literal* Lit, unsigned Count)
 {
-    /* Output the data */
-    g_defbytes (GetLiteralStr (Lit), Count);
+    /* Output the data (oocc#122: into the image) */
+    InitPiece* P = NewPiece (IP_BYTES, Image->Cur, Count);
+    if (Count > 0) {
+        RunRoom (P, Count);
+        memcpy (P->U.B.Bytes, GetLiteralStr (Lit), Count);
+    }
+    AddPiece (P);
 }
 
 
@@ -283,6 +856,7 @@ static ExprDesc InitExpr (int* Run)
     if (!AutoInit.Active) {
         return NoCodeConstExpr (hie1);
     }
+    GetCodePos (&ElemStart);
     ED_Init (&Expr);
     Expr.Flags |= E_EVAL_C_CONST;
     MarkedExprWithCheck (hie1, &Expr);
@@ -296,16 +870,43 @@ static ExprDesc InitExpr (int* Run)
 
 static void DefineOrStore (ExprDesc* Expr, const Type* T, int Run)
 /* An initialiser's element of type T: its data, or if Run, zeros, and code
-** that stores it into the automatic object at its place
+** that stores it into the automatic object at its place (oocc#122: the
+** image's; or into a block-scope compound literal, a static)
 */
 {
     if (Run) {
-        int At = AutoInit.Offs + (int) (g_databytes () - AutoInit.Start);
-        g_zerobytes (SizeOf (T));
+        unsigned long At = Image->Cur;
+        InitPiece* P = NewPiece (IP_ZERO, At, SizeOf (T));
         LoadExpr (CF_NONE, Expr);
-        g_putlocal (CG_TypeOf (T) | CF_STACK | CF_NOKEEP, At, 0);
+        if (AutoInit.Static) {
+            ExprDesc To;
+            ED_Init (&To);
+            To.Flags = E_LOC_STATIC | E_RTYPE_LVAL;
+            To.Name  = AutoInit.Label;
+            To.IVal  = (long) At;
+            To.Type  = T;
+            Store (&To, T);
+        } else {
+            g_putlocal (CG_TypeOf (T) | CF_STACK | CF_NOKEEP, AutoInit.Offs + (int) At, 0);
+        }
+        P->Store    = 1;
+        P->U.S.From = ElemStart;
+        GetCodePos (&P->U.S.To);
+        LastStore = P;
+        AddPiece (P);
     } else {
         DefineData (Expr);
+    }
+}
+
+
+
+static void StoreEnd (void)
+/* oocc#122: the store just made ends here, its deferred code included */
+{
+    if (LastStore) {
+        GetCodePos (&LastStore->U.S.To);
+        LastStore = 0;
     }
 }
 
@@ -356,6 +957,7 @@ static unsigned ParseScalarInit (const Type* T)
 
     /* Do this anyways for safety */
     DoDeferred (SQP_KEEP_NONE, &ED);
+    StoreEnd ();
 
     /* Done */
     return SizeOf (T);
@@ -386,6 +988,7 @@ static unsigned ParsePointerInit (const Type* T)
 
     /* Do this anyways for safety */
     DoDeferred (SQP_KEEP_NONE, &ED);
+    StoreEnd ();
 
     /* Close eventually opening braces */
     ClosingCurlyBraces (BraceCount);
@@ -396,11 +999,91 @@ static unsigned ParsePointerInit (const Type* T)
 
 
 
-static unsigned ParseArrayInit (Type* T, int* Braces, int AllowFlexibleMembers)
+/*****************************************************************************/
+/*                               Designators                                 */
+/*****************************************************************************/
+
+
+
+int DesignatorAhead (const Token* T)
+/* oocc#122: true if an initializer's element beginning with T begins with a
+** designator: in C a '[' (an array's index) or a '.' (a member's name),
+** neither of which can begin an expression. This is the one place that
+** decides whether a '[' at the start of an element is a designator: in
+** Objective-C (2.0's step E) a '[' may also begin a message expression, and
+** its rule joins here: after '[', an expression; then ']' followed by '=',
+** '[' or '.' is a designator, and an identifier, or ']' without one of
+** those, a message.
+*/
+{
+    return T->Tok == TOK_LBRACK || T->Tok == TOK_DOT;
+}
+
+
+
+static void DesignatorStandard (void)
+/* oocc#122: designators are C99's, not C89's */
+{
+    if (IS_Get (&Standard) == STD_C89) {
+        Error ("Designated initializers are C99, not C89");
+    }
+}
+
+
+
+static long ArrayDesignator (long ElementCount)
+/* oocc#122: '[' index ']', the index checked against the array's size; -1
+** on an error
+*/
+{
+    ExprDesc Index;
+    DesignatorStandard ();
+    NextToken ();
+    Index = NoCodeConstAbsIntExpr (hie1);
+    ConsumeRBrack ();
+    if (Index.IVal < 0) {
+        Error ("Array designator index is negative");
+        return -1;
+    }
+    if (ElementCount != UNSPECIFIED && ElementCount != FLEXIBLE && Index.IVal >= ElementCount) {
+        Error ("Array designator index %ld is past the array's end", Index.IVal);
+        return -1;
+    }
+    return Index.IVal;
+}
+
+
+
+static unsigned DesignatedElement (Type* T, int* Braces, int AllowFlexibleMembers)
+/* oocc#122: after a designator's first step, what it names: more steps into
+** it, or '=' and its initializer
+*/
+{
+    if (DesignatorAhead (&CurTok)) {
+        if (!IsTypeArray (T) && !IsClassStruct (T)) {
+            Error ("Designator into a type that has no elements or members");
+            SkipInitializer (0);
+            return SizeOf (T);
+        }
+        return ParseInitInternal (T, Braces, AllowFlexibleMembers, 1);
+    }
+    if (CurTok.Tok == TOK_ASSIGN) {
+        NextToken ();
+    } else {
+        Error ("'=' expected after the designator");
+    }
+    return ParseInitInternal (T, Braces, AllowFlexibleMembers, 0);
+}
+
+
+
+static unsigned ParseArrayInit (Type* T, int* Braces, int AllowFlexibleMembers, int Desig)
 /* Parse initializaton for arrays. Return the number of data bytes. */
 {
-    int Count;
+    long Count;
+    long Max;
     int HasCurly = 0;
+    unsigned long Start = Image->Cur;
 
     /* Get the array data */
     Type* ElementType    = GetElementTypeModifiable (T);
@@ -408,7 +1091,7 @@ static unsigned ParseArrayInit (Type* T, int* Braces, int AllowFlexibleMembers)
     long ElementCount    = GetElementCount (T);
 
     /* Special handling for a character array initialized by a literal */
-    if (IsDeclRankChar (ElementType) &&
+    if (!Desig && IsDeclRankChar (ElementType) &&
         (CurTok.Tok == TOK_SCONST || CurTok.Tok == TOK_WCSCONST ||
         (CurTok.Tok == TOK_LCURLY &&
          (NextTok.Tok == TOK_SCONST || NextTok.Tok == TOK_WCSCONST)))) {
@@ -447,13 +1130,15 @@ static unsigned ParseArrayInit (Type* T, int* Braces, int AllowFlexibleMembers)
         if (NeedParen) {
             ConsumeRCurly ();
         }
+        Max = Count;
 
     } else {
 
         /* An array can be initialized without a pair of enclosing curly braces
         ** if it is itself a member of a struct/union or an element of an array.
+        ** oocc#122: or entered by a designator's step, without one
         */
-        if (*Braces == 0 || CurTok.Tok == TOK_LCURLY) {
+        if (!Desig && (*Braces == 0 || CurTok.Tok == TOK_LCURLY)) {
             /* Consume the opening curly brace */
             HasCurly = ConsumeLCurly ();
             *Braces += HasCurly;
@@ -461,12 +1146,33 @@ static unsigned ParseArrayInit (Type* T, int* Braces, int AllowFlexibleMembers)
 
         /* Initialize the array members */
         Count = 0;
+        Max   = 0;
         while (CurTok.Tok != TOK_RCURLY) {
             /* Flexible array members cannot be initialized within an array.
             ** (Otherwise the size of each element may differ.)
             */
-            ParseInitInternal (ElementType, Braces, 0);
+            if ((Desig || (HasCurly && DesignatorAhead (&CurTok))) && CurTok.Tok != TOK_LBRACK) {
+                /* oocc#122: '.' name into an array */
+                Error ("Member designator into '%s'", GetFullTypeName (T));
+                SkipInitializer (0);
+                break;
+            } else if (Desig || (HasCurly && DesignatorAhead (&CurTok))) {
+                /* oocc#122: [index], then what it names */
+                long Index = ArrayDesignator (ElementCount);
+                Desig = 0;
+                if (Index >= 0) {
+                    Count = Index;
+                }
+                Image->Cur = Start + (unsigned long) Count * ElementSize;
+                DesignatedElement (ElementType, Braces, 0);
+            } else {
+                ParseInitInternal (ElementType, Braces, 0, 0);
+            }
             ++Count;
+            Image->Cur = Start + (unsigned long) Count * ElementSize;
+            if (Count > Max) {
+                Max = Count;
+            }
             if (CurTok.Tok != TOK_COMMA) {
                 break;
             }
@@ -476,6 +1182,10 @@ static unsigned ParseArrayInit (Type* T, int* Braces, int AllowFlexibleMembers)
                 ** it only accepts how many elements initializers up to its
                 ** count of elements, leaving any following initializers out.
                 */
+                break;
+            }
+            if (!HasCurly && DesignatorAhead (&NextTok)) {
+                /* oocc#122: a designator is the braced level's */
                 break;
             }
             NextToken ();
@@ -494,30 +1204,64 @@ static unsigned ParseArrayInit (Type* T, int* Braces, int AllowFlexibleMembers)
 
     if (ElementCount == UNSPECIFIED) {
         /* Number of elements determined by initializer */
-        SetElementCount (T, Count);
-        ElementCount = Count;
+        SetElementCount (T, Max);
+        ElementCount = Max;
     } else if (ElementCount == FLEXIBLE) {
         if (AllowFlexibleMembers) {
             /* In non ANSI mode, allow initialization of flexible array
             ** members.
             */
-            ElementCount = Count;
+            ElementCount = Max;
         } else {
             /* Forbid */
             Error ("Initializing flexible array member is forbidden");
-            ElementCount = Count;
+            ElementCount = Max;
         }
     } else if (Count < ElementCount) {
-        g_zerobytes ((ElementCount - Count) * ElementSize);
-    } else if (Count > ElementCount && HasCurly) {
+        /* (oocc#122: zeros only where nothing is) */
+        Image->Cur = Start + (unsigned long) Count * ElementSize;
+        AddZeros ((unsigned long) (ElementCount - Count) * ElementSize, 1);
+    } else if (Max > ElementCount && HasCurly) {
         Error ("Excess elements in array initializer");
     }
+    Image->Cur = Start + (unsigned long) ElementCount * ElementSize;
     return ElementCount * ElementSize;
 }
 
 
 
-static unsigned ParseStructInit (Type* T, int* Braces, int AllowFlexibleMembers)
+static SymEntry* MemberDesignator (Type* T)
+/* oocc#122: '.' name, the member of T it names, or null on an error */
+{
+    SymEntry* M = 0;
+    DesignatorStandard ();
+    NextToken ();
+    if (CurTok.Tok != TOK_IDENT) {
+        Error ("Identifier expected after '.' in a designator");
+        return 0;
+    }
+    if (!IsClassStruct (T)) {
+        Error ("Member designator '.%s' into a type that has no members", CurTok.Ident);
+    } else {
+        SymEntry* TagSym = GetESUTagSym (T);
+        if (TagSym->V.S.SymTab) {
+            for (M = TagSym->V.S.SymTab->SymHead; M; M = M->NextSym) {
+                if ((M->Flags & SC_ALIAS) != SC_ALIAS && strcmp (M->Name, CurTok.Ident) == 0) {
+                    break;
+                }
+            }
+        }
+        if (M == 0) {
+            Error ("'%s' has no member named '%s'", GetFullTypeName (T), CurTok.Ident);
+        }
+    }
+    NextToken ();
+    return M;
+}
+
+
+
+static unsigned ParseStructInit (Type* T, int* Braces, int AllowFlexibleMembers, int Desig)
 /* Parse initialization of a struct or union. Return the number of data bytes. */
 {
     SymEntry*       TagSym;
@@ -525,10 +1269,14 @@ static unsigned ParseStructInit (Type* T, int* Braces, int AllowFlexibleMembers)
     StructInitData  SI;
     int             HasCurly  = 0;
     int             SkipComma = 0;
+    unsigned long   Start     = Image->Cur;
+    unsigned        MaxOffs   = 0;
 
 
-    /* Fields can be initialized without a pair of curly braces */
-    if (*Braces == 0 || CurTok.Tok == TOK_LCURLY) {
+    /* Fields can be initialized without a pair of curly braces (oocc#122:
+    ** and are when entered by a designator's step)
+    */
+    if (!Desig && (*Braces == 0 || CurTok.Tok == TOK_LCURLY)) {
         /* Consume the opening curly brace */
         HasCurly = ConsumeLCurly ();
         *Braces += HasCurly;
@@ -556,10 +1304,78 @@ static unsigned ParseStructInit (Type* T, int* Braces, int AllowFlexibleMembers)
     TagSym = Tab->SymHead;
 
     /* Initialize fields */
-    SI.Offs    = 0;
-    SI.BitVal  = 0;
-    SI.ValBits = 0;
+    SI.Offs     = 0;
+    SI.BitVal   = 0;
+    SI.ValBits  = 0;
+    SI.SkipBits = 0;
     while (CurTok.Tok != TOK_RCURLY) {
+
+        /* oocc#122: a designator: '.' name, at the braced level (or the
+        ** level a designator's step entered), then what it names
+        */
+        int Designated = 0;
+        if (Desig) {
+            Designated = 1;
+            Desig = 0;
+        } else if (SkipComma && CurTok.Tok == TOK_COMMA && DesignatorAhead (&NextTok)) {
+            if (!HasCurly) {
+                /* The braced level's */
+                break;
+            }
+            NextToken ();
+            SkipComma  = 0;
+            Designated = 1;
+        } else if (!SkipComma && HasCurly && DesignatorAhead (&CurTok)) {
+            Designated = 1;
+        }
+        if (Designated) {
+            SymEntry* M;
+            if (CurTok.Tok != TOK_DOT) {
+                Error ("Array designator '[' into '%s'", GetFullTypeName (T));
+                SkipInitializer (0);
+                break;
+            }
+            M = MemberDesignator (T);
+            if (M == 0) {
+                SkipInitializer (0);
+                break;
+            }
+            /* What is waiting of a bit-field's byte first, then at the member */
+            while (SI.ValBits > 0) {
+                DefineBitFieldData (&SI);
+            }
+            if (SI.Offs > MaxOffs) {
+                MaxOffs = SI.Offs;
+            }
+            TagSym     = M;
+            SI.Offs    = TagSym->V.Offs;
+            SI.BitVal  = 0;
+            SI.ValBits = 0;
+            if (SymIsBitField (TagSym)) {
+                /* At the byte of its first bit, the bits before it not its */
+                SI.Offs    += TagSym->Type->A.B.Offs / CHAR_BITS;
+                SI.ValBits  = TagSym->Type->A.B.Offs % CHAR_BITS;
+                SI.SkipBits = SI.ValBits;
+            }
+            Image->Cur = Start + SI.Offs;
+            if (DesignatorAhead (&CurTok)) {
+                if (SymIsBitField (TagSym) || (!IsTypeArray (TagSym->Type) && !IsClassStruct (TagSym->Type))) {
+                    Error ("Designator into a type that has no elements or members");
+                    SkipInitializer (0);
+                    break;
+                }
+                SI.Offs += ParseInitInternal (TagSym->Type, Braces,
+                                              AllowFlexibleMembers && TagSym->NextSym == 0, 1);
+                Image->Cur = Start + SI.Offs;
+                goto Member;
+            }
+            if (CurTok.Tok == TOK_ASSIGN) {
+                NextToken ();
+            } else {
+                Error ("'=' expected after the designator");
+            }
+            goto Value;
+        }
 
         /* Check for excess elements */
         if (TagSym == 0) {
@@ -611,6 +1427,7 @@ static unsigned ParseStructInit (Type* T, int* Braces, int AllowFlexibleMembers)
             SkipComma = 0;
         }
 
+Value:
         if (SymIsBitField (TagSym)) {
 
             /* Parse initialization of one field. Bit-fields need a special
@@ -695,9 +1512,11 @@ static unsigned ParseStructInit (Type* T, int* Braces, int AllowFlexibleMembers)
             /* Flexible array members may only be initialized if they are
             ** the last field (or part of the last struct field).
             */
-            SI.Offs += ParseInitInternal (TagSym->Type, Braces, AllowFlexibleMembers && TagSym->NextSym == 0);
+            SI.Offs += ParseInitInternal (TagSym->Type, Braces, AllowFlexibleMembers && TagSym->NextSym == 0, 0);
+            Image->Cur = Start + SI.Offs;
         }
 
+Member:
         /* More initializers? */
         if (CurTok.Tok != TOK_COMMA) {
             break;
@@ -726,11 +1545,18 @@ NextMember:
     CHECK (SI.ValBits < CHAR_BITS);
     DefineBitFieldData (&SI);
 
-    /* If there are struct fields left, reserve additional storage */
+    /* If there are struct fields left, reserve additional storage (oocc#122:
+    ** zeros only where nothing is)
+    */
     if (SI.Offs < SI.Size) {
-        g_zerobytes (SI.Size - SI.Offs);
+        Image->Cur = Start + SI.Offs;
+        AddZeros (SI.Size - SI.Offs, 1);
         SI.Offs = SI.Size;
     }
+    if (MaxOffs > SI.Offs) {
+        SI.Offs = MaxOffs;
+    }
+    Image->Cur = Start + SI.Offs;
 
     /* Return the actual number of bytes initialized. This number may be
     ** larger than sizeof (Struct) if flexible array members are present and
@@ -830,8 +1656,7 @@ static unsigned ParseVoidInit (Type* T)
 }
 
 
-
-static unsigned ParseInitInternal (Type* T, int *Braces, int AllowFlexibleMembers)
+static unsigned ParseInitInternal (Type* T, int *Braces, int AllowFlexibleMembers, int Desig)
 /* Parse initialization of variables. Return the number of data bytes. */
 {
     switch (GetUnderlyingTypeCode (T)) {
@@ -852,11 +1677,11 @@ static unsigned ParseInitInternal (Type* T, int *Braces, int AllowFlexibleMember
             return ParsePointerInit (T);
 
         case T_ARRAY:
-            return ParseArrayInit (T, Braces, AllowFlexibleMembers);
+            return ParseArrayInit (T, Braces, AllowFlexibleMembers, Desig);
 
         case T_STRUCT:
         case T_UNION:
-            return ParseStructInit (T, Braces, AllowFlexibleMembers);
+            return ParseStructInit (T, Braces, AllowFlexibleMembers, Desig);
 
         case T_ENUM:
             /* Incomplete enum type must have already raised errors.
@@ -889,7 +1714,8 @@ unsigned ParseAutoInit (Type* T, int Offs)
     unsigned Size;
     AutoInit.Active = 1;
     AutoInit.Offs   = Offs;
-    AutoInit.Start  = g_databytes ();
+    AutoInit.Static = 0;
+    AutoInit.Label  = 0;
     Size = ParseInit (T);
     AutoInit.Active = 0;
     return Size;
@@ -902,11 +1728,23 @@ unsigned ParseInit (Type* T)
 {
     /* Current curly braces layers */
     int Braces = 0;
+    unsigned Size;
+
+    /* oocc#122: the initializer is held in its image until its end, then
+    ** written out in offset order; then any compound literals' data held
+    ** while it was made
+    */
+    PushImage (0);
 
     /* Parse the initialization. Flexible array members can only be initialized
     ** in cc65 mode.
     */
-    unsigned Size = ParseInitInternal (T, &Braces, IS_Get (&Standard) == STD_CC65);
+    Size = ParseInitInternal (T, &Braces, IS_Get (&Standard) == STD_CC65, 0);
+
+    WriteImage (PopImage (), Size);
+    if (Image == 0) {
+        WritePending ();
+    }
 
     /* The initialization may not generate code on global level, because code
     ** outside function scope will never get executed.
@@ -918,4 +1756,120 @@ unsigned ParseInit (Type* T)
 
     /* Return the size needed for the initialization */
     return Size;
+}
+
+
+
+static unsigned LiteralInit (Type* T, int AllowFlexibleMembers)
+/* A compound literal's list: a scalar's in its braces, as an aggregate's */
+{
+    int Braces = 0;
+    unsigned Size;
+    if (IsTypeArray (T) || IsClassStruct (T)) {
+        return ParseInitInternal (T, &Braces, AllowFlexibleMembers, 0);
+    }
+    NextToken ();
+    Size = ParseInitInternal (T, &Braces, 0, 0);
+    if (CurTok.Tok == TOK_COMMA) {
+        NextToken ();
+    }
+    ConsumeRCurly ();
+    return Size;
+}
+
+
+
+void ParseCompoundLiteral (const Type* Spec, ExprDesc* Expr)
+/* oocc#122: a compound literal, ( type-name ) { initializer-list } (C99
+** 6.5.2.5), the current token its '{'. Expr is made the object, an lvalue:
+** an array of unknown size takes its size from the list. At file scope, or
+** in a static's initializer, the object is static and its elements must be
+** constant. In a function it is a static object too, set again each time the
+** literal is evaluated: a copy of its constant elements, then a store of each
+** that isn't (C has it automatic: a recursive call, or an interrupt, that
+** evaluates the same literal while an outer one's object is in use shares
+** it; doc/guide/cc65.md).
+*/
+{
+    Type*       T     = TypeDup (Spec);
+    unsigned    Label = GetLocalDataLabel ();
+    unsigned    Size;
+
+    /* What the literal's parse changes of an initializer it is within */
+    CodeMark    SavedStart = ElemStart;
+    InitPiece*  SavedStore = LastStore;
+    int         SavedActive = AutoInit.Active;
+    int         SavedOffs   = AutoInit.Offs;
+    unsigned    SavedLabel  = AutoInit.Label;
+    int         SavedStatic = AutoInit.Static;
+
+    /* In sizeof, its type alone: no data is written, and its code goes */
+    int         Uneval = ED_IsUneval (Expr);
+
+    if (IS_Get (&Standard) == STD_C89) {
+        Error ("Compound literals are C99, not C89");
+    }
+    if (IsTypeFunc (T) || IsTypeVoid (T)) {
+        Error ("A compound literal of type '%s'", GetFullTypeName (T));
+    }
+
+    if (CurrentFunc == 0 || (Image != 0 && !AutoInit.Active)) {
+
+        /* Static, its elements constant: its data after anything being made */
+        segment_t Seg = IsQualConst (GetBaseElementType (T))? SEG_RODATA : SEG_DATA;
+        AutoInit.Active = 0;
+        PushImage (0);
+        Size = LiteralInit (T, IS_Get (&Standard) == STD_CC65);
+        if (Uneval) {
+            DiscardImage (PopImage ());
+        } else {
+            AddPending (PopImage (), Seg, Label, Size);
+        }
+
+    } else {
+
+        /* Set at each evaluation: its constant elements' image copied (the
+        ** copy put before the stores of those that aren't, as for a local
+        ** aggregate: locals.c)
+        */
+        unsigned InitLabel = GetLocalDataLabel ();
+        CodeMark AfterSpace, BeforeCopy, AfterCopy;
+        InitImage* I;
+        AutoInit.Active = 1;
+        AutoInit.Static = 1;
+        AutoInit.Label  = Label;
+        AutoInit.Offs   = 0;
+        GetCodePos (&AfterSpace);
+        PushImage (0);
+        Size = LiteralInit (T, 0);
+        I = PopImage ();
+        if (Uneval) {
+            DiscardImage (I);
+        } else {
+            AddPending (I, SEG_RODATA, InitLabel, Size);
+            AddPending (0, SEG_BSS, Label, Size);
+        }
+        GetCodePos (&BeforeCopy);
+        g_initstatic (InitLabel, Label, Size);
+        GetCodePos (&AfterCopy);
+        MoveCodeAhead (&BeforeCopy, &AfterCopy, &AfterSpace);
+    }
+
+    ElemStart       = SavedStart;
+    LastStore       = SavedStore;
+    AutoInit.Active = SavedActive;
+    AutoInit.Offs   = SavedOffs;
+    AutoInit.Label  = SavedLabel;
+    AutoInit.Static = SavedStatic;
+
+    /* The object: a static's lvalue, an array its first element's address */
+    Expr->Flags    = (Expr->Flags & E_MASK_EVAL) | E_LOC_STATIC | E_RTYPE_LVAL;
+    Expr->Name     = Label;
+    Expr->IVal     = 0;
+    Expr->Type     = T;
+    Expr->Sym      = 0;
+    Expr->StoreSym = 0;
+    if (IsTypeArray (T)) {
+        ED_AddrExpr (Expr);
+    }
 }

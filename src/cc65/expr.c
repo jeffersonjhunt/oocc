@@ -1930,11 +1930,22 @@ static void StructRef (ExprDesc* Expr)
 static void hie11 (ExprDesc *Expr)
 /* Handle compound types (structs and arrays) */
 {
-    /* Name value used in invalid function calls */
-    static const char IllegalFunc[] = "illegal_function_call";
-
     /* Evaluate the lhs */
     Primary (Expr);
+
+    /* Its postfix operators */
+    PostfixOps (Expr);
+}
+
+
+
+void PostfixOps (ExprDesc* Expr)
+/* oocc#122: the postfix operators after a primary expression, or after a
+** compound literal (TypeCast): [], (), ., ->, ++ and --
+*/
+{
+    /* Name value used in invalid function calls */
+    static const char IllegalFunc[] = "illegal_function_call";
 
     /* Check for a rhs */
     while (CurTok.Tok == TOK_INC    || CurTok.Tok == TOK_DEC    ||
@@ -2452,7 +2463,25 @@ void hie10 (ExprDesc* Expr)
             NextToken ();
             if (TypeSpecAhead ()) {
                 Type T[MAXTYPELEN];
-                Size = ExprCheckedSizeOf (ParseType (T));
+                ParseType (T);
+                if (CurTok.Tok == TOK_LCURLY) {
+                    /* oocc#122: sizeof a compound literal, unevaluated:
+                    ** its size, an array's from its list
+                    */
+                    CodeMark Mark;
+                    ExprDesc Uneval;
+                    GetCodePos (&Mark);
+                    ED_Init (&Uneval);
+                    ED_MarkForUneval (&Uneval);
+                    g_unevaluated (1);
+                    ParseCompoundLiteral (T, &Uneval);
+                    PostfixOps (&Uneval);
+                    g_unevaluated (0);
+                    Size = ExprCheckedSizeOf (Uneval.Type);
+                    RemoveCode (&Mark);
+                } else {
+                    Size = ExprCheckedSizeOf (T);
+                }
             } else {
                 /* Remember the output queue pointer */
                 CodeMark Mark;
