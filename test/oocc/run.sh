@@ -80,7 +80,7 @@
 # must name no 64-bit module, and with -DLLVALUE or -DLLPOINTER printf's or scanf's 64-bit conversions, as with
 # -DLLVFORMAT or -DLLVOIDPTR, a literal format's ll and no long long's type passed; and
 # test/oocc/err/llfmt.c compile, warning on each line it marks (oocc#216, long long's library); so must
-# test/oocc/err/hhfmt.c (oocc#219, hh given a char). Each header in
+# test/oocc/err/hhfmt.c (oocc#219, hh given a char, a short or an int). Each header in
 # include/ and include/sys/, included alone, must compile under --standard c89 --warnings-as-errors: no C89 long long
 # warning from a system header (oocc#216, review R216-1).
 # test/oocc/c/divs.c's output (div, ldiv and lldiv) must be the host gcc build's too, and noll.c's maps must name no
