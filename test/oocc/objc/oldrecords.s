@@ -87,11 +87,11 @@
         .segment "OBJC_CLASS"
 
 old_BaseMeta:
-        class   old_BaseMeta, 0, basename, basecm, 3, 0, basestate, 0, 0
+        class   old_BaseMeta, old_Base, basename, basecm, 3, 0, basestate, 0, 0
 old_Base:
         class   old_BaseMeta, 0, basename, baseim, 4, 4, basestate, baseprotos, 1
 old_OtherMeta:
-        class   old_OtherMeta, 0, othername, othercm, 1, 0, otherstate, 0, 0
+        class   old_OtherMeta, old_Other, othername, othercm, 1, 0, otherstate, 0, 0
 old_Other:
         class   old_OtherMeta, 0, othername, otherim, 3, 4, otherstate, otherprotos, 1
 old_SubMeta:

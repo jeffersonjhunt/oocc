@@ -35,7 +35,7 @@ typedef struct objc_object {
 typedef void (*IMP) (void);
 
 /* The records' layout (spec/abi-65816.md section 14): the runtime exports
-** __objc_abi_2, and every module that writes records imports it (in ca65,
+** __objc_abi_3, and every module that writes records imports it (in ca65,
 ** .forceimport), so that records written for another layout fail to link.
 */
 
@@ -111,7 +111,7 @@ struct objc_class_state {
 */
 struct objc_class {
     Class                               isa;            /* the metaclass (a metaclass's: the root's) */
-    Class                               super_class;    /* Nil for a root */
+    Class                               super_class;    /* Nil for a root (a root's metaclass's: the root) */
     const char __far                    *name;
     const struct objc_method __far      *methods;
     unsigned                            method_count;
