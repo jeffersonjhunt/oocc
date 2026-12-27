@@ -11,7 +11,8 @@
 #            once the steps are chosen: nothing is exported, built or run. Uncommitted changes are not checked, nor do they choose anything. It needs
 #            this repository's history, so it runs here only: the copy ci/remote.sh sends has none. The quick
 #            steps always run: the map's own check, checkstyle, sorted, bin with -Werror, the banner check,
-#            changelog_gather and (changed alone) the CHANGELOG check, that HEAD adds no lines under Unreleased.
+#            changelog_gather and (changed alone) the CHANGELOG check, that HEAD adds no line to CHANGELOG.md but a
+#            release's.
 #   -j N     parallel jobs (default: the CPU count)
 #   --keep   keep the export afterwards (default: removed on success)
 #
@@ -190,7 +191,8 @@ step make -j"$J" sorted
 step make -j"$J" bin USER_CFLAGS=-Werror QUIET=1 "$B"
 step sh ci/check-banner.sh bin
 # changelog_gather (oocc#237): the release's tools/changelog.sh on fixed fragments; and, on a branch, that it adds no
-# lines under CHANGELOG.md's Unreleased section, against BASE's merge base (it needs the history, so changed alone)
+# line to CHANGELOG.md but under a new release's heading, against BASE's merge base (it needs the history, so changed
+# alone; by $ROOT's path, as the export has no .git)
 step sh test/changelog/gather.sh
 [ "$MODE" != changed ] || step sh "$ROOT/ci/check-changelog.sh" "$BASE"
 # oocc#123 (design revision 3's T1): a cc65 built where long is 32 bits, as CC65.816's is, compiles the corpus as
