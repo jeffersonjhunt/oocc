@@ -30,8 +30,8 @@ oocc is run from the oocs repository, as the other core repositories are: its ru
   guides and references, the specs and frozen interfaces, and this file.
 - New issues use the templates in `.gitea/ISSUE_TEMPLATE/`.
 - **A change's CHANGELOG entry is a fragment, `changelog.d/N.md`** (N its issue's number; a second change on one
-  issue, `N-WORD.md`), never a line in CHANGELOG.md: two open branches then never conflict there, and the gate fails
-  a branch that adds a line to CHANGELOG.md. The release gathers the fragments with `tools/changelog.sh`
+  issue, `N-WORD.md`), never a bullet in CHANGELOG.md: two open branches then never conflict there, and the gate
+  fails a branch that adds one. The release gathers the fragments with `tools/changelog.sh`
   ([changelog.d/](changelog.d/README.md), oocc#237).
 - **The plans that left the tree** (2026-12-13): the code's and the tests' comments still cite `plans/<stage>.md`,
   `BRIEF.md` and `doc/release/next.md` by path and section; they are on the GitHub mirror at

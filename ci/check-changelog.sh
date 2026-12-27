@@ -8,10 +8,11 @@
 # Usage: ci/check-changelog.sh [BASE]   (default origin/main; ci/check.sh changed passes its BASE)
 #
 # HEAD as committed is compared with the merge base of BASE and HEAD, as ci/check.sh changed chooses its steps. Every
-# non-blank line `git diff` shows HEAD adding to CHANGELOG.md fails it, unless it sits under a version's heading,
-# "## MAJOR.MINOR.PATCH (", that the merge base's CHANGELOG.md hasn't: the release's own commit, whose
-# tools/changelog.sh writes that heading and the fragments under it, removing them in the same commit. Lines a branch
-# only removes pass, as do lines it inherited from an older main.
+# bullet line (one starting "- " or "* ", after any indent) that `git diff` shows HEAD adding to CHANGELOG.md fails it,
+# unless it sits under a version's heading, "## MAJOR.MINOR.PATCH (", that the merge base's CHANGELOG.md hasn't: the
+# release's own commit, whose tools/changelog.sh writes that heading and the fragments under it, removing them in the
+# same commit. Added prose passes (the owner, on pull request 238), and so do lines a branch only removes or inherited
+# from an older main. Its test is test/changelog/check.sh.
 
 ROOT=$(git -C "$(dirname "$0")" rev-parse --show-toplevel) || exit 2
 BASE=${1:-origin/main}
@@ -28,20 +29,20 @@ git -C "$ROOT" diff -U0 --no-color --no-ext-diff "$MB" HEAD -- CHANGELOG.md |
     awk '/^@@/ { split($3, p, ","); n = substr(p[1], 2); next }
          /^\+\+\+/ { next }
          /^\+/ { print n++ }' >"$T/added"
-# each added, non-blank line of HEAD's, unless under a version heading the merge base hasn't
+# each added bullet line of HEAD's, unless under a version heading the merge base hasn't
 awk -v added="$T/added" -v released="$T/released" '
     BEGIN {
         while ((getline l < added) > 0) want[l] = 1
         while ((getline l < released) > 0) old[l] = 1
     }
     /^## / { newrel = ($0 ~ /^## [0-9]+\.[0-9]+\.[0-9]+ \(/) && !($0 in old) }
-    (FNR in want) && NF && !newrel { print }
+    (FNR in want) && /^[[:space:]]*[-*] / && !newrel { print }
 ' "$T/head" >"$T/bad"
 if [ -s "$T/bad" ]; then
-    echo "FAIL: HEAD adds lines to CHANGELOG.md, against $BASE's merge base ($AT), not under a new release's heading:"
+    echo "FAIL: HEAD adds entries to CHANGELOG.md, against $BASE's merge base ($AT), not under a new release's heading:"
     sed 's/^/  /' "$T/bad"
     echo "  Write the entry as changelog.d/N.md, N its issue's number, and take it out of CHANGELOG.md"
     echo "  (changelog.d/README.md)."
     exit 1
 fi
-echo "ok   no lines added to CHANGELOG.md but under a new release's heading, against $BASE's merge base ($AT)"
+echo "ok   no entries added to CHANGELOG.md but under a new release's heading, against $BASE's merge base ($AT)"

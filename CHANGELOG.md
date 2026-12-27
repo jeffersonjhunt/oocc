@@ -1,5 +1,8 @@
 # Changelog
 
+oocc's releases, newest first. Until its release, each change's entry is a fragment in
+[changelog.d/](changelog.d/README.md), one file a change; the release gathers them here under its heading.
+
 ## 1.14.0 (2026-12-26, tag `oocc-1.14.0`)
 
 Since 1.13.0: C99's `long long`, signed and unsigned, with every operator, its constants, the preprocessor's 64-bit
