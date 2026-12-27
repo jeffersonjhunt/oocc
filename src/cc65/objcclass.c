@@ -1416,6 +1416,9 @@ void ObjCMessage (ExprDesc* E)
         char* C = MangledName (IsClass? "__OBJC_META_" : "__OBJC_CLASS_", SuperOf->Super->Name);
         g_callsuper (C);
         xfree (C);
+    } else if (Hidden) {
+        /* R243-6: the result's size, for the messenger to zero if self is nil */
+        g_stksize (SizeOf (Ret));
     }
     g_call (0, EntryName (SuperOf != 0, Stk), FrameSize);
 

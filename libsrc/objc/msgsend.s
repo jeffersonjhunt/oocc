@@ -3,14 +3,17 @@
 ; (section 3) and spec/abi-65816.md section 14. Four entries, called by JSL with the method's own prototype:
 ;
 ;   __objc_msgSend            self in A (low word) and X (bank), _cmd at 4,s, the method's arguments above
-;   __objc_msgSend_stk        A and X: a struct result's hidden address (or 0), passed on; self at 4,s, _cmd at 8,s
+;   __objc_msgSend_stk        A and X: a struct result's hidden address (or 0), passed on; self at 4,s, _cmd at 8,s;
+;                             Y the result's size, for a hidden address (oocc#117, R243-6)
 ;   __objc_msgSendSuper       as __objc_msgSend, with Y the low word of the class to search from
 ;   __objc_msgSendSuper_stk   as __objc_msgSend_stk, with Y as above
 ;
 ; Each finds the method in the cache (cache.s), keyed by the class's low word and the selector (every class record
 ; is in one bank), or by __objc_lookup (lookup.c), which fills the entry, and leaves by RTL into the method with the
 ; stack as the caller left it: the method sees what a direct JSL to it would have left, and returns to the caller
-; itself. A nil self returns A and X as 0 (as they came, for the _stk entries) without calling anything. Uses r0 to
+; itself. A nil self returns A and X as 0 (as they came, for the _stk entries) without calling anything; for
+; __objc_msgSend_stk with a hidden address, the result's Y bytes there are zeroed first (oocc#117: a nil send gives 0;
+; a super send's self, a method's, is never nil). Uses r0 to
 ; r2 and Y (scratch at a call); keeps D, DBR and r3 to r7. Model-free: the same code serves MEDIUM and LARGE.
 
         .setcpu "65816"
@@ -137,12 +140,29 @@ sendstk:
         rtl
 missstk:
         lookup  r2, 8
-nilstk: lda     r2
+        lda     r2
         ldx     r2+2
-        rtl
+        rtl                             ; into the method
 
 __objc_msgSendSuper_stk:
         stkself
-        beq     nilstk
+        beq     nilsup                  ; (Y is the class: nothing is zeroed)
         tya
         bra     sendstk
+
+; ---- the _stk entries' nil self
+
+nilstk: lda     r2                      ; the hidden address, or 0 (a variadic method)
+        ora     r2+2
+        beq     nilsup
+        sep     #$20
+        .a8
+        lda     #0
+zero:   dey                             ; Y bytes, the last first (Y is 3 or more: section 3)
+        sta     [r2],y
+        bne     zero
+        rep     #$20
+        .a16
+nilsup: lda     r2
+        ldx     r2+2
+        rtl

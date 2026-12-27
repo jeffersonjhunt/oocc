@@ -860,6 +860,16 @@ void g_callsuper (const char* Class)
 
 
 
+void g_stksize (unsigned Size)
+/* oocc#117 (R243-6): before a JSL to __objc_msgSend_stk for a result by a
+** hidden address, Y is the result's size (spec/abi-65816.md section 14)
+*/
+{
+    AddCodeLine ("ldy #$%04X", Size);
+}
+
+
+
 void g_space (int Space)
 /* Make (or drop, if negative) space on the stack, keeping A and X */
 {

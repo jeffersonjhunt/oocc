@@ -12,7 +12,8 @@
 **
 **   _objc_msgSend             self in A and X, _cmd at 4,s
 **   _objc_msgSend_stk         a struct result (by a hidden address) or a
-**                             variadic method: self at 4,s, _cmd at 8,s
+**                             variadic method: self at 4,s, _cmd at 8,s;
+**                             Y the result's size (oocc#117)
 **   _objc_msgSendSuper        as _objc_msgSend, the superclass's low word
 **   _objc_msgSendSuper_stk    in Y (which C can't set: assembly only)
 */
