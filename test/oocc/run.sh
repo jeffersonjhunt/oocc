@@ -93,12 +93,15 @@
 # CODE2 (another bank), with early.s (a constructor of priority 20) and data2.s, linked by the model's config with a
 # far data table added (CONDES type 3, 4-byte entries), must exit 0, and say what the host's build of main.c and
 # other.c (gcc's constructors) says.
-# Objective-C (oocc#117, oocc#118, oocc#183, oocc#184), test/oocc/objc/: main.c, sub.c and api.c (the runtime's object
-# API), with baseclass.s and subclass.s (four classes, two categories and protocols, constant in OBJC_CLASS and
-# OBJC_CONST, across two modules, and a +load in two classes and the categories), linked by the model's config, must
-# exit 0, and say what the host's build of main.c, sub.c and api.c with host.c (the same classes and a runtime in C)
-# says; and abort.c, linked with them (main.c without its main()), must end by abort(), exit 1, its output the
-# runtime's line "objc: Base doesn't respond to twice:" (a method Base lacks, with no doesNotRecognizeSelector:).
+# Objective-C (oocc#117, oocc#118, oocc#183, oocc#184, oocc#186), test/oocc/objc/: main.c, sub.c and api.c (the
+# runtime's object API), with base.m and asub.m (four classes from source, their records the front end's, constant in
+# OBJC_CLASS and OBJC_CONST, across two modules, and a +load in two of them) and baseclass.s and subclass.s (two
+# categories with a +load each, and protocols), linked by the model's config, must exit 0, and say what the host's
+# build of main.c, sub.c and api.c with base.c and asub.c (base.m's and asub.m's methods in C) and host.c (the same
+# records and a runtime in C) says; abort.c, linked with them (main.c without its main()), must end by abort(), exit
+# 1, its output the runtime's line "objc: Base doesn't respond to twice:" (a method Base lacks, with no
+# doesNotRecognizeSelector:); and records.c, linked with them and oldrecords.s, must exit 0: the front end's records
+# are the ones written by hand before it, field by field (objc/records_match).
 # test/oodos/abort.c (oocc#196) must end with 1 for abort() with no handler and with a handler that returns, 5 for
 # raise() with a handler that returns, 6 and 7 for a handler left by longjmp from abort() and raise(), and 1 for a
 # second abort() after the jump (the handler reset to SIG_DFL).
@@ -119,7 +122,9 @@
 # copied to a .c file; objc/import_once.m, a header #imported twice and #included after, one #included then
 # #imported, and one #imported by two spellings of its path, must compile in Objective-C and copied to a .c file in C,
 # each header read once; objc/objc_macro.m must find __OBJC__ 1, copied to a .c file
-# not defined, and that .c file with --objc 1; and test/oocc/err/objc_at.m must be refused, one error on each line it marks (each '@' construct).
+# not defined, and that .c file with --objc 1; and test/oocc/err/objc_at.m must be refused, one error on each line it
+# marks (each '@' construct not built yet). oocc#186: test/oocc/err/objc_class.m must be refused, one error on each line
+# it marks (a class declared or implemented twice, a superclass with no @interface, a method with no declaration).
 # The checks that depend on neither the model nor -O (calls.s, HelperReads's names, emptydef.s, err/'s files, the
 # model options, --opt-off, the bare names) run once, in MEDIUM without OOCC_OPT; the others in every model, plain
 # and -O.
@@ -593,15 +598,19 @@ C=$H/objc
 if ! { "$BIN/cc65" $MODEL $OOCC_OPT $INC -W -unused-param -o "$W/objc-main.s" "$C/main.c" &&
         "$BIN/cc65" $MODEL $OOCC_OPT $INC -W -unused-param -o "$W/objc-sub.s" "$C/sub.c" &&
         "$BIN/cc65" $MODEL $OOCC_OPT $INC -W -unused-param -o "$W/objc-api.s" "$C/api.c" &&
+        "$BIN/cc65" $MODEL $OOCC_OPT $INC -W -unused-param -o "$W/objc-base.s" "$C/base.m" &&
+        "$BIN/cc65" $MODEL $OOCC_OPT $INC -W -unused-param -o "$W/objc-asub.s" "$C/asub.m" &&
         "$BIN/ca65" -o "$W/objc-main.o" "$W/objc-main.s" &&
         "$BIN/ca65" -o "$W/objc-sub.o" "$W/objc-sub.s" &&
         "$BIN/ca65" -o "$W/objc-api.o" "$W/objc-api.s" &&
+        "$BIN/ca65" -o "$W/objc-base.o" "$W/objc-base.s" &&
+        "$BIN/ca65" -o "$W/objc-asub.o" "$W/objc-asub.s" &&
         "$BIN/ca65" -o "$W/objc-baseclass.o" "$C/baseclass.s" &&
         "$BIN/ca65" -o "$W/objc-subclass.o" "$C/subclass.s" &&
         "$BIN/ld65" -C "$L/$CFGNAME.cfg" -o "$W/objc.bin" "$W/objc-main.o" "$W/objc-sub.o" "$W/objc-api.o" \
-            "$W/objc-baseclass.o" "$W/objc-subclass.o" "$L/$LIBNAME.lib" &&
+            "$W/objc-base.o" "$W/objc-asub.o" "$W/objc-baseclass.o" "$W/objc-subclass.o" "$L/$LIBNAME.lib" &&
         "${HOSTCC:-gcc}" -std=c99 -O1 -idirafter "$H/../../include" -o "$W/objc-host" "$C/main.c" "$C/sub.c" \
-            "$C/api.c" "$C/host.c"; } >"$W/objc.log" 2>&1; then
+            "$C/api.c" "$C/base.c" "$C/asub.c" "$C/host.c"; } >"$W/objc.log" 2>&1; then
     echo "objc: the build failed: $(cat "$W/objc.log")"
     fail=$((fail + 1))
 else
@@ -625,7 +634,8 @@ if ! { "$BIN/cc65" $MODEL $OOCC_OPT $INC -W -unused-param -DOBJC_ABORT -o "$W/ob
         "$BIN/ca65" -o "$W/objca-main.o" "$W/objca-main.s" &&
         "$BIN/ca65" -o "$W/objca-abort.o" "$W/objca-abort.s" &&
         "$BIN/ld65" -C "$L/$CFGNAME.cfg" -o "$W/objca.bin" "$W/objca-abort.o" "$W/objca-main.o" "$W/objc-sub.o" \
-            "$W/objc-api.o" "$W/objc-baseclass.o" "$W/objc-subclass.o" "$L/$LIBNAME.lib"; } >"$W/objca.log" 2>&1; then
+            "$W/objc-api.o" "$W/objc-base.o" "$W/objc-asub.o" "$W/objc-baseclass.o" "$W/objc-subclass.o" \
+            "$L/$LIBNAME.lib"; } >"$W/objca.log" 2>&1; then
     echo "objc abort: the build failed: $(cat "$W/objca.log")"
     fail=$((fail + 1))
 else
@@ -635,6 +645,28 @@ else
     set -e
     if [ "$rc" -ne 1 ] || ! grep -qx "objc: Base doesn't respond to twice:" "$W/objca.out"; then
         echo "objc abort: exit $rc, not abort()'s 1 after the runtime's line, said: $(cat "$W/objca.out")"
+        fail=$((fail + 1))
+    else
+        pass=$((pass + 1))
+    fi
+fi
+# Objective-C (oocc#186), objc/records_match: the front end's records for base.m and asub.m are the ones written by
+# hand before it (oldrecords.s), field by field: records.c's program, linked with them (main.c without its main())
+if ! { "$BIN/cc65" $MODEL $OOCC_OPT $INC -W -unused-param -o "$W/objcr-records.s" "$C/records.c" &&
+        "$BIN/ca65" -o "$W/objcr-records.o" "$W/objcr-records.s" &&
+        "$BIN/ca65" -o "$W/objcr-old.o" "$C/oldrecords.s" &&
+        "$BIN/ld65" -C "$L/$CFGNAME.cfg" -o "$W/objcr.bin" "$W/objcr-records.o" "$W/objca-main.o" "$W/objc-sub.o" \
+            "$W/objc-api.o" "$W/objc-base.o" "$W/objc-asub.o" "$W/objc-baseclass.o" "$W/objc-subclass.o" \
+            "$W/objcr-old.o" "$L/$LIBNAME.lib"; } >"$W/objcr.log" 2>&1; then
+    echo "objc/records_match: the build failed: $(cat "$W/objcr.log")"
+    fail=$((fail + 1))
+else
+    set +e
+    (cd "$W" && "$RUN816" -x 10000000 objcr.bin </dev/null >objcr.out 2>&1)
+    rc=$?
+    set -e
+    if [ "$rc" -ne 0 ]; then
+        echo "objc/records_match: exit $rc, the front end's records differ from the old ones: $(cat "$W/objcr.out")"
         fail=$((fail + 1))
     else
         pass=$((pass + 1))
@@ -768,6 +800,19 @@ if [ -n "$want" ] && [ "$want" = "$got" ] && [ ! -e "$W/err-objc_at.s" ] &&
     pass=$((pass + 1))
 else
     echo "err/objc_at.m: errors on lines '$got', expected '$want'; or other messages; or it wrote output: $msgs"
+    fail=$((fail + 1))
+fi
+# oocc#186: test/oocc/err/objc_class.m must be refused, one error on each line marked ERR (a class declared or
+# implemented twice, a superclass with no @interface, a method its @interface doesn't declare) and no other message,
+# writing no output
+want=$(grep -n 'ERR \*/' "$H/err/objc_class.m" | cut -d: -f1 | tr '\n' ' ')
+msgs=$("$BIN/cc65" $INC -o "$W/err-objc_class.s" "$H/err/objc_class.m" 2>&1 || true)
+got=$(echo "$msgs" | sed -n 's/.*err\/objc_class\.m:\([0-9]*\): Error: .*/\1/p' | tr '\n' ' ')
+if [ -n "$want" ] && [ "$want" = "$got" ] && [ ! -e "$W/err-objc_class.s" ] &&
+    echo "$msgs" | grep -q "^$(echo "$want" | wc -w | tr -d ' ') errors and 0 warnings generated"; then
+    pass=$((pass + 1))
+else
+    echo "err/objc_class.m: errors on lines '$got', expected '$want'; or other messages; or it wrote output: $msgs"
     fail=$((fail + 1))
 fi
 # oocc#122: test/oocc/err/desig.c must be refused, one error on each line marked ERR (a designator naming no element

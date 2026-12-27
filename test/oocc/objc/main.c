@@ -1,21 +1,22 @@
 /* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
 /* oocc 2.0's groundwork (oocc#117, oocc#118): the Objective-C runtime (libsrc/objc/, spec/abi-65816.md section 14)
-** in a program of two modules, its classes constant in a far bank as the front end is to write them. main.c and
-** baseclass.s: Base, a root, and Other, a second root; sub.c and subclass.s: Sub, Base's subclass, and a category of
-** Base, Extra, that adds an instance method and a class method and replaces one of Base's. Each send's result is
-** printed with its check's number, and is what C works out for the method it should reach: a miss, then the same send
-** cached; a method overridden and one inherited; a category's method, its replacement of the class's, and both
-** inherited by the subclass; class methods, a category's among them; +initialize sent once a class (Base's for Sub,
-** which has none); super sends; a struct result and a variadic method through the _stk entry; a nil receiver. A
-** cache entry of another class, and one of another selector, copied into the entry a send probes, must not be taken
-** for it; objc_getClass finds each class by name from ld65's table, and a selector's name comes from ld65's. And
-** (oocc#183) protocols and +load: Base adopts Adding, which adopts Root, Other adopts Root, and the category adds
-** Tripling and Root to Base, all read from the records (conformance through a protocol a protocol adopts, a superclass
-** and a category; a protocol's name and selector lists); Base, Sub, the category and Late, a category of Other (which
-** has none), each have a +load, sent before main() and before C's constructors, Base's before Sub's (though the table
-** of classes lists Sub and Plain, Base's subclass with none, first), the classes' before the categories', once each
-** (Base's not again for Plain), with the class as self, and sending no +initialize. The host's build (host.c) must
-** print the same. Its exit code is the first check that failed; all pass: 0. */
+** in a program of two modules, its classes constant in a far bank, their records the front end's (oocc#186). main.c,
+** base.m and baseclass.s: Base, a root, and Other, a second root; sub.c, asub.m and subclass.s: ASub, Base's
+** subclass, and a category of Base, Extra, that adds an instance method and a class method and replaces one of
+** Base's. Each send's result is printed with its check's number, and is what C works out for the method it should
+** reach: a miss, then the same send cached; a method overridden and one inherited; a category's method, its
+** replacement of the class's, and both inherited by the subclass; class methods, a category's among them;
+** +initialize sent once a class (Base's for ASub, which has none); super sends; a struct result and a variadic
+** method through the _stk entry; a nil receiver. A cache entry of another class, and one of another selector, copied
+** into the entry a send probes, must not be taken for it; objc_getClass finds each class by name from ld65's table,
+** and a selector's name comes from ld65's. And (oocc#183) protocols and +load: Base adopts Adding, which adopts
+** Root, Other adopts Root, and the category adds Tripling and Root to Base, all read from the records (conformance
+** through a protocol a protocol adopts, a superclass and a category; a protocol's name and selector lists); Base,
+** ASub, the category and Late, a category of Other (which has none), each have a +load, sent before main() and
+** before C's constructors, Base's before ASub's (though the table of classes lists ASub first, by its name), the
+** classes' before the categories', once each (Base's not again for Plain), with the class as self, and sending no
+** +initialize. The host's build (host.c, base.c and asub.c) must print the same. Its exit code is the first check
+** that failed; all pass: 0. */
 
 #include <stdio.h>
 #include <stdarg.h>
@@ -25,50 +26,6 @@ int base_inits, other_inits;
 id base_last;
 int load_seq, load_inits, load_wrong;
 int ctor_seq = -1;
-
-/* Base's methods */
-int base_add (id self, SEL sel, int x) { (void) self; (void) sel; return x + 1; }
-int base_kind (id self, SEL sel, int x) { (void) self; (void) sel; return 10 + x; }
-struct pt base_point (id self, SEL sel, int k)
-{
-    struct pt p;
-
-    (void) self;
-    (void) sel;
-    p.x = k;
-    p.y = 2 * k;
-    p.z = 3 * k;
-    return p;
-}
-int base_sum (id self, SEL sel, int n, ...)
-{
-    va_list ap;
-    int s = 0;
-
-    (void) self;
-    (void) sel;
-    va_start (ap, n);
-    while (n-- > 0) {
-        s += va_arg (ap, int);
-    }
-    va_end (ap);
-    return s;
-}
-/* Base's class methods */
-void base_initialize (id self, SEL sel)
-{
-    (void) sel;
-    ++base_inits;
-    base_last = self;
-}
-int base_count (id self, SEL sel, int x) { (void) self; (void) sel; return base_inits + x; }
-void base_load (id self, SEL sel)
-{
-    (void) sel;
-    load_seq = load_seq * 10 + 1;
-    load_inits += base_inits + other_inits;
-    load_wrong += self != (id) BaseClass;
-}
 
 /* Late's, a category of Other, which has none of its own */
 void late_load (id self, SEL sel)
@@ -86,11 +43,7 @@ void main_ctor (void)
     ctor_seq = load_seq;
 }
 
-/* Other's */
-int other_add (id self, SEL sel, int x) { (void) self; (void) sel; return x + 1000; }
-void other_initialize (id self, SEL sel) { (void) self; (void) sel; ++other_inits; }
-
-#ifndef OBJC_ABORT     /* abort.c's program: the methods and check() alone */
+#ifndef OBJC_ABORT     /* abort.c's program: Late's method and check() alone */
 #ifdef __OOCC__
 
 /* The cache (libsrc/objc/cache.s): 8-byte entries, its mask an absolute symbol's value */
@@ -242,7 +195,7 @@ int main (void)
     check (4, base_last == B, 1);
     check (5, _objc_msgSend (b, OBJC_SEL (add_C), 1), 2);               /* cached */
     check (6, _objc_msgSend (s, OBJC_SEL (add_C), 1), 101);             /* overridden */
-    check (7, base_inits, 2);                                           /* Base's +initialize, for Sub */
+    check (7, base_inits, 2);                                           /* Base's +initialize, for ASub */
     check (8, base_last == S, 1);
     check (9, _objc_msgSend (b, OBJC_SEL (kind_C), 2), 22);             /* the category's, in place of Base's */
     check (10, _objc_msgSend (s, OBJC_SEL (kind_C), 2), 22);            /* and inherited */
@@ -274,7 +227,7 @@ int main (void)
     check (30, _objc_msgSend (nil, OBJC_SEL (add_C), 1), 0);            /* nil */
     check (31, base_inits * 10 + other_inits, 21);                      /* +initialize once a class, after a flush */
 
-    /* Base's entry for add: in the entry Sub's add: probes, and in Other's: a class's entry isn't another's */
+    /* Base's entry for add: in the entry ASub's add: probes, and in Other's: a class's entry isn't another's */
     check (32, _objc_msgSend (b, OBJC_SEL (add_C), 1), 2);
     copyentry (SubClass, OBJC_SEL (add_C), BaseClass, OBJC_SEL (add_C));
     check (33, _objc_msgSend (s, OBJC_SEL (add_C), 1), 101);
@@ -288,7 +241,7 @@ int main (void)
 
     /* Each class by its name, from ld65's table of classes; and names that aren't one */
     check (38, objc_getClass ("Base") == BaseClass, 1);
-    check (39, objc_getClass ("Sub") == SubClass, 1);
+    check (39, objc_getClass ("ASub") == SubClass, 1);
     check (40, objc_getClass ("Other") == OtherClass, 1);
     check (41, objc_getClass ("Su") == Nil, 1);
     check (42, objc_getClass ("Extra") == Nil, 1);
@@ -328,7 +281,7 @@ int main (void)
     check (62, sels (TriplingProtocol->methods, TriplingProtocol->method_count), 5);
 
     /* +load, before main() (oocc#183) */
-    check (63, load_seq, 1234);                                         /* Base, Sub, then the categories */
+    check (63, load_seq, 1234);                                         /* Base, ASub, then the categories */
     check (64, ctor_seq, 1234);                                         /* before C's constructors */
     check (65, load_inits, 0);                                          /* no +initialize sent by them */
     check (66, load_wrong, 0);                                          /* each with its class as self */

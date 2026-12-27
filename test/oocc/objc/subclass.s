@@ -1,40 +1,25 @@
 ; oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
-; sub.c's classes, as baseclass.s's are written, in a module of their own: Sub, a subclass of baseclass.s's Base, with
-; its metaclass, and a +load of its own; and Extra, a category of Base (30 bytes, in OBJC_CONST, listed in ld65's table
+; What asub.m's classes need that the front end doesn't write yet, as baseclass.s's: ASub and Plain are asub.m's,
+; their records the front end's (oocc#186). Extra, a category of Base (30 bytes, in OBJC_CONST, listed in ld65's table
 ; of categories, .CONDES type 6), whose state is in BSS, which adds a +load and two protocols to Base: Tripling, a
-; protocol of this module's (triple:), and baseclass.s's Root (oocc#183). And what C can't write: Sub's and Tripling's
-; (and a second copy of Root's) far addresses, and the super sends of Sub's methods (Y the low word of the class to
-; search from). Plain, a subclass of Base with no methods and no +load, whose +load Base's must not be sent for
-; (oocc#183). Sub and Plain are listed at priority 1, so that ld65's table of classes, sorted by priority and then by
-; name, both increasing, has them before Base: +load must still go to Base first.
+; protocol of this module's (triple:), and baseclass.s's Root (oocc#183). And what C can't write: ASub's, Plain's and
+; Tripling's (and a second copy of Root's) far addresses, and the super sends of ASub's methods (Y the low word of the
+; class to search from), until step E writes them.
 
         .setcpu "65816"
         .a16
         .i16
-        .export _SubMeta, _SubClass, _PlainClass, _TriplingProtocol, _RootCopyProtocol, _super_add, _super_point
+        .export _SubClass, _PlainClass, _TriplingProtocol, _RootCopyProtocol, _super_add, _super_point
         .forceimport __objc_abi_2       ; the records' layout: spec/abi-65816.md section 14
-        .condes _Sub, 5, 1              ; before Base in the table (above)
-        .condes _Plain, 5, 1
         .condes _Base_Extra, 6
-        .import _Base, _BaseMeta, _Root
-        .import _sub_add, _sub_twice, _sub_point, _sub_load, _extra_kind, _extra_triple, _extra_version, _extra_load
-        .import __sel_add_C, __sel_twice_C, __sel_point_C, __sel_kind_C, __sel_triple_C, __sel_version_C, __sel_load
+        .import __OBJC_CLASS_Base, __OBJC_CLASS_ASub, __OBJC_CLASS_Plain, __OBJC_PROTOCOL_Root
+        .import _extra_kind, _extra_triple, _extra_version, _extra_load
+        .import __sel_kind_C, __sel_triple_C, __sel_version_C, __sel_load
         .import __objc_msgSendSuper, __objc_msgSendSuper_stk
 
 .macro  far     addr
         .faraddr addr
         .byte   0
-.endmacro
-
-.macro  class   isa, super, name, methods, count, size, state, protos, pcount
-        far     isa
-        far     super
-        far     name
-        far     methods
-        .word   count, size
-        far     state
-        far     protos
-        .word   pcount
 .endmacro
 
 .macro  protocol name, protos, pcount, m, mc, cm, cmc, om, omc, ocm, ocmc
@@ -58,12 +43,6 @@
         far     imp
 .endmacro
 
-.macro  state   cls
-        .word   0
-        far     cls
-        far     0
-.endmacro
-
 ; A category (30 bytes): its class, name, instance methods and their count, class methods and their count, state,
 ; the protocols it adds and their count
 .macro  category cls, name, methods, count, cmethods, ccount, state, protos, pcount
@@ -78,24 +57,10 @@
         .word   pcount
 .endmacro
 
-        .segment "OBJC_CLASS"
-
-_SubMeta:
-        class   _BaseMeta, _BaseMeta, subname, subcm, 1, 0, substate, 0, 0
-_Sub:   class   _SubMeta, _Base, subname, subim, 3, 4, substate, 0, 0
-_PlainMeta:
-        class   _BaseMeta, _BaseMeta, plainname, 0, 0, 0, plainstate, 0, 0
-_Plain: class   _PlainMeta, _Base, plainname, 0, 0, 4, plainstate, 0, 0
-
         .segment "OBJC_CONST"
 
-subcm:  method  __sel_load, _sub_load
-subim:  method  __sel_add_C, _sub_add
-        method  __sel_twice_C, _sub_twice
-        method  __sel_point_C, _sub_point
-
 _Base_Extra:
-        category _Base, extraname, extraim, 2, extracm, 2, extrastate, extraprotos, 2
+        category __OBJC_CLASS_Base, extraname, extraim, 2, extracm, 2, extrastate, extraprotos, 2
 extraim:
         method  __sel_kind_C, _extra_kind
         method  __sel_triple_C, _extra_triple
@@ -104,7 +69,7 @@ extracm:
         method  __sel_load, _extra_load
 extraprotos:
         far     _Tripling
-        far     _Root
+        far     __OBJC_PROTOCOL_Root
 
 ; Tripling: triple:
 _Tripling:
@@ -112,10 +77,6 @@ _Tripling:
 triplingm:
         .word   __sel_triple_C
 
-subname:
-        .asciiz "Sub"
-plainname:
-        .asciiz "Plain"
 extraname:
         .asciiz "Extra"
 triplingname:
@@ -130,13 +91,6 @@ rootcopym:
 rootcopyname:
         .asciiz "Root"
 
-        .segment "DATA"
-
-substate:
-        state   _Sub
-plainstate:
-        state   _Plain
-
         .segment "BSS"
 
 extrastate:
@@ -144,11 +98,11 @@ extrastate:
 
         .segment "RODATA"
 
-; const Class SubClass, PlainClass
+; const Class SubClass (ASub), PlainClass
 _SubClass:
-        far     _Sub
+        far     __OBJC_CLASS_ASub
 _PlainClass:
-        far     _Plain
+        far     __OBJC_CLASS_Plain
 
 ; const Proto TriplingProtocol
 _TriplingProtocol:
@@ -158,12 +112,12 @@ _RootCopyProtocol:
 
         .segment "CODE"
 
-; int super_add (id self, SEL sel, int x): [super add:x] from Sub's methods
+; int super_add (id self, SEL sel, int x): [super add:x] from ASub's methods
 _super_add:
-        ldy     #.loword(_Base)
+        ldy     #.loword(__OBJC_CLASS_Base)
         jml     __objc_msgSendSuper
 
-; struct pt super_point (id self, SEL sel, int k): [super point:k] from Sub's
+; struct pt super_point (id self, SEL sel, int k): [super point:k] from ASub's
 _super_point:
-        ldy     #.loword(_Base)
+        ldy     #.loword(__OBJC_CLASS_Base)
         jml     __objc_msgSendSuper_stk

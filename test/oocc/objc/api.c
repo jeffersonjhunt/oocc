@@ -23,7 +23,7 @@ static SEL dnr_sel;
 static int dnr_count;
 
 void other_dnr (id self, SEL sel, SEL missing)
-/* Other's doesNotRecognizeSelector:, which must not return: back to the check */
+/* Other's doesNotRecognizeSelector: (base.m's calls it), which must not return: back to the check */
 {
     (void) sel;
     dnr_self = self;
@@ -82,20 +82,20 @@ void api (void)
     /* A class's fields */
     check (73, class_getSuperclass (SubClass) == BaseClass && class_getSuperclass (BaseClass) == Nil &&
                class_getSuperclass (Nil) == Nil, 1);
-    check (74, named (class_getName (SubClass), "Sub") + named (class_getName (BaseClass->isa), "Base") +
+    check (74, named (class_getName (SubClass), "ASub") + named (class_getName (BaseClass->isa), "Base") +
                named (class_getName (Nil), "nil"), 3);
 
     /* Methods, as a send finds them */
     check (75, class_getInstanceMethod (BaseClass, OBJC_SEL (kind_C))->imp == (IMP) extra_kind, 1); /* the category's */
-    check (76, class_getInstanceMethod (SubClass, OBJC_SEL (add_C))->imp == (IMP) sub_add, 1);       /* an override */
-    check (77, class_getInstanceMethod (SubClass->isa, OBJC_SEL (count_C))->imp == (IMP) base_count, 1);
+    check (76, class_getInstanceMethod (SubClass, OBJC_SEL (add_C))->imp == (IMP) _i_ASub_add_C, 1); /* an override */
+    check (77, class_getInstanceMethod (SubClass->isa, OBJC_SEL (count_C))->imp == (IMP) _c_Base_count_C, 1);
     check (78, class_getInstanceMethod (BaseClass, OBJC_SEL (twice_C)) == 0 &&
                class_getInstanceMethod (Nil, OBJC_SEL (add_C)) == 0, 1);
     check (79, class_respondsToSelector (SubClass, OBJC_SEL (triple_C)) * 1000 +         /* a superclass's category's */
                class_respondsToSelector (OtherClass, OBJC_SEL (triple_C)) * 100 +
                class_respondsToSelector (BaseClass->isa, OBJC_SEL (version_C)) * 10 +
                class_respondsToSelector (Nil, OBJC_SEL (add_C)), 1010);
-    check (80, class_getMethodImplementation (SubClass, OBJC_SEL (add_C)) == (IMP) sub_add &&
+    check (80, class_getMethodImplementation (SubClass, OBJC_SEL (add_C)) == (IMP) _i_ASub_add_C &&
                class_getMethodImplementation (Nil, OBJC_SEL (add_C)) == 0, 1);
 
     /* Protocols */
