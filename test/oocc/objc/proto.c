@@ -55,13 +55,21 @@ const struct objc_category Square_Tagging = {
     &Square, "Tagging", taggingim, 1, 0, 0, &taggingstate, taggingprotos, 1
 };
 
+Proto proto_file = &Polygon;
+
 static int named (const char *a, const char *b)
 {
     return strcmp (a, b) == 0;
 }
 
+static int samename (Proto a, Proto b)
+{
+    return strcmp (protocol_getName (a), protocol_getName (b)) == 0;
+}
+
 void proto (void)
 {
+    static Proto proto_static = &Shape;
     Class sq = objc_getClass ("Square"), cu = objc_getClass ("Cube");
     id q;
     Proto p;
@@ -85,4 +93,5 @@ void proto (void)
     check (122, ((long (*) (id, SEL, long)) objc_msg_lookup (q, OBJC_SEL (area_C))) (q, OBJC_SEL (area_C), 3) ==
                 300000L, 1);
     object_dispose (q);
+    check (145, samename (proto_file, &Polygon) * 10 + samename (proto_static, &Shape), 11);
 }

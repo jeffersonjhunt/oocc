@@ -2037,6 +2037,10 @@ void ObjCProtocolExpr (ExprDesc* E)
 */
 {
     ObjCClass* P = 0;
+    /* oocc#247: in a constant expression without code (a static or
+    ** file-scope initializer), the address is left a constant
+    */
+    int        Const = (E->Flags & E_EVAL_NO_CODE) == E_EVAL_NO_CODE;
     NextToken ();
     NextToken ();
     if (CurTok.Tok != TOK_IDENT) {
@@ -2055,16 +2059,20 @@ void ObjCProtocolExpr (ExprDesc* E)
     }
     ConsumeRParen ();
     if (P != 0) {
-        /* Loaded at once, all 24 bits: a far address isn't a constant C can
-        ** fold into a field's (that would be reached in the data bank)
+        /* In code, loaded at once, all 24 bits: a far address isn't a
+        ** constant C can fold into a field's (that would be reached in the
+        ** data bank). oocc#247: in an initializer, the constant, which
+        ** initdata.c writes as a far pointer's, .faraddr and a zero byte
         */
         E->Flags = E_LOC_GLOBAL | E_RTYPE_RVAL | E_ADDRESS_OF;
         E->Name  = (uintptr_t) MangledName ("_OBJC_PROTOCOL_", P->Name);
         E->IVal  = 0;
         E->Sym   = 0;
         E->Type  = ProtoType;
-        LoadExpr (CF_NONE, E);
-        ED_FinalizeRValLoad (E);
+        if (!Const) {
+            LoadExpr (CF_NONE, E);
+            ED_FinalizeRValLoad (E);
+        }
     } else {
         ED_MakeConstAbsInt (E, 0);
         if (ProtoType != 0) {
