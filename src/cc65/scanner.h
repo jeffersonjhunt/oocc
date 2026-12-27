@@ -130,6 +130,39 @@ typedef enum token_t {
     TOK_ASM,
     TOK_SIZEOF,
 
+    /* oocc#185: Objective-C's '@' and its keywords, in Objective-C mode
+    ** (objc.c); TOK_AT_NAME is an '@' and a name that is none of them, the
+    ** name in Ident
+    */
+    TOK_FIRST_OBJC,
+    TOK_AT              = TOK_FIRST_OBJC,
+    TOK_AT_NAME,
+    TOK_AT_AUTORELEASEPOOL,
+    TOK_AT_CATCH,
+    TOK_AT_CLASS,
+    TOK_AT_COMPATIBILITY_ALIAS,
+    TOK_AT_DEFS,
+    TOK_AT_DYNAMIC,
+    TOK_AT_ENCODE,
+    TOK_AT_END,
+    TOK_AT_FINALLY,
+    TOK_AT_IMPLEMENTATION,
+    TOK_AT_INTERFACE,
+    TOK_AT_OPTIONAL,
+    TOK_AT_PACKAGE,
+    TOK_AT_PRIVATE,
+    TOK_AT_PROPERTY,
+    TOK_AT_PROTECTED,
+    TOK_AT_PROTOCOL,
+    TOK_AT_PUBLIC,
+    TOK_AT_REQUIRED,
+    TOK_AT_SELECTOR,
+    TOK_AT_SYNCHRONIZED,
+    TOK_AT_SYNTHESIZE,
+    TOK_AT_THROW,
+    TOK_AT_TRY,
+    TOK_LAST_OBJC       = TOK_AT_TRY,
+
     /* Punctuators */
     TOK_FIRST_PUNC,
     TOK_LBRACK          = TOK_FIRST_PUNC,
@@ -255,6 +288,12 @@ static inline int TokIsPunc (const Token* T)
 /* Return true if the token is a punctuator */
 {
     return (T->Tok >= TOK_FIRST_PUNC && T->Tok <= TOK_LAST_PUNC);
+}
+
+static inline int TokIsObjC (const Token* T)
+/* oocc#185: return true if the token is Objective-C's '@' or an '@' keyword */
+{
+    return (T->Tok >= TOK_FIRST_OBJC && T->Tok <= TOK_LAST_OBJC);
 }
 
 static inline int TokIsStorageClass (const Token* T)

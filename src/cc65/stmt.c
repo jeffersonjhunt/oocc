@@ -55,6 +55,7 @@
 #include "loadexpr.h"
 #include "locals.h"
 #include "loop.h"
+#include "objc.h"
 #include "pragma.h"
 #include "scanner.h"
 #include "seqpoint.h"
@@ -1060,6 +1061,15 @@ StatementFlags AnyStatement (int* PendingToken, struct SwitchCtrl* Switch)
             break;
 
         default:
+            if (TokIsObjC (&CurTok) && !ObjCExprAhead ()) {
+                /* oocc#185: an Objective-C '@' statement or declaration,
+                ** refused for now (an '@' expression is the simple
+                ** statement's)
+                */
+                ObjCRefuse (OBJC_STMT, 0);
+                StmtFlags = SF_NONE;
+                break;
+            }
             /* Simple statement */
             StmtFlags = Statement (PendingToken);
             break;

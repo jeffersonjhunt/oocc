@@ -55,6 +55,7 @@ unsigned char PreprocessOnly    = 0;    /* Just preprocess the input */
 unsigned char DataModelLarge    = 0;    /* oocc: natively, the large data model */
 unsigned      CodeBankLimit     = 61440;/* oocc: natively, the most code a segment gets before the next */
 char*         OptOffList        = 0;    /* oocc#128: --opt-off's step names */
+unsigned char ObjC              = 0;    /* oocc#185: Objective-C mode (a .m file, or --objc) */
 unsigned char OptCmdLevel       = OPT_OFF;/* oocc#127: the command line's optimizer level */
 
 /* Stackable options */

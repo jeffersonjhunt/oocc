@@ -115,6 +115,11 @@
 # cc65, ca65 and ld65 started by a bare name (argv[0] with no '/') that PATH doesn't find must still build ret42.c:
 # each looks for its own folder on PATH, and looped for ever when no folder held it (src/common/searchpath.c,
 # SearchPathBin). python3 starts them so, PATH an empty folder, each given 60 seconds.
+# Objective-C sources (oocc#185): test/oocc/objc/plain_m.m, plain C, built by cl65, must print and exit what it does
+# copied to a .c file; objc/import_once.m, a header #imported twice and #included after, one #included then
+# #imported, and one #imported by two spellings of its path, must compile in Objective-C and copied to a .c file in C,
+# each header read once; objc/objc_macro.m must find __OBJC__ 1, copied to a .c file
+# not defined, and that .c file with --objc 1; and test/oocc/err/objc_at.m must be refused, one error on each line it marks (each '@' construct).
 # The checks that depend on neither the model nor -O (calls.s, HelperReads's names, emptydef.s, err/'s files, the
 # model options, --opt-off, the bare names) run once, in MEDIUM without OOCC_OPT; the others in every model, plain
 # and -O.
@@ -673,6 +678,24 @@ else
     echo "cl65 --int-enums intenums.c: exit $rc, expected 0: $(cat "$W/cl65ie.log")"
     fail=$((fail + 1))
 fi
+# oocc#185, objc/plain_m: a .m file of plain C, built by cl65, must print and exit what its .c twin (the same file
+# copied to plain_m.c) does, and exit 7, in every model, plain and -O: it guards cl65 handing a .m file on to cc65
+cp "$H/objc/plain_m.m" "$W/plain_m.m"
+cp "$H/objc/plain_m.m" "$W/plain_m.c"
+set +e
+for x in m c; do
+    "$BIN/cl65" $MODEL $OOCC_OPT $INC -C "$CFGNAME.cfg" -o "$W/plain_$x.bin" "$W/plain_m.$x" "$LIBNAME.lib" \
+        >"$W/plain_$x.log" 2>&1 &&
+        (cd "$W" && "$RUN816" -x 10000000 "plain_$x.bin" </dev/null >"plain_$x.out" 2>&1)
+    echo "exit $?" >>"$W/plain_$x.out"
+done
+set -e
+if [ -s "$W/plain_m.bin" ] && cmp -s "$W/plain_m.out" "$W/plain_c.out" && grep -q "^exit 7$" "$W/plain_m.out"; then
+    pass=$((pass + 1))
+else
+    echo "objc/plain_m: the .m build gave '$(cat "$W/plain_m.out")' ($(cat "$W/plain_m.log")), the .c '$(cat "$W/plain_c.out")'"
+    fail=$((fail + 1))
+fi
 # The checks that depend on neither the model nor -O run once, in MEDIUM without OOCC_OPT (ci/check.sh's first
 # run): the convention's calls, HelperReads's names, emptydef.s, err/'s files, the model options and the bare names
 if [ "${OOCC_MODEL:-medium}" != medium ] || [ -n "$OOCC_OPT" ]; then
@@ -710,6 +733,43 @@ for n in desig complit cliteral_recursive cliteral_far; do
         fail=$((fail + 1))
     fi
 done
+# oocc#185, objc/import_once: objc/import_once.m #imports its header twice and #includes it after, #includes a second
+# and #imports it after (R239-3), and #imports a third as "import_once3.h" and as <import_once3.h>, -I naming its
+# folder another way, in Objective-C, and copied to import_once.c in C, where the quoted one is found through a link to
+# it (R239-1): it must compile, each header read once (none has a guard, so a second reading defines its struct and
+# its object again, each an error)
+cp "$H/objc/import_once.m" "$W/import_once.c"
+ln -s "$H/objc/import_once3.h" "$W/import_once3.h"
+if msgs=$("$BIN/cc65" -I "$H/objc/../objc" -o "$W/import_once-m.s" "$H/objc/import_once.m" 2>&1 &&
+        "$BIN/cc65" -I "$H/objc/../objc" -o "$W/import_once-c.s" "$W/import_once.c" 2>&1) && [ -z "$msgs" ]; then
+    pass=$((pass + 1))
+else
+    echo "objc/import_once: the header was read again, or other messages: $msgs"
+    fail=$((fail + 1))
+fi
+# oocc#185, objc/objc_macro: __OBJC__ is 1 for objc/objc_macro.m, not defined for it copied to objc_macro.c, and 1
+# for that .c file with --objc (its #error stops the compile when the mode is wrong)
+cp "$H/objc/objc_macro.m" "$W/objc_macro.c"
+if msgs=$("$BIN/cc65" -DEXPECT=1 -o "$W/objc_macro-m.s" "$H/objc/objc_macro.m" 2>&1 &&
+        "$BIN/cc65" -DEXPECT=0 -o "$W/objc_macro-c.s" "$W/objc_macro.c" 2>&1 &&
+        "$BIN/cc65" --objc -DEXPECT=1 -o "$W/objc_macro-o.s" "$W/objc_macro.c" 2>&1) && [ -z "$msgs" ]; then
+    pass=$((pass + 1))
+else
+    echo "objc/objc_macro: __OBJC__ is wrong for .m, for .c, or for .c with --objc: $msgs"
+    fail=$((fail + 1))
+fi
+# oocc#185: test/oocc/err/objc_at.m must be refused, one error on each line marked ERR (an Objective-C '@' construct,
+# not built yet, each skipped whole) and no other message, writing no output
+want=$(grep -n 'ERR \*/' "$H/err/objc_at.m" | cut -d: -f1 | tr '\n' ' ')
+msgs=$("$BIN/cc65" -o "$W/err-objc_at.s" "$H/err/objc_at.m" 2>&1 || true)
+got=$(echo "$msgs" | sed -n 's/.*err\/objc_at\.m:\([0-9]*\): Error: .*/\1/p' | tr '\n' ' ')
+if [ -n "$want" ] && [ "$want" = "$got" ] && [ ! -e "$W/err-objc_at.s" ] &&
+    echo "$msgs" | grep -q "^$(echo "$want" | wc -w | tr -d ' ') errors and 0 warnings generated"; then
+    pass=$((pass + 1))
+else
+    echo "err/objc_at.m: errors on lines '$got', expected '$want'; or other messages; or it wrote output: $msgs"
+    fail=$((fail + 1))
+fi
 # oocc#122: test/oocc/err/desig.c must be refused, one error on each line marked ERR (a designator naming no element
 # or member, a file-scope compound literal not constant) and no other message, writing no output
 want=$(grep -n 'ERR \*/' "$H/err/desig.c" | cut -d: -f1 | tr '\n' ' ')

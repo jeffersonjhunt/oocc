@@ -120,6 +120,7 @@
     <ClInclude Include="cc65\locals.h" />
     <ClInclude Include="cc65\loop.h" />
     <ClInclude Include="cc65\macrotab.h" />
+    <ClInclude Include="cc65\objc.h" />
     <ClInclude Include="cc65\opcodes.h" />
     <ClInclude Include="cc65\output.h" />
     <ClInclude Include="cc65\port32.h" />
@@ -184,6 +185,7 @@
     <ClCompile Include="cc65\loop.c" />
     <ClCompile Include="cc65\macrotab.c" />
     <ClCompile Include="cc65\main.c" />
+    <ClCompile Include="cc65\objc.c" />
     <ClCompile Include="cc65\opcodes.c" />
     <ClCompile Include="cc65\output.c" />
     <ClCompile Include="cc65\port32.c" />

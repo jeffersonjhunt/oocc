@@ -63,6 +63,7 @@ extern unsigned char    PreprocessOnly;         /* Just preprocess the input */
 extern unsigned char    DataModelLarge;         /* oocc: natively, the large data model (section 9) */
 extern unsigned         CodeBankLimit;          /* oocc: natively, a code segment's most bytes before the next; 0 is no split */
 extern char*            OptOffList;             /* oocc#128: --opt-off's step names, or 0 */
+extern unsigned char    ObjC;                   /* oocc#185: Objective-C mode (a .m file, or --objc) */
 
 /* Stackable options */
 extern IntStack         WritableStrings;        /* Literal strings are r/w */

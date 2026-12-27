@@ -72,6 +72,7 @@
 #include "litpool.h"
 #include "macrotab.h"
 #include "output.h"
+#include "objc.h"
 #include "pragma.h"
 #include "preproc.h"
 #include "segments.h"
@@ -129,6 +130,12 @@ static void Parse (void)
         /* Check for a _Static_assert */
         if (CurTok.Tok == TOK_STATIC_ASSERT) {
             ParseStaticAssert ();
+            continue;
+        }
+
+        /* oocc#185: an Objective-C '@' construct, refused for now */
+        if (TokIsObjC (&CurTok)) {
+            ObjCRefuse (OBJC_DECL, 0);
             continue;
         }
 
@@ -428,6 +435,11 @@ void Compile (const char* FileName)
     DefineNumericMacro ("__OOCC_STD_C99__", STD_C99);
     DefineNumericMacro ("__OOCC_STD_CC65__", STD_CC65);
     DefineNumericMacro ("__OOCC_STD__", IS_Get (&Standard));
+
+    /* oocc#185: Objective-C mode (a .m file, or --objc) */
+    if (ObjC) {
+        DefineNumericMacro ("__OBJC__", 1);
+    }
 
     /* Optimization macros. Since no source code has been parsed for now, the
     ** IS_Get functions access the values in effect now, regardless of any
