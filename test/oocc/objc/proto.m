@@ -92,6 +92,6 @@ void proto (void)
     q = class_createInstance (sq, 0);
     check (122, [q area: 3] == 300000L, 1);                                                 /* typed by Polygon */
     object_dispose (q);
-    check (123, samename (proto_file, @protocol (Polygon)) * 10 +                         /* initializers' */
+    check (145, samename (proto_file, @protocol (Polygon)) * 10 +                         /* initializers' */
                 samename (proto_static, @protocol (Shape)), 11);
 }

@@ -93,5 +93,5 @@ void proto (void)
     check (122, ((long (*) (id, SEL, long)) objc_msg_lookup (q, OBJC_SEL (area_C))) (q, OBJC_SEL (area_C), 3) ==
                 300000L, 1);
     object_dispose (q);
-    check (123, samename (proto_file, &Polygon) * 10 + samename (proto_static, &Shape), 11);
+    check (145, samename (proto_file, &Polygon) * 10 + samename (proto_static, &Shape), 11);
 }
