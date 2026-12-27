@@ -28,6 +28,21 @@
 
 
 
+struct SymEntry;
+
+void ObjCBegin (void);
+/* oocc#249: before an Objective-C file is read, the compiler's typedef
+** instancetype, which only a method's result may name
+*/
+
+int ObjCIsInstancetype (const struct SymEntry* Sym);
+/* oocc#249: true if Sym is the typedef instancetype, the compiler's */
+
+void ObjCInstancetypeRefused (Type* T);
+/* oocc#249: instancetype named where a type is parsed (not a method's
+** result): refused, and T made id
+*/
+
 void ObjCDeclaration (void);
 /* At file scope, CurTok is @interface, @implementation, @class or (oocc#187)
 ** @protocol: parse it

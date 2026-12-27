@@ -56,5 +56,6 @@ void nsobject (void);
 void refcount (void);
 void pool (void);
 void arpool (void);                     /* oocc#248: arpool.m's of @autoreleasepool blocks */
+void itype (void);                      /* oocc#249: instancetype.m's of instancetype */
 
 #endif

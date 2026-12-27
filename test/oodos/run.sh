@@ -93,8 +93,10 @@
 # sub.m's) and protocols from source too, with proto.m's checks; oocc#188: NSObject's methods, the counts of owners
 # and the autorelease pools (nsobject.m, refcount.m and pool.m), NSObject and NSAutoreleasePool oodos.lib's, objects
 # freed and the heap back where it was; oocc#248: @autoreleasepool blocks drained on each way out (arpool.m);
-# compared with the host's build (base.c, asub.c, sub.c, proto.c, nsobject.c, refcount.c, pool.c and arpool.c, their
-# methods in C, foundation.c, the two classes' twin, and host.c, the records and a runtime in C) in the same way.
+# oocc#249: NSObject's +alloc, +new and -init instancetype, behaving as before (instancetype.m, instancetype.c);
+# compared with the host's build (base.c, asub.c, sub.c, proto.c, nsobject.c, refcount.c, pool.c, arpool.c and
+# instancetype.c, their methods in C, foundation.c, the two classes' twin, and host.c, the records and a runtime in C)
+# in the same way.
 #
 # DATABANK.816 (databank.c; plans/o816-layouts.md) is linked by lib/oodos.cfg with `align = $10000' on RODATA, so
 # that its data segment is bank-aligned: it says whether its code and data are in different banks and its data at
@@ -175,10 +177,10 @@ O=$R/test/oocc/objc
 # (oocc#117: main.c and api.c are built as Objective-C, their sends message expressions)
 "$BIN/cl65" -t oodos -O -I "$R/include" --cc-args --objc -o "$W/OBJC.816" "$O/main.c" "$O/sub.m" "$O/api.c" \
     "$O/base.m" "$O/asub.m" "$O/proto.m" "$O/nsobject.m" "$O/refcount.m" "$O/pool.m" "$O/arpool.m" \
-    "$O/baseclass.s" "$O/subclass.s"
+    "$O/instancetype.m" "$O/baseclass.s" "$O/subclass.s"
 "$HOSTCC" -std=c99 -O1 -idirafter "$R/include" -o "$W/host/OBJC.816" "$O/main.c" "$O/sub.c" "$O/api.c" "$O/base.c" \
     "$O/asub.c" "$O/proto.c" "$O/nsobject.c" "$O/refcount.c" "$O/pool.c" "$O/arpool.c" \
-    "$O/foundation.c" "$O/host.c"
+    "$O/instancetype.c" "$O/foundation.c" "$O/host.c"
 # The lean start's, each with its map
 mkdir "$W/LEAN" "$W/host/LEAN"
 for f in "$R"/test/oocc/lean/*.c "$H"/lean/*.c; do

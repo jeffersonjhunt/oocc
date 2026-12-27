@@ -107,6 +107,7 @@ struct ObjCDecl {
     LineInfo*   LI;             /* Where it is declared */
     struct ObjCClass* Owner;    /* oocc#117: the class that declares it */
     int         IsClass;        /* oocc#117: a class method */
+    int         Instance;       /* oocc#249: its result is instancetype (Ret, id) */
 };
 
 /* A class; oocc#187: or a category of one, or a protocol */
@@ -140,6 +141,11 @@ static Type* ProtoType = 0;
 
 /* oocc#117: every method declaration, in the order the file gives them */
 static Collection AllDecls = STATIC_COLLECTION_INITIALIZER;
+
+/* oocc#249: the typedef instancetype, the compiler's in Objective-C, which
+** only a method's result names
+*/
+static SymEntry* Instancetype = 0;
 
 /* The method being compiled: its class, and whether it is a class method */
 static ObjCClass* MethodClass = 0;
@@ -629,11 +635,28 @@ static void ParseMethod (ObjCClass* C, int Define)
     int        Variadic = 0;
     unsigned   I;
     char       What = IsClass? '+' : '-';
+    int        Instance = 0;    /* oocc#249: (instancetype) */
 
     NextToken ();
 
-    /* The result's type, id if none is given */
-    if (CurTok.Tok == TOK_LPAREN) {
+    /* The result's type, id if none is given; oocc#249: instancetype, id
+    ** with the receiver's class at a send, written alone
+    */
+    if (CurTok.Tok == TOK_LPAREN && NextTok.Tok == TOK_IDENT && Instancetype != 0 &&
+        FindSym (NextTok.Ident) == Instancetype) {
+        NextToken ();
+        NextToken ();
+        TypeCopy (Ret, ObjCType ("id"));
+        Instance = 1;
+        if (CurTok.Tok != TOK_RPAREN) {
+            Error ("A method's result 'instancetype' is written alone, as '(instancetype)'");
+            while (CurTok.Tok != TOK_RPAREN && CurTok.Tok != TOK_SEMI && CurTok.Tok != TOK_LCURLY &&
+                   CurTok.Tok != TOK_CEOF) {
+                NextToken ();
+            }
+        }
+        ConsumeRParen ();
+    } else if (CurTok.Tok == TOK_LPAREN) {
         ParseType (Ret);
     } else {
         TypeCopy (Ret, ObjCType ("id"));
@@ -724,6 +747,7 @@ static void ParseMethod (ObjCClass* C, int Define)
             D->LI = UseLineInfo (GetDiagnosticLI ());
             D->Owner = C;
             D->IsClass = IsClass;
+            D->Instance = Instance;
             CollAppend (L, D);
             CollAppend (&AllDecls, D);
         }
@@ -1338,6 +1362,35 @@ static void Unimplemented (const ObjCClass* C, LineInfo* LI)
 
 
 
+void ObjCBegin (void)
+/* oocc#249: before an Objective-C file is read, the compiler's typedef
+** instancetype, which only a method's result may name
+*/
+{
+    Instancetype = AddGlobalSym ("instancetype", type_int, SC_TYPEDEF);
+}
+
+
+
+int ObjCIsInstancetype (const SymEntry* Sym)
+/* oocc#249: true if Sym is the typedef instancetype, the compiler's */
+{
+    return Sym != 0 && Sym == Instancetype;
+}
+
+
+
+void ObjCInstancetypeRefused (Type* T)
+/* oocc#249: instancetype named where a type is parsed (not a method's
+** result): refused, and T made id
+*/
+{
+    Error ("'instancetype' is only a method's result type, as '- (instancetype) init'");
+    TypeCopy (T, ObjCType ("id"));
+}
+
+
+
 void ObjCDeclaration (void)
 /* At file scope, CurTok is @interface, @implementation or @class: parse it */
 {
@@ -1632,6 +1685,26 @@ static int SameSendType (const Type* A, const Type* B)
 */
 {
     return TypeCmp (A, B).C >= TC_EQUAL || (ObjectPtr (A) && ObjectPtr (B));
+}
+
+
+
+static const Type* InstanceType (const ObjCClass* K)
+/* oocc#249: a send's result for an instancetype method: a pointer to K's
+** object (a far pointer, as id), or id if K is 0 or has no @interface
+*/
+{
+    Type* T;
+    if (K == 0 || K->Tag == 0) {
+        return MadeType ("id");
+    }
+    T = TypeAlloc (3);
+    T[0].C = T_PTR;
+    T[0].A.P = 0;
+    T[1].C = T_STRUCT | T_QUAL_FARDATA;
+    SetESUTagSym (T + 1, K->Tag);
+    T[2].C = T_END;
+    return T;
 }
 
 
@@ -1937,6 +2010,12 @@ void ObjCMessage (ExprDesc* E)
         }
         Ret = D->Ret;
         Variadic = D->Variadic;
+        if (D->Instance) {
+            /* oocc#249: instancetype, the receiver's class: a class named,
+            ** a class's object, or super's self; else id (sent the same)
+            */
+            Ret = InstanceType (SuperOf != 0? SuperOf : Cls);
+        }
     } else {
         Ret = MadeType ("id");
         Variadic = 0;
