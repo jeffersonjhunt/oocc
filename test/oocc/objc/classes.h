@@ -31,6 +31,13 @@
 @interface Plain : Base
 @end
 
+/* oocc#117: the category Extra's methods (sub.c's, its records subclass.s's), declared for the sends to them until
+** the front end has categories (step F): a class no file implements, so it has no records */
+@interface Extra
+- (int) triple: (int) x;
++ (int) version: (int) x;
+@end
+
 @interface Counter : Base               /* instance variables after Base's isa */
 {
     int count;

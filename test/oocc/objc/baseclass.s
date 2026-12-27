@@ -5,20 +5,19 @@
 ; one of each; Base adopts Adding, Other Root, each record named as the front end names a protocol's. Late, a
 ; category of Other (which has no +load) with a +load, listed in ld65's table of categories (.CONDES type 6). Each
 ; module that writes records imports the runtime's __objc_abi_2, so that one written for another layout fails to link.
-; And what C can't write: each class's and protocol's far address, for main.c, and the names with the prototypes
-; main.c calls the _stk entry by (step E's). subclass.s has a category of Base.
+; And what C can't write: each class's and protocol's far address, for main.c and api.c (the sends are message
+; expressions, oocc#117). subclass.s has a category of Base.
 
         .setcpu "65816"
         .a16
         .i16
-        .export _BaseClass, _OtherClass, _send_point, _send_sum
+        .export _BaseClass, _OtherClass
         .export __OBJC_PROTOCOL_Root, __OBJC_PROTOCOL_Adding, _RootProtocol, _AddingProtocol
         .forceimport __objc_abi_2       ; the records' layout: spec/abi-65816.md section 14
         .condes _Other_Late, 6
         .import __OBJC_CLASS_Base, __OBJC_CLASS_Other
         .import _late_load
         .import __sel_add_C, __sel_kind_C, __sel_sum_C, __sel_count_C, __sel_load, __sel_version_C
-        .import __objc_msgSend_stk
 
 ; A 4-byte far pointer
 .macro  far     addr
@@ -113,11 +112,3 @@ _RootProtocol:
         far     __OBJC_PROTOCOL_Root
 _AddingProtocol:
         far     __OBJC_PROTOCOL_Adding
-
-        .segment "CODE"
-
-; struct pt send_point (id self, SEL sel, int k), int send_sum (id self, SEL sel, int n, ...): sends by the _stk
-; entry, a struct result and a variadic method
-_send_point:
-_send_sum:
-        jml     __objc_msgSend_stk

@@ -51,12 +51,15 @@ typedef const struct objc_protocol __far *Proto;
 extern const Proto RootProtocol, AddingProtocol, TriplingProtocol;
 extern const Proto RootCopyProtocol;    /* a second copy of Root's record, another module's (oocc#184) */
 
-/* The sends, each entry by the prototype of the methods it reaches here */
+/* The host's build: host.c's messenger, each send by the prototype of the methods it reaches here (built by cc65,
+** each is a message expression, oocc#117) */
+#ifndef __OOCC__
 int _objc_msgSend (id self, SEL sel, int x);
 struct pt send_point (id self, SEL sel, int k);
 int send_sum (id self, SEL sel, int n, ...);
 int super_add (id self, SEL sel, int x);
 struct pt super_point (id self, SEL sel, int k);
+#endif
 
 /* What +initialize has done: Base's (sent for ASub too, which has none of its own) and Other's */
 extern int base_inits, other_inits;
@@ -69,8 +72,9 @@ extern int load_seq, load_inits, load_wrong;
 
 /* The methods (oocc#186): Base's and Other's (base.m, its host twin base.c), ASub's (asub.m, asub.c), by their C names
 ** (spec/abi-65816.md section 14), declared for C (an Objective-C file has its classes' @interface); and the categories'
-** (main.c, sub.c), and api.c's doesNotRecognizeSelector:, Other's, which C writes until step E */
-#ifndef __OBJC__
+** (main.c, sub.c), and api.c's doesNotRecognizeSelector:, Other's, which C writes until step E; not in a file
+** that implements them (base.m, asub.m), whose @implementation gives their types */
+#ifndef OBJCTEST_IMPL
 void _c_Base_initialize (Class self, SEL _cmd);
 int _c_Base_count_C (Class self, SEL _cmd, int x);
 void _c_Base_load (Class self, SEL _cmd);

@@ -101,7 +101,9 @@
 # records and a runtime in C) says; abort.c, linked with them (main.c without its main()), must end by abort(), exit
 # 1, its output the runtime's line "objc: Base doesn't respond to twice:" (a method Base lacks, with no
 # doesNotRecognizeSelector:); and records.c, linked with them and oldrecords.s, must exit 0: the front end's records
-# are the ones written by hand before it, field by field (objc/records_match).
+# are the ones written by hand before it, field by field (objc/records_match). oocc#117: main.c, api.c and abort.c are
+# built as Objective-C (--objc), each send a message expression (super, a struct result, a variadic method, nil, class
+# methods), and the host's build compiles them as C, each send a call to host.c's messenger.
 # test/oodos/abort.c (oocc#196) must end with 1 for abort() with no handler and with a handler that returns, 5 for
 # raise() with a handler that returns, 6 and 7 for a handler left by longjmp from abort() and raise(), and 1 for a
 # second abort() after the jump (the handler reset to SIG_DFL).
@@ -126,6 +128,8 @@
 # marks (each '@' construct not built yet). oocc#186: test/oocc/err/objc_class.m must be refused, one error on each line
 # it marks (a class declared or implemented twice, a superclass with no @interface, a method with no declaration or
 # with other types, a C declaration in a class's body, an @interface in a function), one warning on each it marks WARN.
+# oocc#117: objc/send_order.m, send_id.m, selector_expr.m and init_bracket.m, message expressions, must each exit 0;
+# test/oocc/err/objc_send.m must be refused, one error on each line it marks ERR and one warning on each it marks WARN.
 # The checks that depend on neither the model nor -O (calls.s, HelperReads's names, emptydef.s, err/'s files, the
 # model options, --opt-off, the bare names) run once, in MEDIUM without OOCC_OPT; the others in every model, plain
 # and -O.
@@ -154,13 +158,14 @@ INC="-I $H/../../include"
 # one FILE EXPECT [ARG...]: 0 if FILE built and, given the ARGs, exited EXPECT; ONE_OPTS, the compiler's options more
 ONE_OPTS=
 one() {
-    n=$(basename "$1" .c)
+    n=$(basename "$1")
+    n=${n%.[cm]}
     # shellcheck disable=SC2086 # ONE_OPTS is words
     "$BIN/cc65" $MODEL $OOCC_OPT $ONE_OPTS $INC -W -unused-param -o "$W/$n.s" "$1" &&
     "$BIN/ca65" -o "$W/$n.o" "$W/$n.s" || return 1
     objs="$W/$n.o"
-    if [ -f "${1%.c}.s" ]; then
-        "$BIN/ca65" -o "$W/$n-s.o" "${1%.c}.s" || return 1
+    if [ -f "${1%.[cm]}.s" ]; then
+        "$BIN/ca65" -o "$W/$n-s.o" "${1%.[cm]}.s" || return 1
         objs="$objs $W/$n-s.o"
     fi
     # shellcheck disable=SC2086 # objs is words
@@ -596,9 +601,9 @@ else
 fi
 # Objective-C (oocc#117, oocc#118): two modules of classes and a category, against the host's build
 C=$H/objc
-if ! { "$BIN/cc65" $MODEL $OOCC_OPT $INC -W -unused-param -o "$W/objc-main.s" "$C/main.c" &&
+if ! { "$BIN/cc65" $MODEL $OOCC_OPT $INC -W -unused-param --objc -o "$W/objc-main.s" "$C/main.c" &&
         "$BIN/cc65" $MODEL $OOCC_OPT $INC -W -unused-param -o "$W/objc-sub.s" "$C/sub.c" &&
-        "$BIN/cc65" $MODEL $OOCC_OPT $INC -W -unused-param -o "$W/objc-api.s" "$C/api.c" &&
+        "$BIN/cc65" $MODEL $OOCC_OPT $INC -W -unused-param --objc -o "$W/objc-api.s" "$C/api.c" &&
         "$BIN/cc65" $MODEL $OOCC_OPT $INC -W -unused-param -o "$W/objc-base.s" "$C/base.m" &&
         "$BIN/cc65" $MODEL $OOCC_OPT $INC -W -unused-param -o "$W/objc-asub.s" "$C/asub.m" &&
         "$BIN/ca65" -o "$W/objc-main.o" "$W/objc-main.s" &&
@@ -629,9 +634,24 @@ else
         pass=$((pass + 1))
     fi
 fi
+# Message expressions (oocc#117), each a program of its own that exits 0, in every model, plain and -O:
+# objc/send_order, the receiver evaluated first, then the arguments left to right, each once, nil's too (a receiver
+# or an argument evaluated twice, or in another order than section 14 states); objc/send_id, sends to an id typed by
+# the selector's first declaration, a long argument and result, a struct result and a char argument (the wrong
+# prototype putting an argument where the method doesn't read it); objc/selector_expr, @selector's number the method
+# list's, sel_registerName's and named so (the front end's mangling disagreeing with ld65's); objc/init_bracket, a '['
+# in an initializer a message or a designator by the owner's rule (one taken for the other)
+for t in send_order send_id selector_expr init_bracket; do
+    if one "$C/$t.m" 0; then
+        pass=$((pass + 1))
+    else
+        echo "objc/$t: failed (above)"
+        fail=$((fail + 1))
+    fi
+done
 # Objective-C (oocc#184): a method Base lacks, with no doesNotRecognizeSelector:, ends abort.c's program by abort()
 if ! { "$BIN/cc65" $MODEL $OOCC_OPT $INC -W -unused-param -DOBJC_ABORT -o "$W/objca-main.s" "$C/main.c" &&
-        "$BIN/cc65" $MODEL $OOCC_OPT $INC -W -unused-param -o "$W/objca-abort.s" "$C/abort.c" &&
+        "$BIN/cc65" $MODEL $OOCC_OPT $INC -W -unused-param --objc -o "$W/objca-abort.s" "$C/abort.c" &&
         "$BIN/ca65" -o "$W/objca-main.o" "$W/objca-main.s" &&
         "$BIN/ca65" -o "$W/objca-abort.o" "$W/objca-abort.s" &&
         "$BIN/ld65" -C "$L/$CFGNAME.cfg" -o "$W/objca.bin" "$W/objca-abort.o" "$W/objca-main.o" "$W/objc-sub.o" \
@@ -818,6 +838,23 @@ if [ -n "$want" ] && [ "$want" = "$got" ] && [ "$wantw" = "$gotw" ] && [ ! -e "$
     pass=$((pass + 1))
 else
     echo "err/objc_class.m: errors on lines '$got', expected '$want'; warnings on '$gotw', expected '$wantw'; or other"
+    echo "messages; or it wrote output: $msgs"
+    fail=$((fail + 1))
+fi
+# oocc#117: test/oocc/err/objc_send.m must be refused, one error on each line marked ERR (super outside a method, a
+# message with no ']', a keyword with no argument) and one warning on each line marked WARN (a selector no method
+# declares, two declarations of a selector that disagree, a method a class-typed receiver's @interface lacks), and
+# no other message (no error running on past its line), writing no output
+want=$(grep -n 'ERR \*/' "$H/err/objc_send.m" | cut -d: -f1 | tr '\n' ' ')
+wantw=$(grep -n 'WARN \*/' "$H/err/objc_send.m" | cut -d: -f1 | tr '\n' ' ')
+msgs=$("$BIN/cc65" $INC -o "$W/err-objc_send.s" "$H/err/objc_send.m" 2>&1 || true)
+got=$(echo "$msgs" | sed -n 's/.*err\/objc_send\.m:\([0-9]*\): Error: .*/\1/p' | sort -n | tr '\n' ' ')
+gotw=$(echo "$msgs" | sed -n 's/.*err\/objc_send\.m:\([0-9]*\): Warning: .*/\1/p' | sort -n | tr '\n' ' ')
+if [ -n "$want" ] && [ "$want" = "$got" ] && [ "$wantw" = "$gotw" ] && [ ! -e "$W/err-objc_send.s" ] &&
+    echo "$msgs" | grep -q "^$(echo "$want" | wc -w | tr -d ' ') errors and $(echo "$wantw" | wc -w | tr -d ' ') warnings generated"; then
+    pass=$((pass + 1))
+else
+    echo "err/objc_send.m: errors on lines '$got', expected '$want'; warnings on '$gotw', expected '$wantw'; or other"
     echo "messages; or it wrote output: $msgs"
     fail=$((fail + 1))
 fi

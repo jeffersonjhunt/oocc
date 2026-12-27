@@ -3,21 +3,19 @@
 ; are asub.m's, their records the front end's (oocc#186). Extra, a category of Base (30 bytes, in OBJC_CONST, listed
 ; in ld65's table of categories, .CONDES type 6), whose state is in BSS, which adds a +load and two protocols to Base:
 ; Tripling, a protocol of this module's (triple:), and baseclass.s's Root (oocc#183). And what C can't write: ASub's,
-; Plain's, Counter's, Tally's and Tripling's (and a second copy of Root's) far addresses, and the super sends of
-; ASub's methods (Y the low word of the class to search from), until step E writes them.
+; Plain's, Counter's, Tally's and Tripling's (and a second copy of Root's) far addresses. (ASub's super sends are
+; message expressions, oocc#117.)
 
         .setcpu "65816"
         .a16
         .i16
         .export _SubClass, _PlainClass, _CounterClass, _TallyClass, _TriplingProtocol, _RootCopyProtocol
-        .export _super_add, _super_point
         .forceimport __objc_abi_2       ; the records' layout: spec/abi-65816.md section 14
         .condes _Base_Extra, 6
         .import __OBJC_CLASS_Base, __OBJC_CLASS_ASub, __OBJC_CLASS_Plain, __OBJC_CLASS_Counter, __OBJC_CLASS_Tally
         .import __OBJC_PROTOCOL_Root
         .import _extra_kind, _extra_triple, _extra_version, _extra_load
         .import __sel_kind_C, __sel_triple_C, __sel_version_C, __sel_load
-        .import __objc_msgSendSuper, __objc_msgSendSuper_stk
 
 .macro  far     addr
         .faraddr addr
@@ -115,15 +113,3 @@ _TriplingProtocol:
         far     _Tripling
 _RootCopyProtocol:
         far     rootcopy
-
-        .segment "CODE"
-
-; int super_add (id self, SEL sel, int x): [super add:x] from ASub's methods
-_super_add:
-        ldy     #.loword(__OBJC_CLASS_Base)
-        jml     __objc_msgSendSuper
-
-; struct pt super_point (id self, SEL sel, int k): [super point:k] from ASub's
-_super_point:
-        ldy     #.loword(__OBJC_CLASS_Base)
-        jml     __objc_msgSendSuper_stk
