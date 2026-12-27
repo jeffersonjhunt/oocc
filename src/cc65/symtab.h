@@ -153,6 +153,9 @@ SymEntry* FindGlobalSym (const char* Name);
 SymEntry* FindLocalSym (const char* Name);
 /* Find the symbol with the given name in the current symbol table only */
 
+SymEntry* FindLabelSym (const char* Name);
+/* oocc#248: the goto label Name of the current function, 0 if none yet */
+
 SymEntry* FindTagSym (const char* Name);
 /* Find with the given name the tag symbol visible in the current scope */
 

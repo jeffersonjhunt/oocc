@@ -59,6 +59,7 @@
 #include "function.h"
 #include "global.h"
 #include "input.h"
+#include "objcpool.h"
 #include "stackptr.h"
 #include "symentry.h"
 #include "typecmp.h"
@@ -651,6 +652,14 @@ SymEntry* FindLocalSym (const char* Name)
 
 
 
+SymEntry* FindLabelSym (const char* Name)
+/* oocc#248: the goto label Name of the current function, 0 if none yet */
+{
+    return FindSymInTable (LabelTab, Name, HashStr (Name));
+}
+
+
+
 SymEntry* FindTagSym (const char* Name)
 /* Find with the given name the tag symbol visible in the current scope */
 {
@@ -1132,6 +1141,8 @@ DefOrRef* AddDefOrRef (SymEntry* E, SymFlags Flags)
     DOR->Depth = CollCount (&CurrentFunc->LocalsBlockStack);
     DOR->LateSP_Label = GetLocalDataLabel ();
     DOR->Block = SymTab->Serial;
+    DOR->Pool = ObjCPoolNow ();
+    DOR->PoolLate = (Flags & SC_GOTO) != 0? ObjCPoolTakeLate () : 0;
 
     return DOR;
 }
@@ -1194,6 +1205,11 @@ SymEntry* AddLabelSym (const char* Name, SymFlags Flags)
                 /* We're processing a label, let's update all gotos encountered
                 ** so far
                 */
+                /* oocc#248: what the goto drains, or a jump into an
+                ** @autoreleasepool block refused
+                */
+                ObjCPoolLabel (Name, DOR->Pool, DOR->PoolLate, DOR->Line);
+
                 if (DOR->Flags & SC_GOTO) {
                     SymEntry *E;
                     g_userodata ();

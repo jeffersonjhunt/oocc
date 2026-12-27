@@ -50,6 +50,7 @@
 #include "expr.h"
 #include "global.h"
 #include "loop.h"
+#include "objcpool.h"
 #include "unroll.h"
 #include "scanner.h"
 #include "stmt.h"
@@ -82,6 +83,7 @@ struct SwitchCtrl {
     unsigned    Depth;          /* Number of bytes the selector type has */
     unsigned    DefaultLabel;   /* Label for the default branch */
     int         StackPtr;       /* oocc: StackPtr where the selector jumps */
+    ObjCPool*   Pool;           /* oocc#248: the @autoreleasepool block it is in */
 
     /* Data for flow control analysis. The Labels collection will contain
     ** allocated but the ActiveLabels will contain just pointers to data
@@ -207,6 +209,7 @@ StatementFlags SwitchStatement (void)
     SwitchData.Weird        = 0;
     SwitchData.StmtFlags    = SF_NONE;
     SwitchData.StackPtr     = StackPtr;
+    SwitchData.Pool         = ObjCPoolNow ();
     SwitchData.Labels       = EmptyCollection;
     SwitchData.ActiveLabels = EmptyCollection;
     OldSwitch = Switch;
@@ -352,6 +355,18 @@ static void DefCaseLabel (unsigned Label)
 
 
 
+static void PoolCheck (const char* What)
+/* oocc#248: a case or default label of the current switch, refused inside an
+** @autoreleasepool block the switch is outside (its pool never pushed)
+*/
+{
+    if (ObjCPoolNow () != Switch->Pool) {
+        Error ("%s inside an @autoreleasepool block its switch is outside", What);
+    }
+}
+
+
+
 void CaseLabel (void)
 /* Handle a case label */
 {
@@ -370,6 +385,8 @@ void CaseLabel (void)
         const Type* CaseT       = CaseExpr.Type;
         IValT       CaseVal     = CaseExpr.IVal;
         int         OutOfRange  = 0;
+
+        PoolCheck ("A case label");
 
         CaseExpr.Type = IntPromotion (Switch->ExprType);
         LimitExprValue (&CaseExpr, 1);
@@ -436,6 +453,8 @@ void DefaultLabel (void)
 
     /* Now check if we're inside a switch statement */
     if (Switch != 0) {
+
+        PoolCheck ("A default label");
 
         /* Check if we do already have a default branch */
         if (Switch->DefaultLabel == 0) {

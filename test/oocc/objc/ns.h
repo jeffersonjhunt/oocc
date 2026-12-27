@@ -55,5 +55,6 @@ long heap_free (void);
 void nsobject (void);
 void refcount (void);
 void pool (void);
+void arpool (void);                     /* oocc#248: arpool.m's of @autoreleasepool blocks */
 
 #endif

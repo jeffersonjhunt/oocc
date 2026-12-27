@@ -51,6 +51,7 @@ struct LoopDesc {
     unsigned    BreakLabel;
     unsigned    ContinueLabel;
     unsigned    Exits;          /* oocc#127: break and continue statements that leave it */
+    struct ObjCPool* Pool;      /* oocc#248: the @autoreleasepool block it is in, 0 for none */
 };
 
 

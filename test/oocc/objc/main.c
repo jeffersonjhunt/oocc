@@ -327,6 +327,7 @@ int main (void)
     nsobject ();                                                        /* oocc#188 */
     refcount ();
     pool ();
+    arpool ();                                                          /* oocc#248 */
     return failed;
 }
 #else
@@ -475,6 +476,7 @@ int main (void)
     nsobject ();                                                        /* oocc#188 */
     refcount ();
     pool ();
+    arpool ();                                                          /* oocc#248 */
     return failed;
 }
 #endif

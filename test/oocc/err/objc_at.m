@@ -5,7 +5,8 @@
 ** Objective-C string split in two, @"a" @"b", and a signed number, @-1, are one literal each. oocc#186 builds @class,
 ** @interface and @implementation (err/objc_class.m has their errors): a @property in an @interface is still refused.
 ** oocc#117 builds @selector (err/objc_send.m has the message expressions' errors), oocc#187 @protocol (with @optional
-** and @required in it) and categories (err/objc_proto.m has the errors of protocols and categories). */
+** and @required in it) and categories (err/objc_proto.m has the errors of protocols and categories), oocc#248
+** @autoreleasepool (err/arpool-into.m has its errors). */
 
 @interface Foo
 {
@@ -36,9 +37,6 @@ int f (int y)
     @throw z;                                           /* ERR */
     @synchronized (z) {                                 /* ERR */
         z = 4;
-    }
-    @autoreleasepool {                                  /* ERR */
-        z = 5;
     }
     z = (int) @encode (struct { int a; });              /* ERR */
     z = (int) @"a string";                              /* ERR */
