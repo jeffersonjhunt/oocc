@@ -61,6 +61,7 @@
 #include "function.h"
 #include "global.h"
 #include "litpool.h"
+#include "objcclass.h"
 #include "loadexpr.h"
 #include "pragma.h"
 #include "scanner.h"
@@ -1069,12 +1070,18 @@ int DesignatorAhead (const Token* T)
 ** designator: in C a '[' (an array's index) or a '.' (a member's name),
 ** neither of which can begin an expression. This is the one place that
 ** decides whether a '[' at the start of an element is a designator: in
-** Objective-C (2.0's step E) a '[' may also begin a message expression, and
-** its rule joins here: after '[', an expression; then ']' followed by '=',
-** '[' or '.' is a designator, and an identifier, or ']' without one of
-** those, a message.
+** Objective-C (oocc#117, the owner's rule on issue 117) a '[' may also begin
+** a message expression, decided by the one token after it, all the scanner
+** sees (ObjCMessageAhead): a '[' or a name that is a variable, a parameter,
+** a function, a class, self or super begins a message; anything else, a
+** designator. A receiver that begins with '(' is a designator by that rule,
+** and so is a '[' after a comma where the braces are elided (T is NextTok,
+** past which nothing is seen): such a message is written in parentheses.
 */
 {
+    if (T == &CurTok && ObjCMessageAhead ()) {
+        return 0;
+    }
     return T->Tok == TOK_LBRACK || T->Tok == TOK_DOT;
 }
 
