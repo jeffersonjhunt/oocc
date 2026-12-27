@@ -1546,6 +1546,18 @@ static void Primary (ExprDesc* E)
     /* oocc: no variable holds the result unless it is one named here */
     E->StoreSym = 0;
 
+    /* oocc#117: a message, [receiver selector], and @selector (m) */
+    if (ObjC && CurTok.Tok == TOK_LBRACK) {
+        ObjCMessage (E);
+        E->Flags |= Flags;
+        return;
+    }
+    if (CurTok.Tok == TOK_AT_SELECTOR) {
+        ObjCSelector (E);
+        E->Flags |= Flags;
+        return;
+    }
+
     /* oocc#185: an Objective-C '@' construct, refused for now: the constant 0 */
     if (TokIsObjC (&CurTok)) {
         ObjCRefuse (OBJC_EXPR, E);

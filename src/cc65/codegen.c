@@ -849,6 +849,17 @@ void g_call (CGFlags Flags attribute ((unused)), const char* Label,
 
 
 
+void g_callsuper (const char* Class)
+/* oocc#117: before a JSL to a Super entry of the messenger, after the pull
+** into A and X (which leave Y alone): Y is the low word of the record of the
+** class to search from, the asm symbol Class (spec/abi-65816.md section 14)
+*/
+{
+    AddCodeLine ("ldy #.loword(%s)", Class);
+}
+
+
+
 void g_space (int Space)
 /* Make (or drop, if negative) space on the stack, keeping A and X */
 {
