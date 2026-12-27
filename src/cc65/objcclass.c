@@ -1155,6 +1155,7 @@ void ObjCMessage (ExprDesc* E)
     int             RetTmp = -1;
     unsigned        I;
     char            What;
+    int             Missed;         /* a class-typed receiver's interface lacks it */
 
     NextToken ();
     g_argframe_begin ();
@@ -1267,15 +1268,20 @@ void ObjCMessage (ExprDesc* E)
     /* The declaration the whole selector names */
     What = IsClass? '+' : '-';
     D = 0;
+    Missed = 0;
     if (Typed && Cls != 0) {
         D = LookupInClass (Cls, IsClass, SB_GetConstBuf (&Sel), 0);
         if (D == 0) {
+            /* One warning: the file's first declaration, if any, types it */
             Warning ("'%s' may not respond to '%c%s'", Cls->Name, What, SB_GetConstBuf (&Sel));
+            Missed = 1;
         }
     }
     if (D == 0) {
         D = LookupAny (SB_GetConstBuf (&Sel), 0);
-        if (D == 0) {
+        if (D == 0 && Missed) {
+            /* said */
+        } else if (D == 0) {
             if (SB_GetConstBuf (&Sel)[0] != '?') {
                 Warning ("No method declares the selector '%s': sent as a call without a prototype",
                          SB_GetConstBuf (&Sel));
