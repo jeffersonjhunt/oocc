@@ -37,6 +37,7 @@
 #include "loadexpr.h"
 #include "macrotab.h"
 #include "objc.h"
+#include "objcclass.h"
 #include "port32.h"
 #include "preproc.h"
 #include "scanner.h"
@@ -1532,6 +1533,10 @@ static void BareUnused (ExprDesc* Expr, unsigned long First)
 
 
 
+static void StructField (ExprDesc* Expr, const char* Name);
+
+
+
 static void Primary (ExprDesc* E)
 /* This is the lowest level of the expression parser. */
 {
@@ -1585,6 +1590,25 @@ static void Primary (ExprDesc* E)
             break;
 
         case TOK_IDENT:
+            /* oocc#186: in an Objective-C instance method, an instance
+            ** variable by its bare name: self->name
+            */
+            if (ObjC && ObjCIvarAhead (CurTok.Ident)) {
+                ident Name;
+                strcpy (Name, CurTok.Ident);
+                NextToken ();
+                Sym = FindSym ("self");
+                CHECK (Sym != 0);
+                Sym->Flags |= SC_REF;
+                ++Sym->Reads;
+                E->Sym   = Sym;
+                E->Type  = Sym->Type;
+                E->Flags = E_LOC_STACK | E_RTYPE_LVAL | Flags;
+                E->IVal  = Sym->V.Offs;
+                StructField (E, Name);
+                return;
+            }
+
             /* Identifier. Get a pointer to the symbol table entry */
             Sym = E->Sym = FindSym (CurTok.Ident);
 
@@ -1842,8 +1866,7 @@ static void Primary (ExprDesc* E)
 static void StructRef (ExprDesc* Expr)
 /* Process struct/union field after . or ->. */
 {
-    Type* FinalType;
-    TypeCode Q;
+    ident Name;
 
     /* Skip the token and check for an identifier */
     NextToken ();
@@ -1855,10 +1878,25 @@ static void StructRef (ExprDesc* Expr)
     }
 
     /* Get the symbol table entry and check for a struct/union field */
+    strcpy (Name, CurTok.Ident);
     NextToken ();
-    const SymEntry Field = FindStructField (Expr->Type, CurTok.Ident);
+    StructField (Expr, Name);
+}
+
+
+
+static void StructField (ExprDesc* Expr, const char* Name)
+/* The member Name of the struct or union Expr, or of the one it points to
+** (oocc#186: StructRef's, after its name; an Objective-C instance variable
+** by its bare name, self's)
+*/
+{
+    Type* FinalType;
+    TypeCode Q;
+
+    const SymEntry Field = FindStructField (Expr->Type, Name);
     if (Field.Type == 0) {
-        Error ("No field named '%s' found in '%s'", CurTok.Ident, GetFullTypeName (Expr->Type));
+        Error ("No field named '%s' found in '%s'", Name, GetFullTypeName (Expr->Type));
         /* Make the expression an integer at address zero */
         ED_MakeConstAbs (Expr, 0, type_int);
         return;
@@ -3028,8 +3066,12 @@ static void hie_compare (const GenDesc* Ops,    /* List of generators */
                 Error ("Natively, a function pointer and a data pointer can't be compared");
             } else if (IsClassPtr (Expr2.Type)) {
                 /* Pointers are allowed in comparison */
-                if (TypeCmp (Expr->Type, Expr2.Type).C < TC_VOID_PTR) {
-                    /* Warn about distinct pointer types */
+                if (TypeCmp (Expr->Type, Expr2.Type).C < TC_VOID_PTR &&
+                    !ObjCPtrConvertible (PtrConversion (Expr->Type), PtrConversion (Expr2.Type)) &&
+                    !ObjCPtrConvertible (PtrConversion (Expr2.Type), PtrConversion (Expr->Type))) {
+                    /* Warn about distinct pointer types (oocc#186: but
+                    ** Objective-C's, related, compare as they are)
+                    */
                     TypeCompatibilityDiagnostic (PtrConversion (Expr->Type), PtrConversion (Expr2.Type), 0,
                         "Distinct pointer types comparing '%s' with '%s'");
                 }
