@@ -74,9 +74,9 @@ static const struct objc_protocol Adding = {
 static const struct objc_protocol Tripling = { Nil, "Tripling", 0, 0, triplingm, 1, 0, 0, 0, 0, 0, 0, 42, 0 };
 static const struct objc_protocol RootCopy = { Nil, "Root", 0, 0, rootm, 1, 0, 0, 0, 0, 0, 0, 42, 0 };
 
-const struct objc_class BaseMeta = { &BaseMeta, Nil, "Base", basecm, 3, 0, &basestate, 0, 0 };
+const struct objc_class BaseMeta = { &BaseMeta, &Base, "Base", basecm, 3, 0, &basestate, 0, 0 };
 const struct objc_class Base = { &BaseMeta, Nil, "Base", baseim, 4, 4, &basestate, baseprotos, 1 };
-const struct objc_class OtherMeta = { &OtherMeta, Nil, "Other", othercm, 1, 0, &otherstate, 0, 0 };
+const struct objc_class OtherMeta = { &OtherMeta, &Other, "Other", othercm, 1, 0, &otherstate, 0, 0 };
 const struct objc_class Other = { &OtherMeta, Nil, "Other", otherim, 3, 4, &otherstate, otherprotos, 1 };
 const struct objc_class ASubMeta = { &BaseMeta, &BaseMeta, "ASub", subcm, 2, 0, &substate, 0, 0 };
 const struct objc_class ASub = { &ASubMeta, &Base, "ASub", subim, 3, 4, &substate, 0, 0 };

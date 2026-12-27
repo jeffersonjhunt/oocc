@@ -25,7 +25,7 @@
 ** metaclass in OBJC_CLASS, its method lists, its name and the list of the
 ** protocols it adopts in OBJC_CONST, its state in DATA; each class is marked
 ** for ld65's table of classes (.CONDES type 5), and the module imports the
-** records' layout (__objc_abi_2) and the runtime's constructor's member
+** records' layout (__objc_abi_3) and the runtime's constructor's member
 ** (__objc_cattab, oocc#186 comment 8073), so that a program with classes links
 ** the runtime that links categories and sends +load.
 **
@@ -2277,7 +2277,7 @@ void ObjCFinish (void)
     }
 
     /* The records' layout, and the runtime's constructor (comment 8073) */
-    TS_AddLine (GS->Text, "\t.forceimport\t__objc_abi_2, __objc_cattab");
+    TS_AddLine (GS->Text, "\t.forceimport\t__objc_abi_3, __objc_cattab");
 
     /* What the records name */
     for (I = 0; I < CollCount (&Classes); ++I) {
@@ -2369,8 +2369,11 @@ void ObjCFinish (void)
         IM = MangledName ("__OBJC_IM_", C->Name);
         Protos = MangledName ("__OBJC_PROTOS_", C->Name);
 
+        /* A root's metaclass's superclass is the root (oocc#188): a class
+        ** answers the root's instance methods
+        */
         Line ("%s:", Meta);
-        Record (RootMeta, SuperMeta, Name, CollCount (&C->CDefs)? CM : 0, CollCount (&C->CDefs), 0, State, 0, 0);
+        Record (RootMeta, SuperMeta != 0? SuperMeta : Cls, Name, CollCount (&C->CDefs)? CM : 0, CollCount (&C->CDefs), 0, State, 0, 0);
         Line ("%s:", Cls);
         Record (Meta, Super, Name, CollCount (&C->IDefs)? IM : 0, CollCount (&C->IDefs),
                 C->Tag->V.S.Size, State, CollCount (&C->Protos)? Protos : 0, CollCount (&C->Protos));
