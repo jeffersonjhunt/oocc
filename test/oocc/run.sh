@@ -95,9 +95,10 @@
 # CODE2 (another bank), with early.s (a constructor of priority 20) and data2.s, linked by the model's config with a
 # far data table added (CONDES type 3, 4-byte entries), must exit 0, and say what the host's build of main.c and
 # other.c (gcc's constructors) says.
-# Objective-C (oocc#117, oocc#118, oocc#183, oocc#184, oocc#186, oocc#187), test/oocc/objc/: main.c and api.c (the
-# runtime's object API), with base.m, asub.m and sub.m (six classes and two categories from source, a +load in four of
-# them, and instance variables in two) and proto.m (protocols, conformance through them, a send typed by one), their
+# Objective-C (oocc#117, oocc#118, oocc#183, oocc#184, oocc#186, oocc#187, oocc#247), test/oocc/objc/: main.c and api.c
+# (the runtime's object API), with base.m, asub.m and sub.m (six classes and two categories from source, a +load in four
+# of them, and instance variables in two) and proto.m (protocols, conformance through them, a send typed by one, and
+# @protocol (P) in a static and a file-scope initializer), their
 # records the front end's (the classes', the categories', and each module's own copies of the protocols', constant in
 # OBJC_CLASS and OBJC_CONST, across four modules), and baseclass.s and subclass.s (the classes' far addresses), linked
 # by the model's config, must exit 0, and say what the host's build of main.c and api.c with base.c, asub.c, sub.c and

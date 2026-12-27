@@ -5,7 +5,8 @@
 ** category, and Cube to none, not through its superclass (as Apple's and GNU's runtimes); Polygon conforms to Shape,
 ** and not the other way; @protocol (Polygon) is named so, has its selector lists, and is the same protocol, by its
 ** name, as sub.m's copy, at another address. A send to id<Polygon> is typed by Polygon's declaration of area:, a long
-** argument and a long result, not by Ruler's, the file's first. proto.c is its twin for the host's build. */
+** argument and a long result, not by Ruler's, the file's first. oocc#247: @protocol (P) initializes a file-scope and
+** a static variable, each the same protocol by its name. proto.c is its twin for the host's build. */
 
 #define OBJCTEST_IMPL
 #include "objctest.h"
@@ -37,6 +38,8 @@
 @implementation Cube
 @end
 
+Proto proto_file = @protocol (Polygon);  /* oocc#247: a file-scope initializer's */
+
 static int named (const char __far *a, const char *b)
 /* 1 if the far string a is b */
 {
@@ -48,8 +51,23 @@ static int named (const char __far *a, const char *b)
     return 0;
 }
 
+static int samename (Proto a, Proto b)
+/* 1 if a and b are named the same */
+{
+    const char __far *x = protocol_getName (a);
+    const char __far *y = protocol_getName (b);
+
+    for (; *x == *y; ++x, ++y) {
+        if (*x == '\0') {
+            return 1;
+        }
+    }
+    return 0;
+}
+
 void proto (void)
 {
+    static Proto proto_static = @protocol (Shape);                                          /* oocc#247 */
     Class sq = objc_getClass ("Square"), cu = objc_getClass ("Cube");
     id<Polygon> q;
     Proto p;
@@ -74,4 +92,6 @@ void proto (void)
     q = class_createInstance (sq, 0);
     check (122, [q area: 3] == 300000L, 1);                                                 /* typed by Polygon */
     object_dispose (q);
+    check (123, samename (proto_file, @protocol (Polygon)) * 10 +                         /* initializers' */
+                samename (proto_static, @protocol (Shape)), 11);
 }
