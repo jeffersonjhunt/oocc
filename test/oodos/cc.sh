@@ -159,25 +159,10 @@ sed 's#/[^/]*$##' "$W/files.u" | sort -u | while read -r d; do
     done
 done
 
-# The volume: made once, and copied for each batch with its list
-kb=$(( $(du -sk "$W/tree" | cut -f1) * 3 + $(du -sk "$W/tools/CC65.816" | cut -f1) * 2 + 2048 ))
-"$W/mkfs.oofs" -q -s "${kb}K" -b 1024 -n 4096 -L Tests -T 2026-12-04T12:00:00 "$W/BASE.IMG"
-"$W/oofs" "$W/BASE.IMG" cp "$W/tools/CC65.816" :/CC65.816
-"$W/oofs" "$W/BASE.IMG" cp "$W/RUNNER.816" :/RUNNER.816
-(cd "$W/tree" && find . -mindepth 1 -type d | sort) |
-    while read -r d; do "$W/oofs" "$W/BASE.IMG" mkdir ":/${d#./}"; done
-(cd "$W/tree" && find . -type f | sort) |
-    while read -r f; do "$W/oofs" "$W/BASE.IMG" cp "$W/tree/${f#./}" ":/${f#./}"; done
 # The host's copy, and its CC65.816: the host's cc65, with argv[0] "" as runner.c gives it
 cp -r "$W/tree" "$W/host"
 printf '#!/bin/bash\nexec -a "" "%s" "$@"\n' "$BIN/cc65" >"$W/host/CC65.816"
 chmod +x "$W/host/CC65.816"
-i=0
-while [ "$i" -lt "$JOBS" ]; do
-    cp "$W/BASE.IMG" "$W/TESTS$i.IMG"
-    "$W/oofs" "$W/TESTS$i.IMG" cp "$W/LIST$i.TXT" :/LIST.TXT
-    i=$((i + 1))
-done
 
 # The host's runs: every list, in turn, in the host's copy
 i=0
@@ -187,6 +172,51 @@ while [ "$i" -lt "$JOBS" ]; do
     (cd "$W/host" && "$W/runner" "LIST$i.TXT" >>"$W/host.txt" 2>&1) || true
     i=$((i + 1))
 done
+
+# The volume: made once, and copied for each batch with its list. Its size is what it holds (oocc#212): the tree,
+# CC65.816 and RUNNER.816, twice what the largest batch writes (its files in out/ as the host's runs wrote them, in
+# 1,024-byte blocks), and 2,048 KB for OOFS's own; a guess of three times the tree outgrew the card's free space
+big=0
+i=0
+while [ "$i" -lt "$JOBS" ]; do
+    n=$(sed -n 's#.* -o \(out/[^ ]*\) .*#\1#p' "$W/LIST$i.TXT" | while read -r o; do
+        [ ! -f "$W/host/$o" ] || wc -c <"$W/host/$o"
+    done | awk '{ k += int(($1 + 1023) / 1024) } END { print k + 0 }')
+    [ "$n" -le "$big" ] || big=$n
+    i=$((i + 1))
+done
+kb=$(( $(du -sk "$W/tree" | cut -f1) + $(du -sk "$W/tools/CC65.816" | cut -f1) + $(du -sk "$W/RUNNER.816" | cut -f1) +
+    big * 2 + 2048 ))
+# The card's free space, which oodosrun adds the volume to as TESTS.IMG: its FAT16's free clusters, read from the
+# card itself (its boot sector's figures, little-endian, and the first FAT's entries; 0 is free). A volume that
+# doesn't fit stops the run here, as oodosrun would say only "the card is full" for every batch
+u() { od -An -tu"$2" -j"$1" -N"$2" "$CARD" | tr -d ' '; } # OFFSET SIZE: a number of the boot sector's
+bps=$(u 11 2) spc=$(u 13 1) rsvd=$(u 14 2) nfat=$(u 16 1) roots=$(u 17 2) fatsz=$(u 22 2) tot=$(u 19 2)
+[ "$tot" -ne 0 ] || tot=$(u 32 4)
+clusters=$(( (tot - rsvd - nfat * fatsz - (roots * 32 + bps - 1) / bps) / spc ))
+free=$(od -An -v -tu2 -j$((rsvd * bps + 4)) -N$((clusters * 2)) "$CARD" |
+    awk '{ for (i = 1; i <= NF; i++) if ($i == 0) n++ } END { print n + 0 }')
+freekb=$(( free * spc * bps / 1024 ))
+echo "volume: $kb KB a batch, of the card's $freekb KB free ($JOBS batches)"
+if [ $(( (kb * 1024 + spc * bps - 1) / (spc * bps) )) -gt "$free" ]; then
+    echo "FAIL: the volume, $kb KB, is more than the card's free space, $freekb KB: raise OOCC_OODOS_JOBS (now $JOBS)," \
+        "so that each batch writes less"
+    exit 1
+fi
+"$W/mkfs.oofs" -q -s "${kb}K" -b 1024 -n 4096 -L Tests -T 2026-12-04T12:00:00 "$W/BASE.IMG"
+"$W/oofs" "$W/BASE.IMG" cp "$W/tools/CC65.816" :/CC65.816
+"$W/oofs" "$W/BASE.IMG" cp "$W/RUNNER.816" :/RUNNER.816
+(cd "$W/tree" && find . -mindepth 1 -type d | sort) |
+    while read -r d; do "$W/oofs" "$W/BASE.IMG" mkdir ":/${d#./}"; done
+(cd "$W/tree" && find . -type f | sort) |
+    while read -r f; do "$W/oofs" "$W/BASE.IMG" cp "$W/tree/${f#./}" ":/${f#./}"; done
+i=0
+while [ "$i" -lt "$JOBS" ]; do
+    cp "$W/BASE.IMG" "$W/TESTS$i.IMG"
+    "$W/oofs" "$W/TESTS$i.IMG" cp "$W/LIST$i.TXT" :/LIST.TXT
+    i=$((i + 1))
+done
+
 
 # The boots, at once (bounded as suites.sh's are)
 start=$(date +%s)
