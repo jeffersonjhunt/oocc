@@ -21,6 +21,12 @@ tag's Gitea release.
   is now in the function's frame of temporaries, a place of its own for the whole call, wherever in an expression
   the literal is (an argument after others pushed too). The guide's note of the difference is gone.
   `test/oocc/c/cliteral_recursive.c`, `test/oocc/c/cliteral_far.c`.
+- **CC65.816 compiles compare-rev12.c and compare-rev31.c at `-O` in time** (oocc#212): AWidths, which the -O passes
+  ask where A is 8 bits wide, searched the whole function for every branch's target, so the cost grew with the
+  cube of the function's size and CC65.816 on the OO-2 ran past `test/oodos/cc.sh`'s limit of 40,000 million cycles.
+  It now looks only inside the 8-bit stretches. The code made is unchanged. `test/oodos/cc.sh` sizes each batch's
+  volume by what it holds, the tree, the two programs and twice the largest batch's output, as the guess of three
+  times the tree had outgrown the card's free space.
 
 ## 1.14.0 (2026-12-26, tag `oocc-1.14.0`)
 

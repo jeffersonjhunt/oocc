@@ -2201,6 +2201,27 @@ static int RTFollows (CodeSeg* S)
 
 
 
+static int AWInStretch (CodeSeg* S, const unsigned* Stretch, unsigned Count, unsigned I, const CodeEntry* X)
+/* True if X is in I's 8-bit stretch (Stretch[I] not 0): looked for among the
+** stretch's own entries, not by CS_GetEntryIndex, a search of the whole
+** function, which AWidths asked for every branch and took compare-rev12.c
+** and compare-rev31.c past 40,000 million cycles of CC65.816 at -O (oocc#212)
+*/
+{
+    unsigned J = I;
+    while (J > 0 && Stretch[J - 1] == Stretch[I]) {
+        --J;
+    }
+    for (; J < Count && Stretch[J] == Stretch[I]; ++J) {
+        if (CS_GetEntry (S, J) == X) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+
+
 static unsigned char* AWidths (CodeSeg* S)
 /* For each entry of S, 1 if A is 8 bits wide as it runs, else 0 (xmalloc'd),
 ** or 0 (no array) if that isn't known. A is 16 bits wide at a function's
@@ -2252,19 +2273,22 @@ static unsigned char* AWidths (CodeSeg* S)
     for (I = 0; I < Count && Ok; ++I) {
         CodeEntry* E = CS_GetEntry (S, I);
         unsigned L, R;
-        if ((E->Info & (OF_CBRA | OF_UBRA)) != 0 || E->JumpTo != 0) {
-            if (E->JumpTo == 0) {
-                Ok = Stretch[I] == 0;
-            } else {
-                Ok = Stretch[CS_GetEntryIndex (S, E->JumpTo->Owner)] == Stretch[I];
-            }
+        /* Only the 8-bit stretches' entries are looked at. A branch from
+        ** 16-bit code into a stretch is found from its target's side: every
+        ** entry with a JumpTo is in its label's reference list (CL_AddRef,
+        ** NewCodeEntry), so the label's check below sees it come from
+        ** outside the stretch
+        */
+        if (Stretch[I] == 0) {
+            continue;
         }
-        if (Stretch[I] != 0) {
-            for (L = 0; L < CE_GetLabelCount (E) && Ok; ++L) {
-                CodeLabel* Lab = CE_GetLabel (E, L);
-                for (R = 0; R < CL_GetRefCount (Lab) && Ok; ++R) {
-                    Ok = Stretch[CS_GetEntryIndex (S, CL_GetRef (Lab, R))] == Stretch[I];
-                }
+        if ((E->Info & (OF_CBRA | OF_UBRA)) != 0 || E->JumpTo != 0) {
+            Ok = E->JumpTo != 0 && AWInStretch (S, Stretch, Count, I, E->JumpTo->Owner);
+        }
+        for (L = 0; L < CE_GetLabelCount (E) && Ok; ++L) {
+            CodeLabel* Lab = CE_GetLabel (E, L);
+            for (R = 0; R < CL_GetRefCount (Lab) && Ok; ++R) {
+                Ok = AWInStretch (S, Stretch, Count, I, CL_GetRef (Lab, R));
             }
         }
     }
