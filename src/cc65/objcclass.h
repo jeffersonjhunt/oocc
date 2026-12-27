@@ -59,6 +59,13 @@ int ObjCPtrConvertible (const Type* To, const Type* From);
 ** superclass's
 */
 
+const Type* ObjCCondType (const Type* A, const Type* B);
+/* R253-1: the type of a ?: whose two operands are A and B, if both are
+** object pointers and of different types, by Objective-C's rule: id if
+** either is id or Class; of a class and its subclass, the superclass's; of
+** two unrelated classes, id, with a warning. 0 if C's rule applies
+*/
+
 int ObjCPtrQualDropOk (const Type* To, const Type* From);
 /* True if, in Objective-C, the pointer From converts to To without a cast
 ** though it drops a qualifier: a Class (whose class is const) to an object

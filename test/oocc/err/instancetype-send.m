@@ -3,7 +3,9 @@
 ** send through it is checked by that class's @interface: one warning on each line marked WARN, a method Foo
 ** doesn't have (Other's), through [[Foo alloc] init], [Foo new], a subclass's and super's; none for a method it
 ** has, or through an id or a Class, whose result stays id (typed by the selector's first declaration). Before
-** instancetype each gave none: the result was id. */
+** instancetype each gave none: the result was id. R253-1: ?: of two unrelated classes' results (Foo and Other) is
+** id, with a warning, as clang's "incompatible operand types"; err/instancetype-compiles.m has the ?: that give
+** none. */
 
 #import <Foundation/Foundation.h>
 
@@ -30,7 +32,7 @@
 }
 @end
 
-int f (id any, Class cls)
+int f (int x, id any, Class cls)
 {
     int r = [[[Foo alloc] init] known];
 
@@ -40,5 +42,6 @@ int f (id any, Class cls)
     [[[Bar alloc] init] missing];                       /* WARN */
     r += [[any init] unknown];
     r += [[cls new] unknown];
+    r += (x ? [Foo new] : [Other new]) == any;          /* WARN */
     return r;
 }

@@ -1367,7 +1367,7 @@ void ObjCBegin (void)
 ** instancetype, which only a method's result may name
 */
 {
-    Instancetype = AddGlobalSym ("instancetype", type_int, SC_TYPEDEF);
+    Instancetype = AddGlobalSym ("instancetype", ObjCType ("id"), SC_TYPEDEF);
 }
 
 
@@ -1468,6 +1468,42 @@ int ObjCPtrConvertible (const Type* To, const Type* From)
         }
         return 0;
     }
+}
+
+
+
+const Type* ObjCCondType (const Type* A, const Type* B)
+/* R253-1: the type of a ?: whose two operands are A and B, if both are
+** object pointers and of different types, by Objective-C's rule (clang's):
+** id if either is id or Class; of a class and its subclass, the
+** superclass's; of two classes neither of which is the other's, id, with a
+** warning (clang's "incompatible operand types"). 0 if C's rule applies:
+** not both object pointers, or the same class
+*/
+{
+    const SymEntry* TA;
+    const SymEntry* TB;
+
+    if (!ObjC || !IsTypePtr (A) || !IsTypePtr (B) || !IsClassStruct (A + 1) || !IsClassStruct (B + 1)) {
+        return 0;
+    }
+    TA = GetESUTagSym (A + 1);
+    TB = GetESUTagSym (B + 1);
+    if (!IsObjCTag (TA) || !IsObjCTag (TB) || TA == TB) {
+        return 0;
+    }
+    if (TA->Name[0] != '@' || TB->Name[0] != '@') {
+        return ObjCType ("id");
+    }
+    if (ObjCPtrConvertible (A, B)) {
+        return A;                       /* B's class is A's or a subclass */
+    }
+    if (ObjCPtrConvertible (B, A)) {
+        return B;
+    }
+    Warning ("Incompatible operand types in ternary: '%s' and '%s': the result is 'id'",
+             GetFullTypeName (A), GetFullTypeName (B));
+    return ObjCType ("id");
 }
 
 

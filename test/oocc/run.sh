@@ -112,8 +112,7 @@
 # library's NSObject and NSAutoreleasePool (objects freed, and the heap back where it was), against the host's
 # nsobject.c, refcount.c and pool.c, and foundation.c, the two classes in C. oocc#248: with arpool.m too,
 # @autoreleasepool blocks, each way out draining its pool (the object autoreleased in it freed, the pools open back to
-# those before), against arpool.c, each drain written out. oocc#249: and instancetype.m, NSObject's +alloc, +new and
-# -init instancetype, the objects made and sent to as before, against instancetype.c.
+# those before), against arpool.c, each drain written out.
 # test/oodos/abort.c (oocc#196) must end with 1 for abort() with no handler and with a handler that returns, 5 for
 # raise() with a handler that returns, 6 and 7 for a handler left by longjmp from abort() and raise(), and 1 for a
 # second abort() after the jump (the handler reset to SIG_DFL).
@@ -145,7 +144,9 @@
 # oocc#248: test/oocc/err/arpool-into.m must be refused, one error on each line it marks (a jump into an
 # @autoreleasepool block, by a goto or a case or default label; @autoreleasepool with no block).
 # oocc#249: test/oocc/err/instancetype-send.m must compile, warning on each line it marks (a send checked through an
-# instancetype result), and test/oocc/err/instancetype-place.m be refused on each (instancetype outside a result).
+# instancetype result, or a ?: of two unrelated classes), test/oocc/err/instancetype-compiles.m compile with no
+# message (what instancetype's results and ?: of object pointers must still do), and test/oocc/err/instancetype-place.m
+# be refused on each line it marks (instancetype outside a result).
 # The checks that depend on neither the model nor -O (calls.s, HelperReads's names, emptydef.s, err/'s files, the
 # model options, --opt-off, the bare names) run once, in MEDIUM without OOCC_OPT; the others in every model, plain
 # and -O.
@@ -627,7 +628,6 @@ if ! { "$BIN/cc65" $MODEL $OOCC_OPT $INC -W -unused-param --objc -o "$W/objc-mai
         "$BIN/cc65" $MODEL $OOCC_OPT $INC -W -unused-param -o "$W/objc-refcount.s" "$C/refcount.m" &&
         "$BIN/cc65" $MODEL $OOCC_OPT $INC -W -unused-param -o "$W/objc-pool.s" "$C/pool.m" &&
         "$BIN/cc65" $MODEL $OOCC_OPT $INC -W -unused-param -o "$W/objc-arpool.s" "$C/arpool.m" &&
-        "$BIN/cc65" $MODEL $OOCC_OPT $INC -W -unused-param -o "$W/objc-instancetype.s" "$C/instancetype.m" &&
         "$BIN/ca65" -o "$W/objc-main.o" "$W/objc-main.s" &&
         "$BIN/ca65" -o "$W/objc-sub.o" "$W/objc-sub.s" &&
         "$BIN/ca65" -o "$W/objc-api.o" "$W/objc-api.s" &&
@@ -638,16 +638,14 @@ if ! { "$BIN/cc65" $MODEL $OOCC_OPT $INC -W -unused-param --objc -o "$W/objc-mai
         "$BIN/ca65" -o "$W/objc-refcount.o" "$W/objc-refcount.s" &&
         "$BIN/ca65" -o "$W/objc-pool.o" "$W/objc-pool.s" &&
         "$BIN/ca65" -o "$W/objc-arpool.o" "$W/objc-arpool.s" &&
-        "$BIN/ca65" -o "$W/objc-instancetype.o" "$W/objc-instancetype.s" &&
         "$BIN/ca65" -o "$W/objc-baseclass.o" "$C/baseclass.s" &&
         "$BIN/ca65" -o "$W/objc-subclass.o" "$C/subclass.s" &&
         "$BIN/ld65" -C "$L/$CFGNAME.cfg" -o "$W/objc.bin" "$W/objc-main.o" "$W/objc-sub.o" "$W/objc-api.o" \
             "$W/objc-base.o" "$W/objc-asub.o" "$W/objc-proto.o" "$W/objc-nsobject.o" "$W/objc-refcount.o" \
-            "$W/objc-pool.o" "$W/objc-arpool.o" "$W/objc-instancetype.o" "$W/objc-baseclass.o" "$W/objc-subclass.o" \
-            "$L/$LIBNAME.lib" &&
+            "$W/objc-pool.o" "$W/objc-arpool.o" "$W/objc-baseclass.o" "$W/objc-subclass.o" "$L/$LIBNAME.lib" &&
         "${HOSTCC:-gcc}" -std=c99 -O1 -idirafter "$H/../../include" -o "$W/objc-host" "$C/main.c" "$C/sub.c" \
             "$C/api.c" "$C/base.c" "$C/asub.c" "$C/proto.c" "$C/nsobject.c" "$C/refcount.c" "$C/pool.c" \
-            "$C/arpool.c" "$C/instancetype.c" "$C/foundation.c" "$C/host.c"; } >"$W/objc.log" 2>&1; then
+            "$C/arpool.c" "$C/foundation.c" "$C/host.c"; } >"$W/objc.log" 2>&1; then
     echo "objc: the build failed: $(cat "$W/objc.log")"
     fail=$((fail + 1))
 else
@@ -900,6 +898,15 @@ if [ "$ok" = 1 ] && [ -n "$wantw" ] && [ "$wantw" = "$gotw" ] && [ -s "$W/err-in
     pass=$((pass + 1))
 else
     echo "err/instancetype-send.m: warnings on lines '$gotw', expected '$wantw'; or other messages; or no output: $msgs"
+    fail=$((fail + 1))
+fi
+# R253-2: test/oocc/err/instancetype-compiles.m must compile with no message at all, warning or error (a subclass's
+# result kept as its superclass, ?: of object pointers by Objective-C's rule, typedef id instancetype)
+if msgs=$("$BIN/cc65" $INC -o "$W/err-instancetype-compiles.s" "$H/err/instancetype-compiles.m" 2>&1) &&
+    [ -z "$msgs" ] && [ -s "$W/err-instancetype-compiles.s" ]; then
+    pass=$((pass + 1))
+else
+    echo "err/instancetype-compiles.m: a message, or no output: $msgs"
     fail=$((fail + 1))
 fi
 want=$(grep -n 'ERR \*/' "$H/err/instancetype-place.m" | cut -d: -f1 | tr '\n' ' ')

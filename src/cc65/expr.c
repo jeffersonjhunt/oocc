@@ -5007,6 +5007,7 @@ static void hieQuest (ExprDesc* Expr)
     unsigned    Mark2 = 0;      /* oocc#175: the arms' marks, as parsed */
     unsigned    Mark3 = 0;
     Type*       ResultType;     /* Type of result */
+    const Type* ObjCT;          /* R253-1: two object pointers' type */
     int         ByAddr = 0;     /* oocc: a struct's address is the result */
     ExprFlags    Need = Expr->Flags & E_MASK_NEED;
 
@@ -5290,6 +5291,9 @@ static void hieQuest (ExprDesc* Expr)
             } else if (IsTypeVoid (Indirect (Expr3.Type))) {
                 ResultType = NewPointerTo (Indirect (Expr3.Type));
                 ResultType[1].C |= GetQualifier (Indirect (Expr2.Type));
+            } else if ((ObjCT = ObjCCondType (Expr2.Type, Expr3.Type)) != 0) {
+                /* R253-1: two object pointers, Objective-C's rule */
+                ResultType = TypeDup (ObjCT);
             } else {
                 /* Must point to compatible types */
                 if (TypeCmp (Expr2.Type, Expr3.Type).C < TC_VOID_PTR) {
