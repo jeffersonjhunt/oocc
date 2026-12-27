@@ -4,7 +4,10 @@
 ** before (depth (), against the depth before): falling off its end, return, return with a value (made before the
 ** drain, so an object retained then autoreleased in the block outlives it with one owner), break out of a loop,
 ** continue, goto out of it (forward, and back), and nested blocks, the inner drained first, by its end, a return
-** out of both and gotos out of one and of two. arpool.c is its twin for the host's build, each drain written out. */
+** out of both and gotos out of one and of two. R252-1: a long, a char, a struct by a hidden address and a long long
+** (the same) returned across the drain, each unchanged; break out of a switch from a block inside it (drained) and
+** in a switch inside a block (not, until the block's end); continue in a do/while; and a goto that stays in its
+** block (not drained there). arpool.c is its twin for the host's build, each drain written out. */
 
 #include "objctest.h"
 #import "ns.h"
@@ -14,6 +17,11 @@ struct pool_view {
     Class isa;
     unsigned owners;
     struct pool_view __far *outer;
+};
+
+/* R252-1: a struct of 6 bytes, returned by a hidden address */
+struct trio {
+    int a, b, c;
 };
 
 static int d;                           /* tracked_deallocs at a case's start */
@@ -164,11 +172,116 @@ out:
     return mid;
 }
 
+static long retlong (void)
+{
+    @autoreleasepool {
+        [[Tracked new] autorelease];
+        return 0x12345678L;
+    }
+}
+
+static char retchar (void)
+{
+    @autoreleasepool {
+        [[Tracked new] autorelease];
+        return 'q';
+    }
+}
+
+static struct trio retstruct (void)
+{
+    @autoreleasepool {
+        struct trio t;
+
+        [[Tracked new] autorelease];
+        t.a = 1;
+        t.b = 2;
+        t.c = 3;
+        return t;
+    }
+}
+
+static long long retll (void)
+{
+    @autoreleasepool {
+        [[Tracked new] autorelease];
+        return 0x123456789ABCDEF0LL;
+    }
+}
+
+static int swleave (int k)
+{
+    int n = 0;
+
+    switch (k) {
+        case 1:
+            @autoreleasepool {
+                [[Tracked new] autorelease];
+                n = 1;
+                break;
+            }
+        default:
+            n = 2;
+    }
+    return n;
+}
+
+static int swinside (int k)
+{
+    int mid = -1;
+
+    @autoreleasepool {
+        [[Tracked new] autorelease];
+        switch (k) {
+            case 1:
+                break;
+            default:
+                mid = 99;
+        }
+        mid = tracked_deallocs - d;
+    }
+    return mid;
+}
+
+static int docont (void)
+{
+    int i = 0, n = 0;
+
+    do {
+        @autoreleasepool {
+            [[Tracked new] autorelease];
+            ++i;
+            if (i & 1) {
+                continue;
+            }
+            ++n;
+        }
+    } while (i < 4);
+    return n;
+}
+
+static int gowithin (int k)
+{
+    int mid = -1;
+
+    @autoreleasepool {
+        [[Tracked new] autorelease];
+        if (k == 0) {
+            goto here;
+        }
+        mid = 99;
+here:
+        mid = tracked_deallocs - d;
+    }
+    return mid;
+}
+
 void arpool (void)
 {
     long h = heap_free ();
     int D = depth (), n;
     Tracked *t;
+    struct trio s;
 
     d = tracked_deallocs;
     falloff ();
@@ -204,4 +317,29 @@ void arpool (void)
     n = nestgoto ();
     check (157, n * 100 + (tracked_deallocs - d) * 10 + depth () - D, 130);  /* the inner, then both */
     check (158, heap_free () == h, 1);
+    d = tracked_deallocs;
+    n = retlong () == 0x12345678L;
+    check (159, n * 100 + (tracked_deallocs - d) * 10 + depth () - D, 110);
+    d = tracked_deallocs;
+    n = retchar () == 'q';
+    check (160, n * 100 + (tracked_deallocs - d) * 10 + depth () - D, 110);
+    d = tracked_deallocs;
+    s = retstruct ();
+    check (161, (s.a * 100 + s.b * 10 + s.c) * 100 + (tracked_deallocs - d) * 10 + depth () - D, 12310);
+    d = tracked_deallocs;
+    n = retll () == 0x123456789ABCDEF0LL;
+    check (162, n * 100 + (tracked_deallocs - d) * 10 + depth () - D, 110);
+    d = tracked_deallocs;
+    n = swleave (1);
+    check (163, n * 100 + (tracked_deallocs - d) * 10 + depth () - D, 110);         /* out of the switch */
+    d = tracked_deallocs;
+    n = swinside (1);
+    check (164, n * 100 + (tracked_deallocs - d) * 10 + depth () - D, 10);          /* not drained by the break */
+    d = tracked_deallocs;
+    n = docont ();
+    check (165, n * 100 + (tracked_deallocs - d) * 10 + depth () - D, 240);
+    d = tracked_deallocs;
+    n = gowithin (0);
+    check (166, n * 100 + (tracked_deallocs - d) * 10 + depth () - D, 10);          /* not drained by the goto */
+    check (167, heap_free () == h, 1);
 }

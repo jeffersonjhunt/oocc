@@ -117,17 +117,25 @@ static NSAutoreleasePool* Inner;
 
 
 
-/* oocc#248: an @autoreleasepool block's entry, a new pool, the innermost */
+/* oocc#248: an @autoreleasepool block's entry, a new pool, the innermost;
+** R252-2: with the heap full, said, and abort(), as -addObject: does
+*/
 id __objc_pool_push (void)
 {
-    return [[NSAutoreleasePool alloc] init];
+    id p = [[NSAutoreleasePool alloc] init];
+
+    if (p == nil) {
+        fputs ("objc: no memory for an autorelease pool\n", stderr);
+        abort ();
+    }
+    return p;
 }
 
 
 
 /* oocc#248: a way out of the block: its pool drained, the ones inside it
-** first; nothing if it is no longer in the stack (drained already by a pool
-** it is inside, or never pushed: a full heap)
+** first; nothing if it is no longer in the stack (drained already, by a
+** pool it is inside drained from inside the block: undefined, the guide)
 */
 void __objc_pool_pop (id pool)
 {
