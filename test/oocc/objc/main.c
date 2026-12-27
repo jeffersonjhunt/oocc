@@ -175,7 +175,9 @@ int main (void)
 {
     static const char add[] = "add:";
     const char __far *name;
-    id b, s, o, B, S;
+    id b, s, o, B, S, c, t;
+    struct counter_layout __far *cl;
+    struct tally_layout __far *tl;
     struct pt p;
     unsigned i;
     int same;
@@ -287,6 +289,26 @@ int main (void)
     check (66, load_wrong, 0);                                          /* each with its class as self */
 
     api ();
+
+    /* Instance variables by their bare names (oocc#186, R242-2), after api()'s checks (Counter's +initialize is Base's,
+    ** which counts): Counter's after Base's isa, Tally's after Counter's, where C's layout has them
+    */
+    c = class_createInstance (CounterClass, 0);
+    t = class_createInstance (TallyClass, 0);
+    check (104, CounterClass->instance_size == sizeof (struct counter_layout) &&
+                TallyClass->instance_size == sizeof (struct tally_layout), 1);
+    check (105, _objc_msgSend (c, OBJC_SEL (add_C), 5), 5);
+    check (106, _objc_msgSend (c, OBJC_SEL (add_C), 2), 7);              /* kept in the object */
+    check (107, _objc_msgSend (c, OBJC_SEL (kind_C), 100), 100 + 'c');   /* a parameter hides count */
+    cl = (struct counter_layout __far *) c;
+    check (108, cl->count * 1000 + cl->tag, 7000 + 'c');
+    check (109, _objc_msgSend (t, OBJC_SEL (add_C), 3), 3);
+    check (110, _objc_msgSend (t, OBJC_SEL (add_C), 4), 4);
+    tl = (struct tally_layout __far *) t;
+    check (111, (int) tl->total * 100 + tl->last * 10 + tl->counter.count, 754);    /* 7, 4, and 2 * (3 + 4) */
+    check (112, _objc_msgSend (t, OBJC_SEL (kind_C), 1), 1);             /* Counter's, inherited: tag 0 */
+    object_dispose (c);
+    object_dispose (t);
     return failed;
 }
 #endif

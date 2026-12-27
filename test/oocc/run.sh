@@ -94,8 +94,8 @@
 # far data table added (CONDES type 3, 4-byte entries), must exit 0, and say what the host's build of main.c and
 # other.c (gcc's constructors) says.
 # Objective-C (oocc#117, oocc#118, oocc#183, oocc#184, oocc#186), test/oocc/objc/: main.c, sub.c and api.c (the
-# runtime's object API), with base.m and asub.m (four classes from source, their records the front end's, constant in
-# OBJC_CLASS and OBJC_CONST, across two modules, and a +load in two of them) and baseclass.s and subclass.s (two
+# runtime's object API), with base.m and asub.m (six classes from source, their records the front end's, constant in
+# OBJC_CLASS and OBJC_CONST, across two modules, a +load in two of them, and instance variables in two) and baseclass.s and subclass.s (two
 # categories with a +load each, and protocols), linked by the model's config, must exit 0, and say what the host's
 # build of main.c, sub.c and api.c with base.c and asub.c (base.m's and asub.m's methods in C) and host.c (the same
 # records and a runtime in C) says; abort.c, linked with them (main.c without its main()), must end by abort(), exit
@@ -124,7 +124,8 @@
 # each header read once; objc/objc_macro.m must find __OBJC__ 1, copied to a .c file
 # not defined, and that .c file with --objc 1; and test/oocc/err/objc_at.m must be refused, one error on each line it
 # marks (each '@' construct not built yet). oocc#186: test/oocc/err/objc_class.m must be refused, one error on each line
-# it marks (a class declared or implemented twice, a superclass with no @interface, a method with no declaration).
+# it marks (a class declared or implemented twice, a superclass with no @interface, a method with no declaration or
+# with other types, a C declaration in a class's body, an @interface in a function), one warning on each it marks WARN.
 # The checks that depend on neither the model nor -O (calls.s, HelperReads's names, emptydef.s, err/'s files, the
 # model options, --opt-off, the bare names) run once, in MEDIUM without OOCC_OPT; the others in every model, plain
 # and -O.
@@ -803,16 +804,21 @@ else
     fail=$((fail + 1))
 fi
 # oocc#186: test/oocc/err/objc_class.m must be refused, one error on each line marked ERR (a class declared or
-# implemented twice, a superclass with no @interface, a method its @interface doesn't declare) and no other message,
-# writing no output
+# implemented twice, a superclass with no @interface, a method no @interface declares, one defined with other types
+# than its declaration's, a C declaration in a class's body, an @interface in a function) and one warning on each
+# line marked WARN (a declared method never defined, a class pointer's const dropped), and no other message, writing
+# no output
 want=$(grep -n 'ERR \*/' "$H/err/objc_class.m" | cut -d: -f1 | tr '\n' ' ')
+wantw=$(grep -n 'WARN \*/' "$H/err/objc_class.m" | cut -d: -f1 | tr '\n' ' ')
 msgs=$("$BIN/cc65" $INC -o "$W/err-objc_class.s" "$H/err/objc_class.m" 2>&1 || true)
-got=$(echo "$msgs" | sed -n 's/.*err\/objc_class\.m:\([0-9]*\): Error: .*/\1/p' | tr '\n' ' ')
-if [ -n "$want" ] && [ "$want" = "$got" ] && [ ! -e "$W/err-objc_class.s" ] &&
-    echo "$msgs" | grep -q "^$(echo "$want" | wc -w | tr -d ' ') errors and 0 warnings generated"; then
+got=$(echo "$msgs" | sed -n 's/.*err\/objc_class\.m:\([0-9]*\): Error: .*/\1/p' | sort -n | tr '\n' ' ')
+gotw=$(echo "$msgs" | sed -n 's/.*err\/objc_class\.m:\([0-9]*\): Warning: .*/\1/p' | sort -n | tr '\n' ' ')
+if [ -n "$want" ] && [ "$want" = "$got" ] && [ "$wantw" = "$gotw" ] && [ ! -e "$W/err-objc_class.s" ] &&
+    echo "$msgs" | grep -q "^$(echo "$want" | wc -w | tr -d ' ') errors and $(echo "$wantw" | wc -w | tr -d ' ') warnings generated"; then
     pass=$((pass + 1))
 else
-    echo "err/objc_class.m: errors on lines '$got', expected '$want'; or other messages; or it wrote output: $msgs"
+    echo "err/objc_class.m: errors on lines '$got', expected '$want'; warnings on '$gotw', expected '$wantw'; or other"
+    echo "messages; or it wrote output: $msgs"
     fail=$((fail + 1))
 fi
 # oocc#122: test/oocc/err/desig.c must be refused, one error on each line marked ERR (a designator naming no element

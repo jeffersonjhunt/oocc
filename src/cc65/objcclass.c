@@ -51,6 +51,7 @@
 #include "error.h"
 #include "expr.h"
 #include "funcdesc.h"
+#include "lineinfo.h"
 #include "function.h"
 #include "global.h"
 #include "objc.h"
@@ -60,6 +61,7 @@
 #include "symentry.h"
 #include "symtab.h"
 #include "textseg.h"
+#include "typecmp.h"
 
 
 
@@ -76,6 +78,16 @@ struct ObjCMethod {
     char*       CName;          /* Its function's C name */
 };
 
+/* A method a class's @interface declares, with its types */
+typedef struct ObjCDecl ObjCDecl;
+struct ObjCDecl {
+    char*       Sel;            /* The selector */
+    Type*       Ret;            /* Its result's type */
+    Collection  PTypes;         /* Type*: its parameters' */
+    int         Variadic;       /* It ends with ", ..." */
+    LineInfo*   LI;             /* Where it is declared */
+};
+
 /* A class */
 typedef struct ObjCClass ObjCClass;
 struct ObjCClass {
@@ -85,8 +97,8 @@ struct ObjCClass {
     int         Declared;       /* Its @interface has been read */
     int         Implemented;    /* Its @implementation is in this file */
     Collection  Protos;         /* char*: the protocols it adopts */
-    Collection  IDecls;         /* char*: its instance methods' selectors */
-    Collection  CDecls;         /* char*: its class methods' selectors */
+    Collection  IDecls;         /* ObjCDecl*: its instance methods */
+    Collection  CDecls;         /* ObjCDecl*: its class methods */
     Collection  IDefs;          /* ObjCMethod*: its instance methods here */
     Collection  CDefs;          /* ObjCMethod*: its class methods here */
 };
@@ -304,6 +316,57 @@ static void ParseIvars (unsigned* Size)
 
 
 
+static ObjCDecl* FindDecl (const Collection* L, const char* Sel)
+/* The declaration of Sel in the list L, or 0 */
+{
+    unsigned I;
+    for (I = 0; I < CollCount (L); ++I) {
+        ObjCDecl* D = CollAt ((Collection*) L, I);
+        if (strcmp (D->Sel, Sel) == 0) {
+            return D;
+        }
+    }
+    return 0;
+}
+
+
+
+static ObjCDecl* FindMethodDecl (const ObjCClass* C, int IsClass, const char* Sel)
+/* The declaration of a method Sel (a class method if IsClass) in the
+** @interface of C or of a superclass of it, the nearest; or 0
+*/
+{
+    for (; C != 0; C = C->Super) {
+        ObjCDecl* D = FindDecl (IsClass? &C->CDecls : &C->IDecls, Sel);
+        if (D != 0) {
+            return D;
+        }
+    }
+    return 0;
+}
+
+
+
+static int SameTypes (const ObjCDecl* D, const Type* Ret, const Collection* PTypes, int Variadic)
+/* True if a method's definition, its result Ret, its parameters' PTypes and
+** Variadic, has the types its declaration D gives
+*/
+{
+    unsigned I;
+    if (TypeCmp (D->Ret, Ret).C < TC_EQUAL || CollCount (&D->PTypes) != CollCount (PTypes) ||
+        D->Variadic != Variadic) {
+        return 0;
+    }
+    for (I = 0; I < CollCount (PTypes); ++I) {
+        if (TypeCmp (CollConstAt (&D->PTypes, I), CollConstAt (PTypes, I)).C < TC_EQUAL) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+
+
 static void SkipMethod (void)
 /* After an error in a method: skip to its body or its ';', and past it */
 {
@@ -389,10 +452,25 @@ static void ParseMethod (ObjCClass* C, int Define)
 
     if (!Define) {
 
-        /* A declaration */
+        /* A declaration, with its types; declared again, the same types */
         Collection* L = IsClass? &C->CDecls : &C->IDecls;
-        if (!InList (L, SB_GetConstBuf (&Sel))) {
-            CollAppend (L, xstrdup (SB_GetConstBuf (&Sel)));
+        ObjCDecl*   D = FindDecl (L, SB_GetConstBuf (&Sel));
+        if (D != 0) {
+            if (!SameTypes (D, Ret, &PTypes, Variadic)) {
+                Error ("Conflicting types for the method '%c%s'", What, SB_GetConstBuf (&Sel));
+            }
+        } else {
+            D = xmalloc (sizeof (ObjCDecl));
+            D->Sel = xstrdup (SB_GetConstBuf (&Sel));
+            D->Ret = TypeDup (Ret);
+            InitCollection (&D->PTypes);
+            for (I = 0; I < CollCount (&PTypes); ++I) {
+                CollAppend (&D->PTypes, CollAt (&PTypes, I));
+            }
+            CollDeleteAll (&PTypes);
+            D->Variadic = Variadic;
+            D->LI = UseLineInfo (GetDiagnosticLI ());
+            CollAppend (L, D);
         }
         ConsumeSemi ();
 
@@ -408,6 +486,7 @@ static void ParseMethod (ObjCClass* C, int Define)
         Collection* Defs = IsClass? &C->CDefs : &C->IDefs;
         StrBuf      CName = AUTO_STRBUF_INITIALIZER;
         const Type* CmdT;
+        ObjCDecl*   D;
 
         if (CurTok.Tok == TOK_SEMI) {
             NextToken ();
@@ -418,9 +497,16 @@ static void ParseMethod (ObjCClass* C, int Define)
             goto Done;
         }
 
-        if (!InList (IsClass? &C->CDecls : &C->IDecls, SB_GetConstBuf (&Sel))) {
-            Error ("Method '%c%s' is not declared in the @interface of '%s'", What,
+        /* Declared by its class's @interface or a superclass's (an override
+        ** needs no declaration of its own), with the same types
+        */
+        D = FindMethodDecl (C, IsClass, SB_GetConstBuf (&Sel));
+        if (D == 0) {
+            Error ("Method '%c%s' is not declared in the @interface of '%s' or of a superclass", What,
                    SB_GetConstBuf (&Sel), C->Name);
+        } else if (!SameTypes (D, Ret, &PTypes, Variadic)) {
+            Error ("Conflicting types for the method '%c%s', declared otherwise in an @interface", What,
+                   SB_GetConstBuf (&Sel));
         }
         for (I = 0; I < CollCount (Defs); ++I) {
             M = CollAt (Defs, I);
@@ -534,8 +620,25 @@ static void ParseBody (ObjCClass* C, int Define)
             /* @property and the rest: refused, as at file scope */
             ObjCRefuse (OBJC_DECL, 0);
         } else {
-            Error (Define? "Method definition or '@end' expected" : "Method declaration or '@end' expected");
-            NextToken ();
+            /* One error, then on to the next method or the @end: C's
+            ** declarations in a class's body aren't supported yet
+            */
+            token_t Prev = TOK_INVALID;
+            Error (Define? "Method definition or '@end' expected (C declarations in an @implementation are not "
+                           "supported yet)" :
+                           "Method declaration or '@end' expected (C declarations in an @interface are not "
+                           "supported yet)");
+            while (CurTok.Tok != TOK_AT_END && CurTok.Tok != TOK_CEOF &&
+                   !((CurTok.Tok == TOK_MINUS || CurTok.Tok == TOK_PLUS) &&
+                     (Prev == TOK_SEMI || Prev == TOK_RCURLY))) {
+                if (CurTok.Tok == TOK_LPAREN || CurTok.Tok == TOK_LBRACK || CurTok.Tok == TOK_LCURLY) {
+                    ObjCSkipBalanced ();
+                    Prev = TOK_RCURLY;
+                } else {
+                    Prev = CurTok.Tok;
+                    NextToken ();
+                }
+            }
         }
     }
     if (CurTok.Tok == TOK_AT_END) {
@@ -645,6 +748,7 @@ static void ParseImplementation (void)
 /* @implementation Name [: Super] methods @end */
 {
     ObjCClass* C;
+    unsigned   I, J;
 
     NextToken ();
     if (CurTok.Tok != TOK_IDENT) {
@@ -684,6 +788,25 @@ static void ParseImplementation (void)
     }
     C->Implemented = 1;
     ParseBody (C, 1);
+
+    /* A method its @interface declares and it doesn't define */
+    for (I = 0; I < 2; ++I) {
+        const Collection* Decls = I? &C->CDecls : &C->IDecls;
+        const Collection* Defs = I? &C->CDefs : &C->IDefs;
+        for (J = 0; J < CollCount (Decls); ++J) {
+            const ObjCDecl* D = CollConstAt (Decls, J);
+            unsigned K;
+            for (K = 0; K < CollCount (Defs); ++K) {
+                if (strcmp (((const ObjCMethod*) CollConstAt (Defs, K))->Sel, D->Sel) == 0) {
+                    break;
+                }
+            }
+            if (K == CollCount (Defs)) {
+                LIWarning (EC_PARSER, D->LI, "Method '%c%s' is declared in the @interface of '%s' but not defined",
+                           I? '+' : '-', D->Sel, C->Name);
+            }
+        }
+    }
 }
 
 
@@ -764,6 +887,22 @@ int ObjCPtrConvertible (const Type* To, const Type* From)
         }
         return 0;
     }
+}
+
+
+
+int ObjCPtrQualDropOk (const Type* To, const Type* From)
+/* True if, in Objective-C, the pointer From converts to To without a cast
+** though it drops a qualifier: a Class (whose class is const) to an object
+** pointer; a class pointer that drops const is warned of, as C's are
+*/
+{
+    const SymEntry* F;
+    if (!ObjCPtrConvertible (To, From)) {
+        return 0;
+    }
+    F = GetESUTagSym (From + 1);
+    return strcmp (F->Name, "objc_class") == 0;
 }
 
 

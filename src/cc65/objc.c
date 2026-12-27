@@ -210,6 +210,11 @@ void ObjCRefuse (ObjCWhere Where, ExprDesc* E)
         Error ("Objective-C's '@' literals are not supported yet");
     } else if (Tok == TOK_AT_NAME) {
         Error ("Unknown Objective-C directive '@%s'", CurTok.Ident);
+    } else if (Tok == TOK_AT_INTERFACE || Tok == TOK_AT_IMPLEMENTATION || Tok == TOK_AT_CLASS) {
+        /* oocc#186: built, at file scope only (in a function or a class's
+        ** body, it is refused here)
+        */
+        Error ("Objective-C's '@%s' is allowed only at file scope", KeyName (Tok));
     } else {
         Error ("Objective-C's '@%s' is not supported yet", KeyName (Tok));
     }

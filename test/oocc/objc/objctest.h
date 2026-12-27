@@ -31,6 +31,20 @@ OBJC_SELECTOR (load);
 /* The classes (in a far bank: C can't name them, so each is a far pointer the records' module gives) */
 extern const Class BaseClass, SubClass, OtherClass;
 extern const Class PlainClass;          /* Base's subclass with no methods (asub.m) */
+extern const Class CounterClass, TallyClass;    /* with instance variables (asub.m, R242-2) */
+
+/* Counter's and Tally's instances as C lays them out, which the front end's layout must be: Counter's variables after
+** Base's isa, Tally's after Counter's */
+struct counter_layout {
+    Class isa;
+    int count;
+    char tag;
+};
+struct tally_layout {
+    struct counter_layout counter;
+    long total;
+    int last;
+};
 
 /* The protocols (oocc#183), the same way: Root, Adding <Root> (adopted by Base) and Tripling (by Base's category) */
 typedef const struct objc_protocol __far *Proto;
@@ -71,6 +85,9 @@ void _c_ASub_load (Class self, SEL _cmd);
 int _i_ASub_add_C (id self, SEL _cmd, int x);
 int _i_ASub_twice_C (id self, SEL _cmd, int x);
 struct pt _i_ASub_point_C (id self, SEL _cmd, int k);
+int _i_Counter_add_C (id self, SEL _cmd, int x);
+int _i_Counter_kind_C (id self, SEL _cmd, int count);
+int _i_Tally_add_C (id self, SEL _cmd, int x);
 #endif
 void extra_load (id self, SEL sel);
 void late_load (id self, SEL sel);

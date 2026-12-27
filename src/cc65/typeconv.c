@@ -530,7 +530,7 @@ void TypeConversion (ExprDesc* Expr, const Type* NewType)
                 }
             }
 
-            if ((Result.F & TCF_PTR_QUAL_DIFF) != 0 && !ObjCPtrConvertible (NewType, Expr->Type)) {
+            if ((Result.F & TCF_PTR_QUAL_DIFF) != 0 && !ObjCPtrQualDropOk (NewType, Expr->Type)) {
                 /* Discarding qualifiers is a bad thing and we always warn */
                 TypeCompatibilityDiagnostic (NewType, Expr->Type,
                     0, "Pointer conversion to '%s' from '%s' discards qualifiers");

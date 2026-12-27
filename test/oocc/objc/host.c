@@ -17,15 +17,19 @@
 #include "objctest.h"
 
 extern const struct objc_class BaseMeta, Base, OtherMeta, Other, ASubMeta, ASub, PlainMeta, Plain;
+extern const struct objc_class CounterMeta, Counter, TallyMeta, Tally;
 
 static struct objc_class_state basestate = { 0, &Base, 0 };
 static struct objc_class_state otherstate = { 0, &Other, 0 };
 static struct objc_class_state substate = { 0, &ASub, 0 };
 static struct objc_class_state plainstate = { 0, &Plain, 0 };
+static struct objc_class_state counterstate = { 0, &Counter, 0 };
+static struct objc_class_state tallystate = { 0, &Tally, 0 };
 static struct objc_category_state extrastate, latestate;
 
 static const struct objc_method basecm[] = {
-    { SEL_initialize, (IMP) _c_Base_initialize }, { SEL_count_C, (IMP) _c_Base_count_C }, { SEL_load, (IMP) _c_Base_load }
+    { SEL_initialize, (IMP) _c_Base_initialize }, { SEL_count_C, (IMP) _c_Base_count_C },
+    { SEL_load, (IMP) _c_Base_load }
 };
 static const struct objc_method baseim[] = {
     { SEL_add_C, (IMP) _i_Base_add_C }, { SEL_kind_C, (IMP) _i_Base_kind_C }, { SEL_sum_C, (IMP) _i_Base_sum_C },
@@ -42,6 +46,10 @@ static const struct objc_method extraim[] = { { SEL_kind_C, (IMP) extra_kind }, 
 static const struct objc_method subcm[] = { { SEL_load, (IMP) _c_ASub_load } };
 static const struct objc_method extracm[] = { { SEL_version_C, (IMP) extra_version }, { SEL_load, (IMP) extra_load } };
 static const struct objc_method latecm[] = { { SEL_load, (IMP) late_load } };
+static const struct objc_method counterim[] = {
+    { SEL_add_C, (IMP) _i_Counter_add_C }, { SEL_kind_C, (IMP) _i_Counter_kind_C }
+};
+static const struct objc_method tallyim[] = { { SEL_add_C, (IMP) _i_Tally_add_C } };
 
 static const struct objc_protocol Root, Adding, Tripling;
 static const SEL rootm[] = { SEL_kind_C };
@@ -65,19 +73,28 @@ const struct objc_class ASubMeta = { &BaseMeta, &BaseMeta, "ASub", subcm, 1, 0, 
 const struct objc_class ASub = { &ASubMeta, &Base, "ASub", subim, 3, 4, &substate, 0, 0 };
 const struct objc_class PlainMeta = { &BaseMeta, &BaseMeta, "Plain", 0, 0, 0, &plainstate, 0, 0 };
 const struct objc_class Plain = { &PlainMeta, &Base, "Plain", 0, 0, 4, &plainstate, 0, 0 };
+const struct objc_class CounterMeta = { &BaseMeta, &BaseMeta, "Counter", 0, 0, 0, &counterstate, 0, 0 };
+const struct objc_class Counter = {
+    &CounterMeta, &Base, "Counter", counterim, 2, sizeof (struct counter_layout), &counterstate, 0, 0
+};
+const struct objc_class TallyMeta = { &BaseMeta, &CounterMeta, "Tally", 0, 0, 0, &tallystate, 0, 0 };
+const struct objc_class Tally = {
+    &TallyMeta, &Counter, "Tally", tallyim, 1, sizeof (struct tally_layout), &tallystate, 0, 0
+};
 static const struct objc_category Base_Extra = {
     &Base, "Extra", extraim, 2, extracm, 2, &extrastate, extraprotos, 2
 };
 static const struct objc_category Other_Late = { &Other, "Late", 0, 0, latecm, 1, &latestate, 0, 0 };
 
 const Class BaseClass = &Base, SubClass = &ASub, OtherClass = &Other, PlainClass = &Plain;
+const Class CounterClass = &Counter, TallyClass = &Tally;
 const Proto RootProtocol = &Root, AddingProtocol = &Adding, TriplingProtocol = &Tripling, RootCopyProtocol = &RootCopy;
 
 /* In the order of the target's tables: ld65 sorts by priority, then by name, both increasing (src/ld65/condes.c);
 ** each class is at priority 7, the front end's, so ASub, by its name, comes before its superclass, whose +load must
 ** still be sent first (oocc#186)
 */
-static const Class classes[] = { &ASub, &Base, &Other, &Plain };
+static const Class classes[] = { &ASub, &Base, &Counter, &Other, &Plain, &Tally };
 static const struct objc_category *const categories[] = { &Base_Extra, &Other_Late };
 static const char *const names[] = {
     0, "add:", "count:", "doesNotRecognizeSelector:", "initialize", "kind:", "load", "point:", "sum:", "triple:",

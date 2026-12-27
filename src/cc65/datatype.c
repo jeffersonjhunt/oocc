@@ -1610,14 +1610,23 @@ static struct StrBuf* GetFullTypeNameWestEast (struct StrBuf* West, struct StrBu
 
     } else {
 
+        /* oocc#186: an Objective-C class's type is named as its class, not
+        ** by its internal tag ("@Name") nor as __far, which every class is
+        */
+        const SymEntry* Tag = IsClassStruct (T)? GetESUTagSym (T) : 0;
+        int IsObjCClass = Tag != 0 && Tag->Name[0] == '@';
+        TypeCode Ignored = T_QUAL_NEAR | (IsObjCClass? T_QUAL_FARDATA : 0);
+
         /* Add qualifiers */
-        if ((GetQualifier (T) & ~T_QUAL_NEAR) != 0) {
-            if (GetQualifierTypeCodeNameBuf (&Buf, T->C, T_QUAL_NEAR) > 0) {
+        if ((GetQualifier (T) & ~Ignored) != 0) {
+            if (GetQualifierTypeCodeNameBuf (&Buf, T->C, Ignored) > 0) {
                 SB_AppendChar (&Buf, ' ');
             }
         }
 
-        if (!IsTypeBitField (T)) {
+        if (IsObjCClass) {
+            SB_AppendStr (&Buf, Tag->Name + 1);
+        } else if (!IsTypeBitField (T)) {
             SB_AppendStr (&Buf, GetTagSymName (T));
         } else {
             SB_AppendStr (&Buf, GetBasicTypeName (GetBitFieldDeclType (T)));

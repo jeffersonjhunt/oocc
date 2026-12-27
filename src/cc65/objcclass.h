@@ -41,6 +41,12 @@ int ObjCPtrConvertible (const Type* To, const Type* From);
 ** superclass's
 */
 
+int ObjCPtrQualDropOk (const Type* To, const Type* From);
+/* True if, in Objective-C, the pointer From converts to To without a cast
+** though it drops a qualifier: a Class (whose class is const) to an object
+** pointer; a class pointer that drops const is warned of, as C's are
+*/
+
 void ObjCFinish (void);
 /* At the end of the file, the records of the classes it implements */
 
