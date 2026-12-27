@@ -1,31 +1,7 @@
 # Changelog
 
-oocc's releases, newest first, and what has changed on main since the last. Each release's full notes are on its
-tag's Gitea release.
-
-## Unreleased
-
-- **A designator may name a member of an anonymous struct or union** (oocc#221): `.b` in `struct s { int a; union {
-  int b; char c; }; } x = { .b = 1 };` was refused, "has no member named"; it now names `b`, through anonymous
-  members nested in each other too, and the elements after it go on in the anonymous member, as in C11 and gcc.
-- **`printf`'s `#` on `o`** (oocc#218): `%#.0o` of 0 printed nothing, and `%#.5o` of 8 printed `000010`, a `0` before
-  the precision's zeros; `#` now raises the precision so that the first digit is 0, as C says: `0` and `00010`, for
-  `o`, `lo` and `llo`. `test/oocc/c/llprintf.c`.
-- **The format warning's `hh`** (oocc#219): `%hhd`, `%hhu` and `%hhx` warned on every argument, a `char` too, as the
-  check wanted a 1-byte argument after its promotion to `int`; now a `char`, a `short` or an `int` is right, promoted
-  and converted back as C says, and only a wider integer (`long`, `long long`) or what isn't an integer warns.
-  `test/oocc/err/hhfmt.c`.
-- **A compound literal in a function has automatic storage** (oocc#213), as C99 has it: each call of the function
-  has its own object. It was one static object, set again at each evaluation (oocc#122's D1), so a recursive call,
-  or an interrupt handler, that evaluated the same literal changed the object an outer call still held. Its object
-  is now in the function's frame of temporaries, a place of its own for the whole call, wherever in an expression
-  the literal is (an argument after others pushed too). The guide's note of the difference is gone.
-  `test/oocc/c/cliteral_recursive.c`, `test/oocc/c/cliteral_far.c`.
-- **Objective-C sources: `.m` files, the `@` tokens and `#import`** (oocc#185, the 2.0 plan's step C). A `.m` file,
-  or any file with `--objc`, is read as Objective-C: `__OBJC__` is 1, and `@` and the names after it are Objective-C's
-  tokens. Each `@` construct is refused for now, one error on its first line and the construct skipped whole, until
-  the steps that build them; C files are unchanged. cl65 compiles a `.m` file as it does a `.c` one. `#import`, in C
-  too, reads a file once. `test/oocc/objc/plain_m.m`, `import_once.m`, `objc_macro.m`, `test/oocc/err/objc_at.m`.
+oocc's releases, newest first. Until its release, each change's entry is a fragment in
+[changelog.d/](changelog.d/README.md), one file a change; the release gathers them here under its heading.
 
 ## 1.14.0 (2026-12-26, tag `oocc-1.14.0`)
 

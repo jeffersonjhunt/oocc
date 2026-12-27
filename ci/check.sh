@@ -10,7 +10,9 @@
 #            last fetched, and with no origin/main, the local main, and it says so) and HEAD. --list stops
 #            once the steps are chosen: nothing is exported, built or run. Uncommitted changes are not checked, nor do they choose anything. It needs
 #            this repository's history, so it runs here only: the copy ci/remote.sh sends has none. The quick
-#            steps always run: the map's own check, checkstyle, sorted, bin with -Werror, and the banner check.
+#            steps always run: the map's own check, checkstyle, sorted, bin with -Werror, the banner check,
+#            changelog_gather, the CHANGELOG check's test, and (changed alone) the CHANGELOG check, that HEAD adds
+#            no entry to CHANGELOG.md but a release's.
 #   -j N     parallel jobs (default: the CPU count)
 #   --keep   keep the export afterwards (default: removed on success)
 #
@@ -188,6 +190,12 @@ step make -j"$J" checkstyle
 step make -j"$J" sorted
 step make -j"$J" bin USER_CFLAGS=-Werror QUIET=1 "$B"
 step sh ci/check-banner.sh bin
+# changelog_gather (oocc#237): the release's tools/changelog.sh on fixed fragments; the CHANGELOG check's own test, in
+# a scratch repository; and, on a branch, that check: no entry added to CHANGELOG.md but under a new release's heading,
+# against BASE's merge base (it needs the history, so changed alone; by $ROOT's path, as the export has no .git)
+step sh test/changelog/gather.sh
+step sh test/changelog/check.sh
+[ "$MODE" != changed ] || step sh "$ROOT/ci/check-changelog.sh" "$BASE"
 # oocc#123 (design revision 3's T1): a cc65 built where long is 32 bits, as CC65.816's is, compiles the corpus as
 # this one does; in a linux/386 container (Docker, through the host's socket: nothing installed, nothing mounted)
 when native ilp32 sh ci/ilp32.sh bin
