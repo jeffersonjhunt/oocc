@@ -6,8 +6,8 @@
 ** one, once for each time. Draining a pool (-drain, or -release) drains the
 ** pools inside it first, then releases each object it holds, once for each
 ** time it was put there, the latest first, then frees the pool: a pool is
-** never retained. With no pool, an object autoreleased is said on stderr and
-** never released.
+** never retained, and is drained once (after that it is freed memory).
+** With no pool, an object autoreleased is said on stderr and never released.
 */
 
 #ifndef _FOUNDATION_NSAUTORELEASEPOOL_H

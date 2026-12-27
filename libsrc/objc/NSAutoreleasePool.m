@@ -74,7 +74,10 @@ static NSAutoreleasePool* Inner;
     struct block*      b;
     id                 o;
 
-    /* Not in the stack (drained already): nothing */
+    /* Not in the stack: a pool +alloc'd and never -init'd, which does
+    ** nothing and leaks (a pool drained already is freed: a second drain
+    ** is a send to freed memory, which never safely gets here)
+    */
     for (p = Inner; p != nil && p != self; p = p->__outer) {
     }
     if (p == nil) {

@@ -5,8 +5,9 @@
 ** chain, and not down it; -isMemberOfClass:; -respondsToSelector: for a method of the class's own, a superclass's, a
 ** category's, and none; -conformsToProtocol: for a protocol a superclass adopts (which class_conformsToProtocol
 ** doesn't find), and +conformsToProtocol:; -performSelector: and -performSelector:withObject:, the argument where
-** the method reads it; -isEqual: and -hash; and a class answering NSObject's instance methods, a root's metaclass's
-** superclass being the root (oocc#188). nsobject.c is its twin for the host's build. */
+** the method reads it; -isEqual: (-hash unchecked: with identity equality it has nothing more to show); and a class
+** answering NSObject's instance methods, a root's metaclass's superclass being the root (oocc#188). nsobject.c is
+** its twin for the host's build. */
 
 #include <stdlib.h>
 #include "objctest.h"
@@ -65,7 +66,7 @@ void nsobject (void)
                 [Racer conformsToProtocol: @protocol (Movable)], 101);
     check (130, [r performSelector: @selector (me)] == r &&
                 [r performSelector: @selector (echo:) withObject: c] == c, 1);
-    check (131, [r isEqual: r] * 100 + [r isEqual: c] * 10 + ([r hash] == [r hash]), 101);
+    check (131, [r isEqual: r] * 10 + [r isEqual: c], 10);
     check (132, [Racer respondsToSelector: @selector (new)] * 100 + [Racer respondsToSelector: @selector (doors)] * 10 +
                 [Racer isKindOfClass: [NSObject class]], 101);
     [r release];

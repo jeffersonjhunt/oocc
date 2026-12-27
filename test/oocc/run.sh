@@ -692,12 +692,13 @@ else
 fi
 # Objective-C (oocc#188), objc/unknown: a send of a selector nothing has, to an object of NSObject's subclass Lost,
 # reaches Lost's -doesNotRecognizeSelector:, then NSObject's, which names it and aborts, once (NSObject's missing,
-# or returning, and the runtime saying it again); to the class Lost (CLASS_SEND), NSObject's instance method, by the
-# root's metaclass's superclass, the same once
+# or returning, and the runtime saying it again); to the class Lost (CLASS_SEND), the root's instance method, by the
+# root's metaclass's superclass: unknown.m's category of NSObject replacing it says so, then the same line once (the
+# runtime's own line has no marker)
 for k in object class; do
     if [ "$k" = class ]; then
         ONE_OPTS=-DCLASS_SEND
-        want="objc: Lost doesn't respond to vanish"
+        want=$(printf '%s\n%s' "NSObject (Marker)'s -doesNotRecognizeSelector:" "objc: Lost doesn't respond to vanish")
     else
         ONE_OPTS=
         want=$(printf '%s\n%s' "Lost's -doesNotRecognizeSelector:" "objc: Lost doesn't respond to vanish")

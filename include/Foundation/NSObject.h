@@ -7,7 +7,9 @@
 ** owners: +alloc and +new give an object one, -retain adds one, -release
 ** takes one away and frees the object (-dealloc) when the last is gone, and
 ** -autorelease hands one to the innermost NSAutoreleasePool, which releases
-** it when the pool is drained. One thread: the counts and the pools aren't
+** it when the pool is drained. An object holds at most 65,535 owners: a
+** -retain past that writes "objc: too many owners of a CLASS" to stderr and
+** calls abort(). One thread: the counts and the pools aren't
 ** locked. A class is an object too, never freed: its -retain and -release do
 ** nothing. -description comes with NSString.
 */

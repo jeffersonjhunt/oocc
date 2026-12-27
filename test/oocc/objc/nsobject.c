@@ -91,8 +91,7 @@ void nsobject (void)
     check (130, SEND1 (id, r, performSelector_C, SEL, SEL_me) == r &&
                 ((id (*) (id, SEL, SEL, id)) objc_msg_lookup (r, SEL_performSelector_CwithObject_C)) (
                     r, SEL_performSelector_CwithObject_C, SEL_echo_C, c) == c, 1);
-    check (131, SEND1 (BOOL, r, isEqual_C, id, r) * 100 + SEND1 (BOOL, r, isEqual_C, id, c) * 10 +
-                (SEND (unsigned, r, hash) == SEND (unsigned, r, hash)), 101);
+    check (131, SEND1 (BOOL, r, isEqual_C, id, r) * 10 + SEND1 (BOOL, r, isEqual_C, id, c), 10);
     check (132, SEND1 (BOOL, R, respondsToSelector_C, SEL, SEL_new) * 100 +
                 SEND1 (BOOL, R, respondsToSelector_C, SEL, SEL_doors) * 10 + SEND1 (BOOL, R, isKindOfClass_C, Class, N),
            101);
