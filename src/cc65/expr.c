@@ -1104,7 +1104,14 @@ void LoadStructAddr (ExprDesc* Expr)
 ** (a call's result, "*p", a "?:") with its constant offset added
 */
 {
-    if (!ED_IsLocExpr (Expr)) {
+    if (!IsClassStruct (Expr->Type)) {
+        /* oocc#244: after its error, a value that is no struct (an int a
+        ** call returned, a + b) has no address: its value is loaded, as the
+        ** compile has already failed (taking its address stopped the
+        ** compiler, "Unknown address type")
+        */
+        LoadExpr (CF_NONE, Expr);
+    } else if (!ED_IsLocExpr (Expr)) {
         ED_AddrExpr (Expr);
         LoadExpr (CF_NONE, Expr);
     } else if (Expr->IVal != 0) {
