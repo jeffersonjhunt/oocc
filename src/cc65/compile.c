@@ -539,6 +539,11 @@ void Compile (const char* FileName)
         /* Used for emitting externals */
         SymEntry* Entry;
 
+        /* oocc#249: Objective-C's typedef instancetype */
+        if (ObjC) {
+            ObjCBegin ();
+        }
+
         /* Ok, start the ball rolling... */
         Parse ();
 

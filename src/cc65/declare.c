@@ -633,6 +633,9 @@ static void ParseTypeSpec (DeclSpec* Spec, typespec_t TSFlags)
                     /* It's a typedef */
                     NextToken ();
                     TypeCopy (Spec->Type, TagEntry->Type);
+                    if (ObjC && ObjCIsInstancetype (TagEntry)) {
+                        ObjCInstancetypeRefused (Spec->Type);
+                    }
                     /* If it's a typedef, we should actually use whether the signedness was
                     ** specified on the typedef, but that information has been lost.  Treat the
                     ** signedness as being specified to work around the ICE in #1267.

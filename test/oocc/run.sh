@@ -144,6 +144,10 @@
 # oocc#187: test/oocc/err/objc_proto.m too, for protocols and categories.
 # oocc#248: test/oocc/err/arpool-into.m must be refused, one error on each line it marks (a jump into an
 # @autoreleasepool block, by a goto or a case or default label; @autoreleasepool with no block).
+# oocc#249: test/oocc/err/instancetype-send.m must compile, warning on each line it marks (a send checked through an
+# instancetype result, or a ?: of two unrelated classes), test/oocc/err/instancetype-compiles.m compile with no
+# message (what instancetype's results and ?: of object pointers must still do), and test/oocc/err/instancetype-place.m
+# be refused on each line it marks (instancetype outside a result).
 # The checks that depend on neither the model nor -O (calls.s, HelperReads's names, emptydef.s, err/'s files, the
 # model options, --opt-off, the bare names) run once, in MEDIUM without OOCC_OPT; the others in every model, plain
 # and -O.
@@ -881,6 +885,39 @@ if [ -n "$want" ] && [ "$want" = "$got" ] && [ ! -e "$W/err-arpool-into.s" ] &&
     pass=$((pass + 1))
 else
     echo "err/arpool-into.m: errors on lines '$got', expected '$want'; or other messages; or it wrote output: $msgs"
+    fail=$((fail + 1))
+fi
+# oocc#249: test/oocc/err/instancetype-send.m must compile, one warning on each line marked WARN (a method the class
+# lacks, sent through an instancetype result: [[Foo alloc] init], [Foo new], a subclass's and super's) and no other
+# message; test/oocc/err/instancetype-place.m must be refused, one error on each line marked ERR (instancetype
+# anywhere but a method's result, alone) and no other message, writing no output
+wantw=$(grep -n 'WARN \*/' "$H/err/instancetype-send.m" | cut -d: -f1 | tr '\n' ' ')
+msgs=$("$BIN/cc65" $INC -o "$W/err-instancetype-send.s" "$H/err/instancetype-send.m" 2>&1) && ok=1 || ok=0
+gotw=$(echo "$msgs" | sed -n 's/.*err\/instancetype-send\.m:\([0-9]*\): Warning: .*/\1/p' | sort -n | tr '\n' ' ')
+if [ "$ok" = 1 ] && [ -n "$wantw" ] && [ "$wantw" = "$gotw" ] && [ -s "$W/err-instancetype-send.s" ] &&
+    [ "$(echo "$msgs" | grep -c .)" -eq "$(echo "$wantw" | wc -w)" ]; then
+    pass=$((pass + 1))
+else
+    echo "err/instancetype-send.m: warnings on lines '$gotw', expected '$wantw'; or other messages; or no output: $msgs"
+    fail=$((fail + 1))
+fi
+# R253-2: test/oocc/err/instancetype-compiles.m must compile with no message at all, warning or error (a subclass's
+# result kept as its superclass, ?: of object pointers by Objective-C's rule, typedef id instancetype)
+if msgs=$("$BIN/cc65" $INC -o "$W/err-instancetype-compiles.s" "$H/err/instancetype-compiles.m" 2>&1) &&
+    [ -z "$msgs" ] && [ -s "$W/err-instancetype-compiles.s" ]; then
+    pass=$((pass + 1))
+else
+    echo "err/instancetype-compiles.m: a message, or no output: $msgs"
+    fail=$((fail + 1))
+fi
+want=$(grep -n 'ERR \*/' "$H/err/instancetype-place.m" | cut -d: -f1 | tr '\n' ' ')
+msgs=$("$BIN/cc65" $INC -o "$W/err-instancetype-place.s" "$H/err/instancetype-place.m" 2>&1 || true)
+got=$(echo "$msgs" | sed -n 's/.*err\/instancetype-place\.m:\([0-9]*\): Error: .*/\1/p' | sort -n | tr '\n' ' ')
+if [ -n "$want" ] && [ "$want" = "$got" ] && [ ! -e "$W/err-instancetype-place.s" ] &&
+    echo "$msgs" | grep -q "^$(echo "$want" | wc -w | tr -d ' ') errors and 0 warnings generated"; then
+    pass=$((pass + 1))
+else
+    echo "err/instancetype-place.m: errors on lines '$got', expected '$want'; or other messages; or it wrote output: $msgs"
     fail=$((fail + 1))
 fi
 # oocc#186: test/oocc/err/objc_class.m must be refused, one error on each line marked ERR (a class declared or

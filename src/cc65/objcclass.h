@@ -28,6 +28,21 @@
 
 
 
+struct SymEntry;
+
+void ObjCBegin (void);
+/* oocc#249: before an Objective-C file is read, the compiler's typedef
+** instancetype, which only a method's result may name
+*/
+
+int ObjCIsInstancetype (const struct SymEntry* Sym);
+/* oocc#249: true if Sym is the typedef instancetype, the compiler's */
+
+void ObjCInstancetypeRefused (Type* T);
+/* oocc#249: instancetype named where a type is parsed (not a method's
+** result): refused, and T made id
+*/
+
 void ObjCDeclaration (void);
 /* At file scope, CurTok is @interface, @implementation, @class or (oocc#187)
 ** @protocol: parse it
@@ -42,6 +57,13 @@ int ObjCPtrConvertible (const Type* To, const Type* From);
 /* True if, in Objective-C, a pointer of type From converts to To without a
 ** cast: id and Class to and from any object pointer, and a class's to its
 ** superclass's
+*/
+
+const Type* ObjCCondType (const Type* A, const Type* B);
+/* R253-1: the type of a ?: whose two operands are A and B, if both are
+** object pointers and of different types, by Objective-C's rule: id if
+** either is id or Class; of a class and its subclass, the superclass's; of
+** two unrelated classes, id, with a warning. 0 if C's rule applies
 */
 
 int ObjCPtrQualDropOk (const Type* To, const Type* From);

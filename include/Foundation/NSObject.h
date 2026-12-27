@@ -50,8 +50,8 @@ typedef unsigned NSUInteger;
     NSUInteger __retainCount;           /* its owners but one: oocc's, not OpenStep's; a subclass doesn't use it */
 }
 + (void) initialize;
-+ (id) alloc;                           /* a new object, its instance variables 0, one owner; nil if the heap is full */
-+ (id) new;                             /* [[self alloc] init] */
++ (instancetype) alloc;                 /* a new object, its instance variables 0, one owner; nil if the heap is full */
++ (instancetype) new;                   /* [[self alloc] init] */
 + (Class) class;                        /* the class itself */
 + (Class) superclass;
 + (BOOL) conformsToProtocol: (const struct objc_protocol __far *) aProtocol;
@@ -59,7 +59,7 @@ typedef unsigned NSUInteger;
 + (void) release;
 + (id) autorelease;
 + (NSUInteger) retainCount;             /* the most a count holds */
-- (id) init;
+- (instancetype) init;
 - (void) dealloc;                       /* frees the object; a subclass's frees its own, then sends [super dealloc] */
 - (void) doesNotRecognizeSelector: (SEL) aSelector;     /* says which and stops the program: never returns */
 @end
