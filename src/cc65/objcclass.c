@@ -46,6 +46,7 @@
 #include "xmalloc.h"
 
 /* cc65 */
+#include "codegen.h"
 #include "datatype.h"
 #include "declare.h"
 #include "error.h"
@@ -60,6 +61,11 @@
 #include "segments.h"
 #include "symentry.h"
 #include "symtab.h"
+#include "typeconv.h"
+#include "stackptr.h"
+#include "seqpoint.h"
+#include "loadexpr.h"
+#include "exprdesc.h"
 #include "textseg.h"
 #include "typecmp.h"
 
@@ -86,6 +92,8 @@ struct ObjCDecl {
     Collection  PTypes;         /* Type*: its parameters' */
     int         Variadic;       /* It ends with ", ..." */
     LineInfo*   LI;             /* Where it is declared */
+    struct ObjCClass* Owner;    /* oocc#117: the class that declares it */
+    int         IsClass;        /* oocc#117: a class method */
 };
 
 /* A class */
@@ -105,6 +113,9 @@ struct ObjCClass {
 
 /* Every class the file names */
 static Collection Classes = STATIC_COLLECTION_INITIALIZER;
+
+/* oocc#117: every method declaration, in the order the file gives them */
+static Collection AllDecls = STATIC_COLLECTION_INITIALIZER;
 
 /* The method being compiled: its class, and whether it is a class method */
 static ObjCClass* MethodClass = 0;
@@ -470,7 +481,10 @@ static void ParseMethod (ObjCClass* C, int Define)
             CollDeleteAll (&PTypes);
             D->Variadic = Variadic;
             D->LI = UseLineInfo (GetDiagnosticLI ());
+            D->Owner = C;
+            D->IsClass = IsClass;
             CollAppend (L, D);
+            CollAppend (&AllDecls, D);
         }
         ConsumeSemi ();
 
@@ -903,6 +917,560 @@ int ObjCPtrQualDropOk (const Type* To, const Type* From)
     }
     F = GetESUTagSym (From + 1);
     return strcmp (F->Name, "objc_class") == 0;
+}
+
+
+
+/*****************************************************************************/
+/*                         Message sends (oocc#117)                          */
+/*****************************************************************************/
+
+
+
+/* oocc#117 (the 2.0 plan's step E, the design on the oocs wiki page "oocc
+** message send (117)"): [recv sel:arg ...] is a C call to one of the
+** messenger's entries (spec/abi-65816.md section 14), its prototype the
+** method's, "T (id self, SEL _cmd, P1, P2, ...)". The frame is made first,
+** its size known at the end, as a variadic call's is (g_argframe_begin):
+** the receiver is evaluated first, into the slot nearest S, then the
+** arguments left to right, each once, into theirs; _cmd, a constant, goes
+** into its slot last. Each argument is converted to the type its parameter
+** has in the first declaration whose selector begins with the keywords read
+** so far (the whole selector is known only at the ']'); the declaration the
+** whole selector names must agree. Then self is pulled into A and X and the
+** JSL made, or for a result by a hidden address or a variadic method the
+** _stk entry, self left on the stack. [super m] loads Y with the low word of
+** the superclass's record (a class method's: its metaclass's).
+*/
+
+
+
+static const char* EntryName (int Super, int Stk)
+/* The messenger's entry, as g_call names it (one '_' fewer) */
+{
+    if (Super) {
+        return Stk? "_objc_msgSendSuper_stk" : "_objc_msgSendSuper";
+    }
+    return Stk? "_objc_msgSend_stk" : "_objc_msgSend";
+}
+
+
+
+static int SelMatches (const ObjCDecl* D, const char* Sel, int Prefix)
+/* True if D's selector is Sel, or if Prefix, begins with it */
+{
+    return Prefix? strncmp (D->Sel, Sel, strlen (Sel)) == 0 : strcmp (D->Sel, Sel) == 0;
+}
+
+
+
+static const ObjCDecl* LookupInClass (const ObjCClass* C, int IsClass, const char* Sel, int Prefix)
+/* The nearest declaration of Sel (or of a selector beginning with it) in the
+** @interface of C or a superclass's, a class method's if IsClass; or 0
+*/
+{
+    unsigned I;
+    for (; C != 0; C = C->Super) {
+        const Collection* L = IsClass? &C->CDecls : &C->IDecls;
+        for (I = 0; I < CollCount (L); ++I) {
+            const ObjCDecl* D = CollConstAt (L, I);
+            if (SelMatches (D, Sel, Prefix)) {
+                return D;
+            }
+        }
+    }
+    return 0;
+}
+
+
+
+static const ObjCDecl* LookupAny (const char* Sel, int Prefix)
+/* The first declaration of Sel (or of a selector beginning with it) in the
+** file, of any class, instance or class method; or 0
+*/
+{
+    unsigned I;
+    for (I = 0; I < CollCount (&AllDecls); ++I) {
+        const ObjCDecl* D = CollConstAt (&AllDecls, I);
+        if (SelMatches (D, Sel, Prefix)) {
+            return D;
+        }
+    }
+    return 0;
+}
+
+
+
+static const ObjCDecl* LookupSend (const ObjCClass* C, int IsClass, const char* Sel, int Prefix)
+/* The declaration a send of Sel takes its types from: for a receiver of a
+** class's type, or a class, the class's (or a superclass's); else, or if it
+** has none, the file's first
+*/
+{
+    const ObjCDecl* D = C? LookupInClass (C, IsClass, Sel, Prefix) : 0;
+    return D? D : LookupAny (Sel, Prefix);
+}
+
+
+
+static const Type* MadeType (const char* Name)
+/* <objc/objc.h>'s id, Class or SEL, as ObjCType gives it */
+{
+    return ObjCType (Name);
+}
+
+
+
+static void SelExpr (ExprDesc* E, const char* Sel)
+/* E is the selector Sel, a constant: the address of ld65's __sel_ symbol
+** (the selector's number), of type SEL
+*/
+{
+    E->Flags = E_LOC_GLOBAL | E_RTYPE_RVAL | E_ADDRESS_OF;
+    E->Name  = (uintptr_t) MangledName ("_sel_", Sel);
+    E->IVal  = 0;
+    E->Sym   = 0;
+    E->Type  = MadeType ("SEL");
+}
+
+
+
+static void LocalExpr (ExprDesc* E, SymEntry* Sym)
+/* E is the local (a parameter) Sym, as Primary makes it */
+{
+    Sym->Flags |= SC_REF;
+    ++Sym->Reads;
+    E->Sym   = Sym;
+    E->Type  = Sym->Type;
+    E->Flags = (E->Flags & E_MASK_KEEP_SUBEXPR) | E_LOC_STACK | E_RTYPE_LVAL;
+    E->IVal  = Sym->V.Offs;
+}
+
+
+
+static void PutArg (ExprDesc* A, const Type* T, int Declared, unsigned* FrameSize)
+/* The argument A, converted to T, into the frame at *FrameSize, which grows
+** by its slot (as a variadic call's, FunctionArgListOpen); if Declared (T a
+** declaration's parameter), a struct or union of 1, 2 or 4 bytes in its slot,
+** as a prototyped call's (FunctionArgList, R243-3)
+*/
+{
+    CGFlags Flags;
+    TypeConversion (A, T);
+    if (IsPassByRefType (A->Type)) {
+        LoadStructAddr (A);
+        g_argframe_copy (CG_FarFlag (A->Type), SizeOf (A->Type), *FrameSize);
+    } else {
+        if ((IsClassStruct (A->Type) && !Declared) || (SizeOf (A->Type) > 4 && !IsRankLongLong (A->Type)) ||
+            SizeOf (A->Type) == 3) {
+            g_todo ("an argument of this type");
+        }
+        LoadExpr (CF_NONE, A);
+        Flags = CG_TypeOf (A->Type);
+        if ((Flags & CF_TYPEMASK) == CF_CHAR) {
+            Flags = (Flags & ~CF_TYPEMASK) | CF_INT;
+        }
+        g_argframe_put (Flags, *FrameSize);
+    }
+    *FrameSize += ArgSlot (A->Type);
+}
+
+
+
+static int ObjectPtr (const Type* T)
+/* True if T is an object's pointer: id, Class, or a class's (Name *) */
+{
+    return IsTypePtr (T) && IsClassStruct (T + 1) && IsObjCTag (GetESUTagSym (T + 1));
+}
+
+
+
+static int SameSendType (const Type* A, const Type* B)
+/* True if a send passes or returns A and B the same way: the same type, or
+** two objects' pointers, all far pointers (R243-5: a covariant override's
+** result, -(id) init and -(Sub *) init)
+*/
+{
+    return TypeCmp (A, B).C >= TC_EQUAL || (ObjectPtr (A) && ObjectPtr (B));
+}
+
+
+
+static void SkipMessage (void)
+/* After an error in a message: on to its ']' */
+{
+    while (CurTok.Tok != TOK_RBRACK && CurTok.Tok != TOK_SEMI && CurTok.Tok != TOK_RCURLY &&
+           CurTok.Tok != TOK_CEOF) {
+        if (CurTok.Tok == TOK_LPAREN || CurTok.Tok == TOK_LBRACK || CurTok.Tok == TOK_LCURLY) {
+            ObjCSkipBalanced ();
+        } else {
+            NextToken ();
+        }
+    }
+    if (CurTok.Tok == TOK_RBRACK) {
+        NextToken ();
+    }
+}
+
+
+
+static ObjCClass* ClassNamed (const char* Name)
+/* The class Name, if Name is a class's name in scope (its typedef, not hidden
+** by a variable); or 0
+*/
+{
+    SymEntry*  Sym = FindSym (Name);
+    ObjCClass* C = FindClass (Name);
+    if (C == 0 || Sym == 0 || !SymIsTypeDef (Sym) || !IsClassStruct (Sym->Type) ||
+        GetESUTagSym (Sym->Type) != C->Tag) {
+        return 0;
+    }
+    return C;
+}
+
+
+
+static int FromInit;     /* R243-7: ObjCMessageAhead took a '[' and a name for a message */
+
+
+
+int ObjCMessageAhead (void)
+/* True if CurTok, a '[' at the start of an initializer's element, begins a
+** message expression rather than a designator, by the token after it (the
+** scanner sees no further): a '[' (a nested send), or a name that is a
+** variable, a parameter, a function, a class, self or super, none of which
+** can be a designator's constant index
+*/
+{
+    SymEntry* Sym;
+    if (!ObjC || CurTok.Tok != TOK_LBRACK) {
+        return 0;
+    }
+    FromInit = 0;
+    if (NextTok.Tok == TOK_LBRACK) {
+        return 1;
+    }
+    if (NextTok.Tok != TOK_IDENT) {
+        return 0;
+    }
+    if (strcmp (NextTok.Ident, "super") == 0 || FindClass (NextTok.Ident) != 0) {
+        return 1;
+    }
+    Sym = FindSym (NextTok.Ident);
+    FromInit = Sym != 0 && (Sym->Flags & SC_CONST) != SC_CONST && !SymIsTypeDef (Sym);
+    return FromInit;
+}
+
+
+
+void ObjCMessage (ExprDesc* E)
+/* CurTok is a message's '[': the send, its result in E */
+{
+    ExprDesc        R;
+    ObjCClass*      Cls = 0;        /* the class whose declarations type it */
+    int             IsClass = 0;    /* its class methods' */
+    ObjCClass*      SuperOf = 0;    /* [super m]: the method's class */
+    int             Typed = 0;      /* the receiver is of a class's type, or a class */
+    StrBuf          Sel = AUTO_STRBUF_INITIALIZER;
+    Collection      Used = STATIC_COLLECTION_INITIALIZER;   /* each argument's type, 0 if promoted */
+    Collection      UsedBy = STATIC_COLLECTION_INITIALIZER; /* the declaration that gave it */
+    unsigned        FrameSize = 0;
+    int             InInit = FromInit;  /* begun in an initializer, a name after the '[' */
+    int             Bad = 0;            /* R243-7: taken for a designator, said */
+    unsigned        Count = 0;
+    int             Extra = 0;      /* the arguments after ", " */
+    const ObjCDecl* D;
+    const Type*     Ret;
+    int             Hidden, Variadic, Stk;
+    int             RetTmp = -1;
+    unsigned        I;
+    char            What;
+    int             Missed;         /* a class-typed receiver's interface lacks it */
+
+    FromInit = 0;
+    NextToken ();
+    g_argframe_begin ();
+
+    /* The receiver, first, into the slot nearest S */
+    ED_Init (&R);
+    R.Flags |= E->Flags & E_MASK_KEEP_SUBEXPR;
+    if (CurTok.Tok == TOK_IDENT && strcmp (CurTok.Ident, "super") == 0 && FindSym ("super") == 0) {
+        SymEntry* Self = FindSym ("self");
+        if (MethodClass == 0 || Self == 0) {
+            Error ("'super' is used only in a method");
+        } else if (MethodClass->Super == 0) {
+            Error ("'super' in a method of '%s', which has no superclass", MethodClass->Name);
+        } else {
+            SuperOf = MethodClass;
+            Cls = MethodClass->Super;
+            IsClass = MethodIsClass;
+            Typed = 1;
+        }
+        NextToken ();
+        if (Self != 0) {
+            LocalExpr (&R, Self);
+        } else {
+            ED_MakeConstAbsInt (&R, 0);
+        }
+    } else if (CurTok.Tok == TOK_IDENT && (Cls = ClassNamed (CurTok.Ident)) != 0) {
+        /* A class: its record's address, a constant */
+        R.Flags = E_LOC_GLOBAL | E_RTYPE_RVAL | E_ADDRESS_OF;
+        R.Name  = (uintptr_t) MangledName ("_OBJC_CLASS_", Cls->Name);
+        R.Type  = MadeType ("Class");
+        IsClass = 1;
+        Typed = 1;
+        NextToken ();
+    } else {
+        hie1 (&R);
+        if (IsTypePtr (R.Type) && IsClassStruct (R.Type + 1) && GetESUTagSym (R.Type + 1) != 0 &&
+            GetESUTagSym (R.Type + 1)->Name[0] == '@') {
+            Cls = FindClass (GetESUTagSym (R.Type + 1)->Name + 1);
+            Typed = 1;
+        } else if (!IsClassPtr (R.Type) && !ED_IsConstAbsInt (&R)) {
+            if (InInit && CurTok.Tok == TOK_RBRACK) {
+                /* R243-7: { [i] = 4 }, i a variable: the rule, said once */
+                Error ("In an Objective-C initializer, '[' and a variable begin a message, not a designator: "
+                       "a designator's index is a constant");
+                Bad = 1;
+            } else {
+                Error ("A message's receiver is an object or a class, not '%s'", GetFullTypeName (R.Type));
+            }
+            ED_MakeConstAbsInt (&R, 0);         /* nil: no more messages from it */
+        }
+    }
+    PutArg (&R, MadeType ("id"), 1, &FrameSize);
+    ED_PropagateFrom (E, &R);
+    DoDeferred (SQP_KEEP_NONE, &R);
+
+    /* _cmd's slot, filled at the end */
+    FrameSize += 2;
+
+    /* The selector, with each argument after its keyword */
+    if (CurTok.Tok == TOK_IDENT && NextTok.Tok != TOK_COLON) {
+        SB_AppendStr (&Sel, CurTok.Ident);
+        NextToken ();
+    } else {
+        while ((CurTok.Tok == TOK_IDENT && NextTok.Tok == TOK_COLON) || CurTok.Tok == TOK_COLON) {
+            ExprDesc    A;
+            const Type* T = 0;
+            if (CurTok.Tok == TOK_IDENT) {
+                SB_AppendStr (&Sel, CurTok.Ident);
+                NextToken ();
+            }
+            SB_AppendChar (&Sel, ':');
+            SB_Terminate (&Sel);
+            NextToken ();
+            if (CurTok.Tok == TOK_RBRACK) {
+                Error ("Argument expected after '%s'", SB_GetConstBuf (&Sel));
+                break;
+            }
+            D = LookupSend (Cls, IsClass, SB_GetConstBuf (&Sel), 1);
+            if (D != 0 && Count < CollCount (&D->PTypes)) {
+                T = CollConstAt (&D->PTypes, Count);
+            }
+            ED_Init (&A);
+            A.Flags |= E->Flags & E_MASK_KEEP_SUBEXPR;
+            hie1 (&A);
+            CollAppend (&Used, (void*) T);
+            CollAppend (&UsedBy, (void*) (T? D : 0));
+            PutArg (&A, T? T : StdConversion (A.Type), T != 0, &FrameSize);
+            ++Count;
+            ED_PropagateFrom (E, &A);
+            DoDeferred (SQP_KEEP_NONE, &A);
+        }
+        /* A variadic method's other arguments, promoted */
+        while (Count > 0 && CurTok.Tok == TOK_COMMA) {
+            ExprDesc A;
+            NextToken ();
+            ED_Init (&A);
+            A.Flags |= E->Flags & E_MASK_KEEP_SUBEXPR;
+            hie1 (&A);
+            PutArg (&A, StdConversion (A.Type), 0, &FrameSize);
+            ++Extra;
+            ED_PropagateFrom (E, &A);
+            DoDeferred (SQP_KEEP_NONE, &A);
+        }
+    }
+    SB_Terminate (&Sel);
+
+    if (SB_GetLen (&Sel) == 0) {
+        if (!Bad) {
+            Error ("Message selector expected");
+        }
+        SkipMessage ();
+        if (Bad && CurTok.Tok == TOK_ASSIGN) {
+            /* The designator's "= value", skipped */
+            ExprDesc V;
+            NextToken ();
+            ED_Init (&V);
+            hie1 (&V);
+        }
+        SB_AppendStr (&Sel, "?");
+        SB_Terminate (&Sel);
+    } else if (CurTok.Tok == TOK_RBRACK) {
+        NextToken ();
+    } else {
+        Error ("']' expected at the end of the message '%s'", SB_GetConstBuf (&Sel));
+        SkipMessage ();
+    }
+
+    /* The declaration the whole selector names */
+    What = IsClass? '+' : '-';
+    D = 0;
+    Missed = 0;
+    if (Typed && Cls != 0) {
+        D = LookupInClass (Cls, IsClass, SB_GetConstBuf (&Sel), 0);
+        if (D == 0) {
+            /* One warning: the file's first declaration, if any, types it */
+            Warning ("'%s' may not respond to '%c%s'", Cls->Name, What, SB_GetConstBuf (&Sel));
+            Missed = 1;
+        }
+    }
+    if (D == 0) {
+        D = LookupAny (SB_GetConstBuf (&Sel), 0);
+        if (D == 0 && Missed) {
+            /* said */
+        } else if (D == 0) {
+            if (SB_GetConstBuf (&Sel)[0] != '?') {
+                Warning ("No method declares the selector '%s': sent as a call without a prototype",
+                         SB_GetConstBuf (&Sel));
+            }
+        } else if (!Typed) {
+            /* An id or a Class receiver: the first declaration, warned of if
+            ** another disagrees
+            */
+            for (I = 0; I < CollCount (&AllDecls); ++I) {
+                const ObjCDecl* O = CollConstAt (&AllDecls, I);
+                if (O != D && strcmp (O->Sel, D->Sel) == 0) {
+                    unsigned K;
+                    int Same = SameSendType (O->Ret, D->Ret) && O->Variadic == D->Variadic &&
+                               CollCount (&O->PTypes) == CollCount (&D->PTypes);
+                    for (K = 0; Same && K < CollCount (&D->PTypes); ++K) {
+                        Same = SameSendType (CollConstAt (&O->PTypes, K), CollConstAt (&D->PTypes, K));
+                    }
+                    if (!Same) {
+                        Warning ("Declarations of '%s' disagree: the first, '%c[%s %s]', types the send",
+                                 D->Sel, D->IsClass? '+' : '-', D->Owner->Name, D->Sel);
+                        break;
+                    }
+                }
+            }
+        }
+    }
+
+    /* Each argument converted as the declaration says */
+    if (D != 0) {
+        for (I = 0; I < Count && I < CollCount (&D->PTypes); ++I) {
+            const Type* T = CollConstAt (&Used, I);
+            const ObjCDecl* By = CollConstAt (&UsedBy, I);
+            if (T == 0 || !SameSendType (T, CollConstAt (&D->PTypes, I))) {
+                /* R243-4: an argument is converted when it is read, by the
+                ** first declaration whose selector begins with the keywords
+                ** so far (the guide's limit)
+                */
+                if (By != 0) {
+                    Error ("'%s' and '%s' give argument %u different types: it is converted by the first "
+                           "declaration whose selector begins with the keywords before it", By->Sel, D->Sel, I + 1);
+                } else {
+                    Error ("Argument %u of '%s' was read before a declaration gave its type", I + 1, D->Sel);
+                }
+                break;
+            }
+        }
+        if (Extra > 0 && !D->Variadic) {
+            Error ("Too many arguments for '%s'", SB_GetConstBuf (&Sel));
+        }
+        Ret = D->Ret;
+        Variadic = D->Variadic;
+    } else {
+        Ret = MadeType ("id");
+        Variadic = 0;
+    }
+
+    /* _cmd, a constant, into its slot */
+    {
+        ExprDesc S;
+        ED_Init (&S);
+        SelExpr (&S, SB_GetConstBuf (&Sel));
+        LoadExpr (CF_NONE, &S);
+        g_argframe_put (CF_INT, 4);
+    }
+    g_argframe_end (FrameSize);
+
+    /* The entry: _stk for a result by a hidden address or a variadic method */
+    Hidden = (IsClassStruct (Ret) && !IsIncompleteESUType (Ret) && IsPassByRefType (Ret)) ||
+             (IsClassInt (Ret) && IsRankLongLong (Ret));
+    Stk = Hidden || Variadic;
+    if (Hidden) {
+        RetTmp = (int) g_tmpspace (SizeOf (Ret));
+    }
+    if (!Stk) {
+        g_pullfirst (4);
+        FrameSize -= 4;
+    } else if (Hidden) {
+        g_tmpspaceaddr ((unsigned) RetTmp);
+    } else {
+        g_getimmed (CF_LONG | CF_CONST, 0, 0);
+    }
+    if (SuperOf != 0) {
+        char* C = MangledName (IsClass? "__OBJC_META_" : "__OBJC_CLASS_", SuperOf->Super->Name);
+        g_callsuper (C);
+        xfree (C);
+    } else if (Hidden) {
+        /* R243-6: the result's size, for the messenger to zero if self is nil */
+        g_stksize (SizeOf (Ret));
+    }
+    g_call (0, EntryName (SuperOf != 0, Stk), FrameSize);
+
+    /* The result, as a C call's (FunctionCall) */
+    ED_FinalizeRValLoad (E);
+    if (RetTmp >= 0 && IsClassInt (Ret) && IsRankLongLong (Ret)) {
+        g_tmpgetllong ((unsigned) RetTmp);
+    }
+    if (IsClassStruct (Ret) && Ret == GetStructReplacementType (Ret)) {
+        ED_IndExpr (E);
+        ED_MarkExprAsRVal (E);
+    }
+    E->Type = Ret;
+    E->Flags |= E_SIDE_EFFECTS;
+    if (Bad) {
+        /* What the initializer's element takes: 0, with no more messages */
+        ED_MakeConstAbsInt (E, 0);
+    }
+
+    SB_Done (&Sel);
+    DoneCollection (&Used);
+    DoneCollection (&UsedBy);
+}
+
+
+
+void ObjCSelector (ExprDesc* E)
+/* CurTok is @selector: "@selector (kw1:kw2:)", a constant of type SEL */
+{
+    StrBuf Sel = AUTO_STRBUF_INITIALIZER;
+    NextToken ();
+    if (CurTok.Tok != TOK_LPAREN) {
+        Error ("'(' expected after '@selector'");
+    } else {
+        NextToken ();
+        while (CurTok.Tok == TOK_IDENT || CurTok.Tok == TOK_COLON) {
+            if (CurTok.Tok == TOK_IDENT) {
+                SB_AppendStr (&Sel, CurTok.Ident);
+            } else {
+                SB_AppendChar (&Sel, ':');
+            }
+            NextToken ();
+        }
+        SB_Terminate (&Sel);
+        if (SB_GetLen (&Sel) == 0) {
+            Error ("Selector expected in '@selector'");
+        }
+        ConsumeRParen ();
+    }
+    SB_Terminate (&Sel);
+    SelExpr (E, SB_GetLen (&Sel) > 0? SB_GetConstBuf (&Sel) : "?");
+    SB_Done (&Sel);
 }
 
 

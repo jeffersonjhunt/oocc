@@ -89,8 +89,8 @@
 # OBJC.816 is test/oocc/objc/ (oocc#118, oocc#4's done-when; oocc#183): an Objective-C program of two modules, its
 # classes, categories and protocols constant in the .816's OBJC segment (lib/oodos.cfg), sent +load and messages
 # through oodos.lib's runtime, and its object API (oocc#184); its classes from source, base.m's and asub.m's, their
-# records the front end's (oocc#186); compared with the host's build (base.c and asub.c, their methods in C, and
-# host.c, the records and a runtime in C) in the same way.
+# records the front end's (oocc#186), its sends message expressions (oocc#117); compared with the host's build (base.c
+# and asub.c, their methods in C, and host.c, the records and a runtime in C) in the same way.
 #
 # DATABANK.816 (databank.c; plans/o816-layouts.md) is linked by lib/oodos.cfg with `align = $10000' on RODATA, so
 # that its data segment is bank-aligned: it says whether its code and data are in different banks and its data at
@@ -167,8 +167,10 @@ cp "$W/host/SPLIT.816" "$W/host/SPLIT9.816"
 "$HOSTCC" -std=c99 -O1 -o "$W/host/DIVS.816" "$R/test/oocc/c/divs.c"
 # Objective-C (oocc#118, oocc#186): two modules of classes and a category, and the host's build with a runtime in C
 O=$R/test/oocc/objc
-"$BIN/cl65" -t oodos -O -I "$R/include" -o "$W/OBJC.816" "$O/main.c" "$O/sub.c" "$O/api.c" "$O/base.m" \
-    "$O/asub.m" "$O/baseclass.s" "$O/subclass.s"
+# (oocc#117: main.c and api.c are built as Objective-C, their sends message expressions; sub.c is C, and the same
+# in Objective-C)
+"$BIN/cl65" -t oodos -O -I "$R/include" --cc-args --objc -o "$W/OBJC.816" "$O/main.c" "$O/sub.c" "$O/api.c" \
+    "$O/base.m" "$O/asub.m" "$O/baseclass.s" "$O/subclass.s"
 "$HOSTCC" -std=c99 -O1 -idirafter "$R/include" -o "$W/host/OBJC.816" "$O/main.c" "$O/sub.c" "$O/api.c" "$O/base.c" \
     "$O/asub.c" "$O/host.c"
 # The lean start's, each with its map

@@ -61,6 +61,7 @@
 #include "function.h"
 #include "global.h"
 #include "litpool.h"
+#include "objcclass.h"
 #include "loadexpr.h"
 #include "pragma.h"
 #include "scanner.h"
@@ -1069,13 +1070,38 @@ int DesignatorAhead (const Token* T)
 ** designator: in C a '[' (an array's index) or a '.' (a member's name),
 ** neither of which can begin an expression. This is the one place that
 ** decides whether a '[' at the start of an element is a designator: in
-** Objective-C (2.0's step E) a '[' may also begin a message expression, and
-** its rule joins here: after '[', an expression; then ']' followed by '=',
-** '[' or '.' is a designator, and an identifier, or ']' without one of
-** those, a message.
+** Objective-C (oocc#117, the owner's rule on issue 117) a '[' may also begin
+** a message expression, decided by the one token after it, all the scanner
+** sees (ObjCMessageAhead): a '[' or a name that is a variable, a parameter,
+** a function, a class, self or super begins a message; anything else, a
+** designator. A receiver that begins with '(' is a designator by that rule,
+** and so is a '[' after a comma where the braces are elided (T is NextTok,
+** past which nothing is seen): such a message is written in parentheses.
 */
 {
+    if (T == &CurTok && ObjCMessageAhead ()) {
+        return 0;
+    }
     return T->Tok == TOK_LBRACK || T->Tok == TOK_DOT;
+}
+
+
+
+static int ElidedLBrack;        /* oocc#117: a level left a '[' after a comma for the braced one */
+
+
+
+static void ElidedMessage (void)
+/* oocc#117 (R243-2): at the braced level that takes it, the '[' a level whose
+** braces are elided left to it as a designator's (it sees no further than the
+** '['), if it begins a message instead: an error, since the message would be
+** taken as this level's element, not that level's
+*/
+{
+    if (ElidedLBrack && CurTok.Tok == TOK_LBRACK && !DesignatorAhead (&CurTok)) {
+        Error ("A message after ',' where an initializer's braces are elided is written in parentheses: ([...])");
+    }
+    ElidedLBrack = 0;
 }
 
 
@@ -1228,6 +1254,12 @@ static unsigned ParseArrayInit (Type* T, int* Braces, int AllowFlexibleMembers, 
         Count = 0;
         Max   = 0;
         while (CurTok.Tok != TOK_RCURLY) {
+            /* oocc#117 (R243-2): a message after a comma an inner level left
+            ** for this one, seen as a designator there
+            */
+            if (HasCurly) {
+                ElidedMessage ();
+            }
             /* Flexible array members cannot be initialized within an array.
             ** (Otherwise the size of each element may differ.)
             */
@@ -1266,6 +1298,7 @@ static unsigned ParseArrayInit (Type* T, int* Braces, int AllowFlexibleMembers, 
             }
             if (!HasCurly && DesignatorAhead (&NextTok)) {
                 /* oocc#122: a designator is the braced level's */
+                ElidedLBrack = NextTok.Tok == TOK_LBRACK;
                 break;
             }
             NextToken ();
@@ -1449,11 +1482,16 @@ static unsigned ParseStructInit (Type* T, int* Braces, int AllowFlexibleMembers,
         } else if (SkipComma && CurTok.Tok == TOK_COMMA && DesignatorAhead (&NextTok)) {
             if (!HasCurly) {
                 /* The braced level's */
+                ElidedLBrack = NextTok.Tok == TOK_LBRACK;
                 break;
             }
             NextToken ();
             SkipComma  = 0;
-            Designated = 1;
+            /* oocc#117 (R243-1): past the comma, the token after a '[' is
+            ** seen: a message is a member's value, not a designator
+            */
+            ElidedMessage ();
+            Designated = DesignatorAhead (&CurTok);
         } else if (!SkipComma && HasCurly && DesignatorAhead (&CurTok)) {
             Designated = 1;
         }

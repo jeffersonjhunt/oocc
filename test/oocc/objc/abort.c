@@ -3,14 +3,15 @@
 ** says so on stderr, "objc: Base doesn't respond to twice:", and calls abort(), which ends the program with
 ** EXIT_FAILURE (SIGABRT's default). A program of its own, linked with main.c (built with OBJC_ABORT, for its methods
 ** but not its main()), sub.c, api.c and the records, and run in run816 only (test/oocc/run.sh checks its exit code and
-** that line); it must not get past the send. */
+** that line); it must not get past the send, a message expression (oocc#117: built as Objective-C, --objc). */
 
 #include "objctest.h"
+#import "classes.h"
 
 int main (void)
 {
     id obj = class_createInstance (BaseClass, 0);
 
-    _objc_msgSend (obj, OBJC_SEL (twice_C), 1);
+    [obj twice: 1];
     return 0;                   /* not reached */
 }

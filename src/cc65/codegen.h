@@ -457,6 +457,12 @@ void g_swap (CGFlags flags);
 ** of *both* values (must have same size).
 */
 
+void g_stksize (unsigned Size);
+/* oocc#117: Y is a hidden result's size, for __objc_msgSend_stk */
+
+void g_callsuper (const char* Class);
+/* oocc#117: Y is the low word of the record Class, for a Super entry */
+
 void g_call (CGFlags Flags, const char* Label, unsigned ArgSize);
 /* Call the specified subroutine name */
 

@@ -18,6 +18,7 @@
 
 /* cc65 */
 #include "datatype.h"
+#include "exprdesc.h"
 
 
 
@@ -46,6 +47,17 @@ int ObjCPtrQualDropOk (const Type* To, const Type* From);
 ** though it drops a qualifier: a Class (whose class is const) to an object
 ** pointer; a class pointer that drops const is warned of, as C's are
 */
+
+int ObjCMessageAhead (void);
+/* oocc#117: true if CurTok, a '[' at the start of an initializer's element,
+** begins a message expression rather than a designator, by the token after it
+*/
+
+void ObjCMessage (ExprDesc* E);
+/* oocc#117: CurTok is a message's '[': the send, its result in E */
+
+void ObjCSelector (ExprDesc* E);
+/* oocc#117: CurTok is @selector: the selector, a constant of type SEL */
 
 void ObjCFinish (void);
 /* At the end of the file, the records of the classes it implements */

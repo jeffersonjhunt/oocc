@@ -43,7 +43,7 @@ static const struct objc_method subim[] = {
     { SEL_add_C, (IMP) _i_ASub_add_C }, { SEL_twice_C, (IMP) _i_ASub_twice_C }, { SEL_point_C, (IMP) _i_ASub_point_C }
 };
 static const struct objc_method extraim[] = { { SEL_kind_C, (IMP) extra_kind }, { SEL_triple_C, (IMP) extra_triple } };
-static const struct objc_method subcm[] = { { SEL_load, (IMP) _c_ASub_load } };
+static const struct objc_method subcm[] = { { SEL_load, (IMP) _c_ASub_load }, { SEL_twice_C, (IMP) _c_ASub_twice_C } };
 static const struct objc_method extracm[] = { { SEL_version_C, (IMP) extra_version }, { SEL_load, (IMP) extra_load } };
 static const struct objc_method latecm[] = { { SEL_load, (IMP) late_load } };
 static const struct objc_method counterim[] = {
@@ -69,7 +69,7 @@ const struct objc_class BaseMeta = { &BaseMeta, Nil, "Base", basecm, 3, 0, &base
 const struct objc_class Base = { &BaseMeta, Nil, "Base", baseim, 4, 4, &basestate, baseprotos, 1 };
 const struct objc_class OtherMeta = { &OtherMeta, Nil, "Other", othercm, 1, 0, &otherstate, 0, 0 };
 const struct objc_class Other = { &OtherMeta, Nil, "Other", otherim, 2, 4, &otherstate, otherprotos, 1 };
-const struct objc_class ASubMeta = { &BaseMeta, &BaseMeta, "ASub", subcm, 1, 0, &substate, 0, 0 };
+const struct objc_class ASubMeta = { &BaseMeta, &BaseMeta, "ASub", subcm, 2, 0, &substate, 0, 0 };
 const struct objc_class ASub = { &ASubMeta, &Base, "ASub", subim, 3, 4, &substate, 0, 0 };
 const struct objc_class PlainMeta = { &BaseMeta, &BaseMeta, "Plain", 0, 0, 0, &plainstate, 0, 0 };
 const struct objc_class Plain = { &PlainMeta, &Base, "Plain", 0, 0, 4, &plainstate, 0, 0 };
@@ -263,6 +263,11 @@ int send_sum (id self, SEL sel, int n, ...)
 int super_add (id self, SEL sel, int x)
 {
     return ((int (*) (id, SEL, int)) lookup (&Base, sel)) (self, sel, x);
+}
+
+int super_count (id self, SEL sel, int x)
+{
+    return ((int (*) (id, SEL, int)) lookup (&BaseMeta, sel)) (self, sel, x);
 }
 
 struct pt super_point (id self, SEL sel, int k)

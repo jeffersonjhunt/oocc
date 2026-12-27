@@ -3,6 +3,7 @@
 ** records (spec/abi-65816.md section 14). base.c is its twin for the host's build. */
 
 #include <stdarg.h>
+#define OBJCTEST_IMPL
 #include "objctest.h"
 #import "classes.h"
 

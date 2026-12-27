@@ -16,11 +16,16 @@
 ** before C's constructors, Base's before ASub's (though the table of classes lists ASub first, by its name), the
 ** classes' before the categories', once each (Base's not again for Plain), with the class as self, and sending no
 ** +initialize. The host's build (host.c, base.c and asub.c) must print the same. Its exit code is the first check
-** that failed; all pass: 0. */
+** that failed; all pass: 0. oocc#117: built by cc65 as Objective-C (--objc), each send is a message expression, a
+** class method's receiver the class's name; the host's build compiles main() written with C calls to host.c's
+** messenger instead, its twin. */
 
 #include <stdio.h>
 #include <stdarg.h>
 #include "objctest.h"
+#ifdef __OBJC__
+#import "classes.h"
+#endif
 
 int base_inits, other_inits;
 id base_last;
@@ -171,6 +176,150 @@ void check (int n, int got, int want)
 #ifndef OBJC_ABORT     /* abort.c's program has its own main() */
 static struct objc_object base_obj, sub_obj, other_obj;
 
+#ifdef __OBJC__
+int main (void)
+{
+    static const char add[] = "add:";
+    const char __far *name;
+    id b, s, o, B, S, c, t;
+    struct counter_layout __far *cl;
+    struct tally_layout __far *tl;
+    struct pt p;
+    unsigned i;
+    int same;
+
+    base_obj.isa = BaseClass;
+    sub_obj.isa = SubClass;
+    other_obj.isa = OtherClass;
+    b = &base_obj;
+    s = &sub_obj;
+    o = &other_obj;
+    B = (id) BaseClass;
+    S = (id) SubClass;
+
+    check (1, base_inits, 0);
+    check (2, [b add: 1], 2);                                           /* a miss, after +initialize */
+    check (3, base_inits, 1);
+    check (4, base_last == B, 1);
+    check (5, [b add: 1], 2);                                           /* cached */
+    check (6, [s add: 1], 101);                                         /* overridden */
+    check (7, base_inits, 2);                                           /* Base's +initialize, for ASub */
+    check (8, base_last == S, 1);
+    check (9, [b kind: 2], 22);                                         /* the category's, in place of Base's */
+    check (10, [s kind: 2], 22);                                        /* and inherited */
+    check (11, [s kind: 2], 22);                                        /* cached */
+    check (12, [b triple: 3], 9);                                       /* added by the category */
+    check (13, [s triple: 4], 12);                                      /* and inherited */
+    check (14, [Base count: 5], 7);                                     /* a class method */
+    check (15, [ASub count: 5], 7);                                     /* inherited, from the metaclass */
+    check (113, [ASub twice: 5], 14);                                   /* super from a class method (R243-8) */
+    check (16, [B version: 1], 8);                                      /* the category's class method */
+    check (17, [S version: 2], 9);                                      /* and inherited */
+    check (18, other_inits, 0);
+    check (19, [o add: 1], 1001);                                       /* the other root */
+    check (20, [o add: 2], 1002);
+    check (21, other_inits, 1);                                         /* once */
+    check (22, base_inits, 2);                                          /* still */
+
+    _objc_flush ();
+    check (23, [s twice: 4], 10);                                       /* a super send, missed */
+    check (24, [s twice: 4], 10);                                       /* and cached */
+    p = [s point: 3];                                                   /* _stk, and a super send by _stk */
+    check (25, p.x * 100 + p.y * 10 + p.z, 469);
+    p = [s point: 5];
+    check (26, p.x * 100 + p.y * 10 + p.z, 715);
+    p = [b point: 2];
+    check (27, p.x * 100 + p.y * 10 + p.z, 246);
+    check (103, cached (BaseClass, OBJC_SEL (point_C)), 1);             /* a _stk send fills its entry */
+    check (28, [b sum: 3, 100, 20, 3], 123);                            /* variadic, by _stk */
+    check (29, [s sum: 2, 7, 8], 15);
+    check (30, [nil add: 1], 0);                                        /* nil */
+    check (31, base_inits * 10 + other_inits, 21);                      /* +initialize once a class, after a flush */
+
+    /* Base's entry for add: in the entry ASub's add: probes, and in Other's: a class's entry isn't another's */
+    check (32, [b add: 1], 2);
+    copyentry (SubClass, OBJC_SEL (add_C), BaseClass, OBJC_SEL (add_C));
+    check (33, [s add: 1], 101);
+    check (34, [b add: 1], 2);
+    copyentry (OtherClass, OBJC_SEL (add_C), BaseClass, OBJC_SEL (add_C));
+    check (35, [o add: 1], 1001);
+    /* and in the entry Base's kind: probes: a selector's entry isn't another's */
+    check (36, [b add: 1], 2);
+    copyentry (BaseClass, OBJC_SEL (kind_C), BaseClass, OBJC_SEL (add_C));
+    check (37, [b kind: 1], 21);
+
+    /* Each class by its name, from ld65's table of classes; and names that aren't one */
+    check (38, objc_getClass ("Base") == BaseClass, 1);
+    check (39, objc_getClass ("ASub") == SubClass, 1);
+    check (40, objc_getClass ("Other") == OtherClass, 1);
+    check (41, objc_getClass ("Su") == Nil, 1);
+    check (42, objc_getClass ("Extra") == Nil, 1);
+
+    /* The selector's name, from ld65's table */
+    name = sel_getName (OBJC_SEL (add_C));
+    same = 1;
+    for (i = 0; i < sizeof add; ++i) {
+        if (name[i] != add[i]) {
+            same = 0;
+        }
+    }
+    check (43, same, 1);
+
+    /* Protocols, from the records (oocc#183) */
+    check (44, conforms (BaseClass, AddingProtocol), 1);                /* adopted */
+    check (45, conforms (BaseClass, RootProtocol), 1);                  /* through Adding, and the category */
+    check (46, conforms (BaseClass, TriplingProtocol), 1);              /* through the category */
+    check (47, conforms (SubClass, AddingProtocol), 1);                 /* inherited */
+    check (48, conforms (SubClass, TriplingProtocol), 1);               /* and the category's */
+    check (49, conforms (OtherClass, RootProtocol), 1);
+    check (50, conforms (OtherClass, AddingProtocol), 0);
+    check (51, conforms (OtherClass, TriplingProtocol), 0);
+    check (52, protoconforms (AddingProtocol, RootProtocol), 1);
+    check (53, protoconforms (RootProtocol, AddingProtocol), 0);
+    check (54, SubClass->protocol_count * 10 + BaseClass->isa->protocol_count, 0);  /* none of their own */
+    check (55, namedas (AddingProtocol->name, "Adding") + namedas (RootProtocol->name, "Root") +
+               namedas (TriplingProtocol->name, "Tripling"), 3);
+    check (56, AddingProtocol->isa == Nil, 1);
+    check (57, sels (AddingProtocol->methods, AddingProtocol->method_count), 1);
+    check (58, sels (AddingProtocol->class_methods, AddingProtocol->class_method_count), 2);
+    check (59, sels (AddingProtocol->optional_methods, AddingProtocol->optional_method_count), 4);
+    check (60, sels (AddingProtocol->optional_class_methods, AddingProtocol->optional_class_method_count), 6);
+    check (61, sels (RootProtocol->methods, RootProtocol->method_count) * 10 + RootProtocol->class_method_count +
+               RootProtocol->optional_method_count + RootProtocol->optional_class_method_count +
+               RootProtocol->protocol_count, 30);
+    check (62, sels (TriplingProtocol->methods, TriplingProtocol->method_count), 5);
+
+    /* +load, before main() (oocc#183) */
+    check (63, load_seq, 1234);                                         /* Base, ASub, then the categories */
+    check (64, ctor_seq, 1234);                                         /* before C's constructors */
+    check (65, load_inits, 0);                                          /* no +initialize sent by them */
+    check (66, load_wrong, 0);                                          /* each with its class as self */
+
+    api ();
+
+    /* Instance variables by their bare names (oocc#186, R242-2), after api()'s checks (Counter's +initialize is Base's,
+    ** which counts): Counter's after Base's isa, Tally's after Counter's, where C's layout has them
+    */
+    c = class_createInstance (CounterClass, 0);
+    t = class_createInstance (TallyClass, 0);
+    check (104, CounterClass->instance_size == sizeof (struct counter_layout) &&
+                TallyClass->instance_size == sizeof (struct tally_layout), 1);
+    check (105, [c add: 5], 5);
+    check (106, [c add: 2], 7);                                         /* kept in the object */
+    check (107, [c kind: 100], 100 + 'c');                              /* a parameter hides count */
+    cl = (struct counter_layout __far *) c;
+    check (108, cl->count * 1000 + cl->tag, 7000 + 'c');
+    check (109, [t add: 3], 3);
+    check (110, [t add: 4], 4);
+    tl = (struct tally_layout __far *) t;
+    check (111, (int) tl->total * 100 + tl->last * 10 + tl->counter.count, 754);    /* 7, 4, and 2 * (3 + 4) */
+    check (112, [t kind: 1], 1);                                        /* Counter's, inherited: tag 0 */
+    object_dispose (c);
+    object_dispose (t);
+    return failed;
+}
+#else
+/* The host's twin: each send a call to host.c's messenger, by the prototype of the methods it reaches */
 int main (void)
 {
     static const char add[] = "add:";
@@ -206,6 +355,7 @@ int main (void)
     check (13, _objc_msgSend (s, OBJC_SEL (triple_C), 4), 12);          /* and inherited */
     check (14, _objc_msgSend (B, OBJC_SEL (count_C), 5), 7);            /* a class method */
     check (15, _objc_msgSend (S, OBJC_SEL (count_C), 5), 7);            /* inherited, from the metaclass */
+    check (113, _objc_msgSend (S, OBJC_SEL (twice_C), 5), 14);
     check (16, _objc_msgSend (B, OBJC_SEL (version_C), 1), 8);          /* the category's class method */
     check (17, _objc_msgSend (S, OBJC_SEL (version_C), 2), 9);          /* and inherited */
     check (18, other_inits, 0);
@@ -311,4 +461,5 @@ int main (void)
     object_dispose (t);
     return failed;
 }
+#endif
 #endif

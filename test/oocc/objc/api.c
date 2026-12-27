@@ -9,13 +9,17 @@
 ** send from C through objc_msg_lookup, cached, to nil, and to a method the receiver lacks. A method an object lacks:
 ** Other has a doesNotRecognizeSelector: of its own, sent for it by a send (by __objc_msgSend and by a _stk entry) and
 ** through the address the runtime gives. (Base has none, so the runtime says so and aborts: abort.c, a program of its
-** own, since the abort ends it.) The host's build (host.c) must print the same. */
+** own, since the abort ends it.) The host's build (host.c) must print the same. oocc#117: built by cc65 as
+** Objective-C (--objc), its sends are message expressions; the host's build, C calls to host.c's messenger. */
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <setjmp.h>
 #include "objctest.h"
+#ifdef __OBJC__
+#import "classes.h"
+#endif
 
 static jmp_buf back;
 static id dnr_self;
@@ -71,12 +75,20 @@ void api (void)
     check (67, obj != nil && obj->isa == BaseClass &&                           /* the 6 bytes past isa, zeroed */
                zeros (bytes, sizeof (struct objc_object), sizeof (struct objc_object) + 6), 1);
     bytes[sizeof (struct objc_object) + 5] = 0x5A;
-    check (68, _objc_msgSend (obj, OBJC_SEL (add_C), 4), 5);                  /* a send to it */
+#ifdef __OBJC__
+    check (68, [obj add: 4], 5);                                                 /* a send to it */
+#else
+    check (68, _objc_msgSend (obj, OBJC_SEL (add_C), 4), 5);
+#endif
     check (69, object_getClass (obj) == BaseClass && object_getClass (nil) == Nil, 1);
     check (70, class_createInstance (Nil, 0) == nil, 1);
     check (71, object_dispose (obj) == nil && object_dispose (nil) == nil, 1);
     obj = class_createInstance (SubClass, 0);
+#ifdef __OBJC__
+    check (72, obj != nil && obj->isa == SubClass && [obj add: 1] == 101, 1);
+#else
     check (72, obj != nil && obj->isa == SubClass && _objc_msgSend (obj, OBJC_SEL (add_C), 1) == 101, 1);
+#endif
     object_dispose (obj);
 
     /* A class's fields */
@@ -140,11 +152,19 @@ void api (void)
 
     /* A method an object lacks: Other's doesNotRecognizeSelector: */
     if (setjmp (back) == 0) {
-        _objc_msgSend (o, OBJC_SEL (triple_C), 1);                               /* by __objc_msgSend */
+#ifdef __OBJC__
+        [o triple: 1];                                                           /* by __objc_msgSend */
+#else
+        _objc_msgSend (o, OBJC_SEL (triple_C), 1);
+#endif
     }
     check (99, dnr_count == 1 && dnr_self == o && dnr_sel == OBJC_SEL (triple_C), 1);
     if (setjmp (back) == 0) {
-        p = send_point (o, OBJC_SEL (point_C), 1);                               /* by a _stk entry */
+#ifdef __OBJC__
+        p = [o point: 1];                                                        /* by a _stk entry */
+#else
+        p = send_point (o, OBJC_SEL (point_C), 1);
+#endif
         dnr_count += p.x;                                                        /* (not reached) */
     }
     check (100, dnr_count == 2 && dnr_self == o && dnr_sel == OBJC_SEL (point_C), 1);
