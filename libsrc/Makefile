@@ -12,7 +12,8 @@
 #   conio/                  conio stubs for programs that clear the screen or wait for a key
 #   objc/                   2.0's groundwork (oocc#117, #118, #183): the Objective-C messenger, its cache, its lookup,
 #                           the tables of classes and categories, +load, the records' layout symbol, and the object
-#                           API (oocc#184)
+#                           API (oocc#184); oocc#188: NSObject and NSAutoreleasePool, Objective-C (.m), built
+#                           with the rest
 #   crt0.s, rt816.s         the startup code and the runtime helpers the code generator calls (rt816ll.s: the
 #                           64-bit ones, oocc#123)
 #   setjmp.s                setjmp() and longjmp()
@@ -117,6 +118,9 @@ C_SRCS :=                                                                       
     $(wildcard conio/*.c)                                                                                     \
     $(wildcard objc/*.c)
 
+# Objective-C's (oocc#188): the Foundation's classes, NSObject and NSAutoreleasePool, a module each
+M_SRCS := $(wildcard objc/*.m)
+
 # Assembled once per model, but for the model-free rt816.s and rt816ll.s (MODEL_FREE), assembled once, into
 # MEDIUM's folder. rt816ll.s is the 64-bit helpers (oocc#123), a module of their own, linked only by a program
 # that calls them
@@ -126,7 +130,7 @@ S_SRCS := crt0.s rt816.s rt816ll.s setjmp.s sys/host.s string/memcpy.s string/me
 MODEL_FREE := rt816.s rt816ll.s
 
 # One object per source, named by its file (ar65 keeps modules by name, so no two sources share one)
-C_NAMES := $(notdir $(C_SRCS:.c=.o))
+C_NAMES := $(notdir $(C_SRCS:.c=.o)) $(notdir $(M_SRCS:.m=.o))
 S_NAMES := $(notdir $(S_SRCS:.s=.o))
 RT_OBJ  := $(WRK)/rt816.o
 RTLL_OBJ := $(WRK)/rt816ll.o
@@ -134,6 +138,7 @@ BIOS_OBJ := $(WRK2)/bios.o
 
 vpath %.c $(sort $(dir $(C_SRCS)))
 vpath %.s . sys string objc stdlib
+vpath %.m objc
 
 .PHONY: all lib mostlyclean clean install zip ooclib-srcs
 .SUFFIXES:
@@ -193,6 +198,10 @@ $(1)/%.o: %.c $(CC65) | $(1)
 
 $(1)/%.o: %.s | $(1)
 	$$(CA65) $(10) -o $$@ $$<
+
+$(1)/%.o: %.m $(CC65) | $(1)
+	$$(CC65) $$(CFLAGS) $(9) -o $(1)/$$*.s $$<
+	$$(CA65) -o $$@ $(1)/$$*.s
 
 # string/'s, by a static pattern rule: the .c rule above would find OOCLib's sources of the same names by vpath;
 # farmove.inc, which three of them include, rebuilds them all

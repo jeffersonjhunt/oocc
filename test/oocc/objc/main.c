@@ -20,11 +20,12 @@
 ** expression, a class method's receiver the class's name; the host's build compiles main() written with C calls to
 ** host.c's messenger instead, its twin. oocc#187: the categories and the protocols are from source, their records
 ** the front end's, each module with its own copy of a protocol's (so protocols are compared by name); then proto.m's
-** checks. */
+** checks. oocc#188: then NSObject's and NSAutoreleasePool's, nsobject.m's, refcount.m's and pool.m's (ns.h). */
 
 #include <stdio.h>
 #include <stdarg.h>
 #include "objctest.h"
+#include "ns.h"
 #ifdef __OBJC__
 #import "classes.h"
 #endif
@@ -323,6 +324,9 @@ int main (void)
     object_dispose (t);
 
     proto ();                                                           /* oocc#187 */
+    nsobject ();                                                        /* oocc#188 */
+    refcount ();
+    pool ();
     return failed;
 }
 #else
@@ -468,6 +472,9 @@ int main (void)
     object_dispose (t);
 
     proto ();                                                           /* oocc#187 */
+    nsobject ();                                                        /* oocc#188 */
+    refcount ();
+    pool ();
     return failed;
 }
 #endif

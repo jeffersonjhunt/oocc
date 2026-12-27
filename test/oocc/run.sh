@@ -107,7 +107,10 @@
 # and oldrecords.s, must exit 0: the front end's records of the classes, the categories and the protocols are the
 # ones written by hand before it, field by field (objc/records_match). oocc#117: main.c, api.c and abort.c are built
 # as Objective-C (--objc), each send a message expression (super, a struct result, a variadic method, nil, class
-# methods), and the host's build compiles them as C, each send a call to host.c's messenger.
+# methods), and the host's build compiles them as C, each send a call to host.c's messenger. oocc#188: with
+# nsobject.m, refcount.m and pool.m too, NSObject's methods, the counts of owners and the autorelease pools on the
+# library's NSObject and NSAutoreleasePool (objects freed, and the heap back where it was), against the host's
+# nsobject.c, refcount.c and pool.c, and foundation.c, the two classes in C.
 # test/oodos/abort.c (oocc#196) must end with 1 for abort() with no handler and with a handler that returns, 5 for
 # raise() with a handler that returns, 6 and 7 for a handler left by longjmp from abort() and raise(), and 1 for a
 # second abort() after the jump (the handler reset to SIG_DFL).
@@ -131,7 +134,8 @@
 # not defined, and that .c file with --objc 1; and test/oocc/err/objc_at.m must be refused, one error on each line it
 # marks (each '@' construct not built yet). oocc#186: test/oocc/err/objc_class.m must be refused, one error on each line
 # it marks (a class declared or implemented twice, a superclass with no @interface, a method with no declaration or
-# with other types, a C declaration in a class's body, an @interface in a function), one warning on each it marks WARN.
+# with other types, a C declaration in a class's body, an @interface in a function, oocc#188: instance variables in an
+# @implementation, braces inside them, skipped whole), one warning on each it marks WARN.
 # oocc#117: objc/send_order.m, send_id.m, selector_expr.m and init_bracket.m, message expressions, must each exit 0;
 # test/oocc/err/objc_send.m must be refused, one error on each line it marks ERR and one warning on each it marks WARN.
 # oocc#187: test/oocc/err/objc_proto.m too, for protocols and categories.
@@ -612,19 +616,26 @@ if ! { "$BIN/cc65" $MODEL $OOCC_OPT $INC -W -unused-param --objc -o "$W/objc-mai
         "$BIN/cc65" $MODEL $OOCC_OPT $INC -W -unused-param -o "$W/objc-base.s" "$C/base.m" &&
         "$BIN/cc65" $MODEL $OOCC_OPT $INC -W -unused-param -o "$W/objc-asub.s" "$C/asub.m" &&
         "$BIN/cc65" $MODEL $OOCC_OPT $INC -W -unused-param -o "$W/objc-proto.s" "$C/proto.m" &&
+        "$BIN/cc65" $MODEL $OOCC_OPT $INC -W -unused-param -o "$W/objc-nsobject.s" "$C/nsobject.m" &&
+        "$BIN/cc65" $MODEL $OOCC_OPT $INC -W -unused-param -o "$W/objc-refcount.s" "$C/refcount.m" &&
+        "$BIN/cc65" $MODEL $OOCC_OPT $INC -W -unused-param -o "$W/objc-pool.s" "$C/pool.m" &&
         "$BIN/ca65" -o "$W/objc-main.o" "$W/objc-main.s" &&
         "$BIN/ca65" -o "$W/objc-sub.o" "$W/objc-sub.s" &&
         "$BIN/ca65" -o "$W/objc-api.o" "$W/objc-api.s" &&
         "$BIN/ca65" -o "$W/objc-base.o" "$W/objc-base.s" &&
         "$BIN/ca65" -o "$W/objc-asub.o" "$W/objc-asub.s" &&
         "$BIN/ca65" -o "$W/objc-proto.o" "$W/objc-proto.s" &&
+        "$BIN/ca65" -o "$W/objc-nsobject.o" "$W/objc-nsobject.s" &&
+        "$BIN/ca65" -o "$W/objc-refcount.o" "$W/objc-refcount.s" &&
+        "$BIN/ca65" -o "$W/objc-pool.o" "$W/objc-pool.s" &&
         "$BIN/ca65" -o "$W/objc-baseclass.o" "$C/baseclass.s" &&
         "$BIN/ca65" -o "$W/objc-subclass.o" "$C/subclass.s" &&
         "$BIN/ld65" -C "$L/$CFGNAME.cfg" -o "$W/objc.bin" "$W/objc-main.o" "$W/objc-sub.o" "$W/objc-api.o" \
-            "$W/objc-base.o" "$W/objc-asub.o" "$W/objc-proto.o" "$W/objc-baseclass.o" "$W/objc-subclass.o" \
-            "$L/$LIBNAME.lib" &&
+            "$W/objc-base.o" "$W/objc-asub.o" "$W/objc-proto.o" "$W/objc-nsobject.o" "$W/objc-refcount.o" \
+            "$W/objc-pool.o" "$W/objc-baseclass.o" "$W/objc-subclass.o" "$L/$LIBNAME.lib" &&
         "${HOSTCC:-gcc}" -std=c99 -O1 -idirafter "$H/../../include" -o "$W/objc-host" "$C/main.c" "$C/sub.c" \
-            "$C/api.c" "$C/base.c" "$C/asub.c" "$C/proto.c" "$C/host.c"; } >"$W/objc.log" 2>&1; then
+            "$C/api.c" "$C/base.c" "$C/asub.c" "$C/proto.c" "$C/nsobject.c" "$C/refcount.c" "$C/pool.c" \
+            "$C/foundation.c" "$C/host.c"; } >"$W/objc.log" 2>&1; then
     echo "objc: the build failed: $(cat "$W/objc.log")"
     fail=$((fail + 1))
 else
@@ -679,6 +690,27 @@ else
         pass=$((pass + 1))
     fi
 fi
+# Objective-C (oocc#188), objc/unknown: a send of a selector nothing has, to an object of NSObject's subclass Lost,
+# reaches Lost's -doesNotRecognizeSelector:, then NSObject's, which names it and aborts, once (NSObject's missing,
+# or returning, and the runtime saying it again); to the class Lost (CLASS_SEND), the root's instance method, by the
+# root's metaclass's superclass: unknown.m's category of NSObject replacing it says so, then the same line once (the
+# runtime's own line has no marker)
+for k in object class; do
+    if [ "$k" = class ]; then
+        ONE_OPTS=-DCLASS_SEND
+        want=$(printf '%s\n%s' "NSObject (Marker)'s -doesNotRecognizeSelector:" "objc: Lost doesn't respond to vanish")
+    else
+        ONE_OPTS=
+        want=$(printf '%s\n%s' "Lost's -doesNotRecognizeSelector:" "objc: Lost doesn't respond to vanish")
+    fi
+    if one "$C/unknown.m" 1 && [ "$(grep -v '^Abnormal termination' "$W/unknown.out")" = "$want" ]; then
+        pass=$((pass + 1))
+    else
+        echo "objc/unknown ($k): said '$(cat "$W/unknown.out")', not '$want'"
+        fail=$((fail + 1))
+    fi
+done
+ONE_OPTS=
 # Objective-C (oocc#186), objc/records_match: the front end's records for base.m and asub.m are the ones written by
 # hand before it (oldrecords.s), field by field: records.c's program, linked with them (main.c without its main())
 if ! { "$BIN/cc65" $MODEL $OOCC_OPT $INC -W -unused-param -o "$W/objcr-records.s" "$C/records.c" &&
@@ -833,7 +865,8 @@ else
 fi
 # oocc#186: test/oocc/err/objc_class.m must be refused, one error on each line marked ERR (a class declared or
 # implemented twice, a superclass with no @interface, a method no @interface declares, one defined with other types
-# than its declaration's, a C declaration in a class's body, an @interface in a function) and one warning on each
+# than its declaration's, a C declaration in a class's body, an @interface in a function, oocc#188: instance
+# variables in an @implementation with braces inside them, skipped whole) and one warning on each
 # line marked WARN (a declared method never defined, a class pointer's const dropped), and no other message, writing
 # no output
 want=$(grep -n 'ERR \*/' "$H/err/objc_class.m" | cut -d: -f1 | tr '\n' ' ')
