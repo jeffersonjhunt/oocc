@@ -1087,6 +1087,25 @@ int DesignatorAhead (const Token* T)
 
 
 
+static int ElidedLBrack;        /* oocc#117: a level left a '[' after a comma for the braced one */
+
+
+
+static void ElidedMessage (void)
+/* oocc#117 (R243-2): at the braced level that takes it, the '[' a level whose
+** braces are elided left to it as a designator's (it sees no further than the
+** '['), if it begins a message instead: an error, since the message would be
+** taken as this level's element, not that level's
+*/
+{
+    if (ElidedLBrack && CurTok.Tok == TOK_LBRACK && !DesignatorAhead (&CurTok)) {
+        Error ("A message after ',' where an initializer's braces are elided is written in parentheses: ([...])");
+    }
+    ElidedLBrack = 0;
+}
+
+
+
 static void DesignatorStandard (void)
 /* oocc#122: designators are C99's, not C89's */
 {
@@ -1235,6 +1254,12 @@ static unsigned ParseArrayInit (Type* T, int* Braces, int AllowFlexibleMembers, 
         Count = 0;
         Max   = 0;
         while (CurTok.Tok != TOK_RCURLY) {
+            /* oocc#117 (R243-2): a message after a comma an inner level left
+            ** for this one, seen as a designator there
+            */
+            if (HasCurly) {
+                ElidedMessage ();
+            }
             /* Flexible array members cannot be initialized within an array.
             ** (Otherwise the size of each element may differ.)
             */
@@ -1273,6 +1298,7 @@ static unsigned ParseArrayInit (Type* T, int* Braces, int AllowFlexibleMembers, 
             }
             if (!HasCurly && DesignatorAhead (&NextTok)) {
                 /* oocc#122: a designator is the braced level's */
+                ElidedLBrack = NextTok.Tok == TOK_LBRACK;
                 break;
             }
             NextToken ();
@@ -1456,11 +1482,16 @@ static unsigned ParseStructInit (Type* T, int* Braces, int AllowFlexibleMembers,
         } else if (SkipComma && CurTok.Tok == TOK_COMMA && DesignatorAhead (&NextTok)) {
             if (!HasCurly) {
                 /* The braced level's */
+                ElidedLBrack = NextTok.Tok == TOK_LBRACK;
                 break;
             }
             NextToken ();
             SkipComma  = 0;
-            Designated = 1;
+            /* oocc#117 (R243-1): past the comma, the token after a '[' is
+            ** seen: a message is a member's value, not a designator
+            */
+            ElidedMessage ();
+            Designated = DesignatorAhead (&CurTok);
         } else if (!SkipComma && HasCurly && DesignatorAhead (&CurTok)) {
             Designated = 1;
         }

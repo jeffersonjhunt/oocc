@@ -1048,9 +1048,11 @@ static void LocalExpr (ExprDesc* E, SymEntry* Sym)
 
 
 
-static void PutArg (ExprDesc* A, const Type* T, unsigned* FrameSize)
+static void PutArg (ExprDesc* A, const Type* T, int Declared, unsigned* FrameSize)
 /* The argument A, converted to T, into the frame at *FrameSize, which grows
-** by its slot (as a variadic call's, FunctionArgListOpen)
+** by its slot (as a variadic call's, FunctionArgListOpen); if Declared (T a
+** declaration's parameter), a struct or union of 1, 2 or 4 bytes in its slot,
+** as a prototyped call's (FunctionArgList, R243-3)
 */
 {
     CGFlags Flags;
@@ -1059,7 +1061,7 @@ static void PutArg (ExprDesc* A, const Type* T, unsigned* FrameSize)
         LoadStructAddr (A);
         g_argframe_copy (CG_FarFlag (A->Type), SizeOf (A->Type), *FrameSize);
     } else {
-        if (IsClassStruct (A->Type) || (SizeOf (A->Type) > 4 && !IsRankLongLong (A->Type)) ||
+        if ((IsClassStruct (A->Type) && !Declared) || (SizeOf (A->Type) > 4 && !IsRankLongLong (A->Type)) ||
             SizeOf (A->Type) == 3) {
             g_todo ("an argument of this type");
         }
@@ -1071,6 +1073,25 @@ static void PutArg (ExprDesc* A, const Type* T, unsigned* FrameSize)
         g_argframe_put (Flags, *FrameSize);
     }
     *FrameSize += ArgSlot (A->Type);
+}
+
+
+
+static int ObjectPtr (const Type* T)
+/* True if T is an object's pointer: id, Class, or a class's (Name *) */
+{
+    return IsTypePtr (T) && IsClassStruct (T + 1) && IsObjCTag (GetESUTagSym (T + 1));
+}
+
+
+
+static int SameSendType (const Type* A, const Type* B)
+/* True if a send passes or returns A and B the same way: the same type, or
+** two objects' pointers, all far pointers (R243-5: a covariant override's
+** result, -(id) init and -(Sub *) init)
+*/
+{
+    return TypeCmp (A, B).C >= TC_EQUAL || (ObjectPtr (A) && ObjectPtr (B));
 }
 
 
@@ -1109,6 +1130,10 @@ static ObjCClass* ClassNamed (const char* Name)
 
 
 
+static int FromInit;     /* R243-7: ObjCMessageAhead took a '[' and a name for a message */
+
+
+
 int ObjCMessageAhead (void)
 /* True if CurTok, a '[' at the start of an initializer's element, begins a
 ** message expression rather than a designator, by the token after it (the
@@ -1121,6 +1146,7 @@ int ObjCMessageAhead (void)
     if (!ObjC || CurTok.Tok != TOK_LBRACK) {
         return 0;
     }
+    FromInit = 0;
     if (NextTok.Tok == TOK_LBRACK) {
         return 1;
     }
@@ -1131,7 +1157,8 @@ int ObjCMessageAhead (void)
         return 1;
     }
     Sym = FindSym (NextTok.Ident);
-    return Sym != 0 && (Sym->Flags & SC_CONST) != SC_CONST && !SymIsTypeDef (Sym);
+    FromInit = Sym != 0 && (Sym->Flags & SC_CONST) != SC_CONST && !SymIsTypeDef (Sym);
+    return FromInit;
 }
 
 
@@ -1146,7 +1173,10 @@ void ObjCMessage (ExprDesc* E)
     int             Typed = 0;      /* the receiver is of a class's type, or a class */
     StrBuf          Sel = AUTO_STRBUF_INITIALIZER;
     Collection      Used = STATIC_COLLECTION_INITIALIZER;   /* each argument's type, 0 if promoted */
+    Collection      UsedBy = STATIC_COLLECTION_INITIALIZER; /* the declaration that gave it */
     unsigned        FrameSize = 0;
+    int             InInit = FromInit;  /* begun in an initializer, a name after the '[' */
+    int             Bad = 0;            /* R243-7: taken for a designator, said */
     unsigned        Count = 0;
     int             Extra = 0;      /* the arguments after ", " */
     const ObjCDecl* D;
@@ -1157,6 +1187,7 @@ void ObjCMessage (ExprDesc* E)
     char            What;
     int             Missed;         /* a class-typed receiver's interface lacks it */
 
+    FromInit = 0;
     NextToken ();
     g_argframe_begin ();
 
@@ -1196,10 +1227,18 @@ void ObjCMessage (ExprDesc* E)
             Cls = FindClass (GetESUTagSym (R.Type + 1)->Name + 1);
             Typed = 1;
         } else if (!IsClassPtr (R.Type) && !ED_IsConstAbsInt (&R)) {
-            Error ("A message's receiver is an object or a class, not '%s'", GetFullTypeName (R.Type));
+            if (InInit && CurTok.Tok == TOK_RBRACK) {
+                /* R243-7: { [i] = 4 }, i a variable: the rule, said once */
+                Error ("In an Objective-C initializer, '[' and a variable begin a message, not a designator: "
+                       "a designator's index is a constant");
+                Bad = 1;
+            } else {
+                Error ("A message's receiver is an object or a class, not '%s'", GetFullTypeName (R.Type));
+            }
+            ED_MakeConstAbsInt (&R, 0);         /* nil: no more messages from it */
         }
     }
-    PutArg (&R, MadeType ("id"), &FrameSize);
+    PutArg (&R, MadeType ("id"), 1, &FrameSize);
     ED_PropagateFrom (E, &R);
     DoDeferred (SQP_KEEP_NONE, &R);
 
@@ -1233,7 +1272,8 @@ void ObjCMessage (ExprDesc* E)
             A.Flags |= E->Flags & E_MASK_KEEP_SUBEXPR;
             hie1 (&A);
             CollAppend (&Used, (void*) T);
-            PutArg (&A, T? T : StdConversion (A.Type), &FrameSize);
+            CollAppend (&UsedBy, (void*) (T? D : 0));
+            PutArg (&A, T? T : StdConversion (A.Type), T != 0, &FrameSize);
             ++Count;
             ED_PropagateFrom (E, &A);
             DoDeferred (SQP_KEEP_NONE, &A);
@@ -1245,7 +1285,7 @@ void ObjCMessage (ExprDesc* E)
             ED_Init (&A);
             A.Flags |= E->Flags & E_MASK_KEEP_SUBEXPR;
             hie1 (&A);
-            PutArg (&A, StdConversion (A.Type), &FrameSize);
+            PutArg (&A, StdConversion (A.Type), 0, &FrameSize);
             ++Extra;
             ED_PropagateFrom (E, &A);
             DoDeferred (SQP_KEEP_NONE, &A);
@@ -1254,8 +1294,17 @@ void ObjCMessage (ExprDesc* E)
     SB_Terminate (&Sel);
 
     if (SB_GetLen (&Sel) == 0) {
-        Error ("Message selector expected");
+        if (!Bad) {
+            Error ("Message selector expected");
+        }
         SkipMessage ();
+        if (Bad && CurTok.Tok == TOK_ASSIGN) {
+            /* The designator's "= value", skipped */
+            ExprDesc V;
+            NextToken ();
+            ED_Init (&V);
+            hie1 (&V);
+        }
         SB_AppendStr (&Sel, "?");
         SB_Terminate (&Sel);
     } else if (CurTok.Tok == TOK_RBRACK) {
@@ -1294,9 +1343,10 @@ void ObjCMessage (ExprDesc* E)
                 const ObjCDecl* O = CollConstAt (&AllDecls, I);
                 if (O != D && strcmp (O->Sel, D->Sel) == 0) {
                     unsigned K;
-                    int Same = TypeCmp (O->Ret, D->Ret).C >= TC_EQUAL && O->Variadic == D->Variadic;
+                    int Same = SameSendType (O->Ret, D->Ret) && O->Variadic == D->Variadic &&
+                               CollCount (&O->PTypes) == CollCount (&D->PTypes);
                     for (K = 0; Same && K < CollCount (&D->PTypes); ++K) {
-                        Same = TypeCmp (CollConstAt (&O->PTypes, K), CollConstAt (&D->PTypes, K)).C >= TC_EQUAL;
+                        Same = SameSendType (CollConstAt (&O->PTypes, K), CollConstAt (&D->PTypes, K));
                     }
                     if (!Same) {
                         Warning ("Declarations of '%s' disagree: the first, '%c[%s %s]', types the send",
@@ -1312,9 +1362,18 @@ void ObjCMessage (ExprDesc* E)
     if (D != 0) {
         for (I = 0; I < Count && I < CollCount (&D->PTypes); ++I) {
             const Type* T = CollConstAt (&Used, I);
-            if (T == 0 || TypeCmp (T, CollConstAt (&D->PTypes, I)).C < TC_EQUAL) {
-                Error ("Argument %u of '%s' was converted by another declaration than the one its selector "
-                       "names: give the receiver its class's type", I + 1, SB_GetConstBuf (&Sel));
+            const ObjCDecl* By = CollConstAt (&UsedBy, I);
+            if (T == 0 || !SameSendType (T, CollConstAt (&D->PTypes, I))) {
+                /* R243-4: an argument is converted when it is read, by the
+                ** first declaration whose selector begins with the keywords
+                ** so far (the guide's limit)
+                */
+                if (By != 0) {
+                    Error ("'%s' and '%s' give argument %u different types: it is converted by the first "
+                           "declaration whose selector begins with the keywords before it", By->Sel, D->Sel, I + 1);
+                } else {
+                    Error ("Argument %u of '%s' was read before a declaration gave its type", I + 1, D->Sel);
+                }
                 break;
             }
         }
@@ -1371,9 +1430,14 @@ void ObjCMessage (ExprDesc* E)
     }
     E->Type = Ret;
     E->Flags |= E_SIDE_EFFECTS;
+    if (Bad) {
+        /* What the initializer's element takes: 0, with no more messages */
+        ED_MakeConstAbsInt (E, 0);
+    }
 
     SB_Done (&Sel);
     DoneCollection (&Used);
+    DoneCollection (&UsedBy);
 }
 
 
