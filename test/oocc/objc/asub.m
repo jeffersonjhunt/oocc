@@ -15,6 +15,7 @@
     load_inits += base_inits + other_inits;
     load_wrong += self != SubClass;
 }
++ (int) twice: (int) x { return 2 * [super count: x]; }        /* super from a class method: Base's metaclass */
 - (int) add: (int) x { return x + 100; }
 - (int) twice: (int) x { return 2 * [super add: x]; }
 - (struct pt) point: (int) k

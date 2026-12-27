@@ -25,6 +25,7 @@
 
 @interface ASub : Base                  /* add: and point: overridden, declared by Base's alone (R242-1) */
 + (void) load;
++ (int) twice: (int) x;                 /* a class method's super send (oocc#117, R243-8) */
 - (int) twice: (int) x;
 @end
 

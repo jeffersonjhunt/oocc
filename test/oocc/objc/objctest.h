@@ -58,6 +58,7 @@ int _objc_msgSend (id self, SEL sel, int x);
 struct pt send_point (id self, SEL sel, int k);
 int send_sum (id self, SEL sel, int n, ...);
 int super_add (id self, SEL sel, int x);
+int super_count (id self, SEL sel, int x);
 struct pt super_point (id self, SEL sel, int k);
 #endif
 
@@ -86,6 +87,7 @@ void _c_Other_initialize (Class self, SEL _cmd);
 int _i_Other_add_C (id self, SEL _cmd, int x);
 void _i_Other_doesNotRecognizeSelector_C (id self, SEL _cmd, SEL missing);
 void _c_ASub_load (Class self, SEL _cmd);
+int _c_ASub_twice_C (Class self, SEL _cmd, int x);
 int _i_ASub_add_C (id self, SEL _cmd, int x);
 int _i_ASub_twice_C (id self, SEL _cmd, int x);
 struct pt _i_ASub_point_C (id self, SEL _cmd, int k);

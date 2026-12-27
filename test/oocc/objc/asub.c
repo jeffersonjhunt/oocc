@@ -12,6 +12,11 @@ void _c_ASub_load (Class self, SEL _cmd)
     load_inits += base_inits + other_inits;
     load_wrong += self != SubClass;
 }
+int _c_ASub_twice_C (Class self, SEL _cmd, int x)
+{
+    (void) _cmd;
+    return 2 * super_count ((id) self, OBJC_SEL (count_C), x);
+}
 int _i_ASub_add_C (id self, SEL _cmd, int x) { (void) self; (void) _cmd; return x + 100; }
 int _i_ASub_twice_C (id self, SEL _cmd, int x) { (void) _cmd; return 2 * super_add (self, OBJC_SEL (add_C), x); }
 struct pt _i_ASub_point_C (id self, SEL _cmd, int k)

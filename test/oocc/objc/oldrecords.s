@@ -15,7 +15,7 @@
         .import __c_Base_initialize, __c_Base_count_C, __c_Base_load
         .import __i_Base_add_C, __i_Base_kind_C, __i_Base_sum_C, __i_Base_point_C
         .import __c_Other_initialize, __i_Other_add_C, __i_Other_doesNotRecognizeSelector_C
-        .import __c_ASub_load, __i_ASub_add_C, __i_ASub_twice_C, __i_ASub_point_C
+        .import __c_ASub_load, __c_ASub_twice_C, __i_ASub_add_C, __i_ASub_twice_C, __i_ASub_point_C
         .import __sel_add_C, __sel_kind_C, __sel_sum_C, __sel_point_C, __sel_initialize, __sel_count_C, __sel_load
         .import __sel_doesNotRecognizeSelector_C, __sel_twice_C
 
@@ -57,7 +57,7 @@ old_OtherMeta:
 old_Other:
         class   old_OtherMeta, 0, othername, otherim, 2, 4, otherstate, otherprotos, 1
 old_SubMeta:
-        class   old_BaseMeta, old_BaseMeta, subname, subcm, 1, 0, substate, 0, 0
+        class   old_BaseMeta, old_BaseMeta, subname, subcm, 2, 0, substate, 0, 0
 old_Sub:
         class   old_SubMeta, old_Base, subname, subim, 3, 4, substate, 0, 0
 old_PlainMeta:
@@ -80,6 +80,7 @@ otherim:
         method  __sel_add_C, __i_Other_add_C
         method  __sel_doesNotRecognizeSelector_C, __i_Other_doesNotRecognizeSelector_C
 subcm:  method  __sel_load, __c_ASub_load
+        method  __sel_twice_C, __c_ASub_twice_C        ; oocc#117 (R243-8)
 subim:  method  __sel_add_C, __i_ASub_add_C
         method  __sel_twice_C, __i_ASub_twice_C
         method  __sel_point_C, __i_ASub_point_C

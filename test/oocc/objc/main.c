@@ -212,6 +212,7 @@ int main (void)
     check (13, [s triple: 4], 12);                                      /* and inherited */
     check (14, [Base count: 5], 7);                                     /* a class method */
     check (15, [ASub count: 5], 7);                                     /* inherited, from the metaclass */
+    check (113, [ASub twice: 5], 14);                                   /* super from a class method (R243-8) */
     check (16, [B version: 1], 8);                                      /* the category's class method */
     check (17, [S version: 2], 9);                                      /* and inherited */
     check (18, other_inits, 0);
@@ -354,6 +355,7 @@ int main (void)
     check (13, _objc_msgSend (s, OBJC_SEL (triple_C), 4), 12);          /* and inherited */
     check (14, _objc_msgSend (B, OBJC_SEL (count_C), 5), 7);            /* a class method */
     check (15, _objc_msgSend (S, OBJC_SEL (count_C), 5), 7);            /* inherited, from the metaclass */
+    check (113, _objc_msgSend (S, OBJC_SEL (twice_C), 5), 14);
     check (16, _objc_msgSend (B, OBJC_SEL (version_C), 1), 8);          /* the category's class method */
     check (17, _objc_msgSend (S, OBJC_SEL (version_C), 2), 9);          /* and inherited */
     check (18, other_inits, 0);
