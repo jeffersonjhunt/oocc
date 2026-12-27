@@ -15,6 +15,10 @@ struct pool_view {
     struct pool_view *outer;
 };
 
+struct trio {
+    int a, b, c;
+};
+
 static int d;                           /* tracked_deallocs at a case's start */
 static id made;                         /* retval ()'s object */
 
@@ -181,11 +185,121 @@ static int nestgoto (void)
     return mid;
 }
 
+static long retlong (void)
+{
+    id p = push ();
+
+    autoreleased ();
+    pop (p);
+    return 0x12345678L;
+}
+
+static char retchar (void)
+{
+    id p = push ();
+
+    autoreleased ();
+    pop (p);
+    return 'q';
+}
+
+static struct trio retstruct (void)
+{
+    id p = push ();
+    struct trio t;
+
+    autoreleased ();
+    t.a = 1;
+    t.b = 2;
+    t.c = 3;
+    pop (p);
+    return t;
+}
+
+static long long retll (void)
+{
+    id p = push ();
+
+    autoreleased ();
+    pop (p);
+    return 0x123456789ABCDEF0LL;
+}
+
+static int swleave (int k)
+{
+    int n = 0;
+
+    switch (k) {
+        case 1: {
+            id p = push ();
+            autoreleased ();
+            n = 1;
+            pop (p);
+            break;
+        }
+        default:
+            n = 2;
+    }
+    return n;
+}
+
+static int swinside (int k)
+{
+    int mid = -1;
+    id p = push ();
+
+    autoreleased ();
+    switch (k) {
+        case 1:
+            break;
+        default:
+            mid = 99;
+    }
+    mid = tracked_deallocs - d;
+    pop (p);
+    return mid;
+}
+
+static int docont (void)
+{
+    int i = 0, n = 0;
+
+    do {
+        id p = push ();
+        autoreleased ();
+        ++i;
+        if (i & 1) {
+            pop (p);
+            continue;
+        }
+        ++n;
+        pop (p);
+    } while (i < 4);
+    return n;
+}
+
+static int gowithin (int k)
+{
+    int mid = -1;
+    id p = push ();
+
+    autoreleased ();
+    if (k == 0) {
+        goto here;
+    }
+    mid = 99;
+here:
+    mid = tracked_deallocs - d;
+    pop (p);
+    return mid;
+}
+
 void arpool (void)
 {
     long h = heap_free ();
     int D = depth (), n;
     id t;
+    struct trio s;
 
     d = tracked_deallocs;
     falloff ();
@@ -221,4 +335,29 @@ void arpool (void)
     n = nestgoto ();
     check (157, n * 100 + (tracked_deallocs - d) * 10 + depth () - D, 130);
     check (158, heap_free () == h, 1);
+    d = tracked_deallocs;
+    n = retlong () == 0x12345678L;
+    check (159, n * 100 + (tracked_deallocs - d) * 10 + depth () - D, 110);
+    d = tracked_deallocs;
+    n = retchar () == 'q';
+    check (160, n * 100 + (tracked_deallocs - d) * 10 + depth () - D, 110);
+    d = tracked_deallocs;
+    s = retstruct ();
+    check (161, (s.a * 100 + s.b * 10 + s.c) * 100 + (tracked_deallocs - d) * 10 + depth () - D, 12310);
+    d = tracked_deallocs;
+    n = retll () == 0x123456789ABCDEF0LL;
+    check (162, n * 100 + (tracked_deallocs - d) * 10 + depth () - D, 110);
+    d = tracked_deallocs;
+    n = swleave (1);
+    check (163, n * 100 + (tracked_deallocs - d) * 10 + depth () - D, 110);
+    d = tracked_deallocs;
+    n = swinside (1);
+    check (164, n * 100 + (tracked_deallocs - d) * 10 + depth () - D, 10);
+    d = tracked_deallocs;
+    n = docont ();
+    check (165, n * 100 + (tracked_deallocs - d) * 10 + depth () - D, 240);
+    d = tracked_deallocs;
+    n = gowithin (0);
+    check (166, n * 100 + (tracked_deallocs - d) * 10 + depth () - D, 10);
+    check (167, heap_free () == h, 1);
 }
