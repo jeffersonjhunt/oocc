@@ -2517,9 +2517,15 @@ int ParseDecl (DeclSpec* Spec, Declarator* D, declmode_t Mode)
     TypeCopy (D->Type + D->Index, Spec->Type);
     D->Type[D->Index].C |= Q;
 
-    /* oocc#187: Foo<P> *'s protocols, on its pointer */
-    if (Spec->ObjCProtos != 0 && D->Index > 0 && IsTypePtr (D->Type + D->Index - 1)) {
-        D->Type[D->Index - 1].A.P = Spec->ObjCProtos;
+    /* oocc#187: Foo<P> *'s protocols, on its pointer; R246-4: with no pointer
+    ** on Foo (Foo<P> x, typedef Foo<P> T) they would be lost, so refused
+    */
+    if (Spec->ObjCProtos != 0) {
+        if (D->Index > 0 && IsTypePtr (D->Type + D->Index - 1)) {
+            D->Type[D->Index - 1].A.P = Spec->ObjCProtos;
+        } else {
+            Error ("Protocols on a class's name need a pointer on it: write 'Name<P> *'");
+        }
     }
 
     /* Use the storage class from the declspec */

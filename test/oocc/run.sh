@@ -869,8 +869,11 @@ fi
 # oocc#187: test/oocc/err/objc_proto.m must be refused, one error on each line marked ERR (@protocol (X) of a protocol
 # not declared, adopting one not declared, a protocol defined twice, a category of a class with no @interface, a
 # category's @implementation with no @interface of it, a category implemented twice, a category's method no @interface
-# declares) and one warning on each marked WARN (a send to id<P> or Foo<P> * that neither has, a required method an
-# @implementation doesn't define), and no other message, writing no output
+# declares; R246: declarations that disagree, protocols on a class's name with no pointer, a protocol adopted whose
+# definition isn't seen, a protocol adopting itself, instance variables in a category or a protocol, protocols on a
+# type neither id nor a class's) and one warning on each marked WARN (a send to id<P> or Foo<P> * that neither has, a
+# required method an @implementation doesn't define, none for one a category declares), and no other message, writing
+# no output
 want=$(grep -n 'ERR \*/' "$H/err/objc_proto.m" | cut -d: -f1 | tr '\n' ' ')
 wantw=$(grep -n 'WARN \*/' "$H/err/objc_proto.m" | cut -d: -f1 | tr '\n' ' ')
 msgs=$("$BIN/cc65" $INC -o "$W/err-objc_proto.s" "$H/err/objc_proto.m" 2>&1 || true)

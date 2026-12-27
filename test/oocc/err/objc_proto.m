@@ -4,8 +4,12 @@
 ** required method of an adopted protocol that the @implementation doesn't define (said on its @implementation's
 ** line); an error (ERR) for @protocol (X) of a protocol not declared, adopting one not declared, a protocol defined
 ** twice, a category of a class with no @interface, a category's @implementation with no @interface of the category,
-** a category implemented twice, and a category's method that no @interface declares. Nothing else is said: each
-** refused construct is skipped whole. */
+** a category implemented twice, and a category's method that no @interface declares. R246: no warning for a required
+** method a category of the class declares (it implements it, perhaps in another module); an error for declarations
+** of a selector that disagree, a class's and its protocol's; for protocols on a class's name with no pointer on it; for
+** a protocol adopted whose definition isn't seen, said on the @implementation's line; for a protocol adopting itself;
+** for instance variables in a category or a protocol; and for protocols on a type that is neither id nor a class's.
+** Nothing else is said: each refused construct is skipped whole. */
 
 #import <objc/objc.h>
 
@@ -75,3 +79,49 @@ int f (id<P> o, Foo<Q> *foo)
     (void) @protocol (X);                               /* ERR */
     return r;
 }
+
+@protocol Later
+- (int) later;
+@end
+
+@interface Bar <Later>
+@end
+
+@interface Bar (Impl)
+- (int) later;
+@end
+
+@implementation Bar                                     /* no warning: Bar (Impl) declares later */
+@end
+
+@protocol Wide
+- (long) wide: (long) x;
+@end
+
+@interface Narrow <Wide>
+- (int) wide: (int) x;                                  /* ERR */
+@end
+
+typedef Foo<Q> FooQ;                                    /* ERR */
+
+@protocol Fwd;
+
+@protocol Uses <Fwd>
+@end
+
+@interface User <Uses>
+@end
+
+@implementation User                                    /* ERR */
+@end
+
+@protocol Loop <Loop>                                   /* ERR */
+@end
+
+@interface Foo (Vars) { int v; }                        /* ERR */
+@end
+
+@protocol Bare { int v; }                               /* ERR */
+@end
+
+extern SEL<Q> sq;                                       /* ERR */

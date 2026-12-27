@@ -570,6 +570,30 @@ static int SameTypes (const ObjCDecl* D, const Type* Ret, const Collection* PTyp
 
 
 
+static int SameSendType (const Type* A, const Type* B);
+
+
+
+static int SameDeclTypes (const ObjCDecl* D, const Type* Ret, const Collection* PTypes, int Variadic)
+/* R246-3: true if a declaration of D's selector, its result Ret, parameters
+** PTypes and Variadic, is sent as D is: the same types, two objects'
+** pointers alike (SameSendType)
+*/
+{
+    unsigned I;
+    if (!SameSendType (D->Ret, Ret) || CollCount (&D->PTypes) != CollCount (PTypes) || D->Variadic != Variadic) {
+        return 0;
+    }
+    for (I = 0; I < CollCount (PTypes); ++I) {
+        if (!SameSendType (CollConstAt (&D->PTypes, I), CollConstAt (PTypes, I))) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+
+
 static void SkipMethod (void)
 /* After an error in a method: skip to its body or its ';', and past it */
 {
@@ -665,6 +689,27 @@ static void ParseMethod (ObjCClass* C, int Define)
                 Error ("Conflicting types for the method '%c%s'", What, SB_GetConstBuf (&Sel));
             }
         } else {
+            /* R246-3: a class's or a category's declaration and the one a
+            ** protocol it adopts gives, or (a category's) its class's, must
+            ** agree: a send may take either's prototype
+            */
+            const ObjCDecl* O = 0;
+            if (!C->IsProto) {
+                O = LookupInProtos (&C->Protos, IsClass, SB_GetConstBuf (&Sel), 0);
+                if (O == 0 && C->Of != 0) {
+                    O = LookupInClass (C->Of, IsClass, SB_GetConstBuf (&Sel), 0);
+                }
+            }
+            if (O != 0 && !SameDeclTypes (O, Ret, &PTypes, Variadic)) {
+                StrBuf A = AUTO_STRBUF_INITIALIZER;
+                StrBuf B = AUTO_STRBUF_INITIALIZER;
+                OwnerName (&A, O->Owner);
+                OwnerName (&B, C);
+                Error ("Declarations of '%c%s' disagree: '%s' and '%s' give it other types", What,
+                       SB_GetConstBuf (&Sel), SB_GetConstBuf (&A), SB_GetConstBuf (&B));
+                SB_Done (&A);
+                SB_Done (&B);
+            }
             D = xmalloc (sizeof (ObjCDecl));
             D->Sel = xstrdup (SB_GetConstBuf (&Sel));
             D->Ret = TypeDup (Ret);
@@ -925,9 +970,10 @@ static void AllProtos (Collection* All, const Collection* Protos)
 
 
 
-static void UseProto (ObjCClass* P)
+static void UseProto (ObjCClass* P, LineInfo* LI)
 /* oocc#187: the file writes P's record, a copy of its own, and those of the
-** protocols it adopts; one only declared ("@protocol P;") has none to write
+** protocols it adopts; one only declared ("@protocol P;") has none to write,
+** an error said at LI (R246-5: the @implementation's line, or the use's)
 */
 {
     unsigned I;
@@ -935,23 +981,24 @@ static void UseProto (ObjCClass* P)
         return;
     }
     if (!P->Declared) {
-        Error ("Cannot find the definition of the protocol '%s', whose record is needed here", P->Name);
+        LIError (EC_PARSER, LI, "Cannot find the definition of the protocol '%s', whose record is needed here",
+                 P->Name);
         return;
     }
     P->Used = 1;
     for (I = 0; I < CollCount (&P->Protos); ++I) {
-        UseProto (CollAt (&P->Protos, I));
+        UseProto (CollAt (&P->Protos, I), LI);
     }
 }
 
 
 
-static void UseProtos (ObjCClass* C)
+static void UseProtos (ObjCClass* C, LineInfo* LI)
 /* oocc#187: the records of the protocols the class or category C adopts */
 {
     unsigned I;
     for (I = 0; I < CollCount (&C->Protos); ++I) {
-        UseProto (CollAt (&C->Protos, I));
+        UseProto (CollAt (&C->Protos, I), LI);
     }
 }
 
@@ -1006,7 +1053,7 @@ static void ParseCategory (int Define)
         }
         if (CurTok.Tok == TOK_LCURLY) {
             Error ("A category can't add instance variables to '%s'", C->Name);
-            ObjCSkipPast (TOK_RCURLY);
+            ObjCSkipBalanced ();         /* the braces, whole */
         }
         K->Declared = 1;
         ParseBody (K, 0);
@@ -1022,7 +1069,7 @@ static void ParseCategory (int Define)
             return;
         }
         K->Implemented = 1;
-        UseProtos (K);
+        UseProtos (K, LI);
         ParseBody (K, 1);
         Unimplemented (K, LI);
     }
@@ -1072,7 +1119,7 @@ static void ParseProtocol (void)
     }
     if (CurTok.Tok == TOK_LCURLY) {
         Error ("A protocol has no instance variables");
-        ObjCSkipPast (TOK_RCURLY);
+        ObjCSkipBalanced ();         /* the braces, whole */
     }
     P->Declared = 1;
     ParseBody (P, 0);
@@ -1201,9 +1248,26 @@ static void ParseImplementation (void)
         ObjCSkipPast (TOK_RCURLY);
     }
     C->Implemented = 1;
-    UseProtos (C);
+    UseProtos (C, LI);
     ParseBody (C, 1);
     Unimplemented (C, LI);
+}
+
+
+
+static int InCategory (const ObjCClass* K, int IsClass, const char* Sel)
+/* R246-2: true if a category of the class K declares Sel (a class method's
+** if IsClass), which that category implements, here or in another module
+*/
+{
+    unsigned I;
+    for (I = 0; I < CollCount (&Categories); ++I) {
+        const ObjCClass* G = CollConstAt (&Categories, I);
+        if (G->Of == K && LookupIn (IsClass? &G->CDecls : &G->IDecls, Sel, 0) != 0) {
+            return 1;
+        }
+    }
+    return 0;
 }
 
 
@@ -1258,7 +1322,7 @@ static void Unimplemented (const ObjCClass* C, LineInfo* LI)
                 }
                 if (N < CollCount (Defs) || LookupIn (M? &C->CDecls : &C->IDecls, D->Sel, 0) != 0 ||
                     (C->Of != 0 && LookupIn (M? &K->CDecls : &K->IDecls, D->Sel, 0) != 0) ||
-                    LookupInClass (K->Super, M, D->Sel, 0) != 0) {
+                    InCategory (K, M, D->Sel) || LookupInClass (K->Super, M, D->Sel, 0) != 0) {
                     continue;
                 }
                 LIWarning (EC_PARSER, LI, "Method '%c%s' of the protocol '%s' is not defined in the @implementation "
@@ -1961,7 +2025,7 @@ void ObjCProtocolExpr (ExprDesc* E)
         if (P == 0) {
             Error ("Cannot find the protocol '%s'", CurTok.Ident);
         } else {
-            UseProto (P);
+            UseProto (P, UseLineInfo (GetDiagnosticLI ()));
             if (!P->Used) {
                 P = 0;
             }
