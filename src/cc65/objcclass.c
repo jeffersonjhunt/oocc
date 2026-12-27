@@ -2,7 +2,7 @@
 /*                                                                           */
 /*                                objcclass.c                                */
 /*                                                                           */
-/*    oocc: Objective-C classes from source, and their records (#186)        */
+/*    oocc: Objective-C classes, categories and protocols from source        */
 /*                                                                           */
 /* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE,                          */
 /* under the zlib licence (LICENSE).                                         */
@@ -32,8 +32,19 @@
 ** The names (spec/abi-65816.md section 14), each name mangled as a selector
 ** is ("_" written "__", ":" written "_C"): __OBJC_CLASS_Name, __OBJC_META_Name
 ** and __OBJC_STATE_Name; a method __i_Name_sel or __c_Name_sel (instance or
-** class), whose C name has one "_" fewer; a protocol's record, which the
-** front end doesn't write yet (step F), __OBJC_PROTOCOL_Name.
+** class), whose C name has one "_" fewer; a protocol's record,
+** __OBJC_PROTOCOL_Name.
+**
+** oocc#187 (step F): categories, "@interface Name (Cat)" and its
+** @implementation, each an entry of its own (Of its class), whose record,
+** __OBJC_CATEGORY_Name_Cat, is exported and marked .CONDES type 6, its
+** methods __i_Name_Cat_sel and __c_Name_Cat_sel; and protocols, "@protocol P
+** <Q> ... @optional ... @required ... @end", whose records are each module's
+** own copies, not exported, written for the protocols it uses (UseProto). A
+** send's declaration is looked for in a class's @interface, its categories'
+** and the protocols they adopt, then its superclass's (LookupInClass); a
+** receiver of type id<P> or Name<P> * (the list on its pointer's attribute,
+** Type.A.P) is typed by P's too.
 */
 
 
