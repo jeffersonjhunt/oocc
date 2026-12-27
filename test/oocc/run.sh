@@ -117,8 +117,8 @@
 # SearchPathBin). python3 starts them so, PATH an empty folder, each given 60 seconds.
 # Objective-C sources (oocc#185): test/oocc/objc/plain_m.m, plain C, built by cl65, must print and exit what it does
 # copied to a .c file; objc/import_once.m, a header #imported twice and #included after, must compile in Objective-C
-# and copied to a .c file in C, the header read once; objc/objc_macro.m must find __OBJC__ 1, and copied to a .c file
-# not defined; and test/oocc/err/objc_at.m must be refused, one error on each line it marks (each '@' construct).
+# and copied to a .c file in C, the header read once; objc/objc_macro.m must find __OBJC__ 1, copied to a .c file
+# not defined, and that .c file with --objc 1; and test/oocc/err/objc_at.m must be refused, one error on each line it marks (each '@' construct).
 # The checks that depend on neither the model nor -O (calls.s, HelperReads's names, emptydef.s, err/'s files, the
 # model options, --opt-off, the bare names) run once, in MEDIUM without OOCC_OPT; the others in every model, plain
 # and -O.
@@ -744,14 +744,15 @@ else
     echo "objc/import_once: the header was read again, or other messages: $msgs"
     fail=$((fail + 1))
 fi
-# oocc#185, objc/objc_macro: __OBJC__ is 1 for objc/objc_macro.m and not defined for it copied to objc_macro.c (its
-# #error stops the compile when the mode is wrong)
+# oocc#185, objc/objc_macro: __OBJC__ is 1 for objc/objc_macro.m, not defined for it copied to objc_macro.c, and 1
+# for that .c file with --objc (its #error stops the compile when the mode is wrong)
 cp "$H/objc/objc_macro.m" "$W/objc_macro.c"
 if msgs=$("$BIN/cc65" -DEXPECT=1 -o "$W/objc_macro-m.s" "$H/objc/objc_macro.m" 2>&1 &&
-        "$BIN/cc65" -DEXPECT=0 -o "$W/objc_macro-c.s" "$W/objc_macro.c" 2>&1) && [ -z "$msgs" ]; then
+        "$BIN/cc65" -DEXPECT=0 -o "$W/objc_macro-c.s" "$W/objc_macro.c" 2>&1 &&
+        "$BIN/cc65" --objc -DEXPECT=1 -o "$W/objc_macro-o.s" "$W/objc_macro.c" 2>&1) && [ -z "$msgs" ]; then
     pass=$((pass + 1))
 else
-    echo "objc/objc_macro: __OBJC__ is wrong for .m or for .c: $msgs"
+    echo "objc/objc_macro: __OBJC__ is wrong for .m, for .c, or for .c with --objc: $msgs"
     fail=$((fail + 1))
 fi
 # oocc#185: test/oocc/err/objc_at.m must be refused, one error on each line marked ERR (an Objective-C '@' construct,
