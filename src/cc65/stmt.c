@@ -56,6 +56,7 @@
 #include "locals.h"
 #include "loop.h"
 #include "objc.h"
+#include "objcpool.h"
 #include "pragma.h"
 #include "scanner.h"
 #include "seqpoint.h"
@@ -426,6 +427,7 @@ static StatementFlags ReturnStatement (void)
 {
     ExprDesc    Expr;
     int         ByAddr;
+    int         Value = 0;      /* oocc#248: a result in A and X */
 
     ED_Init (&Expr);
     NextToken ();
@@ -489,6 +491,7 @@ static StatementFlags ReturnStatement (void)
 
             /* Append deferred inc/dec at sequence point */
             DoDeferred (SQP_KEEP_EAX, &Expr);
+            Value = 1;
         }
 
     } else if (!F_HasVoidReturn (CurrentFunc) && !F_HasOldStyleIntRet (CurrentFunc)) {
@@ -497,6 +500,11 @@ static StatementFlags ReturnStatement (void)
 
     /* Mark the function as having a return statement */
     F_ReturnFound (CurrentFunc);
+
+    /* oocc#248: drain the @autoreleasepool blocks it leaves, its value made
+    ** first and kept
+    */
+    ObjCPoolExit (0, Value);
 
     /* Cleanup the stack in case we're inside a block with locals */
     g_space (StackPtr - F_GetTopLevelSP (CurrentFunc));
@@ -527,6 +535,9 @@ static StatementFlags BreakStatement (void)
         Error ("'break' statement not within loop or switch");
         return SF_NONE;
     }
+
+    /* oocc#248: drain the @autoreleasepool blocks it leaves */
+    ObjCPoolExit (L->Pool, 0);
 
     /* Correct the stack pointer if needed */
     g_space (StackPtr - L->StackPtr);
@@ -566,6 +577,9 @@ static StatementFlags ContinueStatement (void)
         Error ("'continue' statement not within a loop");
         return SF_NONE;
     }
+
+    /* oocc#248: drain the @autoreleasepool blocks it leaves */
+    ObjCPoolExit (L->Pool, 0);
 
     /* Correct the stackpointer if needed */
     g_space (StackPtr - L->StackPtr);
@@ -828,6 +842,28 @@ static StatementFlags CompoundStatement (int* PendingToken, struct SwitchCtrl* S
 
 
 
+static StatementFlags AutoreleasePoolStatement (int* PendingToken)
+/* oocc#248: @autoreleasepool and its block, a pool pushed on entry and
+** drained on every way out (objcpool.c)
+*/
+{
+    StatementFlags StmtFlags;
+
+    /* Skip @autoreleasepool */
+    NextToken ();
+    if (CurTok.Tok != TOK_LCURLY) {
+        Error ("'{' expected after @autoreleasepool");
+        return SF_NONE;
+    }
+
+    ObjCPoolEnter ();
+    StmtFlags = CompoundStatement (PendingToken, 0);
+    ObjCPoolLeave ((StmtFlags & SF_MASK_UNREACH) == SF_NONE);
+    return StmtFlags;
+}
+
+
+
 static StatementFlags Statement (int* PendingToken)
 /* Single-line statement */
 {
@@ -1058,6 +1094,10 @@ StatementFlags AnyStatement (int* PendingToken, struct SwitchCtrl* Switch)
 
         case TOK_LCURLY:
             StmtFlags = CompoundStatement (PendingToken, Switch);
+            break;
+
+        case TOK_AT_AUTORELEASEPOOL:
+            StmtFlags = AutoreleasePoolStatement (PendingToken);
             break;
 
         default:

@@ -186,6 +186,8 @@ struct DefOrRef {
     unsigned            Depth;
     unsigned            LateSP_Label;
     unsigned long       Block;          /* oocc 1.5: its block's SymTab->Serial */
+    struct ObjCPool*    Pool;           /* oocc#248: the @autoreleasepool block it is in, 0 for none */
+    unsigned            PoolLate;       /* oocc#248: a goto forward's word its label defines, 0 for none */
 };
 
 /* Symbol table entry */

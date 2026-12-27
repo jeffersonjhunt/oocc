@@ -52,6 +52,7 @@
 #include "stmt.h"
 #include "symtab.h"
 #include "goto.h"
+#include "objcpool.h"
 #include "unroll.h"
 
 
@@ -72,8 +73,13 @@ StatementFlags GotoStatement (void)
     /* Label name must follow */
     if (CurTok.Tok == TOK_IDENT) {
 
-        /* Add a new label symbol if we don't have one until now */
-        SymEntry* Entry = AddLabelSym (CurTok.Ident, SC_REF | SC_GOTO);
+        /* Add a new label symbol if we don't have one until now. oocc#248:
+        ** first, the drain of the @autoreleasepool blocks it leaves, while
+        ** their pools are where the goto is
+        */
+        SymEntry* Entry;
+        ObjCPoolGoto (CurTok.Ident);
+        Entry = AddLabelSym (CurTok.Ident, SC_REF | SC_GOTO);
 
         /* Jump to the label */
         g_jump (Entry->V.L.Label);

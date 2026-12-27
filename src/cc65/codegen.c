@@ -2703,6 +2703,18 @@ void g_initstatic (unsigned InitLabel, unsigned VarLabel, unsigned Size)
 
 
 
+void g_lateeq (unsigned Label, unsigned Val, unsigned FalseLabel)
+/* oocc#248: jump to FalseLabel unless the word at a data label (defined
+** later, a goto forward's) is Val; A isn't kept
+*/
+{
+    AddCodeLine ("lda %s", LocalDataLabelName (Label));
+    AddCodeLine ("cmp #$%04X", Val);
+    AddCodeLine ("jne %s", LocalLabelName (FalseLabel));
+}
+
+
+
 void g_lateadjustSP (unsigned Label)
 /* S += the word at a data label (a goto forward out of a block), keeping A */
 {

@@ -49,6 +49,7 @@
 #include "global.h"
 #include "litpool.h"
 #include "locals.h"
+#include "objcpool.h"
 #include "scanner.h"
 #include "stackptr.h"
 #include "standard.h"
@@ -575,6 +576,9 @@ void NewFunc (SymEntry* Func, FuncDesc* D)
 
     /* oocc#127: the counted loops -O2 unrolled, each in its form */
     UnrollFuncEnd ();
+
+    /* oocc#248: its @autoreleasepool blocks, which its labels pointed at */
+    ObjCPoolFuncEnd ();
 
     /* Emit references to imports/exports */
     EmitExternals ();

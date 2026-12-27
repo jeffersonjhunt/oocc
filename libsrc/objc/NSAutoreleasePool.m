@@ -7,6 +7,8 @@
 ** object a release autoreleases goes into the pool being drained (the
 ** innermost by then), which is drained until it holds none. Every block is
 ** freed with its pool, so a pool drained leaves the heap as it found it.
+** oocc#248: __objc_pool_push and __objc_pool_pop are the front end's, for
+** @autoreleasepool (spec/abi-65816.md section 14).
 */
 
 #include <stdio.h>
@@ -112,3 +114,28 @@ static NSAutoreleasePool* Inner;
 }
 
 @end
+
+
+
+/* oocc#248: an @autoreleasepool block's entry, a new pool, the innermost */
+id __objc_pool_push (void)
+{
+    return [[NSAutoreleasePool alloc] init];
+}
+
+
+
+/* oocc#248: a way out of the block: its pool drained, the ones inside it
+** first; nothing if it is no longer in the stack (drained already by a pool
+** it is inside, or never pushed: a full heap)
+*/
+void __objc_pool_pop (id pool)
+{
+    NSAutoreleasePool* p;
+
+    for (p = Inner; p != nil && p != pool; p = p->__outer) {
+    }
+    if (p != nil) {
+        [p drain];
+    }
+}

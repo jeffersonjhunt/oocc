@@ -40,6 +40,7 @@
 /* cc65 */
 #include "error.h"
 #include "loop.h"
+#include "objcpool.h"
 #include "stackptr.h"
 
 
@@ -72,6 +73,7 @@ LoopDesc* AddLoop (unsigned BreakLabel, unsigned ContinueLabel)
     L->BreakLabel       = BreakLabel;
     L->ContinueLabel    = ContinueLabel;
     L->Exits            = 0;
+    L->Pool             = ObjCPoolNow ();
 
     /* Insert it into the list */
     L->Next = LoopStack;

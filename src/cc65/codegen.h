@@ -482,6 +482,11 @@ void g_branch (unsigned Label);
 ** the label cannot be farther away from the branch than -128/+127 bytes.
 */
 
+void g_lateeq (unsigned Label, unsigned Val, unsigned FalseLabel);
+/* oocc#248: jump to FalseLabel unless the word at a data label (defined
+** later, a goto forward's) is Val; A isn't kept
+*/
+
 void g_lateadjustSP (unsigned label);
 /* Adjust stack based on non-immediate data */
 
