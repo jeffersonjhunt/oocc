@@ -45,7 +45,7 @@ static const struct objc_protocol PolygonCopy = {
 };
 const Proto host_polygon_copy = &PolygonCopy;
 
-const struct objc_class SquareMeta = { &SquareMeta, Nil, "Square", squarecm, 1, 0, &squarestate, 0, 0 };
+const struct objc_class SquareMeta = { &SquareMeta, &Square, "Square", squarecm, 1, 0, &squarestate, 0, 0 };
 const struct objc_class Square = {
     &SquareMeta, Nil, "Square", squareim, 2, sizeof (struct objc_object), &squarestate, squareprotos, 1
 };
