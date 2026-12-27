@@ -10,7 +10,8 @@
 ** order the target's tables have; it runs before main.c's constructor, as the runtime's (priority 32) runs before
 ** C's. And (oocc#184) the object API, as libsrc/objc/'s members do
 ** it: a method an object lacks sends doesNotRecognizeSelector: if its class has one, else says so and aborts;
-** selectors made at run time are numbered on from the table's. */
+** selectors made at run time are numbered on from the table's. oocc#188: and foundation.c's classes, NSObject's and
+** NSAutoreleasePool's, and nsobject.c's and refcount.c's, in its tables. */
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -22,6 +23,9 @@ extern const struct objc_class BaseMeta, Base, OtherMeta, Other, ASubMeta, ASub,
 extern const struct objc_class CounterMeta, Counter, TallyMeta, Tally;
 extern const struct objc_class Square, Cube;           /* proto.c's (oocc#187) */
 extern const struct objc_category Square_Tagging;
+extern const struct objc_class NSObject, NSAutoreleasePool;    /* foundation.c's (oocc#188) */
+extern const struct objc_class Car, Racer, Tracked, Vehicle;   /* nsobject.c's and refcount.c's */
+extern const struct objc_category Vehicle_Wheels;
 
 static struct objc_class_state basestate = { 0, &Base, 0 };
 static struct objc_class_state otherstate = { 0, &Other, 0 };
@@ -103,11 +107,19 @@ const Proto RootProtocol = &Root, AddingProtocol = &Adding, TriplingProtocol = &
 ** each class is at priority 7, the front end's, so ASub, by its name, comes before its superclass, whose +load must
 ** still be sent first (oocc#186)
 */
-static const Class classes[] = { &ASub, &Base, &Counter, &Cube, &Other, &Plain, &Square, &Tally };
-static const struct objc_category *const categories[] = { &Base_Extra, &Other_Late, &Square_Tagging };
+static const Class classes[] = {
+    &ASub, &Base, &Car, &Counter, &Cube, &NSAutoreleasePool, &NSObject, &Other, &Plain, &Racer, &Square, &Tally,
+    &Tracked, &Vehicle
+};
+static const struct objc_category *const categories[] = {
+    &Base_Extra, &Other_Late, &Square_Tagging, &Vehicle_Wheels
+};
 static const char *const names[] = {
-    0, "add:", "area:", "corners", "count:", "doesNotRecognizeSelector:", "family", "initialize", "kind:", "label",
-    "load", "point:", "sides", "sum:", "tag", "triple:", "twice:", "version:"
+    0, "add:", "addObject:", "alloc", "area:", "autorelease", "class", "conformsToProtocol:", "corners", "count:",
+    "dealloc", "doesNotRecognizeSelector:", "doors", "drain", "echo:", "family", "hash", "init", "initialize",
+    "isEqual:", "isKindOfClass:", "isMemberOfClass:", "kind:", "label", "load", "made", "me", "new",
+    "performSelector:", "performSelector:withObject:", "point:", "release", "respondsToSelector:", "retain",
+    "retainCount", "sides", "sum:", "superclass", "tag", "triple:", "twice:", "version:", "wheels"
 };
 
 static IMP search (const struct objc_method *m, unsigned n, SEL sel)

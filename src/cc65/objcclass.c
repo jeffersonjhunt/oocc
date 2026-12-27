@@ -44,7 +44,9 @@
 ** send's declaration is looked for in a class's @interface, its categories'
 ** and the protocols they adopt, then its superclass's (LookupInClass); a
 ** receiver of type id<P> or Name<P> * (the list on its pointer's attribute,
-** Type.A.P) is typed by P's too.
+** Type.A.P) is typed by P's too. oocc#188: a send to a class with no class
+** method of the selector takes the root's instance method (LookupForSend),
+** as the runtime finds it.
 */
 
 
@@ -1245,7 +1247,7 @@ static void ParseImplementation (void)
     }
     if (CurTok.Tok == TOK_LCURLY) {
         Error ("Instance variables belong in the @interface of '%s'", C->Name);
-        ObjCSkipPast (TOK_RCURLY);
+        ObjCSkipBalanced ();         /* the braces, whole (oocc#188) */
     }
     C->Implemented = 1;
     UseProtos (C, LI);
@@ -1476,6 +1478,25 @@ static int SelMatches (const ObjCDecl* D, const char* Sel, int Prefix)
 
 
 
+static const ObjCDecl* LookupForSend (const ObjCClass* C, int IsClass, const char* Sel, int Prefix)
+/* The declaration of Sel (as LookupInClass) a send to C's object, or if
+** IsClass to the class C, finds; oocc#188: for a class, the root's instance
+** method if no class method is declared, as the runtime finds it (a root's
+** metaclass's superclass is the root)
+*/
+{
+    const ObjCDecl* D = LookupInClass (C, IsClass, Sel, Prefix);
+    if (D == 0 && IsClass && C != 0) {
+        while (C->Super != 0) {
+            C = C->Super;
+        }
+        D = LookupInClass (C, 0, Sel, Prefix);
+    }
+    return D;
+}
+
+
+
 static const ObjCDecl* LookupAny (const char* Sel, int Prefix)
 /* The first declaration of Sel (or of a selector beginning with it) in the
 ** file, of any class, instance or class method; or 0
@@ -1501,7 +1522,7 @@ static const ObjCDecl* LookupSend (const ObjCClass* C, const Collection* Protos,
 ** they have none, the file's first
 */
 {
-    const ObjCDecl* D = C? LookupInClass (C, IsClass, Sel, Prefix) : 0;
+    const ObjCDecl* D = C? LookupForSend (C, IsClass, Sel, Prefix) : 0;
     if (D == 0 && Protos != 0) {
         D = LookupInProtos (Protos, IsClass, Sel, Prefix);
     }
@@ -1844,7 +1865,7 @@ void ObjCMessage (ExprDesc* E)
     D = 0;
     Missed = 0;
     if (Typed && (Cls != 0 || Protos != 0)) {
-        D = Cls? LookupInClass (Cls, IsClass, SB_GetConstBuf (&Sel), 0) : 0;
+        D = Cls? LookupForSend (Cls, IsClass, SB_GetConstBuf (&Sel), 0) : 0;
         if (D == 0 && Protos != 0) {
             D = LookupInProtos (Protos, IsClass, SB_GetConstBuf (&Sel), 0);
         }

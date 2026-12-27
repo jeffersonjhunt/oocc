@@ -4,7 +4,8 @@
 ** not at all), and a method defined in an @implementation with no declaration in its class's @interface or a
 ** superclass's (an override, declared by its superclass alone, is no error). R242-3: a method defined with types its
 ** declaration doesn't give; R242-4: a C declaration in a class's body, one error and the methods after it parsed;
-** R242-7: an @interface in a function. And one warning on each line marked WARN: a declared method never defined
+** R242-7: an @interface in a function; oocc#188: instance variables in a class's @implementation, braces inside
+** them, skipped as a whole, the method after them parsed. And one warning on each line marked WARN: a declared method never defined
 ** (R242-3), and a class pointer's const dropped (R242-5). */
 
 #include <objc/objc.h>
@@ -41,6 +42,17 @@
 
 @implementation Kite
 static int helper (int v) { return v + 1; }             /* ERR */
+- (int) sides { return 4; }
+@end
+
+@interface Rhombus : Shape
+@end
+
+@implementation Rhombus
+{                                                       /* ERR */
+    struct { int a; } inner;
+    int after;
+}
 - (int) sides { return 4; }
 @end
 
