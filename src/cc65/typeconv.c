@@ -50,6 +50,7 @@
 #include "loadexpr.h"
 #include "port32.h"
 #include "typecmp.h"
+#include "objcclass.h"
 #include "typeconv.h"
 
 
@@ -510,7 +511,11 @@ void TypeConversion (ExprDesc* Expr, const Type* NewType)
             ** Note: We additionally allow converting function pointers to and from
             **       void pointers, just with warnings.
             */
-            if (Result.C == TC_PTR_SIGN_DIFF) {
+            if (ObjCPtrConvertible (NewType, Expr->Type)) {
+                /* oocc#186: an Objective-C object pointer: id and Class to
+                ** and from any, a class's to its superclass's
+                */
+            } else if (Result.C == TC_PTR_SIGN_DIFF) {
                 /* Specific warning for pointer signedness difference */
                 if (IS_Get (&WarnPointerSign)) {
                     TypeCompatibilityDiagnostic (NewType, Expr->Type,
@@ -525,7 +530,7 @@ void TypeConversion (ExprDesc* Expr, const Type* NewType)
                 }
             }
 
-            if ((Result.F & TCF_PTR_QUAL_DIFF) != 0) {
+            if ((Result.F & TCF_PTR_QUAL_DIFF) != 0 && !ObjCPtrQualDropOk (NewType, Expr->Type)) {
                 /* Discarding qualifiers is a bad thing and we always warn */
                 TypeCompatibilityDiagnostic (NewType, Expr->Type,
                     0, "Pointer conversion to '%s' from '%s' discards qualifiers");

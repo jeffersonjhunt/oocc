@@ -2,16 +2,15 @@
 /* oocc#185: until each is built, every Objective-C '@' construct is refused, one error on the line marked ERR, and
 ** skipped whole (to its @end, its ';', or the end of its parentheses and braces), so that nothing in it is taken as C
 ** and the C between them gives no other message. A construct accepted silently would compile to nothing. R239-2: an
-** Objective-C string split in two, @"a" @"b", and a signed number, @-1, are one literal each. */
+** Objective-C string split in two, @"a" @"b", and a signed number, @-1, are one literal each. oocc#186 builds @class,
+** @interface and @implementation (err/objc_class.m has their errors): a @property in an @interface is still refused. */
 
-@class Foo, Bar;                                        /* ERR */
-
-@interface Foo : Bar                                    /* ERR */
+@interface Foo
 {
     int x;
 }
 - (int) m: (int) a;
-@property int y;
+@property int y;                                        /* ERR */
 @end
 
 @protocol P;                                            /* ERR */
@@ -20,10 +19,6 @@
 - (void) q;
 @optional
 - (void) r;
-@end
-
-@implementation Foo                                     /* ERR */
-- (int) m: (int) a { return a + x; }
 @end
 
 @compatibility_alias Baz Foo;                           /* ERR */

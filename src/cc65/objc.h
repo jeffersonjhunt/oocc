@@ -53,6 +53,14 @@ int ObjCExprAhead (void);
 ** literal), @selector, @encode or @protocol followed by '('
 */
 
+void ObjCSkipBalanced (void);
+/* If CurTok opens a group, '(', '[' or '{', skip it to its end, nested
+** groups in it, and the end
+*/
+
+void ObjCSkipPast (token_t End);
+/* Skip to End, outside any group, and past it */
+
 void ObjCRefuse (ObjCWhere Where, ExprDesc* E);
 /* CurTok is an '@' token: the construct it begins is refused, one error on
 ** its line, and skipped, so that nothing after it is taken as C. In an

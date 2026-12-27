@@ -73,6 +73,7 @@
 #include "macrotab.h"
 #include "output.h"
 #include "objc.h"
+#include "objcclass.h"
 #include "pragma.h"
 #include "preproc.h"
 #include "segments.h"
@@ -133,9 +134,11 @@ static void Parse (void)
             continue;
         }
 
-        /* oocc#185: an Objective-C '@' construct, refused for now */
+        /* oocc#185: an Objective-C '@' construct; oocc#186: @interface,
+        ** @implementation and @class are parsed, the rest refused for now
+        */
         if (TokIsObjC (&CurTok)) {
-            ObjCRefuse (OBJC_DECL, 0);
+            ObjCDeclaration ();
             continue;
         }
 
@@ -538,6 +541,9 @@ void Compile (const char* FileName)
 
         /* Ok, start the ball rolling... */
         Parse ();
+
+        /* oocc#186: the records of the Objective-C classes the file implements */
+        ObjCFinish ();
 
         /* Reset the BSS segment name to its default; so that the below strcmp()
         ** will work as expected, at the beginning of the list of variables

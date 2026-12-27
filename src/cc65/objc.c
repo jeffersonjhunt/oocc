@@ -141,7 +141,7 @@ int ObjCExprAhead (void)
 
 
 
-static void SkipBalanced (void)
+void ObjCSkipBalanced (void)
 /* If CurTok opens a group, '(', '[' or '{', skip it to its end, nested
 ** groups in it, and the end
 */
@@ -171,12 +171,12 @@ static void SkipBalanced (void)
 
 
 
-static void SkipPast (token_t End)
+void ObjCSkipPast (token_t End)
 /* Skip to End, outside any group, and past it */
 {
     while (CurTok.Tok != End && CurTok.Tok != TOK_CEOF) {
         if (CurTok.Tok == TOK_LPAREN || CurTok.Tok == TOK_LBRACK || CurTok.Tok == TOK_LCURLY) {
-            SkipBalanced ();
+            ObjCSkipBalanced ();
         } else {
             NextToken ();
         }
@@ -210,6 +210,11 @@ void ObjCRefuse (ObjCWhere Where, ExprDesc* E)
         Error ("Objective-C's '@' literals are not supported yet");
     } else if (Tok == TOK_AT_NAME) {
         Error ("Unknown Objective-C directive '@%s'", CurTok.Ident);
+    } else if (Tok == TOK_AT_INTERFACE || Tok == TOK_AT_IMPLEMENTATION || Tok == TOK_AT_CLASS) {
+        /* oocc#186: built, at file scope only (in a function or a class's
+        ** body, it is refused here)
+        */
+        Error ("Objective-C's '@%s' is allowed only at file scope", KeyName (Tok));
     } else {
         Error ("Objective-C's '@%s' is not supported yet", KeyName (Tok));
     }
@@ -236,7 +241,7 @@ void ObjCRefuse (ObjCWhere Where, ExprDesc* E)
                     NextToken ();
                 }
             } else if (CurTok.Tok == TOK_LPAREN || CurTok.Tok == TOK_LBRACK || CurTok.Tok == TOK_LCURLY) {
-                SkipBalanced ();
+                ObjCSkipBalanced ();
             } else if (CurTok.Tok != TOK_SEMI && CurTok.Tok != TOK_CEOF) {
                 NextToken ();
             }
@@ -244,18 +249,18 @@ void ObjCRefuse (ObjCWhere Where, ExprDesc* E)
 
         case TOK_AT_INTERFACE:
         case TOK_AT_IMPLEMENTATION:
-            SkipPast (TOK_AT_END);
+            ObjCSkipPast (TOK_AT_END);
             break;
 
         case TOK_AT_PROTOCOL:
             if (CurTok.Tok == TOK_LPAREN) {
                 /* @protocol (P), an expression */
-                SkipBalanced ();
+                ObjCSkipBalanced ();
             } else if (NextTok.Tok == TOK_SEMI || NextTok.Tok == TOK_COMMA) {
                 /* @protocol P; or @protocol P, Q; */
-                SkipPast (TOK_SEMI);
+                ObjCSkipPast (TOK_SEMI);
             } else {
-                SkipPast (TOK_AT_END);
+                ObjCSkipPast (TOK_AT_END);
             }
             break;
 
@@ -265,35 +270,35 @@ void ObjCRefuse (ObjCWhere Where, ExprDesc* E)
         case TOK_AT_SYNTHESIZE:
         case TOK_AT_DYNAMIC:
         case TOK_AT_THROW:
-            SkipPast (TOK_SEMI);
+            ObjCSkipPast (TOK_SEMI);
             break;
 
         case TOK_AT_SELECTOR:
         case TOK_AT_ENCODE:
         case TOK_AT_DEFS:
-            SkipBalanced ();
+            ObjCSkipBalanced ();
             break;
 
         case TOK_AT_SYNCHRONIZED:
-            SkipBalanced ();
-            SkipBalanced ();
+            ObjCSkipBalanced ();
+            ObjCSkipBalanced ();
             break;
 
         case TOK_AT_AUTORELEASEPOOL:
-            SkipBalanced ();
+            ObjCSkipBalanced ();
             break;
 
         case TOK_AT_TRY:
             /* @try { } @catch (...) { } ... @finally { } */
-            SkipBalanced ();
+            ObjCSkipBalanced ();
             while (CurTok.Tok == TOK_AT_CATCH) {
                 NextToken ();
-                SkipBalanced ();
-                SkipBalanced ();
+                ObjCSkipBalanced ();
+                ObjCSkipBalanced ();
             }
             if (CurTok.Tok == TOK_AT_FINALLY) {
                 NextToken ();
-                SkipBalanced ();
+                ObjCSkipBalanced ();
             }
             break;
 
@@ -301,9 +306,9 @@ void ObjCRefuse (ObjCWhere Where, ExprDesc* E)
         case TOK_AT_FINALLY:
             /* Without its @try */
             if (CurTok.Tok == TOK_LPAREN) {
-                SkipBalanced ();
+                ObjCSkipBalanced ();
             }
-            SkipBalanced ();
+            ObjCSkipBalanced ();
             break;
 
         default:

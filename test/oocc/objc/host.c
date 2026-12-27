@@ -1,13 +1,14 @@
 /* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
-/* oocc 2.0's groundwork (oocc#118): the host's build of main.c and sub.c. baseclass.s's and subclass.s's classes as C
-** data, laid out by <objc/objc.h>, and a runtime in C that finds a method as libsrc/objc/lookup.c does (at each
-** class, its categories' methods first, then its own, then up; +initialize first, once a class), with no cache.
-** The categories are linked by a constructor, as the runtime's are, which then sends +load as libsrc/objc/load.c does
-** (oocc#183): each class's own, a superclass's first, then each category's, in the order the target's tables have; it
-** runs before main.c's constructor, as the runtime's (priority 32) runs before C's. The protocols are baseclass.s's and
-** subclass.s's. And (oocc#184) the object API, as libsrc/objc/'s members do it: a method an object lacks sends
-** doesNotRecognizeSelector: if its class has one, else says so and aborts; selectors made at run time are numbered on
-** from the table's. */
+/* oocc 2.0's groundwork (oocc#118): the host's build of main.c, sub.c and api.c, with base.c and asub.c (base.m's
+** and asub.m's twins). The classes' records, the front end's from base.m and asub.m (oocc#186), and baseclass.s's
+** and subclass.s's categories, as C data, laid out by <objc/objc.h>, and a runtime in C that finds a method as
+** libsrc/objc/lookup.c does (at each class, its categories' methods first, then its own, then up; +initialize first,
+** once a class), with no cache. The categories are linked by a constructor, as the runtime's are, which then sends
+** +load as libsrc/objc/load.c does (oocc#183): each class's own, a superclass's first, then each category's, in the
+** order the target's tables have; it runs before main.c's constructor, as the runtime's (priority 32) runs before
+** C's. The protocols are baseclass.s's and subclass.s's. And (oocc#184) the object API, as libsrc/objc/'s members do
+** it: a method an object lacks sends doesNotRecognizeSelector: if its class has one, else says so and aborts;
+** selectors made at run time are numbered on from the table's. */
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -15,32 +16,40 @@
 #include <string.h>
 #include "objctest.h"
 
-extern const struct objc_class BaseMeta, Base, OtherMeta, Other, SubMeta, Sub, PlainMeta, Plain;
+extern const struct objc_class BaseMeta, Base, OtherMeta, Other, ASubMeta, ASub, PlainMeta, Plain;
+extern const struct objc_class CounterMeta, Counter, TallyMeta, Tally;
 
 static struct objc_class_state basestate = { 0, &Base, 0 };
 static struct objc_class_state otherstate = { 0, &Other, 0 };
-static struct objc_class_state substate = { 0, &Sub, 0 };
+static struct objc_class_state substate = { 0, &ASub, 0 };
 static struct objc_class_state plainstate = { 0, &Plain, 0 };
+static struct objc_class_state counterstate = { 0, &Counter, 0 };
+static struct objc_class_state tallystate = { 0, &Tally, 0 };
 static struct objc_category_state extrastate, latestate;
 
 static const struct objc_method basecm[] = {
-    { SEL_initialize, (IMP) base_initialize }, { SEL_count_C, (IMP) base_count }, { SEL_load, (IMP) base_load }
+    { SEL_initialize, (IMP) _c_Base_initialize }, { SEL_count_C, (IMP) _c_Base_count_C },
+    { SEL_load, (IMP) _c_Base_load }
 };
 static const struct objc_method baseim[] = {
-    { SEL_add_C, (IMP) base_add }, { SEL_kind_C, (IMP) base_kind }, { SEL_sum_C, (IMP) base_sum },
-    { SEL_point_C, (IMP) base_point }
+    { SEL_add_C, (IMP) _i_Base_add_C }, { SEL_kind_C, (IMP) _i_Base_kind_C }, { SEL_sum_C, (IMP) _i_Base_sum_C },
+    { SEL_point_C, (IMP) _i_Base_point_C }
 };
-static const struct objc_method othercm[] = { { SEL_initialize, (IMP) other_initialize } };
+static const struct objc_method othercm[] = { { SEL_initialize, (IMP) _c_Other_initialize } };
 static const struct objc_method otherim[] = {
-    { SEL_add_C, (IMP) other_add }, { SEL_doesNotRecognizeSelector_C, (IMP) other_dnr }
+    { SEL_add_C, (IMP) _i_Other_add_C }, { SEL_doesNotRecognizeSelector_C, (IMP) _i_Other_doesNotRecognizeSelector_C }
 };
 static const struct objc_method subim[] = {
-    { SEL_add_C, (IMP) sub_add }, { SEL_twice_C, (IMP) sub_twice }, { SEL_point_C, (IMP) sub_point }
+    { SEL_add_C, (IMP) _i_ASub_add_C }, { SEL_twice_C, (IMP) _i_ASub_twice_C }, { SEL_point_C, (IMP) _i_ASub_point_C }
 };
 static const struct objc_method extraim[] = { { SEL_kind_C, (IMP) extra_kind }, { SEL_triple_C, (IMP) extra_triple } };
-static const struct objc_method subcm[] = { { SEL_load, (IMP) sub_load } };
+static const struct objc_method subcm[] = { { SEL_load, (IMP) _c_ASub_load } };
 static const struct objc_method extracm[] = { { SEL_version_C, (IMP) extra_version }, { SEL_load, (IMP) extra_load } };
 static const struct objc_method latecm[] = { { SEL_load, (IMP) late_load } };
+static const struct objc_method counterim[] = {
+    { SEL_add_C, (IMP) _i_Counter_add_C }, { SEL_kind_C, (IMP) _i_Counter_kind_C }
+};
+static const struct objc_method tallyim[] = { { SEL_add_C, (IMP) _i_Tally_add_C } };
 
 static const struct objc_protocol Root, Adding, Tripling;
 static const SEL rootm[] = { SEL_kind_C };
@@ -60,23 +69,32 @@ const struct objc_class BaseMeta = { &BaseMeta, Nil, "Base", basecm, 3, 0, &base
 const struct objc_class Base = { &BaseMeta, Nil, "Base", baseim, 4, 4, &basestate, baseprotos, 1 };
 const struct objc_class OtherMeta = { &OtherMeta, Nil, "Other", othercm, 1, 0, &otherstate, 0, 0 };
 const struct objc_class Other = { &OtherMeta, Nil, "Other", otherim, 2, 4, &otherstate, otherprotos, 1 };
-const struct objc_class SubMeta = { &BaseMeta, &BaseMeta, "Sub", subcm, 1, 0, &substate, 0, 0 };
-const struct objc_class Sub = { &SubMeta, &Base, "Sub", subim, 3, 4, &substate, 0, 0 };
+const struct objc_class ASubMeta = { &BaseMeta, &BaseMeta, "ASub", subcm, 1, 0, &substate, 0, 0 };
+const struct objc_class ASub = { &ASubMeta, &Base, "ASub", subim, 3, 4, &substate, 0, 0 };
 const struct objc_class PlainMeta = { &BaseMeta, &BaseMeta, "Plain", 0, 0, 0, &plainstate, 0, 0 };
 const struct objc_class Plain = { &PlainMeta, &Base, "Plain", 0, 0, 4, &plainstate, 0, 0 };
+const struct objc_class CounterMeta = { &BaseMeta, &BaseMeta, "Counter", 0, 0, 0, &counterstate, 0, 0 };
+const struct objc_class Counter = {
+    &CounterMeta, &Base, "Counter", counterim, 2, sizeof (struct counter_layout), &counterstate, 0, 0
+};
+const struct objc_class TallyMeta = { &BaseMeta, &CounterMeta, "Tally", 0, 0, 0, &tallystate, 0, 0 };
+const struct objc_class Tally = {
+    &TallyMeta, &Counter, "Tally", tallyim, 1, sizeof (struct tally_layout), &tallystate, 0, 0
+};
 static const struct objc_category Base_Extra = {
     &Base, "Extra", extraim, 2, extracm, 2, &extrastate, extraprotos, 2
 };
 static const struct objc_category Other_Late = { &Other, "Late", 0, 0, latecm, 1, &latestate, 0, 0 };
 
-const Class BaseClass = &Base, SubClass = &Sub, OtherClass = &Other, PlainClass = &Plain;
+const Class BaseClass = &Base, SubClass = &ASub, OtherClass = &Other, PlainClass = &Plain;
+const Class CounterClass = &Counter, TallyClass = &Tally;
 const Proto RootProtocol = &Root, AddingProtocol = &Adding, TriplingProtocol = &Tripling, RootCopyProtocol = &RootCopy;
 
 /* In the order of the target's tables: ld65 sorts by priority, then by name, both increasing (src/ld65/condes.c);
-** subclass.s gives Sub and Plain priority 1, the others 7, so two subclasses come before their superclass, whose
-** +load must still be sent first
+** each class is at priority 7, the front end's, so ASub, by its name, comes before its superclass, whose +load must
+** still be sent first (oocc#186)
 */
-static const Class classes[] = { &Plain, &Sub, &Base, &Other };
+static const Class classes[] = { &ASub, &Base, &Counter, &Other, &Plain, &Tally };
 static const struct objc_category *const categories[] = { &Base_Extra, &Other_Late };
 static const char *const names[] = {
     0, "add:", "count:", "doesNotRecognizeSelector:", "initialize", "kind:", "load", "point:", "sum:", "triple:",
