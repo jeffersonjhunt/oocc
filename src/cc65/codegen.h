@@ -616,6 +616,12 @@ const char* g_tmpname (void);
 unsigned g_tmpspace (unsigned Size);
 void g_tmpspaceaddr (unsigned At);
 void g_tmpfree (void);
+/* oocc#213: a block-scope compound literal's object */
+unsigned g_tmplit (unsigned Size);
+void g_inittmp (unsigned Label, unsigned At, unsigned Size);
+unsigned g_tmplitbegin (void);
+void g_puttmp (CGFlags Flags, unsigned Id, unsigned Offs);
+void g_tmplitplace (unsigned Id, unsigned At);
 /* 1.5: the bytes of data defined so far */
 unsigned long g_databytes (void);
 

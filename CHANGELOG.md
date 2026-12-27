@@ -15,6 +15,12 @@ tag's Gitea release.
   check wanted a 1-byte argument after its promotion to `int`; now a `char`, a `short` or an `int` is right, promoted
   and converted back as C says, and only a wider integer (`long`, `long long`) or what isn't an integer warns.
   `test/oocc/err/hhfmt.c`.
+- **A compound literal in a function has automatic storage** (oocc#213), as C99 has it: each call of the function
+  has its own object. It was one static object, set again at each evaluation (oocc#122's D1), so a recursive call,
+  or an interrupt handler, that evaluated the same literal changed the object an outer call still held. Its object
+  is now in the function's frame of temporaries, a place of its own for the whole call, wherever in an expression
+  the literal is (an argument after others pushed too). The guide's note of the difference is gone.
+  `test/oocc/c/cliteral_recursive.c`, `test/oocc/c/cliteral_far.c`.
 - **CC65.816 compiles compare-rev12.c and compare-rev31.c at `-O` in time** (oocc#212): AWidths, which the -O passes
   ask where A is 8 bits wide, searched the whole function for every branch's target, so the cost grew with the
   cube of the function's size and CC65.816 on the OO-2 ran past `test/oodos/cc.sh`'s limit of 40,000 million cycles.
