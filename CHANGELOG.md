@@ -1,32 +1,7 @@
 # Changelog
 
-oocc's releases, newest first, and what has changed on main since the last. Each release's full notes are on its
-tag's Gitea release.
-
-## Unreleased
-
-- **A designator may name a member of an anonymous struct or union** (oocc#221): `.b` in `struct s { int a; union {
-  int b; char c; }; } x = { .b = 1 };` was refused, "has no member named"; it now names `b`, through anonymous
-  members nested in each other too, and the elements after it go on in the anonymous member, as in C11 and gcc.
-- **`printf`'s `#` on `o`** (oocc#218): `%#.0o` of 0 printed nothing, and `%#.5o` of 8 printed `000010`, a `0` before
-  the precision's zeros; `#` now raises the precision so that the first digit is 0, as C says: `0` and `00010`, for
-  `o`, `lo` and `llo`. `test/oocc/c/llprintf.c`.
-- **The format warning's `hh`** (oocc#219): `%hhd`, `%hhu` and `%hhx` warned on every argument, a `char` too, as the
-  check wanted a 1-byte argument after its promotion to `int`; now a `char`, a `short` or an `int` is right, promoted
-  and converted back as C says, and only a wider integer (`long`, `long long`) or what isn't an integer warns.
-  `test/oocc/err/hhfmt.c`.
-- **A compound literal in a function has automatic storage** (oocc#213), as C99 has it: each call of the function
-  has its own object. It was one static object, set again at each evaluation (oocc#122's D1), so a recursive call,
-  or an interrupt handler, that evaluated the same literal changed the object an outer call still held. Its object
-  is now in the function's frame of temporaries, a place of its own for the whole call, wherever in an expression
-  the literal is (an argument after others pushed too). The guide's note of the difference is gone.
-  `test/oocc/c/cliteral_recursive.c`, `test/oocc/c/cliteral_far.c`.
-- **CC65.816 compiles compare-rev12.c and compare-rev31.c at `-O` in time** (oocc#212): AWidths, which the -O passes
-  ask where A is 8 bits wide, searched the whole function for every branch's target, so the cost grew with the
-  cube of the function's size and CC65.816 on the OO-2 ran past `test/oodos/cc.sh`'s limit of 40,000 million cycles.
-  It now looks only inside the 8-bit stretches. The code made is unchanged. `test/oodos/cc.sh` sizes each batch's
-  volume by what it holds, the tree, the two programs and twice the largest batch's output, as the guess of three
-  times the tree had outgrown the card's free space.
+oocc's releases, newest first. Until its release, each change's entry is a fragment in
+[changelog.d/](changelog.d/README.md), one file a change; the release gathers them here under its heading.
 
 ## 1.14.0 (2026-12-26, tag `oocc-1.14.0`)
 
