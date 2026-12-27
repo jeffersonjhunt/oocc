@@ -113,6 +113,15 @@ static const char* KeyName (token_t Tok)
 
 
 
+static int IsBoxedName (const char* Name)
+/* R239-5: true if '@' and Name is a boxed literal, @YES, @NO, @true or @false */
+{
+    return strcmp (Name, "YES") == 0 || strcmp (Name, "NO") == 0 ||
+           strcmp (Name, "true") == 0 || strcmp (Name, "false") == 0;
+}
+
+
+
 int ObjCExprAhead (void)
 /* True if CurTok, an '@' token, begins an expression's operand: '@' (a
 ** literal), @selector, @encode or @protocol followed by '('
@@ -196,6 +205,9 @@ void ObjCRefuse (ObjCWhere Where, ExprDesc* E)
         }
     } else if (Tok == TOK_AT_END) {
         Error ("'@end' without its '@interface', '@implementation' or '@protocol'");
+    } else if (Tok == TOK_AT_NAME && IsBoxedName (CurTok.Ident)) {
+        /* R239-5: @YES, @NO, @true, @false: boxed literals */
+        Error ("Objective-C's '@' literals are not supported yet");
     } else if (Tok == TOK_AT_NAME) {
         Error ("Unknown Objective-C directive '@%s'", CurTok.Ident);
     } else {
@@ -207,9 +219,22 @@ void ObjCRefuse (ObjCWhere Where, ExprDesc* E)
     switch (Tok) {
 
         case TOK_AT:
-            /* @"...", @[...], @{...}, @(...), @42 */
+            /* @"...", @[...], @{...}, @(...), @42, @-1; R239-2: adjacent
+            ** strings, @"a" @"b", one literal as in C
+            */
             if (CurTok.Tok == TOK_SCONST || CurTok.Tok == TOK_WCSCONST) {
                 NextToken ();
+                while (CurTok.Tok == TOK_AT &&
+                       (NextTok.Tok == TOK_SCONST || NextTok.Tok == TOK_WCSCONST)) {
+                    NextToken ();
+                    NextToken ();
+                }
+            } else if (CurTok.Tok == TOK_MINUS || CurTok.Tok == TOK_PLUS) {
+                /* A signed number */
+                NextToken ();
+                if (CurTok.Tok != TOK_SEMI && CurTok.Tok != TOK_CEOF) {
+                    NextToken ();
+                }
             } else if (CurTok.Tok == TOK_LPAREN || CurTok.Tok == TOK_LBRACK || CurTok.Tok == TOK_LCURLY) {
                 SkipBalanced ();
             } else if (CurTok.Tok != TOK_SEMI && CurTok.Tok != TOK_CEOF) {

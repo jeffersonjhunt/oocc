@@ -895,10 +895,12 @@ int main (int argc, char* argv[])
         AbEnd ("No input files");
     }
 
-    /* oocc#185: a .m file is Objective-C */
+    /* oocc#185: a .m file is Objective-C (not .M, which is Objective-C++ to
+    ** gcc and clang: R239-6)
+    */
     {
         const char* Ext = FindExt (InputFile);
-        if (Ext != 0 && (strcmp (Ext, ".m") == 0 || strcmp (Ext, ".M") == 0)) {
+        if (Ext != 0 && strcmp (Ext, ".m") == 0) {
             ObjC = 1;
         }
     }

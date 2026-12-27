@@ -46,6 +46,7 @@
 #include "fname.h"
 #include "print.h"
 #include "strbuf.h"
+#include "strutil.h"
 #include "xmalloc.h"
 
 /* cc65 */
@@ -271,6 +272,57 @@ static void FreeAFile (AFile* AF)
 
 
 
+static int SameFile (const char* A, const char* B)
+/* oocc#185 (R239-1): true if the paths A and B name the same file, however
+** they are spelt ("h.h", "./h.h", "sub/../h.h", a link): by its device and
+** inode where the system has them; on Windows, and on OODOS (whose inode is an
+** entry's ID on its volume, every volume's device 0), by the full path, which
+** names the volume too
+*/
+{
+    char* FA;
+    char* FB;
+    int   Same;
+#if !defined(_WIN32) && !defined(__OOCC__)
+    struct stat SA, SB;
+    if (FileStat (A, &SA) != 0 || FileStat (B, &SB) != 0) {
+        return 0;
+    }
+    if (SA.st_ino != 0 && SB.st_ino != 0) {
+        return SA.st_dev == SB.st_dev && SA.st_ino == SB.st_ino;
+    }
+#endif
+    FA = FullPath (A);
+    FB = FullPath (B);
+#if defined(_WIN32) || defined(__OOCC__)
+    Same = FA != 0 && FB != 0 && StrCaseCmp (FA, FB) == 0;
+#else
+    Same = FA != 0 && FB != 0 && strcmp (FA, FB) == 0;
+#endif
+    free (FA);
+    free (FB);
+    return Same;
+}
+
+
+
+static IFile* FindOnce (const char* Name, int Import)
+/* oocc#185: the file Name names, by any spelling, if it is not to be read
+** again: #imported before (Once), or, for an #import, read before
+*/
+{
+    unsigned I;
+    for (I = 0; I < CollCount (&IFiles); ++I) {
+        IFile* IF = (IFile*) CollAt (&IFiles, I);
+        if ((IF->Once || (Import && IF->Usage > 0)) && SameFile (Name, IF->Name)) {
+            return IF;
+        }
+    }
+    return 0;
+}
+
+
+
 static IFile* FindFile (const char* Name)
 /* Find the file with the given name in the list of all files. Since the list
 ** is not large (usually less than 10), I don't care about using hashes or
@@ -361,16 +413,19 @@ void OpenIncludeFile (const char* Name, InputType IT, int Import)
     ** has an include guard, check for the include guard before opening the
     ** file.
     */
-    IF = FindFile (N);
-    if (IF == 0) {
-        IF = NewIFile (N, IT);
-    } else if (IF->Once || (Import && IF->Usage > 0)) {
-        /* oocc#185: #imported before, or #imported after it was read: a file
-        ** #import reads is read once, by #import or #include, as gcc has it
-        */
+    /* oocc#185: #imported before, or #imported after it was read, by any
+    ** spelling of its name (R239-1): a file #import reads is read once, by
+    ** #import or #include, as gcc has it
+    */
+    IF = FindOnce (N, Import);
+    if (IF != 0) {
         IF->Once = 1;
         xfree (N);
         return;
+    }
+    IF = FindFile (N);
+    if (IF == 0) {
+        IF = NewIFile (N, IT);
     } else if ((IF->GFlags & IG_ISGUARDED) != 0 &&
               IsMacro (SB_GetConstBuf (&IF->GuardMacro))) {
         if (Debug) {

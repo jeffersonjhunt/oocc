@@ -116,8 +116,9 @@
 # each looks for its own folder on PATH, and looped for ever when no folder held it (src/common/searchpath.c,
 # SearchPathBin). python3 starts them so, PATH an empty folder, each given 60 seconds.
 # Objective-C sources (oocc#185): test/oocc/objc/plain_m.m, plain C, built by cl65, must print and exit what it does
-# copied to a .c file; objc/import_once.m, a header #imported twice and #included after, must compile in Objective-C
-# and copied to a .c file in C, the header read once; objc/objc_macro.m must find __OBJC__ 1, copied to a .c file
+# copied to a .c file; objc/import_once.m, a header #imported twice and #included after, one #included then
+# #imported, and one #imported by two spellings of its path, must compile in Objective-C and copied to a .c file in C,
+# each header read once; objc/objc_macro.m must find __OBJC__ 1, copied to a .c file
 # not defined, and that .c file with --objc 1; and test/oocc/err/objc_at.m must be refused, one error on each line it marks (each '@' construct).
 # The checks that depend on neither the model nor -O (calls.s, HelperReads's names, emptydef.s, err/'s files, the
 # model options, --opt-off, the bare names) run once, in MEDIUM without OOCC_OPT; the others in every model, plain
@@ -678,8 +679,7 @@ else
     fail=$((fail + 1))
 fi
 # oocc#185, objc/plain_m: a .m file of plain C, built by cl65, must print and exit what its .c twin (the same file
-# copied to plain_m.c) does, and exit 7, in every model, plain and -O: a .m file cl65 didn't hand to cc65, or that
-# cc65 read in the wrong mode, wouldn't build, or would print otherwise
+# copied to plain_m.c) does, and exit 7, in every model, plain and -O: it guards cl65 handing a .m file on to cc65
 cp "$H/objc/plain_m.m" "$W/plain_m.m"
 cp "$H/objc/plain_m.m" "$W/plain_m.c"
 set +e
@@ -733,12 +733,15 @@ for n in desig complit cliteral_recursive cliteral_far; do
         fail=$((fail + 1))
     fi
 done
-# oocc#185, objc/import_once: objc/import_once.m #imports its header twice and #includes it after, in Objective-C and
-# copied to import_once.c in C: it must compile, the header read once (it has no guard, so a second reading defines
-# its struct and its object again, each an error)
+# oocc#185, objc/import_once: objc/import_once.m #imports its header twice and #includes it after, #includes a second
+# and #imports it after (R239-3), and #imports a third as "import_once3.h" and as <import_once3.h>, -I naming its
+# folder another way, in Objective-C, and copied to import_once.c in C, where the quoted one is found through a link to
+# it (R239-1): it must compile, each header read once (none has a guard, so a second reading defines its struct and
+# its object again, each an error)
 cp "$H/objc/import_once.m" "$W/import_once.c"
-if msgs=$("$BIN/cc65" -o "$W/import_once-m.s" "$H/objc/import_once.m" 2>&1 &&
-        "$BIN/cc65" -I "$H/objc" -o "$W/import_once-c.s" "$W/import_once.c" 2>&1) && [ -z "$msgs" ]; then
+ln -s "$H/objc/import_once3.h" "$W/import_once3.h"
+if msgs=$("$BIN/cc65" -I "$H/objc/../objc" -o "$W/import_once-m.s" "$H/objc/import_once.m" 2>&1 &&
+        "$BIN/cc65" -I "$H/objc/../objc" -o "$W/import_once-c.s" "$W/import_once.c" 2>&1) && [ -z "$msgs" ]; then
     pass=$((pass + 1))
 else
     echo "objc/import_once: the header was read again, or other messages: $msgs"

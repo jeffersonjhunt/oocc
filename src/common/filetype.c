@@ -60,7 +60,6 @@ static const FileId TypeTable[] = {
     {   "GRC",  FILETYPE_GR     },
     {   "JOY",  FILETYPE_O65    },
     {   "LIB",  FILETYPE_LIB    },
-    {   "M",    FILETYPE_OBJC   },
     {   "MOU",  FILETYPE_O65    },
     {   "O",    FILETYPE_OBJ    },
     {   "O65",  FILETYPE_O65    },

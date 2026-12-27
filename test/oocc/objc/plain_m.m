@@ -1,7 +1,7 @@
 /* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
 /* oocc#185: a .m file of plain C, built by cl65, must give what its .c twin (this file copied to plain_m.c) gives: its
-** output and its exit code, in MEDIUM and LARGE, plain and -O. A .m file cl65 didn't hand to cc65, or that cc65 read
-** in the wrong mode, wouldn't build, or would print otherwise. It prints a struct's sums, a table's walk through a
+** output and its exit code, in MEDIUM and LARGE, plain and -O. It guards cl65 handing a .m file on to cc65: one it
+** didn't wouldn't build (the mode itself is objc_macro's to check). It prints a struct's sums, a table's walk through a
 ** function pointer, and a string built in a loop; it exits 7. */
 
 #include <stdio.h>
