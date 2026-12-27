@@ -1,7 +1,7 @@
 /* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
 /* oocc 2.0's groundwork (oocc#117, oocc#118): the Objective-C runtime (libsrc/objc/, spec/abi-65816.md section 14)
 ** in a program of two modules, its classes constant in a far bank, their records the front end's (oocc#186). main.c,
-** base.m and baseclass.s: Base, a root, and Other, a second root; sub.c, asub.m and subclass.s: ASub, Base's
+** base.m and baseclass.s: Base, a root, and Other, a second root; sub.m, asub.m and subclass.s: ASub, Base's
 ** subclass, and a category of Base, Extra, that adds an instance method and a class method and replaces one of
 ** Base's. Each send's result is printed with its check's number, and is what C works out for the method it should
 ** reach: a miss, then the same send cached; a method overridden and one inherited; a category's method, its
@@ -15,10 +15,12 @@
 ** ASub, the category and Late, a category of Other (which has none), each have a +load, sent before main() and
 ** before C's constructors, Base's before ASub's (though the table of classes lists ASub first, by its name), the
 ** classes' before the categories', once each (Base's not again for Plain), with the class as self, and sending no
-** +initialize. The host's build (host.c, base.c and asub.c) must print the same. Its exit code is the first check
-** that failed; all pass: 0. oocc#117: built by cc65 as Objective-C (--objc), each send is a message expression, a
-** class method's receiver the class's name; the host's build compiles main() written with C calls to host.c's
-** messenger instead, its twin. */
+** +initialize. The host's build (host.c, proto.c, base.c, asub.c and sub.c) must print the same. Its exit code is the
+** first check that failed; all pass: 0. oocc#117: built by cc65 as Objective-C (--objc), each send is a message
+** expression, a class method's receiver the class's name; the host's build compiles main() written with C calls to
+** host.c's messenger instead, its twin. oocc#187: the categories and the protocols are from source, their records
+** the front end's, each module with its own copy of a protocol's (so protocols are compared by name); then proto.m's
+** checks. */
 
 #include <stdio.h>
 #include <stdarg.h>
@@ -32,15 +34,6 @@ id base_last;
 int load_seq, load_inits, load_wrong;
 int ctor_seq = -1;
 
-/* Late's, a category of Other, which has none of its own */
-void late_load (id self, SEL sel)
-{
-    (void) sel;
-    load_seq = load_seq * 10 + 4;
-    load_inits += base_inits + other_inits;
-    load_wrong += self != (id) OtherClass;
-}
-
 /* A constructor of C's: the runtime's +load has been sent by then */
 void main_ctor (void) __attribute__ ((constructor));
 void main_ctor (void)
@@ -48,7 +41,7 @@ void main_ctor (void)
     ctor_seq = load_seq;
 }
 
-#ifndef OBJC_ABORT     /* abort.c's program: Late's method and check() alone */
+#ifndef OBJC_ABORT     /* abort.c's program: check() alone */
 #ifdef __OOCC__
 
 /* The cache (libsrc/objc/cache.s): 8-byte entries, its mask an absolute symbol's value */
@@ -91,12 +84,24 @@ static int cached (Class cls, SEL sel)
 
 #endif
 
+static int samefar (const char __far *a, const char __far *b)
+/* 1 if the far strings a and b are the same */
+{
+    for (; *a == *b; ++a, ++b) {
+        if (*a == '\0') {
+            return 1;
+        }
+    }
+    return 0;
+}
+
 static int protoconforms (Proto p, Proto want)
-/* 1 if p is want or adopts it, itself or through a protocol it adopts */
+/* 1 if p is want or adopts it, itself or through a protocol it adopts; oocc#187: by their names, each module having
+** its own copy of a protocol's record */
 {
     unsigned i;
 
-    if (p == want) {
+    if (samefar (p->name, want->name)) {
         return 1;
     }
     for (i = 0; i < p->protocol_count; ++i) {
@@ -316,6 +321,8 @@ int main (void)
     check (112, [t kind: 1], 1);                                        /* Counter's, inherited: tag 0 */
     object_dispose (c);
     object_dispose (t);
+
+    proto ();                                                           /* oocc#187 */
     return failed;
 }
 #else
@@ -459,6 +466,8 @@ int main (void)
     check (112, _objc_msgSend (t, OBJC_SEL (kind_C), 1), 1);             /* Counter's, inherited: tag 0 */
     object_dispose (c);
     object_dispose (t);
+
+    proto ();                                                           /* oocc#187 */
     return failed;
 }
 #endif

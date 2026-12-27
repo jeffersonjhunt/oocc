@@ -57,6 +57,7 @@
 #include "funcdesc.h"
 #include "function.h"
 #include "global.h"
+#include "objcclass.h"
 #include "input.h"
 #include "lineinfo.h"
 #include "litpool.h"
@@ -98,6 +99,7 @@ static void InitDeclSpec (DeclSpec* Spec)
     Spec->StorageClass  = 0;
     Spec->Type[0].C     = T_END;
     Spec->Flags         = 0;
+    Spec->ObjCProtos    = 0;
 }
 
 
@@ -638,6 +640,10 @@ static void ParseTypeSpec (DeclSpec* Spec, typespec_t TSFlags)
                     ** to be treated as signed rather than unsigned.
                     */
                     Spec->Flags |= DS_EXPLICIT_SIGNEDNESS;
+                    /* oocc#187: id<P, ...> and Foo<P, ...> */
+                    if (ObjC && CurTok.Tok == TOK_LT) {
+                        ObjCProtoQual (Spec);
+                    }
                     break;
                 } else if ((TSFlags & TS_MASK_DEFAULT_TYPE) == TS_DEFAULT_TYPE_NONE) {
                     /* Treat this identifier as an unknown type */
@@ -1647,6 +1653,7 @@ static void AddTypeCodeToDeclarator (Declarator* D, TypeCode T)
 /* Add a type specifier to the type of a declarator */
 {
     NeedTypeSpace (D, 1);
+    D->Type[D->Index].A.P = 0;                  /* oocc#187: a pointer has no protocols */
     D->Type[D->Index++].C = T;
 }
 
@@ -2509,6 +2516,17 @@ int ParseDecl (DeclSpec* Spec, Declarator* D, declmode_t Mode)
     NeedTypeSpace (D, TypeLen (Spec->Type) + 1);        /* Bounds check */
     TypeCopy (D->Type + D->Index, Spec->Type);
     D->Type[D->Index].C |= Q;
+
+    /* oocc#187: Foo<P> *'s protocols, on its pointer; R246-4: with no pointer
+    ** on Foo (Foo<P> x, typedef Foo<P> T) they would be lost, so refused
+    */
+    if (Spec->ObjCProtos != 0) {
+        if (D->Index > 0 && IsTypePtr (D->Type + D->Index - 1)) {
+            D->Type[D->Index - 1].A.P = Spec->ObjCProtos;
+        } else {
+            Error ("Protocols on a class's name need a pointer on it: write 'Name<P> *'");
+        }
+    }
 
     /* Use the storage class from the declspec */
     D->StorageClass = Spec->StorageClass;

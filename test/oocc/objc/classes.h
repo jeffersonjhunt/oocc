@@ -4,8 +4,28 @@
 ** sorts before Base's in ld65's table of classes, so that +load must still go to Base first), Plain, a subclass of
 ** Base with no methods, and (R242-2) Counter, Base's subclass with instance variables, and Tally, Counter's with
 ** more, whose methods use them by their bare names (asub.m). A subclass's overrides are declared by a superclass
-** alone. The protocols are baseclass.s's records until the front end writes them (step F). Each list's methods are
-** in the order its @implementation defines them. */
+** alone. Each list's methods are in the order its @implementation defines them. oocc#187: the protocols, whose
+** records each module that uses them writes, its own copy: Root, with an instance method, and Adding, which adopts
+** Root, with a method, a class method and an optional one of each; Tripling, with a method. And the categories:
+** Extra, of Base (sub.m), which adds triple:, +version: and Tripling and Root to Base, replaces its kind: and has a
+** +load; and Late, of Other (base.m), whose +load is Other's only one. Other defines Root's kind: with no declaration
+** of its own. */
+
+@protocol Root
+- (int) kind: (int) x;
+@end
+
+@protocol Adding <Root>
+- (int) add: (int) x;
++ (int) count: (int) x;
+@optional
+- (int) sum: (int) n, ...;
++ (int) version: (int) x;
+@end
+
+@protocol Tripling
+- (int) triple: (int) x;
+@end
 
 @interface Base <Adding>
 + (void) initialize;
@@ -32,11 +52,13 @@
 @interface Plain : Base
 @end
 
-/* oocc#117: the category Extra's methods (sub.c's, its records subclass.s's), declared for the sends to them until
-** the front end has categories (step F): a class no file implements, so it has no records */
-@interface Extra
+@interface Base (Extra) <Tripling, Root>   /* kind: and +load replaced, declared by Base's */
 - (int) triple: (int) x;
 + (int) version: (int) x;
+@end
+
+@interface Other (Late)
++ (void) load;
 @end
 
 @interface Counter : Base               /* instance variables after Base's isa */

@@ -187,6 +187,7 @@ struct Type {
     union {
         struct FuncDesc* F;     /* Function description pointer */
         struct SymEntry* S;     /* Enum/struct/union tag symbol entry pointer */
+        const struct Collection* P;     /* oocc#187: an object pointer's protocols (id<P>, Foo<P> *), or 0 */
         long             L;     /* Numeric attribute value */
         unsigned long    U;     /* Dito, unsigned */
         struct {

@@ -92,6 +92,7 @@ struct DeclSpec {
     SymFlags    StorageClass;           /* One of the SC_xxx flags      */
     Type        Type[MAXTYPELEN];       /* Type of the declaration spec */
     unsigned    Flags;                  /* Bitmapped flags              */
+    const struct Collection* ObjCProtos;    /* oocc#187: Foo<P>'s protocols, for its pointer, or 0 */
 };
 
 /* Result of ParseDecl */

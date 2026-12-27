@@ -2,7 +2,7 @@
 /*                                                                           */
 /*                                objcclass.c                                */
 /*                                                                           */
-/*    oocc: Objective-C classes from source, and their records (#186)        */
+/*    oocc: Objective-C classes, categories and protocols from source        */
 /*                                                                           */
 /* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE,                          */
 /* under the zlib licence (LICENSE).                                         */
@@ -32,8 +32,19 @@
 ** The names (spec/abi-65816.md section 14), each name mangled as a selector
 ** is ("_" written "__", ":" written "_C"): __OBJC_CLASS_Name, __OBJC_META_Name
 ** and __OBJC_STATE_Name; a method __i_Name_sel or __c_Name_sel (instance or
-** class), whose C name has one "_" fewer; a protocol's record, which the
-** front end doesn't write yet (step F), __OBJC_PROTOCOL_Name.
+** class), whose C name has one "_" fewer; a protocol's record,
+** __OBJC_PROTOCOL_Name.
+**
+** oocc#187 (step F): categories, "@interface Name (Cat)" and its
+** @implementation, each an entry of its own (Of its class), whose record,
+** __OBJC_CATEGORY_Name_Cat, is exported and marked .CONDES type 6, its
+** methods __i_Name_Cat_sel and __c_Name_Cat_sel; and protocols, "@protocol P
+** <Q> ... @optional ... @required ... @end", whose records are each module's
+** own copies, not exported, written for the protocols it uses (UseProto). A
+** send's declaration is looked for in a class's @interface, its categories'
+** and the protocols they adopt, then its superclass's (LookupInClass); a
+** receiver of type id<P> or Name<P> * (the list on its pointer's attribute,
+** Type.A.P) is typed by P's too.
 */
 
 
@@ -96,23 +107,34 @@ struct ObjCDecl {
     int         IsClass;        /* oocc#117: a class method */
 };
 
-/* A class */
+/* A class; oocc#187: or a category of one, or a protocol */
 typedef struct ObjCClass ObjCClass;
 struct ObjCClass {
-    char*       Name;
-    ObjCClass*  Super;          /* 0 for a root */
-    SymEntry*   Tag;            /* The struct tag, "@Name" */
-    int         Declared;       /* Its @interface has been read */
+    char*       Name;           /* A category's its own, a protocol's its own */
+    ObjCClass*  Super;          /* 0 for a root, a category or a protocol */
+    SymEntry*   Tag;            /* The struct tag, "@Name" (a category's its class's, a protocol's 0) */
+    int         Declared;       /* Its @interface (a protocol's definition) has been read */
     int         Implemented;    /* Its @implementation is in this file */
-    Collection  Protos;         /* char*: the protocols it adopts */
-    Collection  IDecls;         /* ObjCDecl*: its instance methods */
-    Collection  CDecls;         /* ObjCDecl*: its class methods */
+    Collection  Protos;         /* ObjCClass*: the protocols it adopts */
+    Collection  IDecls;         /* ObjCDecl*: its instance methods (a protocol's required) */
+    Collection  CDecls;         /* ObjCDecl*: its class methods (a protocol's required) */
     Collection  IDefs;          /* ObjCMethod*: its instance methods here */
     Collection  CDefs;          /* ObjCMethod*: its class methods here */
+    ObjCClass*  Of;             /* oocc#187: a category's class, else 0 */
+    int         IsProto;        /* oocc#187: a protocol */
+    int         Used;           /* oocc#187: a protocol whose record this file writes */
+    int         Optional;       /* oocc#187: a protocol's @optional methods are being read */
+    Collection  OIDecls;        /* oocc#187: ObjCDecl*: a protocol's optional instance methods */
+    Collection  OCDecls;        /* oocc#187: ObjCDecl*: a protocol's optional class methods */
 };
 
-/* Every class the file names */
+/* Every class the file names; oocc#187: every category, every protocol */
 static Collection Classes = STATIC_COLLECTION_INITIALIZER;
+static Collection Categories = STATIC_COLLECTION_INITIALIZER;
+static Collection Protocols = STATIC_COLLECTION_INITIALIZER;
+
+/* oocc#187: the type of @protocol (P), a far pointer to a const struct objc_protocol */
+static Type* ProtoType = 0;
 
 /* oocc#117: every method declaration, in the order the file gives them */
 static Collection AllDecls = STATIC_COLLECTION_INITIALIZER;
@@ -197,6 +219,7 @@ static const Type* ObjCType (const char* Name)
     if (Made[K] == 0) {
         T = TypeAlloc (3);
         T[0].C = T_PTR;
+        T[0].A.P = 0;
         T[1].C = T_STRUCT | T_QUAL_FARDATA | (K? T_QUAL_CONST : 0);
         SetESUTagSym (T + 1, AddStructSym (K? "objc_class" : "objc_object", SC_STRUCT, 0, 0, 0));
         T[2].C = T_END;
@@ -207,15 +230,14 @@ static const Type* ObjCType (const char* Name)
 
 
 
-static ObjCClass* NewClass (const char* Name)
-/* A class named Name, its struct tag forward and its typedef declared */
+static ObjCClass* NewEntry (const char* Name)
+/* A class's, a category's or a protocol's entry, named Name, empty */
 {
     ObjCClass* C = xmalloc (sizeof (ObjCClass));
-    StrBuf     Tag = AUTO_STRBUF_INITIALIZER;
-    Type       T[2];
 
     C->Name        = xstrdup (Name);
     C->Super       = 0;
+    C->Tag         = 0;
     C->Declared    = 0;
     C->Implemented = 0;
     InitCollection (&C->Protos);
@@ -223,6 +245,98 @@ static ObjCClass* NewClass (const char* Name)
     InitCollection (&C->CDecls);
     InitCollection (&C->IDefs);
     InitCollection (&C->CDefs);
+    C->Of          = 0;
+    C->IsProto     = 0;
+    C->Used        = 0;
+    C->Optional    = 0;
+    InitCollection (&C->OIDecls);
+    InitCollection (&C->OCDecls);
+    return C;
+}
+
+
+
+static ObjCClass* FindCategory (const ObjCClass* Of, const char* Name)
+/* oocc#187: the category Name of the class Of, or 0 */
+{
+    unsigned I;
+    for (I = 0; I < CollCount (&Categories); ++I) {
+        ObjCClass* K = CollAt (&Categories, I);
+        if (K->Of == Of && strcmp (K->Name, Name) == 0) {
+            return K;
+        }
+    }
+    return 0;
+}
+
+
+
+static ObjCClass* FindProto (const char* Name)
+/* oocc#187: the protocol Name, or 0 */
+{
+    unsigned I;
+    for (I = 0; I < CollCount (&Protocols); ++I) {
+        ObjCClass* P = CollAt (&Protocols, I);
+        if (strcmp (P->Name, Name) == 0) {
+            return P;
+        }
+    }
+    return 0;
+}
+
+
+
+static ObjCClass* NewProto (const char* Name)
+/* oocc#187: a protocol named Name, declared (at file scope); the first one
+** makes @protocol (P)'s type, as <objc/objc.h> declares it
+*/
+{
+    ObjCClass* P = NewEntry (Name);
+    P->IsProto = 1;
+    CollAppend (&Protocols, P);
+    if (ProtoType == 0) {
+        SymEntry* Tag = FindTagSym ("objc_protocol");
+        if (Tag == 0) {
+            Tag = AddStructSym ("objc_protocol", SC_STRUCT, 0, 0, 0);
+        }
+        ProtoType = TypeAlloc (3);
+        ProtoType[0].C = T_PTR;
+        ProtoType[0].A.P = 0;
+        ProtoType[1].C = T_STRUCT | T_QUAL_FARDATA | T_QUAL_CONST;
+        SetESUTagSym (ProtoType + 1, Tag);
+        ProtoType[2].C = T_END;
+    }
+    return P;
+}
+
+
+
+static int Conforms (const ObjCClass* P, const ObjCClass* Q)
+/* oocc#187: true if the protocol P is Q or adopts it, itself or through a
+** protocol it adopts (a protocol adopts only one declared before it, and
+** never itself, so the walk ends)
+*/
+{
+    unsigned I;
+    if (P == Q) {
+        return 1;
+    }
+    for (I = 0; I < CollCount (&P->Protos); ++I) {
+        if (Conforms (CollConstAt (&P->Protos, I), Q)) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+
+
+static ObjCClass* NewClass (const char* Name)
+/* A class named Name, its struct tag forward and its typedef declared */
+{
+    ObjCClass* C = NewEntry (Name);
+    StrBuf     Tag = AUTO_STRBUF_INITIALIZER;
+    Type       T[2];
 
     SB_AppendChar (&Tag, '@');
     SB_AppendStr (&Tag, Name);
@@ -342,18 +456,96 @@ static ObjCDecl* FindDecl (const Collection* L, const char* Sel)
 
 
 
-static ObjCDecl* FindMethodDecl (const ObjCClass* C, int IsClass, const char* Sel)
-/* The declaration of a method Sel (a class method if IsClass) in the
-** @interface of C or of a superclass of it, the nearest; or 0
+static const ObjCDecl* LookupIn (const Collection* L, const char* Sel, int Prefix)
+/* The first declaration in the list L of Sel, or if Prefix of a selector
+** beginning with it; or 0
 */
 {
-    for (; C != 0; C = C->Super) {
-        ObjCDecl* D = FindDecl (IsClass? &C->CDecls : &C->IDecls, Sel);
-        if (D != 0) {
+    unsigned I;
+    for (I = 0; I < CollCount (L); ++I) {
+        const ObjCDecl* D = CollConstAt (L, I);
+        if (Prefix? strncmp (D->Sel, Sel, strlen (Sel)) == 0 : strcmp (D->Sel, Sel) == 0) {
             return D;
         }
     }
     return 0;
+}
+
+
+
+static const ObjCDecl* LookupInProtos (const Collection* Protos, int IsClass, const char* Sel, int Prefix)
+/* oocc#187: the declaration of Sel (as LookupIn) in the protocols of the
+** list Protos, a class method's if IsClass: in each, its required methods,
+** its optional ones, then the protocols it adopts; or 0
+*/
+{
+    unsigned        I;
+    const ObjCDecl* D;
+    for (I = 0; I < CollCount (Protos); ++I) {
+        const ObjCClass* P = CollConstAt (Protos, I);
+        if ((D = LookupIn (IsClass? &P->CDecls : &P->IDecls, Sel, Prefix)) != 0 ||
+            (D = LookupIn (IsClass? &P->OCDecls : &P->OIDecls, Sel, Prefix)) != 0 ||
+            (D = LookupInProtos (&P->Protos, IsClass, Sel, Prefix)) != 0) {
+            return D;
+        }
+    }
+    return 0;
+}
+
+
+
+static const ObjCDecl* LookupInClass (const ObjCClass* C, int IsClass, const char* Sel, int Prefix)
+/* The nearest declaration of Sel (as LookupIn), a class method's if IsClass:
+** in the @interface of C, then (oocc#187) its categories' and the protocols
+** they and C adopt, then a superclass's alike; for a category C, its own and
+** its protocols' first, then its class's; or 0
+*/
+{
+    const ObjCDecl* D;
+    unsigned        I;
+    if (C != 0 && C->Of != 0) {
+        if ((D = LookupIn (IsClass? &C->CDecls : &C->IDecls, Sel, Prefix)) != 0 ||
+            (D = LookupInProtos (&C->Protos, IsClass, Sel, Prefix)) != 0) {
+            return D;
+        }
+        C = C->Of;
+    }
+    for (; C != 0; C = C->Super) {
+        if ((D = LookupIn (IsClass? &C->CDecls : &C->IDecls, Sel, Prefix)) != 0) {
+            return D;
+        }
+        for (I = 0; I < CollCount (&Categories); ++I) {
+            const ObjCClass* K = CollConstAt (&Categories, I);
+            if (K->Of == C && ((D = LookupIn (IsClass? &K->CDecls : &K->IDecls, Sel, Prefix)) != 0 ||
+                               (D = LookupInProtos (&K->Protos, IsClass, Sel, Prefix)) != 0)) {
+                return D;
+            }
+        }
+        if ((D = LookupInProtos (&C->Protos, IsClass, Sel, Prefix)) != 0) {
+            return D;
+        }
+    }
+    return 0;
+}
+
+
+
+static void OwnerName (StrBuf* B, const ObjCClass* C)
+/* oocc#187: C's name as a method's is written: "Name", "Name(Cat)" or "<P>" */
+{
+    if (C->IsProto) {
+        SB_AppendChar (B, '<');
+        SB_AppendStr (B, C->Name);
+        SB_AppendChar (B, '>');
+    } else if (C->Of != 0) {
+        SB_AppendStr (B, C->Of->Name);
+        SB_AppendChar (B, '(');
+        SB_AppendStr (B, C->Name);
+        SB_AppendChar (B, ')');
+    } else {
+        SB_AppendStr (B, C->Name);
+    }
+    SB_Terminate (B);
 }
 
 
@@ -370,6 +562,30 @@ static int SameTypes (const ObjCDecl* D, const Type* Ret, const Collection* PTyp
     }
     for (I = 0; I < CollCount (PTypes); ++I) {
         if (TypeCmp (CollConstAt (&D->PTypes, I), CollConstAt (PTypes, I)).C < TC_EQUAL) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+
+
+static int SameSendType (const Type* A, const Type* B);
+
+
+
+static int SameDeclTypes (const ObjCDecl* D, const Type* Ret, const Collection* PTypes, int Variadic)
+/* R246-3: true if a declaration of D's selector, its result Ret, parameters
+** PTypes and Variadic, is sent as D is: the same types, two objects'
+** pointers alike (SameSendType)
+*/
+{
+    unsigned I;
+    if (!SameSendType (D->Ret, Ret) || CollCount (&D->PTypes) != CollCount (PTypes) || D->Variadic != Variadic) {
+        return 0;
+    }
+    for (I = 0; I < CollCount (PTypes); ++I) {
+        if (!SameSendType (CollConstAt (&D->PTypes, I), CollConstAt (PTypes, I))) {
             return 0;
         }
     }
@@ -463,14 +679,37 @@ static void ParseMethod (ObjCClass* C, int Define)
 
     if (!Define) {
 
-        /* A declaration, with its types; declared again, the same types */
-        Collection* L = IsClass? &C->CDecls : &C->IDecls;
+        /* A declaration, with its types; declared again, the same types
+        ** (oocc#187: a protocol's @optional ones in their own lists)
+        */
+        Collection* L = IsClass? (C->Optional? &C->OCDecls : &C->CDecls) : (C->Optional? &C->OIDecls : &C->IDecls);
         ObjCDecl*   D = FindDecl (L, SB_GetConstBuf (&Sel));
         if (D != 0) {
             if (!SameTypes (D, Ret, &PTypes, Variadic)) {
                 Error ("Conflicting types for the method '%c%s'", What, SB_GetConstBuf (&Sel));
             }
         } else {
+            /* R246-3: a class's or a category's declaration and the one a
+            ** protocol it adopts gives, or (a category's) its class's, must
+            ** agree: a send may take either's prototype
+            */
+            const ObjCDecl* O = 0;
+            if (!C->IsProto) {
+                O = LookupInProtos (&C->Protos, IsClass, SB_GetConstBuf (&Sel), 0);
+                if (O == 0 && C->Of != 0) {
+                    O = LookupInClass (C->Of, IsClass, SB_GetConstBuf (&Sel), 0);
+                }
+            }
+            if (O != 0 && !SameDeclTypes (O, Ret, &PTypes, Variadic)) {
+                StrBuf A = AUTO_STRBUF_INITIALIZER;
+                StrBuf B = AUTO_STRBUF_INITIALIZER;
+                OwnerName (&A, O->Owner);
+                OwnerName (&B, C);
+                Error ("Declarations of '%c%s' disagree: '%s' and '%s' give it other types", What,
+                       SB_GetConstBuf (&Sel), SB_GetConstBuf (&A), SB_GetConstBuf (&B));
+                SB_Done (&A);
+                SB_Done (&B);
+            }
             D = xmalloc (sizeof (ObjCDecl));
             D->Sel = xstrdup (SB_GetConstBuf (&Sel));
             D->Ret = TypeDup (Ret);
@@ -499,8 +738,10 @@ static void ParseMethod (ObjCClass* C, int Define)
         ObjCMethod* M;
         Collection* Defs = IsClass? &C->CDefs : &C->IDefs;
         StrBuf      CName = AUTO_STRBUF_INITIALIZER;
+        StrBuf      Owner = AUTO_STRBUF_INITIALIZER;
         const Type* CmdT;
-        ObjCDecl*   D;
+        const ObjCDecl* D;
+        ObjCClass*  K = C->Of? C->Of : C;   /* oocc#187: a category's class */
 
         if (CurTok.Tok == TOK_SEMI) {
             NextToken ();
@@ -512,10 +753,16 @@ static void ParseMethod (ObjCClass* C, int Define)
         }
 
         /* Declared by its class's @interface or a superclass's (an override
-        ** needs no declaration of its own), with the same types
+        ** needs no declaration of its own), with the same types; oocc#187:
+        ** or by a category's, or a protocol one of them adopts; a category's
+        ** method by its own @interface, its class's or a superclass's
         */
-        D = FindMethodDecl (C, IsClass, SB_GetConstBuf (&Sel));
-        if (D == 0) {
+        D = LookupInClass (C, IsClass, SB_GetConstBuf (&Sel), 0);
+        OwnerName (&Owner, C);
+        if (D == 0 && C->Of != 0) {
+            Error ("Method '%c%s' is not declared in the @interface of '%s', of '%s' or of a superclass", What,
+                   SB_GetConstBuf (&Sel), SB_GetConstBuf (&Owner), K->Name);
+        } else if (D == 0) {
             Error ("Method '%c%s' is not declared in the @interface of '%s' or of a superclass", What,
                    SB_GetConstBuf (&Sel), C->Name);
         } else if (!SameTypes (D, Ret, &PTypes, Variadic)) {
@@ -538,6 +785,7 @@ static void ParseMethod (ObjCClass* C, int Define)
             TypeCopy (SelfT, ObjCType ("Class"));
         } else {
             SelfT[0].C = T_PTR;
+            SelfT[0].A.P = 0;
             SelfT[1].C = T_STRUCT | T_QUAL_FARDATA;
             SetESUTagSym (SelfT + 1, C->Tag);
             SelfT[2].C = T_END;
@@ -566,14 +814,19 @@ static void ParseMethod (ObjCClass* C, int Define)
         F->Flags |= FD_INCOMPLETE_PARAM;
 
         /* The function, under its C name (an assembler name with one "_"
-        ** fewer): _i_Name_sel or _c_Name_sel
+        ** fewer): _i_Name_sel or _c_Name_sel; oocc#187: a category's
+        ** _i_Name_Cat_sel or _c_Name_Cat_sel
         */
         FT[0].C = T_FUNC;
         FT[0].A.F = F;
         TypeCopy (FT + 1, Ret);
         SB_AppendStr (&CName, IsClass? "_c_" : "_i_");
-        Mangle (&CName, C->Name);
+        Mangle (&CName, K->Name);
         SB_AppendChar (&CName, '_');
+        if (C->Of != 0) {
+            Mangle (&CName, C->Name);
+            SB_AppendChar (&CName, '_');
+        }
         Mangle (&CName, SB_GetConstBuf (&Sel));
         SB_Terminate (&CName);
         Sym = AddGlobalSym (SB_GetConstBuf (&CName), FT, SC_FUNC | SC_DEF);
@@ -583,9 +836,10 @@ static void ParseMethod (ObjCClass* C, int Define)
         M->CName = xstrdup (SB_GetConstBuf (&CName));
         CollAppend (Defs, M);
         SB_Done (&CName);
+        SB_Done (&Owner);
 
-        /* Its body */
-        MethodClass = C;
+        /* Its body (a category's method is its class's) */
+        MethodClass = K;
         MethodIsClass = IsClass;
         NewFunc (Sym, F);
         CheckDeferredOpAllDone ();
@@ -630,6 +884,10 @@ static void ParseBody (ObjCClass* C, int Define)
             ParseMethod (C, Define);
         } else if (CurTok.Tok == TOK_SEMI) {
             NextToken ();
+        } else if ((CurTok.Tok == TOK_AT_OPTIONAL || CurTok.Tok == TOK_AT_REQUIRED) && C->IsProto) {
+            /* oocc#187: a protocol's methods after it are optional, or required */
+            C->Optional = (CurTok.Tok == TOK_AT_OPTIONAL);
+            NextToken ();
         } else if (TokIsObjC (&CurTok)) {
             /* @property and the rest: refused, as at file scope */
             ObjCRefuse (OBJC_DECL, 0);
@@ -664,6 +922,212 @@ static void ParseBody (ObjCClass* C, int Define)
 
 
 
+static void ParseProtoList (Collection* L, const ObjCClass* Self)
+/* oocc#187: CurTok is '<': "<P, Q, ...>", each a protocol declared before,
+** added to L (ObjCClass*) once; Self, if not 0, the protocol being defined,
+** which can't adopt one that adopts it
+*/
+{
+    NextToken ();
+    while (CurTok.Tok == TOK_IDENT) {
+        ObjCClass* P = FindProto (CurTok.Ident);
+        if (P == 0) {
+            Error ("Cannot find the protocol '%s'", CurTok.Ident);
+        } else if (Self != 0 && Conforms (P, Self)) {
+            Error ("Protocol '%s' can't adopt itself, nor a protocol that adopts it", Self->Name);
+        } else if (CollIndex (L, P) < 0) {
+            CollAppend (L, P);
+        }
+        NextToken ();
+        if (CurTok.Tok != TOK_COMMA) {
+            break;
+        }
+        NextToken ();
+    }
+    if (CurTok.Tok == TOK_GT) {
+        NextToken ();
+    } else {
+        Error ("'>' expected");
+    }
+}
+
+
+
+static void AllProtos (Collection* All, const Collection* Protos)
+/* oocc#187: the protocols of the list Protos, and those they adopt, each
+** added to All once
+*/
+{
+    unsigned I;
+    for (I = 0; I < CollCount (Protos); ++I) {
+        ObjCClass* P = CollAt ((Collection*) Protos, I);
+        if (CollIndex (All, P) < 0) {
+            CollAppend (All, P);
+            AllProtos (All, &P->Protos);
+        }
+    }
+}
+
+
+
+static void UseProto (ObjCClass* P, LineInfo* LI)
+/* oocc#187: the file writes P's record, a copy of its own, and those of the
+** protocols it adopts; one only declared ("@protocol P;") has none to write,
+** an error said at LI (R246-5: the @implementation's line, or the use's)
+*/
+{
+    unsigned I;
+    if (P->Used) {
+        return;
+    }
+    if (!P->Declared) {
+        LIError (EC_PARSER, LI, "Cannot find the definition of the protocol '%s', whose record is needed here",
+                 P->Name);
+        return;
+    }
+    P->Used = 1;
+    for (I = 0; I < CollCount (&P->Protos); ++I) {
+        UseProto (CollAt (&P->Protos, I), LI);
+    }
+}
+
+
+
+static void UseProtos (ObjCClass* C, LineInfo* LI)
+/* oocc#187: the records of the protocols the class or category C adopts */
+{
+    unsigned I;
+    for (I = 0; I < CollCount (&C->Protos); ++I) {
+        UseProto (CollAt (&C->Protos, I), LI);
+    }
+}
+
+
+
+static void Unimplemented (const ObjCClass* C, LineInfo* LI);
+
+
+
+static void ParseCategory (int Define)
+/* oocc#187: CurTok is a class's name and NextTok '(': "@interface Name (Cat)
+** [<P, ...>] methods @end", or if Define "@implementation Name (Cat) methods
+** @end"
+*/
+{
+    ObjCClass* C = FindClass (CurTok.Ident);
+    ObjCClass* K;
+    LineInfo*  LI = UseLineInfo (GetDiagnosticLI ());
+    ident      Cat;
+
+    if (C == 0 || !C->Declared) {
+        Error ("Cannot find the @interface of the class '%s', for its category", CurTok.Ident);
+        ObjCSkipPast (TOK_AT_END);
+        return;
+    }
+    NextToken ();
+    NextToken ();
+    if (CurTok.Tok != TOK_IDENT || NextTok.Tok != TOK_RPAREN) {
+        Error ("A category's name expected (class extensions, '()', are not supported yet)");
+        ObjCSkipPast (TOK_AT_END);
+        return;
+    }
+    strcpy (Cat, CurTok.Ident);
+    NextToken ();
+    NextToken ();
+    K = FindCategory (C, Cat);
+
+    if (!Define) {
+        if (K != 0 && K->Declared) {
+            LIError (EC_PARSER, LI, "Category '%s(%s)' is already declared", C->Name, Cat);
+            ObjCSkipPast (TOK_AT_END);
+            return;
+        }
+        if (K == 0) {
+            K = NewEntry (Cat);
+            K->Of = C;
+            K->Tag = C->Tag;
+            CollAppend (&Categories, K);
+        }
+        if (CurTok.Tok == TOK_LT) {
+            ParseProtoList (&K->Protos, 0);
+        }
+        if (CurTok.Tok == TOK_LCURLY) {
+            Error ("A category can't add instance variables to '%s'", C->Name);
+            ObjCSkipBalanced ();         /* the braces, whole */
+        }
+        K->Declared = 1;
+        ParseBody (K, 0);
+    } else {
+        if (K == 0 || !K->Declared) {
+            LIError (EC_PARSER, LI, "Cannot find the @interface of the category '%s(%s)'", C->Name, Cat);
+            ObjCSkipPast (TOK_AT_END);
+            return;
+        }
+        if (K->Implemented) {
+            LIError (EC_PARSER, LI, "Category '%s(%s)' is already implemented", C->Name, Cat);
+            ObjCSkipPast (TOK_AT_END);
+            return;
+        }
+        K->Implemented = 1;
+        UseProtos (K, LI);
+        ParseBody (K, 1);
+        Unimplemented (K, LI);
+    }
+}
+
+
+
+static void ParseProtocol (void)
+/* oocc#187: "@protocol P;" or "@protocol P, Q;", a protocol declared; or
+** "@protocol P [<Q, ...>] methods [@optional methods] [@required methods]
+** @end", defined
+*/
+{
+    ObjCClass* P;
+
+    NextToken ();
+    if (CurTok.Tok != TOK_IDENT) {
+        Error ("Protocol name expected after '@protocol'");
+        ObjCSkipPast (TOK_AT_END);
+        return;
+    }
+    if (NextTok.Tok == TOK_SEMI || NextTok.Tok == TOK_COMMA) {
+        while (CurTok.Tok == TOK_IDENT) {
+            if (FindProto (CurTok.Ident) == 0) {
+                NewProto (CurTok.Ident);
+            }
+            NextToken ();
+            if (CurTok.Tok != TOK_COMMA) {
+                break;
+            }
+            NextToken ();
+        }
+        ConsumeSemi ();
+        return;
+    }
+    P = FindProto (CurTok.Ident);
+    if (P == 0) {
+        P = NewProto (CurTok.Ident);
+    } else if (P->Declared) {
+        Error ("Protocol '%s' is already defined", P->Name);
+        ObjCSkipPast (TOK_AT_END);
+        return;
+    }
+    NextToken ();
+    if (CurTok.Tok == TOK_LT) {
+        ParseProtoList (&P->Protos, P);
+    }
+    if (CurTok.Tok == TOK_LCURLY) {
+        Error ("A protocol has no instance variables");
+        ObjCSkipBalanced ();         /* the braces, whole */
+    }
+    P->Declared = 1;
+    ParseBody (P, 0);
+    P->Optional = 0;
+}
+
+
+
 static void ParseInterface (void)
 /* @interface Name [: Super] [<P, ...>] [{ ivars }] methods @end */
 {
@@ -679,8 +1143,7 @@ static void ParseInterface (void)
         return;
     }
     if (NextTok.Tok == TOK_LPAREN) {
-        Error ("Objective-C categories are not supported yet");
-        ObjCSkipPast (TOK_AT_END);
+        ParseCategory (0);
         return;
     }
     C = FindClass (CurTok.Ident);
@@ -714,22 +1177,7 @@ static void ParseInterface (void)
 
     /* The protocols it adopts */
     if (CurTok.Tok == TOK_LT) {
-        NextToken ();
-        while (CurTok.Tok == TOK_IDENT) {
-            if (!InList (&C->Protos, CurTok.Ident)) {
-                CollAppend (&C->Protos, xstrdup (CurTok.Ident));
-            }
-            NextToken ();
-            if (CurTok.Tok != TOK_COMMA) {
-                break;
-            }
-            NextToken ();
-        }
-        if (CurTok.Tok == TOK_GT) {
-            NextToken ();
-        } else {
-            Error ("'>' expected");
-        }
+        ParseProtoList (&C->Protos, 0);
     }
 
     /* Its layout: its superclass's members (a root's isa), then its own */
@@ -762,7 +1210,7 @@ static void ParseImplementation (void)
 /* @implementation Name [: Super] methods @end */
 {
     ObjCClass* C;
-    unsigned   I, J;
+    LineInfo*  LI = UseLineInfo (GetDiagnosticLI ());
 
     NextToken ();
     if (CurTok.Tok != TOK_IDENT) {
@@ -771,8 +1219,7 @@ static void ParseImplementation (void)
         return;
     }
     if (NextTok.Tok == TOK_LPAREN) {
-        Error ("Objective-C categories are not supported yet");
-        ObjCSkipPast (TOK_AT_END);
+        ParseCategory (1);
         return;
     }
     C = FindClass (CurTok.Ident);
@@ -801,9 +1248,44 @@ static void ParseImplementation (void)
         ObjCSkipPast (TOK_RCURLY);
     }
     C->Implemented = 1;
+    UseProtos (C, LI);
     ParseBody (C, 1);
+    Unimplemented (C, LI);
+}
 
-    /* A method its @interface declares and it doesn't define */
+
+
+static int InCategory (const ObjCClass* K, int IsClass, const char* Sel)
+/* R246-2: true if a category of the class K declares Sel (a class method's
+** if IsClass), which that category implements, here or in another module
+*/
+{
+    unsigned I;
+    for (I = 0; I < CollCount (&Categories); ++I) {
+        const ObjCClass* G = CollConstAt (&Categories, I);
+        if (G->Of == K && LookupIn (IsClass? &G->CDecls : &G->IDecls, Sel, 0) != 0) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+
+
+static void Unimplemented (const ObjCClass* C, LineInfo* LI)
+/* After the @implementation of C (at LI), a class or a category: a method its
+** @interface declares and it doesn't define; oocc#187: a required method of
+** a protocol it adopts that it doesn't define, and that its @interface
+** doesn't declare (said above) nor a superclass's (a category's: its class's
+** nor a superclass's)
+*/
+{
+    unsigned          I, J;
+    const ObjCClass*  K = C->Of? C->Of : C;
+    Collection        All = STATIC_COLLECTION_INITIALIZER;
+    StrBuf            Owner = AUTO_STRBUF_INITIALIZER;
+
+    OwnerName (&Owner, C);
     for (I = 0; I < 2; ++I) {
         const Collection* Decls = I? &C->CDecls : &C->IDecls;
         const Collection* Defs = I? &C->CDefs : &C->IDefs;
@@ -817,10 +1299,39 @@ static void ParseImplementation (void)
             }
             if (K == CollCount (Defs)) {
                 LIWarning (EC_PARSER, D->LI, "Method '%c%s' is declared in the @interface of '%s' but not defined",
-                           I? '+' : '-', D->Sel, C->Name);
+                           I? '+' : '-', D->Sel, SB_GetConstBuf (&Owner));
             }
         }
     }
+
+    /* Every protocol it adopts, and those they adopt */
+    AllProtos (&All, &C->Protos);
+    for (I = 0; I < CollCount (&All); ++I) {
+        const ObjCClass* P = CollConstAt (&All, I);
+        unsigned M;
+        for (M = 0; M < 2; ++M) {
+            const Collection* Decls = M? &P->CDecls : &P->IDecls;
+            const Collection* Defs = M? &C->CDefs : &C->IDefs;
+            for (J = 0; J < CollCount (Decls); ++J) {
+                const ObjCDecl* D = CollConstAt (Decls, J);
+                unsigned N;
+                for (N = 0; N < CollCount (Defs); ++N) {
+                    if (strcmp (((const ObjCMethod*) CollConstAt (Defs, N))->Sel, D->Sel) == 0) {
+                        break;
+                    }
+                }
+                if (N < CollCount (Defs) || LookupIn (M? &C->CDecls : &C->IDecls, D->Sel, 0) != 0 ||
+                    (C->Of != 0 && LookupIn (M? &K->CDecls : &K->IDecls, D->Sel, 0) != 0) ||
+                    InCategory (K, M, D->Sel) || LookupInClass (K->Super, M, D->Sel, 0) != 0) {
+                    continue;
+                }
+                LIWarning (EC_PARSER, LI, "Method '%c%s' of the protocol '%s' is not defined in the @implementation "
+                           "of '%s'", M? '+' : '-', D->Sel, P->Name, SB_GetConstBuf (&Owner));
+            }
+        }
+    }
+    DoneCollection (&All);
+    SB_Done (&Owner);
 }
 
 
@@ -832,6 +1343,7 @@ void ObjCDeclaration (void)
         case TOK_AT_INTERFACE:          ParseInterface ();          break;
         case TOK_AT_IMPLEMENTATION:     ParseImplementation ();     break;
         case TOK_AT_CLASS:              ParseClassList ();          break;
+        case TOK_AT_PROTOCOL:           ParseProtocol ();           break;
         default:                        ObjCRefuse (OBJC_DECL, 0);  break;
     }
 }
@@ -964,26 +1476,6 @@ static int SelMatches (const ObjCDecl* D, const char* Sel, int Prefix)
 
 
 
-static const ObjCDecl* LookupInClass (const ObjCClass* C, int IsClass, const char* Sel, int Prefix)
-/* The nearest declaration of Sel (or of a selector beginning with it) in the
-** @interface of C or a superclass's, a class method's if IsClass; or 0
-*/
-{
-    unsigned I;
-    for (; C != 0; C = C->Super) {
-        const Collection* L = IsClass? &C->CDecls : &C->IDecls;
-        for (I = 0; I < CollCount (L); ++I) {
-            const ObjCDecl* D = CollConstAt (L, I);
-            if (SelMatches (D, Sel, Prefix)) {
-                return D;
-            }
-        }
-    }
-    return 0;
-}
-
-
-
 static const ObjCDecl* LookupAny (const char* Sel, int Prefix)
 /* The first declaration of Sel (or of a selector beginning with it) in the
 ** file, of any class, instance or class method; or 0
@@ -1001,14 +1493,41 @@ static const ObjCDecl* LookupAny (const char* Sel, int Prefix)
 
 
 
-static const ObjCDecl* LookupSend (const ObjCClass* C, int IsClass, const char* Sel, int Prefix)
+static const ObjCDecl* LookupSend (const ObjCClass* C, const Collection* Protos, int IsClass, const char* Sel,
+                                   int Prefix)
 /* The declaration a send of Sel takes its types from: for a receiver of a
-** class's type, or a class, the class's (or a superclass's); else, or if it
-** has none, the file's first
+** class's type, or a class, the class's (or a superclass's); oocc#187: for
+** one qualified by protocols (id<P>, Foo<P> *), then theirs; else, or if
+** they have none, the file's first
 */
 {
     const ObjCDecl* D = C? LookupInClass (C, IsClass, Sel, Prefix) : 0;
+    if (D == 0 && Protos != 0) {
+        D = LookupInProtos (Protos, IsClass, Sel, Prefix);
+    }
     return D? D : LookupAny (Sel, Prefix);
+}
+
+
+
+static void QualName (StrBuf* B, const ObjCClass* C, const Collection* Protos)
+/* oocc#187: a receiver's type as a warning names it: "Name", or with its
+** protocols "id<P, Q>" or "Name<P>"
+*/
+{
+    unsigned I;
+    SB_AppendStr (B, C? C->Name : "id");
+    if (Protos != 0) {
+        SB_AppendChar (B, '<');
+        for (I = 0; I < CollCount (Protos); ++I) {
+            if (I > 0) {
+                SB_AppendStr (B, ", ");
+            }
+            SB_AppendStr (B, ((const ObjCClass*) CollConstAt (Protos, I))->Name);
+        }
+        SB_AppendChar (B, '>');
+    }
+    SB_Terminate (B);
 }
 
 
@@ -1186,6 +1705,7 @@ void ObjCMessage (ExprDesc* E)
     unsigned        I;
     char            What;
     int             Missed;         /* a class-typed receiver's interface lacks it */
+    const Collection* Protos = 0;   /* oocc#187: the receiver's protocols, id<P> or Foo<P> * */
 
     FromInit = 0;
     NextToken ();
@@ -1237,6 +1757,11 @@ void ObjCMessage (ExprDesc* E)
             }
             ED_MakeConstAbsInt (&R, 0);         /* nil: no more messages from it */
         }
+        /* oocc#187: id<P> or Foo<P> *, typed by its protocols too */
+        if (ObjectPtr (R.Type) && R.Type[0].A.P != 0) {
+            Protos = R.Type[0].A.P;
+            Typed = 1;
+        }
     }
     PutArg (&R, MadeType ("id"), 1, &FrameSize);
     ED_PropagateFrom (E, &R);
@@ -1264,7 +1789,7 @@ void ObjCMessage (ExprDesc* E)
                 Error ("Argument expected after '%s'", SB_GetConstBuf (&Sel));
                 break;
             }
-            D = LookupSend (Cls, IsClass, SB_GetConstBuf (&Sel), 1);
+            D = LookupSend (Cls, Protos, IsClass, SB_GetConstBuf (&Sel), 1);
             if (D != 0 && Count < CollCount (&D->PTypes)) {
                 T = CollConstAt (&D->PTypes, Count);
             }
@@ -1318,11 +1843,17 @@ void ObjCMessage (ExprDesc* E)
     What = IsClass? '+' : '-';
     D = 0;
     Missed = 0;
-    if (Typed && Cls != 0) {
-        D = LookupInClass (Cls, IsClass, SB_GetConstBuf (&Sel), 0);
+    if (Typed && (Cls != 0 || Protos != 0)) {
+        D = Cls? LookupInClass (Cls, IsClass, SB_GetConstBuf (&Sel), 0) : 0;
+        if (D == 0 && Protos != 0) {
+            D = LookupInProtos (Protos, IsClass, SB_GetConstBuf (&Sel), 0);
+        }
         if (D == 0) {
             /* One warning: the file's first declaration, if any, types it */
-            Warning ("'%s' may not respond to '%c%s'", Cls->Name, What, SB_GetConstBuf (&Sel));
+            StrBuf Name = AUTO_STRBUF_INITIALIZER;
+            QualName (&Name, Cls, Protos);
+            Warning ("'%s' may not respond to '%c%s'", SB_GetConstBuf (&Name), What, SB_GetConstBuf (&Sel));
+            SB_Done (&Name);
             Missed = 1;
         }
     }
@@ -1349,8 +1880,11 @@ void ObjCMessage (ExprDesc* E)
                         Same = SameSendType (CollConstAt (&O->PTypes, K), CollConstAt (&D->PTypes, K));
                     }
                     if (!Same) {
+                        StrBuf Owner = AUTO_STRBUF_INITIALIZER;
+                        OwnerName (&Owner, D->Owner);
                         Warning ("Declarations of '%s' disagree: the first, '%c[%s %s]', types the send",
-                                 D->Sel, D->IsClass? '+' : '-', D->Owner->Name, D->Sel);
+                                 D->Sel, D->IsClass? '+' : '-', SB_GetConstBuf (&Owner), D->Sel);
+                        SB_Done (&Owner);
                         break;
                     }
                 }
@@ -1475,6 +2009,76 @@ void ObjCSelector (ExprDesc* E)
 
 
 
+void ObjCProtocolExpr (ExprDesc* E)
+/* oocc#187: CurTok is @protocol and NextTok '(': "@protocol (P)", the address
+** of this file's copy of P's record, a constant of type "const struct
+** objc_protocol __far *" (two copies are the same protocol by their names)
+*/
+{
+    ObjCClass* P = 0;
+    NextToken ();
+    NextToken ();
+    if (CurTok.Tok != TOK_IDENT) {
+        Error ("Protocol name expected in '@protocol'");
+    } else {
+        P = FindProto (CurTok.Ident);
+        if (P == 0) {
+            Error ("Cannot find the protocol '%s'", CurTok.Ident);
+        } else {
+            UseProto (P, UseLineInfo (GetDiagnosticLI ()));
+            if (!P->Used) {
+                P = 0;
+            }
+        }
+        NextToken ();
+    }
+    ConsumeRParen ();
+    if (P != 0) {
+        /* Loaded at once, all 24 bits: a far address isn't a constant C can
+        ** fold into a field's (that would be reached in the data bank)
+        */
+        E->Flags = E_LOC_GLOBAL | E_RTYPE_RVAL | E_ADDRESS_OF;
+        E->Name  = (uintptr_t) MangledName ("_OBJC_PROTOCOL_", P->Name);
+        E->IVal  = 0;
+        E->Sym   = 0;
+        E->Type  = ProtoType;
+        LoadExpr (CF_NONE, E);
+        ED_FinalizeRValLoad (E);
+    } else {
+        ED_MakeConstAbsInt (E, 0);
+        if (ProtoType != 0) {
+            E->Type = ProtoType;
+        }
+    }
+}
+
+
+
+void ObjCProtoQual (struct DeclSpec* Spec)
+/* oocc#187: CurTok is '<' after a type specifier, id or a class's name: its
+** protocols, "<P, ...>", on id's pointer, or for Foo<P> on the pointer its
+** declarator makes (ParseDecl)
+*/
+{
+    Collection* L = NewCollection ();
+    int         Id = ObjectPtr (Spec->Type) && strcmp (GetESUTagSym (Spec->Type + 1)->Name, "objc_object") == 0;
+    int         Cls = IsClassStruct (Spec->Type) && IsObjCTag (GetESUTagSym (Spec->Type)) &&
+                      GetESUTagSym (Spec->Type)->Name[0] == '@';
+
+    ParseProtoList (L, 0);
+    if (!Id && !Cls) {
+        Error ("Only 'id' and a class's name take protocols, not '%s'", GetFullTypeName (Spec->Type));
+    } else if (CollCount (L) == 0) {
+        /* none: an error said */
+    } else if (Id) {
+        Spec->Type[0].A.P = L;
+    } else {
+        Spec->ObjCProtos = L;
+    }
+}
+
+
+
 /*****************************************************************************/
 /*                                 Records                                   */
 /*****************************************************************************/
@@ -1554,16 +2158,116 @@ static void MethodList (const char* Label, const Collection* Defs)
 
 
 
+static char* CatName (const char* Prefix, const ObjCClass* K)
+/* oocc#187: a category's symbol, Prefix then its class's name and its own,
+** each mangled, between them '_' (which a mangled name never has alone)
+*/
+{
+    StrBuf B = AUTO_STRBUF_INITIALIZER;
+    char*  R;
+    SB_AppendStr (&B, Prefix);
+    Mangle (&B, K->Of->Name);
+    SB_AppendChar (&B, '_');
+    Mangle (&B, K->Name);
+    SB_Terminate (&B);
+    R = xstrdup (SB_GetConstBuf (&B));
+    SB_Done (&B);
+    return R;
+}
+
+
+
+static void ImportSels (Collection* Done, const Collection* L, int Defs)
+/* .import the selectors of the list L: methods (ObjCMethod*) if Defs, else
+** declarations (ObjCDecl*)
+*/
+{
+    unsigned I;
+    for (I = 0; I < CollCount (L); ++I) {
+        const char* Sel = Defs? ((const ObjCMethod*) CollConstAt (L, I))->Sel :
+                                ((const ObjCDecl*) CollConstAt (L, I))->Sel;
+        Import (Done, MangledName ("__sel_", Sel));
+    }
+}
+
+
+
+static void ProtoList (const char* Label, const Collection* Protos)
+/* A list of protocols, each its record's far address (this file's copy) */
+{
+    unsigned I;
+    if (CollCount (Protos) == 0) {
+        return;
+    }
+    Line ("%s:", Label);
+    for (I = 0; I < CollCount (Protos); ++I) {
+        char* Sym = MangledName ("__OBJC_PROTOCOL_", ((const ObjCClass*) CollConstAt (Protos, I))->Name);
+        Far (Sym);
+        xfree (Sym);
+    }
+}
+
+
+
+static void SelList (const char* Prefix, const ObjCClass* P, const Collection* L)
+/* oocc#187: a protocol's list of selectors (2 bytes each), labelled Prefix
+** and its name
+*/
+{
+    unsigned I;
+    char*    Sym;
+    if (CollCount (L) == 0) {
+        return;
+    }
+    Sym = MangledName (Prefix, P->Name);
+    Line ("%s:", Sym);
+    xfree (Sym);
+    for (I = 0; I < CollCount (L); ++I) {
+        Sym = MangledName ("__sel_", ((const ObjCDecl*) CollConstAt (L, I))->Sel);
+        Line ("\t.word\t%s", Sym);
+        xfree (Sym);
+    }
+}
+
+
+
+static void FarList (const char* Prefix, const ObjCClass* P, const Collection* L)
+/* oocc#187: a protocol record's far pointer to its list L (labelled Prefix
+** and its name), 0 if it is empty, and the list's count
+*/
+{
+    char* Sym = CollCount (L)? MangledName (Prefix, P->Name) : 0;
+    Far (Sym);
+    TS_AddLine (GS->Text, "\t.word\t%u", CollCount (L));
+    xfree (Sym);
+}
+
+
+
 void ObjCFinish (void)
-/* At the end of the file, the records of the classes it implements */
+/* At the end of the file, the records of the classes and (oocc#187) the
+** categories it implements, and of the protocols it uses
+*/
 {
     Collection Done = STATIC_COLLECTION_INITIALIZER;
-    unsigned   I, J;
+    unsigned   I;
     int        Any = 0;
 
-    /* Only the classes the file implements have their records here */
+    /* Only the classes and categories the file implements have their records
+    ** here, and the protocols it uses
+    */
     for (I = 0; I < CollCount (&Classes); ++I) {
         if (((ObjCClass*) CollAt (&Classes, I))->Implemented) {
+            Any = 1;
+        }
+    }
+    for (I = 0; I < CollCount (&Categories); ++I) {
+        if (((ObjCClass*) CollAt (&Categories, I))->Implemented) {
+            Any = 1;
+        }
+    }
+    for (I = 0; I < CollCount (&Protocols); ++I) {
+        if (((ObjCClass*) CollAt (&Protocols, I))->Used) {
             Any = 1;
         }
     }
@@ -1599,15 +2303,37 @@ void ObjCFinish (void)
         if (!R->Implemented) {
             Import (&Done, MangledName ("__OBJC_META_", R->Name));
         }
-        for (J = 0; J < CollCount (&C->Protos); ++J) {
-            Import (&Done, MangledName ("__OBJC_PROTOCOL_", CollConstAt (&C->Protos, J)));
+        ImportSels (&Done, &C->CDefs, 1);
+        ImportSels (&Done, &C->IDefs, 1);
+    }
+    for (I = 0; I < CollCount (&Categories); ++I) {
+        /* oocc#187: a category, exported (one implemented twice fails to
+        ** link) and listed in ld65's table of categories (.CONDES type 6)
+        */
+        ObjCClass* K = CollAt (&Categories, I);
+        char*      Sym;
+        if (!K->Implemented) {
+            continue;
         }
-        for (J = 0; J < CollCount (&C->CDefs); ++J) {
-            Import (&Done, MangledName ("__sel_", ((const ObjCMethod*) CollConstAt (&C->CDefs, J))->Sel));
+        Sym = CatName ("__OBJC_CATEGORY_", K);
+        Line ("\t.export\t%s", Sym);
+        Line ("\t.condes\t%s, 6", Sym);
+        xfree (Sym);
+        if (!K->Of->Implemented) {
+            Import (&Done, MangledName ("__OBJC_CLASS_", K->Of->Name));
         }
-        for (J = 0; J < CollCount (&C->IDefs); ++J) {
-            Import (&Done, MangledName ("__sel_", ((const ObjCMethod*) CollConstAt (&C->IDefs, J))->Sel));
+        ImportSels (&Done, &K->CDefs, 1);
+        ImportSels (&Done, &K->IDefs, 1);
+    }
+    for (I = 0; I < CollCount (&Protocols); ++I) {
+        ObjCClass* P = CollAt (&Protocols, I);
+        if (!P->Used) {
+            continue;
         }
+        ImportSels (&Done, &P->IDecls, 0);
+        ImportSels (&Done, &P->CDecls, 0);
+        ImportSels (&Done, &P->OIDecls, 0);
+        ImportSels (&Done, &P->OCDecls, 0);
     }
 
     /* The class and metaclass records, every one in one bank */
@@ -1679,16 +2405,96 @@ void ObjCFinish (void)
         Line ("%s:", Sym);
         xfree (Sym);
         Line ("\t.asciiz\t\"%s\"", C->Name);
-        if (CollCount (&C->Protos) > 0) {
-            Sym = MangledName ("__OBJC_PROTOS_", C->Name);
-            Line ("%s:", Sym);
-            xfree (Sym);
-            for (J = 0; J < CollCount (&C->Protos); ++J) {
-                Sym = MangledName ("__OBJC_PROTOCOL_", CollConstAt (&C->Protos, J));
-                Far (Sym);
-                xfree (Sym);
-            }
+        Sym = MangledName ("__OBJC_PROTOS_", C->Name);
+        ProtoList (Sym, &C->Protos);
+        xfree (Sym);
+    }
+
+    /* oocc#187: each category's record (30 bytes): its class, its name, its
+    ** instance methods and their count, its class methods and theirs, its
+    ** state, the protocols it adds and their count; then its lists and name
+    */
+    for (I = 0; I < CollCount (&Categories); ++I) {
+        ObjCClass* K = CollAt (&Categories, I);
+        char*      Sym;
+        char*      IM;
+        char*      CM;
+        char*      Protos;
+        if (!K->Implemented) {
+            continue;
         }
+        IM = CatName ("__OBJC_CATIM_", K);
+        CM = CatName ("__OBJC_CATCM_", K);
+        Protos = CatName ("__OBJC_CATPROTOS_", K);
+        Sym = CatName ("__OBJC_CATEGORY_", K);
+        Line ("%s:", Sym);
+        xfree (Sym);
+        Sym = MangledName ("__OBJC_CLASS_", K->Of->Name);
+        Far (Sym);
+        xfree (Sym);
+        Sym = CatName ("__OBJC_CATNAME_", K);
+        Far (Sym);
+        xfree (Sym);
+        Far (CollCount (&K->IDefs)? IM : 0);
+        TS_AddLine (GS->Text, "\t.word\t%u", CollCount (&K->IDefs));
+        Far (CollCount (&K->CDefs)? CM : 0);
+        TS_AddLine (GS->Text, "\t.word\t%u", CollCount (&K->CDefs));
+        Sym = CatName ("__OBJC_CATSTATE_", K);
+        Far (Sym);
+        xfree (Sym);
+        Far (CollCount (&K->Protos)? Protos : 0);
+        TS_AddLine (GS->Text, "\t.word\t%u", CollCount (&K->Protos));
+        MethodList (IM, &K->IDefs);
+        MethodList (CM, &K->CDefs);
+        ProtoList (Protos, &K->Protos);
+        Sym = CatName ("__OBJC_CATNAME_", K);
+        Line ("%s:", Sym);
+        xfree (Sym);
+        Line ("\t.asciiz\t\"%s\"", K->Name);
+        xfree (IM);
+        xfree (CM);
+        xfree (Protos);
+    }
+
+    /* oocc#187: each protocol's record (42 bytes), this file's own copy, not
+    ** exported: isa (0), its name, the protocols it adopts and their count,
+    ** its selectors and their count (required instance methods, required
+    ** class methods, optional instance methods, optional class methods), the
+    ** record's size and its flags (none); then its lists and name
+    */
+    for (I = 0; I < CollCount (&Protocols); ++I) {
+        ObjCClass* P = CollAt (&Protocols, I);
+        char*      Sym;
+        if (!P->Used) {
+            continue;
+        }
+        Sym = MangledName ("__OBJC_PROTOCOL_", P->Name);
+        Line ("%s:", Sym);
+        xfree (Sym);
+        Far (0);
+        Sym = MangledName ("__OBJC_PNAME_", P->Name);
+        Far (Sym);
+        xfree (Sym);
+        Sym = CollCount (&P->Protos)? MangledName ("__OBJC_PPROTOS_", P->Name) : 0;
+        Far (Sym);
+        xfree (Sym);
+        TS_AddLine (GS->Text, "\t.word\t%u", CollCount (&P->Protos));
+        FarList ("__OBJC_PIM_", P, &P->IDecls);
+        FarList ("__OBJC_PCM_", P, &P->CDecls);
+        FarList ("__OBJC_POIM_", P, &P->OIDecls);
+        FarList ("__OBJC_POCM_", P, &P->OCDecls);
+        TS_AddLine (GS->Text, "\t.word\t42, 0");
+        Sym = MangledName ("__OBJC_PPROTOS_", P->Name);
+        ProtoList (Sym, &P->Protos);
+        xfree (Sym);
+        SelList ("__OBJC_PIM_", P, &P->IDecls);
+        SelList ("__OBJC_PCM_", P, &P->CDecls);
+        SelList ("__OBJC_POIM_", P, &P->OIDecls);
+        SelList ("__OBJC_POCM_", P, &P->OCDecls);
+        Sym = MangledName ("__OBJC_PNAME_", P->Name);
+        Line ("%s:", Sym);
+        xfree (Sym);
+        Line ("\t.asciiz\t\"%s\"", P->Name);
     }
 
     /* Each class's state, shared with its metaclass: its flags, the class,
@@ -1709,6 +2515,22 @@ void ObjCFinish (void)
         Far (Sym);
         xfree (Sym);
         Far (0);
+    }
+
+    /* oocc#187: each category's state, the next category of its class
+    ** (linked before main())
+    */
+    TS_AddLine (GS->Text, ".segment\t\"BSS\"");
+    for (I = 0; I < CollCount (&Categories); ++I) {
+        ObjCClass* K = CollAt (&Categories, I);
+        char*      Sym;
+        if (!K->Implemented) {
+            continue;
+        }
+        Sym = CatName ("__OBJC_CATSTATE_", K);
+        Line ("%s:", Sym);
+        xfree (Sym);
+        TS_AddLine (GS->Text, "\t.res\t4");
     }
 
     for (I = 0; I < CollCount (&Done); ++I) {

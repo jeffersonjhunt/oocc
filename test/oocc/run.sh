@@ -95,16 +95,18 @@
 # CODE2 (another bank), with early.s (a constructor of priority 20) and data2.s, linked by the model's config with a
 # far data table added (CONDES type 3, 4-byte entries), must exit 0, and say what the host's build of main.c and
 # other.c (gcc's constructors) says.
-# Objective-C (oocc#117, oocc#118, oocc#183, oocc#184, oocc#186), test/oocc/objc/: main.c, sub.c and api.c (the
-# runtime's object API), with base.m and asub.m (six classes from source, their records the front end's, constant in
-# OBJC_CLASS and OBJC_CONST, across two modules, a +load in two of them, and instance variables in two) and baseclass.s and subclass.s (two
-# categories with a +load each, and protocols), linked by the model's config, must exit 0, and say what the host's
-# build of main.c, sub.c and api.c with base.c and asub.c (base.m's and asub.m's methods in C) and host.c (the same
-# records and a runtime in C) says; abort.c, linked with them (main.c without its main()), must end by abort(), exit
-# 1, its output the runtime's line "objc: Base doesn't respond to twice:" (a method Base lacks, with no
-# doesNotRecognizeSelector:); and records.c, linked with them and oldrecords.s, must exit 0: the front end's records
-# are the ones written by hand before it, field by field (objc/records_match). oocc#117: main.c, api.c and abort.c are
-# built as Objective-C (--objc), each send a message expression (super, a struct result, a variadic method, nil, class
+# Objective-C (oocc#117, oocc#118, oocc#183, oocc#184, oocc#186, oocc#187), test/oocc/objc/: main.c and api.c (the
+# runtime's object API), with base.m, asub.m and sub.m (six classes and two categories from source, a +load in four of
+# them, and instance variables in two) and proto.m (protocols, conformance through them, a send typed by one), their
+# records the front end's (the classes', the categories', and each module's own copies of the protocols', constant in
+# OBJC_CLASS and OBJC_CONST, across four modules), and baseclass.s and subclass.s (the classes' far addresses), linked
+# by the model's config, must exit 0, and say what the host's build of main.c and api.c with base.c, asub.c, sub.c and
+# proto.c (the methods in C, and proto.m's records) and host.c (the other records and a runtime in C) says; abort.c,
+# linked with them (main.c without its main()), must end by abort(), exit 1, its output the runtime's line "objc: Base
+# doesn't respond to twice:" (a method Base lacks, with no doesNotRecognizeSelector:); and records.c, linked with them
+# and oldrecords.s, must exit 0: the front end's records of the classes, the categories and the protocols are the
+# ones written by hand before it, field by field (objc/records_match). oocc#117: main.c, api.c and abort.c are built
+# as Objective-C (--objc), each send a message expression (super, a struct result, a variadic method, nil, class
 # methods), and the host's build compiles them as C, each send a call to host.c's messenger.
 # test/oodos/abort.c (oocc#196) must end with 1 for abort() with no handler and with a handler that returns, 5 for
 # raise() with a handler that returns, 6 and 7 for a handler left by longjmp from abort() and raise(), and 1 for a
@@ -132,6 +134,7 @@
 # with other types, a C declaration in a class's body, an @interface in a function), one warning on each it marks WARN.
 # oocc#117: objc/send_order.m, send_id.m, selector_expr.m and init_bracket.m, message expressions, must each exit 0;
 # test/oocc/err/objc_send.m must be refused, one error on each line it marks ERR and one warning on each it marks WARN.
+# oocc#187: test/oocc/err/objc_proto.m too, for protocols and categories.
 # The checks that depend on neither the model nor -O (calls.s, HelperReads's names, emptydef.s, err/'s files, the
 # model options, --opt-off, the bare names) run once, in MEDIUM without OOCC_OPT; the others in every model, plain
 # and -O.
@@ -604,21 +607,24 @@ fi
 # Objective-C (oocc#117, oocc#118): two modules of classes and a category, against the host's build
 C=$H/objc
 if ! { "$BIN/cc65" $MODEL $OOCC_OPT $INC -W -unused-param --objc -o "$W/objc-main.s" "$C/main.c" &&
-        "$BIN/cc65" $MODEL $OOCC_OPT $INC -W -unused-param -o "$W/objc-sub.s" "$C/sub.c" &&
+        "$BIN/cc65" $MODEL $OOCC_OPT $INC -W -unused-param -o "$W/objc-sub.s" "$C/sub.m" &&
         "$BIN/cc65" $MODEL $OOCC_OPT $INC -W -unused-param --objc -o "$W/objc-api.s" "$C/api.c" &&
         "$BIN/cc65" $MODEL $OOCC_OPT $INC -W -unused-param -o "$W/objc-base.s" "$C/base.m" &&
         "$BIN/cc65" $MODEL $OOCC_OPT $INC -W -unused-param -o "$W/objc-asub.s" "$C/asub.m" &&
+        "$BIN/cc65" $MODEL $OOCC_OPT $INC -W -unused-param -o "$W/objc-proto.s" "$C/proto.m" &&
         "$BIN/ca65" -o "$W/objc-main.o" "$W/objc-main.s" &&
         "$BIN/ca65" -o "$W/objc-sub.o" "$W/objc-sub.s" &&
         "$BIN/ca65" -o "$W/objc-api.o" "$W/objc-api.s" &&
         "$BIN/ca65" -o "$W/objc-base.o" "$W/objc-base.s" &&
         "$BIN/ca65" -o "$W/objc-asub.o" "$W/objc-asub.s" &&
+        "$BIN/ca65" -o "$W/objc-proto.o" "$W/objc-proto.s" &&
         "$BIN/ca65" -o "$W/objc-baseclass.o" "$C/baseclass.s" &&
         "$BIN/ca65" -o "$W/objc-subclass.o" "$C/subclass.s" &&
         "$BIN/ld65" -C "$L/$CFGNAME.cfg" -o "$W/objc.bin" "$W/objc-main.o" "$W/objc-sub.o" "$W/objc-api.o" \
-            "$W/objc-base.o" "$W/objc-asub.o" "$W/objc-baseclass.o" "$W/objc-subclass.o" "$L/$LIBNAME.lib" &&
+            "$W/objc-base.o" "$W/objc-asub.o" "$W/objc-proto.o" "$W/objc-baseclass.o" "$W/objc-subclass.o" \
+            "$L/$LIBNAME.lib" &&
         "${HOSTCC:-gcc}" -std=c99 -O1 -idirafter "$H/../../include" -o "$W/objc-host" "$C/main.c" "$C/sub.c" \
-            "$C/api.c" "$C/base.c" "$C/asub.c" "$C/host.c"; } >"$W/objc.log" 2>&1; then
+            "$C/api.c" "$C/base.c" "$C/asub.c" "$C/proto.c" "$C/host.c"; } >"$W/objc.log" 2>&1; then
     echo "objc: the build failed: $(cat "$W/objc.log")"
     fail=$((fail + 1))
 else
@@ -857,6 +863,27 @@ if [ -n "$want" ] && [ "$want" = "$got" ] && [ "$wantw" = "$gotw" ] && [ ! -e "$
     pass=$((pass + 1))
 else
     echo "err/objc_send.m: errors on lines '$got', expected '$want'; warnings on '$gotw', expected '$wantw'; or other"
+    echo "messages; or it wrote output: $msgs"
+    fail=$((fail + 1))
+fi
+# oocc#187: test/oocc/err/objc_proto.m must be refused, one error on each line marked ERR (@protocol (X) of a protocol
+# not declared, adopting one not declared, a protocol defined twice, a category of a class with no @interface, a
+# category's @implementation with no @interface of it, a category implemented twice, a category's method no @interface
+# declares; R246: declarations that disagree, protocols on a class's name with no pointer, a protocol adopted whose
+# definition isn't seen, a protocol adopting itself, instance variables in a category or a protocol, protocols on a
+# type neither id nor a class's) and one warning on each marked WARN (a send to id<P> or Foo<P> * that neither has, a
+# required method an @implementation doesn't define, none for one a category declares), and no other message, writing
+# no output
+want=$(grep -n 'ERR \*/' "$H/err/objc_proto.m" | cut -d: -f1 | tr '\n' ' ')
+wantw=$(grep -n 'WARN \*/' "$H/err/objc_proto.m" | cut -d: -f1 | tr '\n' ' ')
+msgs=$("$BIN/cc65" $INC -o "$W/err-objc_proto.s" "$H/err/objc_proto.m" 2>&1 || true)
+got=$(echo "$msgs" | sed -n 's/.*err\/objc_proto\.m:\([0-9]*\): Error: .*/\1/p' | sort -n | tr '\n' ' ')
+gotw=$(echo "$msgs" | sed -n 's/.*err\/objc_proto\.m:\([0-9]*\): Warning: .*/\1/p' | sort -n | tr '\n' ' ')
+if [ -n "$want" ] && [ "$want" = "$got" ] && [ "$wantw" = "$gotw" ] && [ ! -e "$W/err-objc_proto.s" ] &&
+    echo "$msgs" | grep -q "^$(echo "$want" | wc -w | tr -d ' ') errors and $(echo "$wantw" | wc -w | tr -d ' ') warnings generated"; then
+    pass=$((pass + 1))
+else
+    echo "err/objc_proto.m: errors on lines '$got', expected '$want'; warnings on '$gotw', expected '$wantw'; or other"
     echo "messages; or it wrote output: $msgs"
     fail=$((fail + 1))
 fi

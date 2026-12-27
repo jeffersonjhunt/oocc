@@ -1,18 +1,20 @@
 /* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
-/* oocc 2.0's groundwork (oocc#118): main.c's test, its second module: the methods of a category of Base, Extra, which
-** adds triple: and +version: and replaces Base's kind:, and (oocc#183) its +load. Its records are subclass.s's until
-** the front end writes categories (step F); ASub's methods are asub.m's (oocc#186). */
+/* oocc#187: sub.m's twin for the host's build, its methods as C functions by the names the front end gives a
+** category's (spec/abi-65816.md section 14), whose records host.c writes; and the second copies of Root and Polygon,
+** host.c's and proto.c's. */
 
 #include "objctest.h"
 
-int extra_kind (id self, SEL sel, int x) { (void) self; (void) sel; return 20 + x; }
-int extra_triple (id self, SEL sel, int x) { (void) self; (void) sel; return 3 * x; }
-int extra_version (id self, SEL sel, int x) { (void) self; (void) sel; return 7 + x; }
-
-void extra_load (id self, SEL sel)
+int _i_Base_Extra_kind_C (id self, SEL _cmd, int x) { (void) self; (void) _cmd; return 20 + x; }
+int _i_Base_Extra_triple_C (id self, SEL _cmd, int x) { (void) self; (void) _cmd; return 3 * x; }
+int _c_Base_Extra_version_C (Class self, SEL _cmd, int x) { (void) self; (void) _cmd; return 7 + x; }
+void _c_Base_Extra_load (Class self, SEL _cmd)
 {
-    (void) sel;
+    (void) _cmd;
     load_seq = load_seq * 10 + 3;
     load_inits += base_inits + other_inits;
-    load_wrong += self != (id) BaseClass;
+    load_wrong += self != BaseClass;
 }
+
+Proto root_copy (void) { return host_root_copy; }
+Proto polygon_copy (void) { return host_polygon_copy; }

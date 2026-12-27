@@ -98,7 +98,8 @@ void api (void)
                named (class_getName (Nil), "nil"), 3);
 
     /* Methods, as a send finds them */
-    check (75, class_getInstanceMethod (BaseClass, OBJC_SEL (kind_C))->imp == (IMP) extra_kind, 1); /* the category's */
+    check (75, class_getInstanceMethod (BaseClass, OBJC_SEL (kind_C))->imp ==                    /* the category's */
+               (IMP) _i_Base_Extra_kind_C, 1);
     check (76, class_getInstanceMethod (SubClass, OBJC_SEL (add_C))->imp == (IMP) _i_ASub_add_C, 1); /* an override */
     check (77, class_getInstanceMethod (SubClass->isa, OBJC_SEL (count_C))->imp == (IMP) _c_Base_count_C, 1);
     check (78, class_getInstanceMethod (BaseClass, OBJC_SEL (twice_C)) == 0 &&
