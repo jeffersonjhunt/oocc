@@ -110,8 +110,13 @@ static void CopyStruct (ExprDesc* LExpr, ExprDesc* RExpr)
 
     } else {
 
-        /* Load the address of rhs into the primary */
-        if (!ED_IsLocExpr (RExpr)) {
+        /* Load the address of rhs into the primary (oocc#244: after its
+        ** error, a right side that is no struct has no address, and its
+        ** value is loaded instead, as LoadStructAddr does)
+        */
+        if (!IsClassStruct (RExpr->Type)) {
+            LoadExpr (CF_NONE, RExpr);
+        } else if (!ED_IsLocExpr (RExpr)) {
             ED_AddrExpr (RExpr);
             LoadExpr (CF_NONE, RExpr);
         } else if (RExpr->IVal != 0) {

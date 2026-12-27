@@ -64,6 +64,8 @@
 # test/oocc/err/rvaddr.c and rvaddrok.c (what isn't an lvalue: H4-H6). test/oocc/err/unusedset.c must warn each
 # variable it marks set but never read, and unusedsetok.c none (plans/unused-warn.md). test/oocc/err/regaddr.c must be
 # refused on each line it marks: the address of a register object (plans/clean-fork.md, unit 3's review U3R-3).
+# test/oocc/err/structcopy.c must be refused on each line it marks, a struct copied from a value that is no struct,
+# with no internal error (oocc#244).
 # test/oocc/err/port32.c must warn on each line it marks, and port32ok.c on none (oocc#120, -W +port32).
 # test/oocc/err/port32byte.c must warn on each line it marks, and port32byteok.c on none (oocc#175: a wider value into
 # a one-byte enum), and neither with --int-enums.
@@ -1085,6 +1087,21 @@ if [ -n "$want" ] && [ "$want" = "$got" ] && [ ! -e "$W/err-rvaddr.s" ] &&
 else
     echo "err/rvaddr.c: errors on lines '$got', expected '$want'; or other messages; or it wrote output; or" \
         "rvaddrok.c didn't compile cleanly: $ok"
+    fail=$((fail + 1))
+fi
+# oocc#244: test/oocc/err/structcopy.c must be refused, one error on each line marked ERR (a struct copied from a
+# value that is no struct and has no address: an assignment's right side, an argument) and no other message, no
+# internal error among them
+want=$(grep -n 'ERR \*/' "$H/err/structcopy.c" | cut -d: -f1 | tr '\n' ' ')
+msgs=$("$BIN/cc65" $MODEL $OOCC_OPT -o "$W/err-structcopy.s" "$H/err/structcopy.c" 2>&1 || true)
+got=$(echo "$msgs" | sed -n "s/.*structcopy\.c:\([0-9]*\): Error: \(Incompatible types in assignment to 'struct pt' from 'int'\|Converting to 'struct pt' from 'int'\)\$/\1/p" |
+    tr '\n' ' ')
+if [ -n "$want" ] && [ "$want" = "$got" ] && [ ! -e "$W/err-structcopy.s" ] &&
+    [ "$(echo "$msgs" | wc -l | tr -d ' ')" -eq "$(($(echo "$want" | wc -w) + 1))" ] &&
+    echo "$msgs" | grep -q "^$(echo "$want" | wc -w | tr -d ' ') errors and 0 warnings generated"; then
+    pass=$((pass + 1))
+else
+    echo "err/structcopy.c: errors on lines '$got', expected '$want'; or other messages; or it wrote output: $msgs"
     fail=$((fail + 1))
 fi
 # test/oocc/err/regaddr.c (plans/clean-fork.md, unit 3's review U3R-3) must be refused: "Cannot take the address of
