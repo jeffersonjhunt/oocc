@@ -1557,6 +1557,12 @@ static void Primary (ExprDesc* E)
         E->Flags |= Flags;
         return;
     }
+    if (CurTok.Tok == TOK_AT_PROTOCOL && NextTok.Tok == TOK_LPAREN) {
+        /* oocc#187: @protocol (P) */
+        ObjCProtocolExpr (E);
+        E->Flags |= Flags;
+        return;
+    }
 
     /* oocc#185: an Objective-C '@' construct, refused for now: the constant 0 */
     if (TokIsObjC (&CurTok)) {

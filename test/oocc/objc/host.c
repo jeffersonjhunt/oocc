@@ -1,12 +1,14 @@
 /* oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE). */
-/* oocc 2.0's groundwork (oocc#118): the host's build of main.c, sub.c and api.c, with base.c and asub.c (base.m's
-** and asub.m's twins). The classes' records, the front end's from base.m and asub.m (oocc#186), and baseclass.s's
-** and subclass.s's categories, as C data, laid out by <objc/objc.h>, and a runtime in C that finds a method as
+/* oocc 2.0's groundwork (oocc#118): the host's build of main.c and api.c, with base.c, asub.c and sub.c (base.m's,
+** asub.m's and sub.m's twins) and proto.c (proto.m's, with its records). The records of the classes, the categories
+** and the protocols, the front end's from base.m, asub.m and sub.m (oocc#186, oocc#187), as C data, laid out by
+** <objc/objc.h>, one copy of each protocol's and a second of Root's (another module's), and the ld65 tables of
+** classes and categories, proto.c's among them; and a runtime in C that finds a method as
 ** libsrc/objc/lookup.c does (at each class, its categories' methods first, then its own, then up; +initialize first,
 ** once a class), with no cache. The categories are linked by a constructor, as the runtime's are, which then sends
 ** +load as libsrc/objc/load.c does (oocc#183): each class's own, a superclass's first, then each category's, in the
 ** order the target's tables have; it runs before main.c's constructor, as the runtime's (priority 32) runs before
-** C's. The protocols are baseclass.s's and subclass.s's. And (oocc#184) the object API, as libsrc/objc/'s members do
+** C's. And (oocc#184) the object API, as libsrc/objc/'s members do
 ** it: a method an object lacks sends doesNotRecognizeSelector: if its class has one, else says so and aborts;
 ** selectors made at run time are numbered on from the table's. */
 
@@ -18,6 +20,8 @@
 
 extern const struct objc_class BaseMeta, Base, OtherMeta, Other, ASubMeta, ASub, PlainMeta, Plain;
 extern const struct objc_class CounterMeta, Counter, TallyMeta, Tally;
+extern const struct objc_class Square, Cube;           /* proto.c's (oocc#187) */
+extern const struct objc_category Square_Tagging;
 
 static struct objc_class_state basestate = { 0, &Base, 0 };
 static struct objc_class_state otherstate = { 0, &Other, 0 };
@@ -37,15 +41,20 @@ static const struct objc_method baseim[] = {
 };
 static const struct objc_method othercm[] = { { SEL_initialize, (IMP) _c_Other_initialize } };
 static const struct objc_method otherim[] = {
-    { SEL_add_C, (IMP) _i_Other_add_C }, { SEL_doesNotRecognizeSelector_C, (IMP) _i_Other_doesNotRecognizeSelector_C }
+    { SEL_add_C, (IMP) _i_Other_add_C }, { SEL_doesNotRecognizeSelector_C, (IMP) _i_Other_doesNotRecognizeSelector_C },
+    { SEL_kind_C, (IMP) _i_Other_kind_C }
 };
 static const struct objc_method subim[] = {
     { SEL_add_C, (IMP) _i_ASub_add_C }, { SEL_twice_C, (IMP) _i_ASub_twice_C }, { SEL_point_C, (IMP) _i_ASub_point_C }
 };
-static const struct objc_method extraim[] = { { SEL_kind_C, (IMP) extra_kind }, { SEL_triple_C, (IMP) extra_triple } };
+static const struct objc_method extraim[] = {
+    { SEL_kind_C, (IMP) _i_Base_Extra_kind_C }, { SEL_triple_C, (IMP) _i_Base_Extra_triple_C }
+};
 static const struct objc_method subcm[] = { { SEL_load, (IMP) _c_ASub_load }, { SEL_twice_C, (IMP) _c_ASub_twice_C } };
-static const struct objc_method extracm[] = { { SEL_version_C, (IMP) extra_version }, { SEL_load, (IMP) extra_load } };
-static const struct objc_method latecm[] = { { SEL_load, (IMP) late_load } };
+static const struct objc_method extracm[] = {
+    { SEL_version_C, (IMP) _c_Base_Extra_version_C }, { SEL_load, (IMP) _c_Base_Extra_load }
+};
+static const struct objc_method latecm[] = { { SEL_load, (IMP) _c_Other_Late_load } };
 static const struct objc_method counterim[] = {
     { SEL_add_C, (IMP) _i_Counter_add_C }, { SEL_kind_C, (IMP) _i_Counter_kind_C }
 };
@@ -68,7 +77,7 @@ static const struct objc_protocol RootCopy = { Nil, "Root", 0, 0, rootm, 1, 0, 0
 const struct objc_class BaseMeta = { &BaseMeta, Nil, "Base", basecm, 3, 0, &basestate, 0, 0 };
 const struct objc_class Base = { &BaseMeta, Nil, "Base", baseim, 4, 4, &basestate, baseprotos, 1 };
 const struct objc_class OtherMeta = { &OtherMeta, Nil, "Other", othercm, 1, 0, &otherstate, 0, 0 };
-const struct objc_class Other = { &OtherMeta, Nil, "Other", otherim, 2, 4, &otherstate, otherprotos, 1 };
+const struct objc_class Other = { &OtherMeta, Nil, "Other", otherim, 3, 4, &otherstate, otherprotos, 1 };
 const struct objc_class ASubMeta = { &BaseMeta, &BaseMeta, "ASub", subcm, 2, 0, &substate, 0, 0 };
 const struct objc_class ASub = { &ASubMeta, &Base, "ASub", subim, 3, 4, &substate, 0, 0 };
 const struct objc_class PlainMeta = { &BaseMeta, &BaseMeta, "Plain", 0, 0, 0, &plainstate, 0, 0 };
@@ -88,17 +97,17 @@ static const struct objc_category Other_Late = { &Other, "Late", 0, 0, latecm, 1
 
 const Class BaseClass = &Base, SubClass = &ASub, OtherClass = &Other, PlainClass = &Plain;
 const Class CounterClass = &Counter, TallyClass = &Tally;
-const Proto RootProtocol = &Root, AddingProtocol = &Adding, TriplingProtocol = &Tripling, RootCopyProtocol = &RootCopy;
+const Proto RootProtocol = &Root, AddingProtocol = &Adding, TriplingProtocol = &Tripling, host_root_copy = &RootCopy;
 
 /* In the order of the target's tables: ld65 sorts by priority, then by name, both increasing (src/ld65/condes.c);
 ** each class is at priority 7, the front end's, so ASub, by its name, comes before its superclass, whose +load must
 ** still be sent first (oocc#186)
 */
-static const Class classes[] = { &ASub, &Base, &Counter, &Other, &Plain, &Tally };
-static const struct objc_category *const categories[] = { &Base_Extra, &Other_Late };
+static const Class classes[] = { &ASub, &Base, &Counter, &Cube, &Other, &Plain, &Square, &Tally };
+static const struct objc_category *const categories[] = { &Base_Extra, &Other_Late, &Square_Tagging };
 static const char *const names[] = {
-    0, "add:", "count:", "doesNotRecognizeSelector:", "initialize", "kind:", "load", "point:", "sum:", "triple:",
-    "twice:", "version:"
+    0, "add:", "area:", "corners", "count:", "doesNotRecognizeSelector:", "family", "initialize", "kind:", "label",
+    "load", "point:", "sides", "sum:", "tag", "triple:", "twice:", "version:"
 };
 
 static IMP search (const struct objc_method *m, unsigned n, SEL sel)

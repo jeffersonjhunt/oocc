@@ -514,6 +514,7 @@ Type* NewPointerTo (const Type* T)
 
     /* Create the return type... */
     P[0].C = T_PTR | (T[0].C & T_QUAL_ADDRSIZE);
+    P[0].A.P = 0;                               /* oocc#187: no protocols */
     memcpy (P+1, T, Size * sizeof (Type));
 
     /* ...and return it */
@@ -568,6 +569,7 @@ const Type* AddressOf (const Type* T)
 
     /* Create the return type... */
     P[0].C = T_PTR | (T[0].C & T_QUAL_ADDRSIZE);
+    P[0].A.P = 0;                               /* oocc#187: no protocols */
     memcpy (P+1, T, Size * sizeof (Type));
 
     /* ...and return it */

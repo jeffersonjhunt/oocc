@@ -29,7 +29,9 @@
 
 
 void ObjCDeclaration (void);
-/* At file scope, CurTok is @interface, @implementation or @class: parse it */
+/* At file scope, CurTok is @interface, @implementation, @class or (oocc#187)
+** @protocol: parse it
+*/
 
 int ObjCIvarAhead (const char* Name);
 /* True if Name, in an instance method's body, is an instance variable of the
@@ -59,8 +61,21 @@ void ObjCMessage (ExprDesc* E);
 void ObjCSelector (ExprDesc* E);
 /* oocc#117: CurTok is @selector: the selector, a constant of type SEL */
 
+void ObjCProtocolExpr (ExprDesc* E);
+/* oocc#187: CurTok is @protocol and NextTok '(': the address of this file's
+** copy of the protocol's record
+*/
+
+struct DeclSpec;
+void ObjCProtoQual (struct DeclSpec* Spec);
+/* oocc#187: CurTok is '<' after the type specifier id or a class's name: its
+** protocols, "<P, ...>"
+*/
+
 void ObjCFinish (void);
-/* At the end of the file, the records of the classes it implements */
+/* At the end of the file, the records of the classes and categories it
+** implements, and of the protocols it uses
+*/
 
 
 

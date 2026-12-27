@@ -4,7 +4,8 @@
 ** and the C between them gives no other message. A construct accepted silently would compile to nothing. R239-2: an
 ** Objective-C string split in two, @"a" @"b", and a signed number, @-1, are one literal each. oocc#186 builds @class,
 ** @interface and @implementation (err/objc_class.m has their errors): a @property in an @interface is still refused.
-** oocc#117 builds @selector (err/objc_send.m has the message expressions' errors). */
+** oocc#117 builds @selector (err/objc_send.m has the message expressions' errors), oocc#187 @protocol, categories,
+** @optional and @required (err/objc_proto.m has their errors). */
 
 @interface Foo
 {
@@ -12,14 +13,6 @@
 }
 - (int) m: (int) a;
 @property int y;                                        /* ERR */
-@end
-
-@protocol P;                                            /* ERR */
-
-@protocol Q <P>                                         /* ERR */
-- (void) q;
-@optional
-- (void) r;
 @end
 
 @compatibility_alias Baz Foo;                           /* ERR */
@@ -48,7 +41,6 @@ int f (int y)
         z = 5;
     }
     z = (int) @encode (struct { int a; });              /* ERR */
-    z = (int) @protocol (P);                            /* ERR */
     z = (int) @"a string";                              /* ERR */
     z = (int) @[ 1, 2 ];                                /* ERR */
     z = (int) @"split" @" string";                      /* ERR */
