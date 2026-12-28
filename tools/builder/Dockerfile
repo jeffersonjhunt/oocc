@@ -1,7 +1,7 @@
 # The image this repository's gate runs in on the fleet's Actions runner (the workflow is
 # .gitea/workflows/gate.yaml; the runbook is README.md, beside this file). It began as the sdlc skill's
 # `forge.py gate init` starter; what follows the starter's list is oocc's, found by running the gate's command
-# (`sh ci/gate.sh`) in the image on a job's kind of clone, as root.
+# (`sh ci/check.sh`, every step) in the image on a job's kind of clone, as root.
 #
 # WHAT OOCC'S GATE NEEDS, and which step needs it:
 #   make, gcc, libc6-dev             the tools (`make bin`), ci/style's checks, the native libraries

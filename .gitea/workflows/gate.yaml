@@ -37,7 +37,7 @@ on:
     inputs:
       command:
         description: "the check to run, from the repository's root"
-        default: "sh ci/gate.sh"
+        default: "sh ci/check.sh"
       runner:
         description: "build = any build host; build-1 = that one"
         default: "build"
@@ -51,7 +51,7 @@ env:
   SOURCE_DATE_EPOCH: "1796385600"
   # the same text as the `command` input's default. Only a run of exactly this command is the gate, and only such
   # a run puts a mark on the commit: any other command is a try, and its result is in the run's log alone.
-  GATE_DEFAULT_CMD: "sh ci/gate.sh"
+  GATE_DEFAULT_CMD: "sh ci/check.sh"
 
 jobs:
   image:

@@ -1,12 +1,12 @@
 # The gate on the fleet's Actions runner: the runbook
 
-This repository can run its gate as a job on the fleet's Actions runner: `sh ci/gate.sh` on a fresh clone of
+This repository can run its gate as a job on the fleet's Actions runner: `sh ci/check.sh` on a fresh clone of
 the dispatched commit, in the builder image this folder's Dockerfile describes, under the build host's gate lock.
 The files were written by the sdlc skill's `forge.py gate init` (gate scaffold 1).
 
-**`AGENTS.md` names a run of the default command here as this repository's gate of record** (oocc issue 256),
-with the same command at a desk or on the fleet's gate tool as the fallback. "Moving the gate of record", below,
-is how that was done and how it is undone.
+**`AGENTS.md` names a run here as this repository's gate of record** (oocc issue 256), with the same command at a
+desk or on the fleet's gate tool as the fallback. "Moving the gate of record", below, is how that was done and how
+it is undone.
 
 Addresses and names are not written here: they are "the registry" and "the build host", and the fleet's
 environment sheet has the values.
@@ -17,9 +17,7 @@ environment sheet has the values.
 |---|---|
 | `tools/builder/Dockerfile` | the builder image: what the gate's command and the workflow's own steps need, nothing else. Its head says which step needs what |
 | `.gitea/workflows/gate.yaml` | the workflow: on request only, two jobs, no `uses:`. The scaffold's text; not edited by hand |
-| `test/gate/test_gate.py` | holds the workflow to the scaffold's text, and the Dockerfile and this page to naming nothing private. `ci/gate.sh` runs it first. The workflow's second line names it: if it moves, that line moves with it |
-| `ci/gate.sh` | the gate's command: the two checks of `test/gate`, then `ci/check.sh changed`. In a job's clone it first gets what that needs ("The command in a job", below) |
-| `test/gate/clone.sh` | a job's kind of clone chooses the steps a full clone chooses for the same commit, in a scratch repository. `ci/gate.sh` runs it |
+| `test/gate/test_gate.py` | holds the workflow to the scaffold's text, and the Dockerfile and this page to naming nothing private. One of `ci/check.sh`'s quick steps, in every mode. The workflow's second line names it: if it moves, that line moves with it |
 
 - **`image`** runs in the fleet's tools image, with the build host's Docker socket (root on that host: the only
   place the workflow asks for it). It makes a tag from the Dockerfile's SHA-256, logs in to the registry with the
@@ -36,27 +34,36 @@ environment sheet has the values.
 is read at the dispatched ref. In the `image` job that is the build host's Docker socket and the registry's push
 login. A mark on a branch that changes the workflow or its test is read together with that change.
 
-## The command in a job
+## The command in a job: the steps are named, not worked out
 
 A job's clone is one commit in a new repository: no remote, no other ref, no history; and the job is root, with no
-Docker and no login of its own for the command. `sh ci/gate.sh` is the same command at a desk, where a remote
-`origin` is all it looks for. In a job:
+Docker and no login of its own for the command.
 
-- **The server's address is the job's own:** the runner gives every step `GITHUB_SERVER_URL` and
-  `GITHUB_REPOSITORY`, the two the workflow's checkout clones from. `ci/gate.sh` reads them from its environment;
-  no address is written in this repository.
-- **main and the whole history** of main and of the commit are fetched from there (`--unshallow`), so the merge
-  base is git's own answer however far main has moved. A fetch that fails fails the gate: nothing was run. A
-  commit with nothing in common with main runs everything. It never runs fewer steps for want of history.
+- **The job does not work out what changed** (the owner, 2026-12-28). Whoever starts the run names the steps, as
+  an agent chooses what is tested at a desk: `ci/check.sh changed --list` there prints them on its `chosen:` line,
+  and the run is `sh ci/check.sh` with those names after it (`ci/check.sh NAME...`: the quick steps and the named
+  ones). A name the map does not know fails the run before anything is built; a named step is never skipped. With
+  no name, everything runs. `none` is the quick steps alone.
+- **How the names reach the job:** the workflow's input for arguments, appended to the default command, from
+  `forge.py gate start ... --args "NAME..."`; such a run still marks the commit, with the arguments in the mark.
+  That is gate scaffold 2. **The workflow here is scaffold 1, which has no such input:** until this repository
+  is moved to scaffold 2 (`gate init` again, by a pull request), a run of the default command runs everything,
+  and a run with names can only be given as `--cmd`, which is a try and marks nothing.
+- **Not run in a job: the CHANGELOG check** (`ci/check-changelog.sh`: a branch adds no entry to CHANGELOG.md but
+  a release's). It compares with the merge base, which a job does not have. It stays `ci/check.sh changed`'s, at
+  a desk, and a run with named steps says so in its first and last lines.
 - **The sibling repositories** (ooe-6502, oodos, oofs, ooap, each at the commit its pin names) are the same
-  owner's on the same server. All of these are read with no login, which works from inside the network; if that
-  ever stops, the fetch fails and says so.
+  owner's on the job's own server: `ci/check.sh` takes the address from `GITHUB_SERVER_URL` and
+  `GITHUB_REPOSITORY`, which the runner gives every step (the workflow's checkout clones from the same two), when
+  the clone has no `origin`. No address is written in this repository. They are read with no login, which works
+  from inside the network; if that ever stops, the fetch fails and says so.
 - **The server's certificate** is trusted through the build host's CA bundle, which the runner gives every job's
-  container read-only at the usual path; the image's own bundle is under it. Nothing turns verification off.
+  container read-only at the usual path; the image's own bundle is under it and does not know the server.
+  Nothing turns verification off.
 - **From outside the network, only the OODOS cards,** from the assets site, each checked against the two SHA-256s
   its pin holds (`ci/fetch-card.sh`). Nothing from GitHub.
-- **Every step runs,** the 32-bit check (`ci/ilp32.sh`) too: with no Docker it builds its 32-bit-long cc65 with the
-  image's i686 compiler (`OOCC_ILP32_CC`, set in the Dockerfile).
+- **Every step can run,** the 32-bit check (`ci/ilp32.sh`) too: with no Docker it builds its 32-bit-long cc65 with
+  the image's i686 compiler (`OOCC_ILP32_CC`, set in the Dockerfile). It was the only step that used Docker.
 - **Nothing is kept between runs:** ooe-6502 is cloned and built, and the cards fetched, in every run that needs
   them.
 
@@ -145,14 +152,14 @@ A project's gate is what its instructions file says it is. Moving it here is the
 request:
 
 1. **A green run beside the old gate.** The scaffold's runbook asks for three, on three commits; for this
-   repository the acceptance was one (oocc issue 256): a run of the default command on the branch's last commit
-   that passes, marks the commit, and chooses the steps `ci/check.sh changed --list` chooses at a desk for that
-   commit. Its number and commit are on the issue.
+   repository the acceptance was one (oocc issue 256): a run on the branch's last commit that passes and marks
+   the commit, with the steps `ci/check.sh changed --list` chooses at a desk for that commit. Its number and
+   commit are on the issue.
 2. **The instructions file names the runner as the gate of record,** with how a run is started and followed
    (`forge.py gate start` and `gate wait`, and their exit codes), that the mark `gate` on the commit is the
-   record, and **`gate.sh --host any LOG sh ci/gate.sh` as the fallback** for when the runner is out of reach.
-   It says there, too, what stays off the runner: the whole check on a second architecture, the whole of OODOS's
-   suites, anything timed.
+   record, and **`gate.sh --host any LOG sh ci/check.sh changed` as the fallback** for when the runner is out of
+   reach. It says there, too, what stays off the runner: the CHANGELOG check, the whole check on a second
+   architecture, the whole of OODOS's suites, anything timed.
 3. **Both in the same pull request.** The owner's merge is the decision.
 
 **The way back** is the same line changed back to the earlier gate, by a pull request. The workflow can stay: its

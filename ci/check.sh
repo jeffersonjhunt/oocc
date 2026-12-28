@@ -3,7 +3,7 @@
 # oocc's CI: the committed HEAD, exported to local disk and checked as upstream's Linux CI checks it, plus oocc's
 # own checks. Exit 0 only if every step passed.
 #
-# Usage: ci/check.sh [changed [BASE] [--list]] [-j N] [--keep]
+# Usage: ci/check.sh [changed [BASE] [--list] | NAME...] [-j N] [--keep]
 #   changed  only the steps HEAD's changes choose (ci/test-map.txt, by ci/test_map.py; every step, for a change
 #            to this script): the paths that differ, as committed, from the merge base of BASE (default
 #            origin/main, fetched first: a local main is often far behind; if the fetch fails, origin/main as
@@ -13,10 +13,17 @@
 #            steps always run: the map's own check, checkstyle, sorted, bin with -Werror, the banner check,
 #            changelog_gather, the CHANGELOG check's test, and (changed alone) the CHANGELOG check, that HEAD adds
 #            no entry to CHANGELOG.md but a release's.
+#   NAME...  only the steps these names choose, with the quick steps: the map's names (ci/test-map.txt: a group, a
+#            suite, NAME@MODEL, run816, profile; none, the quick steps alone; full, everything), as `changed --list`
+#            prints them on its `chosen:` line. It needs no history, so it runs where there is none: a job on the
+#            fleet's Actions runner, whose clone is one commit (oocc issue 256; tools/builder/README.md). Whoever starts
+#            the run names the steps, from `ci/check.sh changed --list` at a desk. A name the map does not know is an
+#            error (exit 2: nothing is run), never a skip. The CHANGELOG check is NOT run: it compares with the merge
+#            base, so it stays `changed`'s, at a desk; the run's last lines say so.
 #   -j N     parallel jobs (default: the CPU count)
 #   --keep   keep the export afterwards (default: removed on success)
 #
-# With no mode, everything (a release, a commit offered to oodos as a pin: on both architectures).
+# With no mode and no name, everything (a release, a commit offered to oodos as a pin: on both architectures).
 #
 # It checks what is committed, not the working tree. It exports to local disk because some host mounts lie: on a
 # Docker Desktop `fakeowner` mount, `test -x` is true for every file, and upstream's noexec style check then fails
@@ -40,16 +47,19 @@ KEEP=0
 MODE=all
 BASE=
 LIST=0
-usage() { echo "usage: $0 [changed [BASE] [--list]] [-j N] [--keep]" >&2; exit 2; }
+NAMES=
+usage() { echo "usage: $0 [changed [BASE] [--list] | NAME...] [-j N] [--keep]" >&2; exit 2; }
 while [ $# -gt 0 ]; do
     case $1 in
         changed)
+            [ "$MODE" = all ] || usage
             MODE=changed; shift
             case ${1:-} in "" | -*) ;; *) BASE=$1; shift ;; esac ;;
         -j) J=$2; shift 2 ;;
         --keep) KEEP=1; shift ;;
         --list) [ "$MODE" = changed ] || usage; LIST=1; shift ;;
-        *) usage ;;
+        -*) usage ;;
+        *) [ "$MODE" != changed ] || usage; MODE=steps; NAMES="$NAMES $1"; shift ;;
     esac
 done
 
@@ -84,6 +94,15 @@ if [ "$MODE" = changed ]; then
     echo "oocc ci changed: chosen: ${CHOSEN:-none (the quick steps only)}"
     case " $CHOSEN " in *" full "*) FULL=1; echo "oocc ci changed: full: every step, as with no argument" ;; esac
     [ "$LIST" = 0 ] || exit 0
+fi
+# steps: the names given, each one of the map's (ci/test_map.py names: an unknown one is refused, nothing is run)
+if [ "$MODE" = steps ]; then
+    # shellcheck disable=SC2086 # NAMES is words
+    out=$(python3 -I "$ROOT/ci/test_map.py" names $NAMES) || exit 2
+    CHOSEN=$(echo "$out" | sed -n 's/^steps *//p')
+    echo "oocc ci steps: HEAD ($SHA) as committed; the steps were named, not chosen here: ${CHOSEN:-none (the quick steps only)}"
+    echo "oocc ci steps: NOT run: the CHANGELOG check (ci/check-changelog.sh), which needs the merge base: it is \`ci/check.sh changed\`'s, at a desk"
+    case " $CHOSEN " in *" full "*) FULL=1; echo "oocc ci steps: full: every step, as with no argument" ;; esac
 fi
 # wants NAME: everything is run, or the changes chose NAME. any NAME...: wants one of them.
 # (NAME chosen in any model, NAME@MODEL, counts too.) wants_in MODEL NAME: everything is run, or the changes chose NAME
@@ -125,13 +144,28 @@ section() {
     esac
 }
 
-# Where run816.sh clones ooe-6502 from, and fetch-pin.sh oodos and oofs (C2; C6(a)'s test/oodos too): the export has no origin to derive
-# them from, so derive them here, each only if it isn't given.
-sib() { git -C "$ROOT" remote get-url origin | sed "s#/oocc\(\.git\)*\$#/$1.git#"; }
-[ -n "$OOE6502_URL" ] || OOE6502_URL=$(sib ooe-6502)
-[ -n "$OODOS_URL" ] || OODOS_URL=$(sib oodos)
-[ -n "$OOFS_URL" ] || OOFS_URL=$(sib oofs)
+# Where run816.sh clones ooe-6502 from, and fetch-pin.sh oodos, oofs and ooap (C2; C6(a)'s test/oodos too): the export
+# has no origin to derive them from, so derive them here, each only if it isn't given. From origin's address; and
+# where there is no origin, in a job on the fleet's runner (its clone is a new repository with no remote), from the
+# job's own server and repository, GITHUB_SERVER_URL and GITHUB_REPOSITORY, which the runner gives every step: the
+# siblings are the same owner's there. No address is written here, and no login is used.
+sib() {
+    if o=$(git -C "$ROOT" remote get-url origin 2>/dev/null); then
+        echo "$o" | sed "s#/oocc\(\.git\)*\$#/$1.git#"
+    elif [ -n "${GITHUB_SERVER_URL:-}" ] && [ -n "${GITHUB_REPOSITORY:-}" ]; then
+        echo "$GITHUB_SERVER_URL/${GITHUB_REPOSITORY%/*}/$1.git"
+    else
+        echo "ci/check.sh: no remote origin and no GITHUB_SERVER_URL and GITHUB_REPOSITORY (a job's): set $2" >&2
+        return 1
+    fi
+}
+[ -n "$OOE6502_URL" ] || OOE6502_URL=$(sib ooe-6502 OOE6502_URL)
+[ -n "$OODOS_URL" ] || OODOS_URL=$(sib oodos OODOS_URL)
+[ -n "$OOFS_URL" ] || OOFS_URL=$(sib oofs OOFS_URL)
+# (ooap's, for test/oodos/ooap.sh alone, is not asked of ci/remote.sh's copy, which is not given it)
+[ -n "$OOAP_URL" ] || OOAP_URL=$(sib ooap OOAP_URL 2>/dev/null) || OOAP_URL=
 export OOE6502_URL OODOS_URL OOFS_URL
+[ -z "$OOAP_URL" ] || export OOAP_URL
 DIR=$(mktemp -d "${TMPDIR:-/tmp}/oocc-ci-$SHA.XXXXXX")
 git -C "$ROOT" archive HEAD | tar -x -C "$DIR"
 cd "$DIR"
@@ -195,6 +229,9 @@ step sh ci/check-banner.sh bin
 # against BASE's merge base (it needs the history, so changed alone; by $ROOT's path, as the export has no .git)
 step sh test/changelog/gather.sh
 step sh test/changelog/check.sh
+# the gate's workflow on the fleet's runner (oocc issue 256): it is the sdlc gate scaffold's text, and it, the builder
+# image's Dockerfile and the runbook name nothing private
+step python3 -I test/gate/test_gate.py
 [ "$MODE" != changed ] || step sh "$ROOT/ci/check-changelog.sh" "$BASE"
 # oocc#123 (design revision 3's T1): a cc65 built where long is 32 bits, as CC65.816's is, compiles the corpus as
 # this one does; in a linux/386 container (Docker, through the host's socket: nothing installed, nothing mounted)
@@ -314,6 +351,9 @@ TIMED=1
 step_times
 if [ "$MODE" = all ]; then
     echo "=== oocc ci PASSED: $SHA on $(uname -m) ($(date +%T))"
+elif [ "$MODE" = steps ]; then
+    echo "=== NOT run: the CHANGELOG check, which needs the merge base: \`ci/check.sh changed\` runs it, at a desk"
+    echo "=== oocc ci (steps named: ${CHOSEN:-none}) PASSED: $SHA on $(uname -m) ($(date +%T))"
 else
     echo "=== oocc ci (changed: ${CHOSEN:-none}) PASSED: $SHA on $(uname -m) ($(date +%T))"
 fi

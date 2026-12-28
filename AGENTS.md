@@ -39,28 +39,35 @@ oocc is run from the oocs repository, as the other core repositories are: its ru
 
 ## Testing: in proportion to the change
 
-- **A branch, once, at its end, the gate:** `sh ci/gate.sh`, which is `ci/check.sh changed` after the gate's own two
-  checks (`test/gate`). While building, only the tests the change touches.
-- **The gate of record is a run on the fleet's Actions runner** (oocc issue 256): `sh ci/gate.sh` on a fresh clone of
-  the pushed commit, in this repository's own builder image ([tools/builder/](tools/builder/README.md): its
-  Dockerfile is where a tool the gate needs goes), on a build host. With the sdlc skill's `forge.py`, after the push:
+- **A branch, once, at its end, the gate:** the steps `ci/check.sh changed` chooses. While building, only the tests
+  the change touches.
+- **The gate of record is a run on the fleet's Actions runner** (oocc issue 256): `ci/check.sh` with those steps
+  named, on a fresh clone of the pushed commit, in this repository's own builder image
+  ([tools/builder/](tools/builder/README.md): its Dockerfile is where a tool the gate needs goes), on a build host.
+  **The job does not work out what changed; whoever starts the run names the steps** (the owner, 2026-12-28).
+  At a desk, on the pushed commit, then with the sdlc skill's `forge.py`:
 
-      forge.py gate start oocc --ref BRANCH --sha "$(git rev-parse HEAD)"    # prints the run
+      ci/check.sh changed --list     # its `chosen:` line is the steps; it also runs nothing but says what would
+      sh ci/check-changelog.sh origin/main     # the one check a job cannot run (below)
+      forge.py gate start oocc --ref BRANCH --sha "$(git rev-parse HEAD)" --args "STEP..."    # prints the run
       forge.py gate wait oocc RUN --limit 1500     # 0 passed, 1 ended and did not pass, 4 still going: wait again
 
-  Start it without `--cmd`: only the default command puts the mark `gate` on the commit, and that mark, with the
-  run's page, is the record. A run can wait many minutes for the build host's lock before it starts.
-  - **Every step runs there, the 32-bit check too.** A job has no Docker, so `ci/ilp32.sh` builds its 32-bit-long
-    cc65 in the image, with the image's i686 compiler (`OOCC_ILP32_CC`), where a desk builds it in a linux/386
-    container. No step is left out on the runner.
-  - **The clone is one commit;** `ci/gate.sh` fetches main and the whole history from the job's own server and the
-    sibling repositories from beside it, with no login, and fails if it cannot: it never runs fewer steps.
-  - **The fallback, when the runner is out of reach:** `gate.sh --host any LOG sh ci/gate.sh` (the fleet's gate
-    tool), or `sh ci/gate.sh` at a desk. A desk needs Docker for the 32-bit check, or `OOCC_ILP32_CC`.
-  - **What stays off the runner, at a desk or on `gate.sh --host`:** the whole check on both architectures for a
-    release or a commit offered to oodos as a pin (`ci/check.sh` with no mode, and `ci/remote.sh`: the build hosts
-    are x86-64 alone); `ci/oodos-suites.sh`, the whole of OODOS's suites on a second machine; and anything timed
-    (`util/bench`), which needs a quiet named host.
+  `--args` is what follows `sh ci/check.sh` in the job: the names of the `chosen:` line, `none` when it chose none
+  (the quick steps alone); with no `--args`, everything runs. A name the map does not know fails the run. The
+  mark `gate` on the commit, with the arguments in it, and the run's page are the record. A run can wait many
+  minutes for the build host's lock before it starts.
+  - **Not run in a job: the CHANGELOG check** (`ci/check-changelog.sh`), which compares with the merge base; a
+    job's clone is one commit. It is a desk check, the second line above, and the run's output says it was not run.
+  - **Every other step runs there, the 32-bit check too.** A job has no Docker, so `ci/ilp32.sh` builds its
+    32-bit-long cc65 in the image, with the image's i686 compiler (`OOCC_ILP32_CC`), where a desk builds it in a
+    linux/386 container.
+  - **The fallback, when the runner is out of reach:** `gate.sh --host any LOG sh ci/check.sh changed` (the
+    fleet's gate tool), or `ci/check.sh changed` at a desk. A desk needs Docker for the 32-bit check, or
+    `OOCC_ILP32_CC`.
+  - **What else stays off the runner, at a desk or on `gate.sh --host`:** the whole check on both architectures
+    for a release or a commit offered to oodos as a pin (`ci/check.sh` with no mode, and `ci/remote.sh`: the build
+    hosts are x86-64 alone); `ci/oodos-suites.sh`, the whole of OODOS's suites on a second machine; and anything
+    timed (`util/bench`), which needs a quiet named host.
 - **What the gate takes today:** 13 minutes, the median of its 14 recent passing runs in the gate logs on 2026-12-25
   (11 to 21, lock waits included). Reported, not pinned.
 - No test that only records a size, a count or a time: a measurement is reported, not pinned.
