@@ -14,6 +14,9 @@
 #   libc6-dev-i386-cross             32 bits, linked statically. An x86-64 host runs it as it is
 #   qemu-user                        only where the image is not x86-64 (a workstation's arm64 build of this
 #                                    file): qemu-i386 runs that cc65 there
+# LANG=C.UTF-8 (the base's libc has it; no package): ld65's and cc65's messages quote names with UTF-8 quotation
+# marks, and test/oodos/ld65.sh matches one with grep's `.`, which is one byte in the POSIX locale and failed two
+# of its checks there. A desk and the fleet's gate tool have a UTF-8 locale.
 # git's system-wide safe.directory: a job's clone is root's and the job is root, but a step that steps down or a
 # clone made by another user must still be readable.
 #
@@ -73,3 +76,5 @@ RUN rm -f /etc/apt/sources.list.d/* /etc/apt/sources.list \
 # ci/ilp32.sh builds its 32-bit-long cc65 with this compiler, here, when it is set; without it, in a linux/386
 # container, which a gate job cannot start (no Docker in a job).
 ENV OOCC_ILP32_CC=i686-linux-gnu-gcc
+# the tests' greps read the tools' messages as UTF-8, as at a desk (above)
+ENV LANG=C.UTF-8

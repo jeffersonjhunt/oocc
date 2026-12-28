@@ -34,7 +34,7 @@ PINNED = "5d601641b7ebae2a69043566cd62ac7aa511788b6f30d6931f0d72c3292eee7b"
 # Dotted words the Dockerfile and the runbook say that are no host (a file, a library), and public URLs they may
 # name. A new dotted word or URL fails test_nothing_private until someone has looked at it and put it here.
 SAYABLE_HERE = {"run816.sh", "fetch-card.sh", "sixel.sh", "ilp32.sh", "gate.sh", "check.sh", "clone.sh",
-                "safe.directory", "test-map.txt", "agents.md"}
+                "safe.directory", "test-map.txt", "agents.md", "c.utf-8", "ld65.sh"}
 URLS_HERE = ()
 # ---- end of this project's own ----
 
