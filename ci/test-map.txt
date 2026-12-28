@@ -68,6 +68,10 @@ test/changelog/                  none
 # the style and table checks (checkstyle, sorted: quick steps)
 ci/style/                        none
 ci/remote.sh                     none
+# the gate on the fleet's runner (oocc issue 256): the scaffold's test of the workflow is a quick step, and it reads
+# the builder image's Dockerfile and runbook; a job runs in the image
+test/gate/                       none
+tools/builder/                   none
 ci/oodos-suites.sh               none
 # a developer's tool (identity against a base), which no check runs
 ci/identity.sh                   none

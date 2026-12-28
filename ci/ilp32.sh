@@ -18,7 +18,14 @@
 # tagged oocc-ilp32 and rebuilt from its cached layers each run; Alpine's image and build-base are fetched the first
 # time on a host. On x86-64, linux/386 runs natively; elsewhere Docker emulates it, slowly.
 #
+# Where no container can be started (a gate job on the fleet's runner has no Docker: oocc issue 256), the same
+# check with no Docker: OOCC_ILP32_CC names a C compiler whose long is 32 bits (the builder image sets it:
+# tools/builder/Dockerfile, i686-linux-gnu-gcc, glibc), and that cc65 is built with it here, from a copy of src,
+# with the same sanitizers trapping and linked statically, and run here: as it is on x86-64, by qemu-i386 where
+# the host cannot run it. Its long is checked to be 32 bits first. The compiles and the comparison are the same.
+#
 # Usage: ci/ilp32.sh BINDIR          (from the tree's top; BINDIR has this tree's host cc65)
+#   OOCC_ILP32_CC   a C compiler whose long is 32 bits: build the 32-bit-long cc65 with it, here, and not in Docker
 #        ci/ilp32.sh --compile CC65 OUT   (internal: the compiles, with CC65, into OUT)
 set -e
 export SOURCE_DATE_EPOCH="${SOURCE_DATE_EPOCH:-1796385600}"
@@ -58,12 +65,39 @@ trap '[ -z "$C" ] || docker rm "$C" >/dev/null 2>&1; rm -rf "$W"' EXIT
 # The 32-bit-long build and its compiles, in the image, with the host cc65's BUILD_ID ("cc65 (oocc) 1.14.0 - Git
 # abc1234": what follows " - ", or none)
 id=$("$BIN/cc65" -V 2>&1 | sed -n 's/^cc65 (oocc) [0-9.]* - //p' | head -1)
-tar -c src include test ci/ilp32.sh ci/ilp32.Dockerfile |
-    docker build --platform linux/386 -q -t oocc-ilp32 --build-arg "BUILD_ID=${id:-N/A}" \
-        -f ci/ilp32.Dockerfile - >"$W/build.log" 2>&1 ||
-    { cat "$W/build.log"; echo "ilp32: the linux/386 build failed"; exit 1; }
-C=$(docker create --platform linux/386 oocc-ilp32 true)
-docker cp "$C:/out" "$W/ilp32" >/dev/null
+if [ -n "${OOCC_ILP32_CC:-}" ]; then
+    HOW="built here by $OOCC_ILP32_CC"
+    # the compiler's long, at compile time: an array of size -1 where it is not 4 bytes
+    echo 'typedef char long_is_32_bits[sizeof (long) == 4 ? 1 : -1];' >"$W/long.c"
+    "$OOCC_ILP32_CC" -c -o "$W/long.o" "$W/long.c" >"$W/build.log" 2>&1 ||
+        { cat "$W/build.log"; echo "ilp32: $OOCC_ILP32_CC's long is not 32 bits (or it compiles nothing)"; exit 1; }
+    mkdir "$W/t"
+    cp -R src "$W/t/src"
+    make -C "$W/t/src" -j"$(nproc 2>/dev/null || echo 4)" cc65 "CC=$OOCC_ILP32_CC" LDFLAGS=-static \
+        "BUILD_ID=${id:-N/A}" QUIET=1 \
+        USER_CFLAGS="-fsanitize=shift,signed-integer-overflow -fsanitize-undefined-trap-on-error" \
+        >"$W/build.log" 2>&1 || { cat "$W/build.log"; echo "ilp32: the build with $OOCC_ILP32_CC failed"; exit 1; }
+    # run as it is where the host can (x86-64), else by qemu-i386
+    CC32=$W/t/bin/cc65
+    if ! "$CC32" -V >/dev/null 2>&1; then
+        command -v qemu-i386 >/dev/null ||
+            { echo "ilp32: this host cannot run $OOCC_ILP32_CC's cc65, and has no qemu-i386"; exit 1; }
+        printf '#!/bin/sh\nexec qemu-i386 "%s" "$@"\n' "$W/t/bin/cc65" >"$W/t/cc65"
+        chmod +x "$W/t/cc65"
+        CC32=$W/t/cc65
+        "$CC32" -V >/dev/null 2>&1 || { echo "ilp32: qemu-i386 cannot run $OOCC_ILP32_CC's cc65"; exit 1; }
+        HOW="$HOW, run by qemu-i386"
+    fi
+    sh ci/ilp32.sh --compile "$CC32" "$W/ilp32"
+else
+    HOW="built in a linux/386 container"
+    tar -c src include test ci/ilp32.sh ci/ilp32.Dockerfile |
+        docker build --platform linux/386 -q -t oocc-ilp32 --build-arg "BUILD_ID=${id:-N/A}" \
+            -f ci/ilp32.Dockerfile - >"$W/build.log" 2>&1 ||
+        { cat "$W/build.log"; echo "ilp32: the linux/386 build failed"; exit 1; }
+    C=$(docker create --platform linux/386 oocc-ilp32 true)
+    docker cp "$C:/out" "$W/ilp32" >/dev/null
+fi
 
 # The same compiles here
 sh ci/ilp32.sh --compile "$BIN/cc65" "$W/host"
@@ -73,7 +107,7 @@ n=$( (cd "$W/host" && find . -type f) | wc -l | tr -d ' ')
 c=$( (cd "$W/host" && find . -name '*.rc' -type f) | wc -l | tr -d ' ')
 [ "$c" -gt 0 ] || { echo "ilp32: no compile ran"; exit 1; }
 if diff -r "$W/host" "$W/ilp32" >"$W/diff" 2>&1; then
-    echo "ilp32: SAME: $c compiles, $n files, the host's cc65 and the 32-bit-long one's (assembly, messages, exit codes)"
+    echo "ilp32: SAME: $c compiles, $n files, the host's cc65 and the 32-bit-long one's, $HOW (assembly, messages, exit codes)"
     exit 0
 fi
 grep '^diff -r\|^Only in' "$W/diff" | sed 's#'"$W"'/##g' | head -100

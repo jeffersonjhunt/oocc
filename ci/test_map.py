@@ -3,12 +3,17 @@
 
     python3 -I ci/test_map.py select [BASE] [--commit REV] [--map REV]
     python3 -I ci/test_map.py check [--commit REV]
+    python3 -I ci/test_map.py names NAME...
 
 select: the paths that differ from the merge base of BASE (default origin/main) choose the steps. Without --commit,
 the working tree is compared, untracked files too; with --commit REV, REV as committed is compared with the merge base
 of BASE and REV (ci/check.sh passes HEAD, since it checks the commit; a recorded branch's tip, to see what it chose).
 Each changed path and its choice go to stderr; stdout is one line, `steps NAME...` (`steps` alone: the quick steps
 only). A changed path with no rule exits 1: it never means "nothing to run".
+
+names: the names given are the map's (ci/check.sh's steps, run816, profile, none, full; NAME@MODEL for a step in MODEL):
+stdout is select's line, `steps NAME...`, for `ci/check.sh NAME...`, which runs named steps with no history. A name that
+is none of them exits 1 and says which: a named step is never skipped. check.sh is read from the working tree.
 
 check: every tracked path and every untracked one not ignored (with --commit REV, REV's tree instead) matches a rule,
 and every name a rule gives is one of ci/check.sh's (its `when GROUP SUITE` lines name both), run816, profile, none or
@@ -115,6 +120,15 @@ def select(base, rev, maprev):
     print("steps", *sorted(chosen))
 
 
+def names(given):
+    unknown = [n for n in given if n not in known(None)]
+    if unknown:
+        sys.exit(f"test_map: no step of {CHECK} is named: {' '.join(unknown)} (the names: {' '.join(sorted(known(None)))})")
+    chosen = set(given) - {"none"}
+    chosen = {n for n in chosen if n.split("@")[0] == n or n.split("@")[0] not in chosen}
+    print("steps", *sorted(chosen))
+
+
 def check(rev):
     table, names, bad = rules(rev), known(rev), []
     if rev:
@@ -152,6 +166,8 @@ def main(argv):
         select(argv[1] if len(argv) == 2 else "origin/main", rev, maprev)
     elif argv == ["check"] and maprev is None:
         check(rev)
+    elif argv[:1] == ["names"] and len(argv) > 1 and rev is None and maprev is None:
+        names(argv[1:])
     else:
         sys.exit(__doc__)
 
