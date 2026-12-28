@@ -2,7 +2,7 @@
 
 This repository can run its gate as a job on the fleet's Actions runner: `sh ci/check.sh` on a fresh clone of
 the dispatched commit, in the builder image this folder's Dockerfile describes, under the build host's gate lock.
-The files were written by the sdlc skill's `forge.py gate init` (gate scaffold 1).
+The files were written by the sdlc skill's `forge.py gate init` (gate scaffold 2; scaffold 1 at first).
 
 **`AGENTS.md` names a run here as this repository's gate of record** (oocc issue 256), with the same command at a
 desk or on the fleet's gate tool as the fallback. "Moving the gate of record", below, is how that was done and how
@@ -44,11 +44,10 @@ Docker and no login of its own for the command.
   and the run is `sh ci/check.sh` with those names after it (`ci/check.sh NAME...`: the quick steps and the named
   ones). A name the map does not know fails the run before anything is built; a named step is never skipped. With
   no name, everything runs. `none` is the quick steps alone.
-- **How the names reach the job:** the workflow's input for arguments, appended to the default command, from
-  `forge.py gate start ... --args "NAME..."`; such a run still marks the commit, with the arguments in the mark.
-  That is gate scaffold 2. **The workflow here is scaffold 1, which has no such input:** until this repository
-  is moved to scaffold 2 (`gate init` again, by a pull request), a run of the default command runs everything,
-  and a run with names can only be given as `--cmd`, which is a try and marks nothing.
+- **How the names reach the job:** the workflow's input `args` (gate scaffold 2), words put after the default
+  command, from `forge.py gate start ... --args "NAME..."`; such a run still marks the commit, with the words in
+  the mark. The workflow takes no `@` in them, so a name in one model is written `NAME:MODEL` there
+  (`oo2:large` for the map's `oo2@large`); `ci/check.sh` reads it as `NAME@MODEL`.
 - **Not run in a job: the CHANGELOG check** (`ci/check-changelog.sh`: a branch adds no entry to CHANGELOG.md but
   a release's). It compares with the merge base, which a job does not have. It stays `ci/check.sh changed`'s, at
   a desk, and a run with named steps says so in its first and last lines.

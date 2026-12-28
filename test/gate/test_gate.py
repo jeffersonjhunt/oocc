@@ -26,9 +26,9 @@ import os
 import re
 import sys
 
-SCAFFOLD = 1
+SCAFFOLD = 2
 # the SHA-256 of the scaffold's workflow at that version, with this project's own values taken out again
-PINNED = "5d601641b7ebae2a69043566cd62ac7aa511788b6f30d6931f0d72c3292eee7b"
+PINNED = "c4d546886c307b1d644cb0eacb7f68a6cd9c7ec2197cfd148c3bac4142b3127a"
 
 # ---- this project's own: `gate init --check` does not read between these two lines ----
 # Dotted words the Dockerfile and the runbook say that are no host (a file, a library), and public URLs they may

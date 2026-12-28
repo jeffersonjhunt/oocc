@@ -18,7 +18,8 @@
 #            prints them on its `chosen:` line. It needs no history, so it runs where there is none: a job on the
 #            fleet's Actions runner, whose clone is one commit (oocc issue 256; tools/builder/README.md). Whoever starts
 #            the run names the steps, from `ci/check.sh changed --list` at a desk. A name the map does not know is an
-#            error (exit 2: nothing is run), never a skip. The CHANGELOG check is NOT run: it compares with the merge
+#            error (exit 2: nothing is run), never a skip. NAME:MODEL is NAME@MODEL: the runner's workflow takes no `@`
+#            in the words it passes on. The CHANGELOG check is NOT run: it compares with the merge
 #            base, so it stays `changed`'s, at a desk; the run's last lines say so.
 #   -j N     parallel jobs (default: the CPU count)
 #   --keep   keep the export afterwards (default: removed on success)
@@ -98,7 +99,7 @@ fi
 # steps: the names given, each one of the map's (ci/test_map.py names: an unknown one is refused, nothing is run)
 if [ "$MODE" = steps ]; then
     # shellcheck disable=SC2086 # NAMES is words
-    out=$(python3 -I "$ROOT/ci/test_map.py" names $NAMES) || exit 2
+    out=$(python3 -I "$ROOT/ci/test_map.py" names $(echo "$NAMES" | tr : @)) || exit 2
     CHOSEN=$(echo "$out" | sed -n 's/^steps *//p')
     echo "oocc ci steps: HEAD ($SHA) as committed; the steps were named, not chosen here: ${CHOSEN:-none (the quick steps only)}"
     echo "oocc ci steps: NOT run: the CHANGELOG check (ci/check-changelog.sh), which needs the merge base: it is \`ci/check.sh changed\`'s, at a desk"

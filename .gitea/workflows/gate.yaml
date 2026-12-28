@@ -1,4 +1,4 @@
-# sdlc gate scaffold: 1
+# sdlc gate scaffold: 2
 # sdlc gate test: test/gate/test_gate.py
 #
 # This repository's gate as an Actions job on the fleet's runner: the default command on a fresh clone of the
@@ -9,6 +9,13 @@
 # A run of the default command puts the mark `gate` on the commit; a run of any other command is a try and marks
 # nothing. Whether such a run IS this project's gate is not said here: a project's gate is what its instructions
 # file says it is.
+#
+# Whoever starts a run names what it tests: the input `args` is words put after the default command (suites,
+# options), and such a run is still a gate run: it marks the commit, and the mark says the words. With no args the
+# command decides by itself. The job's clone is one commit with no history, so the command cannot work out "what
+# changed" there, and need not: that is picked at a desk and passed. The words are letters, digits,
+# `. _ - / , = : +` and spaces; anything else is refused and nothing runs, and so are args beside a command of
+# the caller's own (that command holds its own words).
 #
 # It runs on request only, once at a branch's end. This file names no host, address, registry or account: the clone
 # comes from the server's own URL, the registry and the tools image from variables, the logins from secrets, the
@@ -21,7 +28,7 @@
 #           only when the registry has none. It runs in the fleet's tools image with the host's Docker socket,
 #           which is root on the host: this is the one place this file asks for it.
 #   gate    runs the command in that image, with no socket and nothing kept from an earlier run, under the build
-#           host's gate lock, and puts the mark `gate` on the commit for the default command.
+#           host's gate lock, and puts the mark `gate` on the commit for the default command, with or without args.
 #
 # The steps named `checkout`, `gate` and `commit status`, the labels on the gate job's container, and the script
 # of the image job's `build` step are the forge repository's workflow's (forge: .gitea/workflows/gate.yaml), where
@@ -38,6 +45,9 @@ on:
       command:
         description: "the check to run, from the repository's root"
         default: "sh ci/check.sh"
+      args:
+        description: "words put after the default command: what this run tests (letters, digits, . _ - / , = : + and spaces)"
+        default: ""
       runner:
         description: "build = any build host; build-1 = that one"
         default: "build"
@@ -160,6 +170,17 @@ jobs:
           rm -f "$res"
           [ -n "$(printf '%s' "$GATE_CMD" | tr -d '[:space:]')" ] || {
             echo "gate: the command is empty: refused, nothing was run"; exit 2; }
+          # The args are words for the default command and are put after it as they are. Only plain characters are
+          # taken, none of which a shell reads as anything but a word or a space, so they need no quoting and cannot
+          # start a command of their own. (The image job's build step runs this script too, and has no args.)
+          cmd=$GATE_CMD args=${GATE_ARGS:-}
+          case $args in *[!\ ]*)
+            ( LC_ALL=C; case $args in *[!A-Za-z0-9._/,=:+\ -]*) exit 1 ;; esac ) || {
+              echo "gate: the args hold a character that is not taken (letters, digits, . _ - / , = : + and spaces): refused, nothing was run"; exit 2; }
+            [ "$GATE_CMD" = "${GATE_DEFAULT_CMD:-}" ] || {
+              echo "gate: args are words for the default command, and this run names a command of its own (which holds its own words): refused, nothing was run"; exit 2; }
+            cmd="$GATE_CMD $args" ;;
+          esac
           cd src
           lock=/gate/gate.lock rec=/gate/gate.lock.holder
           [ -e "$lock" ] && [ -e "$rec" ] || {
@@ -213,7 +234,7 @@ jobs:
           fi
           # the command does not get the runner's own tokens, and not the record's descriptor; it keeps the lock's
           s=0
-          ( unset ACTIONS_RUNTIME_TOKEN ACTIONS_ID_TOKEN_REQUEST_TOKEN; exec sh -c "$GATE_CMD" ) 8<&- || s=$?
+          ( unset ACTIONS_RUNTIME_TOKEN ACTIONS_ID_TOKEN_REQUEST_TOKEN; exec sh -c "$cmd" ) 8<&- || s=$?
           echo "exit $s" > "$res"
           [ -z "$wrote" ] || : > "$rec"
           echo "gate: exit $s"
@@ -282,6 +303,7 @@ jobs:
       - name: gate
         env:
           GATE_CMD: ${{ inputs.command }}
+          GATE_ARGS: ${{ inputs.args }}
           GATE_WAIT: "1800"
           GATE_POLL: "5"
           WHAT: ${{ gitea.repository }} (${{ gitea.ref_name }}) from ${{ gitea.actor }}@actions-run-${{ gitea.run_id }}
@@ -291,6 +313,17 @@ jobs:
           rm -f "$res"
           [ -n "$(printf '%s' "$GATE_CMD" | tr -d '[:space:]')" ] || {
             echo "gate: the command is empty: refused, nothing was run"; exit 2; }
+          # The args are words for the default command and are put after it as they are. Only plain characters are
+          # taken, none of which a shell reads as anything but a word or a space, so they need no quoting and cannot
+          # start a command of their own. (The image job's build step runs this script too, and has no args.)
+          cmd=$GATE_CMD args=${GATE_ARGS:-}
+          case $args in *[!\ ]*)
+            ( LC_ALL=C; case $args in *[!A-Za-z0-9._/,=:+\ -]*) exit 1 ;; esac ) || {
+              echo "gate: the args hold a character that is not taken (letters, digits, . _ - / , = : + and spaces): refused, nothing was run"; exit 2; }
+            [ "$GATE_CMD" = "${GATE_DEFAULT_CMD:-}" ] || {
+              echo "gate: args are words for the default command, and this run names a command of its own (which holds its own words): refused, nothing was run"; exit 2; }
+            cmd="$GATE_CMD $args" ;;
+          esac
           cd src
           lock=/gate/gate.lock rec=/gate/gate.lock.holder
           [ -e "$lock" ] && [ -e "$rec" ] || {
@@ -344,16 +377,19 @@ jobs:
           fi
           # the command does not get the runner's own tokens, and not the record's descriptor; it keeps the lock's
           s=0
-          ( unset ACTIONS_RUNTIME_TOKEN ACTIONS_ID_TOKEN_REQUEST_TOKEN; exec sh -c "$GATE_CMD" ) 8<&- || s=$?
+          ( unset ACTIONS_RUNTIME_TOKEN ACTIONS_ID_TOKEN_REQUEST_TOKEN; exec sh -c "$cmd" ) 8<&- || s=$?
           echo "exit $s" > "$res"
           [ -z "$wrote" ] || : > "$rec"
           echo "gate: exit $s"
           exit $s
 
       # A dispatched run makes no mark on the commit by itself, so the job posts one: context `gate`, and only for
-      # the workflow's default command that ran to its end. Any other command, or a command that never ran (the lock
-      # wait ended, the checkout failed, the run was cancelled), gets NO mark, and the log says so. A refusal of
-      # the job's token is printed plainly and does not change the job's result.
+      # the workflow's default command that ran to its end, with or without args. Any other command, or a command
+      # that never ran (the lock wait ended, the checkout failed, the args were refused, the run was cancelled), gets
+      # NO mark, and the log says so. A refusal of the job's token is printed plainly and does not change the job's
+      # result. The first line it prints is the run's args, or that it had none: `forge.py gate show` reads it
+      # there. A mark made with args says them in its description, cut to 140 characters in all; with no args the
+      # description is what it always was.
       - name: commit status
         if: always()
         env:
@@ -364,11 +400,14 @@ jobs:
           RESULT: ${{ job.status }}
           RUN: ${{ gitea.run_id }}
           GATE_CMD: ${{ inputs.command }}
+          GATE_ARGS: ${{ inputs.args }}
           SSL_CERT_FILE: /etc/ssl/certs/ca-certificates.crt
         run: |
           python3 -I - <<'PY' || echo "gate: the commit status step itself failed: NO mark was posted on the commit"
           import json, os, re, sys, urllib.error, urllib.request
           e = os.environ
+          args = " ".join(e["GATE_ARGS"].split())
+          print(f"gate: args: {args}" if args else "gate: no args")
           try:
               ran = re.fullmatch(r"exit (\d+)\n", open("gate.result").read())
           except OSError:
@@ -382,7 +421,12 @@ jobs:
               sys.exit(print(f"gate: NO mark on {e['SHA']}: the job is {e['RESULT']}"))
           code = int(ran.group(1))
           state = "success" if code == 0 else "failure"
-          body = {"state": state, "context": "gate", "description": f"gate {state}: exit {code} (Actions run {e['RUN']})"}
+          said = f"gate {state}: exit {code} (Actions run {e['RUN']})"
+          if args:
+              said += f", args: {args}"
+              most = 140
+              said = said if len(said) <= most else said[:most - 3] + "..."
+          body = {"state": state, "context": "gate", "description": said}
           req = urllib.request.Request(f"{e['API']}/repos/{e['REPO']}/statuses/{e['SHA']}", method="POST",
                                        data=json.dumps(body).encode(),
                                        headers={"Authorization": f"token {e['TOKEN']}", "Content-Type": "application/json"})
