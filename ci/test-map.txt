@@ -68,6 +68,12 @@ test/changelog/                  none
 # the style and table checks (checkstyle, sorted: quick steps)
 ci/style/                        none
 ci/remote.sh                     none
+# the gate as one command, the runner's workflow's (oocc issue 256): it runs its own two checks itself (test/gate:
+# the workflow is the scaffold's text; a job's clone chooses a full clone's steps). The builder image's Dockerfile
+# and runbook: test/gate/test_gate.py reads them, and a job runs in the image
+ci/gate.sh                       none
+test/gate/                       none
+tools/builder/                   none
 ci/oodos-suites.sh               none
 # a developer's tool (identity against a base), which no check runs
 ci/identity.sh                   none
