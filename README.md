@@ -4,8 +4,9 @@ oocc, the One Off C Compiler
 oocc is the C toolchain for the OO-2 and its operating system, OODOS 2.x. It compiles C to native 65816 code, and
 assembles and links it, with its own C library.
 
-**Status:** oocc 1.14.0 (2026-12-26, tag `oocc-1.14.0`), the native 65816 toolchain for the OO platforms; what has
-changed since is in [changelog.d/](changelog.d/README.md), one file a change.
+**Status:** oocc 1.15.0 (2026-12-29, tag `oocc-1.15.0`), the native 65816 toolchain for the OO platforms; what has
+changed since is in [changelog.d/](changelog.d/README.md), one file a change. Its Objective-C is a preview until
+oocc 2.0.
 
 - **A native 65816 code generator**, cc65's only one: native mode with 16-bit registers, calls by `JSL`/`RTL`,
   arguments and locals on the hardware stack, the compiler's registers on the direct page
