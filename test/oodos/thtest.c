@@ -2,7 +2,8 @@
 /*
 ** oocc#254: THTEST.816, the program test/oodos/threads.cpp runs for the
 ** threads design's tests 13 to 15 (the oocs wiki's "OODOS threads and OOGS
-** jobs", section 10), a case a run: THTEST results, THTEST heap, THTEST c11.
+** jobs", section 10), a case a run: THTEST results, THTEST heap, THTEST c11;
+** and for the review of pull request 258, THTEST far and THTEST stream.
 **
 ** No case uses time. Where the test must hold a thread, the thread spins in its
 ** own code on its byte of Hold until the test writes it (a hold), after setting
@@ -437,6 +438,126 @@ static void C11 (void)
     thrd_exit (0);
 }
 
+/* ---- timed_waits_far_deadline_succeed (R258-1, R258-3) ---- */
+
+/* Deadlines far ahead: a mutex's 30 days off (past what TM_MS's count holds
+** as a positive long: clamped, and read again), a condition's 3 days and 30
+** days. Each must still be waiting after the main thread has slept 70 s of
+** the machine's clock (past one TH_WAIT's 65.5 s), and return thrd_success
+** when the main thread lets it go.
+*/
+static mtx_t FarM, FarN;
+static cnd_t FarC;
+static struct timespec Far3, Far30;
+static volatile unsigned char FarGo;
+static volatile int FarRc[3];
+
+static int FarLock (void* p)
+{
+    (void) p;
+    FarRc[0] = mtx_timedlock (&FarM, &Far30);
+    if (FarRc[0] == thrd_success) {
+        mtx_unlock (&FarM);
+    }
+    return 0;
+}
+
+static int FarWait (void* p)
+{
+    const struct timespec* ts = p;
+    int Rc = thrd_success;
+    unsigned i = ts == &Far3 ? 1 : 2;
+
+    mtx_lock (&FarN);
+    while (!FarGo && Rc == thrd_success) {
+        Rc = cnd_timedwait (&FarC, &FarN, ts);
+    }
+    FarRc[i] = Rc;
+    mtx_unlock (&FarN);
+    return 0;
+}
+
+static void FarCase (void)
+{
+    thrd_t t[3];
+    struct timespec Now, Nap = { 70, 0 };
+    unsigned i;
+
+    if (timespec_get (&Now, TIME_UTC) == 0) {
+        puts ("thtest: far: no clock");
+        return;
+    }
+    Far3 = Now;
+    Far3.tv_sec += 3UL * 86400UL;
+    Far30 = Now;
+    Far30.tv_sec += 30UL * 86400UL;
+    mtx_init (&FarM, mtx_timed);
+    mtx_init (&FarN, mtx_plain);
+    cnd_init (&FarC);
+    mtx_lock (&FarM);
+    thrd_create (&t[0], FarLock, 0);
+    thrd_create (&t[1], FarWait, &Far3);
+    thrd_create (&t[2], FarWait, &Far30);
+    HoldAt (0);                         /* the test sees the three asleep */
+    thrd_sleep (&Nap, 0);               /* 70 s of the machine's clock */
+    HoldAt (1);                         /* the test sees them still asleep */
+    mtx_unlock (&FarM);
+    mtx_lock (&FarN);
+    FarGo = 1;
+    cnd_broadcast (&FarC);
+    mtx_unlock (&FarN);
+    for (i = 0; i < 3; ++i) {
+        thrd_join (t[i], 0);
+    }
+    printf ("thtest: far mtx %d cnd3 %d cnd30 %d\n", FarRc[0], FarRc[1], FarRc[2]);
+}
+
+/* ---- stream_reads_are_locked (R258-2) ---- */
+
+/* Thread A holds the stream's lock (FILE's mtx, as a locked read takes it)
+** and has read a byte; thread B's fgetc on the same stream, with bytes waiting
+** in the buffer, must sleep on that lock until A lets it go.
+*/
+static FILE* SF;
+static volatile int SA, SB;
+
+static int StreamA (void* p)
+{
+    (void) p;
+    mtx_lock (&SF->mtx);
+    SA = fgetc (SF);
+    HoldAt (0);                         /* inside the locked read: B's fgetc sleeps meanwhile */
+    mtx_unlock (&SF->mtx);
+    return 0;
+}
+
+static int StreamB (void* p)
+{
+    (void) p;
+    Until (&At[0]);
+    SB = fgetc (SF);
+    return 0;
+}
+
+static void StreamCase (void)
+{
+    thrd_t a, b;
+    FILE* w;
+
+    w = fopen ("STREAM.TXT", "w");
+    if (w == 0 || fputs ("abc", w) == EOF || fclose (w) != 0 || (SF = fopen ("STREAM.TXT", "r")) == 0) {
+        puts ("thtest: stream: no file");
+        return;
+    }
+    thrd_create (&b, StreamB, 0);
+    thrd_create (&a, StreamA, 0);
+    thrd_join (a, 0);
+    thrd_join (b, 0);
+    fclose (SF);
+    remove ("STREAM.TXT");
+    printf ("thtest: stream A %c B %c\n", SA, SB);
+}
+
 int main (int argc, char** argv)
 {
     printf ("thtest: id %u at=0x%06lx hold=0x%06lx\n", oodos_pid, (unsigned long) At, (unsigned long) Hold);
@@ -450,6 +571,10 @@ int main (int argc, char** argv)
         Heap ();
     } else if (strcmp (argv[1], "c11") == 0) {
         C11 ();
+    } else if (strcmp (argv[1], "far") == 0) {
+        FarCase ();
+    } else if (strcmp (argv[1], "stream") == 0) {
+        StreamCase ();
     } else {
         puts ("thtest: no such case");
         return 1;

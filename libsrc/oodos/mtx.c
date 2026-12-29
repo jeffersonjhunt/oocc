@@ -95,32 +95,49 @@ unsigned long __tm_ms (void)
     return ((unsigned long) oodos_x << 16) | oodos_a;
 }
 
-/* The deadline ts (TIME_UTC) as a TM_MS point; 0 if it has passed (or there is
-** no clock), else 1 and *End
+/* The most a deadline is put ahead of TM_MS's count, so End - now stays a
+** positive long (R258-3): a deadline further off is clamped to it, and comes
+** due early, when its caller reads the clock again (__th_deadline returns 2)
+*/
+#define MS_MAX  0x7FFFFFFFUL
+
+/* The deadline ts (TIME_UTC) as a TM_MS point: 0 if it has passed (or there is
+** no clock); else *End and 1, or 2 if *End is clamped to MS_MAX ahead, so that
+** at *End the caller asks again
 */
 unsigned __th_deadline (const struct timespec* ts, unsigned long* End)
 {
     struct timespec Now;
-    unsigned long Ms;
-    long Sec;
+    unsigned long Sec;
     long NSec;
+    unsigned long Ms;
 
-    if ((long) ts->tv_sec < 946684800L) {       /* before 2000-01-01: past, the clock unread */
+    if ((unsigned long) ts->tv_sec < 946684800UL) {     /* before 2000-01-01: past, the clock unread */
         return 0;
     }
-    if (timespec_get (&Now, TIME_UTC) == 0) {   /* no clock */
+    if (timespec_get (&Now, TIME_UTC) == 0) {           /* no clock */
         return 0;
     }
-    Sec = (long) (ts->tv_sec - Now.tv_sec);
+    if ((unsigned long) ts->tv_sec < (unsigned long) Now.tv_sec) {
+        return 0;
+    }
+    Sec = (unsigned long) ts->tv_sec - (unsigned long) Now.tv_sec;
     NSec = ts->tv_nsec - Now.tv_nsec;
     if (NSec < 0) {
+        if (Sec == 0) {
+            return 0;
+        }
         NSec += 1000000000L;
         --Sec;
     }
-    if (Sec < 0 || (Sec == 0 && NSec == 0)) {
+    if (Sec == 0 && NSec == 0) {
         return 0;
     }
-    Ms = (unsigned long) Sec * 1000UL + (unsigned long) ((NSec + 999999L) / 1000000L);
+    if (Sec >= MS_MAX / 1000UL) {
+        *End = __tm_ms () + MS_MAX;
+        return 2;
+    }
+    Ms = Sec * 1000UL + (unsigned long) ((NSec + 999999L) / 1000000L);
     *End = __tm_ms () + Ms;
     return 1;
 }
@@ -170,6 +187,7 @@ int mtx_trylock (mtx_t* mtx)
 int mtx_timedlock (mtx_t* mtx, const struct timespec* ts)
 {
     unsigned long End;
+    unsigned D;
 
     if (Again (mtx)) {
         return thrd_success;
@@ -178,11 +196,14 @@ int mtx_timedlock (mtx_t* mtx, const struct timespec* ts)
         Taken (mtx);
         return thrd_success;
     }
-    if (!__th_deadline (ts, &End) || !__th_timedlock (&mtx->state, End)) {
-        return thrd_timedout;
+    /* A clamped deadline (2) is read again when it comes due (R258-3) */
+    for (D = __th_deadline (ts, &End); D != 0; D = D == 2 ? __th_deadline (ts, &End) : 0) {
+        if (__th_timedlock (&mtx->state, End)) {
+            Taken (mtx);
+            return thrd_success;
+        }
     }
-    Taken (mtx);
-    return thrd_success;
+    return thrd_timedout;
 }
 
 int mtx_unlock (mtx_t* mtx)

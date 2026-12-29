@@ -247,8 +247,11 @@ static uint32_t Ooap_atof (const char* Text)
 
 
 /* oocc#254: the card under one lock, __ooap_mtx (recursive), taken by each
-** call once a second thread has existed (ooapop.s's operations take it too):
-** the format and ooap_errcode are the lock holder's
+** call once a second thread has existed (ooapop.s's operations take it too),
+** so two threads' calls never mix on the card. The format and ooap_errcode are
+** the program's, shared, and read after the lock is dropped: a program whose
+** threads use the OO-AP calls it under a mutex of its own (R258-4;
+** doc/guide/threads.md, "Still one thread at a time")
 */
 #include <threads.h>
 

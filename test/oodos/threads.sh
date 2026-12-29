@@ -2,7 +2,9 @@
 # oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
 # oocc#254: C11's threads and the thread-safe library on OODOS 2.17, the threads design's tests 13 to 15 (the oocs
 # wiki's "OODOS threads and OOGS jobs", section 10): call_results_and_errno_are_each_threads,
-# malloc_waits_for_the_heap and c11_threads_calls, each said by the harness (threads.cpp) with what it guards.
+# malloc_waits_for_the_heap and c11_threads_calls; and from the review of pull request 258,
+# timed_waits_far_deadline_succeed and stream_reads_are_locked. Each is said by the harness (threads.cpp) with what
+# it guards.
 #
 # THTEST.816 (thtest.c, with thold.s: an object as oocc 1.13.0 built it) on an OOFS volume with a folder DIR, run by
 # the harness on the card test/oodos/threads-card.pin names (an OODOS 2.17 beta with threads, from oodos 404f8dc1:

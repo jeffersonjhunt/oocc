@@ -2,7 +2,8 @@
 /**
  * @file threads.cpp
  * @brief oocc#254: C11's threads and the thread-safe library on OODOS 2.17, the threads design's tests 13 to 15 (the
- *        oocs wiki's "OODOS threads and OOGS jobs", section 10), against ooe-6502's test API.
+ *        oocs wiki's "OODOS threads and OOGS jobs", section 10), and two from the review of pull request 258,
+ *        against ooe-6502's test API.
  *
  *   oodosthreads KIT CARD VOLUME BOOT.lbl
  *
@@ -289,6 +290,38 @@ namespace
             (r.release(4), r.said("thtest: join got 42\r\n")) && r.said("thtest: c11 done") && r.said("T:/> ");
         report("c11_threads_calls", ok, r);
     }
+    /// The review of pull request 258 (R258-1, R258-3). A thread in mtx_timedlock and two in cnd_timedwait, with
+    /// deadlines 30 days and 3 days ahead, must be asleep on WQ_ADDR; then still asleep after the main thread has
+    /// slept 70 s of the machine's clock (past one TH_WAIT's 0xFFFF ms); and each returns thrd_success when the
+    /// main thread lets them go. Fails if: a far deadline times out at once (a 30-day deadline overflowing the
+    /// millisecond count, or compared signed), or a condition's wait takes one TH_WAIT's timeout for its deadline.
+    void timed_waits_far_deadline_succeed()
+    {
+        Run r;
+        const bool ok =
+            r.start("far") && r.reached(0) &&
+            r.until([&] { return r.asleep(WQ_ADDR) == 3; }, "the three never asleep on their far deadlines") &&
+            (r.release(0), r.until([&] { return r.at8(r.at + 1) != 0; }, "the main thread never woke from 70 s",
+                                   300)) &&
+            r.until([&] { return r.asleep(WQ_ADDR) == 3; }, "the three not still asleep after 70 s", 10) &&
+            (r.release(1), r.said("thtest: far mtx 0 cnd3 0 cnd30 0\r\n")) && r.said("thtest: far done\r\n") &&
+            r.said("T:/> ");
+        report("timed_waits_far_deadline_succeed", ok, r);
+    }
+
+    /// The review of pull request 258 (R258-2). Thread A holds a stream's lock, as a locked read does, having read
+    /// its first byte; thread B's fgetc on the same stream, its next bytes waiting in the buffer, must sleep on the
+    /// lock (asleep on WQ_ADDR) until A lets it go; then A has 'a' and B 'b'. Fails if: fgetc reads the buffer
+    /// without the stream's lock once threads exist.
+    void stream_reads_are_locked()
+    {
+        Run r;
+        const bool ok = r.start("stream") && r.reached(0) &&
+                        r.until([&] { return r.asleep(WQ_ADDR) == 1; }, "B's fgetc never asleep on the stream") &&
+                        (r.release(0), r.said("thtest: stream A a B b\r\n")) && r.said("thtest: stream done\r\n") &&
+                        r.said("T:/> ");
+        report("stream_reads_are_locked", ok, r);
+    }
 } // namespace
 
 int main(int argc, char **argv)
@@ -316,5 +349,7 @@ int main(int argc, char **argv)
     call_results_and_errno_are_each_threads();
     malloc_waits_for_the_heap();
     c11_threads_calls();
+    timed_waits_far_deadline_succeed();
+    stream_reads_are_locked();
     return failures ? 1 : 0;
 }

@@ -109,21 +109,34 @@ void thrd_exit (int res)
     exit (EXIT_SUCCESS);
 }
 
+/* The duration on TM_MS's count, clamped as a deadline is (__th_deadline's
+** MS_MAX), slept in TM_SLEEP's pieces of at most 0xFFFF ms until the count
+** reaches its end; a duration beyond the clamp sleeps the rest again (R258-3)
+*/
 int thrd_sleep (const struct timespec* duration, struct timespec* remaining)
 {
+    unsigned long Sec;
     unsigned long Ms;
+    unsigned long End;
+    long Left;
 
-    if (duration->tv_sec < 0 || duration->tv_nsec < 0 || duration->tv_nsec >= 1000000000L) {
+    if (duration->tv_nsec < 0 || duration->tv_nsec >= 1000000000L) {    /* tv_sec is unsigned (time_t) */
         return -2;
     }
-    Ms = (unsigned long) duration->tv_sec * 1000UL + (unsigned long) ((duration->tv_nsec + 999999L) / 1000000L);
-    while (Ms > 0xFFFFu) {
-        oodos_call (TM_SLEEP, 0xFFFFu);
-        Ms -= 0xFFFFu;
-    }
-    if (Ms) {
-        oodos_call (TM_SLEEP, (unsigned) Ms);
-    }
+    Sec = (unsigned long) duration->tv_sec;
+    do {
+        if (Sec >= 0x7FFFFFFFUL / 1000UL) {
+            Ms = (0x7FFFFFFFUL / 1000UL) * 1000UL;
+            Sec -= 0x7FFFFFFFUL / 1000UL;
+        } else {
+            Ms = Sec * 1000UL + (unsigned long) ((duration->tv_nsec + 999999L) / 1000000L);
+            Sec = 0;
+        }
+        End = __tm_ms () + Ms;
+        while ((Left = (long) (End - __tm_ms ())) > 0) {
+            oodos_call (TM_SLEEP, Left > 0xFFFFL ? 0xFFFFu : (unsigned) Left);
+        }
+    } while (Sec != 0);
     if (remaining) {            /* no signal cuts a sleep short on OODOS */
         remaining->tv_sec = 0;
         remaining->tv_nsec = 0;
@@ -149,15 +162,22 @@ void cnd_destroy (cnd_t* cond)
     (void) cond;
 }
 
+/* A wait on the condition: woken, or its sequence changed, is thrd_success (a
+** spurious wake, as C11 allows, when nothing was signalled); with a deadline,
+** thrd_timedout only once it has passed by TM_MS's count, not when one
+** TH_WAIT's milliseconds (at most 0xFFFF) run out (R258-1); a clamped deadline
+** is read again when it comes due (R258-3)
+*/
 static int Wait (cnd_t* cond, mtx_t* mtx, const struct timespec* ts)
 {
     struct oodos_th_wait W;
     unsigned long End = 0;
+    unsigned D = 0;
     unsigned Seq;
     long Left;
     int Rc = thrd_success;
 
-    if (ts && !__th_deadline (ts, &End)) {
+    if (ts && (D = __th_deadline (ts, &End)) == 0) {
         return thrd_timedout;
     }
     __th_lock (&cond->lock);
@@ -169,20 +189,27 @@ static int Wait (cnd_t* cond, mtx_t* mtx, const struct timespec* ts)
     W.flags = 0;
     W.addr = &cond->seq;
     W.value = Seq;
-    W.ms = 0;
-    if (ts) {
-        Left = (long) (End - __tm_ms ());
-        W.ms = Left <= 0 ? 0 : Left > 0xFFFFL ? 0xFFFFu : (unsigned) Left;
-    }
-    if (!ts || W.ms != 0) {
+    for (;;) {
+        W.ms = 0;
+        if (ts) {
+            Left = (long) (End - __tm_ms ());
+            if (Left <= 0) {
+                if (D == 2 && (D = __th_deadline (ts, &End)) != 0) {
+                    continue;
+                }
+                Rc = thrd_timedout;
+                break;
+            }
+            W.ms = Left > 0xFFFFL ? 0xFFFFu : (unsigned) Left;
+        }
         /* A torn read of the word only makes a mismatch: a spurious wake */
         if (oodos_callp (TH_WAIT, &W) != 0) {
             oodos_call (PROC_YIELD, 0);
-        } else if (ts && oodos_a == TWH_TIME) {
-            Rc = thrd_timedout;
+            break;
         }
-    } else {
-        Rc = thrd_timedout;
+        if (oodos_a != TWH_TIME) {
+            break;
+        }
     }
     __th_lock (&cond->lock);
     --cond->waiters;
