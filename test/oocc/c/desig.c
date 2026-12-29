@@ -10,7 +10,9 @@
 ** it replaced, what the new one doesn't give 0 (C99 6.7.8p19), and in a function the computed elements given over
 ** not evaluated; (l) oocc#221: designators naming members of an anonymous struct and an anonymous union, one nested in
 ** the other, and the positional elements after them going on in the anonymous member, static and automatic (anonymous
-** members are C11's: not under --standard c99, which drops them, with a warning). Each check returns its own number;
+** members are C11's: not under --standard c99, which drops them, with a warning); (m) oocc#232: a later union
+** member's initializer over an earlier one's replaces the whole union, the earlier member's other bytes 0 (C11
+** 6.7.9p17-19), by a union named and by an anonymous one, nested too, static and automatic. Each check returns its own number;
 ** all pass: 0. The host's gcc -std=c99 builds it too and must exit 0. expect: 0 */
 
 #include <string.h>
@@ -188,6 +190,36 @@ static int statics (void)
     return 0;
 }
 
+/* (m) */
+struct um { union { int i; char c; } u; int after; };
+static struct um m1 = { .u.i = 0x1234, .u.c = 5, .after = 7 };
+static union { long l; int i; char c; } m2 = { .l = 0x11223344L, .i = 0x5566, .c = 9 };
+#if !defined (__OOCC_STD__) || __OOCC_STD__ == __OOCC_STD_CC65__
+struct ua { union { int i; char c; }; };
+struct un { int tag; struct { int x; union { long l; char c; }; }; };
+static struct ua m3 = { .i = 0x1234, .c = 5 };
+static struct un m4 = { .tag = 1, .l = 0x11223344L, .c = 6, .x = 2 };
+#endif
+
+static int unions (int k)
+{
+    struct um a = { .u.i = 0x1234 + k, .u.c = (char) k, .after = k };
+#if !defined (__OOCC_STD__) || __OOCC_STD__ == __OOCC_STD_CC65__
+    struct ua b = { .i = 0x1234 + k, .c = (char) k };
+    struct un c = { .tag = k, .l = 0x11223344L + k, .c = (char) (k + 1), .x = k };
+#endif
+    if (m1.u.i != 5 || m1.after != 7) return 53;
+    if (m2.l != 9) return 54;
+    if (a.u.i != k || a.after != k) return 55;
+#if !defined (__OOCC_STD__) || __OOCC_STD__ == __OOCC_STD_CC65__
+    if (m3.i != 5) return 56;
+    if (m4.tag != 1 || m4.x != 2 || m4.l != 6) return 57;
+    if (b.i != k) return 58;
+    if (c.tag != k || c.x != k || c.l != k + 1) return 59;
+#endif
+    return 0;
+}
+
 /* (i) */
 static int autos (int k)
 {
@@ -226,6 +258,9 @@ int main (void)
         }
         if (r == 0) {
             r = anons (k);
+        }
+        if (r == 0) {
+            r = unions (k);
         }
         if (r != 0) {
             return r;
