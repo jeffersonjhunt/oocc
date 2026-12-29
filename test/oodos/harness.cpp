@@ -452,7 +452,11 @@ int main(int argc, char **argv)
         return 1;
     };
     // A new machine, the card as it was given, and the runner started after the first `skip` runs. @return why not
+    // The last boot's machine and its copy of the card are freed first (oocc issue 241), so the process holds the
+    // card and one copy, never two: at 128 MB a card, a copy made before the old one went was 128 MB more a job.
     auto boot = [&](int skip) -> std::string {
+        rig.reset();   // the machine, which holds the card in its slot
+        media.reset(); // and the copy itself
         rig = std::make_unique<Rig>();
         rig->set_ooap(ooap); // before the kit is loaded, which fits the card
         com = Com1{rig.get(), "", 0};
