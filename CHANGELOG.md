@@ -3,6 +3,164 @@
 oocc's releases, newest first. Until its release, each change's entry is a fragment in
 [changelog.d/](changelog.d/README.md), one file a change; the release gathers them here under its heading.
 
+## 1.15.0 (2026-12-29, tag `oocc-1.15.0`)
+
+Since 1.14.0: C11's threads for `-t oodos` on OODOS 2.17 (`<threads.h>`, `timespec_get`), with a library that threads
+may share: the heap, the streams, `atexit`'s tables and the OO-AP locked once a second thread has existed, and `errno`
+each thread's. Objective-C from source: `.m` files and `#import`, classes, categories and protocols, message expressions
+and `@selector`, `NSObject` and autorelease pools, `@autoreleasepool` blocks and `instancetype`. **Objective-C is a
+preview until oocc 2.0** (the 2.0 plan's steps C to G and the follow-ups oocc#247, #248 and #249): what it compiles and
+the records it writes may still change before 2.0. Fixes: a compound literal in a function has automatic storage; a
+later union member's initializer replaces the whole union; a designator may name an anonymous member's; `printf`'s
+`%#o`; the format check's `hh` and `%n`; no internal error after a struct copied from a value that is no struct;
+CC65.816 at `-O` in time on large functions. The threads tests run on the OO-2's two CPUs, and the gate on the fleet's
+runner. On the benchmark set, from 1.14.0's ledger to 1.15.0's, all at `-O`: every program 72 bytes (MEDIUM) or 96
+(LARGE) larger and 174 cycles slower, by `%#o`'s rule and each stream's lock; under OODOS, with no thread started, each
+lock point a call and a test (`malloc` and `free` 294 cycles more a pair, `fputc` 50 more a call, `fgetc` and `getc` 20
+to 21 more a byte read, about 10%), so CA65.816 4.4% and CC65.816 3.5% slower; CC65.816 8.6% larger, by the Objective-C
+front end; LD65.816 12.9% slower, on an `oodos.lib` 10.4% larger. Programs give the same results as before but where
+they relied on what changed: `__STDC_NO_THREADS__` is no longer defined for `-t oodos`; `oodos_a` and `oodos_x` are
+macros now, and objects built before 1.15 that read `_oodos_a` or `_oodos_x` still link but read the main thread's last
+result; a union's initializer whose later member is smaller no longer keeps the earlier member's other bytes; and a
+recursive call that evaluates a compound literal has its own object.
+
+- **Objective-C message expressions, `[receiver sel: arg ...]`, and `@selector`** (oocc#117, the 2.0 plan's step E).
+  A send is a C call to the runtime's messenger by the method's prototype: the receiver evaluated first, then the
+  arguments left to right, each once (a `nil` receiver's too); a struct or `long long` result, or a variadic method,
+  by the `_stk` entry; `[super m]` by the `Super` entries, the superclass's record in Y (its metaclass's from a class
+  method); a class by its name as the receiver; a 1-, 2- or 4-byte struct argument in its slot, as a C call's. An
+  `id` receiver is typed by the selector's first declaration (warned of if another disagrees; object pointers
+  agree), a class-typed one by its `@interface` (warned of if it lacks the method), and a selector no method
+  declares is warned of and sent as a call without a prototype. Selectors that begin with the same keywords must
+  give those arguments the same types (the guide). `@selector (m)` is ld65's selector constant. A nil send gives 0
+  in every form: a caller of `__objc_msgSend_stk` with a hidden result passes its size in Y, and the messenger zeroes
+  it for a nil self (ABI section 14). In an initializer's braces a `[` begins a message or a designator by the token
+  after it (the guide's "Messages in an initializer"); a message after a comma where braces are elided is an error
+  unless written in parentheses. ABI section 14 states the order, the selector's symbol, `super`'s Y and the
+  prototype's rules. `test/oocc/objc`'s sends are message expressions (the hand-written send and super stubs are
+  gone); new tests `objc/send_order`, `objc/send_id`, `objc/selector_expr`, `objc/init_bracket` and
+  `test/oocc/err/objc_send.m`; the kernel `util/bench/kernels/msgsend.m` measures a send.
+- **Objective-C sources: `.m` files, the `@` tokens and `#import`** (oocc#185, the 2.0 plan's step C). A `.m` file,
+  or any file with `--objc`, is read as Objective-C: `__OBJC__` is 1, and `@` and the names after it are Objective-C's
+  tokens. Each `@` construct is refused for now, one error on its first line and the construct skipped whole, until
+  the steps that build them; C files are unchanged. cl65 compiles a `.m` file as it does a `.c` one. `#import`, in C
+  too, reads a file once. `test/oocc/objc/plain_m.m`, `import_once.m`, `objc_macro.m`, `test/oocc/err/objc_at.m`.
+- **Objective-C classes from source: `@class`, `@interface` and `@implementation`** (oocc#186, the 2.0 plan's step D).
+  A `.m` file declares a class, its superclass, the protocols it adopts, its instance variables and its methods, and
+  defines the methods as C functions, `self`, `_cmd` and the instance variables by name (an override needs only its
+  superclass's declaration); `Name *` is a far pointer in every model, converting to and from `id` and `Class`, and
+  to a superclass's, without a cast (dropping `const` is warned of). At the file's end the
+  compiler writes each class's records as the ABI's section 14 lays them out, under the names it adds there
+  (`__OBJC_CLASS_Name`, `__OBJC_META_Name`, `__i_Name_sel`, `__c_Name_sel`), and imports the runtime's constructor,
+  which links categories and sends `+load`. A class declared or implemented twice, a superclass with no
+  `@interface`, a method no `@interface` declares, and one defined with other types than its declaration's are
+  errors; a declared method never defined is warned of. `test/oocc/objc`'s classes are now
+  `base.m` and `asub.m` (Sub renamed ASub, and Counter and Tally added, with instance variables), checked against
+  their host twins and, by `records.c`, against the records written by hand before; `test/oocc/err/objc_class.m`.
+- **Objective-C categories and protocols from source** (oocc#187, the 2.0 plan's step F). `@interface Name (Cat)
+  <P, ...>` and `@implementation Name (Cat)`, whose record the front end writes (`__OBJC_CATEGORY_Name_Cat`,
+  exported, in ld65's table of categories), its methods `_i_Name_Cat_sel` and `_c_Name_Cat_sel` in C; `@protocol P
+  <Q, ...> ... @end`, with `@optional` and `@required`, and `@protocol P;`, each module writing its own copy of each
+  protocol it uses; protocols adopted by classes and categories, their methods defined without being declared again
+  and a required one left undefined warned of; `@protocol (P)`, the module's copy's address; and `id<P>` and
+  `Name<P> *`, whose sends take their prototypes from the protocols too, one that none has warned of. The category
+  and protocol records `test/oocc/objc` wrote by hand are the front end's now, and compared with the old ones.
+- **NSObject and memory: the root class, retain and release, and autorelease pools** (oocc#188, the 2.0 plan's step
+  G). Every model's library has `NSObject` and `NSAutoreleasePool`, by OpenStep's names (`<Foundation/Foundation.h>`,
+  `<Foundation/NSObject.h>`), written for oocc from what those interfaces mean: `+alloc`, `+new`, `-init`,
+  `-dealloc`, `-retain`, `-release`, `-autorelease`, `-retainCount`, `-class`, `-superclass`, `-isKindOfClass:`,
+  `-isMemberOfClass:`, `-respondsToSelector:`, `-conformsToProtocol:` (the superclasses' too),
+  `-performSelector:` and `withObject:`, `-isEqual:`, `-hash` and `-doesNotRecognizeSelector:`, which names the
+  selector and aborts; and the protocol `NSObject`. A pool drains the pools inside it, then releases its objects.
+  The records' layout is `__objc_abi_3`: a root's metaclass's superclass is the root, so a class answers the root's
+  instance methods and a send to it is typed by them; records written for `__objc_abi_2` no longer link. A class's
+  `@implementation` with instance variables skips them whole, braces inside them too. `-description` comes with
+  `NSString`; `@autoreleasepool` (oocc#248) and `instancetype` (oocc#249) later.
+- **CC65.816 compiles compare-rev12.c and compare-rev31.c at `-O` in time** (oocc#212): AWidths, which the -O passes
+  ask where A is 8 bits wide, searched the whole function for every branch's target, so the cost grew with the
+  cube of the function's size and CC65.816 on the OO-2 ran past `test/oodos/cc.sh`'s limit of 40,000 million cycles.
+  It now looks only inside the 8-bit stretches. The code made is unchanged. `test/oodos/cc.sh` sizes each batch's
+  volume by what it holds, the tree, the two programs and twice the largest batch's output, as the guess of three
+  times the tree had outgrown the card's free space.
+- **A compound literal in a function has automatic storage** (oocc#213), as C99 has it: each call of the function
+  has its own object. It was one static object, set again at each evaluation (oocc#122's D1), so a recursive call,
+  or an interrupt handler, that evaluated the same literal changed the object an outer call still held. Its object
+  is now in the function's frame of temporaries, a place of its own for the whole call, wherever in an expression
+  the literal is (an argument after others pushed too). The guide's note of the difference is gone.
+  `test/oocc/c/cliteral_recursive.c`, `test/oocc/c/cliteral_far.c`.
+- **`printf`'s `#` on `o`** (oocc#218): `%#.0o` of 0 printed nothing, and `%#.5o` of 8 printed `000010`, a `0` before
+  the precision's zeros; `#` now raises the precision so that the first digit is 0, as C says: `0` and `00010`, for
+  `o`, `lo` and `llo`. `test/oocc/c/llprintf.c`.
+- **The format warning's `hh`** (oocc#219): `%hhd`, `%hhu` and `%hhx` warned on every argument, a `char` too, as the
+  check wanted a 1-byte argument after its promotion to `int`; now a `char`, a `short` or an `int` is right, promoted
+  and converted back as C says, and only a wider integer (`long`, `long long`) or what isn't an integer warns.
+  `test/oocc/err/hhfmt.c`.
+- **A designator may name a member of an anonymous struct or union** (oocc#221): `.b` in `struct s { int a; union {
+  int b; char c; }; } x = { .b = 1 };` was refused, "has no member named"; it now names `b`, through anonymous
+  members nested in each other too, and the elements after it go on in the anonymous member, as in C11 and gcc.
+- **A later union member's initializer replaces the whole union** (oocc#232): `{ .i = 0x1234, .c = 5 }` gave the
+  union's `i` 0x1205, the earlier member's other bytes kept; it is 5 now, as C11 6.7.9 says and gcc does, by a union
+  named (`.u.c`) and by an anonymous one, nested too, static and automatic. Test: a new section of
+  `test/oocc/c/desig.c`.
+- **The format check reads `%n`'s pointer** (oocc#233): printf's and scanf's `%n`, and its sizes (`%hhn`, `%hn`,
+  `%ln`, `%lln`, `%jn`, `%zn`, `%tn`), warn unless given a pointer to the type that size writes (`signed char`,
+  `short`, `int`, `long`, `long long`; `intmax_t`, `size_t` and `ptrdiff_t` as oocc defines them), as gcc does. A
+  `%lln` given an `int *` wrote 8 bytes into a 2-byte object without a word. Test: `test/oocc/err/nfmt.c`.
+- **CHANGELOG entries as fragments** (oocc#237): each change's entry is a file of its own in `changelog.d/`, named
+  for its issue, so two branches never edit the same lines of CHANGELOG.md; the release gathers them under its
+  heading with `tools/changelog.sh VERSION DATE` (doc/release/PROCEDURE.md), and the gate fails a branch that adds an
+  entry to CHANGELOG.md itself. `test/changelog/check.sh`.
+- **A struct copied from a value that is no struct is refused without stopping the compiler** (oocc#244): `p = g ();`
+  with `int g (void)`, `p = a + b;` and `h (a + 1)` for a `struct` parameter gave their error and then "Internal
+  compiler error: Unknown address type", for a struct copied by its address (3 bytes, or more than 4, or one not yet
+  complete); the compile now goes on after the error, with no other message.
+- **`@protocol (P)` initializes a static or file-scope variable** (oocc#247): `static Protocol *p = @protocol (P);`
+  gave "Constant expression expected"; in an initializer the expression is now a constant, the address of the
+  module's copy of P's record, written as a far pointer's is (`.faraddr` and a zero byte), in both models.
+- **`@autoreleasepool { ... }` blocks** (oocc#248, a follow-up of the 2.0 plan's step G). The block pushes a pool on
+  entry and drains it on every way out: its end, `return` (the value made before the drain, and kept), `break` and
+  `continue` to a loop or `switch` outside it, and `goto` to a label outside it (a goto forward by a word its label
+  defines, as cc65's stack adjustment is). Nested blocks drain the inner first; a way out of several drains them
+  all. A jump into a block, by a `goto` or a `case` or `default` label, is refused. The runtime's entries are
+  `__objc_pool_push` and `__objc_pool_pop` (ABI section 14). New tests `objc/arpool.m` (against its host twin
+  `arpool.c`, in both models, plain and -O, and as OODOS's `OBJC.816`) and `test/oocc/err/arpool-into.m`;
+  `err/objc_at.m` no longer refuses `@autoreleasepool`.
+- **`instancetype`** (oocc#249, a follow-up of the 2.0 plan's step G): a method's result type, the receiver's class
+  at a send (the class named, a receiver typed `Foo *`'s class, the method's class for `super`; `id` through an `id`
+  or a `Class`). `NSObject`'s `+alloc`, `+new` and `-init` are declared with it, so `[[Foo alloc] init]` is `Foo *`
+  and a send through it is checked by `Foo`'s `@interface`, a warning if it lacks the method. The code is the same
+  as with `id`. Named anywhere but a method's result, alone, it is an error; it is the compiler's typedef of `id`,
+  so `typedef id instancetype;` is taken silently. **`?:` of two object pointers** now follows Objective-C's rule,
+  as clang's: `id` (or `nil`, or a `Class`) on either side gives `id`, a class and its subclass give the
+  superclass, and two unrelated classes give `id` with a warning; before, two object pointers of different types
+  were an error (`x ? [Foo new] : nil`, `x ? foo : bar` with `Foo *foo` and `id bar`), as C's pointers are. New
+  tests `test/oocc/err/instancetype-send.m`, `test/oocc/err/instancetype-compiles.m` (no message at all) and
+  `test/oocc/err/instancetype-place.m`.
+- **C11's threads on OODOS 2.17, and a library that threads may share** (oocc#254, step O1 of the oocs wiki's "OODOS
+  threads and OOGS jobs"): `<threads.h>` for `cl65 -t oodos`, every call built over OODOS's `TH_START` to `TH_WAKE`
+  (`thrd_`, `mtx_` with timed and recursive mutexes, `cnd_`, `call_once`, `tss_`), and `timespec_get`;
+  `__STDC_NO_THREADS__` is no longer defined for `-t oodos`. The heap, each stream and the list of streams,
+  `atexit`'s tables and the OO-AP are locked once a second thread has existed (a program that starts no thread links
+  none of the locks' code), and `mktime` and `strftime` keep their locals on the stack. `errno` and `oodos_a`/`oodos_x` are each thread's, in its direct page (`$2A`-`$35`, the
+  convention's next version: spec/abi-65816.md section 5); `oodos_a` and `oodos_x` are macros over `__oodos_a()` and
+  `__oodos_x()`. Objects built before 1.15 that read `_oodos_a` or `_oodos_x` still link and read the main thread's
+  last result, and may be called from the main thread only. What is still one thread at a time (`strtok`,
+  `localtime`, the sixel encoder, Objective-C and the rest) is in the guide's new page, doc/guide/threads.md. A
+  thread's stack is 2 KB. New tests in `test/oodos/threads.sh`, on OODOS 2.17's beta card on one CPU:
+  `call_results_and_errno_are_each_threads`, `malloc_waits_for_the_heap` and `c11_threads_calls`. The oodos pin is
+  oodos 404f8dc1.
+- **The threads tests on two CPUs** (oocc#255): the ooe-6502 pin is raised to e63dc46f, which has kit oo2/0.16
+  (the dual-816 card's), its two CPUs interleaved cycle by cycle, and the lock by bytes. `test/oodos/threads.sh` runs
+  its five tests on that kit with CPU 1 on, checks at each boot that CPU 1 is running, and says how often each CPU
+  was seen in the test program's code. The gate's workflow is the sdlc gate scaffold 3.
+- **The gate runs on the fleet's Actions runner** (oocc#256): the gate of record is a run of `ci/check.sh` there, in
+  oocc's own builder image (`tools/builder/`, `.gitea/workflows/gate.yaml`: the sdlc gate scaffold's). A job's clone
+  has no history, so the steps are named by whoever starts the run: `ci/check.sh NAME...` runs the quick steps and
+  the named ones, refuses a name the map does not know, and leaves the CHANGELOG check to `ci/check.sh changed` at a
+  desk. With no `origin`, `ci/check.sh` finds the sibling repositories on the job's own server. `ci/ilp32.sh` builds
+  its 32-bit-long cc65 with `OOCC_ILP32_CC` where that is set, as in the image, and in a linux/386 container
+  otherwise, so a job with no Docker runs every step.
+
 ## 1.14.0 (2026-12-26, tag `oocc-1.14.0`)
 
 Since 1.13.0: C99's `long long`, signed and unsigned, with every operator, its constants, the preprocessor's 64-bit

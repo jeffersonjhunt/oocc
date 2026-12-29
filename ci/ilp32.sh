@@ -62,7 +62,7 @@ W=$(mktemp -d "${TMPDIR:-/tmp}/oocc-ilp32.XXXXXX")
 C=
 trap '[ -z "$C" ] || docker rm "$C" >/dev/null 2>&1; rm -rf "$W"' EXIT
 
-# The 32-bit-long build and its compiles, in the image, with the host cc65's BUILD_ID ("cc65 (oocc) 1.14.0 - Git
+# The 32-bit-long build and its compiles, in the image, with the host cc65's BUILD_ID ("cc65 (oocc) 1.15.0 - Git
 # abc1234": what follows " - ", or none)
 id=$("$BIN/cc65" -V 2>&1 | sed -n 's/^cc65 (oocc) [0-9.]* - //p' | head -1)
 if [ -n "${OOCC_ILP32_CC:-}" ]; then
