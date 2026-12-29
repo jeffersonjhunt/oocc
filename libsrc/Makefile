@@ -253,14 +253,27 @@ $(LIBL) $(LIB2L) $(LIBD): $(FAR_L)
 # The POSIX file calls (open ... rmdir; oocc#174) are a module each too, on stdio's descriptors; close and unlink are
 # oodos/'s, in place of cc65/'s. sysl.o is fread's and fwrite's large requests' system calls (oocc#177), linked only
 # with them
-OODOS_OBJS := $(addprefix $(WRKD)/,crt0.o mainargs.o args.o oscall.o sys.o heap.o clock.o filemode.o oserr.o \
+#
+# oocc#254, threads: errno.o is each thread's errno, in place of OOCLib's; thlock.o, mtx.o, mtxinit.o and thrd.o are
+# <threads.h>, and timespec.o C11's timespec_get. OODOS_LOCKED are OOCLib's sources with lock points (_OOCLIB_LOCK):
+# built again for oodos.lib with __OODOS__, where <threads.h> is, their LARGE objects (built without, lock points
+# empty) left out of it. FILE's layout is the same in both (its mtx_t is in every target's).
+OODOS_OBJS := $(addprefix $(WRKD)/,crt0.o thhook.o mainargs.o args.o oscall.o sys.o heap.o clock.o filemode.o oserr.o \
                 fattime.o getcwd.o chdir.o getpid.o isatty.o stat.o access.o utime.o realpath.o spawn.o ooap.o \
                 ooapop.o sixel.o sixquant.o getenv.o setenv.o open.o read.o write.o lseek.o close.o unlink.o \
-                mkdir.o rmdir.o sysl.o)
+                mkdir.o rmdir.o sysl.o errno.o thlock.o mtx.o mtxinit.o thrd.o timespec.o)
+OODOS_LOCKED := ooclib/functions/_OOCLIB/_OOCLIB_init_file_t.c \
+                $(addprefix ooclib/functions/stdio/,clearerr.c fclose.c fflush.c fgetc.c fgetpos.c fgets.c fopen.c \
+                fputc.c fputs.c fread.c freopen.c fseek.c fsetpos.c ftell.c fwrite.c getc.c perror.c puts.c remove.c \
+                rename.c setvbuf.c ungetc.c vfprintf.c vfscanf.c) \
+                $(addprefix ooclib/functions/stdlib/,atexit.c at_quick_exit.c exit.c quick_exit.c) \
+                ooclib/platform/oocc/functions/_OOCLIB/_OOCLIB_stdinit.c
+OODOS_LOCKED_OBJS := $(addprefix $(WRKD)/,$(notdir $(OODOS_LOCKED:.c=.o)))
 OODOS_SHARED := $(filter-out $(WRKL)/heap.o $(WRKL)/_OOCLIB_filemode.o $(WRKL)/getenv.o $(WRKL)/close.o \
-                $(WRKL)/unlink.o,$($(WRKL)_SHARED))
+                $(WRKL)/unlink.o $(WRKL)/errno.o $(addprefix $(WRKL)/,$(notdir $(OODOS_LOCKED:.c=.o))), \
+                $($(WRKL)_SHARED))
 
-$(LIBD): $(OODOS_SHARED) $(OODOS_OBJS) | $(TOP)/lib
+$(LIBD): $(OODOS_SHARED) $(OODOS_OBJS) $(OODOS_LOCKED_OBJS) | $(TOP)/lib
 	$(RM) $@
 	$(AR65) a $@ $^
 
@@ -272,8 +285,16 @@ $(CFGDB): $(TOP)/cfg/oodos-bank.cfg | $(TOP)/lib
 
 $(WRKD)/%.o: oodos/%.c sys/oocc_sys.h oodos/oodos_lib.h $(wildcard $(TOP)/include/*.h $(TOP)/include/*/*.h) \
                $(CC65) Makefile | $(WRKD)
-	$(CC65) $(CFLAGS) --model large -D __OOCC_LARGE__=1 -D __OODOS__=1 -o $(WRKD)/$*.s $<
+	$(CC65) $(CFLAGS) -t oodos -D __OOCC_LARGE__=1 -o $(WRKD)/$*.s $<
 	$(CA65) -o $@ $(WRKD)/$*.s
+
+# OODOS_LOCKED's, one rule each (their names are OOCLib's, not oodos/'s)
+define OODOS_LOCKED_RULE
+$(WRKD)/$(notdir $(1:.c=.o)): $(1) $(wildcard $(TOP)/include/*.h $(TOP)/include/*/*.h) $(CC65) Makefile | $(WRKD)
+	$$(CC65) $$(CFLAGS) $$(OOCLIB_FLAGS) -t oodos -o $(WRKD)/$(notdir $(1:.c=.s)) $$<
+	$$(CA65) -o $$@ $(WRKD)/$(notdir $(1:.c=.s))
+endef
+$(foreach f,$(OODOS_LOCKED),$(eval $(call OODOS_LOCKED_RULE,$(f))))
 
 # (ooapop.s includes include/ooap/ooap.inc, ooap's vendored header: oocc issue 140)
 $(WRKD)/%.o: oodos/%.s $(TOP)/include/ooap/ooap.inc Makefile | $(WRKD)

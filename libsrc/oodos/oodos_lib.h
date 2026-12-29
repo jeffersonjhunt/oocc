@@ -23,4 +23,20 @@ unsigned long __oodos_fat (unsigned long T);
 ** before 1980 or after 2107, which FAT can't hold
 */
 
+/* (oocc#254) The threads' locked instructions and direct page (thlock.s), the
+** lock and its waits (mtx.c), and the main thread's D (crt0)
+*/
+struct timespec;
+unsigned __th_tsb (volatile void* b, unsigned mask);
+unsigned __th_trb (volatile void* b, unsigned mask);
+unsigned __thrd_dp (void);
+void* __tss_block (void);
+void __tss_setblock (void* p);
+void __th_lock (volatile unsigned char* b);
+unsigned __th_timedlock (volatile unsigned char* b, unsigned long End);
+void __th_unlock (volatile unsigned char* b);
+unsigned long __tm_ms (void);
+unsigned __th_deadline (const struct timespec* ts, unsigned long* End);
+extern unsigned __oodos_maind;
+
 #endif

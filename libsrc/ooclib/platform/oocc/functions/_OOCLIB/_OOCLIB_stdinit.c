@@ -27,21 +27,15 @@ static char _OOCLIB_sout_buffer[BUFSIZ];
 static char _OOCLIB_serr_buffer[BUFSIZ];
 
 struct _OOCLIB_file_t _OOCLIB_serr = { 2, _OOCLIB_serr_buffer, BUFSIZ, 0, 0, { 0, 0 }, 0, { 0 }, _IONBF | _OOCLIB_FWRITE,
-#ifndef __STDC_NO_THREADS__
-    _OOCLIB_MTX_RECURSIVE_INIT,
-#endif
+    _OOCLIB_MTX_RECURSIVE_INIT, /* oocc: in every target (oocc#254) */
     NULL, NULL
 };
 struct _OOCLIB_file_t _OOCLIB_sout = { 1, _OOCLIB_sout_buffer, BUFSIZ, 0, 0, { 0, 0 }, 0, { 0 }, _IOLBF | _OOCLIB_FWRITE,
-#ifndef __STDC_NO_THREADS__
-    _OOCLIB_MTX_RECURSIVE_INIT,
-#endif
+    _OOCLIB_MTX_RECURSIVE_INIT, /* oocc: in every target (oocc#254) */
     NULL, &_OOCLIB_serr
 };
 struct _OOCLIB_file_t _OOCLIB_sin  = { 0, _OOCLIB_sin_buffer, BUFSIZ, 0, 0, { 0, 0 }, 0, { 0 }, _IOLBF | _OOCLIB_FREAD,
-#ifndef __STDC_NO_THREADS__
-    _OOCLIB_MTX_RECURSIVE_INIT,
-#endif
+    _OOCLIB_MTX_RECURSIVE_INIT, /* oocc: in every target (oocc#254) */
     NULL, &_OOCLIB_sout
 };
 

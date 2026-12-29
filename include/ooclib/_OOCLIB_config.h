@@ -494,10 +494,18 @@ typedef int _OOCLIB_fd_t;
 #define _OOCLIB_LOCALE_PATH_ENV OOCLIB_I18N
 
 /* -------------------------------------------------------------------------- */
-/* Threads: none                                                              */
+/* Threads: OODOS 2.17's, for cl65 -t oodos (oocc#254); none elsewhere         */
 /* -------------------------------------------------------------------------- */
 
+/* oocc: <threads.h> is OODOS's alone (its threads, TH_START to TH_WAKE, OODOS
+   2.17). run816 and the OO-2's monitor have no threads, so the macro stays
+   there. The library's objects shared by every LARGE library are built without
+   __OODOS__; those with lock points are built again for oodos.lib with it
+   (libsrc/Makefile's OODOS_LOCKED).
+*/
+#ifndef __OODOS__
 #define __STDC_NO_THREADS__ 1
+#endif
 
 /* oocc: cc65's library beyond C (plans/c1e-libc.md, answer 6), declared through PDCLib's extension hooks, so
    PDCLib's headers stay as they are; each file is in include/oocc.

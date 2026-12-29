@@ -69,7 +69,7 @@ static uint32_t Get (void)
 
 
 
-unsigned ooap_open (void)
+static unsigned Ooap_open (void)
 {
     unsigned E = oodos_call (FN_OPEN, MODE_C);
 
@@ -102,7 +102,7 @@ void ooap_require (void)
 
 
 
-unsigned ooap_close (void)
+static unsigned Ooap_close (void)
 {
     unsigned E = oodos_call (FN_CLOSE, 0);
 
@@ -114,7 +114,7 @@ unsigned ooap_close (void)
 
 
 
-unsigned ooap_format (unsigned F)
+static unsigned Ooap_format (unsigned F)
 {
     if (F != OOAP_FMT_IEEE32 && F != OOAP_FMT_MBF32 && F != OOAP_FMT_INT32 && F != OOAP_FMT_FIXED) {
         return E_BADARG;
@@ -128,7 +128,7 @@ unsigned ooap_format (unsigned F)
 
 
 
-int ooap_cmp (uint32_t A, uint32_t B)
+static int Ooap_cmp (uint32_t A, uint32_t B)
 {
     Put (A);
     Cmd (OOAP_C_FLD);
@@ -140,7 +140,7 @@ int ooap_cmp (uint32_t A, uint32_t B)
 
 
 /* R0 = atan2(R0, x), R1 the magnitude: R1 stored first (REGSEL's source 1), then R0 */
-uint32_t ooap_atan2 (uint32_t Y, uint32_t X, uint32_t* M)
+static uint32_t Ooap_atan2 (uint32_t Y, uint32_t X, uint32_t* M)
 {
     unsigned char E;
 
@@ -163,7 +163,7 @@ uint32_t ooap_atan2 (uint32_t Y, uint32_t X, uint32_t* M)
 /* The formats' sizes in bytes, by code */
 static const unsigned char Size[8] = { 5, 4, 1, 2, 4, 4, 4, 8 };
 
-void ooap_convert (void* To, unsigned ToFmt, const void* From, unsigned FromFmt)
+static void Ooap_convert (void* To, unsigned ToFmt, const void* From, unsigned FromFmt)
 {
     const unsigned char* F = (const unsigned char*) From;
     unsigned char* T = (unsigned char*) To;
@@ -185,7 +185,7 @@ void ooap_convert (void* To, unsigned ToFmt, const void* From, unsigned FromFmt)
 
 
 
-uint32_t ooap_fromlong (long N)
+static uint32_t Ooap_fromlong (long N)
 {
     unsigned char E;
 
@@ -199,7 +199,7 @@ uint32_t ooap_fromlong (long N)
 
 
 
-long ooap_tolong (uint32_t X)
+static long Ooap_tolong (uint32_t X)
 {
     unsigned char E;
 
@@ -214,7 +214,7 @@ long ooap_tolong (uint32_t X)
 
 
 /* R0 = x, then TEXT = R0's digits */
-void ooap_ftoa (uint32_t X, char* Text)
+static void Ooap_ftoa (uint32_t X, char* Text)
 {
     unsigned char E;
     unsigned I;
@@ -230,7 +230,7 @@ void ooap_ftoa (uint32_t X, char* Text)
 
 
 /* TEXT = text, then R0 = the number, stored */
-uint32_t ooap_atof (const char* Text)
+static uint32_t Ooap_atof (const char* Text)
 {
     unsigned char E;
     unsigned I;
@@ -242,4 +242,125 @@ uint32_t ooap_atof (const char* Text)
     E = Cmd (OOAP_C_ATOF);
     ooap_errcode = E | Cmd (OOAP_C_FST);
     return Get ();
+}
+
+
+
+/* oocc#254: the card under one lock, __ooap_mtx (recursive), taken by each
+** call once a second thread has existed (ooapop.s's operations take it too),
+** so two threads' calls never mix on the card. The format and ooap_errcode are
+** the program's, shared, and read after the lock is dropped: a program whose
+** threads use the OO-AP calls it under a mutex of its own (R258-4;
+** doc/guide/threads.md, "Still one thread at a time")
+*/
+#include <threads.h>
+
+mtx_t __ooap_mtx = { 0, 0, 0, 0, mtx_recursive };
+
+#define LOCK()          _OOCLIB_LOCK (__ooap_mtx)
+#define UNLOCK()        _OOCLIB_UNLOCK (__ooap_mtx)
+
+/* ooapop.s's lock and unlock, A, X and Y its own to keep */
+void __ooap_lock (void)
+{
+    LOCK ();
+}
+
+void __ooap_unlock (void)
+{
+    UNLOCK ();
+}
+
+unsigned ooap_open (void)
+{
+    unsigned R;
+
+    LOCK ();
+    R = Ooap_open ();
+    UNLOCK ();
+    return R;
+}
+
+unsigned ooap_close (void)
+{
+    unsigned R;
+
+    LOCK ();
+    R = Ooap_close ();
+    UNLOCK ();
+    return R;
+}
+
+unsigned ooap_format (unsigned F)
+{
+    unsigned R;
+
+    LOCK ();
+    R = Ooap_format (F);
+    UNLOCK ();
+    return R;
+}
+
+int ooap_cmp (uint32_t A, uint32_t B)
+{
+    int R;
+
+    LOCK ();
+    R = Ooap_cmp (A, B);
+    UNLOCK ();
+    return R;
+}
+
+uint32_t ooap_atan2 (uint32_t Y, uint32_t X, uint32_t* M)
+{
+    uint32_t R;
+
+    LOCK ();
+    R = Ooap_atan2 (Y, X, M);
+    UNLOCK ();
+    return R;
+}
+
+void ooap_convert (void* To, unsigned ToFmt, const void* From, unsigned FromFmt)
+{
+    LOCK ();
+    Ooap_convert (To, ToFmt, From, FromFmt);
+    UNLOCK ();
+}
+
+uint32_t ooap_fromlong (long N)
+{
+    uint32_t R;
+
+    LOCK ();
+    R = Ooap_fromlong (N);
+    UNLOCK ();
+    return R;
+}
+
+long ooap_tolong (uint32_t X)
+{
+    long R;
+
+    LOCK ();
+    R = Ooap_tolong (X);
+    UNLOCK ();
+    return R;
+}
+
+void ooap_ftoa (uint32_t X, char* Text)
+{
+    LOCK ();
+    Ooap_ftoa (X, Text);
+    UNLOCK ();
+}
+
+uint32_t ooap_atof (const char* Text)
+{
+    uint32_t R;
+
+    LOCK ();
+    R = Ooap_atof (Text);
+    UNLOCK ();
+    return R;
 }

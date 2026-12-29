@@ -108,7 +108,8 @@ registers only through D, never at a fixed address. It gives the compiler 64 byt
 | `$10`-`$1F` | `r4`-`r7` | kept: code that changes one puts it back |
 | `$20`-`$21` | `ssp` | reserved in MEDIUM and LARGE (SMALL's software stack pointer, if SMALL is built) |
 | `$22`-`$29` | `rq` | scratch: compiled code's `long long` value (1.14) |
-| `$2A`-`$3F` | | reserved: nothing may use them |
+| `$2A`-`$35` | | LARGE under OODOS (1.15): the C library's state for each thread, its call results, `errno`, its ID and its `tss_` block ([spec](../../spec/abi-65816.md) section 5) |
+| `$36`-`$3F` | | reserved: nothing may use them |
 
 `asminc/oocc816.inc` names them for assembly (`.include "oocc816.inc"`).
 

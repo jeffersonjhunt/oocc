@@ -13,6 +13,12 @@
 int getc( struct _OOCLIB_file_t * stream )
 {
     /* oocc: fgetc(), the byte waiting in the buffer read here without its call */
+#ifndef __STDC_NO_THREADS__
+    if ( __thrd_live ) /* oocc (oocc#254): by fgetc(), under the stream's lock */
+    {
+        return fgetc( stream );
+    }
+#endif
     return _OOCLIB_FASTGETC( stream );
 }
 

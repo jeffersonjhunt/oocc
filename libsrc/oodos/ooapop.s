@@ -20,6 +20,7 @@
         .export _ooap_sqrt, _ooap_floor, _ooap_trunc
         .export _ooap_sin, _ooap_cos, _ooap_tan, _ooap_atan, _ooap_exp, _ooap_log
         .import ___ooap_regs, _ooap_errcode
+        .import ___ooap_lock, ___ooap_unlock    ; (oocc#254) ooap.c's lock
         .forceimport __oocc_model_large ; the large data model's: DBR is the data bank, where the two variables are
 
 OOAP = 0                                ; the registers' offsets in the card's block
@@ -73,7 +74,8 @@ _ooap_log:
         bra     op1
 
 ; A and X a, 4,s b, Y the command
-op2:    sty     CMDB
+op2:    jsr     lock
+        sty     CMDB
         sta     r1
         stx     r1 + 2
         lda     a:___ooap_regs
@@ -103,7 +105,8 @@ op2:    sty     CMDB
         bra     run
 
 ; A and X x, Y the command
-op1:    sty     CMDB
+op1:    jsr     lock
+        sty     CMDB
         sta     r1
         stx     r1 + 2
         lda     a:___ooap_regs
@@ -146,4 +149,20 @@ run:    lda     r1
         tax
         ldy     #OOAP_OPBUF
         lda     [r0],y
+        pha                     ; (oocc#254) the card's lock dropped (a call that returns, until a thread is started)
+        phx
+        jsl     f:___ooap_unlock
+        plx
+        pla
         rtl
+
+; (oocc#254) ooap.c's lock on the card (a call that returns, until a thread is started); A, X and Y kept, and the
+; stack as it was (op2's second argument is still at 4,s after the RTS)
+lock:   pha
+        phx
+        phy
+        jsl     f:___ooap_lock
+        ply
+        plx
+        pla
+        rts

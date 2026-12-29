@@ -13,14 +13,23 @@
 
 /* One OS_CALL ($00F800): fn in X, arg in A (its low 16 bits) and Y (its bank,
 ** for a pointer). The result is 0 when OODOS says done (carry clear), else
-** OODOS's error (the E_ codes below); either way oodos_a and oodos_x hold A
+** OODOS's error (the E_ codes below); either way oodos_a and oodos_x give A
 ** and X as OODOS left them (X is a 32-bit result's high word, else not kept).
 ** oodos_callp is the same call with a pointer.
+**
+** oocc#254: the results are each thread's, kept in its direct page
+** (spec/abi-65816.md section 5: $2A and $2C), and oodos_a and oodos_x read the
+** calling thread's by __oodos_a() and __oodos_x(). The words _oodos_a and
+** _oodos_x that objects built before this read by symbol are still written,
+** by the main thread's calls only: such an object may be called from the main
+** thread only.
 */
 unsigned oodos_call (unsigned fn, unsigned long arg);
 unsigned oodos_callp (unsigned fn, const void* arg);
-extern unsigned oodos_a;
-extern unsigned oodos_x;
+unsigned __oodos_a (void);
+unsigned __oodos_x (void);
+#define oodos_a (__oodos_a ())
+#define oodos_x (__oodos_x ())
 
 /* The functions (chapter 1's table) */
 #define OS_EXIT         0x0001u
@@ -56,6 +65,14 @@ extern unsigned oodos_x;
 #define PROC_ENVGET     0x0410u         /* OODOS 2.14 */
 #define PROC_ENVSET     0x0411u         /* OODOS 2.14 */
 #define PROC_ENVLIST    0x0412u         /* OODOS 2.14 */
+#define TH_START        0x0413u         /* OODOS 2.17 (group $04's interface 5): oocc#254 */
+#define TH_EXIT         0x0414u         /* OODOS 2.17 */
+#define TH_JOIN         0x0415u         /* OODOS 2.17 */
+#define TH_SELF         0x0416u         /* OODOS 2.17 */
+#define TH_WAIT         0x0417u         /* OODOS 2.17 */
+#define TH_WAKE         0x0418u         /* OODOS 2.17 */
+#define PROC_YIELD      0x0408u
+#define TM_SLEEP        0x1304u
 #define TM_MS           0x1302u
 
 /* The errors (chapter 1) */
@@ -281,6 +298,35 @@ struct oodos_proc_env {
 #define ENV_MAX         4096u           /* the whole environment's bytes, names, '=', values and 0s (may rise) */
 #define ENV_NAME_MAX    31u             /* a name's characters (may rise) */
 #define ENV_VALUE_MAX   511u            /* a value's characters (may rise) */
+
+/* TH_START's block (OODOS 2.17, oocc#254): A the thread's ID. <threads.h>'s
+** thrd_create is the C library's way to start one.
+*/
+struct oodos_th_start {
+    unsigned            len;            /* THB_LEN: 16 */
+    unsigned            flags;          /* THF_ */
+    unsigned long       entry;          /* the program's code, 24 bits: A and X its argument at its entry */
+    void*               arg;
+    unsigned            stack;          /* its stack's bytes: 0 for 1,024; 256 to 16,384 */
+    unsigned            dp;             /* its direct page's bytes: 0 for 256; 64 to 256 */
+};
+#define TH_MAX          8u              /* a program's threads at most, the main one counted */
+#define THF_DETACH      0x0001u
+#define TJF_NOHANG      0x0001u         /* TH_JOIN's flags, in Y */
+#define TJF_DETACH      0x0002u
+
+/* TH_WAIT's block (OODOS 2.17): A how it ended (TWH_) */
+struct oodos_th_wait {
+    unsigned            len;            /* TWB_LEN: 12 */
+    unsigned            flags;          /* TWF_ */
+    volatile void*      addr;           /* 24 bits and a 0 */
+    unsigned            value;          /* waits while it stays */
+    unsigned            ms;             /* 0: no limit */
+};
+#define TWF_BYTE        0x0001u
+#define TWH_WOKEN       0u
+#define TWH_CHANGED     1u
+#define TWH_TIME        2u
 
 /* The process ID OODOS started the program with (crt0) */
 extern unsigned oodos_pid;

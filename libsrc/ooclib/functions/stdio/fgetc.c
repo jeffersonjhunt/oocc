@@ -20,7 +20,12 @@ int fgetc( struct _OOCLIB_file_t * stream )
 
     /* oocc: the byte waiting in the buffer, without the calls (_OOCLIB_FASTREAD: ld65 spent a quarter of its time
        here, plans/oocc-on-oo2.md, question 4) */
+#ifndef __STDC_NO_THREADS__
+    /* oocc (oocc#254, R258-2): not once a second thread has existed: the read is the stream's, under its lock */
+    if ( !__thrd_live && _OOCLIB_FASTREAD( stream ) )
+#else
     if ( _OOCLIB_FASTREAD( stream ) )
+#endif
     {
         return ( unsigned char )stream->buffer[ stream->bufidx++ ];
     }

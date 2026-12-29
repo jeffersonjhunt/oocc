@@ -227,6 +227,15 @@ this):
   a few of OODOS's 512 memory runs, not hundreds. Free blocks are kept in lists by size, so `malloc` and `free` take
   about the same time however large the heap. Everything is freed when the program ends.
 
+## Threads
+
+From 1.15, on OODOS 2.17 or later, a program may run threads by C11's `<threads.h>` (oocc issue 254): every call is
+built over OODOS's threads calls, the library's shared state is locked once a second thread has started, and
+`errno` and `oodos_a`/`oodos_x` are each thread's. [doc/guide/threads.md](guide/threads.md) says what each call does
+and what is still one thread at a time. An object built before 1.15 that reads `oodos_a` or `oodos_x` may be called
+from the main thread only. `test/oodos/threads.sh` runs the threads tests, on OODOS 2.17's beta card
+(`test/oodos/threads-card.pin`).
+
 ## The OO-AP
 
 The OO-AP is the OO-2's math card: floating-point arithmetic, conversions, the transcendentals, and numbers as text.

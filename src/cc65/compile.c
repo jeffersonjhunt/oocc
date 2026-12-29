@@ -48,6 +48,7 @@
 #include "debugflag.h"
 #include "filestat.h"
 #include "segnames.h"
+#include "target.h"
 #include "version.h"
 #include "xmalloc.h"
 #include "xsprintf.h"
@@ -485,7 +486,10 @@ void Compile (const char* FileName)
     if (IS_Get (&Standard) > STD_C99) {
         DefineNumericMacro ("__STDC_NO_ATOMICS__", 1);
         DefineNumericMacro ("__STDC_NO_COMPLEX__", 1);
-        DefineNumericMacro ("__STDC_NO_THREADS__", 1);
+        /* oocc (oocc#254): OODOS 2.17's programs have C11's threads (<threads.h>) */
+        if (Target != TGT_OODOS) {
+            DefineNumericMacro ("__STDC_NO_THREADS__", 1);
+        }
         DefineNumericMacro ("__STDC_NO_VLA__", 1);
     }
 

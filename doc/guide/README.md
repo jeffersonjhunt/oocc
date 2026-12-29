@@ -28,6 +28,7 @@ W65C816S in native mode, with its own C library. The tools keep cc65's names. Ea
 | Page | What it covers |
 |---|---|
 | [The memory models and the calling convention](abi.md) | Sizes, the memory models (MEDIUM and LARGE), arguments and results, the direct page, assembly with C; a summary of [spec/abi-65816.md](../../spec/abi-65816.md) |
+| [Threads](threads.md) | C11's `<threads.h>` on OODOS 2.17: each call, deadlines, the library's locks, and what is still one thread at a time |
 | [OOCLib and the libraries](ooclib.md) | The libraries `make lib` builds, the headers, and [OOCLib's README](../../libsrc/ooclib/README.md) |
 | [run816's host I/O](../../spec/run816-hostio.md) | How a program under run816 reaches the host's files and streams |
 

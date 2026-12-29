@@ -17,6 +17,11 @@
 
 extern struct _OOCLIB_file_t * _OOCLIB_filelist;
 
+#ifndef __STDC_NO_THREADS__
+#include <threads.h> /* oocc (oocc#254) */
+extern mtx_t _OOCLIB_filelist_mtx;
+#endif
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -30,17 +35,23 @@ extern int unlink( const char * pathname );
 int remove( const char * pathname )
 {
     int rc;
-    struct _OOCLIB_file_t * current = _OOCLIB_filelist;
+    struct _OOCLIB_file_t * current;
+
+    _OOCLIB_LOCK( _OOCLIB_filelist_mtx ); /* oocc (oocc#254): the list walked under its lock */
+    current = _OOCLIB_filelist;
 
     while ( current != NULL )
     {
         if ( ( current->filename != NULL ) && ( strcmp( current->filename, pathname ) == 0 ) )
         {
+            _OOCLIB_UNLOCK( _OOCLIB_filelist_mtx );
             return EOF;
         }
 
         current = current->next;
     }
+
+    _OOCLIB_UNLOCK( _OOCLIB_filelist_mtx );
 
     if ( ( rc = unlink( pathname ) ) == -1 )
     {

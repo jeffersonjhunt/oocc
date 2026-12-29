@@ -9,7 +9,8 @@
 #   The pin (a797e0e) is past S12f, so its os.h has all 68, the memory calls among them; PENDING holds OODOS 2.3's
 #   PROC_STDIO and its constants (isatty's), which oodos's main has, spelled as here, and the pin doesn't yet; and
 #   OODOS 2.14's PROC_PATH, PROC_ENVGET, PROC_ENVSET, PROC_ENVLIST and the environment's limits (oocc#158), which
-#   oodos-2.14's os.h has, spelled as here. A name in PENDING that the pin has is checked with the rest.
+#   oodos-2.14's os.h has, spelled as here. A name in PENDING that the pin has is checked with the rest. OWN holds
+#   oocc's own macros, which aren't OODOS's names (oodos_a and oodos_x, 1.15's, oocc#254).
 # - A program including both, each order, compiles by cl65 -t oodos with warnings as errors (-W error): a macro
 #   spelled differently is "Macro redefinition is not identical".
 # - Their values are equal: each shared macro's value from <oodos.h>, kept in an enumerator, is compared with
@@ -26,6 +27,8 @@ OSINC=$OODOS/oodos2/include
 OODOSH=$R/include/oodos.h
 PENDING="PROC_STDIO SIF_IN SIF_OUT SIF_ERR PROC_CONSOLE PROC_PATH PROC_ENVGET PROC_ENVSET PROC_ENVLIST"
 PENDING="$PENDING ENV_MAX ENV_NAME_MAX ENV_VALUE_MAX"
+# oocc's own macros, which aren't OODOS's names: oodos_a and oodos_x, over __oodos_a() and __oodos_x() (oocc#254)
+OWN="oodos_a oodos_x"
 W=$(mktemp -d "${TMPDIR:-/tmp}/oocc-osh.XXXXXX")
 trap 'rm -rf "$W"' EXIT
 pass=0
@@ -39,7 +42,7 @@ names "$OSINC/os.h" >"$W/os.names"
 comm -12 "$W/oodos.names" "$W/os.names" >"$W/shared"
 missing=$(comm -23 "$W/oodos.names" "$W/os.names")
 for n in $missing; do
-    case " $PENDING " in
+    case " $PENDING $OWN " in
         *" $n "*) ;;
         *) bad "<oodos.h> defines $n, which the pinned os.h doesn't" ;;
     esac
