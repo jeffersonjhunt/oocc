@@ -16,8 +16,10 @@
  * of THTEST's Hold, having set its byte of At (a hold), and the test writes Hold through the emulator's memory
  * interface when what it waits for holds: a line said, a byte set, or the program's thread records asleep, read from
  * the process table (a record's PR_STATE PS_SLEEP and PR_WAITQ: WQ_ADDR in TH_WAIT, or the joined record's address
- * in TH_JOIN). A limit is only how long to wait before calling it a failure. The tests run on one CPU (kit
- * oo2/0.15), the threads on it preempted by the tick; two CPUs come with oocc issue 255.
+ * in TH_JOIN). A limit is only how long to wait before calling it a failure. The tests run on two CPUs (oocc
+ * issue 255): kit oo2/0.16, the dual-816 card's, with the rig's CPU 1 switch on (set_cpu1), each boot checked to
+ * have CPU 1 running; at the end, how often each CPU was seen in THTEST's code, and with how many threads' direct
+ * pages, is said (not checked: where a thread runs is OODOS's to choose).
  *
  * Exit 0 if every test passed; 1 if not, each failure said; 2 for a bad argument.
  */
@@ -33,6 +35,7 @@
 #include <functional>
 #include <iterator>
 #include <memory>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -112,16 +115,38 @@ namespace
     std::vector<uint8_t> card, vol;
     int failures = 0;
 
+    /// What shows that both CPUs ran THTEST's threads (oocc issue 255): at each look the harness takes at the
+    /// machine, each CPU found with its program bank THTEST's code bank, and the direct pages (each thread's own) it
+    /// had there. Said at the end, not checked: which thread runs where is OODOS's to choose.
+    unsigned looks[2], in_code[2];
+    std::set<unsigned> pages[2];
+
     /// A machine booted to COM1's shell in T:/, THTEST's case `name` started, and its first line read
     struct Run
     {
         std::unique_ptr<Rig> rig;
         std::shared_ptr<ooe::emu::MemoryMedia> media;
         std::string out, why;
-        uint32_t k_procs = 0, at = 0, hold = 0;
+        uint32_t k_procs = 0, at = 0, hold = 0, code = 0;
         unsigned id = 0;
 
-        void take() { out += rig->take_output(); }
+        /// COM1's new output, and a look at where each CPU is (once THTEST's code bank is known)
+        void take()
+        {
+            out += rig->take_output();
+            if (!code)
+                return;
+            for (unsigned c = 0; c < 2; ++c)
+            {
+                const auto &g = rig->regs816(c);
+                ++looks[c];
+                if (g.pbr == (code >> 16))
+                {
+                    ++in_code[c];
+                    pages[c].insert(g.d);
+                }
+            }
+        }
         /// Until COM1 has said `text` (since the boot)
         bool said(const std::string &text, unsigned limit_s = 120)
         {
@@ -184,6 +209,7 @@ namespace
         bool start(const std::string &name)
         {
             rig = std::make_unique<Rig>();
+            rig->set_cpu1(true);    // the dual-816 card's CPU 1 fitted and run (oocc issue 255; kit oo2/0.16)
             media = std::make_shared<ooe::emu::MemoryMedia>(card, "card");
             if (!rig->load_kit(kit) || !rig->insert_sd(media) || !rig->add_labels(labels))
                 return why = rig->error(), false;
@@ -194,6 +220,8 @@ namespace
             rig->session().set_rtc_time(ooe::emu::Ds3231::from_seconds(FIXED_TIME), 0);
             if (!said("SYSTEM:/> ", 60))
                 return false;
+            if (!rig->cpu1_started())
+                return why = "CPU 1 isn't running (the kit's second cpu line, the switch, or OODOS)", false;
             rig->type("MOUNT T: TESTS.IMG\r");
             if (!said("T: mounted (TESTS.IMG)\r\n", 20))
                 return false;
@@ -205,7 +233,7 @@ namespace
             const size_t f = line("thtest: id ", 60);
             if (f == std::string::npos)
                 return false;
-            if (std::sscanf(out.c_str() + f, "thtest: id %u at=0x%x hold=0x%x", &id, &at, &hold) != 3)
+            if (std::sscanf(out.c_str() + f, "thtest: id %u at=0x%x hold=0x%x code=0x%x", &id, &at, &hold, &code) != 4)
                 return why = "no addresses", false;
             return true;
         }
@@ -351,5 +379,8 @@ int main(int argc, char **argv)
     c11_threads_calls();
     timed_waits_far_deadline_succeed();
     stream_reads_are_locked();
+    for (unsigned c = 0; c < 2; ++c)
+        std::printf("threads: CPU %u in THTEST's code at %u of %u looks, with %zu direct pages\n", c, in_code[c],
+                    looks[c], pages[c].size());
     return failures ? 1 : 0;
 }
