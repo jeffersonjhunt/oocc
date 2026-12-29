@@ -22,7 +22,7 @@ changed since is in [changelog.d/](changelog.d/README.md), one file a change.
   code.
 
 The tools keep cc65's names: cc65, ca65, ld65, ar65, cl65 and od65. Each one's `--version` says
-`<tool> (oocc) 1.14.0 - Git <sha>`.
+`<tool> (oocc) 1.15.0 - Git <sha>`.
 
 Building and testing
 --------------------
