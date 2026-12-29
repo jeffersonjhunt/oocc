@@ -84,7 +84,8 @@
 # must name no 64-bit module, and with -DLLVALUE or -DLLPOINTER printf's or scanf's 64-bit conversions, as with
 # -DLLVFORMAT or -DLLVOIDPTR, a literal format's ll and no long long's type passed; and
 # test/oocc/err/llfmt.c compile, warning on each line it marks (oocc#216, long long's library); so must
-# test/oocc/err/hhfmt.c (oocc#219, hh given a char, a short or an int). Each header in
+# test/oocc/err/hhfmt.c (oocc#219, hh given a char, a short or an int), and test/oocc/err/nfmt.c (oocc#233, %n's
+# pointer by its size). Each header in
 # include/ and include/sys/, included alone, must compile under --standard c89 --warnings-as-errors: no C89 long long
 # warning from a system header (oocc#216, review R216-1).
 # test/oocc/c/divs.c's output (div, ldiv and lldiv) must be the host gcc build's too, and noll.c's maps must name no
@@ -1171,6 +1172,21 @@ if got=$("$BIN/cc65" $MODEL $OOCC_OPT $INC -o "$W/hhfmt.s" "$H/err/hhfmt.c" 2>&1
     fi
 else
     echo "err/hhfmt.c: didn't compile: $got"
+    fail=$((fail + 1))
+fi
+# oocc#233: test/oocc/err/nfmt.c must compile, warning on each line marked WARN and on no other (the format check's
+# %n: a pointer to the type its size writes; another pointer, or no pointer, isn't)
+want=$(grep -n 'WARN \*/' "$H/err/nfmt.c" | cut -d: -f1 | tr '\n' ' ')
+if got=$("$BIN/cc65" $MODEL $OOCC_OPT $INC -o "$W/nfmt.s" "$H/err/nfmt.c" 2>&1); then
+    got=$(echo "$got" | sed -n 's/.*nfmt\.c:\([0-9]*\): Warning: .*/\1/p' | sort -un | tr '\n' ' ')
+    if [ -n "$want" ] && [ "$want" = "$got" ]; then
+        pass=$((pass + 1))
+    else
+        echo "err/nfmt.c: warnings on lines '$got', expected '$want'"
+        fail=$((fail + 1))
+    fi
+else
+    echo "err/nfmt.c: didn't compile: $got"
     fail=$((fail + 1))
 fi
 # oocc#216 (review R216-1): each header the library gives, include/*.h and include/sys/*.h, included alone by a C89
