@@ -49,9 +49,12 @@ int thrd_create (thrd_t* thr, thrd_start_t func, void* arg)
     /* before TH_START: the library's locks from now on (RT-14), and only here,
     ** so a program that starts no thread links none of their code
     */
-    __thrd_lock = mtx_lock;
-    __thrd_unlock = mtx_unlock;
-    __thrd_live = 1;
+    if (!__thrd_live) {
+        __thrd_lock = mtx_lock;
+        __thrd_unlock = mtx_unlock;
+        __thrd_arm ();          /* every lock point's RTL a JML to the lock (oocc#264) */
+        __thrd_live = 1;
+    }
     S = malloc (sizeof (*S));
     if (S == 0) {
         return thrd_nomem;
