@@ -9,7 +9,8 @@
 ** own code on its byte of Hold until the test writes it (a hold), after setting
 ** its byte of At, so the test knows it is there; both are read and written
 ** through the emulator's memory interface, at the addresses the first line
-** says: "thtest: id N at=0xAAAAAA hold=0xHHHHHH". Where a thread waits on
+** says: "thtest: id N at=0xAAAAAA hold=0xHHHHHH code=0xCCCCCC" (code: a
+** function's, so the test knows THTEST's code bank). Where a thread waits on
 ** another thread of the program, it waits on a condition (a byte, or a
 ** thrd_join), never on a time.
 **
@@ -560,7 +561,8 @@ static void StreamCase (void)
 
 int main (int argc, char** argv)
 {
-    printf ("thtest: id %u at=0x%06lx hold=0x%06lx\n", oodos_pid, (unsigned long) At, (unsigned long) Hold);
+    printf ("thtest: id %u at=0x%06lx hold=0x%06lx code=0x%06lx\n", oodos_pid, (unsigned long) At, (unsigned long) Hold,
+            (unsigned long) HoldAt);
     if (argc < 2) {
         puts ("thtest: no case");
         return 1;

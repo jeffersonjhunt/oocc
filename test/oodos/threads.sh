@@ -8,8 +8,8 @@
 #
 # THTEST.816 (thtest.c, with thold.s: an object as oocc 1.13.0 built it) on an OOFS volume with a folder DIR, run by
 # the harness on the card test/oodos/threads-card.pin names (an OODOS 2.17 beta with threads, from oodos 404f8dc1:
-# threads-card-src.pin), its kit, and its kernel's labels (ci/fetch-card.sh --labels), on one CPU. No test uses time:
-# they wait on holds, lines and the program's thread records asleep.
+# threads-card-src.pin), its kit, and its kernel's labels (ci/fetch-card.sh --labels), on two CPUs (CPU 1 on, oocc
+# issue 255). No test uses time: they wait on holds, lines and the program's thread records asleep.
 #
 # Usage: test/oodos/threads.sh BINDIR [OUTDIR]     OUTDIR keeps the harness's output
 set -e
