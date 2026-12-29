@@ -96,7 +96,8 @@ The library's state that threads share is locked: the heap (`malloc`, `free`, `c
 out whole), the list of streams (`fopen`, `fclose`, `freopen`, `fflush(NULL)`, `remove`, `rename`), `atexit`'s and
 `at_quick_exit`'s tables, and the OO-AP (`<ooap.h>`: each call takes the card's lock, so the format and
 `ooap_errcode` are the holder's). A lock is taken only once a second thread has existed (from the first
-`thrd_create`): a program that starts no thread pays a load and a branch at each.
+`thrd_create`). Each lock point calls through a pointer that `thrd_create` sets, so `thrd_create` is what links
+the locks' code: a program that starts no thread links none of it, and pays a call that returns at each.
 
 What a library call returns in its thread's direct page is the thread's own: `errno`, and `oodos_a` and `oodos_x`
 (`<oodos.h>`'s), which read the calling thread's last OODOS call's A and X. The words `_oodos_a` and `_oodos_x` that

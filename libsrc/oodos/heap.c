@@ -824,14 +824,15 @@ static size_t MaxAvail (void)
 
 
 /* oocc#254: the heap under one lock, __oodos_heap_mtx, taken once a second
-** thread has existed (__thrd_live), so threads' blocks never overlap
+** thread has existed (through __thrd_lock, _OOCLIB_internal.h's), so threads'
+** blocks never overlap
 */
 #include <threads.h>
 
 mtx_t __oodos_heap_mtx;
 
-#define LOCK()          do { if (__thrd_live) mtx_lock (&__oodos_heap_mtx); } while (0)
-#define UNLOCK()        do { if (__thrd_live) mtx_unlock (&__oodos_heap_mtx); } while (0)
+#define LOCK()          _OOCLIB_LOCK (__oodos_heap_mtx)
+#define UNLOCK()        _OOCLIB_UNLOCK (__oodos_heap_mtx)
 
 void* malloc (size_t Size)
 {

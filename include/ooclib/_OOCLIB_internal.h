@@ -136,17 +136,20 @@ typedef unsigned int _OOCLIB_tss_t;
 #define _OOCLIB_ONCE_FLAG_INIT { 0 }
 
 #ifndef __STDC_NO_THREADS__
-/* oocc (oocc#254): a lock point takes its lock only once a second thread has
-   existed (__thrd_live, set before the first thrd_create's TH_START and never
-   cleared), so a program that starts no thread pays a load and a branch. No
-   library code that holds one of these locks calls back into the program, so
-   no thread can be started between a lock point and its unlock.
+/* oocc (oocc#254): a lock point calls through __thrd_lock and __thrd_unlock
+   (libsrc/oodos/thhook.c), which point at a function that does nothing until
+   the first thrd_create points them at mtx_lock and mtx_unlock (before its
+   TH_START; never put back). So only thrd_create links the locks' code: a
+   program that starts no thread links none of it, and pays a call that
+   returns. No library code that holds one of these locks calls back into the
+   program, so no thread can be started between a lock point and its unlock.
+   __thrd_live (crt0's) is set with them, for getc's choice.
 */
 extern unsigned char __thrd_live;
-int mtx_lock( _OOCLIB_mtx_t * mtx );
-int mtx_unlock( _OOCLIB_mtx_t * mtx );
-#define _OOCLIB_LOCK( mtx ) do { if ( __thrd_live ) mtx_lock( &(mtx) ); } while ( 0 )
-#define _OOCLIB_UNLOCK( mtx ) do { if ( __thrd_live ) mtx_unlock( &(mtx) ); } while ( 0 )
+extern int ( * __thrd_lock )( _OOCLIB_mtx_t * mtx );
+extern int ( * __thrd_unlock )( _OOCLIB_mtx_t * mtx );
+#define _OOCLIB_LOCK( mtx ) ( ( void ) ( * __thrd_lock )( &(mtx) ) )
+#define _OOCLIB_UNLOCK( mtx ) ( ( void ) ( * __thrd_unlock )( &(mtx) ) )
 #else
 #define _OOCLIB_LOCK( mtx )
 #define _OOCLIB_UNLOCK( mtx )

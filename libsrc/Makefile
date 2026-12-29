@@ -254,14 +254,14 @@ $(LIBL) $(LIB2L) $(LIBD): $(FAR_L)
 # oodos/'s, in place of cc65/'s. sysl.o is fread's and fwrite's large requests' system calls (oocc#177), linked only
 # with them
 #
-# oocc#254, threads: errno.o is each thread's errno, in place of OOCLib's; thlock.o, mtx.o and thrd.o are
+# oocc#254, threads: errno.o is each thread's errno, in place of OOCLib's; thlock.o, mtx.o, mtxinit.o and thrd.o are
 # <threads.h>, and timespec.o C11's timespec_get. OODOS_LOCKED are OOCLib's sources with lock points (_OOCLIB_LOCK):
 # built again for oodos.lib with __OODOS__, where <threads.h> is, their LARGE objects (built without, lock points
 # empty) left out of it. FILE's layout is the same in both (its mtx_t is in every target's).
-OODOS_OBJS := $(addprefix $(WRKD)/,crt0.o mainargs.o args.o oscall.o sys.o heap.o clock.o filemode.o oserr.o \
+OODOS_OBJS := $(addprefix $(WRKD)/,crt0.o thhook.o mainargs.o args.o oscall.o sys.o heap.o clock.o filemode.o oserr.o \
                 fattime.o getcwd.o chdir.o getpid.o isatty.o stat.o access.o utime.o realpath.o spawn.o ooap.o \
                 ooapop.o sixel.o sixquant.o getenv.o setenv.o open.o read.o write.o lseek.o close.o unlink.o \
-                mkdir.o rmdir.o sysl.o errno.o thlock.o mtx.o thrd.o timespec.o)
+                mkdir.o rmdir.o sysl.o errno.o thlock.o mtx.o mtxinit.o thrd.o timespec.o)
 OODOS_LOCKED := ooclib/functions/_OOCLIB/_OOCLIB_init_file_t.c \
                 $(addprefix ooclib/functions/stdio/,clearerr.c fclose.c fflush.c fgetc.c fgetpos.c fgets.c fopen.c \
                 fputc.c fputs.c fread.c freopen.c fseek.c fsetpos.c ftell.c fwrite.c getc.c perror.c puts.c remove.c \

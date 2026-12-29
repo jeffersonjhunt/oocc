@@ -46,7 +46,12 @@ int thrd_create (thrd_t* thr, thrd_start_t func, void* arg)
     struct Start* S;
     unsigned E;
 
-    __thrd_live = 1;            /* before TH_START: the library's locks from now on (RT-14) */
+    /* before TH_START: the library's locks from now on (RT-14), and only here,
+    ** so a program that starts no thread links none of their code
+    */
+    __thrd_lock = mtx_lock;
+    __thrd_unlock = mtx_unlock;
+    __thrd_live = 1;
     S = malloc (sizeof (*S));
     if (S == 0) {
         return thrd_nomem;

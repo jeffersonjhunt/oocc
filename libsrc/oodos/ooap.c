@@ -254,8 +254,19 @@ static uint32_t Ooap_atof (const char* Text)
 
 mtx_t __ooap_mtx = { 0, 0, 0, 0, mtx_recursive };
 
-#define LOCK()          do { if (__thrd_live) mtx_lock (&__ooap_mtx); } while (0)
-#define UNLOCK()        do { if (__thrd_live) mtx_unlock (&__ooap_mtx); } while (0)
+#define LOCK()          _OOCLIB_LOCK (__ooap_mtx)
+#define UNLOCK()        _OOCLIB_UNLOCK (__ooap_mtx)
+
+/* ooapop.s's lock and unlock, A, X and Y its own to keep */
+void __ooap_lock (void)
+{
+    LOCK ();
+}
+
+void __ooap_unlock (void)
+{
+    UNLOCK ();
+}
 
 unsigned ooap_open (void)
 {
