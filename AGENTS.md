@@ -13,7 +13,7 @@ oocc is run from the oocs repository, as the other core repositories are: its ru
   release.model: train
   roles.coordinator: claude-coord
   roles.builder: claude-builder
-  skill.min_version: 1.10.0
+  skill.min_version: 1.11.0
   setup.roles: coordinated
   setup.hub: oocs
   setup.model: none
@@ -62,13 +62,11 @@ oocc is run from the oocs repository, as the other core repositories are: its ru
   - **Every other step runs there, the 32-bit check too.** A job has no Docker, so `ci/ilp32.sh` builds its
     32-bit-long cc65 in the image, with the image's i686 compiler (`OOCC_ILP32_CC`), where a desk builds it in a
     linux/386 container.
-  - **The fallback, when the runner is out of reach:** `gate.sh --host any LOG sh ci/check.sh changed` (the
-    fleet's gate tool), or `ci/check.sh changed` at a desk. A desk needs Docker for the 32-bit check, or
-    `OOCC_ILP32_CC`.
-  - **What else stays off the runner, at a desk or on `gate.sh --host`:** the whole check on both architectures
-    for a release or a commit offered to oodos as a pin (`ci/check.sh` with no mode, and `ci/remote.sh`: the build
-    hosts are x86-64 alone); `ci/oodos-suites.sh`, the whole of OODOS's suites on a second machine; and anything
-    timed (`util/bench`), which needs a quiet named host.
+  - **There is no fallback:** if the runner is out of reach, the owner is told.
+  - **What stays off the runner, on `gate.sh --host`, for now:** the check on a second architecture, `ci/remote.sh`
+    and `ci/oodos-suites.sh` (the build hosts are x86-64 alone). A timed run (`util/bench`) goes on the runner, with
+    `forge.py gate start oocc --ref BRANCH --sha SHA --cmd "COMMAND"`: it leaves no mark, and a baseline against a
+    change is two runs.
 - **What the gate takes today:** 13 minutes, the median of its 14 recent passing runs in the gate logs on 2026-12-25
   (11 to 21, lock waits included). Reported, not pinned.
 - No test that only records a size, a count or a time: a measurement is reported, not pinned.
