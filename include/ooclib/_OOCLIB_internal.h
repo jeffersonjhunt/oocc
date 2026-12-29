@@ -140,16 +140,17 @@ typedef unsigned int _OOCLIB_tss_t;
    (libsrc/oodos/thhook.c), which point at a function that does nothing until
    the first thrd_create points them at mtx_lock and mtx_unlock (before its
    TH_START; never put back). So only thrd_create links the locks' code: a
-   program that starts no thread links none of it, and pays a call that
-   returns. No library code that holds one of these locks calls back into the
-   program, so no thread can be started between a lock point and its unlock.
-   __thrd_live (crt0's) is set with them, for getc's choice.
+   program that starts no thread links none of it. __thrd_live (crt0's), set
+   with them, is tested first, so such a program pays a load and a branch, not
+   a call (and getc chooses by it). No library code that holds one of these
+   locks calls back into the program, so no thread can be started between a
+   lock point and its unlock.
 */
 extern unsigned char __thrd_live;
 extern int ( * __thrd_lock )( _OOCLIB_mtx_t * mtx );
 extern int ( * __thrd_unlock )( _OOCLIB_mtx_t * mtx );
-#define _OOCLIB_LOCK( mtx ) ( ( void ) ( * __thrd_lock )( &(mtx) ) )
-#define _OOCLIB_UNLOCK( mtx ) ( ( void ) ( * __thrd_unlock )( &(mtx) ) )
+#define _OOCLIB_LOCK( mtx ) do { if ( __thrd_live ) ( * __thrd_lock )( &(mtx) ); } while ( 0 )
+#define _OOCLIB_UNLOCK( mtx ) do { if ( __thrd_live ) ( * __thrd_unlock )( &(mtx) ); } while ( 0 )
 #else
 #define _OOCLIB_LOCK( mtx )
 #define _OOCLIB_UNLOCK( mtx )
