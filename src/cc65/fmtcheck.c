@@ -57,6 +57,7 @@ enum {
     W_IPTR,                     /* A pointer to an integer of WantSize bytes */
     W_CPTR,                     /* A pointer to char */
     W_FPTR,                     /* A pointer to a floating-point value */
+    W_NPTR,                     /* %n's: a pointer to its size's integer type, by rank (NRank) */
 };
 
 /* The library's functions, checked by name */
@@ -120,6 +121,59 @@ static unsigned IntSize (const char* Len)
     }
     /* L: oocc has no long double */
     return 0;
+}
+
+
+
+static unsigned NRank (const char* Len)
+/* oocc#233: the integer type %n's length modifier writes, as a T_RANK_ (either
+** sign: as gcc's -Wformat, the sign isn't checked): hh signed char, h short,
+** none int, l long, ll long long, j intmax_t (long long), z size_t and t
+** ptrdiff_t (each an int's rank under oocc); 0 if it isn't checked (L)
+*/
+{
+    if (strcmp (Len, "hh") == 0) {
+        return T_RANK_CHAR;
+    } else if (strcmp (Len, "h") == 0) {
+        return T_RANK_SHORT;
+    } else if (strcmp (Len, "") == 0 || strcmp (Len, "z") == 0 || strcmp (Len, "t") == 0) {
+        return T_RANK_INT;
+    } else if (strcmp (Len, "l") == 0) {
+        return T_RANK_LONG;
+    } else if (strcmp (Len, "ll") == 0 || strcmp (Len, "j") == 0) {
+        return T_RANK_LONGLONG;
+    }
+    return 0;
+}
+
+
+
+static int HasRank (const Type* T, unsigned Rank)
+/* T is an integer type of that rank */
+{
+    switch (Rank) {
+        case T_RANK_CHAR:     return IsRankChar (T);
+        case T_RANK_SHORT:    return IsRankShort (T);
+        case T_RANK_INT:      return IsRankInt (T);
+        case T_RANK_LONG:     return IsRankLong (T);
+        case T_RANK_LONGLONG: return IsRankLongLong (T);
+        default:              return 0;
+    }
+}
+
+
+
+static const char* RankName (unsigned Rank)
+/* A rank's type, for a message */
+{
+    switch (Rank) {
+        case T_RANK_CHAR:     return "'signed char'";
+        case T_RANK_SHORT:    return "'short'";
+        case T_RANK_INT:      return "'int'";
+        case T_RANK_LONG:     return "'long'";
+        case T_RANK_LONGLONG: return "'long long'";
+        default:              return "an integer";
+    }
 }
 
 
@@ -250,8 +304,12 @@ static int NextConv (FmtCheck* F)
                 case 's':
                     Want (F, L == 0? W_STR : W_NONE, 0);
                     break;
-                case 'p': case 'n':
+                case 'p':
                     Want (F, W_PTR, 0);
+                    break;
+                case 'n':
+                    /* oocc#233: a pointer to the type the size writes */
+                    Want (F, NRank (Len)? W_NPTR : W_NONE, NRank (Len));
                     break;
                 case 'f': case 'F': case 'e': case 'E': case 'g': case 'G': case 'a': case 'A':
                     Want (F, W_DOUBLE, 0);
@@ -263,8 +321,12 @@ static int NextConv (FmtCheck* F)
             }
         } else {
             switch (C) {
-                case 'd': case 'i': case 'o': case 'u': case 'x': case 'X': case 'n':
+                case 'd': case 'i': case 'o': case 'u': case 'x': case 'X':
                     Want (F, Size? W_IPTR : W_NONE, Size);
+                    break;
+                case 'n':
+                    /* oocc#233: as printf's */
+                    Want (F, NRank (Len)? W_NPTR : W_NONE, NRank (Len));
                     break;
                 case 's': case 'c':
                     Want (F, L == 0? W_CPTR : W_NONE, 0);
@@ -378,6 +440,11 @@ static void Check (const FmtCheck* F, unsigned What, unsigned Size, unsigned N, 
         case W_FPTR:
             Ok = IsClassPtr (T) && IsClassFloat (Indirect (T));
             Expects = "a pointer to a floating-point value";
+            break;
+        case W_NPTR:
+            Ok = IsClassPtr (T) && IsClassInt (Indirect (T)) && HasRank (Indirect (T), Size);
+            PtrTo = "a pointer to ";
+            Expects = RankName (Size);
             break;
         default:
             return;
