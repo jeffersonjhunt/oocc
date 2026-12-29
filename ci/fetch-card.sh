@@ -11,23 +11,27 @@
 #        ci/fetch-card.sh --kit    the kit's name (oo2/0.12): its folder in ooe-6502 at util/run816/ooe-6502.pin
 #        ci/fetch-card.sh --labels the card's OODOS's BOOT.lbl (ld65 -Ln), for oodosrun -p (oocc issue 52)
 #   --pin NAME   the card test/oodos/NAME names, in card.pin's form, in place of card.pin's (oocc issue 140:
-#                ooap-card.pin, test/oodos/ooap.sh's card). --labels takes card.pin's card only
+#                ooap-card.pin, test/oodos/ooap.sh's card). --labels takes it only if test/oodos/BASE-src.pin names
+#                its commit, BASE being NAME without .pin (oocc#254: threads-card-src.pin, threads-card.pin's)
 #   OOCC_ASSETS_URL  where the bucket is served (default https://assets.oneoffendeavors.com)
 #   OODOS_URL        where --labels clones oodos from (default: origin's URL with oocc replaced by oodos)
 #
 # --labels: the card's labels aren't published with it, so its kernel is built again: oodos at the commit
-# test/oodos/card-src.pin names (the card's release), checked out once under $OOCC_CACHE and only read, its
+# test/oodos/card-src.pin names (the card's release; with --pin, its own -src.pin), checked out once under $OOCC_CACHE and only read, its
 # oodos2/kernel made with this tree's ca65 and ld65 (bin/: make bin first). The BOOT.BIN made must be the card's,
 # byte for byte, or the labels aren't the card's and none is given. Kept beside the card once made.
 set -e
 HERE=$(cd "$(dirname "$0")/.." && pwd)
 PINF=card.pin
+SRCF=card-src.pin
 if [ "${1:-}" = --pin ]; then
     case "${2:-}" in *.pin) ;; *) echo "fetch-card.sh: --pin takes a pin file's name in test/oodos" >&2; exit 2 ;; esac
     case "$2" in */*) echo "fetch-card.sh: --pin takes a name, not a path" >&2; exit 2 ;; esac
     PINF=$2
+    SRCF=${2%.pin}-src.pin
     shift 2
-    [ "${1:-}" != --labels ] || { echo "fetch-card.sh: --labels takes card.pin's card only" >&2; exit 2; }
+    [ "${1:-}" != --labels ] || [ -f "$HERE/test/oodos/$SRCF" ] ||
+        { echo "fetch-card.sh: --labels: no test/oodos/$SRCF for $PINF's card" >&2; exit 2; }
 fi
 [ -f "$HERE/test/oodos/$PINF" ] || { echo "fetch-card.sh: no test/oodos/$PINF" >&2; exit 2; }
 read -r KEY SUM ISUM KIT < "$HERE/test/oodos/$PINF"
@@ -66,8 +70,8 @@ fi
 if [ "${1:-}" = --labels ]; then
     LBL=$DIR/kernel/BOOT.lbl
     if [ ! -f "$DIR/kernel/.oocc-checked" ]; then
-        read -r COMMIT _ < "$HERE/test/oodos/card-src.pin"
-        case "$COMMIT" in *[!0-9a-f]*|'') echo "fetch-card.sh: a bad commit in card-src.pin" >&2; exit 2 ;; esac
+        read -r COMMIT _ < "$HERE/test/oodos/$SRCF"
+        case "$COMMIT" in *[!0-9a-f]*|'') echo "fetch-card.sh: a bad commit in $SRCF" >&2; exit 2 ;; esac
         [ -x "$HERE/bin/ca65" ] && [ -x "$HERE/bin/ld65" ] || { echo "fetch-card.sh: no bin/ca65: make bin" >&2; exit 2; }
         SRC=$CACHE/oodos-$COMMIT
         if [ ! -f "$SRC/.oocc-fetched" ]; then

@@ -33,6 +33,8 @@
         .export __oocc_exit             ; void _oocc_exit(int status), ../sys/oocc_sys.h
         .export _oodos_pid, __oocc_cmdline
         .export __oodos_ms0             ; unsigned long _oodos_ms0, clock.c
+        .export ___oodos_maind          ; (oocc#254) the main thread's D, for oscall.s and the threads
+        .export ___thrd_live            ; (oocc#254) unsigned char __thrd_live: a second thread has existed
         .import __oocc_main, _exit      ; main itself, or mainargs.s's
         .import __callr0
         .import __CONSTRUCTOR_TABLE__, __CONSTRUCTOR_COUNT__     ; ld65's CONDES (oocc#116)
@@ -71,6 +73,14 @@ start:  sta     a:_oodos_pid    ; through DBR, the data bank
         tya
         and     #$00FF          ; the bank, and the pointer's byte 3, 0
         sta     a:__oocc_cmdline+2
+        tdc                     ; (oocc#254) the main thread's D, before the first call
+        sta     a:___oodos_maind
+        stz     z:$2A           ; and the library's state in its direct page (spec/abi-65816.md section 5:
+        stz     z:$2C           ; $2A-$35), which OODOS's loader doesn't clear: the results, errno, the
+        stz     z:$2E           ; thread's ID and its tss_ block (a thread's direct page TH_START clears)
+        stz     z:$30
+        stz     z:$32
+        stz     z:$34
         ldx     #TM_MS          ; the milliseconds since the machine started, in X (high) and A (low)
         jsl     f:OS_CALL
         sta     a:__oodos_ms0
@@ -93,3 +103,7 @@ __oocc_cmdline:
         .res    4
 __oodos_ms0:
         .res    4
+___oodos_maind:
+        .res    2
+___thrd_live:
+        .res    1

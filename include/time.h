@@ -78,6 +78,20 @@ struct tm {
 #endif
 #define CLOCK_REALTIME          0
 
+/* Structure for seconds and nanoseconds (C11's, in every mode: oocc#254) */
+struct timespec {
+    time_t  tv_sec;
+    long    tv_nsec;
+};
+
+#if defined(__OODOS__)
+/* oocc#254: C11's timespec_get, OODOS's clock (OS_TIME_GET's date and time, as
+** time() reads it, with its milliseconds); 0 if the machine has no clock
+*/
+#  define TIME_UTC              1
+int __fastcall__ timespec_get (struct timespec* ts, int base);
+#endif
+
 
 
 /* ISO C function prototypes */
@@ -96,11 +110,6 @@ void tzset (void);
 
 typedef unsigned char clockid_t;
 
-/* Structure for seconds and nanoseconds */
-struct timespec {
-    time_t  tv_sec;
-    long    tv_nsec;
-};
 
 /* Timezone representation, default is UTC */
 extern struct _timezone {

@@ -506,7 +506,7 @@ static size_t OwnRoom (const void* Ptr)
 
 
 
-void* malloc (size_t Size)
+static void* Malloc (size_t Size)
 {
     unsigned Need;
     unsigned C;
@@ -570,7 +570,7 @@ void* malloc (size_t Size)
 
 
 
-void free (void* Ptr)
+static void Free (void* Ptr)
 {
     Block* B;
 
@@ -589,7 +589,7 @@ void free (void* Ptr)
 
 
 
-void* calloc (size_t Count, size_t Size)
+static void* Calloc (size_t Count, size_t Size)
 {
     void*  Ptr;
     size_t Total = Count * Size;
@@ -599,7 +599,7 @@ void* calloc (size_t Count, size_t Size)
         errno = ENOMEM;
         return 0;
     }
-    Ptr = malloc (Total);
+    Ptr = Malloc (Total);
     if (Ptr != 0) {
         memset (Ptr, 0, Total);
     }
@@ -626,7 +626,7 @@ static void Trim (Block* B, unsigned Need)
 
 
 
-void* realloc (void* Ptr, size_t Size)
+static void* Realloc (void* Ptr, size_t Size)
 {
     void*    New;
     size_t   Old;
@@ -635,10 +635,10 @@ void* realloc (void* Ptr, size_t Size)
     unsigned Need;
 
     if (Ptr == 0) {
-        return malloc (Size);
+        return Malloc (Size);
     }
     if (Size == 0) {
-        free (Ptr);
+        Free (Ptr);
         return 0;
     }
     if (IsOwn (Ptr)) {
@@ -673,17 +673,17 @@ void* realloc (void* Ptr, size_t Size)
     }
 
     /* Move it */
-    New = malloc (Size);
+    New = Malloc (Size);
     if (New != 0) {
         memcpy (New, Ptr, Old < Size? Old : Size);
-        free (Ptr);
+        Free (Ptr);
     }
     return New;
 }
 
 
 
-int posix_memalign (void** MemPtr, size_t Align, size_t Size)
+static int PosixMemalign (void** MemPtr, size_t Align, size_t Size)
 /* A block of Size bytes at a multiple of Align, a power of two; EINVAL for a
 ** bad alignment or a size of 0, as cc65's, and *MemPtr is 0 on any failure.
 ** In an arena, the block is taken large enough to find an aligned start in
@@ -718,7 +718,7 @@ int posix_memalign (void** MemPtr, size_t Align, size_t Size)
         *MemPtr = P;
         return 0;
     }
-    if ((Raw = malloc ((size_t) Room)) == 0) {
+    if ((Raw = Malloc ((size_t) Room)) == 0) {
         return ENOMEM;
     }
 
@@ -745,7 +745,7 @@ int posix_memalign (void** MemPtr, size_t Align, size_t Size)
 
 
 
-size_t __heapmemavail (void)
+static size_t MemAvail (void)
 /* The bytes free in the arenas, headers included, the top's too, as cc65's
 ** counts its free blocks: a total, not a request malloc() can meet (cc65's
 ** doc says as much), and none of OODOS's memory, which malloc() has yet to
@@ -766,7 +766,7 @@ size_t __heapmemavail (void)
 
 
 
-size_t __heapmaxavail (void)
+static size_t MaxAvail (void)
 /* The largest Size malloc() can deliver now (cc65's "the largest block that
 ** may be allocated from the heap using malloc"; plans/heapmaxavail.md), the
 ** largest of: one ArenaNeed puts in an arena that fits a free block there;
@@ -819,4 +819,83 @@ size_t __heapmaxavail (void)
         }
     }
     return Max;
+}
+
+
+
+/* oocc#254: the heap under one lock, __oodos_heap_mtx, taken once a second
+** thread has existed (__thrd_live), so threads' blocks never overlap
+*/
+#include <threads.h>
+
+mtx_t __oodos_heap_mtx;
+
+#define LOCK()          do { if (__thrd_live) mtx_lock (&__oodos_heap_mtx); } while (0)
+#define UNLOCK()        do { if (__thrd_live) mtx_unlock (&__oodos_heap_mtx); } while (0)
+
+void* malloc (size_t Size)
+{
+    void* P;
+
+    LOCK ();
+    P = Malloc (Size);
+    UNLOCK ();
+    return P;
+}
+
+void free (void* Ptr)
+{
+    LOCK ();
+    Free (Ptr);
+    UNLOCK ();
+}
+
+void* calloc (size_t Count, size_t Size)
+{
+    void* P;
+
+    LOCK ();
+    P = Calloc (Count, Size);
+    UNLOCK ();
+    return P;
+}
+
+void* realloc (void* Ptr, size_t Size)
+{
+    void* P;
+
+    LOCK ();
+    P = Realloc (Ptr, Size);
+    UNLOCK ();
+    return P;
+}
+
+int posix_memalign (void** MemPtr, size_t Align, size_t Size)
+{
+    int R;
+
+    LOCK ();
+    R = PosixMemalign (MemPtr, Align, Size);
+    UNLOCK ();
+    return R;
+}
+
+size_t __heapmemavail (void)
+{
+    size_t N;
+
+    LOCK ();
+    N = MemAvail ();
+    UNLOCK ();
+    return N;
+}
+
+size_t __heapmaxavail (void)
+{
+    size_t N;
+
+    LOCK ();
+    N = MaxAvail ();
+    UNLOCK ();
+    return N;
 }

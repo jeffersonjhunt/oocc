@@ -101,9 +101,52 @@ extern "C" {
 #define _OOCLIB_symbol2string( x ) #x
 #define _OOCLIB_value2string( x ) _OOCLIB_symbol2string( x )
 
+/* oocc (oocc#254): C11's mtx_t, cnd_t, once_flag and tss_t (<threads.h>, OODOS
+   only), defined in every target, since every FILE holds an mtx_t:
+   - mtx_t, 8 bytes: the lock's byte (bit 0 held, bit 1 a thread may wait:
+     OODOS's struct th_lock), a spare byte, the owner's thread ID and depth (a
+     recursive one's), and its type (mtx_plain, mtx_timed, mtx_recursive);
+   - cnd_t, 6 bytes: a sequence word, an internal lock's byte, a byte of
+     waiters, and a spare word;
+   - once_flag, 1 byte: bit 7 claimed, bit 0 done;
+   - tss_t: a key, 0 to 15.
+*/
+typedef struct
+{
+    unsigned char state;
+    unsigned char spare;
+    unsigned int owner;
+    unsigned int depth;
+    unsigned int type;
+} _OOCLIB_mtx_t;
+typedef struct
+{
+    unsigned int seq;
+    unsigned char lock;
+    unsigned char waiters;
+    unsigned int spare;
+} _OOCLIB_cnd_t;
+typedef struct
+{
+    unsigned char state;
+} _OOCLIB_once_flag;
+typedef unsigned int _OOCLIB_tss_t;
+#define _OOCLIB_MTX_PLAIN_INIT { 0, 0, 0, 0, 0 }
+#define _OOCLIB_MTX_RECURSIVE_INIT { 0, 0, 0, 0, 1 }
+#define _OOCLIB_ONCE_FLAG_INIT { 0 }
+
 #ifndef __STDC_NO_THREADS__
-#define _OOCLIB_LOCK( mtx ) mtx_lock( &mtx )
-#define _OOCLIB_UNLOCK( mtx ) mtx_unlock( &mtx )
+/* oocc (oocc#254): a lock point takes its lock only once a second thread has
+   existed (__thrd_live, set before the first thrd_create's TH_START and never
+   cleared), so a program that starts no thread pays a load and a branch. No
+   library code that holds one of these locks calls back into the program, so
+   no thread can be started between a lock point and its unlock.
+*/
+extern unsigned char __thrd_live;
+int mtx_lock( _OOCLIB_mtx_t * mtx );
+int mtx_unlock( _OOCLIB_mtx_t * mtx );
+#define _OOCLIB_LOCK( mtx ) do { if ( __thrd_live ) mtx_lock( &(mtx) ); } while ( 0 )
+#define _OOCLIB_UNLOCK( mtx ) do { if ( __thrd_live ) mtx_unlock( &(mtx) ); } while ( 0 )
 #else
 #define _OOCLIB_LOCK( mtx )
 #define _OOCLIB_UNLOCK( mtx )
@@ -354,9 +397,8 @@ struct _OOCLIB_file_t
     unsigned char           ungetbuf[_OOCLIB_UNGETCBUFSIZE]; /* ungetc() buffer */
     unsigned int            status;   /* Status flags; see above */
     /* multibyte parsing status to be added later */
-#ifndef __STDC_NO_THREADS__
-    _OOCLIB_mtx_t           mtx;      /* Multithreading safety */
-#endif
+    _OOCLIB_mtx_t           mtx;      /* Multithreading safety (oocc: in every target, so that the objects
+                                         built with threads and without agree on the layout) */
     char *                  filename; /* Name the current stream has been opened with */
     struct _OOCLIB_file_t * next;     /* Pointer to next struct (internal) */
 };

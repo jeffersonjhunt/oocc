@@ -8,9 +8,15 @@
 
 #ifndef REGTEST
 
+#ifndef __STDC_NO_THREADS__
+#include <threads.h> /* oocc (oocc#254) */
+#endif
+
 void clearerr( struct _OOCLIB_file_t * stream )
 {
+    _OOCLIB_LOCK( stream->mtx ); /* oocc (oocc#254) */
     stream->status &= ~( _OOCLIB_ERRORFLAG | _OOCLIB_EOFFLAG );
+    _OOCLIB_UNLOCK( stream->mtx );
 }
 
 #endif

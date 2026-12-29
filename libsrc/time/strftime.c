@@ -45,8 +45,9 @@
 
 
 
-/* Use static local variables for speed */
-#pragma static-locals (on)
+/* oocc (oocc#254): cc65 used static local variables here for speed; the
+** locals are on the stack now, so that threads may call it at once
+*/
 
 
 

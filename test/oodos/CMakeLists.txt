@@ -10,3 +10,8 @@ find_package(ooe-6502 REQUIRED COMPONENTS test_api)
 add_executable(oodosrun harness.cpp)
 target_link_libraries(oodosrun PRIVATE ooe::test_api)
 target_compile_options(oodosrun PRIVATE -Wall -Wextra -Werror)
+
+# oocc#254: the threads tests (threads.cpp), test/oodos/threads.sh's
+add_executable(oodosthreads threads.cpp)
+target_link_libraries(oodosthreads PRIVATE ooe::test_api)
+target_compile_options(oodosthreads PRIVATE -Wall -Wextra -Werror)

@@ -71,8 +71,9 @@ static const unsigned MonthDays [] = {
 /*                                   Code                                    */
 /*****************************************************************************/
 
-/* use statics for size optimisation (~34 bytes) */
-#pragma static-locals(push, on)
+/* oocc (oocc#254): cc65 used statics here for size (~34 bytes); the locals
+** are on the stack now, so that threads may call it at once
+*/
 
 time_t __fastcall__ mktime (register struct tm* TM)
 /* Make a time in seconds since 1/1/1970 from the broken down time in TM.
@@ -192,4 +193,3 @@ time_t __fastcall__ mktime (register struct tm* TM)
            _tz.timezone;
 }
 
-#pragma static-locals(pop)

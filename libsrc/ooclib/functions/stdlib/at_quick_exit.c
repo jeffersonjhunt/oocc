@@ -8,20 +8,27 @@
 
 #ifndef REGTEST
 
+#ifndef __STDC_NO_THREADS__
+/* oocc (oocc#254): the table under exit.c's or quick_exit.c's lock */
+#include <threads.h>
+extern mtx_t _OOCLIB_quickexit_mtx;
+#endif
+
 extern void ( *_OOCLIB_quickexitstack[] )( void );
 extern size_t _OOCLIB_quickexitptr;
 
 int at_quick_exit( void ( *func )( void ) )
 {
-    if ( _OOCLIB_quickexitptr == _OOCLIB_ATEXIT_SLOTS )
-    {
-        return -1;
-    }
-    else
+    int rc = -1;
+
+    _OOCLIB_LOCK( _OOCLIB_quickexit_mtx ); /* oocc (oocc#254) */
+    if ( _OOCLIB_quickexitptr != _OOCLIB_ATEXIT_SLOTS )
     {
         _OOCLIB_quickexitstack[ _OOCLIB_quickexitptr++ ] = func;
-        return 0;
+        rc = 0;
     }
+    _OOCLIB_UNLOCK( _OOCLIB_quickexit_mtx );
+    return rc;
 }
 
 #endif
