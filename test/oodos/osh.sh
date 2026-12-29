@@ -9,7 +9,8 @@
 #   The pin (a797e0e) is past S12f, so its os.h has all 68, the memory calls among them; PENDING holds OODOS 2.3's
 #   PROC_STDIO and its constants (isatty's), which oodos's main has, spelled as here, and the pin doesn't yet; and
 #   OODOS 2.14's PROC_PATH, PROC_ENVGET, PROC_ENVSET, PROC_ENVLIST and the environment's limits (oocc#158), which
-#   oodos-2.14's os.h has, spelled as here. A name in PENDING that the pin has is checked with the rest.
+#   oodos-2.14's os.h has, spelled as here. A name in PENDING that the pin has is checked with the rest. OWN holds
+#   oocc's own macros, which aren't OODOS's names (oodos_a and oodos_x, 1.15's, oocc#254).
 # - A program including both, each order, compiles by cl65 -t oodos with warnings as errors (-W error): a macro
 #   spelled differently is "Macro redefinition is not identical".
 # - Their values are equal: each shared macro's value from <oodos.h>, kept in an enumerator, is compared with
