@@ -124,12 +124,13 @@ mutex of the program's own).
 ## What the locks cost
 
 Measured once for 1.15, on one CPU of the OO-2 (kit oo2/0.15) at OODOS 2.17's beta (oocc issue 254), in the
-machine's cycles, each over 100 calls in a row, three rounds each, before any thread and after one:
+machine's cycles, each over 100 calls in a row, three rounds, with the console drained before each:
 
-| | no thread yet (no lock taken) | after a thread (the locks taken, no one waiting) |
-|---|---|---|
-| `malloc(40)` and its `free` | 1,660 to 1,692 a pair (one round 3,740) | 3,457 to 3,463 a pair |
-| `printf("ab\n")` to the console | 6,912 to 15,723 a line | 16,173 to 17,848 a line |
+| | 1.14 (no locks) | 1.15, no thread started | 1.15, after a thread (the locks taken, no one waiting) |
+|---|---|---|---|
+| `malloc(40)` and its `free` | 1,499 a pair | 1,793 to 1,799 | 3,566 to 3,572 |
+| `printf("ab\n")` to the console | 6,854 to 6,858 a line | 7,011 | 8,154 to 8,162 |
 
-An uncontended lock and unlock costs about 900 cycles a pair at the heap. The console's line varies with what the
-console is doing more than with the lock. These are reported, not pinned: no test checks them.
+A program that starts no thread links none of the locks' code (`malloc`'s and `printf`'s lock points are a short call
+each). These are the emulated machine's cycles, the same on any host. They are reported, not pinned: no test checks
+them.
