@@ -81,6 +81,7 @@
 #include "exprdesc.h"
 #include "textseg.h"
 #include "typecmp.h"
+#include "litpool.h"
 
 
 
@@ -138,6 +139,11 @@ static Collection Protocols = STATIC_COLLECTION_INITIALIZER;
 
 /* oocc#187: the type of @protocol (P), a far pointer to a const struct objc_protocol */
 static Type* ProtoType = 0;
+
+/* oocc#189: the file's @"..." literals, each once (StrBuf*: its bytes, its
+** '\0' not among them), the record __OBJC_STR_n the nth's
+*/
+static Collection Strings = STATIC_COLLECTION_INITIALIZER;
 
 /* oocc#117: every method declaration, in the order the file gives them */
 static Collection AllDecls = STATIC_COLLECTION_INITIALIZER;
@@ -2198,6 +2204,75 @@ void ObjCProtocolExpr (ExprDesc* E)
 
 
 
+void ObjCStringExpr (ExprDesc* E)
+/* oocc#189: CurTok is '@' and NextTok a string: @"...", with @"..." or "..."
+** after it one literal (the scanner joins "a" "b"), the address of this
+** file's NSConstantString record of its bytes, a constant of type
+** "NSString *"; equal literals in a file are one record
+*/
+{
+    int         Const = (E->Flags & E_EVAL_NO_CODE) == E_EVAL_NO_CODE;
+    StrBuf      B = AUTO_STRBUF_INITIALIZER;
+    int         Wide = 0;
+    ObjCClass*  K = ClassNamed ("NSString");
+    unsigned    I;
+    char        Label[32];
+
+    do {
+        const StrBuf* D;
+        NextToken ();
+        if (CurTok.Tok == TOK_WCSCONST) {
+            Wide = 1;
+        }
+        D = GetLiteralStrBuf (CurTok.SVal);
+        /* Its bytes, the '\0' the scanner ends a literal with dropped */
+        SB_AppendBuf (&B, SB_GetConstBuf (D), SB_GetLen (D) > 0? SB_GetLen (D) - 1 : 0);
+        NextToken ();
+    } while (CurTok.Tok == TOK_AT && (NextTok.Tok == TOK_SCONST || NextTok.Tok == TOK_WCSCONST));
+
+    if (Wide) {
+        Error ("Objective-C string literals can't be wide (@L\"...\")");
+    } else if (K == 0 || K->Tag == 0) {
+        Error ("Objective-C string literals (@\"...\") need NSString's @interface (<Foundation/NSString.h>)");
+        K = 0;
+    }
+    if (Wide || K == 0) {
+        SB_Done (&B);
+        ED_MakeConstAbsInt (E, 0);
+        E->Type = MadeType ("id");
+        return;
+    }
+
+    /* This file's record of these bytes, the one before if there is one */
+    for (I = 0; I < CollCount (&Strings); ++I) {
+        if (SB_Compare (CollConstAt (&Strings, I), &B) == 0) {
+            break;
+        }
+    }
+    if (I == CollCount (&Strings)) {
+        StrBuf* S = NewStrBuf ();
+        SB_Copy (S, &B);
+        CollAppend (&Strings, S);
+    }
+    SB_Done (&B);
+
+    /* As @protocol (P)'s: loaded in code, all 24 bits; in an initializer,
+    ** the constant, which initdata.c writes as a far pointer's
+    */
+    sprintf (Label, "_OBJC_STR_%u", I);
+    E->Flags = E_LOC_GLOBAL | E_RTYPE_RVAL | E_ADDRESS_OF;
+    E->Name  = (uintptr_t) xstrdup (Label);
+    E->IVal  = 0;
+    E->Sym   = 0;
+    E->Type  = InstanceType (K);
+    if (!Const) {
+        LoadExpr (CF_NONE, E);
+        ED_FinalizeRValLoad (E);
+    }
+}
+
+
+
 void ObjCProtoQual (struct DeclSpec* Spec)
 /* oocc#187: CurTok is '<' after a type specifier, id or a class's name: its
 ** protocols, "<P, ...>", on id's pointer, or for Foo<P> on the pointer its
@@ -2414,6 +2489,10 @@ void ObjCFinish (void)
         if (((ObjCClass*) CollAt (&Protocols, I))->Used) {
             Any = 1;
         }
+    }
+    if (CollCount (&Strings) > 0) {
+        Any = 1;                        /* oocc#189 */
+        Import (&Done, xstrdup ("__OBJC_CLASS_NSConstantString"));
     }
     if (!Any) {
         DoneCollection (&Done);
@@ -2642,6 +2721,43 @@ void ObjCFinish (void)
         Line ("%s:", Sym);
         xfree (Sym);
         Line ("\t.asciiz\t\"%s\"", P->Name);
+    }
+
+    /* oocc#189: each @"..." literal's record, an NSString's instance (10
+    ** bytes in MEDIUM, 12 in LARGE): isa (NSConstantString's class),
+    ** __retainCount (2, 0), __length (2), __bytes (a data pointer, 2 bytes
+    ** in MEDIUM, 4 in LARGE); then, in RODATA, its bytes and a '\0'
+    */
+    for (I = 0; I < CollCount (&Strings); ++I) {
+        const StrBuf* S = CollConstAt (&Strings, I);
+        char          Sym[40];
+        sprintf (Sym, "__OBJC_STR_%u:", I);
+        Line ("%s", Sym);
+        Far ("__OBJC_CLASS_NSConstantString");
+        TS_AddLine (GS->Text, "\t.word\t0, %u", SB_GetLen (S));
+        if (DataModelLarge) {
+            TS_AddLine (GS->Text, "\t.faraddr\t__OBJC_STRB_%u", I);
+            TS_AddLine (GS->Text, "\t.byte\t0");
+        } else {
+            TS_AddLine (GS->Text, "\t.addr\t__OBJC_STRB_%u", I);
+        }
+    }
+    if (CollCount (&Strings) > 0) {
+        TS_AddLine (GS->Text, ".segment\t\"RODATA\"");
+        for (I = 0; I < CollCount (&Strings); ++I) {
+            const StrBuf* S = CollConstAt (&Strings, I);
+            const unsigned char* P = (const unsigned char*) SB_GetConstBuf (S);
+            unsigned      J;
+            char          L[16 * 5 + 16];
+            TS_AddLine (GS->Text, "__OBJC_STRB_%u:", I);
+            for (J = 0; J < SB_GetLen (S); ++J) {
+                sprintf (L + (J % 16 == 0? 0 : strlen (L)), J % 16 == 0? "\t.byte\t$%02X" : ", $%02X", P[J]);
+                if (J % 16 == 15 || J + 1 == SB_GetLen (S)) {
+                    Line ("%s", L);
+                }
+            }
+            TS_AddLine (GS->Text, "\t.byte\t0");
+        }
     }
 
     /* Each class's state, shared with its metaclass: its flags, the class,

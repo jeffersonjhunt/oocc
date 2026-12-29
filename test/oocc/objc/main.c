@@ -328,6 +328,7 @@ int main (void)
     refcount ();
     pool ();
     arpool ();                                                          /* oocc#248 */
+    strings ();                                                         /* oocc#189 */
     return failed;
 }
 #else
@@ -477,6 +478,7 @@ int main (void)
     refcount ();
     pool ();
     arpool ();                                                          /* oocc#248 */
+    strings ();                                                         /* oocc#189 */
     return failed;
 }
 #endif

@@ -6,5 +6,6 @@
 
 #include <Foundation/NSObject.h>
 #include <Foundation/NSAutoreleasePool.h>
+#include <Foundation/NSString.h>
 
 #endif

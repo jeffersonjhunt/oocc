@@ -88,6 +88,11 @@ void ObjCProtocolExpr (ExprDesc* E);
 ** copy of the protocol's record
 */
 
+void ObjCStringExpr (ExprDesc* E);
+/* oocc#189: CurTok is '@' and NextTok a string: @"...", the address of this
+** file's NSConstantString record of its bytes, of type "NSString *"
+*/
+
 struct DeclSpec;
 void ObjCProtoQual (struct DeclSpec* Spec);
 /* oocc#187: CurTok is '<' after the type specifier id or a class's name: its
