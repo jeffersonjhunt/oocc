@@ -1524,6 +1524,13 @@ static unsigned ParseStructInit (Type* T, int* Braces, int AllowFlexibleMembers,
             while (SI.ValBits > 0) {
                 DefineBitFieldData (&SI);
             }
+            /* oocc#232: a member of a union designated overrides what was
+            ** given before for the whole union (C11 6.7.9p17-19, gcc): its
+            ** bytes are zero again, then the member is stored
+            */
+            if (IsTypeUnion (T)) {
+                ClearRange (Start, Start + SI.Size);
+            }
             if (SI.Offs > MaxOffs) {
                 MaxOffs = SI.Offs;
             }
