@@ -73,6 +73,9 @@ ci/style/                        none
 # the builder image's Dockerfile and runbook; a job runs in the image
 test/gate/                       none
 tools/builder/                   none
+# removed (oocc issue 286): kept so that a diff across their removal has a rule; they go when no open branch spans it
+ci/remote.sh                     none
+ci/oodos-suites.sh               none
 # a developer's tool (identity against a base), which no check runs
 ci/identity.sh                   none
 ci/ilp32.*                       ilp32
