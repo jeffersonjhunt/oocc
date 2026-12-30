@@ -27,6 +27,15 @@ static void past (NSUInteger index, NSUInteger length)
 
 
 
+static void nilstr (void)
+/* R266-1: nil where a string is needed: said, and abort() */
+{
+    fputs ("objc: nil string\n", stderr);
+    abort ();
+}
+
+
+
 static void nomem (void)
 /* NSMutableString's heap full: said, and abort() */
 {
@@ -96,7 +105,11 @@ NSString* __objc_name_string (Class cls)
 
 - (id) initWithUTF8String: (const char *) bytes
 {
-    NSUInteger n = strlen (bytes);
+    NSUInteger n;
+    if (bytes == 0) {
+        nilstr ();
+    }
+    n = strlen (bytes);
     if (n != 0) {
         if ((__bytes = malloc (n + 1)) == 0) {
             [self release];
@@ -171,8 +184,13 @@ NSString* __objc_name_string (Class cls)
 
 - (NSComparisonResult) compare: (NSString *) other
 {
-    NSUInteger n = other->__length < __length? other->__length : __length;
-    int        c = n == 0? 0 : memcmp (__bytes, other->__bytes, n);
+    NSUInteger n;
+    int        c;
+    if (other == nil) {
+        nilstr ();
+    }
+    n = other->__length < __length? other->__length : __length;
+    c = n == 0? 0 : memcmp (__bytes, other->__bytes, n);
     if (c < 0 || (c == 0 && __length < other->__length)) {
         return NSOrderedAscending;
     }
@@ -184,13 +202,21 @@ NSString* __objc_name_string (Class cls)
 
 - (BOOL) hasPrefix: (NSString *) prefix
 {
-    NSUInteger n = prefix->__length;
+    NSUInteger n;
+    if (prefix == nil) {
+        nilstr ();
+    }
+    n = prefix->__length;
     return n <= __length && (n == 0 || memcmp (__bytes, prefix->__bytes, n) == 0);
 }
 
 - (BOOL) hasSuffix: (NSString *) suffix
 {
-    NSUInteger n = suffix->__length;
+    NSUInteger n;
+    if (suffix == nil) {
+        nilstr ();
+    }
+    n = suffix->__length;
     return n <= __length && (n == 0 || memcmp (__bytes + (__length - n), suffix->__bytes, n) == 0);
 }
 
@@ -232,10 +258,14 @@ NSString* __objc_name_string (Class cls)
 
 - (void) appendString: (NSString *) other
 {
-    NSUInteger n = other->__length;
+    NSUInteger n;
     NSUInteger want;
     char*      b;
 
+    if (other == nil) {
+        nilstr ();
+    }
+    n = other->__length;
     if (n == 0) {
         return;
     }

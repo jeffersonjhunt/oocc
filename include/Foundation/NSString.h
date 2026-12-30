@@ -9,8 +9,12 @@
 ** A string's bytes may hold '\0' before their end; -UTF8String then reads as
 ** C does, to the first. An index past the end (-characterAtIndex: or a
 ** substring's) writes "objc: index N past a string of LENGTH" to stderr and
-** calls abort(). @"..." is an NSConstantString, constant, never freed: its
-** -retain and -release do nothing. One thread, as NSObject's counts.
+** calls abort(); so does nil for a string, "objc: nil string", given to
+** -appendString:, -compare:, -hasPrefix: or -hasSuffix:, or as the bytes of
+** +stringWithUTF8String: or -initWithUTF8String: (R266-1), where
+** -isEqualToString: and -isEqual: answer NO. @"..." is an NSConstantString,
+** constant, never freed: its -retain and -release do nothing. One thread, as
+** NSObject's counts.
 */
 
 #ifndef _FOUNDATION_NSSTRING_H
