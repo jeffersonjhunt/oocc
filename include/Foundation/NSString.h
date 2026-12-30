@@ -11,10 +11,10 @@
 ** substring's) writes "objc: index N past a string of LENGTH" to stderr and
 ** calls abort(); so does nil for a string, "objc: nil string", given to
 ** -appendString:, -compare:, -hasPrefix: or -hasSuffix:, or as the bytes of
-** +stringWithUTF8String: or -initWithUTF8String: (R266-1), where
-** -isEqualToString: and -isEqual: answer NO. @"..." is an NSConstantString,
-** constant, never freed: its -retain and -release do nothing. One thread, as
-** NSObject's counts.
+** +stringWithUTF8String: or -initWithUTF8String:. -isEqualToString: and
+** -isEqual: are NO for nil. @"..." is an NSConstantString, constant, never
+** freed: its -retain and -release do nothing. One thread, as NSObject's
+** counts.
 */
 
 #ifndef _FOUNDATION_NSSTRING_H

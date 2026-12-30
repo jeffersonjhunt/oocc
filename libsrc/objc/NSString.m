@@ -100,6 +100,9 @@ NSString* __objc_name_string (Class cls)
 
 + (id) stringWithUTF8String: (const char *) bytes
 {
+    if (bytes == 0) {
+        nilstr ();                      /* oocc#273: before +alloc, which is nil with the heap full */
+    }
     return [[[self alloc] initWithUTF8String: bytes] autorelease];
 }
 
