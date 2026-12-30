@@ -2,8 +2,8 @@
 # oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
 # oocc issue 158 (step 3 of oodos issue 40's design): argv[0], getenv, setenv and unsetenv under OODOS 2.14, and
 # CA65.816 and LD65.816 finding their folders from argv[0]. On the emulated OO-2, on the card env-card.pin names
-# (ci/fetch-card.sh --pin env-card.pin): OODOS 2.14, whose PROC_PATH and environment card.pin's OODOS hasn't. On
-# card.pin's, run.sh's LEAN/ARGS.816 checks that argv[0] is still "" there, as the host runner gives it.
+# (ci/fetch-card.sh --pin env-card.pin): OODOS 2.14, whose PROC_PATH and environment card.pin's OODOS hadn't
+# before 2.17 (oocc#241); run.sh's LEAN/ARGS.816 checks argv[0] there against the host runner's, the same T:/ path.
 #
 # A volume made as run.sh makes its own, its runs by RUNNER.816 (runner.c), from LIST.TXT:
 #

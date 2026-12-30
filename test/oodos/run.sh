@@ -6,10 +6,10 @@
 # theirs) holding RUNNER.816 (runner.c), FIRST.816 (first.c), LIST.TXT (below) and DIR/IN.TXT. The harness
 # (harness.cpp) boots the card, mounts the volume and has RUNNER run LIST.TXT's lines, each by PROC_RUN, typing the
 # echo run's line and Ctrl-D. What COM1 says must be what the same two sources built by the host's gcc say, run the
-# same way in a host folder holding the same files (runner.c's host build: fork and exec, argv[0] "", the command
-# line split by crt0's rules, coded apart), stdin the echo run's line. The deepest stack each run used is printed,
-# every run's start must have been found for it, and a run whose stack was used to its last byte fails. The volume,
-# unmounted after the runs, must be clean to fsck.oofs (from the oofs pin).
+# same way in a host folder holding the same files (runner.c's host build: fork and exec, argv[0] the T:/ path, the
+# command line split by crt0's rules, coded apart), stdin the echo run's line. The deepest stack each run used is
+# printed, every run's start must have been found for it, and a run whose stack was used to its last byte fails.
+# The volume, unmounted after the runs, must be clean to fsck.oofs (from the oofs pin).
 #
 # POSIX.816 (posix.c) checks oodos.lib's POSIX functions (getcwd, chdir, stat, access, isatty, utime, getpid,
 # realpath, spawnvp and spawnv), run from the volume's root, and runs FIRST.816 twice by spawnvp; its host build runs
@@ -35,7 +35,8 @@
 # a write only an atexit function makes; a file written and never closed, and CAT, test/oodos/lean/cat.c, run after
 # it to show what it holds; main(void) returning 7), and test/oodos/lean/'s argv printer and clock(). RET7's map must
 # hold no stdio (fclose), heap, system layer or argv start-up; ARGS's must hold the argv start-up, and its argv[0]
-# must be "" as the host runner's is: card.pin's OODOS has no PROC_PATH (env.sh checks the path on 2.14). The POSIX
+# must be its T:/ path, the one OODOS gives from 2.14 on and the host runner gives too (oocc#241; env.sh checks it more
+# ways). The POSIX
 # file calls' (oocc#174) are a module each: OWNCLOSE (test/oodos/lean/ownclose.c), with a close() of its own, calls
 # remove(), and its map must hold no close.o of the library's (One Off Doom's D10: remove's unlink was in one module
 # with close, and the link failed); WRITEONLY's map, a write() alone, none of open.o, read.o, lseek.o, close.o,

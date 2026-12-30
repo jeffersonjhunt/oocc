@@ -11,7 +11,7 @@
 # - The files are dealt out to batches, the longest first, a volume and a boot each, run at once (OOCC_OODOS_JOBS,
 #   default the CPU count).
 # - The same lists, their cd lines made the host's, run by runner.c's host build with the host's cc65 (argv[0] "",
-#   as runner.c gives it, so that it searches no folder of its own) on a copy of the same tree.
+#   as its wrapper gives it, so that it searches no folder of its own) on a copy of the same tree.
 # - Every run's exit line and what it said (stdout and stderr together: OODOS has one console), and every file in
 #   out/, by name and byte, must be the host's. Each volume must be clean to fsck.oofs afterwards, and no run may
 #   hang or reach its stack's bottom.

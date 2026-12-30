@@ -210,8 +210,8 @@ static void Spawn (void)
     static char* const Args[] = { "", "args", "two words", "", "x", 0 };
     int R;
 
-    /* By paths: spawnvp looks for a bare name in PATH alone (oocc#163), and
-    ** card.pin's OODOS, before 2.14, has no environment
+    /* By paths: spawnvp looks for a bare name in PATH alone (oocc#163); the
+    ** last case takes PATH away first, as OODOS before 2.14 had none (oocc#241)
     */
     fflush (stdout);
     R = spawnvp (P_WAIT, "./FIRST", Exit7);
@@ -225,6 +225,8 @@ static void Spawn (void)
     {
         static char* const Quote[] = { "", "a\"b", 0 };
         static char* Long[] = { "", Buf, 0 };
+        static char Path[256];
+        const char* Was;
         memset (Buf, 'x', 300);
         Buf[300] = 0;
         errno = 0;
@@ -233,14 +235,22 @@ static void Spawn (void)
         Err (spawnv (P_WAIT, "FIRST.816", Long), "spawnv with 300 characters");
         errno = 0;
         Err (spawnv (P_WAIT, "FIRST", Exit7), "spawnv FIRST, not looked for");
+        Was = getenv ("PATH");
+        if (Was != 0) {
+            strncpy (Path, Was, sizeof (Path) - 1);
+            unsetenv ("PATH");
+        }
         errno = 0;
-        Err (spawnvp (P_WAIT, "FIRST", Exit7), "spawnvp FIRST with no environment");
+        Err (spawnvp (P_WAIT, "FIRST", Exit7), "spawnvp FIRST with no PATH");
+        if (Was != 0) {
+            setenv ("PATH", Path, 1);
+        }
     }
 #else
     printf ("spawnv with a double quote: -1, EINVAL\n");
     printf ("spawnv with 300 characters: -1, E2BIG\n");
     printf ("spawnv FIRST, not looked for: -1, ENOENT\n");
-    printf ("spawnvp FIRST with no environment: -1, ENOENT\n");
+    printf ("spawnvp FIRST with no PATH: -1, ENOENT\n");
 #endif
 }
 
