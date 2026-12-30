@@ -126,9 +126,43 @@ static int TakePtrAdd (IValT* Offs)
 
 
 
+CGFlags CG_FarRoFlag (const ExprDesc* Expr)
+/* oocc#265: CF_FARRO if, with --far-rodata, Expr is a global, static or
+** literal by name that may be read-only data, which is then in a segment of
+** its own outside the data bank (spec/abi-65816.md 9.3): a literal; an object
+** whose elements are const, which is where the compiler puts its data
+** (locals.c, compile.c) and what an extern const may be; and a static with no
+** symbol (a compound literal's). Long addressing reaches any bank, so taking
+** one that is in the data bank for far is never wrong, only longer.
+*/
+{
+    if (!FarRodata) {
+        return 0;
+    }
+    switch (ED_GetLoc (Expr)) {
+        case E_LOC_LITERAL:
+            return CF_FARRO;
+        case E_LOC_GLOBAL:
+        case E_LOC_STATIC:
+            if (Expr->Sym == 0 || IsQualConst (GetBaseElementType (Expr->Sym->Type))) {
+                return CF_FARRO;
+            }
+            return 0;
+        default:
+            return 0;
+    }
+}
+
+
+
 CGFlags CG_AddrModeFlags (const ExprDesc* Expr)
 /* Return the addressing mode flags for the given expression */
 {
+    if (CG_FarRoFlag (Expr) != 0) {
+        /* oocc#265: by name, and maybe read-only data outside the data bank */
+        return (ED_GetLoc (Expr) == E_LOC_LITERAL? CF_LITERAL :
+                ED_GetLoc (Expr) == E_LOC_GLOBAL?  CF_EXTERNAL : CF_STATIC) | CF_FARRO;
+    }
     switch (ED_GetLoc (Expr)) {
         case E_LOC_NONE:        return CF_IMM;
         /* oocc 1.5: a __far object's address, a number or in the primary,
@@ -3477,7 +3511,8 @@ static int IsDataBankAddr (const ExprDesc* Expr)
 ** offset), so in the data bank (spec/abi-65816.md 9.3)
 */
 {
-    if (!DataModelLarge || !ED_IsAddrExpr (Expr)) {
+    if (!DataModelLarge || !ED_IsAddrExpr (Expr) || CG_FarRoFlag (Expr) != 0) {
+        /* (oocc#265: read-only data under --far-rodata is outside it) */
         return 0;
     }
     switch (ED_GetLoc (Expr)) {

@@ -119,6 +119,7 @@ static void Usage (void)
             "  --debug-tables name\t\tWrite symbol table debug info to a file\n"
             "  --debug-info\t\t\tAdd debug info to object file\n"
             "  --dep-target target\t\tUse this dependency target\n"
+            "  --far-rodata\t\t\tRead-only data outside the data bank, in FARRODATA (oocc)\n"
             "  --help\t\t\tHelp (this text)\n"
             "  --include-dir dir\t\tSet an include directory search path\n"
             "  --int-enums\t\t\tMake enum types int where their constants fit (oocc)\n"
@@ -545,6 +546,19 @@ static void OptIntEnums (const char* Opt attribute ((unused)),
 
 
 
+static void OptFarRodata (const char* Opt attribute ((unused)),
+                          const char* Arg attribute ((unused)))
+/* oocc#265: in LARGE, the read-only data in a segment of its own, FARRODATA
+** (unless --rodata-name names another), outside the data bank, and reached
+** by long addressing (spec/abi-65816.md 9.3)
+*/
+{
+    FarRodata = 1;
+    SetSegName (SEG_RODATA, "FARRODATA");
+}
+
+
+
 static void OptRodataName (const char* Opt attribute ((unused)), const char* Arg)
 /* Handle the --rodata-name option */
 {
@@ -700,6 +714,7 @@ int main (int argc, char* argv[])
         { "--debug-tables",         1,      OptDebugTables          },
         { "--debug-info",           0,      OptDebugInfo            },
         { "--dep-target",           1,      OptDepTarget            },
+        { "--far-rodata",           0,      OptFarRodata            },
         { "--data-model",           1,      OptDataModel            },
         { "--help",                 0,      OptHelp                 },
         { "--include-dir",          1,      OptIncludeDir           },
@@ -923,6 +938,13 @@ int main (int argc, char* argv[])
     */
     if (Target == TGT_OODOS && MediumGiven) {
         AbEnd ("-t oodos is the LARGE model: %s can't be used with it", MediumGiven);
+    }
+
+    /* oocc#265: read-only data outside the data bank is LARGE's alone: a
+    ** MEDIUM program's data pointers are 16 bits, in bank 0
+    */
+    if (FarRodata && !DataModelLarge) {
+        AbEnd ("--far-rodata needs the LARGE model (--model large, or -t oodos)");
     }
 
     /* The CPU is the 65816, the native back end's. Define macros that allow
