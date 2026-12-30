@@ -96,9 +96,9 @@ src/common/                      asm native diff oo2 oodos oodos-suites
 src/ar65/                        native oo2 oodos oodos-suites sourcedate selectors
 src/cl65/                        oodos oodos-suites
 # ca65, ld65 and cc65 built as OODOS programs (1.5 unit 9, oocc#2), which test/oodos/asm.sh and cc.sh build and run;
-# the .cfg is CC65.816's link (oocc#265)
+# the .cfg is CC65.816's link, and FARRO.816's in test/oodos/run.sh (oocc#265)
 src/oodos-tools.sh               oodos-asm oodos-cc oodos-env
-src/oodos-tools.cfg              oodos-asm oodos-cc oodos-env
+src/oodos-tools.cfg              oodos-asm oodos-cc oodos-env oodos-run
 src/od65/                        split oo2-s1 free
 src/Makefile                     asm native oo2 oodos oodos-suites
 Makefile                         asm native oo2 oodos oodos-suites
