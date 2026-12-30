@@ -27,10 +27,9 @@ On the owner's word, a branch `release/<version>` off main, in three commits:
 
 ## The gate
 
-- [ ] **One gate**, on the branch's final commit: the steps `ci/check.sh changed --list` chooses,
-      on the fleet's Actions runner (`forge.py gate start oocc ... --args "STEP..."`, as AGENTS.md's "Testing"
-      says). If the runner is down, the owner is told. It prints
-      `=== oocc ci (changed: ...) PASSED: <sha> on <arch> (<time>)`; the line is recorded in the release's pull
+- [ ] **One gate:** a run on the fleet's Actions runner of the branch's final commit, the whole gate (no
+      `--args`): `forge.py gate start oocc --ref release/<version> --sha <sha>`, then `gate wait`. If the
+      runner is down, the owner is told. It prints `=== oocc ci PASSED: <sha> on <arch> (<time>)`; the line is recorded in the release's pull
       request.
 - [ ] Any failure stops the release: it is reported, fixed on the branch, and the gate runs again.
 
