@@ -136,22 +136,22 @@ typedef unsigned int _OOCLIB_tss_t;
 #define _OOCLIB_ONCE_FLAG_INIT { 0 }
 
 #ifndef __STDC_NO_THREADS__
-/* oocc (oocc#254, oocc#264): a lock point calls __thrd_take or __thrd_drop
-   (libsrc/oodos/thhook.s), each an RTL until the first thrd_create points
-   __thrd_lock and __thrd_unlock at mtx_lock and mtx_unlock and calls
-   __thrd_arm (before its TH_START; never put back), which makes each a JML to
-   its function. So only thrd_create links the locks' code: a program that
-   starts no thread links none of it, and pays a call at each lock point
-   (getc and fgetc choose by __thrd_live, crt0's, set then too). No library
-   code that holds one of these locks calls back into the program, so no
-   thread can be started between a lock point and its unlock.
+/* oocc (oocc#254): a lock point calls __thrd_take or __thrd_drop
+   (libsrc/oodos/thhook.s), which do nothing until a second thread has existed
+   (__thrd_live, crt0's), then go on through __thrd_lock or __thrd_unlock.
+   Those point at a function that does nothing until the first thrd_create
+   points them at mtx_lock and mtx_unlock (before its TH_START; never put
+   back). So only thrd_create links the locks' code: a program that starts no
+   thread links none of it, and pays a call, a load and a branch at each
+   (getc chooses by __thrd_live too). No library code that holds one of these
+   locks calls back into the program, so no thread can be started between a
+   lock point and its unlock.
 */
 extern unsigned char __thrd_live;
 extern int ( * __thrd_lock )( _OOCLIB_mtx_t * mtx );
 extern int ( * __thrd_unlock )( _OOCLIB_mtx_t * mtx );
 void __thrd_take( _OOCLIB_mtx_t * mtx );
 void __thrd_drop( _OOCLIB_mtx_t * mtx );
-void __thrd_arm( void );
 #define _OOCLIB_LOCK( mtx ) __thrd_take( &(mtx) )
 #define _OOCLIB_UNLOCK( mtx ) __thrd_drop( &(mtx) )
 #else
