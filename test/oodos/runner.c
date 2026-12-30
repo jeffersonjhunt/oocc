@@ -55,6 +55,7 @@
 #include <string.h>
 
 #ifdef RUNNER_HOST
+#include <limits.h>                     /* PATH_MAX */
 #include <sys/types.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -71,20 +72,31 @@ static char Line[300];
 
 static char  Words[300];
 static char* Argv[140];
-static char  Root[1024];                /* the runner's folder at its start: T:/ */
-static char  Full[1100];                /* argv[0]: the program's path as OODOS gives it */
+static char  Root[PATH_MAX];            /* the runner's folder at its start: T:/ */
+static char  Full[PATH_MAX + 3];        /* argv[0]: the program's path as OODOS gives it */
 
 /* Path as OODOS names the file, T:/ for Root; "" if it isn't there */
 static char* OodosPath (const char* Path)
 {
-    char   R[1024];
-    size_t N = strlen (Root);
+    char*       R = realpath (Path, NULL);
+    size_t      N = strlen (Root);
+    const char* Rest;
 
-    if (realpath (Path, R) == 0 || strncmp (R, Root, N) != 0 || (R[N] != '/' && R[N] != 0)) {
+    if (R == 0) {
+        return "";
+    }
+    if (strncmp (R, Root, N) != 0 || (R[N] != '/' && R[N] != 0)) {
+        free (R);
+        return "";
+    }
+    Rest = R[N] == '/' ? R + N + 1 : R + N;
+    if (strlen (Rest) + 4 > sizeof (Full)) {
+        free (R);
         return "";
     }
     strcpy (Full, "T:/");
-    strcat (Full, R[N] == '/' ? R + N + 1 : R + N);
+    strcat (Full, Rest);
+    free (R);
     return Full;
 }
 

@@ -4,7 +4,7 @@
  * @brief oocc C6(a) and C6(b): programs built by cl65 -t oodos run under OODOS 2.x on the emulated OO-2
  *        (plans/c6-oodos-programs.md, part 6 and C6(b)), against ooe-6502's test API, as test/oo2's runners are.
  *
- *   oodosrun [-x CYCLES] [-d DIR] [-v FILE] [-p FILE] [-m] [-a] [-l BOOT.lbl] [-k SCRIPT] [-t LINE [-L FILE]]
+ *   oodosrun [-x CYCLES] [-d DIR] [-v FILE] [-p FILE] [-m] [-a] [-l BOOT.lbl] [-t LINE [-k SCRIPT] [-L FILE]]
  *            [-s FILE] [-g FILE] KIT CARD VOLUME STACK [KEYS...]
  *
  * CARD is OODOS's published card (ci/fetch-card.sh); VOLUME an OOFS image (test/oodos/run.sh and suites.sh make it
@@ -59,10 +59,10 @@
  * the run is the same, cycle for cycle, measured or not. stderr gets "heap: N pages (B bytes) at most, in K blocks at
  * most: LINE" for each run that started.
  *
- * With -k SCRIPT (oocc issue 88), the first run's program is given keys on the USB card's keyboard, as a user types
- * them to a program that reads the keyboard itself (D-Flat's EDIT and Basic's IDE: INO_TAKE): SCRIPT's lines are
- * played from the program's start, each at its time on the machine's clock, so the same script gives the same run,
- * cycle for cycle. A line is one of
+ * With -k SCRIPT (oocc issue 88), -t's program (below; -k needs -t, oocc#271) is given keys on the USB card's
+ * keyboard, as a user types them to a program that reads the keyboard itself (D-Flat's EDIT and Basic's IDE:
+ * INO_TAKE): SCRIPT's lines are played from when -t's LINE is seen typed, each at its time on the machine's clock, so
+ * the same script gives the same run, cycle for cycle. A line is one of
  *
  *     wait MS              MS milliseconds of the machine's time before the next line
  *     key [MOD+]...USAGE   a key pressed and let go (its HID usage, in hex), each MOD (a modifier's usage: E0 Ctrl,
@@ -75,10 +75,10 @@
  * to the machine at the keyboard's pace, so a line's keys are typed after the last line's, whatever the waits. stderr
  * gets "keys: N of M lines played: LINE" once the run has ended, counting the key, type and screen lines: a program
  * that ends before its script does leaves the rest unplayed. A type line's TEXT comes out exactly as written; a key
- * line's letter goes by Caps Lock, which the kit's keyboard starts with on, as the OO-2's does. With -t too (oocc
- * issue 241), the script is -t's program's instead, played from when LINE is seen typed on terminal 0, and its "keys:"
- * line names LINE: the USB keyboard's keys go to the main screen's terminals, and from OODOS 2.13 a program on COM1's
- * terminal can't take them (IN_OPEN's E_UNSUPP), so the runner's programs get none.
+ * line's letter goes by Caps Lock, which the kit's keyboard starts with on, as the OO-2's does. The "keys:" line names
+ * -t's LINE. Why -t's program and not the list's (oocc issue 241): the USB keyboard's keys go to the main screen's
+ * terminals, and from OODOS 2.13 a program on COM1's terminal can't take them (IN_OPEN's E_UNSUPP), so the runner's
+ * programs would get none; -k without -t is a bad argument (exit 2) for that reason, said before anything runs.
  *
  * With -t LINE (oocc issue 143), once the runner has ended (and before -v), LINE and Return are typed on the USB
  * card's keyboard, to the main screen's terminal, terminal 0, whose shell is at its prompt in SYSTEM:/ (COM1's
@@ -434,11 +434,11 @@ int main(int argc, char **argv)
         else
             break;
     if (argc - a < 4 || argv[a][0] == '-' || (!profile.empty() && (labels.empty() || dir.empty())) ||
-        (heap && labels.empty()) || (!layerout.empty() && t0line.empty()))
+        (heap && labels.empty()) || (!layerout.empty() && t0line.empty()) || (!keyscript.empty() && t0line.empty()))
     {
-        std::fprintf(stderr, "usage: oodosrun [-x CYCLES] [-d DIR] [-v FILE] [-p FILE] [-m] [-a] [-l BOOT.lbl] [-k SCRIPT] "
-                             "[-t LINE [-L FILE]] [-s FILE] [-g FILE] KIT CARD VOLUME STACK [KEYS...]\n       (-p needs -l and -d, -m "
-                             "needs -l, -L needs -t)\n");
+        std::fprintf(stderr, "usage: oodosrun [-x CYCLES] [-d DIR] [-v FILE] [-p FILE] [-m] [-a] [-l BOOT.lbl] "
+                             "[-t LINE [-k SCRIPT] [-L FILE]] [-s FILE] [-g FILE] KIT CARD VOLUME STACK [KEYS...]\n"
+                             "       (-p needs -l and -d, -m needs -l, -k and -L need -t)\n");
         return 2;
     }
     // -p and -m: OODOS's labels for the page allocator's table, where it ends (the next label above it), and the
@@ -558,7 +558,8 @@ int main(int argc, char **argv)
                       unsigned(g.pbr), unsigned(g.pc));
         return std::string(at);
     };
-    // -k: the key script, played from `play_from` while `playing` (the first run), `played` of its lines so far
+    // -k: the key script, played from `play_from` while `playing` (-t's program: the runner's get no keys, from
+    // OODOS 2.13; oocc#271), `played` of its lines so far
     std::vector<KeyLine> script;
     bool playing = false;
     uint64_t play_from = 0;
@@ -725,16 +726,7 @@ int main(int argc, char **argv)
         if (meter || prof)
             rig->set_observer(meter ? static_cast<ooe::emu::MachineObserver *>(meter.get()) : prof.get());
         const uint64_t t1 = rig->cycles();
-        playing = go && run == 0 && !keyscript.empty() && t0line.empty(); // with -t, LINE's program has the keys
-        play_from = t1;
         const bool exited = (go || ended) && within("exit: ", t1 + run_limit) && com.until("\r\n", 10);
-        if (playing)
-        {
-            playing = false;
-            if (!key_err.empty())
-                return fail("-k: " + key_err);
-            std::fprintf(stderr, "keys: %zu of %zu lines played: %s\n", played, script.size(), line.c_str());
-        }
         if (meter || prof)
             rig->set_observer(nullptr);
         if (meter)
