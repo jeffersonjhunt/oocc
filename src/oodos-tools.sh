@@ -14,7 +14,11 @@
 # on the sources and the compiler, so the same tree gives the same .816 files.
 #
 # The banner says what the host tools' says: the same version, and their BUILD_ID (or BUILD_ID from the environment).
-# No default search paths are built in (OODOS has no install folder to name): give -I, -L and the config's path.
+# The default search paths (oocc#276) are the system card's library, SYSTEM:/System/Library (make oodos-library
+# writes it, as oodos/Library: doc/oodos.md): include/ for cc65, asminc/ for ca65, lib/ and cfg/ for ld65, built in
+# as the host's are from PREFIX (src/Makefile's OOCC_INC and the rest). They come after -I, -L and --cfg-path, and
+# after OOCC_INC, OOCC_ASMINC, OOCC_LIB, OOCC_OBJ, OOCC_CFG and OOCC_HOME; the tool's own folder comes after them
+# (common/searchpath.c's AddSubSearchPathFromBin).
 #
 # CC65.816's read-only data is outside its data bank (oocc#265): its modules are compiled with --far-rodata, which
 # puts the messages, tables and string literals in the segment FARRODATA, reached by long addressing, and it is
@@ -45,10 +49,15 @@ common_ca65="abend addrsize alignment assertion bitops capability chartype check
 exprdefs filestat fname gentype hashfunc hashtab intstack mmodel print searchpath segnames shift strbuf strpool
 strutil target tgttrans version xmalloc xsprintf"
 
+# The system card's library (oocc#276, above)
+LIBRARY=SYSTEM:/System/Library
+
 # cc SOURCE SEGMENT OBJECT: one module, its code in SEGMENT (with the options in $ccopts, if any)
 cc() {
     s=${3%.o}.s
     (cd "$T/src" && "$T/bin/cc65" -t oodos -O $ccopts --code-name "$2" ${BUILD_ID:+-DBUILD_ID="\"$BUILD_ID\""} \
+        -DOOCC_INC="\"$LIBRARY/include\"" -DOOCC_ASMINC="\"$LIBRARY/asminc\"" -DOOCC_LIB="\"$LIBRARY/lib\"" \
+        -DOOCC_OBJ="\"$LIBRARY/lib\"" -DOOCC_CFG="\"$LIBRARY/cfg\"" \
         -I common -I "$(dirname "$1")" -o "$s" "$1") 2>"${3%.o}.err" || { cat "${3%.o}.err" >&2; exit 1; }
     "$T/bin/ca65" -t oodos -o "$3" "$s"
 }

@@ -5,7 +5,7 @@
  *        (plans/c6-oodos-programs.md, part 6 and C6(b)), against ooe-6502's test API, as test/oo2's runners are.
  *
  *   oodosrun [-x CYCLES] [-d DIR] [-v FILE] [-p FILE] [-m] [-a] [-l BOOT.lbl] [-k SCRIPT] [-t LINE [-L FILE]]
- *            KIT CARD VOLUME STACK [KEYS...]
+ *            [-s FILE] [-g FILE] KIT CARD VOLUME STACK [KEYS...]
  *
  * CARD is OODOS's published card (ci/fetch-card.sh); VOLUME an OOFS image (test/oodos/run.sh and suites.sh make it
  * with mkfs.oofs and oofs, from the oofs pin), which is added to the card's FAT side as TESTS.IMG, in memory: the
@@ -90,6 +90,11 @@
  * screen's size, then for each of its pixels, row by row, the RGB444 word of layer 1's surface there ($0RGB, low byte
  * first; bit 15 a transparent pixel), the layer's scrolls taken as the card takes them. Layer 1 must be on and a
  * direct-colour layer (OODOS's sixel images, from OODOS 2.14), or it is a failure.
+ *
+ * With -s FILE (oocc issue 276), the card's SYSTEM.OOF, the system volume SYSTEM:, is replaced by FILE (an OOFS image
+ * of the same size), in memory, as TESTS.IMG is added: a test's own files on SYSTEM:. With -g FILE, SYSTEM.OOF is
+ * written to FILE as the card holds it, for a test to change with oofs's tools and give back by -s, and nothing is
+ * booted (VOLUME and STACK are still given, and must be valid, but aren't used).
  *
  * With -a (oocc issue 140), the OO-AP, the math card, is fitted at each boot: the test API's OO-AP switch (set_ooap),
  * which fits the kit's `ooap` line; without it the switch is off, as it is by default, and module 5 is empty.
@@ -222,6 +227,40 @@ namespace
                 const size_t from = data + (c - 2UL) * csize;
                 file.insert(file.end(), card.begin() + from,
                             card.begin() + from + std::min<unsigned long>(csize, size - file.size()));
+            }
+            return "";
+        }
+        return "it isn't on the card";
+    }
+
+    /// The file NAME.EXT (`name83`) in the root of the FAT16 volume `card`, its bytes replaced by `file`'s, of the
+    /// same size, along its chain in the first FAT (-s, oocc#276). @return why not, or ""
+    std::string fat16_put(std::vector<uint8_t> &card, const char name83[11], const std::vector<uint8_t> &file)
+    {
+        const unsigned bps = get16(card, 11), spc = card[13], rsvd = get16(card, 14), nfat = card[16];
+        const unsigned roots = get16(card, 17), fatsz = get16(card, 22);
+        const unsigned long fat = static_cast<unsigned long>(rsvd) * bps;
+        const unsigned long root = fat + static_cast<unsigned long>(nfat) * fatsz * bps;
+        const unsigned long data = root + ((roots * 32UL + bps - 1) / bps) * bps;
+        const unsigned long csize = static_cast<unsigned long>(spc) * bps;
+        for (unsigned i = 0; i < roots; ++i)
+        {
+            const size_t e = root + i * 32UL;
+            if (card[e] == 0)
+                break;
+            if (std::memcmp(&card[e], name83, 11) != 0)
+                continue;
+            const unsigned long size = get16(card, e + 28) | static_cast<unsigned long>(get16(card, e + 30)) << 16;
+            if (size != file.size())
+                return "its size is " + std::to_string(size) + " bytes, the new one's " + std::to_string(file.size());
+            size_t done = 0;
+            for (unsigned c = get16(card, e + 26); done < size; c = get16(card, fat + 2UL * c))
+            {
+                if (c < 2 || c >= 0xFFF0 || data + (c - 2UL + 1) * csize > card.size())
+                    return "its cluster chain is broken";
+                const size_t n = std::min<unsigned long>(csize, size - done);
+                std::memcpy(&card[data + (c - 2UL) * csize], &file[done], n);
+                done += n;
             }
             return "";
         }
@@ -364,7 +403,7 @@ namespace
 int main(int argc, char **argv)
 {
     uint64_t limit = 0;
-    std::string dir, volout, profile, labels, keyscript, t0line, layerout;
+    std::string dir, volout, profile, labels, keyscript, t0line, layerout, sysin, sysout;
     bool heap = false, ooap = false;
     int a = 1;
     for (; a + 1 < argc && argv[a][0] == '-'; a += 2)
@@ -388,13 +427,17 @@ int main(int argc, char **argv)
             t0line = argv[a + 1];
         else if (std::strcmp(argv[a], "-L") == 0)
             layerout = argv[a + 1];
+        else if (std::strcmp(argv[a], "-s") == 0)
+            sysin = argv[a + 1];
+        else if (std::strcmp(argv[a], "-g") == 0)
+            sysout = argv[a + 1];
         else
             break;
     if (argc - a < 4 || argv[a][0] == '-' || (!profile.empty() && (labels.empty() || dir.empty())) ||
         (heap && labels.empty()) || (!layerout.empty() && t0line.empty()))
     {
         std::fprintf(stderr, "usage: oodosrun [-x CYCLES] [-d DIR] [-v FILE] [-p FILE] [-m] [-a] [-l BOOT.lbl] [-k SCRIPT] "
-                             "[-t LINE [-L FILE]] KIT CARD VOLUME STACK [KEYS...]\n       (-p needs -l and -d, -m "
+                             "[-t LINE [-L FILE]] [-s FILE] [-g FILE] KIT CARD VOLUME STACK [KEYS...]\n       (-p needs -l and -d, -m "
                              "needs -l, -L needs -t)\n");
         return 2;
     }
@@ -436,6 +479,29 @@ int main(int argc, char **argv)
     {
         std::fprintf(stderr, "oodosrun: no card, no volume, or a stack outside 256 to 16384\n");
         return 2;
+    }
+    // -g: the card's SYSTEM.OOF to a file, and no boot; -s: SYSTEM.OOF replaced by a file (oocc#276)
+    if (!sysout.empty())
+    {
+        std::vector<uint8_t> sys;
+        const std::string why = fat16_get(card, "SYSTEM  OOF", sys);
+        std::ofstream o(sysout, std::ios::binary);
+        if (!why.empty() || !o.write(reinterpret_cast<const char *>(sys.data()), static_cast<std::streamsize>(sys.size())))
+        {
+            std::fprintf(stderr, "oodosrun: SYSTEM.OOF not written to %s: %s\n", sysout.c_str(),
+                         why.empty() ? "can't write it" : why.c_str());
+            return 2;
+        }
+        return 0;
+    }
+    if (!sysin.empty())
+    {
+        const std::string why = fat16_put(card, "SYSTEM  OOF", read_file(sysin.c_str()));
+        if (!why.empty())
+        {
+            std::fprintf(stderr, "oodosrun: SYSTEM.OOF not replaced by %s: %s\n", sysin.c_str(), why.c_str());
+            return 2;
+        }
     }
     const std::string why = fat16_add(card, "TESTS   IMG", vol);
     if (!why.empty())
