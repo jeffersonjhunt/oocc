@@ -5,7 +5,8 @@
 **   objc/strings: each method at its edges (index 0 and the length, the empty string, a prefix or suffix longer than
 **     the string), compare: by unsigned bytes (a byte past $7F after 'a'), then the length;
 **   objc/string_equal_hash: a literal, a heap copy and a mutable string built by appends, the same bytes, are
-**     isEqual: and have one hash (step I's dictionary finds a key by them); a string isn't equal to another object;
+**     isEqual: and have one hash (step I's dictionary finds a key by them); a string isn't equal to another object,
+**     nor to one of another root class, Base, which has no isKindOfClass: (R266-5);
 **   objc/mutable_append: appendString: across many growths, and of the string to itself (its buffer moved while
 **     read), the '\0' kept after the bytes;
 **   objc/string_heap: the heap back where it was once a pool holding strings of every kind drains; a literal
@@ -14,6 +15,8 @@
 **   objc/literal_shared: equal literals in a file one record, others not (a '\0' inside one among its bytes, and
 **     the byte after it read, R266-3), @"a" @"b" and @"a" "b" one literal, C's escapes, a literal in a static and a
 **     file-scope initializer;
+**   objc/literal_modules: nsobject.m's literal, the first of its module as strings.m's @"init" is of this one (each
+**     __OBJC_STR_0, R266-2), its own bytes and equal to this module's;
 **   objc/description: an object's and a class's -description, its class's name; a string's, itself. */
 
 #include <string.h>
@@ -44,7 +47,7 @@ void strings (void)
     NSMutableString *m;
     NSString *k1, *k2;
     NSMutableString *k3;
-    id o;
+    id o, b;
     long h;
     static NSString *in_static = @"init";
     int i;
@@ -86,7 +89,9 @@ void strings (void)
     check (187, [k1 hash] == [k2 hash] && [k2 hash] == [k3 hash], 1);
     check (188, [k1 isEqual: k2] * 100 + [k2 isEqual: k3] * 10 + [k3 isEqual: k1], 111);
     o = [[NSObject new] autorelease];
-    check (189, [k1 isEqual: o] * 100 + [k1 isEqual: nil] * 10 + [o isEqual: k1], 0);
+    b = class_createInstance (BaseClass, 0);
+    check (189, [k1 isEqual: o] * 1000 + [k1 isEqual: nil] * 100 + [o isEqual: k1] * 10 + [k1 isEqual: b], 0);
+    object_dispose (b);
 
     /* objc/mutable_append */
     m = [[NSMutableString alloc] init];
@@ -149,6 +154,10 @@ void strings (void)
     check (201, (@"ab" @"cd" == @"abcd") * 10 + (@"ab" "cd" == @"abcd"), 11);
     check (202, [@"\t\x41\101" length] == 3 && memcmp ([@"\t\x41\101" UTF8String], "\t\x41\101", 4) == 0, 1);
     check (203, (in_static == @"init") * 10 + (file_scope == @"init"), 11);
+
+    /* objc/literal_modules */
+    check (207, strcmp ([other_literal () UTF8String], "other") == 0 && [other_literal () length] == 5 &&
+                [other_literal () isEqual: @"other"], 1);
 
     /* objc/description */
     pool = [[NSAutoreleasePool alloc] init];

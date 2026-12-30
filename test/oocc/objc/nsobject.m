@@ -14,6 +14,12 @@
 #import "ns.h"
 #import "classes.h"
 
+/* oocc#267, objc/literal_modules (strings.m): this module's one literal, so its __OBJC_STR_0, as strings.m has its own */
+NSString *other_literal (void)
+{
+    return @"other";
+}
+
 @implementation Vehicle
 - (id) init
 {

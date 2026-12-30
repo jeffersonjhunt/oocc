@@ -93,6 +93,9 @@ void strings (void)
     check (202, sizeof "\t\x41\101" - 1 == 3, 1);
     check (203, 11, 11);
 
+    /* objc/literal_modules */
+    check (207, strcmp ("other", "other") == 0 && strlen ("other") == 5, 1);
+
     /* objc/description */
     check (204, 1, 1);
     check (205, 11, 11);
