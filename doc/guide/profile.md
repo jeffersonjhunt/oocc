@@ -99,16 +99,21 @@ outside: whenever OODOS has written to the page allocator's table, it sums the p
 next instruction the program fetches from its own code. Nothing is linked into the program and nothing is called,
 so a run takes the same cycles measured or not. `-m` and `-p` may be given together.
 
-**A program that reads the keyboard.** `-k SCRIPT` types keys on the USB card's keyboard for the first program on
-the list, from its start, each line at its time on the machine's clock: `wait MS`, `key [MOD+]...USAGE` (a key by its
-HID usage in hex, modifiers held around it: `key E2+09` is Alt+F), `type TEXT` and `screen` (the screen's text to
-stderr, to see where the script has got to). A program that takes the keyboard for itself, such as EDIT or Basic's
-IDE on D-Flat, is profiled doing what a user does, and the same script gives the same run, cycle for cycle
-(test/oodos/harness.cpp says the rest):
+**A program that reads the keyboard.** `-k SCRIPT` types keys on the USB card's keyboard, each line at its time on
+the machine's clock: `wait MS`, `key [MOD+]...USAGE` (a key by its HID usage in hex, modifiers held around it:
+`key E2+09` is Alt+F), `type TEXT` and `screen` (the screen's text to stderr, to see where the script has got to).
+**`-k` needs `-t`** (oocc#271): the keys go to `-t LINE`'s program, on the main screen's terminal, from when LINE is
+seen typed. From OODOS 2.13 a program on COM1's terminal, where the list's programs run, can't take the keyboard
+(`IN_OPEN` gives `E_UNSUPP`), so the list's programs would get none, and `-k` without `-t` is refused before anything
+runs. The same script gives the same run, cycle for cycle (test/oodos/harness.cpp says the rest; test/oodos/profile.sh
+types a line to KEYS.816 this way):
 
 ```sh
-oodosrun -d VOLDIR -p prog.prof -l "$(sh ci/fetch-card.sh --labels)" -k keys.txt KIT CARD VOLUME STACK
+oodosrun -d VOLDIR -t T:/PROG.816 -k keys.txt KIT CARD VOLUME STACK
 ```
+
+`-p` and `-m` measure the list's programs, not `-t`'s, so on the pinned card a program that takes the keyboard for
+itself, such as EDIT or Basic's IDE on D-Flat, can be driven by a script but not profiled.
 
 **Repeatability.** oodosrun starts each boot's clock at 2026-12-04 12:00:00, 0 ms into the second, and the clock
 runs on the machine's cycles from there (oocc#59). OODOS and the programs read it (its second's tick, a file's time),
