@@ -24,7 +24,7 @@ typedef unsigned short unichar;
 @interface NSString : NSObject
 {
     NSUInteger __length;                /* oocc's: its bytes, not counting the '\0' after them */
-    char *__bytes;                      /* oocc's: its bytes and a '\0'; 0 for none (the empty string) */
+    char *__bytes;                      /* oocc's: its bytes and a '\0'; 0 or a lone '\0' for the empty string */
 }
 + (instancetype) stringWithUTF8String: (const char *) bytes;    /* a copy, autoreleased; nil if the heap is full */
 - (instancetype) initWithUTF8String: (const char *) bytes;      /* a copy; nil if the heap is full */
@@ -47,7 +47,10 @@ typedef unsigned short unichar;
 @end
 
 /* @"...": its record (spec/abi-65816.md section 14) is the front end's, an
-** NSString's instance, constant in OBJC_CONST, its bytes in RODATA
+** NSString's instance, constant in OBJC_CONST, its bytes a C literal's, in
+** RODATA (DATA with --writable-strings); @""'s a one-byte "\0", never 0. An
+** empty string the library makes has 0 for its bytes, which -UTF8String
+** still gives as ""
 */
 @interface NSConstantString : NSString
 @end

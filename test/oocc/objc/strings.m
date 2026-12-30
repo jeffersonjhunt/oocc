@@ -11,8 +11,9 @@
 **   objc/string_heap: the heap back where it was once a pool holding strings of every kind drains; a literal
 **     retained and released more times than that, unchanged;
 **   objc/literal_record: a literal's record read by the layout spec/abi-65816.md section 14 gives, in this model;
-**   objc/literal_shared: equal literals in a file one record, others not (a '\0' inside one among its bytes),
-**     @"a" @"b" and @"a" "b" one literal, C's escapes, a literal in a static and a file-scope initializer;
+**   objc/literal_shared: equal literals in a file one record, others not (a '\0' inside one among its bytes, and
+**     the byte after it read, R266-3), @"a" @"b" and @"a" "b" one literal, C's escapes, a literal in a static and a
+**     file-scope initializer;
 **   objc/description: an object's and a class's -description, its class's name; a string's, itself. */
 
 #include <string.h>
@@ -143,7 +144,8 @@ void strings (void)
 
     /* objc/literal_shared */
     check (199, @"same" == @"same" && @"same" == same_elsewhere (), 1);
-    check (200, (@"same" != @"sam") * 100 + (@"a\0b" != @"a") * 10 + ([@"a\0b" length] == 3), 111);
+    check (200, (@"same" != @"sam") * 1000 + (@"a\0b" != @"a") * 100 + ([@"a\0b" length] == 3) * 10 +
+                ([@"a\0b" characterAtIndex: 2] == 'b'), 1111);
     check (201, (@"ab" @"cd" == @"abcd") * 10 + (@"ab" "cd" == @"abcd"), 11);
     check (202, [@"\t\x41\101" length] == 3 && memcmp ([@"\t\x41\101" UTF8String], "\t\x41\101", 4) == 0, 1);
     check (203, (in_static == @"init") * 10 + (file_scope == @"init"), 11);

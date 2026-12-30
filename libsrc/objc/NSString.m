@@ -2,11 +2,12 @@
 /*
 ** oocc 2.0, step H (oocc#189): NSString, NSMutableString and NSConstantString
 ** (<Foundation/NSString.h>). Every string is an NSString's instance: its
-** __length and its __bytes, the bytes and a '\0' after them (0 for the empty
-** string). A string NSString or NSMutableString makes holds its bytes from
-** the heap and frees them with itself; an NSConstantString is @"...", the
-** front end's record (spec/abi-65816.md section 14), its bytes in RODATA,
-** never freed. The methods are NSString's alone, on those two fields.
+** __length and its __bytes, the bytes and a '\0' after them (0 for an empty
+** string the library makes; @""'s a one-byte "\0"). A string NSString or
+** NSMutableString makes holds its bytes from the heap and frees them with
+** itself; an NSConstantString is @"...", the front end's record
+** (spec/abi-65816.md section 14), its bytes in RODATA (DATA with
+** --writable-strings), never freed. The methods are NSString's alone, on those two fields.
 */
 
 #include <stdio.h>
@@ -141,10 +142,20 @@ NSString* __objc_name_string (Class cls)
 
 - (BOOL) isEqual: (id) object
 {
-    if (object == nil || ![object isKindOfClass: [NSString class]]) {
-        return NO;
+    /* R266-5: object's class chain by the runtime's C calls, not a send of
+    ** isKindOfClass:, which an object of another root class may not have:
+    ** it gets NO, not an abort
+    */
+    Class c;
+    Class str = [NSString class];
+    if (object != nil) {
+        for (c = object_getClass (object); c != Nil; c = class_getSuperclass (c)) {
+            if (c == str) {
+                return [self isEqualToString: object];
+            }
+        }
     }
-    return [self isEqualToString: object];
+    return NO;
 }
 
 - (NSUInteger) hash
