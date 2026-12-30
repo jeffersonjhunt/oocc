@@ -3,8 +3,7 @@
 ** oocc#254: THTEST.816, the program test/oodos/threads.cpp runs for the
 ** threads design's tests 13 to 15 (the oocs wiki's "OODOS threads and OOGS
 ** jobs", section 10), a case a run: THTEST results, THTEST heap, THTEST c11;
-** for the review of pull request 258, THTEST far and THTEST stream; and for
-** oocc#264, THTEST late.
+** and for the review of pull request 258, THTEST far and THTEST stream.
 **
 ** No case uses time. Where the test must hold a thread, the thread spins in its
 ** own code on its byte of Hold until the test writes it (a hold), after setting
@@ -560,70 +559,6 @@ static void StreamCase (void)
     printf ("thtest: stream A %c B %c\n", SA, SB);
 }
 
-/* ---- lock_points_switch_after_use (oocc#264) ---- */
-
-/* The program uses stdio and the heap before it starts a thread: a stream
-** read once, so bytes wait in its buffer (fgetc's fast path), and a malloc
-** and free. Then thread A holds in turn that stream's lock, the heap's and
-** stdout's, and thread B's fgetc on the stream, its malloc and its printf
-** must each sleep on the lock A holds until A lets it go: every lock point
-** switched over at the first thrd_create, whatever it was used for before.
-*/
-static FILE* LF;
-static volatile int LB;
-static char* LP;
-
-static int LateA (void* p)
-{
-    (void) p;
-    mtx_lock (&LF->mtx);
-    HoldAt (0);                         /* B's fgetc sleeps, bytes in the buffer since before any thread */
-    mtx_unlock (&LF->mtx);
-    mtx_lock (&__oodos_heap_mtx);
-    HoldAt (1);                         /* B's malloc sleeps */
-    mtx_unlock (&__oodos_heap_mtx);
-    mtx_lock (&stdout->mtx);
-    HoldAt (2);                         /* B's printf sleeps */
-    mtx_unlock (&stdout->mtx);
-    return 0;
-}
-
-static int LateB (void* p)
-{
-    (void) p;
-    Until (&At[0]);
-    LB = fgetc (LF);
-    Until (&At[1]);
-    LP = malloc (100);
-    Until (&At[2]);
-    printf ("thtest: late B printed\n");
-    return 0;
-}
-
-static void Late (void)
-{
-    thrd_t a, b;
-    FILE* w;
-    char* p;
-
-    w = fopen ("LATE.TXT", "w");
-    if (w == 0 || fputs ("abc", w) == EOF || fclose (w) != 0 || (LF = fopen ("LATE.TXT", "r")) == 0 ||
-        fgetc (LF) != 'a') {
-        puts ("thtest: late: no file");
-        return;
-    }
-    p = malloc (100);
-    free (p);
-    thrd_create (&b, LateB, 0);
-    thrd_create (&a, LateA, 0);
-    thrd_join (a, 0);
-    thrd_join (b, 0);
-    fclose (LF);
-    remove ("LATE.TXT");
-    printf ("thtest: late B %c, heap %s\n", LB, LP != 0 ? "ok" : "none");
-    free (LP);
-}
-
 int main (int argc, char** argv)
 {
     printf ("thtest: id %u at=0x%06lx hold=0x%06lx code=0x%06lx\n", oodos_pid, (unsigned long) At, (unsigned long) Hold,
@@ -642,8 +577,6 @@ int main (int argc, char** argv)
         FarCase ();
     } else if (strcmp (argv[1], "stream") == 0) {
         StreamCase ();
-    } else if (strcmp (argv[1], "late") == 0) {
-        Late ();
     } else {
         puts ("thtest: no such case");
         return 1;

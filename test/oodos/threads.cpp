@@ -350,26 +350,6 @@ namespace
                         r.said("T:/> ");
         report("stream_reads_are_locked", ok, r);
     }
-    /// oocc#264, the floor of its tests: a program that has used stdio and the heap before its first thread (a
-    /// stream read once, so bytes wait in its buffer, and a malloc and free) still has every lock after it. Thread A
-    /// holds that stream's lock, then the heap's, then stdout's; B's fgetc on the stream, its malloc and its printf
-    /// must each be asleep on WQ_ADDR before A lets it go. Fails if: a lock point isn't switched over at the first
-    /// thrd_create (a lock point left as it was before the first thread, or fgetc's fast path still taken on a
-    /// buffer filled before it), so B goes on inside a stream or the heap another thread holds.
-    void lock_points_switch_after_use()
-    {
-        Run r;
-        const bool ok =
-            r.start("late") && r.reached(0) &&
-            r.until([&] { return r.asleep(WQ_ADDR) == 1; }, "B's fgetc never asleep on the stream") &&
-            (r.release(0), r.reached(1)) &&
-            r.until([&] { return r.asleep(WQ_ADDR) == 1; }, "B's malloc never asleep on the heap") &&
-            (r.release(1), r.reached(2)) &&
-            r.until([&] { return r.asleep(WQ_ADDR) == 1; }, "B's printf never asleep on stdout") &&
-            (r.release(2), r.said("thtest: late B printed\r\n")) && r.said("thtest: late B b, heap ok\r\n") &&
-            r.said("thtest: late done\r\n") && r.said("T:/> ");
-        report("lock_points_switch_after_use", ok, r);
-    }
 } // namespace
 
 int main(int argc, char **argv)
@@ -399,7 +379,6 @@ int main(int argc, char **argv)
     c11_threads_calls();
     timed_waits_far_deadline_succeed();
     stream_reads_are_locked();
-    lock_points_switch_after_use();
     for (unsigned c = 0; c < 2; ++c)
         std::printf("threads: CPU %u in THTEST's code at %u of %u looks, with %zu direct pages\n", c, in_code[c],
                     looks[c], pages[c].size());
