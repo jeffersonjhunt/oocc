@@ -82,6 +82,7 @@
 #include "textseg.h"
 #include "typecmp.h"
 #include "litpool.h"
+#include "asmlabel.h"
 
 
 
@@ -2231,9 +2232,9 @@ void ObjCStringExpr (ExprDesc* E)
     } while (CurTok.Tok == TOK_AT && (NextTok.Tok == TOK_SCONST || NextTok.Tok == TOK_WCSCONST));
 
     if (Wide) {
-        Error ("Objective-C string literals can't be wide (@L\"...\")");
+        Error ("'@L\"...\"' is not allowed");
     } else if (K == 0 || K->Tag == 0) {
-        Error ("Objective-C string literals (@\"...\") need NSString's @interface (<Foundation/NSString.h>)");
+        Error ("'@\"...\"' needs NSString's @interface");
         K = 0;
     }
     if (Wide || K == 0) {
@@ -2492,7 +2493,7 @@ void ObjCFinish (void)
     }
     if (CollCount (&Strings) > 0) {
         Any = 1;                        /* oocc#189 */
-        Import (&Done, xstrdup ("__OBJC_CLASS_NSConstantString"));
+        Import (&Done, MangledName ("__OBJC_CLASS_", "NSConstantString"));
     }
     if (!Any) {
         DoneCollection (&Done);
@@ -2724,40 +2725,21 @@ void ObjCFinish (void)
     }
 
     /* oocc#189: each @"..." literal's record, an NSString's instance (10
-    ** bytes in MEDIUM, 12 in LARGE): isa (NSConstantString's class),
-    ** __retainCount (2, 0), __length (2), __bytes (a data pointer, 2 bytes
-    ** in MEDIUM, 4 in LARGE); then, in RODATA, its bytes and a '\0'
+    ** bytes in MEDIUM, 12 in LARGE): isa (NSConstantString's class, 4
+    ** bytes, as .faraddr and a zero byte are), __retainCount (2, 0),
+    ** __length (2), __bytes (a data pointer, 2 bytes in MEDIUM, 4 in LARGE),
+    ** to its bytes and a '\0', a read-only literal of the file's pool, which
+    ** the pool writes in RODATA
     */
     for (I = 0; I < CollCount (&Strings); ++I) {
-        const StrBuf* S = CollConstAt (&Strings, I);
-        char          Sym[40];
-        sprintf (Sym, "__OBJC_STR_%u:", I);
-        Line ("%s", Sym);
-        Far ("__OBJC_CLASS_NSConstantString");
-        TS_AddLine (GS->Text, "\t.word\t0, %u", SB_GetLen (S));
-        if (DataModelLarge) {
-            TS_AddLine (GS->Text, "\t.faraddr\t__OBJC_STRB_%u", I);
-            TS_AddLine (GS->Text, "\t.byte\t0");
-        } else {
-            TS_AddLine (GS->Text, "\t.addr\t__OBJC_STRB_%u", I);
-        }
-    }
-    if (CollCount (&Strings) > 0) {
-        TS_AddLine (GS->Text, ".segment\t\"RODATA\"");
-        for (I = 0; I < CollCount (&Strings); ++I) {
-            const StrBuf* S = CollConstAt (&Strings, I);
-            const unsigned char* P = (const unsigned char*) SB_GetConstBuf (S);
-            unsigned      J;
-            char          L[16 * 5 + 16];
-            TS_AddLine (GS->Text, "__OBJC_STRB_%u:", I);
-            for (J = 0; J < SB_GetLen (S); ++J) {
-                sprintf (L + (J % 16 == 0? 0 : strlen (L)), J % 16 == 0? "\t.byte\t$%02X" : ", $%02X", P[J]);
-                if (J % 16 == 15 || J + 1 == SB_GetLen (S)) {
-                    Line ("%s", L);
-                }
-            }
-            TS_AddLine (GS->Text, "\t.byte\t0");
-        }
+        StrBuf*  S = CollAt (&Strings, I);
+        Literal* L;
+        char*    Isa = MangledName ("__OBJC_CLASS_", "NSConstantString");
+        SB_AppendChar (S, '\0');
+        L = UseLiteral (AddLiteralStr (S));
+        TS_AddLine (GS->Text, "__OBJC_STR_%u:\t.dword %s\n\t.word 0, %u\n\t%s %s", I, Isa, SB_GetLen (S) - 1,
+                    DataModelLarge? ".dword" : ".addr", PooledLiteralLabelName (GetLiteralLabel (L)));
+        xfree (Isa);
     }
 
     /* Each class's state, shared with its metaclass: its flags, the class,

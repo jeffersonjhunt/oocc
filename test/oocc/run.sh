@@ -887,7 +887,7 @@ fi
 # other message, writing no output (a literal compiled silently, or refused as not built)
 want=$(grep -n 'ERR \*/' "$H/err/objc_string.m" | cut -d: -f1 | tr '\n' ' ')
 msgs=$("$BIN/cc65" $INC -o "$W/err-objc_string.s" "$H/err/objc_string.m" 2>&1 || true)
-got=$(echo "$msgs" | sed -n "s/.*err\/objc_string\.m:\([0-9]*\): Error: .*\(NSString's @interface\|can't be wide\).*/\1/p" |
+got=$(echo "$msgs" | sed -n "s/.*err\/objc_string\.m:\([0-9]*\): Error: .*\(NSString's @interface\|is not allowed\).*/\1/p" |
     tr '\n' ' ')
 if [ -n "$want" ] && [ "$want" = "$got" ] && [ ! -e "$W/err-objc_string.s" ] &&
     echo "$msgs" | grep -q "^$(echo "$want" | wc -w | tr -d ' ') errors and 0 warnings generated"; then
