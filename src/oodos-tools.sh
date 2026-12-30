@@ -53,6 +53,53 @@ cc() {
     "$T/bin/ca65" -t oodos -o "$3" "$s"
 }
 
+# farrefs DIR: oodos_tools_far_rodata_refs_long (oocc#275). A module's read-only data goes in FARRODATA when the
+# module that defines it is compiled, but whether a reference to it is long is decided where it is used, so a file
+# that sees a const object declared without const would read it through the data bank: the wrong bytes, with no
+# error, and only on OODOS. The scan names a label in FARRODATA (its own, an alias of one, or one imported from the
+# module that exports it) referenced by an instruction or a .word or .addr other than long (f:) or as an immediate
+# (#^(X), #.loword(X)), and fails naming the file, its line and the label.
+farrefs() {
+    awk '
+    FNR == 1 { seg = "" }
+    { line = $0; sub(/;.*/, "", line) }
+    pass == 1 {
+        if (line ~ /^\.segment/) { seg = line; gsub(/^\.segment[ \t]*"|".*$/, "", seg); next }
+        if (line ~ /^[ \t]*\.export[ \t]/) { e = line; sub(/^[ \t]*\.export[ \t]*/, "", e); n = split(e, x, /[ \t,]+/); for (i = 1; i <= n; i++) ex[FILENAME, x[i]] = 1; next }
+        if (line ~ /^[ \t]*\.import[ \t]/) { e = line; sub(/^[ \t]*\.import[ \t]*/, "", e); n = split(e, x, /[ \t,]+/); for (i = 1; i <= n; i++) im[FILENAME SUBSEP x[i]] = x[i]; next }
+        if (match(line, /^[A-Za-z_][A-Za-z0-9_]*[ \t]*:=[ \t]*[A-Za-z_][A-Za-z0-9_]*/)) {
+            split(substr(line, 1, RLENGTH), x, /[ \t]*:=[ \t]*/); al[FILENAME SUBSEP x[1]] = FILENAME SUBSEP x[2]; next
+        }
+        if (seg == "FARRODATA" && match(line, /^[A-Za-z_][A-Za-z0-9_]*:/)) far[FILENAME SUBSEP substr(line, 1, RLENGTH - 1)] = 1
+        next
+    }
+    !resolved {
+        resolved = 1
+        for (k in far) { split(k, x, SUBSEP); if (ex[x[1], x[2]]) gfar[x[2]] = 1 }
+        for (k in im) if (im[k] in gfar) far[k] = 1
+        do { ch = 0; for (k in al) if (!(k in far) && (al[k] in far)) { far[k] = 1; ch = 1 } } while (ch)
+    }
+    {
+        sub(/^[A-Za-z_][A-Za-z0-9_]*:([^=]|$)/, " ", line)
+        if (!match(line, /^[ \t]+([a-z][a-z][a-z]|\.word|\.addr)[ \t]+/)) next
+        op = substr(line, RLENGTH + 1)
+        if (op ~ /^#/) next
+        gsub(/\$[0-9A-Fa-f]+/, "0", op)
+        p = 0
+        while (match(substr(op, p + 1), /[A-Za-z_][A-Za-z0-9_]*/)) {
+            s = p + RSTART; p = s + RLENGTH - 1; n = substr(op, s, RLENGTH)
+            if ((FILENAME SUBSEP n) in far && substr(op, s - 2, 2) != "f:") {
+                printf "oodos_tools_far_rodata_refs_long: %s:%d: %s, in FARRODATA, referenced the short way: %s\n", FILENAME, FNR, n, $0
+                bad = 1
+            }
+        }
+    }
+    END {
+        if (bad) { print "oodos_tools_far_rodata_refs_long: FAILED: CC65.816 would read these through the data bank (oocc#275)"; exit 1 }
+        print "oodos_tools_far_rodata_refs_long: passed"
+    }' pass=1 "$1"/*.s pass=2 "$1"/*.s
+}
+
 # tool NAME MODULES...: compile, pack and link one tool into OUTDIR/NAME.816 (with the config $cfg, if set)
 tool() {
     t=$1
@@ -96,3 +143,5 @@ tool ca65 $(cd "$T/src" && ls ca65/*.c) $(for m in $common_ca65; do echo "common
 # OODOS's most, 16,384 bytes (lib/oodos.cfg), where ca65's and ld65's are the default 4,096. Its read-only data is
 # outside its data bank (oocc#265, above).
 stack=16384 ccopts=--far-rodata cfg=$T/src/oodos-tools.cfg tool cc65 $(cd "$T/src" && ls cc65/*.c) $(for m in $common_cc65; do echo "common/$m.c"; done)
+# Every reference to CC65.816's moved read-only data is long (oocc#275, above)
+farrefs "$W/cc65" || exit 1
