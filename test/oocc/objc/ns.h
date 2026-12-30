@@ -40,6 +40,8 @@
 
 @interface Tracked : NSObject
 @end
+
+NSString *other_literal (void);         /* oocc#267: nsobject.m's literal, for strings.m's objc/literal_modules */
 #else
 /* The host's sends: through objc_msg_lookup, by the method's type T (and its argument's, AT); r evaluated twice */
 #define SEND(T, r, s)           (((T (*) (id, SEL)) objc_msg_lookup ((id) (r), SEL_##s)) ((id) (r), SEL_##s))

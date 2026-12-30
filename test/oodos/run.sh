@@ -94,7 +94,8 @@
 # sub.m's) and protocols from source too, with proto.m's checks; oocc#188: NSObject's methods, the counts of owners
 # and the autorelease pools (nsobject.m, refcount.m and pool.m), NSObject and NSAutoreleasePool oodos.lib's, objects
 # freed and the heap back where it was; oocc#248: @autoreleasepool blocks drained on each way out (arpool.m);
-# oocc#189: NSString, NSMutableString and @"..." literals (strings.m, against strings.c's values by the C library);
+# oocc#189: NSString, NSMutableString and @"..." literals (strings.m, and since oocc#267 one of nsobject.m's, against
+# strings.c's values by the C library);
 # compared with the host's build (base.c, asub.c, sub.c, proto.c, nsobject.c, refcount.c, pool.c and arpool.c, their
 # methods in C, foundation.c, the two classes' twin, and host.c, the records and a runtime in C) in the same way.
 #

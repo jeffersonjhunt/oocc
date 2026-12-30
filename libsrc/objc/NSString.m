@@ -2,11 +2,12 @@
 /*
 ** oocc 2.0, step H (oocc#189): NSString, NSMutableString and NSConstantString
 ** (<Foundation/NSString.h>). Every string is an NSString's instance: its
-** __length and its __bytes, the bytes and a '\0' after them (0 for the empty
-** string). A string NSString or NSMutableString makes holds its bytes from
-** the heap and frees them with itself; an NSConstantString is @"...", the
-** front end's record (spec/abi-65816.md section 14), its bytes in RODATA,
-** never freed. The methods are NSString's alone, on those two fields.
+** __length and its __bytes, the bytes and a '\0' after them (0 for an empty
+** string the library makes; @""'s a one-byte "\0"). A string NSString or
+** NSMutableString makes holds its bytes from the heap and frees them with
+** itself; an NSConstantString is @"...", the front end's record
+** (spec/abi-65816.md section 14), its bytes in RODATA (DATA with
+** --writable-strings), never freed. The methods are NSString's alone, on those two fields.
 */
 
 #include <stdio.h>
@@ -21,6 +22,15 @@ static void past (NSUInteger index, NSUInteger length)
 /* An index past a string's end: said, and abort() */
 {
     fprintf (stderr, "objc: index %u past a string of %u\n", index, length);
+    abort ();
+}
+
+
+
+static void nilstr (void)
+/* R266-1: nil where a string is needed: said, and abort() */
+{
+    fputs ("objc: nil string\n", stderr);
     abort ();
 }
 
@@ -95,7 +105,11 @@ NSString* __objc_name_string (Class cls)
 
 - (id) initWithUTF8String: (const char *) bytes
 {
-    NSUInteger n = strlen (bytes);
+    NSUInteger n;
+    if (bytes == 0) {
+        nilstr ();
+    }
+    n = strlen (bytes);
     if (n != 0) {
         if ((__bytes = malloc (n + 1)) == 0) {
             [self release];
@@ -141,10 +155,20 @@ NSString* __objc_name_string (Class cls)
 
 - (BOOL) isEqual: (id) object
 {
-    if (object == nil || ![object isKindOfClass: [NSString class]]) {
-        return NO;
+    /* R266-5: object's class chain by the runtime's C calls, not a send of
+    ** isKindOfClass:, which an object of another root class may not have:
+    ** it gets NO, not an abort
+    */
+    Class c;
+    Class str = [NSString class];
+    if (object != nil) {
+        for (c = object_getClass (object); c != Nil; c = class_getSuperclass (c)) {
+            if (c == str) {
+                return [self isEqualToString: object];
+            }
+        }
     }
-    return [self isEqualToString: object];
+    return NO;
 }
 
 - (NSUInteger) hash
@@ -160,8 +184,13 @@ NSString* __objc_name_string (Class cls)
 
 - (NSComparisonResult) compare: (NSString *) other
 {
-    NSUInteger n = other->__length < __length? other->__length : __length;
-    int        c = n == 0? 0 : memcmp (__bytes, other->__bytes, n);
+    NSUInteger n;
+    int        c;
+    if (other == nil) {
+        nilstr ();
+    }
+    n = other->__length < __length? other->__length : __length;
+    c = n == 0? 0 : memcmp (__bytes, other->__bytes, n);
     if (c < 0 || (c == 0 && __length < other->__length)) {
         return NSOrderedAscending;
     }
@@ -173,13 +202,21 @@ NSString* __objc_name_string (Class cls)
 
 - (BOOL) hasPrefix: (NSString *) prefix
 {
-    NSUInteger n = prefix->__length;
+    NSUInteger n;
+    if (prefix == nil) {
+        nilstr ();
+    }
+    n = prefix->__length;
     return n <= __length && (n == 0 || memcmp (__bytes, prefix->__bytes, n) == 0);
 }
 
 - (BOOL) hasSuffix: (NSString *) suffix
 {
-    NSUInteger n = suffix->__length;
+    NSUInteger n;
+    if (suffix == nil) {
+        nilstr ();
+    }
+    n = suffix->__length;
     return n <= __length && (n == 0 || memcmp (__bytes + (__length - n), suffix->__bytes, n) == 0);
 }
 
@@ -221,10 +258,14 @@ NSString* __objc_name_string (Class cls)
 
 - (void) appendString: (NSString *) other
 {
-    NSUInteger n = other->__length;
+    NSUInteger n;
     NSUInteger want;
     char*      b;
 
+    if (other == nil) {
+        nilstr ();
+    }
+    n = other->__length;
     if (n == 0) {
         return;
     }

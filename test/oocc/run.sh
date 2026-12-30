@@ -116,7 +116,8 @@
 # @autoreleasepool blocks, each way out draining its pool (the object autoreleased in it freed, the pools open back to
 # those before), against arpool.c, each drain written out. oocc#189: with strings.m too, NSString, NSMutableString and
 # @"..." literals (objc/strings, objc/string_equal_hash, objc/mutable_append, objc/string_heap, objc/literal_record,
-# objc/literal_shared, objc/description), against strings.c, each value worked out by the C library.
+# objc/literal_shared, objc/description; oocc#267: objc/literal_modules, a literal of nsobject.m's too), against
+# strings.c, each value worked out by the C library.
 # test/oodos/abort.c (oocc#196) must end with 1 for abort() with no handler and with a handler that returns, 5 for
 # raise() with a handler that returns, 6 and 7 for a handler left by longjmp from abort() and raise(), and 1 for a
 # second abort() after the jump (the handler reset to SIG_DFL).

@@ -88,10 +88,13 @@ void strings (void)
 
     /* objc/literal_shared */
     check (199, 1, 1);
-    check (200, (strcmp ("same", "sam") != 0) * 100 + 10 + (sizeof "a\0b" - 1 == 3), 111);
+    check (200, (strcmp ("same", "sam") != 0) * 1000 + 100 + (sizeof "a\0b" - 1 == 3) * 10 + ("a\0b"[2] == 'b'), 1111);
     check (201, (strcmp ("ab" "cd", "abcd") == 0) * 11, 11);
     check (202, sizeof "\t\x41\101" - 1 == 3, 1);
     check (203, 11, 11);
+
+    /* objc/literal_modules */
+    check (207, strcmp ("other", "other") == 0 && strlen ("other") == 5, 1);
 
     /* objc/description */
     check (204, 1, 1);
