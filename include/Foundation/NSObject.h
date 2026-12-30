@@ -11,7 +11,9 @@
 ** -retain past that writes "objc: too many owners of a CLASS" to stderr and
 ** calls abort(). One thread: the counts and the pools aren't
 ** locked. A class is an object too, never freed: its -retain and -release do
-** nothing. -description comes with NSString.
+** nothing. oocc#189: -description is an NSString (<Foundation/NSString.h>), an
+** object's its class's name, a class's (+description) its own name, with no
+** address, so that it is the same in every run.
 */
 
 #ifndef _FOUNDATION_NSOBJECT_H
@@ -26,6 +28,15 @@
 /* OpenStep's integers, as wide as int */
 typedef int NSInteger;
 typedef unsigned NSUInteger;
+
+/* oocc#189: how two objects are ordered, as -compare: gives it */
+typedef enum {
+    NSOrderedAscending = -1,
+    NSOrderedSame = 0,
+    NSOrderedDescending = 1
+} NSComparisonResult;
+
+@class NSString;
 
 /* What every object answers, NSObject's own or another root's */
 @protocol NSObject
@@ -43,6 +54,7 @@ typedef unsigned NSUInteger;
 - (void) release;
 - (id) autorelease;
 - (NSUInteger) retainCount;
+- (NSString *) description;             /* oocc#189: its class's name, autoreleased */
 @end
 
 @interface NSObject <NSObject>
@@ -59,6 +71,7 @@ typedef unsigned NSUInteger;
 + (void) release;
 + (id) autorelease;
 + (NSUInteger) retainCount;             /* the most a count holds */
++ (NSString *) description;             /* oocc#189: the class's name, autoreleased */
 - (instancetype) init;
 - (void) dealloc;                       /* frees the object; a subclass's frees its own, then sends [super dealloc] */
 - (void) doesNotRecognizeSelector: (SEL) aSelector;     /* says which and stops the program: never returns */

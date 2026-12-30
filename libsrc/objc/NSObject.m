@@ -6,12 +6,17 @@
 ** Since oocc#188 a root's metaclass's superclass is the root, so a class
 ** answers these instance methods too, self the class: those that would
 ** count or free an object have class methods of their own, which do nothing.
+** oocc#189: -description and +description, the class's name as an NSString,
+** NSString.m's __objc_name_string.
 */
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <limits.h>
 #include <Foundation/NSAutoreleasePool.h>
+#include <Foundation/NSString.h>
+
+NSString* __objc_name_string (Class cls);      /* NSString.m's */
 
 
 
@@ -100,6 +105,11 @@ static BOOL adopts (Class cls, const struct objc_protocol __far* p)
     return UINT_MAX;
 }
 
++ (NSString *) description
+{
+    return __objc_name_string (self);
+}
+
 - (id) init
 {
     return self;
@@ -138,6 +148,11 @@ static BOOL adopts (Class cls, const struct objc_protocol __far* p)
 - (NSUInteger) retainCount
 {
     return __retainCount + 1;
+}
+
+- (NSString *) description
+{
+    return __objc_name_string (object_getClass (self));
 }
 
 - (Class) class

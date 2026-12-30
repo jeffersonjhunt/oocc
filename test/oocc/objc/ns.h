@@ -56,5 +56,6 @@ void nsobject (void);
 void refcount (void);
 void pool (void);
 void arpool (void);                     /* oocc#248: arpool.m's of @autoreleasepool blocks */
+void strings (void);                    /* oocc#189: strings.m's of NSString and @"..." */
 
 #endif
