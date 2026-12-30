@@ -29,8 +29,8 @@ On the owner's word, a branch `release/<version>` off main, in three commits:
 
 - [ ] **One gate:** a run on the fleet's Actions runner of the branch's final commit, the whole gate (no
       `--args`): `forge.py gate start oocc --ref release/<version> --sha <sha>`, then `gate wait`. If the
-      runner is down, the owner is told. It prints `=== oocc ci PASSED: <sha> on <arch> (<time>)`; the line is recorded in the release's pull
-      request.
+      runner is down, the owner is told. It prints `=== oocc ci PASSED: <sha> on <arch> (<time>)`; the line is
+      recorded in the release's pull request.
 - [ ] Any failure stops the release: it is reported, fixed on the branch, and the gate runs again.
 
 ## The merge and the tag, on the owner's word
