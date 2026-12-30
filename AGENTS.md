@@ -6,14 +6,14 @@ oocc is run from the oocs repository, as the other core repositories are: its ru
 ## How work is run
 
 - This repository follows the rules across the OOCS repositories in the oocs repository's `AGENTS.md`, and the
-  **sdlc skill** (code-monkeys, 1.10.0 or later) with these settings:
+  **sdlc skill** (code-monkeys, 1.14.0 or later) with these settings:
 
   <!-- sdlc:begin -->
   tracker: gitea
   release.model: train
   roles.coordinator: claude-coord
   roles.builder: claude-builder
-  skill.min_version: 1.11.0
+  skill.min_version: 1.14.0
   setup.roles: coordinated
   setup.hub: oocs
   setup.model: none
@@ -55,18 +55,22 @@ oocc is run from the oocs repository, as the other core repositories are: its ru
   `--args` is what follows `sh ci/check.sh` in the job: the names of the `chosen:` line, `none` when it chose none
   (the quick steps alone), and a name in one model as `NAME:MODEL` (`oo2:large` for `oo2@large`: the workflow takes
   no `@`); with no `--args`, everything runs. A name the map does not know fails the run. The
-  mark `gate` on the commit, with the arguments in it, and the run's page are the record. A run can wait many
-  minutes for the build host's lock before it starts.
+  mark `gate` on the commit, with the arguments in it, and the run's page are the record. An ordinary run holds
+  the build host's gate lock shared, beside one other job (gate scaffold 4), and can wait for it before it starts.
   - **Not run in a job: the CHANGELOG check** (`ci/check-changelog.sh`), which compares with the merge base; a
     job's clone is one commit. It is a desk check, the second line above, and the run's output says it was not run.
   - **Every other step runs there, the 32-bit check too.** A job has no Docker, so `ci/ilp32.sh` builds its
     32-bit-long cc65 in the image, with the image's i686 compiler (`OOCC_ILP32_CC`), where a desk builds it in a
     linux/386 container.
   - **There is no fallback:** if the runner is out of reach, the owner is told.
-  - **What stays off the runner, on `gate.sh --host`, for now:** the check on a second architecture, `ci/remote.sh`
-    and `ci/oodos-suites.sh` (the build hosts are x86-64 alone). A timed run (`util/bench`) goes on the runner, with
-    `forge.py gate start oocc --ref BRANCH --sha SHA --cmd "COMMAND"`: it leaves no mark, and a baseline against a
-    change is two runs.
+  - **No gate on the runner yet:** the check on a second architecture, `ci/remote.sh` and `ci/oodos-suites.sh`
+    (the build hosts are x86-64 alone). The fleet's gate tool is retired, so neither runs anywhere today; that is
+    the owner's to settle.
+  - **The benchmark ledger (`util/bench`) goes on the runner,** with `forge.py gate start oocc --ref BRANCH --sha SHA
+    --cmd "COMMAND"`: it leaves no mark, and a baseline against a change is two runs. Its figures are emulated cycles
+    and bytes, not wall time, so it needs no quiet host. **A run that measures wall time or the host's speed asks for
+    one:** `--quiet-host` on the whole run, or `/gate/gate-quiet CMD` around the timed step
+    ([tools/builder/README.md](tools/builder/README.md#a-quiet-host-for-a-timed-step)).
 - **What the gate takes today:** 13 minutes, the median of its 14 recent passing runs in the gate logs on 2026-12-25
   (11 to 21, lock waits included). Reported, not pinned.
 - No test that only records a size, a count or a time: a measurement is reported, not pinned.
