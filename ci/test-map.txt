@@ -17,7 +17,7 @@
 #           diff          test/oocc/diff.sh, -O against plain, MEDIUM at its full seed count (the owner's answer 3),
 #                         LARGE at 500
 #           oo2           test/oo2's lib and s1
-#           oodos         test/oodos's ld65, run, osh, asm, cc, prof, ooap, sixel, env and threads
+#           oodos         test/oodos's ld65, run, osh, asm, cc, prof, ooap, sixel, env (and lib) and threads
 #           oodos-suites  test/val and test/ref as OODOS programs
 #   suites  run val ooclib ref misc large free irq split (test/oocc's, in every model each runs in: large in LARGE
 #           alone); oo2-lib oo2-s1; oodos-ld65 oodos-run oodos-osh oodos-asm oodos-cc oodos-prof oodos-ooap
@@ -99,6 +99,8 @@ src/cl65/                        oodos oodos-suites
 # the .cfg is CC65.816's link, and FARRO.816's in test/oodos/run.sh (oocc#265)
 src/oodos-tools.sh               oodos-asm oodos-cc oodos-env
 src/oodos-tools.cfg              oodos-asm oodos-cc oodos-env oodos-run
+# the system card's library (oocc#276), which test/oodos/lib.sh puts in SYSTEM:/System/Library
+src/oodos-library.sh             oodos-env
 src/od65/                        split oo2-s1 free
 src/Makefile                     asm native oo2 oodos oodos-suites
 Makefile                         asm native oo2 oodos oodos-suites
@@ -193,7 +195,7 @@ test/oodos/osh.sh                oodos-osh
 test/oodos/asm.sh                oodos-asm
 test/oodos/cc.sh                 oodos-cc
 test/oodos/sameobj.py            oodos-asm
-test/oodos/card.pin              oodos-run oodos-asm oodos-cc oodos-suites oodos-ooap
+test/oodos/card.pin              oodos-run oodos-asm oodos-cc oodos-suites oodos-ooap oodos-env
 test/oodos/ooap-card.pin         oodos-ooap
 test/oodos/sixel-card.pin        oodos-sixel
 test/oodos/env-card.pin          oodos-env
@@ -211,6 +213,7 @@ test/oodos/sixcheck.py           oodos-sixel
 # argv[0], getenv, setenv and unsetenv on OODOS 2.14, and the tools' folders (oocc#158): the test and its program
 test/oodos/env.sh                oodos-env
 test/oodos/env.c                 oodos-env
+test/oodos/lib.sh                oodos-env
 # C11's threads and the thread-safe library (oocc#254): the test, its harness and program, the old object, and the
 # card with threads (and its commit, for its labels)
 test/oodos/threads.sh            oodos-threads

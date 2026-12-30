@@ -5,7 +5,7 @@ ifneq ($(SILENT),s)
     $(info Using Makefile: $(realpath $(firstword $(MAKEFILE_LIST))) $(MAKECMDGOALS))
 endif
 
-.PHONY: all mostlyclean clean install zip avail unavail bin lib oodos-tools test checkstyle check checkprefix
+.PHONY: all mostlyclean clean install zip avail unavail bin lib oodos-tools oodos-library test checkstyle check checkprefix
 
 .SUFFIXES:
 
@@ -65,6 +65,11 @@ endif
 # ca65, ld65 and cc65 as OODOS programs, oodos/CA65.816, LD65.816 and CC65.816 (src/oodos-tools.sh; doc/oodos.md)
 oodos-tools: lib
 	@sh src/oodos-tools.sh
+
+# the system card's library, oodos/Library: the headers, oodos.lib and the link configs those tools find by default
+# in SYSTEM:/System/Library, for oodos's card rule (src/oodos-library.sh; doc/oodos.md)
+oodos-library: lib
+	@sh src/oodos-library.sh
 
 # check the code style
 checkstyle:

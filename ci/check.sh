@@ -301,6 +301,9 @@ when oodos oodos-sixel sh test/oodos/sixel.sh bin
 # argv[0], getenv, setenv and unsetenv (oocc#158) on OODOS 2.14, and CA65.816 and LD65.816 finding their folders from
 # argv[0]
 when oodos oodos-env sh test/oodos/env.sh bin
+# CC65.816, CA65.816 and LD65.816 finding SYSTEM:/System/Library by default (oocc#276): a program built on the card in
+# three steps with no paths, and run
+when oodos oodos-env sh test/oodos/lib.sh bin
 # C11's threads and the thread-safe library (oocc#254), the threads design's tests 13 to 15, on OODOS 2.17's beta card
 # (test/oodos/threads-card.pin), one CPU
 when oodos oodos-threads sh test/oodos/threads.sh bin
