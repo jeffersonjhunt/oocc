@@ -56,6 +56,7 @@ unsigned char DataModelLarge    = 0;    /* oocc: natively, the large data model 
 unsigned      CodeBankLimit     = 61440;/* oocc: natively, the most code a segment gets before the next */
 char*         OptOffList        = 0;    /* oocc#128: --opt-off's step names */
 unsigned char ObjC              = 0;    /* oocc#185: Objective-C mode (a .m file, or --objc) */
+unsigned char FarRodata         = 0;    /* oocc#265: --far-rodata, read-only data outside the data bank */
 unsigned char OptCmdLevel       = OPT_OFF;/* oocc#127: the command line's optimizer level */
 
 /* Stackable options */

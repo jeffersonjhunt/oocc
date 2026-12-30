@@ -22,7 +22,10 @@
 # 65,535 bytes at once, and a buffer that crosses a bank; compared with its host build in the same way. DESIG.816
 # (desig.c; oocc#122) prints designated initializers and compound literals: the issue's examples, elements out of
 # order, a nested designator, an array sized by its designators, and literals set again on each pass of a loop;
-# compared with its host build in the same way.
+# compared with its host build in the same way. FARRO.816 (farrodata.c and farrodata_ext.c; oocc#265) is built with
+# cc65 --far-rodata and linked by src/oodos-tools.cfg, as CC65.816 is, its read-only data in FARRODATA, a bank of its
+# own, outside the data bank; it reads that data by name in each way the compiler reaches it (farrodata.c says which),
+# and is compared with its host build in the same way. Its map must hold FARRODATA, so that the reads are far ones.
 #
 # SPLIT.816 is the code split's program (plans/code-split.md; test/oocc/split.sh --gen writes it): one file with
 # more code than a bank, which the compiler splits across code segments. Its .816 must have more than one code
@@ -151,6 +154,10 @@ cmake -S "$H" -B "$W/harness" -DCMAKE_BUILD_TYPE=Release -Dooe-6502_DIR="$OOE/bu
 "$BIN/cl65" -t oodos -O -o "$W/FILES.816" "$H/files.c"
 "$BIN/cl65" -t oodos -O -o "$W/STREAMS.816" "$H/streams.c"
 "$BIN/cl65" -t oodos -O -o "$W/DESIG.816" "$H/desig.c"
+"$BIN/cl65" -t oodos -O --cc-args --far-rodata -C "$R/src/oodos-tools.cfg" -m "$W/FARRO.map" -o "$W/FARRO.816" \
+    "$H/farrodata.c" "$H/farrodata_ext.c"
+grep -q '^FARRODATA  *13[0-9A-F]*  *13[0-9A-F]*  *0*[1-9A-F]' "$W/FARRO.map" ||
+    { echo "FAIL: FARRO.816's map holds no FARRODATA"; exit 1; }
 sh "$R/test/oocc/split.sh" --gen >"$W/split.c"
 "$BIN/cl65" -t oodos -O -o "$W/SPLIT.816" "$W/split.c"
 "$BIN/cl65" -t oodos -O --code-bank-limit 16384 -o "$W/SPLIT9.816" "$W/split.c"
@@ -161,6 +168,7 @@ mkdir "$W/host"
 "$HOSTCC" -std=c99 -D_POSIX_C_SOURCE=200809L -O1 -o "$W/host/FILES.816" "$H/files.c"
 "$HOSTCC" -std=c99 -D_POSIX_C_SOURCE=200809L -O1 -o "$W/host/STREAMS.816" "$H/streams.c"
 "$HOSTCC" -std=c99 -O1 -o "$W/host/DESIG.816" "$H/desig.c"
+"$HOSTCC" -std=c99 -O1 -o "$W/host/FARRO.816" "$H/farrodata.c" "$H/farrodata_ext.c"
 "$HOSTCC" -std=c99 -O1 -o "$W/host/SPLIT.816" "$W/split.c"
 cp "$W/host/SPLIT.816" "$W/host/SPLIT9.816"
 # Constructor tables (oocc#116): two modules, a constructor each
@@ -216,6 +224,7 @@ POSIX.816
 FILES.816
 STREAMS.816
 DESIG.816
+FARRO.816
 SPLIT.816
 SPLIT9.816
 CONDES.816
@@ -248,7 +257,7 @@ echo in >"$W/IN.TXT"
 
 # The volume
 "$W/mkfs.oofs" -q -s 2048K -b 1024 -n 2048 -L Tests -T 2026-12-04T12:00:00 "$W/TESTS.IMG"
-for f in RUNNER.816 FIRST.816 POSIX.816 FILES.816 STREAMS.816 DESIG.816 SPLIT.816 SPLIT9.816 CONDES.816 LLPRINT.816 LLSCAN.816 DIVS.816 OBJC.816 DATABANK.816 BANKS.816 LIST.TXT; do "$W/oofs" "$W/TESTS.IMG" cp "$W/$f" ":/$f"; done
+for f in RUNNER.816 FIRST.816 POSIX.816 FILES.816 STREAMS.816 DESIG.816 FARRO.816 SPLIT.816 SPLIT9.816 CONDES.816 LLPRINT.816 LLSCAN.816 DIVS.816 OBJC.816 DATABANK.816 BANKS.816 LIST.TXT; do "$W/oofs" "$W/TESTS.IMG" cp "$W/$f" ":/$f"; done
 "$W/oofs" "$W/TESTS.IMG" mkdir :/DIR
 "$W/oofs" "$W/TESTS.IMG" cp "$W/IN.TXT" :/DIR/IN.TXT
 "$W/oofs" "$W/TESTS.IMG" mkdir :/LEAN

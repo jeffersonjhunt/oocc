@@ -16,6 +16,11 @@
 # The banner says what the host tools' says: the same version, and their BUILD_ID (or BUILD_ID from the environment).
 # No default search paths are built in (OODOS has no install folder to name): give -I, -L and the config's path.
 #
+# CC65.816's read-only data is outside its data bank (oocc#265): its modules are compiled with --far-rodata, which
+# puts the messages, tables and string literals in the segment FARRODATA, reached by long addressing, and it is
+# linked with src/oodos-tools.cfg, lib/oodos.cfg with that one memory area more. The data bank holds the rest: the
+# library's read-only data, and the data and BSS. CA65.816 and LD65.816 are built as any program is.
+#
 # Usage: src/oodos-tools.sh [OUTDIR]      (from the tree's top, after make bin lib; OUTDIR is oodos/ by default)
 # Writes OUTDIR/CA65.816, OUTDIR/LD65.816 and OUTDIR/CC65.816, each with a map (.map); the work is in wrk/oodos/.
 set -e
@@ -40,15 +45,15 @@ common_ca65="abend addrsize alignment assertion bitops capability chartype check
 exprdefs filestat fname gentype hashfunc hashtab intstack mmodel print searchpath segnames shift strbuf strpool
 strutil target tgttrans version xmalloc xsprintf"
 
-# cc SOURCE SEGMENT OBJECT: one module, its code in SEGMENT
+# cc SOURCE SEGMENT OBJECT: one module, its code in SEGMENT (with the options in $ccopts, if any)
 cc() {
     s=${3%.o}.s
-    (cd "$T/src" && "$T/bin/cc65" -t oodos -O --code-name "$2" ${BUILD_ID:+-DBUILD_ID="\"$BUILD_ID\""} \
+    (cd "$T/src" && "$T/bin/cc65" -t oodos -O $ccopts --code-name "$2" ${BUILD_ID:+-DBUILD_ID="\"$BUILD_ID\""} \
         -I common -I "$(dirname "$1")" -o "$s" "$1") 2>"${3%.o}.err" || { cat "${3%.o}.err" >&2; exit 1; }
     "$T/bin/ca65" -t oodos -o "$3" "$s"
 }
 
-# tool NAME MODULES...: compile, pack and link one tool into OUTDIR/NAME.816
+# tool NAME MODULES...: compile, pack and link one tool into OUTDIR/NAME.816 (with the config $cfg, if set)
 tool() {
     t=$1
     shift
@@ -80,7 +85,7 @@ tool() {
         [ "$seg" = CODE ] || cc "$c" "$seg" "$w/$(echo "${c%.c}" | tr / -).o"
     done <"$w/pack.txt"
     up=$(echo "$t" | tr a-z A-Z)
-    "$T/bin/ld65" -C "$T/lib/oodos.cfg" ${stack:+-D __STACKSIZE__=$stack} -m "$OUT/$up.map" -o "$OUT/$up.816" \
+    "$T/bin/ld65" -C "${cfg:-$T/lib/oodos.cfg}" ${stack:+-D __STACKSIZE__=$stack} -m "$OUT/$up.map" -o "$OUT/$up.816" \
         "$w"/*.o "$T/lib/oodos.lib"
     echo "$up.816: $(wc -c <"$OUT/$up.816") bytes; code in $(cut -d' ' -f1 "$w/pack.txt" | sort -u | tr '\n' ' ')"
 }
@@ -88,5 +93,6 @@ tool() {
 tool ld65 $(cd "$T/src" && ls ld65/*.c) $(for m in $common_ld65; do echo "common/$m.c"; done)
 tool ca65 $(cd "$T/src" && ls ca65/*.c) $(for m in $common_ca65; do echo "common/$m.c"; done)
 # cc65 parses an expression by recursion, a level a precedence, and a statement by recursion too: its stack is
-# OODOS's most, 16,384 bytes (lib/oodos.cfg), where ca65's and ld65's are the default 4,096
-stack=16384 tool cc65 $(cd "$T/src" && ls cc65/*.c) $(for m in $common_cc65; do echo "common/$m.c"; done)
+# OODOS's most, 16,384 bytes (lib/oodos.cfg), where ca65's and ld65's are the default 4,096. Its read-only data is
+# outside its data bank (oocc#265, above).
+stack=16384 ccopts=--far-rodata cfg=$T/src/oodos-tools.cfg tool cc65 $(cd "$T/src" && ls cc65/*.c) $(for m in $common_cc65; do echo "common/$m.c"; done)

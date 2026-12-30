@@ -905,11 +905,21 @@ static int IsFar (CGFlags Flags)
 
 static int IsFarAbs (CGFlags Flags)
 /* True for a numeric address in the large data model (or a __far object's
-** in MEDIUM): reached by f: (long), as its bank is its own, not DBR's
-** (spec/abi-65816.md 9.4)
+** in MEDIUM), or a name with CF_FARRO (oocc#265, --far-rodata): reached by f:
+** (long), as its bank is its own, not DBR's (spec/abi-65816.md 9.4)
 */
 {
-    return IsFar (Flags) && (Flags & CF_ADDRMASK) == CF_ABSOLUTE;
+    return (IsFar (Flags) && (Flags & CF_ADDRMASK) == CF_ABSOLUTE) || (Flags & CF_FARRO) != 0;
+}
+
+
+
+static CGFlags FarRoData (void)
+/* oocc#265: CF_FARRO with --far-rodata, for the compiler's own images and
+** words in read-only data (an initialiser's, a goto's late word)
+*/
+{
+    return FarRodata? CF_FARRO : 0;
 }
 
 
@@ -922,7 +932,9 @@ static const char* AbsName (CGFlags Flags, uintptr_t Label, long Offs)
 */
 {
     static char Buf[2 + 256];   /* "a:" and GetLabelName's, whose buffer is 256 */
-    if (IsFarAbs (Flags)) {
+    if (Flags & CF_FARRO) {
+        snprintf (Buf, sizeof (Buf), "f:%s", GetLabelName (Flags, Label, Offs));
+    } else if (IsFarAbs (Flags)) {
         snprintf (Buf, sizeof (Buf), "f:$%06lX", (unsigned long) (Label + Offs) & 0xFFFFFFUL);
     } else {
         snprintf (Buf, sizeof (Buf), "a:%s", GetLabelName (Flags, Label, Offs));
@@ -2650,9 +2662,12 @@ void g_subeqind (CGFlags Flags, unsigned Offs, UIValT Val)
 
 
 static void CopyBytes (const char* Src, const char* Dst, unsigned Size)
-/* Copy Size bytes from Src (absolute) to Dst ("(r0)", "[r0]" or an absolute) */
+/* Copy Size bytes from Src (absolute, or long: "f:", oocc#265) to Dst ("(r0)",
+** "[r0]" or an absolute)
+*/
 {
     unsigned L = GetLocalLabel ();
+    int      Long = strncmp (Src, "f:", 2) == 0;
     if (Size == 0) {
         return;
     }
@@ -2660,10 +2675,19 @@ static void CopyBytes (const char* Src, const char* Dst, unsigned Size)
         g_todo ("an initialised object of more than 32 KB");
         return;
     }
+    if (Long) {
+        /* Long addressing is indexed by X alone: X follows Y, and is kept */
+        AddCodeLine ("phx");
+    }
     AddCodeLine ("ldy #$%04X", Size - 1);
     AddCodeLine ("sep #$20");
     g_defcodelabel (L);
-    AddCodeLine ("lda %s,y", Src);
+    if (Long) {
+        AddCodeLine ("tyx");
+        AddCodeLine ("lda %s,x", Src);
+    } else {
+        AddCodeLine ("lda %s,y", Src);
+    }
     if (strcmp (Dst, "(r0)") == 0 || strcmp (Dst, "[r0]") == 0) {
         AddCodeLine ("sta %s,y", Dst);
     } else {
@@ -2672,6 +2696,9 @@ static void CopyBytes (const char* Src, const char* Dst, unsigned Size)
     AddCodeLine ("dey");
     AddCodeLine ("bpl %s", LocalLabelName (L));
     AddCodeLine ("rep #$20");
+    if (Long) {
+        AddCodeLine ("plx");
+    }
 }
 
 
@@ -2685,7 +2712,7 @@ void g_initauto (unsigned Label, unsigned Size)
     if (DataModelLarge) {
         /* The stack is in bank 0, DBR the data bank: long addressing */
         AddCodeLine ("stz r0+2");
-        CopyBytes (AbsName (CF_STATIC, Label, 0), "[r0]", Size);
+        CopyBytes (AbsName (CF_STATIC | FarRoData (), Label, 0), "[r0]", Size);
         return;
     }
     CopyBytes (AbsName (CF_STATIC, Label, 0), "(r0)", Size);
@@ -2697,7 +2724,7 @@ void g_initstatic (unsigned InitLabel, unsigned VarLabel, unsigned Size)
 /* Copy a static's initial value from static data */
 {
     char Src[64];
-    strcpy (Src, AbsName (CF_STATIC, InitLabel, 0));
+    strcpy (Src, AbsName (CF_STATIC | FarRoData (), InitLabel, 0));
     CopyBytes (Src, AbsName (CF_STATIC, VarLabel, 0), Size);
 }
 
@@ -2708,7 +2735,7 @@ void g_lateeq (unsigned Label, unsigned Val, unsigned FalseLabel)
 ** later, a goto forward's) is Val; A isn't kept
 */
 {
-    AddCodeLine ("lda %s", LocalDataLabelName (Label));
+    AddCodeLine ("lda %s%s", FarRodata? "f:" : "", LocalDataLabelName (Label));
     AddCodeLine ("cmp #$%04X", Val);
     AddCodeLine ("jne %s", LocalLabelName (FalseLabel));
 }
@@ -2721,7 +2748,7 @@ void g_lateadjustSP (unsigned Label)
     AddCodeLine ("tay");
     AddCodeLine ("tsc");
     AddCodeLine ("clc");
-    AddCodeLine ("adc %s", LocalDataLabelName (Label));
+    AddCodeLine ("adc %s%s", FarRodata? "f:" : "", LocalDataLabelName (Label));
     AddCodeLine ("tcs");
     AddCodeLine ("tya");
 }
@@ -3903,7 +3930,7 @@ void g_inittmp (unsigned Label, unsigned At, unsigned Size)
     AddCodeLine ("sta r0");
     if (DataModelLarge) {
         AddCodeLine ("stz r0+2");
-        CopyBytes (AbsName (CF_STATIC, Label, 0), "[r0]", Size);
+        CopyBytes (AbsName (CF_STATIC | FarRoData (), Label, 0), "[r0]", Size);
         return;
     }
     CopyBytes (AbsName (CF_STATIC, Label, 0), "(r0)", Size);

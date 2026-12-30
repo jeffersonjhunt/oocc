@@ -48,6 +48,11 @@ typedef struct GenDesc {
 CGFlags CG_AddrModeFlags (const ExprDesc* Expr);
 /* Return the addressing mode flags for the given expression */
 
+CGFlags CG_FarRoFlag (const ExprDesc* Expr);
+/* oocc#265: CF_FARRO if, with --far-rodata, Expr is a global, static or
+** literal by name that may be read-only data; else 0
+*/
+
 CGFlags CG_StackFlags (const ExprDesc* Expr);
 /* oocc (J1): CF_STACKARG or CF_STACKLOCAL for a stack object's address */
 

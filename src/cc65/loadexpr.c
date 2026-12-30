@@ -197,17 +197,17 @@ void LoadExpr (CGFlags Flags, struct ExprDesc* Expr)
 
             case E_LOC_GLOBAL:
                 /* Global variable */
-                g_getstatic (Flags | CF_EXTERNAL, Expr->Name, Expr->IVal);
+                g_getstatic (Flags | CF_EXTERNAL | CG_FarRoFlag (Expr), Expr->Name, Expr->IVal);
                 break;
 
             case E_LOC_STATIC:
                 /* Static variable */
-                g_getstatic (Flags | CF_STATIC, Expr->Name, Expr->IVal);
+                g_getstatic (Flags | CF_STATIC | CG_FarRoFlag (Expr), Expr->Name, Expr->IVal);
                 break;
 
             case E_LOC_LITERAL:
                 /* Literal in the literal pool */
-                g_getstatic (Flags | CF_LITERAL, Expr->Name, Expr->IVal);
+                g_getstatic (Flags | CF_LITERAL | CG_FarRoFlag (Expr), Expr->Name, Expr->IVal);
                 break;
 
             case E_LOC_CODE:

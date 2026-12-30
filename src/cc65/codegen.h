@@ -138,6 +138,12 @@ typedef uint32_t CGFlags;
 ** (oocc#152), and no optimizer step removes them
 */
 #define CF_VOLATILE     UINT32_C(0x400000)
+/* oocc#265: with --far-rodata, a global, static or literal by name that may
+** be read-only data, which is then outside the data bank: reached by long
+** addressing (f:, as a numeric address is in LARGE), never through DBR
+** (spec/abi-65816.md 9.3)
+*/
+#define CF_FARRO        UINT32_C(0x800000)
 
 /* Type of address */
 #define CF_ADDRMASK     UINT32_C(0xF000)  /* Bit mask of address type */
