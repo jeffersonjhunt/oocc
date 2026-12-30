@@ -58,6 +58,8 @@ asminc/oocc816.inc               none
 
 # --- ci/: the quick steps check these themselves, or nothing runs them here; a change to check.sh runs it all
 ci/check.sh                      full
+# the worker count, which ci/check.sh, run816.sh, identity.sh and ilp32.sh source (oocc issue 286)
+ci/cores.sh                      full
 ci/test_map.py                   none
 ci/test-map.txt                  none
 ci/check-banner.sh               none
@@ -67,11 +69,12 @@ tools/changelog.sh               none
 test/changelog/                  none
 # the style and table checks (checkstyle, sorted: quick steps)
 ci/style/                        none
-ci/remote.sh                     none
 # the gate on the fleet's runner (oocc issue 256): the scaffold's test of the workflow is a quick step, and it reads
 # the builder image's Dockerfile and runbook; a job runs in the image
 test/gate/                       none
 tools/builder/                   none
+# removed (oocc issue 286): kept so that a diff across their removal has a rule; they go when no open branch spans it
+ci/remote.sh                     none
 ci/oodos-suites.sh               none
 # a developer's tool (identity against a base), which no check runs
 ci/identity.sh                   none

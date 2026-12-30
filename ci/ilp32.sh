@@ -13,10 +13,10 @@
 # there: code review CR-3); each with -I include. BINDIR's cc65 compiles the same here, the same ways. The assembly, the messages and the exit code of
 # every compile must be the same, byte for byte; a sanitizer's trap is an exit code no host compile gives.
 #
-# Nothing is installed or mounted: the tree goes into the image build as a tar on stdin (src, include, test and this
-# script), and the results come out by docker cp from a container made of the image and never started. The image is
-# tagged oocc-ilp32 and rebuilt from its cached layers each run; Alpine's image and build-base are fetched the first
-# time on a host. On x86-64, linux/386 runs natively; elsewhere Docker emulates it, slowly.
+# Nothing is installed or mounted: the tree goes into the image build as a tar on stdin (src, include, test, this
+# script and ci/cores.sh), and the results come out by docker cp from a container made of the image and never
+# started. The image is tagged oocc-ilp32 and rebuilt from its cached layers each run; Alpine's image and build-base
+# are fetched the first time on a host. On x86-64, linux/386 runs natively; elsewhere Docker emulates it, slowly.
 #
 # Where no container can be started (a gate job on the fleet's runner has no Docker: oocc issue 256), the same
 # check with no Docker: OOCC_ILP32_CC names a C compiler whose long is 32 bits (the builder image sets it:
@@ -28,6 +28,7 @@
 #   OOCC_ILP32_CC   a C compiler whose long is 32 bits: build the 32-bit-long cc65 with it, here, and not in Docker
 #        ci/ilp32.sh --compile CC65 OUT   (internal: the compiles, with CC65, into OUT)
 set -e
+. "$(dirname "$0")/cores.sh"
 export SOURCE_DATE_EPOCH="${SOURCE_DATE_EPOCH:-1796385600}"
 
 # --compile CC65 OUT: each file in each way, into OUT/WAY/FILE.s, .msg (stdout and stderr) and .rc (exit code)
@@ -43,7 +44,7 @@ if [ "${1:-}" = --compile ]; then
     done
     # one compile a line, WAY FILE (no path has a space): two words a compile
     for w in 1 2 3 4; do sed "s/^/$w /" "$OUT.files"; done |
-        xargs -P "$(nproc 2>/dev/null || echo 4)" -n 2 sh -c '
+        xargs -P "$(cores)" -n 2 sh -c '
             case $3 in 1) o="-t oodos -O" ;; 2) o="-t oodos" ;; 3) o="-O" ;; 4) o="--standard c99 -O" ;; esac
             set +e
             # shellcheck disable=SC2086 # o is words
@@ -73,7 +74,7 @@ if [ -n "${OOCC_ILP32_CC:-}" ]; then
         { cat "$W/build.log"; echo "ilp32: $OOCC_ILP32_CC's long is not 32 bits (or it compiles nothing)"; exit 1; }
     mkdir "$W/t"
     cp -R src "$W/t/src"
-    make -C "$W/t/src" -j"$(nproc 2>/dev/null || echo 4)" cc65 "CC=$OOCC_ILP32_CC" LDFLAGS=-static \
+    make -C "$W/t/src" -j"$(cores)" cc65 "CC=$OOCC_ILP32_CC" LDFLAGS=-static \
         "BUILD_ID=${id:-N/A}" QUIET=1 \
         USER_CFLAGS="-fsanitize=shift,signed-integer-overflow -fsanitize-undefined-trap-on-error" \
         >"$W/build.log" 2>&1 || { cat "$W/build.log"; echo "ilp32: the build with $OOCC_ILP32_CC failed"; exit 1; }
@@ -91,7 +92,7 @@ if [ -n "${OOCC_ILP32_CC:-}" ]; then
     sh ci/ilp32.sh --compile "$CC32" "$W/ilp32"
 else
     HOW="built in a linux/386 container"
-    tar -c src include test ci/ilp32.sh ci/ilp32.Dockerfile |
+    tar -c src include test ci/ilp32.sh ci/cores.sh ci/ilp32.Dockerfile |
         docker build --platform linux/386 -q -t oocc-ilp32 --build-arg "BUILD_ID=${id:-N/A}" \
             -f ci/ilp32.Dockerfile - >"$W/build.log" 2>&1 ||
         { cat "$W/build.log"; echo "ilp32: the linux/386 build failed"; exit 1; }

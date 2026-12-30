@@ -743,12 +743,26 @@ def scores(args, shared):
         say("Gaining nothing in MEDIUM or LARGE, cycles or bytes: " + ", ".join(nothing) + ".")
 
 
+def cores():
+    """How many workers: the job's cgroup cap (cpu.max's quota over its period, rounded up) when it is below the CPU
+    count, else the CPU count; ci/cores.sh's rule (oocc issue 286: a job on the runner sees 24, capped at 12)."""
+    n = os.cpu_count() or 2
+    try:
+        with open("/sys/fs/cgroup/cpu.max") as f:
+            q, p = f.read().split()[:2]
+        if q.isdigit() and p.isdigit() and int(p) > 0:
+            n = min(n, max(1, -(-int(q) // int(p))))
+    except (OSError, ValueError):
+        pass
+    return n
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
     for c in ("ledger", "scores"):
         p = sub.add_parser(c)
-        p.add_argument("-j", "--jobs", type=int, default=os.cpu_count() or 2)
+        p.add_argument("-j", "--jobs", type=int, default=cores())
         p.add_argument("--keep", action="store_true", help="keep the work folder")
         p.add_argument("--no-oodos", action="store_true", help="the corpus's programs alone (scores only)"
                        if c == "scores" else argparse.SUPPRESS)

@@ -14,7 +14,8 @@ HERE=$(cd "$(dirname "$0")/.." && pwd)
 PIN=$(head -1 "$HERE/util/run816/ooe-6502.pin")
 CACHE=${OOCC_CACHE:-$HOME/.cache/oocc}
 SRC=$CACHE/ooe-6502-$PIN
-J=$(nproc 2>/dev/null || echo 2)
+. "$HERE/ci/cores.sh"
+J=$(cores)
 
 if [ ! -f "$SRC/.oocc-built" ]; then
     if [ -z "$OOE6502_URL" ]; then

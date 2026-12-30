@@ -63,9 +63,11 @@ oocc is run from the oocs repository, as the other core repositories are: its ru
     32-bit-long cc65 in the image, with the image's i686 compiler (`OOCC_ILP32_CC`), where a desk builds it in a
     linux/386 container.
   - **There is no fallback:** if the runner is out of reach, the owner is told.
-  - **No gate on the runner yet:** the check on a second architecture, `ci/remote.sh` and `ci/oodos-suites.sh`
-    (the build hosts are x86-64 alone). The fleet's gate tool is retired, so neither runs anywhere today; that is
-    the owner's to settle.
+  - **Both architectures are covered, and nothing is kept off the runner for another machine** (the owner,
+    2026-12-30, oocc issue 286). x86-64 is the gate's: the build hosts are x86-64. arm64 is the desk's: the
+    coordinator's and builders' machine is aarch64, where `ci/check.sh` runs OODOS's suites whole (the gate samples
+    them on x86-64). At a release the coordinator also runs the whole check at the desk, beside the runner's gate
+    of record.
   - **The benchmark ledger (`util/bench`) goes on the runner,** with `forge.py gate start oocc --ref BRANCH --sha SHA
     --cmd "COMMAND"`: it leaves no mark, and a baseline against a change is two runs. Its figures are emulated cycles
     and bytes, not wall time, so it needs no quiet host. **A run that measures wall time or the host's speed asks for

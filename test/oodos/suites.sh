@@ -88,7 +88,7 @@ JOBS=${OOCC_OODOS_JOBS:-$(nproc 2>/dev/null || echo 4)}
 # run816 doesn't charge: COM1 takes about 7,400 cycles a byte, and lib_common_strndup says 77 KB (570,000,000)
 LIMIT=1000000000
 # OOCC_OODOS_SAMPLE=N runs every Nth of test/corpus/val's programs to be judged and all of test/corpus/ref; the
-# stale checks that run programs are left to the full run (ci/check.sh on arm64, or ci/oodos-suites.sh). ci/check.sh sets
+# stale checks that run programs are left to the full run (ci/check.sh on arm64, at the desk). ci/check.sh sets
 # 4 on x86-64 (the owner's answer 3 on C6(b)). 1, the default: every one.
 SAMPLE=${OOCC_OODOS_SAMPLE:-1}
 case $SAMPLE in '' | *[!0-9]* | 0) echo "$0: OOCC_OODOS_SAMPLE is a number from 1, not '$SAMPLE'" >&2; exit 2 ;; esac
