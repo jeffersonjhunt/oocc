@@ -26,9 +26,8 @@ environment sheet has the values.
   pushes it.
 - **`gate`** runs in that image, with no socket and no volume: nothing is kept from one run to the next. A fresh
   clone of exactly the dispatched commit; the wait for the build host's gate lock in the lock's own queue (30
-  minutes at most); the command; and the mark `gate` on the commit, only for the default command and only when
-  it ran to its end. Its container carries the six `gate.*` labels, so `gate.sh --ps` lists it beside the gate
-  tool's own runs.
+  minutes at most), held shared beside one other job, or exclusive for a quiet host (below); the command; and
+  the mark `gate` on the commit, only for the default command and only when it ran to its end. Its container carries the six `gate.*` labels, which name the run on the build host.
 
 **Whoever can push a branch here and dispatch a run decides what the two jobs do on that branch:** the workflow
 is read at the dispatched ref. In the `image` job that is the build host's Docker socket and the registry's push
@@ -143,7 +142,40 @@ for it, by that text, before the first run and before a pull request that moves 
    build.
 6. `forge.py gate start ... --cmd '<another command>'` is a try: it runs, and posts no mark.
 
-`gate.sh --ps` (the fleet's gate tool) lists what runs on the build hosts now, these jobs included.
+## A quiet host for a timed step
+
+**An ordinary gate shares its build host with one other job** (gate scaffold 4): its command holds the host's
+gate lock shared, and so does a second job's, where the host's runner takes two jobs at a time. So **a timed
+step must ask for a quiet host.** A benchmark or a profile that ran beside another job gives a number that
+looks like any other and means nothing.
+
+- **The whole run:** `--quiet-host`, the workflow's input `quiet`:
+
+      forge.py gate start oocc --ref <branch> --sha "$(git rev-parse HEAD)" --cmd '<the bench>' --quiet-host
+
+  The command holds the lock exclusive: it waits until no job holds it (30 minutes at most), and no other job
+  starts on that host until it has ended. With the default command it is still the gate and marks the commit.
+  **A quiet host is not the whole host:** the quiet run's own job is capped like any other (below).
+- **One step inside a command:** `/gate/gate-quiet CMD [ARG...]`, a script the runner mounts into every job.
+  **On a runner from before the shared lock, `/gate/gate-quiet` is not there** and the command fails with
+  `not found` (`--quiet-host` works on such a runner: the step holds the lock exclusive, and says so):
+
+      /gate/gate-quiet make bench
+
+  It gives up the job's shared hold, takes the lock exclusive, runs CMD, takes the shared hold back, and exits
+  with CMD's status. What it says goes to stderr, each line starting `gate-quiet:`.
+  - **Outside a gate job it refuses** (exit 2) and runs nothing: it never runs CMD without the lock. A command
+    that also runs at a desk tests for `/gate/gate-quiet` first.
+  - **Steps side by side in one job take turns** (`make -j`, a test runner's workers): the second waits for
+    the first, and each has the host for the whole of its CMD.
+  - Each wait is 30 minutes at most and comes out of the command's own time. A host that does not get quiet
+    in that time: CMD is not run, exit 2.
+- **Every job is capped at 12 cores and 14 GB**, a quiet one too, on a runner that has the shared lock (one
+  from before it sets no cap). `nproc` in a job still says 24: a build that sizes itself by `nproc` starts 24
+  workers for 12 cores' time, so give it at most 12 (`make -j12`).
+- **oocc's benchmark ledger needs none:** `util/bench`'s ledger records emulated cycles and bytes, which
+  do not depend on the host or on what runs beside it. A run here that measures wall time or the host's speed
+  asks for a quiet host.
 
 ## Moving the gate of record
 
@@ -156,8 +188,7 @@ request:
    commit are on the issue.
 2. **The instructions file names the runner as the gate of record,** with how a run is started and followed
    (`forge.py gate start` and `gate wait`, and their exit codes), that the mark `gate` on the commit is the
-   record, and **`gate.sh --host any LOG sh ci/check.sh changed` as the fallback** for when the runner is out of
-   reach. It says there, too, what stays off the runner: the CHANGELOG check, the whole check on a second
+   record, and **no fallback:** if the runner is out of reach, the owner is told. It says there, too, what stays off the runner: the CHANGELOG check, the whole check on a second
    architecture, the whole of OODOS's suites, anything timed.
 3. **Both in the same pull request.** The owner's merge is the decision.
 
