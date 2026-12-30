@@ -657,11 +657,11 @@ compare them: exit 0, and `test/corpus/ref`'s output against gcc's.
 - **Batches.** The programs go in batches, a volume and a boot each, run at once. A run has 1,000,000,000 cycles.
   A hang is reported, and the harness boots again and goes on.
 - **fsck.** Each volume is unmounted after its runs and must be clean to `fsck.oofs`.
-- **In the gate.** The whole runs on arm64, about a minute on 16 CPUs. On x86-64 the gate runs a sample: every
-  fourth of `test/corpus/val`'s programs and all of `test/corpus/ref`. That is about 4 minutes on
-  the x86-64 build host's 4 CPUs, against about 10 for the whole. `ci/oodos-suites.sh HOST` runs the whole there when wanted.
+- **In the gate.** The gate is on the runner, on x86-64, and runs a sample: every fourth of `test/corpus/val`'s
+  programs and all of `test/corpus/ref`. That is about 4 minutes on the x86-64 build host's 4 CPUs, against about
+  10 for the whole. The whole runs at the desk, which is arm64, about a minute on 16 CPUs (oocc issue 286).
 - **What the sample leaves out.** The sample omits the stale checks that run programs: the large model's four and
-  OODOS's four heap tests, run as expected failures. arm64's gate and `ci/oodos-suites.sh` run them.
+  OODOS's four heap tests, run as expected failures. The desk's runs, on arm64, run them.
 
 `test/oodos/asm.sh` runs CA65.816 and LD65.816 the same way, on `test/asm`'s own commands: each command `make -C
 test/asm` runs, in its own folder (RUNNER.816's `cd` lines), against the same command run by the host's tools on a

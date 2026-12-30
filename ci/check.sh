@@ -9,7 +9,7 @@
 #            origin/main, fetched first: a local main is often far behind; if the fetch fails, origin/main as
 #            last fetched, and with no origin/main, the local main, and it says so) and HEAD. --list stops
 #            once the steps are chosen: nothing is exported, built or run. Uncommitted changes are not checked, nor do they choose anything. It needs
-#            this repository's history, so it runs here only: the copy ci/remote.sh sends has none. The quick
+#            this repository's history, so it runs at a desk only: a job's clone has none. The quick
 #            steps always run: the map's own check, checkstyle, sorted, bin with -Werror, the banner check,
 #            changelog_gather, the CHANGELOG check's test, and (changed alone) the CHANGELOG check, that HEAD adds
 #            no entry to CHANGELOG.md but a release's.
@@ -21,10 +21,11 @@
 #            error (exit 2: nothing is run), never a skip. NAME:MODEL is NAME@MODEL: the runner's workflow takes no `@`
 #            in the words it passes on. The CHANGELOG check is NOT run: it compares with the merge
 #            base, so it stays `changed`'s, at a desk; the run's last lines say so.
-#   -j N     parallel jobs (default: the CPU count)
+#   -j N     parallel jobs (default: the CPU count, or the job's cap below it: ci/cores.sh)
 #   --keep   keep the export afterwards (default: removed on success)
 #
-# With no mode and no name, everything (a release, a commit offered to oodos as a pin: on both architectures).
+# With no mode and no name, everything (a release, a commit offered to oodos as a pin): the gate's on the runner
+# (x86-64), and at a release the coordinator's at the desk too (arm64: oocc issue 286).
 #
 # It checks what is committed, not the working tree. It exports to local disk because some host mounts lie: on a
 # Docker Desktop `fakeowner` mount, `test -x` is true for every file, and upstream's noexec style check then fails
@@ -43,7 +44,8 @@
 # model's runs. ci/test_map.py reads these lines for the names the map may use, NAME@MODEL among them.
 
 set -e
-J=$(nproc 2>/dev/null || echo 2)
+. "$(dirname "$0")/cores.sh"
+J=$(cores)
 KEEP=0
 MODE=all
 BASE=
@@ -65,14 +67,12 @@ while [ $# -gt 0 ]; do
 done
 
 ROOT=$(git -C "$(dirname "$0")" rev-parse --show-toplevel)
-# OOCC_SHA: the commit as ci/remote.sh names it (its remote copy is a new one-commit repository).
-SHA=${OOCC_SHA:-$(git -C "$ROOT" rev-parse --short HEAD)}
+SHA=$(git -C "$ROOT" rev-parse --short HEAD)
 
 # changed: what HEAD's changes choose, before anything is built
 CHOSEN=
 FULL=0
 if [ "$MODE" = changed ]; then
-    [ -z "$OOCC_SHA" ] || { echo "ci/check.sh changed: not in ci/remote.sh's copy, which has no history" >&2; exit 2; }
     if [ -z "$BASE" ]; then
         # Gitea's main as it is now: a local main is often far behind, and then nearly every path differs.
         if GIT_TERMINAL_PROMPT=0 git -C "$ROOT" fetch -q origin main </dev/null 2>/dev/null; then
@@ -163,7 +163,7 @@ sib() {
 [ -n "$OOE6502_URL" ] || OOE6502_URL=$(sib ooe-6502 OOE6502_URL)
 [ -n "$OODOS_URL" ] || OODOS_URL=$(sib oodos OODOS_URL)
 [ -n "$OOFS_URL" ] || OOFS_URL=$(sib oofs OOFS_URL)
-# (ooap's, for test/oodos/ooap.sh alone, is not asked of ci/remote.sh's copy, which is not given it)
+# (ooap's, for test/oodos/ooap.sh alone, is optional: empty where there is no origin to find it by)
 [ -n "$OOAP_URL" ] || OOAP_URL=$(sib ooap OOAP_URL 2>/dev/null) || OOAP_URL=
 export OOE6502_URL OODOS_URL OOFS_URL
 [ -z "$OOAP_URL" ] || export OOAP_URL
@@ -320,7 +320,7 @@ when oodos oodos-cc env OOCC_OODOS_CC=subset sh test/oodos/cc.sh bin
 when oodos oodos-prof sh test/oodos/profile.sh bin
 # test/corpus/val and test/corpus/ref as OODOS programs (C6(b)): all of them on arm64; on x86-64 a sample, every
 # fourth of test/corpus/val's with all of test/corpus/ref and the guards (the owner's answer 3 on C6(b): the whole is
-# about 10 minutes on the x86-64 build host's 4 CPUs). ci/oodos-suites.sh runs the whole on another machine when wanted.
+# about 10 minutes on the x86-64 build host's 4 CPUs). The whole runs at the desk, which is arm64 (oocc issue 286).
 case $(uname -m) in x86_64 | amd64) OODOS_SAMPLE=4 ;; *) OODOS_SAMPLE=1 ;; esac
 when oodos-suites oodos-suites env OOCC_OODOS_SAMPLE=$OODOS_SAMPLE sh test/oodos/suites.sh bin
 section "MEDIUM again, optimised: OOCC_OPT=-O (C3(c))" medium native run val ooclib ref misc free irq split oo2 oo2-lib

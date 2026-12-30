@@ -188,8 +188,9 @@ request:
    commit are on the issue.
 2. **The instructions file names the runner as the gate of record,** with how a run is started and followed
    (`forge.py gate start` and `gate wait`, and their exit codes), that the mark `gate` on the commit is the
-   record, and **no fallback:** if the runner is out of reach, the owner is told. It says there, too, what stays off the runner: the CHANGELOG check, the whole check on a second
-   architecture, the whole of OODOS's suites, anything timed.
+   record, and **no fallback:** if the runner is out of reach, the owner is told. It says there, too, what stays
+   off the runner: the CHANGELOG check, a desk check; and that arm64 is covered by desk runs (oocc issue 286).
+   Timed runs go on the runner on a quiet host.
 3. **Both in the same pull request.** The owner's merge is the decision.
 
 **The way back** is the same line changed back to the earlier gate, by a pull request. The workflow can stay: its

@@ -109,7 +109,8 @@ OODOS=
 OODOS_REF=
 OOFS_REPO=$HOME/workspace/oofs
 CACHE=${OOCC_IDENTITY_CACHE:-${TMPDIR:-/tmp}/oocc-identity}
-J=$(nproc 2>/dev/null || echo 4)
+. "$(dirname "$0")/cores.sh"
+J=$(cores)
 KEEP=0
 MAPS=
 LIBS=
