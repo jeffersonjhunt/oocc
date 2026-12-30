@@ -74,11 +74,16 @@ static int EndsIn (const char* S, const char* End)
 }
 
 #ifndef __OODOS__
-/* The host's spawn: Path in the host's folder, by fork and exec */
+/* The host's spawn: Path in the host's folder, by fork and exec. argv[0] is
+** the program's path as OODOS 2.14 and later give it, T:/ and its name: the
+** programs spawned are in the root, the folder Spawn runs in (oocc#241)
+*/
 static int spawnvp (int Mode, const char* File, char* const Argv[])
 {
     char Path[300];
-    int Status;
+    char Arg0[300];
+    char* A[16];
+    int Status, N;
     pid_t Pid;
 
     (void) Mode;
@@ -86,13 +91,19 @@ static int spawnvp (int Mode, const char* File, char* const Argv[])
 
     Base = Base != 0 ? Base + 1 : File;
     snprintf (Path, sizeof (Path), "./%s%s", File, strchr (Base, '.') ? "" : ".816");
+    snprintf (Arg0, sizeof (Arg0), "T:/%s%s", Base, strchr (Base, '.') ? "" : ".816");
     if (access (Path, X_OK) != 0) {
         errno = ENOENT;
         return -1;
     }
+    A[0] = Arg0;
+    for (N = 1; N < 15 && Argv[N] != 0; ++N) {
+        A[N] = Argv[N];
+    }
+    A[N] = 0;
     fflush (stdout);
     if ((Pid = fork ()) == 0) {
-        execv (Path, Argv);
+        execv (Path, A);
         _exit (127);
     }
     waitpid (Pid, &Status, 0);
@@ -210,8 +221,8 @@ static void Spawn (void)
     static char* const Args[] = { "", "args", "two words", "", "x", 0 };
     int R;
 
-    /* By paths: spawnvp looks for a bare name in PATH alone (oocc#163), and
-    ** card.pin's OODOS, before 2.14, has no environment
+    /* By paths: spawnvp looks for a bare name in PATH alone (oocc#163); the
+    ** last case takes PATH away first, as OODOS before 2.14 had none (oocc#241)
     */
     fflush (stdout);
     R = spawnvp (P_WAIT, "./FIRST", Exit7);
@@ -225,6 +236,8 @@ static void Spawn (void)
     {
         static char* const Quote[] = { "", "a\"b", 0 };
         static char* Long[] = { "", Buf, 0 };
+        static char Path[256];
+        const char* Was;
         memset (Buf, 'x', 300);
         Buf[300] = 0;
         errno = 0;
@@ -233,14 +246,22 @@ static void Spawn (void)
         Err (spawnv (P_WAIT, "FIRST.816", Long), "spawnv with 300 characters");
         errno = 0;
         Err (spawnv (P_WAIT, "FIRST", Exit7), "spawnv FIRST, not looked for");
+        Was = getenv ("PATH");
+        if (Was != 0) {
+            strncpy (Path, Was, sizeof (Path) - 1);
+            unsetenv ("PATH");
+        }
         errno = 0;
-        Err (spawnvp (P_WAIT, "FIRST", Exit7), "spawnvp FIRST with no environment");
+        Err (spawnvp (P_WAIT, "FIRST", Exit7), "spawnvp FIRST with no PATH");
+        if (Was != 0) {
+            setenv ("PATH", Path, 1);
+        }
     }
 #else
     printf ("spawnv with a double quote: -1, EINVAL\n");
     printf ("spawnv with 300 characters: -1, E2BIG\n");
     printf ("spawnv FIRST, not looked for: -1, ENOENT\n");
-    printf ("spawnvp FIRST with no environment: -1, ENOENT\n");
+    printf ("spawnvp FIRST with no PATH: -1, ENOENT\n");
 #endif
 }
 

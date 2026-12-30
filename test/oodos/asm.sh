@@ -171,7 +171,7 @@ cp -r "$W/tree" "$W/host"
         while read -r t n; do TZ=UTC touch -d "$t" "$W/host/${d#./}/$n"; done
 done
 # The host's tools run as the OODOS programs do, with UTF-8 and colour off (oocc#36: OODOS's start as --no-utf8 and
-# --color off leave them), and with argv[0] "" as runner.c gives it: given its path, a host tool would search the
+# --color off leave them), and with argv[0] "", as their wrappers give it: given its path, a host tool would search the
 # tree's asminc/, cfg/ and lib/ beside its bin/. The OODOS tools find their folders from argv[0] too (oocc#158), from
 # OODOS 2.14 on, where argv[0] is their path: the volume's root, where they are, has nothing of those names in any
 # case, so neither side finds anything by its own folder, whatever OODOS the card is.

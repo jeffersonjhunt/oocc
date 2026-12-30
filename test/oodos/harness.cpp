@@ -75,7 +75,10 @@
  * to the machine at the keyboard's pace, so a line's keys are typed after the last line's, whatever the waits. stderr
  * gets "keys: N of M lines played: LINE" once the run has ended, counting the key, type and screen lines: a program
  * that ends before its script does leaves the rest unplayed. A type line's TEXT comes out exactly as written; a key
- * line's letter goes by Caps Lock, which the kit's keyboard starts with on, as the OO-2's does.
+ * line's letter goes by Caps Lock, which the kit's keyboard starts with on, as the OO-2's does. With -t too (oocc
+ * issue 241), the script is -t's program's instead, played from when LINE is seen typed on terminal 0, and its "keys:"
+ * line names LINE: the USB keyboard's keys go to the main screen's terminals, and from OODOS 2.13 a program on COM1's
+ * terminal can't take them (IN_OPEN's E_UNSUPP), so the runner's programs get none.
  *
  * With -t LINE (oocc issue 143), once the runner has ended (and before -v), LINE and Return are typed on the USB
  * card's keyboard, to the main screen's terminal, terminal 0, whose shell is at its prompt in SYSTEM:/ (COM1's
@@ -452,7 +455,11 @@ int main(int argc, char **argv)
         return 1;
     };
     // A new machine, the card as it was given, and the runner started after the first `skip` runs. @return why not
+    // The last boot's machine and its copy of the card are freed first (oocc issue 241), so the process holds the
+    // card and one copy, never two: at 128 MB a card, a copy made before the old one went was 128 MB more a job.
     auto boot = [&](int skip) -> std::string {
+        rig.reset();   // the machine, which holds the card in its slot
+        media.reset(); // and the copy itself
         rig = std::make_unique<Rig>();
         rig->set_ooap(ooap); // before the kit is loaded, which fits the card
         com = Com1{rig.get(), "", 0};
@@ -494,22 +501,26 @@ int main(int argc, char **argv)
     // Run the machine until `text` comes after com.seen, or the machine's cycle count reaches `end`, or the CPU
     // stops (cpu_stopped); "T:/> ", the shell's prompt, ends the wait too (the runner is gone). The key script's
     // lines are given to the USB card each at its time. @return whether `text` came
+    // The key script's lines that are due, given to the USB card
+    auto play = [&] {
+        for (; playing && played < script.size() && rig->cycles() >= play_from + script[played].at; ++played)
+        {
+            bool ok = true;
+            for (const auto &c : script[played].changes)
+                ok = ok && rig->usb_key(c.first, c.second);
+            if (!script[played].text.empty())
+                ok = ok && rig->type_usb(script[played].text);
+            if (script[played].screen)
+                std::fprintf(stderr, "screen:\n%sscreen.\n", rig->screen_text().c_str());
+            if (!ok && key_err.empty())
+                key_err = rig->error();
+        }
+    };
     auto within = [&](const std::string &text, uint64_t end) {
         const uint64_t frame = rig->cpu_hz() / 60;
         for (;;)
         {
-            for (; playing && played < script.size() && rig->cycles() >= play_from + script[played].at; ++played)
-            {
-                bool ok = true;
-                for (const auto &c : script[played].changes)
-                    ok = ok && rig->usb_key(c.first, c.second);
-                if (!script[played].text.empty())
-                    ok = ok && rig->type_usb(script[played].text);
-                if (script[played].screen)
-                    std::fprintf(stderr, "screen:\n%sscreen.\n", rig->screen_text().c_str());
-                if (!ok && key_err.empty())
-                    key_err = rig->error();
-            }
+            play();
             com.out += rig->take_output();
             const size_t f = com.out.find(text, com.seen);
             if (f != std::string::npos)
@@ -648,7 +659,7 @@ int main(int argc, char **argv)
         if (meter || prof)
             rig->set_observer(meter ? static_cast<ooe::emu::MachineObserver *>(meter.get()) : prof.get());
         const uint64_t t1 = rig->cycles();
-        playing = go && run == 0 && !keyscript.empty();
+        playing = go && run == 0 && !keyscript.empty() && t0line.empty(); // with -t, LINE's program has the keys
         play_from = t1;
         const bool exited = (go || ended) && within("exit: ", t1 + run_limit) && com.until("\r\n", 10);
         if (playing)
@@ -742,16 +753,34 @@ int main(int argc, char **argv)
             const std::string last = t.substr(s0, e - s0);
             return last == "SYSTEM:/>";
         };
+        // -k with -t: the key script is LINE's program's, played from when LINE is seen typed (oocc#241)
         const uint64_t t0end = rig->cycles() + run_limit;
+        const uint64_t frame = rig->cpu_hz() / 60;
         while (!back())
         {
-            if (rig->cycles() >= t0end || rig->run(rig->cpu_hz() / 60).why != Rig::Session::Stop::Budget)
+            if (typed && !playing && played == 0 && !keyscript.empty())
+            {
+                playing = true;
+                play_from = rig->cycles();
+            }
+            play();
+            uint64_t step = frame;
+            if (playing && played < script.size())
+                step = std::min<uint64_t>(step, play_from + script[played].at - rig->cycles());
+            if (rig->cycles() >= t0end || rig->run(step ? step : 1).why != Rig::Session::Stop::Budget)
             {
                 std::fprintf(stderr, "screen:\n%sscreen.\n", rig->screen_text().c_str());
                 return fail("-t: the screen's prompt didn't come back after " + t0line);
             }
         }
         std::fprintf(stderr, "screen:\n%sscreen.\n", rig->screen_text().c_str());
+        if (!keyscript.empty())
+        {
+            playing = false;
+            if (!key_err.empty())
+                return fail("-k: " + key_err);
+            std::fprintf(stderr, "keys: %zu of %zu lines played: %s\n", played, script.size(), t0line.c_str());
+        }
         if (!layerout.empty())
         {
             ooe::emu::DpVideo *v = rig->session().dp_video();

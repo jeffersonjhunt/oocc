@@ -38,12 +38,18 @@
 ** it again so after a run that hung).
 **
 ** Built for the host (-D RUNNER_HOST, by gcc), it does the same by fork and
-** exec: the path names a host program, argv[0] is "", and the command line is
+** exec: the path names a host program, argv[0] is the path OODOS gives a
+** program from 2.14 on (PROC_PATH: its file's full path, the runner's own
+** folder at the start being T:/, as the volume's root is; oocc#241), and the
+** command line is
 ** split into argv by OODOS's crt0's rules (oodos's hw/future/oocc-programs.md),
 ** written here separately from crt0's: spaces separate words, double quotes
 ** keep spaces and are removed, no escapes. -k is ignored.
 */
 
+#ifdef RUNNER_HOST
+#define _XOPEN_SOURCE 700               /* realpath */
+#endif
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -65,6 +71,22 @@ static char Line[300];
 
 static char  Words[300];
 static char* Argv[140];
+static char  Root[1024];                /* the runner's folder at its start: T:/ */
+static char  Full[1100];                /* argv[0]: the program's path as OODOS gives it */
+
+/* Path as OODOS names the file, T:/ for Root; "" if it isn't there */
+static char* OodosPath (const char* Path)
+{
+    char   R[1024];
+    size_t N = strlen (Root);
+
+    if (realpath (Path, R) == 0 || strncmp (R, Root, N) != 0 || (R[N] != '/' && R[N] != 0)) {
+        return "";
+    }
+    strcpy (Full, "T:/");
+    strcat (Full, R[N] == '/' ? R + N + 1 : R + N);
+    return Full;
+}
 
 /* Run Path with Args: 0 and *Code, *How; else an error */
 static unsigned Run (const char* Path, const char* Args, unsigned* Code, unsigned* How)
@@ -74,7 +96,7 @@ static unsigned Run (const char* Path, const char* Args, unsigned* Code, unsigne
     int    Status;
     pid_t  Pid;
 
-    Argv[N++] = "";
+    Argv[N++] = OodosPath (Path);
     while (*Args) {
         int InQuote = 0;
         if (*Args == ' ') {
@@ -211,6 +233,12 @@ int main (int argc, char** argv)
     unsigned Runs = 0;
     unsigned Bad = 0;
 
+#ifdef RUNNER_HOST
+    if (getcwd (Root, sizeof (Root)) == 0) {
+        printf ("runner: no folder\n");
+        return 255;
+    }
+#endif
     if (A < argc && strcmp (argv[A], "-k") == 0) {
         Key = 1;
         ++A;

@@ -172,22 +172,24 @@ if [ "$seen" != "$1 $2 $(($1 * 256))" ] || [ "$1" -lt 8 ] || [ "$2" -lt 2 ]; the
     echo "FAIL: oodosrun -m's heap ($seen) isn't PAGES.816's own count by MEM_INFO ($said)"
     exit 1
 fi
-# -k: KEYS.816's line, typed on the USB keyboard by a key script
+# -k: KEYS.816's line, typed on the USB keyboard by a key script. KEYS.816 runs on the main screen's terminal, which
+# the keyboard's keys go to, started there by -t once the runner (with no runs) has ended: from OODOS 2.13 a program on
+# COM1's terminal gets none of them (oocc#241). What it says is on the screen, which oodosrun writes to stderr.
 mkdir -p "$W/k"
 "$BIN/cl65" -t oodos -O -o "$W/k/KEYS.816" "$H/keys.c"
-printf 'KEYS.816\n' >"$W/k/LIST.TXT"
+printf '# KEYS.816 runs on the main screen (-t)\n' >"$W/k/LIST.TXT"
 printf '# Hello, keys! and Enter\nwait 200\ntype Hello, keys\nkey E1+1E\nwait 100\nkey 28\n' >"$W/k/keys.txt"
 "$W/mkfs.oofs" -q -s 1024K -b 1024 -n 4096 -L Tests -T 2026-12-04T12:00:00 "$W/k.img"
 for f in KEYS.816 LIST.TXT; do "$W/oofs" "$W/k.img" cp "$W/k/$f" ":/$f"; done
 "$W/oofs" "$W/k.img" cp "$W/a/RUNNER.816" :/RUNNER.816
-if ! "$W/harness/oodosrun" -d "$W/k" -k "$W/k/keys.txt" "$OOE/$KIT" "$CARD" "$W/k.img" \
+if ! "$W/harness/oodosrun" -d "$W/k" -k "$W/k/keys.txt" -t T:/KEYS.816 "$OOE/$KIT" "$CARD" "$W/k.img" \
     "$(od -An -tu2 -j16 -N2 "$W/k/KEYS.816" | tr -d ' ')" >"$W/k/com1.txt" 2>"$W/k/harness.txt"; then
     cat "$W/k/com1.txt" "$W/k/harness.txt"
     echo "FAIL: oodosrun -k"
     exit 1
 fi
-if ! grep -qx 'keys: Hello, keys!' "$W/k/com1.txt" ||
-    ! grep -qx 'keys: 3 of 3 lines played: KEYS.816' "$W/k/harness.txt"; then
+if ! grep -qx 'keys: Hello, keys!' "$W/k/harness.txt" ||
+    ! grep -qx 'keys: 3 of 3 lines played: T:/KEYS.816' "$W/k/harness.txt"; then
     cat "$W/k/com1.txt" "$W/k/harness.txt"
     echo "FAIL: oodosrun -k: KEYS.816 didn't say the line the script typed, or the script wasn't all played"
     exit 1
