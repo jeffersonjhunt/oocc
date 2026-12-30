@@ -3,11 +3,11 @@
   "entries": [
     {"name": "8q@large", "cycles": 8834557, "bytes": 19000, "output": "a1982849140f", "held_out": false},
     {"name": "8q@medium", "cycles": 7310409, "bytes": 13791, "output": "a1982849140f", "held_out": false},
-    {"name": "CA65.816@oodos", "cycles": 783230951, "bytes": 252770, "output": "f9f7eb2d38f5", "held_out": false},
+    {"name": "CA65.816@oodos", "cycles": 783230945, "bytes": 252770, "output": "f9f7eb2d38f5", "held_out": false},
     {"name": "CC65.816@oodos", "cycles": 1004553557, "bytes": 765209, "output": "50b6f795a6e3", "held_out": false},
     {"name": "COPY.816@oodos", "cycles": 664947244, "bytes": 12701, "output": "c168460d0155", "held_out": false},
     {"name": "DIR.816@oodos", "cycles": 12288812, "bytes": 14889, "output": "02bfe0c360f4", "held_out": false},
-    {"name": "LD65.816@oodos", "cycles": 1513156853, "bytes": 217764, "output": "c84d9679e4e7", "held_out": false},
+    {"name": "LD65.816@oodos", "cycles": 1513135798, "bytes": 217764, "output": "c84d9679e4e7", "held_out": false},
     {"name": "OOFS.BIN@oodos", "cycles": 711486492, "bytes": 212483, "output": "6418c8c896b5", "held_out": false},
     {"name": "cf@large", "cycles": 9409141, "bytes": 22222, "output": "db8499076bcc", "held_out": false},
     {"name": "cf@medium", "cycles": 7579750, "bytes": 16173, "output": "db8499076bcc", "held_out": false},
