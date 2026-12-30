@@ -260,7 +260,7 @@ namespace oodos_profile
                 begin_vector(address);
             vectoring_ = c.vector_pull;
             charge(access);
-            ring_[ring_n_ % RING] = {uint32_t(access), c.write};
+            ring_[ring_n_ % RING] = {uint32_t(access), c.write, c.data};
             ++ring_n_;
         }
 
@@ -459,7 +459,10 @@ namespace oodos_profile
             soft_vector_ = opcode == 0x00 || opcode == 0x02;
         }
 
-        /// The program's calls: its returns by S on the stack the call was made on, a call made, a callee found.
+        /// The program's calls: its returns by S on the stack the call was made on, a call made, a callee found. The
+        /// callee is the next instruction its process runs, unless an interrupt took the CPU first (oocc#278): then it
+        /// is the one at the address the interrupt pushed, whatever OODOS runs for the process before it (a switch
+        /// back to it, on neither of its stacks).
         void calls(uint32_t address, uint8_t opcode, uint16_t s)
         {
             const int stack = stack_of(s);
@@ -473,9 +476,10 @@ namespace oodos_profile
                 while (frames_.size() >= i) // it returned: it, and any left above it, end
                     close_top();
             }
-            if (call_pending_)
+            if (call_pending_ && (call_to_ == PENDING || address == call_to_))
             {
                 call_pending_ = false;
+                call_to_ = PENDING;
                 if (s < call_s_)
                 {
                     Frame f;
@@ -525,12 +529,17 @@ namespace oodos_profile
             }
             if ((address & 0xFFFF) == 0xFFFC)
                 return; // a reset: oodosrun never makes one while it profiles
+            // A call made, its callee not yet run: the callee is where this interrupt returns, the address it pushed
+            // (PBR, PCH, PCL, then P; no PBR in emulation), not what OODOS runs for the process until then (oocc#278)
+            size_t pushes = 0;
+            while (pushes < std::min(ring_n_, RING) && ring_[(ring_n_ - 1 - pushes) % RING].write)
+                ++pushes;
+            auto pushed = [&](size_t i) { return uint32_t(ring_[(ring_n_ - 1 - i) % RING].data); };
+            if (call_pending_ && call_to_ == PENDING && pushes >= 3)
+                call_to_ = (pushes >= 4 ? pushed(3) << 16 : 0) | pushed(2) << 8 | pushed(1);
             // The entry's cycles before this one (its pushes and the two before them), from the instruction's
             const size_t seen = std::min(ring_n_, RING);
-            size_t writes = 0;
-            while (writes < seen && ring_[(ring_n_ - 1 - writes) % RING].write)
-                ++writes;
-            const size_t k = std::min(seen, writes + BEFORE_PUSHES);
+            const size_t k = std::min(seen, pushes + BEFORE_PUSHES);
             uint64_t moved = 0;
             for (size_t i = 0; i < k; ++i)
                 moved += ring_[(ring_n_ - 1 - i) % RING].cycles;
@@ -571,6 +580,7 @@ namespace oodos_profile
         {
             uint32_t cycles{0};
             bool write{false};
+            uint8_t data{0}; ///< a write's, for an interrupt's pushes
         };
         Cycle ring_[RING]{};
         size_t ring_n_{0};
@@ -587,6 +597,7 @@ namespace oodos_profile
         bool call_pending_{false};
         uint32_t call_site_{0};
         uint16_t call_s_{0};
+        uint32_t call_to_{PENDING}; ///< the pending call's callee, if an interrupt came first: the address it pushed
 
         std::unordered_map<uint32_t, uint64_t> notown_; ///< the N lines
     };
