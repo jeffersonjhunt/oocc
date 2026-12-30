@@ -516,6 +516,38 @@ and relocates (`start` is only the link's address; it must be on a page). An emp
 and compares them with oodos's `mk816.py`'s, at the pinned oodos (oodos has since retired it: oocc's ld65 writes
 every `.816`).
 
+## Building a program on the OO-2 itself
+
+From OODOS 2.18 the system card carries the compiler, the assembler and the linker in `SYSTEM:/System/Commands`,
+and what they need in `SYSTEM:/System/Library`, where they look by default. There is no one-step driver (no `cl65`
+on the OO-2): a program is built in three steps, from the folder its source is in, with no paths given:
+
+```
+CC65 -t oodos -O -o HELLO.S HELLO.C
+CA65 -t oodos -o HELLO.O HELLO.S
+LD65 -t oodos -o HELLO.816 HELLO.O oodos.lib
+HELLO
+```
+
+`CC65` compiles the C to assembly, `CA65` assembles it, and `LD65` links it with the library by `oodos.cfg` (the
+`-t oodos` of each step), as `cl65 -t oodos -O -o HELLO.816 hello.c` does on the host. For a program of several
+files, compile and assemble each, and give every `.o` to `LD65`. `-I`, `-L`, `--cfg-path` and the variables below
+still come first, so a header or library of your own is found before the system's.
+
+`SYSTEM:/System/Library` holds:
+
+| Folder | What | For |
+|---|---|---|
+| `include/` | the C and Objective-C headers, as the tree's `include/` (`Foundation/`, `objc/` and the rest) | CC65 |
+| `asminc/` | the assembler's macro packages and includes (the compiler's output asks for `longbranch`) | CA65 |
+| `lib/` | `oodos.lib`, the library a program for OODOS links | LD65 |
+| `cfg/` | `oodos.cfg`, the link config `-t oodos` reads, and `oodos-bank.cfg` (`--bank-align`'s) | LD65 |
+
+`make oodos-library` (after `make bin lib`) writes that tree as `oodos/Library/`, beside `make oodos-tools`'s
+`.816` files; oodos's card rule copies it to `SYSTEM:/System/Library` and the three programs to
+`SYSTEM:/System/Commands`. `test/oodos/lib.sh` builds a program on the card so, in the three steps with no paths,
+and runs it (oocc#276).
+
 ## ca65 and ld65 on the OO-2
 
 The assembler and the linker build as OODOS programs too, from the same sources as the host's:
@@ -538,13 +570,14 @@ They link with `oodos.cfg`'s 4,096-byte stack, of which `test/asm` uses at most 
 change that added them; measurements, not limits.)
 
 They take the host tools' options and write the same files: the same images, listings and messages, and objects that
-differ only in the time they were assembled. **They find their folders as the host's tools do** (OODOS 2.14 and
-later): first from the variables `OOCC_ASMINC`, `OOCC_LIB`, `OOCC_OBJ`, `OOCC_CFG` and `OOCC_HOME`, then beside
-their own program, by `argv[0]`. The host's layout works as it is, on any volume: the programs in `OOCC/BIN`, beside
-`OOCC/ASMINC` (ca65's macro packages, for the compiler's `.macpack longbranch`), `OOCC/CFG`, `OOCC/LIB` and
-`OOCC/INCLUDE`. A folder named `BIN`, in any case, means its parent; any other folder is searched itself, so the
-programs may also sit in a flat folder beside `ASMINC`, `CFG` and `LIB`. With `asminc/`, `cfg/` and `lib/` copied
-to `T:/OOCC`, and the programs to `T:/OOCC/BIN`, no `-I` or paths are needed, from any folder:
+differ only in the time they were assembled. **They find their folders as the host's tools do** (OODOS 2.14 and later):
+after what the command line gives (`-I`, `-L`, `--cfg-path`), first from the variables `OOCC_ASMINC`, `OOCC_LIB`,
+`OOCC_OBJ`, `OOCC_CFG` and `OOCC_HOME`, then in `SYSTEM:/System/Library` (built in, as the host's tools have their
+install folder; see above), then beside their own program, by `argv[0]`. The host's layout works as it is, on any volume:
+the programs in `OOCC/BIN`, beside `OOCC/ASMINC` (ca65's macro packages, for the compiler's `.macpack longbranch`),
+`OOCC/CFG`, `OOCC/LIB` and `OOCC/INCLUDE`. A folder named `BIN`, in any case, means its parent; any other folder is
+searched itself, so the programs may also sit in a flat folder beside `ASMINC`, `CFG` and `LIB`. With `asminc/`, `cfg/`
+and `lib/` copied to `T:/OOCC`, and the programs to `T:/OOCC/BIN`, no `-I` or paths are needed, from any folder:
 
 ```
 T:/OOCC/BIN/CA65.816 -t oodos -o HELLO.O HELLO.S
@@ -584,7 +617,8 @@ pointers holds at most 16,382) limits one source file to roughly 25-45 KB of cod
 way (LARGE, its code in nine banks of its own and the library's), with OODOS's largest stack, 16,384 bytes. Its
 flags are 32 bits in types of their own, so they keep their high bits where `unsigned` is 16. Over cc65's test
 corpus it writes what the host's cc65 writes, but for one file past a limit below, and `test/oodos/cc.sh` checks
-that. As with ca65, it finds `include/` by `OOCC_INC` or `OOCC_HOME`, or beside itself (`OOCC/INCLUDE` for
+that. As with ca65, it finds `include/` by `OOCC_INC` or `OOCC_HOME`, then in `SYSTEM:/System/Library/include`,
+or beside itself (`OOCC/INCLUDE` for
 `OOCC/BIN/CC65.816`), on OODOS 2.14 and later; on an older OODOS give `-I`:
 
 ```
