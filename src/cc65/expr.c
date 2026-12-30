@@ -1571,6 +1571,13 @@ static void Primary (ExprDesc* E)
         return;
     }
 
+    if (CurTok.Tok == TOK_AT && (NextTok.Tok == TOK_SCONST || NextTok.Tok == TOK_WCSCONST)) {
+        /* oocc#189: @"..." */
+        ObjCStringExpr (E);
+        E->Flags |= Flags;
+        return;
+    }
+
     /* oocc#185: an Objective-C '@' construct, refused for now: the constant 0 */
     if (TokIsObjC (&CurTok)) {
         ObjCRefuse (OBJC_EXPR, E);

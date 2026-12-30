@@ -114,7 +114,9 @@
 # library's NSObject and NSAutoreleasePool (objects freed, and the heap back where it was), against the host's
 # nsobject.c, refcount.c and pool.c, and foundation.c, the two classes in C. oocc#248: with arpool.m too,
 # @autoreleasepool blocks, each way out draining its pool (the object autoreleased in it freed, the pools open back to
-# those before), against arpool.c, each drain written out.
+# those before), against arpool.c, each drain written out. oocc#189: with strings.m too, NSString, NSMutableString and
+# @"..." literals (objc/strings, objc/string_equal_hash, objc/mutable_append, objc/string_heap, objc/literal_record,
+# objc/literal_shared, objc/description), against strings.c, each value worked out by the C library.
 # test/oodos/abort.c (oocc#196) must end with 1 for abort() with no handler and with a handler that returns, 5 for
 # raise() with a handler that returns, 6 and 7 for a handler left by longjmp from abort() and raise(), and 1 for a
 # second abort() after the jump (the handler reset to SIG_DFL).
@@ -143,6 +145,8 @@
 # oocc#117: objc/send_order.m, send_id.m, selector_expr.m and init_bracket.m, message expressions, must each exit 0;
 # test/oocc/err/objc_send.m must be refused, one error on each line it marks ERR and one warning on each it marks WARN.
 # oocc#187: test/oocc/err/objc_proto.m too, for protocols and categories.
+# oocc#189: test/oocc/err/objc_string.m must be refused, one error on each line it marks, saying why (an @"..." with no
+# NSString's @interface seen, a wide @L"...").
 # oocc#248: test/oocc/err/arpool-into.m must be refused, one error on each line it marks (a jump into an
 # @autoreleasepool block, by a goto or a case or default label; @autoreleasepool with no block).
 # oocc#249: test/oocc/err/instancetype-send.m must compile, warning on each line it marks (a send checked through an
@@ -630,6 +634,7 @@ if ! { "$BIN/cc65" $MODEL $OOCC_OPT $INC -W -unused-param --objc -o "$W/objc-mai
         "$BIN/cc65" $MODEL $OOCC_OPT $INC -W -unused-param -o "$W/objc-refcount.s" "$C/refcount.m" &&
         "$BIN/cc65" $MODEL $OOCC_OPT $INC -W -unused-param -o "$W/objc-pool.s" "$C/pool.m" &&
         "$BIN/cc65" $MODEL $OOCC_OPT $INC -W -unused-param -o "$W/objc-arpool.s" "$C/arpool.m" &&
+        "$BIN/cc65" $MODEL $OOCC_OPT $INC -W -unused-param -o "$W/objc-strings.s" "$C/strings.m" &&
         "$BIN/ca65" -o "$W/objc-main.o" "$W/objc-main.s" &&
         "$BIN/ca65" -o "$W/objc-sub.o" "$W/objc-sub.s" &&
         "$BIN/ca65" -o "$W/objc-api.o" "$W/objc-api.s" &&
@@ -640,14 +645,16 @@ if ! { "$BIN/cc65" $MODEL $OOCC_OPT $INC -W -unused-param --objc -o "$W/objc-mai
         "$BIN/ca65" -o "$W/objc-refcount.o" "$W/objc-refcount.s" &&
         "$BIN/ca65" -o "$W/objc-pool.o" "$W/objc-pool.s" &&
         "$BIN/ca65" -o "$W/objc-arpool.o" "$W/objc-arpool.s" &&
+        "$BIN/ca65" -o "$W/objc-strings.o" "$W/objc-strings.s" &&
         "$BIN/ca65" -o "$W/objc-baseclass.o" "$C/baseclass.s" &&
         "$BIN/ca65" -o "$W/objc-subclass.o" "$C/subclass.s" &&
         "$BIN/ld65" -C "$L/$CFGNAME.cfg" -o "$W/objc.bin" "$W/objc-main.o" "$W/objc-sub.o" "$W/objc-api.o" \
             "$W/objc-base.o" "$W/objc-asub.o" "$W/objc-proto.o" "$W/objc-nsobject.o" "$W/objc-refcount.o" \
-            "$W/objc-pool.o" "$W/objc-arpool.o" "$W/objc-baseclass.o" "$W/objc-subclass.o" "$L/$LIBNAME.lib" &&
+            "$W/objc-pool.o" "$W/objc-arpool.o" "$W/objc-strings.o" "$W/objc-baseclass.o" "$W/objc-subclass.o" \
+            "$L/$LIBNAME.lib" &&
         "${HOSTCC:-gcc}" -std=c99 -O1 -idirafter "$H/../../include" -o "$W/objc-host" "$C/main.c" "$C/sub.c" \
             "$C/api.c" "$C/base.c" "$C/asub.c" "$C/proto.c" "$C/nsobject.c" "$C/refcount.c" "$C/pool.c" \
-            "$C/arpool.c" "$C/foundation.c" "$C/host.c"; } >"$W/objc.log" 2>&1; then
+            "$C/arpool.c" "$C/strings.c" "$C/foundation.c" "$C/host.c"; } >"$W/objc.log" 2>&1; then
     echo "objc: the build failed: $(cat "$W/objc.log")"
     fail=$((fail + 1))
 else
@@ -873,6 +880,20 @@ if [ -n "$want" ] && [ "$want" = "$got" ] && [ ! -e "$W/err-objc_at.s" ] &&
     pass=$((pass + 1))
 else
     echo "err/objc_at.m: errors on lines '$got', expected '$want'; or other messages; or it wrote output: $msgs"
+    fail=$((fail + 1))
+fi
+# oocc#189: test/oocc/err/objc_string.m must be refused, one error on each line marked ERR, each saying why: an
+# @"..." with no NSString's @interface seen (in code, split in two, and in an initializer), and a wide @L"..."; no
+# other message, writing no output (a literal compiled silently, or refused as not built)
+want=$(grep -n 'ERR \*/' "$H/err/objc_string.m" | cut -d: -f1 | tr '\n' ' ')
+msgs=$("$BIN/cc65" $INC -o "$W/err-objc_string.s" "$H/err/objc_string.m" 2>&1 || true)
+got=$(echo "$msgs" | sed -n "s/.*err\/objc_string\.m:\([0-9]*\): Error: .*\(NSString's @interface\|is not allowed\).*/\1/p" |
+    tr '\n' ' ')
+if [ -n "$want" ] && [ "$want" = "$got" ] && [ ! -e "$W/err-objc_string.s" ] &&
+    echo "$msgs" | grep -q "^$(echo "$want" | wc -w | tr -d ' ') errors and 0 warnings generated"; then
+    pass=$((pass + 1))
+else
+    echo "err/objc_string.m: errors on lines '$got', expected '$want'; or other messages; or it wrote output: $msgs"
     fail=$((fail + 1))
 fi
 # oocc#248: test/oocc/err/arpool-into.m must be refused, one error on each line marked ERR (a jump into an
