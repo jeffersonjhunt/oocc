@@ -159,7 +159,8 @@ sed 's#/[^/]*$##' "$W/files.u" | sort -u | while read -r d; do
     done
 done
 
-# The host's copy, and its CC65.816: the host's cc65, with argv[0] "" as runner.c gives it
+# The host's copy, and its CC65.816: the host's cc65, with argv[0] "". runner.c gives the
+# wrapper the T:/ path as argv[0]; the wrapper gives cc65 "" (exec -a "")
 cp -r "$W/tree" "$W/host"
 printf '#!/bin/bash\nexec -a "" "%s" "$@"\n' "$BIN/cc65" >"$W/host/CC65.816"
 chmod +x "$W/host/CC65.816"
