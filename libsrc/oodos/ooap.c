@@ -37,6 +37,9 @@
 volatile unsigned char* __ooap_regs;
 #define R __ooap_regs
 
+/* (oocc#294) Whether AP_DIRECT gave the program the direct registers, for ooapjob.c's ooap_ask(): until the close */
+unsigned char __ooap_direct;
+
 /* The library's format */
 static unsigned char Fmt = OOAP_FMT_IEEE32;
 
@@ -108,6 +111,7 @@ static unsigned Ooap_close (void)
 
     if (E == 0) {
         R = 0;
+        __ooap_direct = 0;
     }
     return E;
 }
@@ -267,6 +271,17 @@ void __ooap_lock (void)
 }
 
 void __ooap_unlock (void)
+{
+    UNLOCK ();
+}
+
+/* (oocc#294) <ooap.h>'s, for ooapjob.c and a program's own code that drives the card */
+void ooap_lock (void)
+{
+    LOCK ();
+}
+
+void ooap_unlock (void)
 {
     UNLOCK ();
 }

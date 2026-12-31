@@ -287,13 +287,116 @@ int main(void)
   takes about 340 cycles a call, the call included; GW-BASIC's own single-precision add, multiply and divide take
   about 370, 1,700 and 3,300 on the CPU. A program that uses the card links about 2 KB of the library.
 
+### The OO-AP's jobs and direct mode
+
+From OODOS 2.18 (group `$15`'s interface 2; the Programmer's Guide, chapter 7, "The OO-AP's jobs and direct mode")
+the program holding the card also has its **jobs**, an operation over many elements of the card's 1 MB of vector
+memory sent through the card's command ring, and its **direct mode**, sixteen 64-byte vector registers, V0-V15, that
+the program drives itself with no system call. `<ooap.h>` wraps each call. Each takes the card's lock, as the scalar
+calls do, and returns 0 or OODOS's error (`<oodos.h>`'s `E_` codes, `E_NOJOB` among them; `E_NOFUNC` on an OODOS
+before 2.18). The card's own records and statuses (the JOB record, PROG_DEF's arguments, `OOAP_E_*`) are its host
+contract's, as `<ooap/ooap.h>` names them.
+
+```
+#include <ooap.h>
+
+static unsigned long a[16], b[16], sum[16];
+
+int main(void)
+{
+    struct ooap_ask q = {0};
+
+    ooap_require();
+    ooap_direct(0);                                     /* the direct registers, until ooap_close() */
+    q.vl = 16;                                          /* 16 lanes */
+    q.vin = 1; q.in = b; q.inlen = 64;                  /* V1 = b, through DIN */
+    ooap_ask(&q);
+    q.vin = 0; q.in = a;                                /* V0 = a; then V2 = V0 + V1, 32-bit lanes */
+    q.op[OOAP_DOP_OP] = 0x10;                           /* VADD */
+    q.op[OOAP_DOP_MODE] = OOAP_DM_W32;
+    q.op[OOAP_DOP_REGS] = 0x20;                         /* V2 (high nibble) = V0 (low) ... */
+    q.op[OOAP_DOP_SRC2] = 0x01;                         /* ... + V1 */
+    q.vout = 2; q.out = sum; q.outlen = 64;             /* the answer, through DWIN */
+    return ooap_ask(&q) || q.err;                       /* q.err: the card's DERR, 0 or why */
+}
+```
+
+- **Vector memory.** `ooap_alloc(bytes, &handle)` gives a handle (1-255, the card's own number, as a job's record
+  names it), zeroed; `ooap_free(handle)` frees it. `ooap_write` and `ooap_read` move bytes between the program's
+  memory and a handle, by DMA; `ooap_fload(handle, offset, fd, &length)` moves an open file's bytes straight into
+  one (`fd` an `open()` descriptor, or a stream's `fileno()` before the stream has read).
+- **Overlays.** `ooap_ucload(mc, length, &why)` loads a `.MC` overlay from memory (`mc` 0 empties the bank), and
+  `ooap_ucfload(fd, length, &why)` from an open file, which may be in the program's own bundle
+  (`NAME.APP/OVERLAY.MC`). A refused overlay's status and reason are in `why`'s low and high bytes.
+- **Jobs.** `ooap_job(rec, flags, &result)` sends one 44-byte JOB record and waits (`OOAP_WAIT`), or comes back once
+  it is sent (`OOAP_NOWAIT`), to be asked with `OOAP_POLL` (`rec` 0) until `result.running` is 0. `ooap_batch(recs,
+  n, &in, &out, flags, &result)` sends up to 16 in order, with a write before them and a read after (either 0 for
+  none). The results are the card's: the status (0, an exception or a refusal, which is not an error), the elements
+  done, the first exception's element, and a batch's record they are from. A poll with nothing sent is `E_NOJOB`.
+- **Direct-mode programs.** `ooap_prog(def, length, &status)` defines one from PROG_DEF's arguments (its number,
+  input and output registers and flags, then its steps); `ooap_progfree(n)` frees one, or all with 0.
+- **The direct registers.** `ooap_direct(&regs)` gives them to the program until `ooap_close()` (and `regs` their
+  address, for code of the program's own). `ooap_ask(&q)` asks one question: VL set if `q.vl` isn't 0; `q.inlen`
+  bytes written through DIN into register `q.vin` from its byte 0; then the program `q.prog` run (DRUN), or the DOP
+  instruction `q.op` issued, or neither (`q.op[0]` 0: an AUTO program that DIN's writes start); DSTAT read until
+  BUSY clears; then `q.outlen` bytes of register `q.vout` read through the window DWIN. The card's answer is in
+  `q.stat`, `q.err`, `q.elem` and `q.step` (DSTAT, DERR, DELEM and DPSTEP). It is `E_NOTFOUND` before
+  `ooap_direct()`, and `E_BADARG` for more than 64 bytes or a register or program out of range.
+- **Threads.** The direct registers are one set, and the card can't tell two threads apart, so a question (its DIN
+  writes, its run, and the reads of its answer) is one thread's, with nothing of another's between. `ooap_ask` is
+  one question under the card's lock. Code of the program's own that drives the registers takes the same lock,
+  `ooap_lock()` and `ooap_unlock()` (recursive, so the library's calls may be made inside it), around each
+  question, or keeps the registers to one thread.
+
+**The direct path by hand.** A question costs a few microseconds, nearly all of it the CPU's own stores, so a
+program may drive the registers itself. These lines (`test/oodos/apdir.s`, which the test runs) write V0 through
+DIN, then issue V2 = V0 + V1 on 32-bit lanes, and wait. Copy them with the card's registers' address (from
+`ooap_direct`) at `r0` in the direct page, 24 bits, the accumulator 16 bits wide, and the `ooap/ooap.inc` names
+(`OOAP = 0` before it is included). The order and the width matter: a 16-bit store to the card writes its two
+bytes, the lower first; DWPTR's low byte is the byte in the register and its high byte the register; each DIN store
+writes the next two bytes; and DOP's last byte, `+3`, issues the instruction, so it is written last.
+
+```
+        lda     #$0000                  ; DWPTR: V0 (high byte), its byte 0 (low)
+        ldy     #OOAP_DWPTR
+        sta     [r0],y                  ; one 16-bit store: both bytes
+        ldx     #0
+        ldy     #OOAP_DIN
+@word:  lda     operands,x
+        sta     [r0],y                  ; DIN: the next two bytes, one 16-bit store
+        inx
+        inx
+        cpx     #64
+        bne     @word
+        lda     #(OOAP_DM_W32 << 8) | $10       ; DOP +0 VADD, +1 32-bit lanes
+        ldy     #OOAP_DOP
+        sta     [r0],y
+        lda     #($01 << 8) | $20               ; +2 V2 = V0, +3 + V1: the high byte, written last, issues it
+        ldy     #OOAP_DOP + 2
+        sta     [r0],y
+        sep     #$20
+        .a8
+        ldy     #OOAP_DSTAT
+@busy:  lda     [r0],y                  ; until BUSY (bit 7) clears
+        bmi     @busy
+        ldy     #OOAP_DERR
+        lda     [r0],y                  ; 0, or the card's status
+        rep     #$20
+        .a16
+```
+
+Under threads, call `ooap_lock` before the first store and `ooap_unlock` after the answer is read
+(`jsl f:_ooap_lock`, keeping what the call may change: A, X and Y).
+
 `test/oodos/ooap.sh` runs on a card of its own, `test/oodos/ooap-card.pin` (`ci/fetch-card.sh --pin`), an OODOS
-2.14 beta card with group `$15`, until 2.14 is published and `card.pin` moves to it. It holds the pin and the
-vendored headers to ooap with ooap's `tools/check_pin.py`, then runs
+2.18 card with group `$15`'s interface 2. It holds the pin and the vendored headers to ooap with ooap's
+`tools/check_pin.py`, then runs
 `APVEC.816` (`test/oodos/apvec.c`) on the emulated OO-2. With the card fitted (`oodosrun -a`), ooap's test vectors
 at the pin for C's mode (the sets `basic`, `edge` and `card`) run through the library, and every record must match bit
 for bit. With the card held by another program, a program that needs it must say "OO-AP in use"; with no card,
-"OO-AP required".
+"OO-AP required". And `APDIR.816` (`test/oodos/apdir.c`, with `apdir.s`) asks the direct registers questions whose
+answers must be right, asks one from a second thread while the main thread holds the lock halfway through its own,
+and makes each of the ring's calls once.
 
 ## Sixel images
 

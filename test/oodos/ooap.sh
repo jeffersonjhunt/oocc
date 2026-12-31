@@ -1,8 +1,8 @@
 #!/bin/sh
 # oocc, Copyright (c) 2026 Jefferson J Hunt @ OOE, under the zlib licence (LICENSE).
 # oocc issue 140: <ooap.h> (libsrc/oodos/ooap.c, ooapop.s), the OO-AP from C, under OODOS 2.x on the emulated OO-2,
-# on the card ooap-card.pin names with its kit (ci/fetch-card.sh --pin ooap-card.pin), an OODOS with group $15, which
-# card.pin's doesn't have yet. First ooap at util/run816/ooap.pin (ci/fetch-pin.sh) and
+# on the card ooap-card.pin names with its kit (ci/fetch-card.sh --pin ooap-card.pin), an OODOS 2.18 with group $15's
+# interface 2 (oocc#294), which card.pin's doesn't have yet. First ooap at util/run816/ooap.pin (ci/fetch-pin.sh) and
 # the headers vendored from it, include/ooap/, are held to the pin by ooap's own tools/check_pin.py. Then APVEC.816
 # (apvec.c), on a volume made as run.sh makes its own:
 #
@@ -13,6 +13,12 @@
 #   - with the card fitted and held: APVEC.816 holds it and runs itself as a child that needs it, which must say
 #     "OO-AP in use" and end with 1, and the holder's close must then work.
 #   - with the card not fitted (no -a, module 5 empty): a program that needs it says "OO-AP required" and ends with 1.
+#
+# And (oocc#294) ooap_h_direct_wrappers: APDIR.816 (apdir.c, with apdir.s, the guide's copyable assembly), with the
+# card fitted, drives the wrappers of OODOS 2.18's group $15 interface 2: the direct path's questions, whose answers
+# must be right (a register written in the wrong order or width leaves them wrong), a second thread's question
+# while the main thread holds the card's lock by hand (a wrapper that doesn't take the lock lets it come between),
+# and the ring's calls once each. Every check must say ok, and the program end with 0.
 #
 # And a measurement, reported and never checked: the cycles of an add, a multiply and a divide through the library,
 # each the harness's cycles for 1,000 of them less those for 1,000 turns of the same loop with none, and the
@@ -56,6 +62,7 @@ cmake -S "$H" -B "$W/harness" -DCMAKE_BUILD_TYPE=Release -Dooe-6502_DIR="$OOE/bu
 
 "$BIN/cl65" -t oodos -O -o "$W/RUNNER.816" "$H/runner.c"
 "$BIN/cl65" -t oodos -O -o "$W/APVEC.816" "$H/apvec.c"
+"$BIN/cl65" -t oodos -O --asm-include-dir "$R/include" -o "$W/APDIR.816" "$H/apdir.c" "$H/apdir.s"
 STACK=$(od -An -tu2 -j16 -N2 "$W/APVEC.816" | tr -d ' ')
 
 # The vectors: C's mode's files of the scalar sets, but the arithmetic's in MBF40
@@ -75,7 +82,7 @@ nfiles=$(wc -l <"$W/VEC.TXT" | tr -d ' ')
 fail=0
 volume() { # volume IMG LIST: a volume holding the programs, the vectors and LIST as LIST.TXT
     "$W/mkfs.oofs" -q -s 2048K -b 1024 -n 2048 -L Tests -T 2026-12-04T12:00:00 "$1"
-    for f in RUNNER.816 APVEC.816 VEC.TXT; do "$W/oofs" "$1" cp "$W/$f" ":/$f"; done
+    for f in RUNNER.816 APVEC.816 APDIR.816 VEC.TXT; do "$W/oofs" "$1" cp "$W/$f" ":/$f"; done
     "$W/oofs" "$1" cp "$2" :/LIST.TXT
     "$W/oofs" "$1" mkdir :/VEC
     for set in basic edge card; do
@@ -92,6 +99,7 @@ APVEC.816 time none 1000
 APVEC.816 time add 1000
 APVEC.816 time mul 1000
 APVEC.816 time div 1000
+APDIR.816
 LIST
 volume "$W/ON.IMG" "$W/on.txt"
 "$W/harness/oodosrun" -a "$OOE/$KIT" "$CARD" "$W/ON.IMG" "$STACK" >"$OUT/on.txt" 2>"$OUT/on-err.txt" ||
@@ -116,6 +124,16 @@ sed -n '/^run: APVEC.816 busy$/,/^exit:/p' "$OUT/on.txt" >"$W/busy.txt"
 for l in 'apvec: open 0' 'OO-AP in use' 'apvec: the child ended 1' 'apvec: close 0' 'exit: code 0 how 0'; do
     grep -qx "$l" "$W/busy.txt" || { echo "FAIL: held by another, no \"$l\":"; cat "$W/busy.txt"; fail=1; }
 done
+
+# ooap_h_direct_wrappers: every check ok, and APDIR.816 ending with 0
+sed -n '/^run: APDIR.816$/,/^exit:/p' "$OUT/on.txt" >"$W/direct.txt"
+if grep -q '^apdir: FAIL' "$W/direct.txt" || ! grep -qx 'apdir: 0 failed' "$W/direct.txt" ||
+    ! grep -qx 'exit: code 0 how 0' "$W/direct.txt"; then
+    echo "FAIL: ooap_h_direct_wrappers:"
+    cat "$W/direct.txt"
+    fail=1
+fi
+direct=$(grep -c '^apdir: ok' "$W/direct.txt" || true)
 
 # Without the card: "OO-AP required", and exit 1
 printf 'APVEC.816 need\n' >"$W/off.txt"
@@ -142,6 +160,7 @@ done
 
 if [ "$fail" -eq 0 ]; then
     echo "OO-AP from C: $records records in $nfiles files, $wrong wrong; held: \"OO-AP in use\"; none: \"OO-AP required\""
+    echo "ooap_h_direct_wrappers: $direct checks ok"
 else
     echo "OO-AP from C: FAILED"
 fi

@@ -260,7 +260,7 @@ $(LIBL) $(LIB2L) $(LIBD): $(FAR_L)
 # empty) left out of it. FILE's layout is the same in both (its mtx_t is in every target's).
 OODOS_OBJS := $(addprefix $(WRKD)/,crt0.o thhook.o mainargs.o args.o oscall.o sys.o heap.o clock.o filemode.o oserr.o \
                 fattime.o getcwd.o chdir.o getpid.o isatty.o stat.o access.o utime.o realpath.o spawn.o ooap.o \
-                ooapop.o sixel.o sixquant.o getenv.o setenv.o open.o read.o write.o lseek.o close.o unlink.o \
+                ooapjob.o ooapop.o sixel.o sixquant.o getenv.o setenv.o open.o read.o write.o lseek.o close.o unlink.o \
                 mkdir.o rmdir.o sysl.o errno.o thlock.o mtx.o mtxinit.o thrd.o timespec.o)
 OODOS_LOCKED := ooclib/functions/_OOCLIB/_OOCLIB_init_file_t.c \
                 $(addprefix ooclib/functions/stdio/,clearerr.c fclose.c fflush.c fgetc.c fgetpos.c fgets.c fopen.c \

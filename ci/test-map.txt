@@ -113,6 +113,7 @@ Makefile                         asm native oo2 oodos oodos-suites
 # <ooap.h>'s code (oocc#140), which only a program that uses the card links
 libsrc/oodos/ooap.c              oodos-ooap
 libsrc/oodos/ooapop.s            oodos-ooap
+libsrc/oodos/ooapjob.c           oodos-ooap
 # <sixel.h>'s code (oocc#143), which only a program that writes sixel images links
 libsrc/oodos/sixel.c             oodos-sixel
 libsrc/oodos/sixquant.c          oodos-sixel
@@ -209,6 +210,8 @@ test/oodos/CMakeLists.txt        oodos-run oodos-asm oodos-cc oodos-suites oodos
 # <ooap.h>'s test (oocc#140) and its program
 test/oodos/ooap.sh               oodos-ooap
 test/oodos/apvec.c               oodos-ooap
+test/oodos/apdir.c               oodos-ooap
+test/oodos/apdir.s               oodos-ooap
 # <sixel.h>'s test (oocc#143), its program and its checker
 test/oodos/sixel.sh              oodos-sixel
 test/oodos/sixel.c               oodos-sixel
