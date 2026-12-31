@@ -1289,7 +1289,7 @@ static ExprNode* Factor (void)
             break;
 
         case TOK_VERSION:
-            N = GenLiteralExpr (GetVersionAsNumber ());
+            N = GenLiteralExpr ((long) GetVersionAsNumber ());
             NextTok ();
             break;
 

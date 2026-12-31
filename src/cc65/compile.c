@@ -428,7 +428,7 @@ void Compile (const char* FileName)
     };
 
     /* Add macros that are always defined */
-    DefineNumericMacro ("__OOCC__", GetVersionAsNumber ());
+    DefineNumericMacro ("__OOCC__", (long) GetVersionAsNumber ());
     if (DataModelLarge) {
         /* oocc: the large data model (section 9.1) */
         DefineNumericMacro ("__OOCC_LARGE__", 1);
