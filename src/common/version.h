@@ -47,8 +47,8 @@
 const char* GetVersionAsString (void);
 /* Returns the version number as a string in a static buffer */
 
-unsigned GetVersionAsNumber (void);
-/* Returns the version number as a combined unsigned for use in a #define */
+unsigned long GetVersionAsNumber (void);
+/* Returns the version number as a combined unsigned long for use in a #define (oocc: a long since 1.16.0) */
 
 
 

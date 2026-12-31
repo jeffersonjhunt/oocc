@@ -3,6 +3,95 @@
 oocc's releases, newest first. Until its release, each change's entry is a fragment in
 [changelog.d/](changelog.d/README.md), one file a change; the release gathers them here under its heading.
 
+## 1.16.0 (2026-12-30, tag `oocc-1.16.0`)
+
+Since 1.15.0: `NSString`, `NSMutableString` and `@"..."` literals in every model's library, with `nil` where a
+string is needed an abort that says so (**Objective-C is still a preview until oocc 2.0**); lock points that cost a load
+and a branch, and no call, until a program's first thread; CC65.816's read-only data in a bank of its own, by the new
+`cc65 --far-rodata`, with a check in the OODOS tools build that it is read the long way; the OODOS tools find headers,
+libraries and link configs in `SYSTEM:/System/Library` by default; and OO-AP 0.7's headers. **`__OOCC__` and ca65's
+`.VERSION` change layout:** a byte each from 1.16.0 (`0x011000`), so the value is a `long`; `#if` and `.if`
+comparisons mean what they did, and a program that keeps it in an `int`, prints it with `%x` or places it with `.word`
+must use a `long`, `%lx` or `.dword`. The tests run on the OODOS 2.17 card, the profiler counts a call an interrupt
+lands in, and `oodosrun -k` needs `-t`. On the benchmark set, from 1.15.0's ledger to 1.16.0's, all at `-O`: every
+run816 program 4 cycles more (the 4 a desk and the runner differ by today), with the same bytes and output; under
+OODOS, with no thread started, the lock points make CA65.816 2.15%, CC65.816 0.66% and DIR.816 8.48% faster;
+COPY.816 1.80%, LD65.816 0.94% and OOFS.BIN 2.21% slower, partly on a volume whose `include/` is larger (OO-AP 0.7's
+headers and `NSString.h`); CC65.816 0.64% larger, by the string classes and the far read-only data. Programs give the
+same results as before, but where they relied on `__OOCC__` fitting an `int`.
+
+- **`NSString`, `NSMutableString` and `@"..."` literals** (oocc#189, the 2.0 plan's step H). Every model's library
+  has `NSString` (`length`, `characterAtIndex:`, `isEqualToString:`, `isEqual:`, `hash`, `UTF8String`,
+  `stringWithUTF8String:`, `initWithUTF8String:`, `compare:`, `hasPrefix:`, `hasSuffix:`, `substringFromIndex:`,
+  `substringToIndex:`), `NSMutableString` (`appendString:`) and `NSConstantString`, in `<Foundation/NSString.h>`.
+  A string is bytes: `length` counts bytes, not UTF-16 units, and `UTF8String` is a C string of the model's
+  pointer. `NSObject`'s `-description` and `+description` give the class's name, with no address. `@"..."` is a
+  constant `NSString *`, its record in `OBJC_CONST` (ABI section 14), equal literals in a file one object, and a
+  constant in a static initializer. New tests `objc/strings.m` (against its host twin `strings.c`, whose values are
+  the C library's, in both models, plain and -O, and as OODOS's `OBJC.816`) and `test/oocc/err/objc_string.m`;
+  `err/objc_at.m` no longer refuses `@"..."`.
+- **The OODOS card moves to 2.17** (oocc#241): `test/oodos/card.pin` names OODOS 2.17's card (128 MB, kit
+  `oo2/0.16`) and `test/oodos/card-src.pin` the `oodos-2.17` tag, so the OODOS suites run on the current kernel.
+  Tests only. `oodosrun` frees the last boot's machine and its copy of the card before it boots again, so each job
+  holds the card and one copy, not two.
+- **Lock points cost a load and a branch until the first thread** (oocc#264): `_OOCLIB_LOCK` and `_OOCLIB_UNLOCK`
+  test `__thrd_live` in line and call `__thrd_take` or `__thrd_drop` only once a second thread has existed, so a
+  program that starts no thread makes no call at a stream's, the heap's or the OO-AP's lock. After the first
+  `thrd_create` every lock point locks as before.
+- **CC65.816's read-only data is outside its data bank** (oocc#265). The compiler built to run on OODOS had 45 bytes
+  of its 64 KB data bank left: its messages, tables and string literals now go in a segment of their own,
+  `FARRODATA`, in a bank of their own, and the data bank holds the library's read-only data, the data and the BSS,
+  with 51,570 bytes free. New cc65 option `--far-rodata` (LARGE only): a file's read-only data in `FARRODATA`, every
+  literal, `const` object, `extern const` and compound literal reached by long addressing (ABI section 9.3).
+  `src/oodos-tools.sh` compiles CC65.816 with it and links it with `src/oodos-tools.cfg`, `lib/oodos.cfg` with that
+  memory area more, both data areas bank-aligned. A file compiled without it is unchanged; so are CA65.816 and
+  LD65.816. New test `test/oodos/farrodata.c` (FARRO.816 in the OODOS run suite, against its host build).
+- **`NSString`'s follow-ups** (oocc#267, pull request 266's review). `nil` where a string is needed (to
+  `-appendString:`, `-compare:`, `-hasPrefix:` or `-hasSuffix:`, or as `+stringWithUTF8String:`'s or
+  `-initWithUTF8String:`'s C string) writes `objc: nil string` to stderr and calls `abort()`. `-isEqual:` walks its
+  argument's classes with the runtime's C calls, so an object of another root class is `NO`, not an abort for want
+  of `-isKindOfClass:`. ABI section 14 and `<Foundation/NSString.h>` say that `@""`'s bytes are a one-byte `"\0"`
+  (an empty string the library makes has 0), and that a literal's bytes are in `DATA` with `--writable-strings`.
+  `objc/strings.m`'s check 200 reads the byte after `@"a\0b"`'s `'\0'`, check 189 compares a string with an object
+  of another root class, and the new `objc/literal_modules` reads a literal of a second module of the program.
+- **`oodosrun -k` needs `-t`** (oocc#271, the owner, 2026-12-30): `-k` without `-t` is a bad argument (usage, exit
+  2, before the machine boots), as the keys went to nobody since OODOS 2.13; doc/guide/profile.md's example shows
+  `-t` with `-k`, and says a program that takes the keyboard can be driven by a script but not profiled. The host
+  runner's path conversion no longer has a fixed 1024-byte buffer. Tests only otherwise.
+- **`NSString`'s nil check on a full heap** (oocc#273, pull request 272's review). `+stringWithUTF8String:` given a
+  `NULL` C string writes `objc: nil string` and calls `abort()` with the heap full too, not only when `+alloc` has
+  room. `<Foundation/NSString.h>`'s top comment says, as the guide does, that `-isEqualToString:` and `-isEqual:`
+  are `NO` for `nil`.
+- **The OODOS tools build checks CC65.816 reads its moved data the long way** (oocc#275). After compiling CC65.816,
+  `src/oodos-tools.sh` scans its assembly and fails, naming the file, line and label, if an instruction, `.word` or
+  `.addr` reaches a label in `FARRODATA` (its own, an alias, or one imported from the module that exports it) other
+  than long (`f:`) or as an immediate: such a reference would read the data bank instead, with no error, only on
+  OODOS. Its output is named `oodos_tools_far_rodata_refs_long`.
+- **The OODOS tools find `SYSTEM:/System/Library` by default** (oocc#276, for oodos#291's card in OODOS 2.18).
+  CC65.816, CA65.816 and LD65.816 look for headers in `SYSTEM:/System/Library/include`, macro packages in
+  `.../asminc`, libraries in `.../lib` and link configs in `.../cfg`, after `-I`, `-L`, `--cfg-path` and the
+  `OOCC_` variables and before their own folder; the host tools are unchanged. `make oodos-library` writes that tree
+  as `oodos/Library/` (the headers, `oodos.lib`, `oodos.cfg` and `oodos-bank.cfg`) for oodos's card rule.
+  doc/oodos.md says how to build a program on the OO-2 in three steps. New test `test/oodos/lib.sh`
+  (`oodos_tools_find_the_library`), in the `oodos-env` step; `oodosrun` gains `-g` and `-s`, to take the card's
+  `SYSTEM.OOF` out and boot with a changed one.
+- **`oodosrun -p` counts a call an interrupt lands in** (oocc#278). When an interrupt came between a `JSR` or `JSL`
+  and its callee's first instruction, and OODOS switched to another process there, the profile's call went to the
+  OODOS code that switched back, not to the callee, which lost one call (and its inclusive cycles). The callee is now
+  the address the interrupt pushed. `test/oodos/profile.sh` failed by it on `main` since oocc#264: `n816_mul16`
+  called 2,400 times at one load address and 2,399 at the other.
+- **OO-AP 0.7** (oocc#289): `util/run816/ooap.pin` moves to ooap-0.7 and `include/ooap/` is vendored from it (host
+  contract 0.4). `<ooap.h>`'s scalar names are unchanged, so the library and its programs are as they were. The
+  emulator's pin moves to ooe-6502 33b4fa33, which has the 0.7 card, so `test/oodos/ooap.sh` runs ooap-0.7's vectors
+  on the card they were made for.
+- **`__OOCC__` and `.VERSION` are a byte each, and a `long`, from 1.16.0** (oocc#291, the owner, 2026-12-30): the
+  number is major × 0x10000 + minor × 0x100 + patch, so 1.16.0 is `0x011000` (69632) and 2.0.0 will be `0x020000`.
+  The old layout, four bits each for the major and minor (`0x1F00` for 1.15.0), fitted a 16-bit `int` but had no room
+  for a minor of 16. Released versions keep their numbers and every later one is larger, so `#if __OOCC__ >= 0x1E00`
+  and ca65's `.if .VERSION >= ...` mean what they did; what changes is a program that keeps the value in an `int`,
+  prints it with `%x` or `%d`, or places it with `.word`: use a `long`, `%lx` or `%ld`, and `.dword`. The compiler's
+  and the assembler's guides say so (doc/guide/cc65.md, *The version number*, and doc/guide/ca65.md, `.VERSION`).
+
 ## 1.15.0 (2026-12-29, tag `oocc-1.15.0`)
 
 Since 1.14.0: C11's threads for `-t oodos` on OODOS 2.17 (`<threads.h>`, `timespec_get`), with a library that threads

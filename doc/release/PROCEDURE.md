@@ -13,8 +13,8 @@ On the owner's word, a branch `release/<version>` off main, in three commits:
 - [ ] **The version:** `VER_MAJOR`, `VER_MINOR` and `VER_PATCH` in `src/common/version.c` (`ci/check-banner.sh`
       reads it from there). Then what states the current version: README.md (the banner), and
       doc/guide/cc65.md (`__OOCC__`) and doc/guide/ca65.md (`.VERSION`), whose examples give the number
-      (major × 0x1000 + minor × 0x100 + patch: 1.0.0 is `0x1000`). `grep` the tree for the old
-      version as text and as a number.
+      (major × 0x10000 + minor × 0x100 + patch, a byte each since 1.16.0: 1.16.0 is `0x011000`). `grep` the tree
+      for the old version as text and as a number.
 - [ ] **`util/bench/ledger.json`**, written by `bench.py ledger` at that commit, each figure that moved explained
       (reported, not pinned).
 - [ ] **The record:** `tools/changelog.sh <version> YYYY-MM-DD`, always with the release's date, gathers
