@@ -351,12 +351,19 @@ int main(void)
 **The direct path by hand.** A question costs a few microseconds, nearly all of it the CPU's own stores, so a
 program may drive the registers itself. These lines (`test/oodos/apdir.s`, which the test runs) write V0 through
 DIN, then issue V2 = V0 + V1 on 32-bit lanes, and wait. Copy them with the card's registers' address (from
-`ooap_direct`) at `r0` in the direct page, 24 bits, the accumulator 16 bits wide, and the `ooap/ooap.inc` names
-(`OOAP = 0` before it is included). The order and the width matter: a 16-bit store to the card writes its two
+`ooap_direct`) in a variable of the program's own, `regs`, 24 bits in 4 bytes; the accumulator and the index
+registers 16 bits wide; and the `ooap/ooap.inc` names (`OOAP = 0` before it is included). The address is put in `r0`
+in the direct page after the lock is taken, not before: once a thread exists, `ooap_lock` and `ooap_unlock` may
+change A, X, Y and the direct page's scratch, `r0`-`r3` and `rq`, as any call may (spec/abi-65816.md). The order and the width matter: a 16-bit store to the card writes its two
 bytes, the lower first; DWPTR's low byte is the byte in the register and its high byte the register; each DIN store
 writes the next two bytes; and DOP's last byte, `+3`, issues the instruction, so it is written last.
 
 ```
+        jsl     f:_ooap_lock            ; under threads, first: it may change A, X, Y, r0-r3 and rq
+        lda     regs                    ; then r0 = the card's registers, 24 bits
+        sta     r0
+        lda     regs + 2
+        sta     r0 + 2
         lda     #$0000                  ; DWPTR: V0 (high byte), its byte 0 (low)
         ldy     #OOAP_DWPTR
         sta     [r0],y                  ; one 16-bit store: both bytes
@@ -381,12 +388,15 @@ writes the next two bytes; and DOP's last byte, `+3`, issues the instruction, so
         bmi     @busy
         ldy     #OOAP_DERR
         lda     [r0],y                  ; 0, or the card's status
+        sta     derr                    ; kept in memory: the unlock may change A and r0-r3
         rep     #$20
         .a16
+        jsl     f:_ooap_unlock          ; under threads, once the answer is read
 ```
 
-Under threads, call `ooap_lock` before the first store and `ooap_unlock` after the answer is read
-(`jsl f:_ooap_lock`, keeping what the call may change: A, X and Y).
+A program with no threads may leave out the two calls: the lock is taken only once a second thread has existed.
+With them, read the answer through DWIN before `ooap_unlock`, and keep in memory, not in a register or `r0`-`r3`,
+anything needed after a call.
 
 `test/oodos/ooap.sh` runs on a card of its own, `test/oodos/ooap-card.pin` (`ci/fetch-card.sh --pin`), an OODOS
 2.18 card with group `$15`'s interface 2. It holds the pin and the vendored headers to ooap with ooap's
