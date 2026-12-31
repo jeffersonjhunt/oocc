@@ -95,9 +95,11 @@ The library's state that threads share is locked: the heap (`malloc`, `free`, `c
 `posix_memalign`, `__heapmemavail`, `__heapmaxavail`), each stream (its own recursive lock, so a `printf` line comes
 out whole), the list of streams (`fopen`, `fclose`, `freopen`, `fflush(NULL)`, `remove`, `rename`), `atexit`'s and
 `at_quick_exit`'s tables, and the OO-AP card (`<ooap.h>`: each call takes the card's lock, so two threads' calls
-never mix on the card). A lock is taken only once a second thread has existed (from the first `thrd_create`). Each
-lock point is a short call that goes on through a pointer `thrd_create` sets, so `thrd_create` is what links the
-locks' code: a program that starts no thread links none of it, and pays a call, a load and a branch at each.
+never mix on the card; a direct-mode question, `ooap_ask`, is one call, and a program's own code that drives the
+direct registers takes the same lock, `ooap_lock` and `ooap_unlock`, around each question). A lock is taken only
+once a second thread has existed (from the first `thrd_create`). Each lock point is a short call that goes on
+through a pointer `thrd_create` sets, so `thrd_create` is what links the locks' code: a program that starts no thread
+links none of it, and pays a call, a load and a branch at each.
 
 What a library call returns in its thread's direct page is the thread's own: `errno`, and `oodos_a` and `oodos_x`
 (`<oodos.h>`'s), which read the calling thread's last OODOS call's A and X. The words `_oodos_a` and `_oodos_x` that

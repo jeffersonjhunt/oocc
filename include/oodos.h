@@ -101,6 +101,7 @@ unsigned __oodos_x (void);
 #define E_UNSUPP        0x0017u
 #define E_NODEV         0x0018u
 #define E_APERTURE      0x0019u
+#define E_NOJOB         0x001Bu         /* (OODOS 2.18) the OO-AP's: a poll with no job to poll */
 
 /* MEM_ALLOC's block, and its flags */
 struct oodos_mem_alloc {

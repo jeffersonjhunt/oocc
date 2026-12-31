@@ -102,4 +102,126 @@ uint32_t ooap_atof (const char* text);
 ** reads it: 0 if none
 */
 
+/* (oocc#294) The card's jobs and its direct mode, OODOS 2.18's group $15
+** interface 2 (AP_ALLOC to AP_DIRECT; the Programmer's Guide, chapter 7, "The
+** OO-AP's jobs and direct mode"), for the program holding the card. Each
+** returns 0, or OODOS's error: E_NOTFOUND if no one holds the card, E_BUSY if
+** another program does, E_NOFUNC on an OODOS before 2.18, and each call's own.
+** A handle is OODOS's name for a block of the card's vector memory, 1-255,
+** the card's own number for it, as a JOB record names it. The card's records
+** and statuses (the JOB record, PROG_DEF's arguments, OOAP_E_*) are ooap's
+** host contract's, as <ooap/ooap.h> names them. Every call takes the card's
+** lock, as the scalar calls do (doc/guide/threads.md). The errors are
+** <oodos.h>'s, E_NOJOB (OODOS 2.18) among them.
+*/
+
+/* Vector memory */
+unsigned ooap_alloc (unsigned long bytes, unsigned* handle);
+/* A handle of bytes (1 on, rounded up to the card's slot, OOAP_SLOT), zeroed,
+** into *handle: 0, or E_BADARG, E_FULL (255 held already), E_NOMEM
+*/
+unsigned ooap_free (unsigned handle);
+/* E_BUSY: a direct-mode program names it (free the program first) */
+unsigned ooap_write (unsigned handle, unsigned long offset, const void* buf, unsigned long length);
+unsigned ooap_read (unsigned handle, unsigned long offset, void* buf, unsigned long length);
+/* length bytes (1 on) between buf and the handle from its byte offset, by
+** DMA: 0, or E_BADARG (not the holder's handle, 0 bytes, or past its end),
+** E_IO
+*/
+unsigned ooap_fload (unsigned handle, unsigned long offset, int fd, unsigned long* length);
+/* *length bytes (0: to the file's end) from the open file fd (open()'s, or a
+** stream's fileno() before it has read), from its position, straight into the
+** handle from offset: 0 and in *length the bytes loaded, or the error
+*/
+
+/* An overlay of the card's microcode (a .MC file): its operations, $80 on.
+** A refusal (E_BADARG, a damaged file's E_DATA ...) puts the card's status in
+** *why's low byte and its reason (OOAP_UR_*) in the high one, if why isn't 0
+*/
+unsigned ooap_ucload (const void* mc, unsigned long length, unsigned* why);
+/* From memory: the .MC file at mc, length bytes; mc 0: the overlay bank emptied */
+unsigned ooap_ucfload (int fd, unsigned long length, unsigned* why);
+/* From the open file fd, from its position: length bytes, 0 to its end. It
+** may be one inside the program's own bundle, NAME.APP/OVERLAY.MC
+*/
+
+/* Jobs: a JOB record of OOAP_J_LEN (44) bytes, as the host contract has it,
+** its handles the holder's
+*/
+#define OOAP_WAIT       0x0000u         /* the job's flags: back when it is done */
+#define OOAP_NOWAIT     0x0001u         /* back once it is sent: OOAP_POLL for its results */
+#define OOAP_POLL       0x0002u         /* send nothing: the results of the job or batch sent with OOAP_NOWAIT */
+struct ooap_result {
+    unsigned            status;         /* the card's: 0, an exception (OOAP_E_OVF ...) or a refusal */
+    unsigned            done;           /* the elements done */
+    unsigned            first;          /* the first exception's element, OOAP_JR_NONE for none */
+    unsigned            index;          /* a batch's record they are from, 0 on */
+    unsigned            running;        /* OOAP_POLL: 1 while it still runs (and nothing else filled), else 0 */
+};
+unsigned ooap_job (const void* rec, unsigned flags, struct ooap_result* r);
+/* One job (rec 0 with OOAP_POLL), its results into *r (if r isn't 0): 0, or
+** E_BADARG, E_NOJOB (OOAP_POLL with nothing sent), E_IO (no reply). A job the
+** card refuses isn't an error: r->status says why
+*/
+struct ooap_xfer {
+    unsigned            handle;         /* 0: none */
+    void*               buf;
+    unsigned long       offset, length; /* in the handle, in bytes */
+};
+unsigned ooap_batch (const void* recs, unsigned n, const struct ooap_xfer* in, const struct ooap_xfer* out,
+                     unsigned flags, struct ooap_result* r);
+/* n records (1-16) in order, in written into the card before them and out
+** read after the last (either 0, or its handle 0: none): as ooap_job
+*/
+
+/* Direct-mode programs (PROG_DEF), and the direct registers */
+unsigned ooap_prog (const void* def, unsigned length, unsigned* status);
+/* Define a program: PROG_DEF's arguments, length bytes (4-252): 0, or
+** E_BADARG, the card's status in *status (if status isn't 0)
+*/
+unsigned ooap_progfree (unsigned prog);
+/* Free program prog, 1-31, or 0 for all */
+unsigned ooap_direct (volatile unsigned char** regs);
+/* The direct registers the program's until ooap_close(): 0, and in *regs (if
+** regs isn't 0) the card's registers, as the scalar calls reach them, for
+** assembly of the program's own that drives them (doc/oodos.md); or the error
+*/
+
+/* One question on the direct registers, under the card's lock: VL set (if
+** vl isn't 0); inlen bytes (0-64) from in written through DIN into register
+** vin from its byte 0, DWPTR first, each 2 bytes one 16-bit store; then DRUN
+** of prog (1-31), or if prog is 0 the DOP instruction op, its last byte
+** written last, which issues it (op[0] 0: neither, for an AUTO program DIN
+** started); DSTAT read until BUSY clears; then outlen bytes (0-64) of register
+** vout from its byte 0 read through DWIN into out. The card's answer is put in
+** stat, err, elem and step: DSTAT, DERR (0, or the card's status: an
+** exception or a refusal), DELEM and DPSTEP
+*/
+struct ooap_ask {
+    unsigned char       vl;             /* VL, 1-64 lanes; 0 leaves it */
+    unsigned char       vin;            /* DIN's register, V0-V15 */
+    unsigned            inlen;
+    const void*         in;
+    unsigned char       op[OOAP_DOP_LEN];   /* OOAP_DOP_OP, _MODE, _REGS and _SRC2's bytes */
+    unsigned char       prog;
+    unsigned char       vout;           /* the answer's register */
+    unsigned            outlen;
+    void*               out;
+    unsigned char       stat, err;      /* out: DSTAT and DERR */
+    unsigned            elem;           /* out: DELEM */
+    unsigned char       step;           /* out: DPSTEP */
+};
+unsigned ooap_ask (struct ooap_ask* q);
+/* 0 and the answer in *q, or E_NOTFOUND (the program hasn't the direct
+** registers: ooap_direct() first), E_BADARG (inlen or outlen past 64, a
+** register past 15, prog past 31)
+*/
+
+/* The card's lock (recursive), which every call above takes: a program's
+** own code that drives the card's registers takes it around each question,
+** so no other thread's call comes between (doc/guide/threads.md)
+*/
+void ooap_lock (void);
+void ooap_unlock (void);
+
 #endif

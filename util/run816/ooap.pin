@@ -1,12 +1,12 @@
 49970beae15289715542318380eb6c4b3d22e786
 release   ooap-0.7
-host      0.1
+host      0.4
 firmware  -
 vectors   0.1
 gwbasic   -
 # The ooap release oocc uses (ooap's docs/plan.md, section 4; oocc issue 140): its headers vendored in include/ooap/
 # (make_vendor.py --parts headers), which <ooap.h> and libsrc/oodos/ooap.c take the card's registers, commands,
 # formats and error bits from; its test vectors read at this commit by test/oodos/ooap.sh, which checks this file
-# and include/ooap/ with ooap's tools/check_pin.py first. host 0.1: the scalar unit the library drives hasn't changed
-# since 0.1 (0.2 to 0.4 are JOB's, the overlays' and the direct mode's), as oodos's oodos2/ooap.pin has it. Line 1
-# is what ci/fetch-pin.sh reads.
+# and include/ooap/ with ooap's tools/check_pin.py first. host 0.4 (oocc#294): the library drives the scalar unit
+# (unchanged since 0.1) and, through OODOS 2.18's AP_DIRECT, the direct mode, 0.4's; the JOB record and PROG_DEF's
+# arguments a program passes through it are 0.4's too. Line 1 is what ci/fetch-pin.sh reads.
