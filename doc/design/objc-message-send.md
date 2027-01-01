@@ -6,7 +6,9 @@ The runtime is oocc's own, clean-room under zlib, written from this note and fro
 **Built** (section 7): ld65's `SELECTORS`, the messenger and the lookup (`libsrc/objc/`, `<objc/objc.h>`), the call
 form as spec/abi-65816.md section 14 (2.0, not yet frozen), and section 5's kernel; and (oocc#118) section 4's
 constant class data in a far bank, with the tables of classes and categories, in every config oocc ships; and
-(oocc#183, 2.0's step A) protocol records and `+load` (spec/abi-65816.md section 14). Not yet: the front end.
+(oocc#183, 2.0's step A) protocol records and `+load` (spec/abi-65816.md section 14). The front end followed: classes (oocc#186), message expressions and `@selector`
+(oocc#117's step E), categories and protocols (oocc#187); [doc/guide/cc65.md](../guide/cc65.md#objective-c-sources)
+says what it reads now.
 
 **Why.** The spike (oocc#3) measured a cached send at 717 cycles: about 240 at objc1's call site, about 390 in a
 lookup in C (204 comparing 24-bit pointers), 32 in `__callr0`; it estimated about 270 with an assembly messenger and

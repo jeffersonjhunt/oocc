@@ -13,6 +13,9 @@ each platform and memory model, each with crt0, the runtime helpers and a system
 | `oocc-free-medium.lib` | MEDIUM | an image with no crt0: `string.h`'s functions, `<far.h>`'s `_f*` functions and the runtime helpers only | your own |
 | `oocc-free-large.lib` | LARGE | the same | your own |
 
+`make lib` also builds `muldiv.lib`, one for every target and model: `-muldiv`'s runtime helpers and start-up check,
+linked before the target's library ([cc65](cc65.md#multiply-and-divide-on-the-northbridge--muldiv)).
+
 The headers are in `include/`, found by cc65 without `-I`: C's standard headers, OOCLib's own in
 `include/ooclib/`, the few of cc65's that oocc keeps (`cc65.h`, `conio.h`, `time.h` ...), the extras cc65 adds to
 the standard headers (`include/oocc/`: `strdup`, `stricmp`, `strnlen`, `bzero`, `fileno` ...), and `<oodos.h>` for
