@@ -3,6 +3,43 @@
 oocc's releases, newest first. Until its release, each change's entry is a fragment in
 [changelog.d/](changelog.d/README.md), one file a change; the release gathers them here under its heading.
 
+## 1.17.0 (2026-12-31, tag `oocc-1.17.0`)
+
+Since 1.16.0: `-muldiv`, a flag of cc65's and cl65's, off by default, that does each multiply, divide and modulo on
+the NorthBridge's multiply and divide unit (chipset revision 7, ooe-6502 kit oo2/0.17), with results the software
+helpers' bit for bit and a start-up check that ends a program with a message on an older chipset; `<ooap.h>`'s C
+wrappers for the OO-AP's vector memory, overlays, jobs and direct mode, over OODOS 2.18's group `$15` interface 2,
+with `ooap_lock` and `ooap_unlock` for a program's own register code; and the emulator's pin at kit oo2/0.17, for
+run816's `--chipset 7`. `__OOCC__` and ca65's `.VERSION` are `0x011100`. A program built without `-muldiv` is as it
+was. On the benchmark set, from 1.16.0's ledger to 1.17.0's: every run816 program the same, in cycles, bytes and
+output; under OODOS, LD65.816 1.33% slower, as it reads a larger `oodos.lib` (the OO-AP's jobs module and
+`-muldiv`'s failure message), COPY.816 0.27% and OOFS.BIN 0.22% slower on a volume whose `include/` is larger
+(`ooap.h`), CC65.816 0.76% larger by `-muldiv`'s code generation, and CA65.816, CC65.816 and DIR.816 within 0.03%.
+
+- **`-muldiv`: the NorthBridge's multiply and divide unit** (oocc#293; the oocs wiki's "NorthBridge multiply and
+  divide", decision 8). A flag of cc65's and cl65's, off by default: each multiply, divide and modulo of 16, 32 and 64
+  bits, signed and unsigned, is the unit's stores and loads at `$F8D100`, written in place of a helper's call, with
+  interrupts off on its CPU from the first store to the last load (`php`, `sei` ... `plp`). Signs, and C's own cases
+  (a divisor of 0, the most negative value divided by -1), stay in software, so every result is the software
+  helpers' bit for bit. `lib/muldiv.lib`, which `cl65 -muldiv` links before the target's library, holds the helpers'
+  versions on the unit, the same registers in and out, for what still calls one (the library's own code, assembly),
+  and a start-up check: on a chipset before revision 7 the program says "this program needs the NorthBridge
+  multiplier: chipset revision 7 or later" and ends with status 1, before `main()`; a freestanding image calls
+  `oocc_muldiv_check()` itself. `__OOCC_MULDIV__` is defined. run816 takes `--chipset 6` or `7`: the OO-2's north
+  bridge too, revision 7's with the unit (ooe-6502 kit oo2/0.17's).
+- **`<ooap.h>`: the OO-AP's jobs and direct mode** (oocc#294, step 14 of the oocs wiki's "OO-AP array processor
+  design"). C wrappers of OODOS 2.18's group `$15` interface 2, for the program holding the card: vector memory
+  (`ooap_alloc`, `ooap_free`, `ooap_write`, `ooap_read`, `ooap_fload`), overlays (`ooap_ucload`, `ooap_ucfload`),
+  jobs waited for or polled (`ooap_job`, `ooap_batch`, `OOAP_WAIT`, `OOAP_NOWAIT`, `OOAP_POLL`), direct-mode
+  programs (`ooap_prog`, `ooap_progfree`), and the direct registers (`ooap_direct`; `ooap_ask`, one question: DIN's
+  writes, a DOP or DRUN, BUSY's wait and DWIN's reads, in the order and width the card's host contract 0.4 asks).
+  Each takes the card's lock, now `ooap_lock` and `ooap_unlock` too, for a program's own code that drives the
+  registers; doc/oodos.md gives that code as assembly to copy. `<oodos.h>` names `E_NOJOB`. `util/run816/ooap.pin`
+  says host 0.4. A module of its own, `ooapjob.o`, so a program that only does arithmetic doesn't link it.
+- **The emulator pin to ooe-6502 997c2c14** (oocc#297): `util/run816/ooe-6502.pin` at ooe-6502 main 997c2c14, which
+  has kit oo2/0.17 (the north bridge's revision 7 multiply and divide unit, with BIOS 0.17); its test API is
+  0.16.0, as before. The cards' kits stay as they were.
+
 ## 1.16.0 (2026-12-30, tag `oocc-1.16.0`)
 
 Since 1.15.0: `NSString`, `NSMutableString` and `@"..."` literals in every model's library, with `nil` where a
