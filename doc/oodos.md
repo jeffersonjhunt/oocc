@@ -458,7 +458,8 @@ int main(void)
   `struct sixel_quant` is about 24 KB: take it from `malloc`, or make it static, not a local.
 
 `test/oodos/sixel.sh` runs `SIXEL.816` (`test/oodos/sixel.c`) on the emulated OO-2, on a card of its own,
-`test/oodos/sixel-card.pin`, an OODOS 2.14 beta card, until 2.14 is published and `card.pin` moves to it. It writes
+`test/oodos/sixel-card.pin`, an OODOS 2.14 beta card (`card.pin` has since moved to OODOS 2.17; sixel.sh still names
+its own). It writes
 six images (256 colours, one pixel, a band and a row, an image larger than a bank in pieces, and the quantizer's from
 RGB444 and RGB888) to files, which `/usr/bin/sixel2png` decodes on the host: every pixel must be its colour
 (`test/oodos/sixcheck.py`). Then it prints the first on the main screen's terminal (`oodosrun -t`), and the screen's
