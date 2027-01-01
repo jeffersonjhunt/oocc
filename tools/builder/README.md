@@ -2,10 +2,10 @@
 
 This repository can run its gate as a job on the fleet's Actions runner: `sh ci/check.sh` on a fresh clone of
 the dispatched commit, in the builder image this folder's Dockerfile describes, under the build host's gate lock.
-The files were written by the sdlc skill's `forge.py gate init` (gate scaffold 2; scaffold 1 at first).
+The files were written by the sdlc skill's `forge.py gate init` (gate scaffold 4 now; scaffold 1 at first).
 
-**`AGENTS.md` names a run here as this repository's gate of record** (oocc issue 256), with the same command at a
-desk or on the fleet's gate tool as the fallback. "Moving the gate of record", below, is how that was done and how
+**`AGENTS.md` names a run here as this repository's gate of record** (oocc issue 256), with no fallback: if the
+runner is out of reach, the owner is told. "Moving the gate of record", below, is how that was done and how
 it is undone.
 
 Addresses and names are not written here: they are "the registry" and "the build host", and the fleet's
@@ -135,7 +135,7 @@ for it, by that text, before the first run and before a pull request that moves 
      the packages from Debian's snapshot archive; a host that does not reach the archive fails the build.
    - Then the `gate` job: `gate: <sha> checked out`, the command's output, `gate: exit <n>`, and in the last
      step `commit status '<state>' posted`.
-   - A run can wait many minutes for the host's lock (one gate at a time on a build host). When the wait runs
+   - A run can wait many minutes for the host's lock (an ordinary run shares a build host with one other job; a quiet run waits to have it alone). When the wait runs
      out, nothing was run and there is no mark: start it again.
 5. **Start it once more on the same commit:** `the registry has ci/oocc-builder:<tag> ... nothing is built`,
    and the `build` step is skipped. Any later change to the Dockerfile, a comment too, makes a new tag and one
