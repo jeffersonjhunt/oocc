@@ -57,6 +57,7 @@ unsigned      CodeBankLimit     = 61440;/* oocc: natively, the most code a segme
 char*         OptOffList        = 0;    /* oocc#128: --opt-off's step names */
 unsigned char ObjC              = 0;    /* oocc#185: Objective-C mode (a .m file, or --objc) */
 unsigned char FarRodata         = 0;    /* oocc#265: --far-rodata, read-only data outside the data bank */
+unsigned char MulDiv            = 0;    /* oocc#293: -muldiv, the NorthBridge's multiply and divide unit */
 unsigned char OptCmdLevel       = OPT_OFF;/* oocc#127: the command line's optimizer level */
 
 /* Stackable options */

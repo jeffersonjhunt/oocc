@@ -3,7 +3,7 @@
  * program for cc65's tests. oocc C0 (U4); see plans/c0-fork-setup.md.
  *
  *   run816 [-x CYCLES] [-c] [--load ADDR] [--irq CYCLES [--irq-every N] --irq-handler ADDR] [--profile FILE]
- *          IMAGE [ARG...]
+ *          [--chipset REV] IMAGE [ARG...]
  *
  * -x CYCLES: stop with 254 after that many cycles; 0 is no limit, as in sim65. --load ADDR is hex. A number with
  * anything after it, or too big, is refused (255).
@@ -22,6 +22,13 @@
  * the 2,000-cycle slice ends and not on the code. They stay in the instructions' cycles (the totals still add up) and
  * are also given apart: `hostwait CYCLES REQUESTS` after the header's lines, and `W ADDRESS CYCLES` lines at the end,
  * each instruction's share of them. ooprof's diff leaves them out.
+ *
+ * --chipset REV (oocc#293): the machine has the OO-2's north bridge too, ooe-6502's `northbridge oo2 rev=REV`, 6 or
+ * 7 (kit oo2/0.16's and oo2/0.17's): its registers at $F8D000, with `bootsel` (no boot shadow: bank 0 is the RAM and
+ * this ROM, as without it) and no random number chip. Revision 7's has the multiply and divide unit at $F8D100,
+ * which a program built with -muldiv uses and checks for at its start; revision 6's reads $FF there. The bridge
+ * answers the native IRQ vector's fetch by its poll, so --irq can't go with it. Without --chipset, nothing answers at
+ * $F8D000.
  *
  * The machine is a bare 65816, not an OO-2: RAM at $0000-$EFFF and in banks 1-15, an ACIA at $F000 for output,
  * and a 256-byte ROM at $FF00 that this program writes. The ROM resets into native mode with 16-bit registers,
@@ -91,6 +98,21 @@ namespace
                                 "rom      FF00-FFFF  run816.rom\n"
                                 "ram      010000-0FFFFF\n";
 
+    /// --chipset's lines, after MACHINE's cpu line: the bridge and the clocks it counts (kit oo2/0.17's file's)
+    std::string machine_for(unsigned chipset)
+    {
+        std::string m = MACHINE;
+        if (chipset)
+        {
+            const std::string cpu = "cpu      w65c816s\n";
+            m.insert(m.find(cpu) + cpu.size(), "northbridge oo2 rev=" + std::to_string(chipset) +
+                                                   " bootsel rng_chip=none\n"
+                                                   "clock    osc     ticks=20\n"
+                                                   "clock    apple   ticks=280  long=320/65\n");
+        }
+        return m;
+    }
+
     /// The ROM: 256 bytes at $FF00, the JSL's target patched in; with `irq_handler` (not NO_HANDLER), the native IRQ
     /// vector leads to a JML to it.
     constexpr uint32_t NO_HANDLER = UINT32_MAX;
@@ -155,7 +177,7 @@ namespace
     {
         std::fprintf(stderr,
                      "usage: run816 [-x CYCLES] [-c] [--load ADDR] [--irq CYCLES [--irq-every N] --irq-handler ADDR]\n"
-                     "              [--profile FILE] IMAGE [ARG...]\n"
+                     "              [--profile FILE] [--chipset REV] IMAGE [ARG...]\n"
                      "  -x CYCLES          stop (exit 254) after that many cycles; 0: no limit\n"
                      "  -c                 print the cycles run on stderr\n"
                      "  --load ADDR        load and call the image at ADDR (hex, banks 1-15; default 010000)\n"
@@ -165,6 +187,8 @@ namespace
                      "  --irq-handler ADDR the image's IRQ handler (hex, 24 bits), JML'd to from the native IRQ\n"
                      "                     vector; it returns by RTI. Needed with --irq.\n"
                      "  --profile FILE     write the run's cycle profile to FILE (doc/guide/profile.md)\n"
+                     "  --chipset REV      the OO-2's north bridge too, revision 6 or 7 (7: the multiply and divide\n"
+                     "                     unit); not with --irq\n"
                      "Without --irq, any IRQ, NMI, BRK or COP traps (exit 255).\n");
         return EXIT_ERROR;
     }
@@ -597,6 +621,7 @@ int main(int argc, char **argv)
     uint32_t load = 0x010000;
     uint64_t irq_at = NO_IRQ, irq_every = 0;
     uint32_t irq_handler = NO_HANDLER;
+    unsigned chipset = 0; // --chipset's revision; 0: no bridge
     std::string image, profile;
     std::vector<std::string> args;
     for (int i = 1; i < argc; ++i)
@@ -641,6 +666,12 @@ int main(int argc, char **argv)
             if (profile.empty())
                 return usage();
         }
+        else if (a == "--chipset" && i + 1 < argc)
+        {
+            if (!parse(argv[++i], 10, 7, v) || v < 6)
+                return usage();
+            chipset = unsigned(v);
+        }
         else if (a == "--version")
         {
             std::fprintf(stderr, "run816 (oocc): ooe-6502 %s, test API %s\n", OOE6502_PIN,
@@ -661,6 +692,9 @@ int main(int argc, char **argv)
         return usage();
     // --irq and --irq-handler go together; --irq-every only with them
     if ((irq_at == NO_IRQ) != (irq_handler == NO_HANDLER) || (irq_every != 0 && irq_at == NO_IRQ))
+        return usage();
+    // the bridge answers the native IRQ vector's fetch itself
+    if (chipset && irq_at != NO_IRQ)
         return usage();
     if (load < 0x010000 || load > 0x0FFFFF)
     {
@@ -692,7 +726,8 @@ int main(int argc, char **argv)
     }
     const std::string dir = tmp, machine = dir + "/run816.machine", romfile = dir + "/run816.rom";
     const std::vector<uint8_t> rom = rom_for(load, irq_handler);
-    const bool written = write_bytes(machine, MACHINE, std::strlen(MACHINE)) &&
+    const std::string text = machine_for(chipset);
+    const bool written = write_bytes(machine, text.data(), text.size()) &&
                          write_bytes(romfile, rom.data(), rom.size());
     Profiler profiler; // before the Rig: it must outlive the machine it watches
     Rig rig;

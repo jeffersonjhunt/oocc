@@ -6,18 +6,251 @@
 ; DBR, S and r3 (the code generator's hold register). Division by 0 gives a quotient of $FFFF and the dividend as
 ; the remainder; C leaves it undefined. This lives here, beside crt0, until C1(e) builds the library.
 
+;
+; oocc#293: assembled with OOCC_MULDIV defined, lib/muldiv.lib's module, the same helpers on the NorthBridge's
+; multiply and divide unit (oo-2's hw/design.md, "Revision 7: the multiplier and divider"), for what still calls a
+; helper in a program built with -muldiv (the library's own code, assembly): the same registers in and out, the same
+; scratch, the same results bit for bit (the signs kept here, as below; a divisor of 0 is the unit's own answer,
+; the dividend's high half being 0). Each operation's stores and loads run with interrupts off on this CPU (PHP,
+; SEI ... PLP), so nothing saves the unit. It exports __oocc_muldiv, which every -muldiv module imports, and forces
+; in the 64-bit helpers' unit versions (rt816ll.s's, __oocc_muldiv_ll) and the start-up check (mdstart.s's
+; constructor, __oomuldiv); and oocc_muldiv_check(), the check itself, which a freestanding image calls.
+
         .setcpu "65816"
         .a16
         .i16
         .export n816_mul16, n816_udiv16, n816_umod16, n816_sdiv16, n816_smod16
         .export n816_mul32, n816_udiv32, n816_umod32, n816_sdiv32, n816_smod32
         .export __callr0
+.ifdef OOCC_MULDIV
+        .export __oocc_muldiv : absolute = 1
+        .export _oocc_muldiv_check
+        .forceimport __oocc_muldiv_ll, __oomuldiv
+.endif
 
 r0      = $00
 r1      = $04
 r2      = $08
 
         .segment "LIBCODE"     ; the library's code: bank 2 (run816.cfg)
+
+.ifdef OOCC_MULDIV
+        .include "muldiv/md.inc"
+
+; int oocc_muldiv_check(void): 0 if the chipset has the unit, NB_ID $D7 to $DF (revision 7 or later), else 1. A
+; bridge before revision 7 reads $D5 or $D6, and a machine with none (run816 without --chipset) reads no $Dx.
+_oocc_muldiv_check:
+        sep     #$20
+        lda     f:NB_ID
+        rep     #$20
+        and     #$00FF
+        cmp     #$00D7
+        bcc     @no
+        cmp     #$00E0
+        bcs     @no
+        lda     #$0000
+        rtl
+@no:    lda     #$0001
+        rtl
+
+; 16 bits: A op r0. MD16 OP: the unsigned operation on A (the dividend or multiplicand) and r0; its result in A
+.macro  MD16    op
+        php
+        sei
+        sta     f:NB_MDA
+.if op <> MD_MUL
+        lda     #$0000                  ; the dividend's high half
+        sta     f:NB_MDA+2
+        lda     #NB_MD_W16 | NB_MD_DIV
+.else
+        lda     #NB_MD_W16 | NB_MD_MUL
+.endif
+        sta     f:NB_MDCTL
+        lda     r0
+        sta     f:NB_MDB                ; $110, then $111: it starts
+.if op = MD_MOD
+        lda     f:NB_MDREM
+.else
+        lda     f:NB_MDQ
+.endif
+        plp
+.endmacro
+
+n816_mul16:
+        MD16    MD_MUL
+        rtl
+
+n816_udiv16:
+        MD16    MD_DIV
+        rtl
+
+n816_umod16:
+        MD16    MD_MOD
+        rtl
+
+n816_sdiv16:
+        jsr     sprep
+        MD16    MD_DIV
+        ldx     r2+2
+        jmp     sfix16q
+
+n816_smod16:
+        jsr     sprep
+        MD16    MD_MOD
+        ldx     r2+2
+        jmp     sfix16r
+
+; Make A and r0 positive; r2+2 bit 0: negate the quotient, bit 1: negate the remainder (the soft helpers' sprep)
+sprep:  stz     r2+2
+        cmp     #$8000
+        bcc     @a
+        eor     #$FFFF
+        inc     a
+        ldx     #$0003
+        stx     r2+2
+@a:     tay
+        lda     r0
+        bpl     @b
+        eor     #$FFFF
+        inc     a
+        sta     r0
+        lda     r2+2
+        eor     #$0001
+        sta     r2+2
+@b:     tya
+        rts
+
+; A negated if X's bit 0 (the quotient's) or bit 1 (the remainder's) is set
+sfix16q:
+        cpx     #$0000
+        beq     @pos
+        cpx     #$0002
+        beq     @pos
+        eor     #$FFFF
+        inc     a
+@pos:   rtl
+
+sfix16r:
+        cpx     #$0002
+        bcc     @pos
+        eor     #$FFFF
+        inc     a
+@pos:   rtl
+
+; 32 bits: A/X op r0. MD32 OP: the unsigned operation on A/X and r0; its result in A/X
+.macro  MD32    op
+        php
+        sei
+        sta     f:NB_MDA
+        txa
+        sta     f:NB_MDA+2
+.if op <> MD_MUL
+        lda     #$0000                  ; the dividend's high half
+        sta     f:NB_MDA+4
+        sta     f:NB_MDA+6
+        lda     #NB_MD_W32 | NB_MD_DIV
+.else
+        lda     #NB_MD_W32 | NB_MD_MUL
+.endif
+        sta     f:NB_MDCTL
+        lda     r0
+        sta     f:NB_MDB
+        lda     r0+2
+        sta     f:NB_MDB+2              ; $113 last: it starts
+.if op = MD_MOD
+        lda     f:NB_MDREM+2
+        tax
+        lda     f:NB_MDREM
+.else
+        lda     f:NB_MDQ+2
+        tax
+        lda     f:NB_MDQ
+.endif
+        plp
+.endmacro
+
+n816_mul32:
+        MD32    MD_MUL
+        rtl
+
+n816_udiv32:
+        MD32    MD_DIV
+        rtl
+
+n816_umod32:
+        MD32    MD_MOD
+        rtl
+
+n816_sdiv32:
+        jsr     sprep32
+        phy
+        lda     r2
+        ldx     r2+2
+        MD32    MD_DIV
+        ply
+        cpy     #$0000
+        beq     @pos
+        cpy     #$0002
+        beq     @pos
+        jmp     neg32
+@pos:   rtl
+
+n816_smod32:
+        jsr     sprep32
+        phy
+        lda     r2
+        ldx     r2+2
+        MD32    MD_MOD
+        ply
+        cpy     #$0002
+        bcs     neg32
+        rtl
+
+; A/X = -A/X
+neg32:  eor     #$FFFF
+        clc
+        adc     #$0001
+        tay
+        txa
+        eor     #$FFFF
+        adc     #$0000
+        tax
+        tya
+        rtl
+
+; r2 = |A/X|, r0 = |r0|; Y bit 0: negate the quotient, bit 1: negate the remainder (the soft helpers' sprep32)
+sprep32:
+        sta     r2
+        stx     r2+2
+        ldy     #$0000
+        cpx     #$8000
+        bcc     @a
+        lda     r2
+        eor     #$FFFF
+        clc
+        adc     #$0001
+        sta     r2
+        lda     r2+2
+        eor     #$FFFF
+        adc     #$0000
+        sta     r2+2
+        ldy     #$0003
+@a:     lda     r0+2
+        bpl     @b
+        lda     r0
+        eor     #$FFFF
+        clc
+        adc     #$0001
+        sta     r0
+        lda     r0+2
+        eor     #$FFFF
+        adc     #$0000
+        sta     r0+2
+        tya
+        eor     #$0001
+        tay
+@b:     rts
+.else
 
 ; A = A * r0 (the low 16 bits, the same signed or not). A pass for each bit of the multiplier, up to its highest
 ; set: the smaller operand is the multiplier (oocc#92), so an operand below 256 takes 8 passes at most.
@@ -350,6 +583,7 @@ n816_smod32:
 @pos:   lda     r1
         ldx     r1+2
         rtl
+.endif
 ;
 ; Calls through a pointer (C1(d))
 ;

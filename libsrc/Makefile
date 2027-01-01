@@ -22,6 +22,11 @@
 #   far/                    1.5: <far.h>'s _fmemchr() to _fstrstr(), LARGE's routines for MEDIUM; far/large/, LARGE's
 #   oo2/                    C2: the OO-2's startup and system layer, for images its ROM monitor calls
 #   oodos/                  C6(a): OODOS 2.x's startup, system layer, heap and fopen modes, for cl65 -t oodos
+#   muldiv/                 oocc#293: -muldiv's start-up check (mdstart.s, in lib/muldiv.lib) and its failure's
+#                           message (mdfail.c, in each target's library)
+#
+# lib/muldiv.lib (oocc#293) is -muldiv's, for every target and model: rt816.s and rt816ll.s on the NorthBridge's
+# multiply and divide unit, and the start-up check (below).
 #
 # ../cfg/run816.cfg, ld65's configuration for run816, is copied beside the library as lib/run816.cfg; the OO-2's
 # configs are in ../cfg too. ld65 finds them by name in cfg/ (beside its bin/, or installed in share/oocc/cfg).
@@ -73,6 +78,9 @@ CFGD    := $(TOP)/lib/oodos.cfg
 CFGDB   := $(TOP)/lib/oodos-bank.cfg
 LIB2L   := $(TOP)/lib/oo2-large.lib
 CFG2L   := $(TOP)/lib/oo2-large.cfg
+# -muldiv's (oocc#293): model-free, one for every target and model
+WRKMD   := $(TOP)/libwrk/muldiv
+LIBMD   := $(TOP)/lib/muldiv.lib
 # The freestanding ones (plans/oodos-kernel-asks.md), LARGE's and MEDIUM's
 WRKF    := $(TOP)/libwrk/oocc-free-large
 LIBF    := $(TOP)/lib/oocc-free-large.lib
@@ -116,7 +124,8 @@ C_SRCS :=                                                                       
     $(wildcard cc65/*.c)                                                                                      \
     $(wildcard time/*.c)                                                                                      \
     $(wildcard conio/*.c)                                                                                     \
-    $(wildcard objc/*.c)
+    $(wildcard objc/*.c)                                                                                      \
+    $(wildcard muldiv/*.c)
 
 # Objective-C's (oocc#188): the Foundation's classes, NSObject and NSAutoreleasePool, a module each
 M_SRCS := $(wildcard objc/*.m)
@@ -145,7 +154,7 @@ vpath %.m objc
 
 lib: all
 
-all: $(LIB) $(CFG) $(LIB2) $(CFG2) $(LIBL) $(CFGL) $(LIB2L) $(CFG2L) $(LIBD) $(CFGD) $(CFGDB) $(LIBF) $(LIBFM)
+all: $(LIB) $(CFG) $(LIB2) $(CFG2) $(LIBL) $(CFGL) $(LIB2L) $(CFG2L) $(LIBD) $(CFGD) $(CFGDB) $(LIBF) $(LIBFM) $(LIBMD)
 
 # The model-free objects
 $(RT_OBJ): rt816.s Makefile | $(WRK)
@@ -156,6 +165,30 @@ $(RTLL_OBJ): rt816ll.s Makefile | $(WRK)
 
 $(BIOS_OBJ): oo2/bios.s Makefile | $(WRK2)
 	$(CA65) -o $@ $<
+
+# -muldiv's library (oocc#293), model-free: rt816.s and rt816ll.s assembled with OOCC_MULDIV, the same helpers on the
+# NorthBridge's multiply and divide unit, and the start-up check's constructor (muldiv/mdstart.s). cl65 -muldiv links
+# it before the target's library, so a helper's call meets these and the target's rt816 and rt816ll are never linked:
+# each unit module exports what its plain one does, and one module of it, forced by the compiler's import of
+# __oocc_muldiv, forces in the others. The check's failure, _oocc_muldiv_fail, is each target library's own
+# (muldiv/mdfail.c, built with the rest of the C; the freestanding ones', free/mdfail.s).
+MD_OBJS := $(addprefix $(WRKMD)/,rt816.o rt816ll.o mdstart.o)
+
+$(WRKMD)/rt816.o: rt816.s muldiv/md.inc Makefile | $(WRKMD)
+	$(CA65) -D OOCC_MULDIV=1 -o $@ $<
+
+$(WRKMD)/rt816ll.o: rt816ll.s muldiv/md.inc Makefile | $(WRKMD)
+	$(CA65) -D OOCC_MULDIV=1 -o $@ $<
+
+$(WRKMD)/mdstart.o: muldiv/mdstart.s Makefile | $(WRKMD)
+	$(CA65) -o $@ $<
+
+$(LIBMD): $(MD_OBJS) | $(TOP)/lib
+	$(RM) $@
+	$(AR65) a $@ $^
+
+$(WRKMD):
+	mkdir -p $@
 
 # MODEL_RULES W, W2, LIB, CFG, LIB2, CFG2, CFGSRC, CFG2SRC, CC65FLAGS, CA65FLAGS: one model's two libraries, their
 # objects in W (run816's and the shared ones) and W2 (the OO-2's), and their link configurations
@@ -316,9 +349,9 @@ FREE_STRING := memchr memcmp memcpy memmove memset strcat strchr strcmp strcoll 
                strncmp strncpy strnlen_s strpbrk strrchr strspn strstr strxfrm
 FREE_FAR := $(notdir $(basename $(wildcard far/large/_f*.s)))
 FREE_OBJS := $(addprefix $(WRKL)/,$(addsuffix .o,$(FREE_STRING) $(FREE_FAR))) $(RT_OBJ) $(RTLL_OBJ) $(WRKF)/model.o \
-             $(WRKF)/llhooks.o
+             $(WRKF)/llhooks.o $(WRKF)/mdfail.o
 FREE_OBJS_M := $(addprefix $(WRK)/,$(addsuffix .o,$(FREE_STRING) $(FREE_FAR))) $(RT_OBJ) $(RTLL_OBJ) $(WRKFM)/model.o \
-               $(WRKF)/llhooks.o
+               $(WRKF)/llhooks.o $(WRKF)/mdfail.o
 
 $(LIBF): $(FREE_OBJS) Makefile | $(TOP)/lib
 	$(RM) $@
@@ -336,6 +369,10 @@ $(WRKFM)/model.o: free/model-medium.s Makefile | $(WRKFM)
 
 # The long long imports' stand-ins (oocc#216), model-free: one object for both
 $(WRKF)/llhooks.o: free/llhooks.s Makefile | $(WRKF)
+	$(CA65) -o $@ $<
+
+# -muldiv's check's failure in a freestanding image (oocc#293), model-free
+$(WRKF)/mdfail.o: free/mdfail.s Makefile | $(WRKF)
 	$(CA65) -o $@ $<
 
 $(WRKF) $(WRKFM):

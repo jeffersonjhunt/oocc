@@ -11,6 +11,10 @@
 # threads-card-src.pin), its kit, and its kernel's labels (ci/fetch-card.sh --labels), on two CPUs (CPU 1 on, oocc
 # issue 255). No test uses time: they wait on holds, lines and the program's thread records asleep.
 #
+# oocc#293, -muldiv: MDTEST.816 (mdtest.c, built with -muldiv) on the same volume and card, for muldiv_two_cpus on
+# kit oo2/0.17's machine (revision 7's north bridge, with the multiply and divide unit; two CPUs) and
+# muldiv_needs_rev7 on kit oo2/0.16's (revision 6's, without it), each said by the harness with what it guards.
+#
 # Usage: test/oodos/threads.sh BINDIR [OUTDIR]     OUTDIR keeps the harness's output
 set -e
 export SOURCE_DATE_EPOCH="${SOURCE_DATE_EPOCH:-1796385600}"
@@ -44,12 +48,15 @@ cmake -S "$H" -B "$W/harness" -DCMAKE_BUILD_TYPE=Release -Dooe-6502_DIR="$OOE/bu
     "$OOFS"/lib/*.c "$OOFS"/host/*.c
 
 "$BIN/cl65" -t oodos -O -o "$W/THTEST.816" "$H/thtest.c" "$H/thold.s"
+"$BIN/cl65" -t oodos -O -muldiv -o "$W/MDTEST.816" "$H/mdtest.c"
 V=$W/TESTS.IMG
 "$W/mkfs.oofs" -q -s 1024K -b 1024 -n 2048 -L Tests -T 2026-12-04T12:00:00 "$V"
 "$W/oofs" "$V" mkdir :/DIR
 "$W/oofs" "$V" cp "$W/THTEST.816" :/THTEST.816
+"$W/oofs" "$V" cp "$W/MDTEST.816" :/MDTEST.816
 
-"$W/harness/oodosthreads" "$OOE/$KIT" "$CARD" "$V" "$LBL" >"$OUT/threads.txt" 2>&1 && rc=0 || rc=$?
+"$W/harness/oodosthreads" "$OOE/$KIT" "$CARD" "$V" "$LBL" "$OOE/oo2/0.17" "$OOE/oo2/0.16" >"$OUT/threads.txt" 2>&1 &&
+    rc=0 || rc=$?
 cat "$OUT/threads.txt"
 [ $rc -eq 0 ] || { echo "threads: FAIL (the harness's exit $rc)"; exit 1; }
 echo "threads: passed"

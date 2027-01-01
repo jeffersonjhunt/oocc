@@ -65,6 +65,7 @@ extern unsigned         CodeBankLimit;          /* oocc: natively, a code segmen
 extern char*            OptOffList;             /* oocc#128: --opt-off's step names, or 0 */
 extern unsigned char    ObjC;                   /* oocc#185: Objective-C mode (a .m file, or --objc) */
 extern unsigned char    FarRodata;              /* oocc#265: --far-rodata, read-only data outside the data bank */
+extern unsigned char    MulDiv;                 /* oocc#293: -muldiv, the NorthBridge's multiply and divide unit */
 
 /* Stackable options */
 extern IntStack         WritableStrings;        /* Literal strings are r/w */

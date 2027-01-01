@@ -269,7 +269,7 @@ if native_lib; then
 fi
 # MEDIUM's runs (the default model, OOCC_MODEL=medium), then the OO-2's and OODOS's, then MEDIUM's again with -O, then
 # LARGE's, plain and -O
-section "MEDIUM: OOCC_MODEL=medium" medium native run val ooclib ref misc free irq split diff
+section "MEDIUM: OOCC_MODEL=medium" medium native run val ooclib ref misc free irq split muldiv diff
 when native run env OOCC_MODEL=medium sh test/oocc/run.sh "$RUN816" bin
 when native val env OOCC_MODEL=medium sh test/oocc/val.sh "$RUN816" bin
 when native ooclib env OOCC_MODEL=medium sh test/oocc/ooclib.sh "$RUN816" bin
@@ -283,6 +283,8 @@ when native free env OOCC_MODEL=medium sh test/oocc/free/run.sh "$RUN816" bin
 when native irq env OOCC_MODEL=medium sh test/oocc/irq/run.sh "$RUN816" bin
 # a file with more code than a bank, split across banks (plans/code-split.md)
 when native split env OOCC_MODEL=medium sh test/oocc/split.sh "$RUN816" bin
+# -muldiv (oocc#293): the NorthBridge's multiply and divide unit against the software helpers, under run816 --chipset
+when native muldiv env OOCC_MODEL=medium sh test/oocc/muldiv/run.sh "$RUN816" bin
 # -O against no -O over generated programs: it builds both ways itself, so it isn't run again below
 when diff diff env OOCC_MODEL=medium sh test/oocc/diff.sh "$RUN816" bin
 section "the OO-2 under its ROM monitor (C2), MEDIUM" medium oo2 oo2-lib oo2-s1
@@ -305,7 +307,8 @@ when oodos oodos-env sh test/oodos/env.sh bin
 # three steps with no paths, and run
 when oodos oodos-env sh test/oodos/lib.sh bin
 # C11's threads and the thread-safe library (oocc#254), the threads design's tests 13 to 15, on OODOS 2.17's beta card
-# (test/oodos/threads-card.pin), one CPU
+# (test/oodos/threads-card.pin), one CPU; and -muldiv's on two CPUs on kit oo2/0.17's machine, and its start-up check on
+# kit oo2/0.16's (oocc#293)
 when oodos oodos-threads sh test/oodos/threads.sh bin
 # <oodos.h> beside the pinned oodos's os.h (plans/oodos-kernel-asks.md)
 when oodos oodos-osh sh test/oodos/osh.sh bin
@@ -323,7 +326,8 @@ when oodos oodos-prof sh test/oodos/profile.sh bin
 # about 10 minutes on the x86-64 build host's 4 CPUs). The whole runs at the desk, which is arm64 (oocc issue 286).
 case $(uname -m) in x86_64 | amd64) OODOS_SAMPLE=4 ;; *) OODOS_SAMPLE=1 ;; esac
 when oodos-suites oodos-suites env OOCC_OODOS_SAMPLE=$OODOS_SAMPLE sh test/oodos/suites.sh bin
-section "MEDIUM again, optimised: OOCC_OPT=-O (C3(c))" medium native run val ooclib ref misc free irq split oo2 oo2-lib
+section "MEDIUM again, optimised: OOCC_OPT=-O (C3(c))" medium native run val ooclib ref misc free irq split muldiv oo2 \
+    oo2-lib
 when native run env OOCC_MODEL=medium OOCC_OPT=-O sh test/oocc/run.sh "$RUN816" bin
 when native val env OOCC_MODEL=medium OOCC_OPT=-O sh test/oocc/val.sh "$RUN816" bin
 when native ooclib env OOCC_MODEL=medium OOCC_OPT=-O sh test/oocc/ooclib.sh "$RUN816" bin
@@ -332,9 +336,10 @@ when native misc env OOCC_MODEL=medium OOCC_OPT=-O sh test/oocc/misc.sh "$RUN816
 when native free env OOCC_MODEL=medium OOCC_OPT=-O sh test/oocc/free/run.sh "$RUN816" bin
 when native irq env OOCC_MODEL=medium OOCC_OPT=-O sh test/oocc/irq/run.sh "$RUN816" bin
 when native split env OOCC_MODEL=medium OOCC_OPT=-O sh test/oocc/split.sh "$RUN816" bin
+when native muldiv env OOCC_MODEL=medium OOCC_OPT=-O sh test/oocc/muldiv/run.sh "$RUN816" bin
 when oo2 oo2-lib env OOCC_MODEL=medium OOCC_OPT=-O sh test/oo2/lib.sh bin
-section "LARGE: OOCC_MODEL=large (C4(c))" large native run val ooclib ref misc large free irq split oo2 oo2-lib \
-    oo2-s1 diff
+section "LARGE: OOCC_MODEL=large (C4(c))" large native run val ooclib ref misc large free irq split muldiv oo2 \
+    oo2-lib oo2-s1 diff
 when native free env OOCC_MODEL=large sh test/oocc/free/link.sh bin
 for o in "" -O; do
     when native run env OOCC_MODEL=large OOCC_OPT="$o" sh test/oocc/run.sh "$RUN816" bin
@@ -347,6 +352,7 @@ for o in "" -O; do
     when native free env OOCC_MODEL=large OOCC_OPT="$o" sh test/oocc/free/run.sh "$RUN816" bin
     when native irq env OOCC_MODEL=large OOCC_OPT="$o" sh test/oocc/irq/run.sh "$RUN816" bin
     when native split env OOCC_MODEL=large OOCC_OPT="$o" sh test/oocc/split.sh "$RUN816" bin
+    when native muldiv env OOCC_MODEL=large OOCC_OPT="$o" sh test/oocc/muldiv/run.sh "$RUN816" bin
     when oo2 oo2-lib env OOCC_MODEL=large OOCC_OPT="$o" sh test/oo2/lib.sh bin
 done
 # oodos's S1 trial built large (C4(d)): it always compiles with -O, so once

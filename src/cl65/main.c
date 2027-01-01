@@ -146,6 +146,7 @@ static const char* FullDepName = 0;
 
 /* Name of the target specific runtime library */
 static char* TargetLib   = 0;
+static int   MulDiv      = 0;   /* oocc#293: -muldiv, and lib/muldiv.lib linked */
 static int   NoTargetLib = 0;
 
 
@@ -514,9 +515,21 @@ static void Link (void)
         CmdSetTarget (&LD65, Target);
     }
 
-    /* Add all object files as parameters */
+    /* Add all object files as parameters. oocc#293: with -muldiv,
+    ** muldiv.lib goes after the objects and before the first library (the
+    ** target's, or a library named here, as a run816 program names its own),
+    ** so that the runtime helpers' calls meet its unit versions first
+    */
     for (I = 0; I < LD65.FileCount; ++I) {
+        if (MulDiv == 1 && GetTypeOfFile (LD65.Files [I]) == FILETYPE_LIB) {
+            CmdAddArg (&LD65, "muldiv.lib");
+            MulDiv = 2;
+        }
         CmdAddArg (&LD65, LD65.Files [I]);
+    }
+    if (MulDiv == 1) {
+        CmdAddArg (&LD65, "muldiv.lib");
+        MulDiv = 2;
     }
 
     /* Add the target library if it is not disabled. oocc: target none has
@@ -737,6 +750,7 @@ static void Usage (void)
             "  -j\t\t\t\tDefault characters are signed\n"
             "  -l name\t\t\tCreate an assembler listing file\n"
             "  -m name\t\t\tCreate a map file\n"
+            "  -muldiv\t\t\tMultiply and divide on the NorthBridge's unit (oocc)\n"
             "  -o name\t\t\tName the output file\n"
             "  -t sys\t\t\tSet the target system\n"
             "  -u sym\t\t\tForce an import of symbol 'sym'\n"
@@ -1506,8 +1520,14 @@ int main (int argc, char* argv [])
                     break;
 
                 case 'm':
-                    /* Create a map file (linker) */
-                    OptMapFile (Arg, GetArg (&I, 2));
+                    if (strcmp (Arg, "-muldiv") == 0) {
+                        /* oocc#293: the compiler's, and muldiv.lib linked */
+                        CmdAddArg (&CC65, Arg);
+                        MulDiv = 1;
+                    } else {
+                        /* Create a map file (linker) */
+                        OptMapFile (Arg, GetArg (&I, 2));
+                    }
                     break;
 
                 case 'o':

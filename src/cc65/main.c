@@ -100,6 +100,7 @@ static void Usage (void)
             "  -g\t\t\t\tAdd debug info to object file\n"
             "  -h\t\t\t\tHelp (this text)\n"
             "  -j\t\t\t\tDefault characters are signed\n"
+            "  -muldiv\t\t\tMultiply and divide on the NorthBridge's unit (oocc)\n"
             "  -o name\t\t\tName the output file\n"
             "  -t sys\t\t\tSet the target system\n"
             "  -v\t\t\t\tIncrease verbosity\n"
@@ -810,6 +811,15 @@ int main (int argc, char* argv[])
                     OptSignedChars (Arg, 0);
                     break;
 
+                case 'm':
+                    /* oocc#293: -muldiv, the one option of this letter */
+                    if (strcmp (Arg, "-muldiv") == 0) {
+                        MulDiv = 1;
+                    } else {
+                        UnknownOption (Arg);
+                    }
+                    break;
+
                 case 'o':
                     SetOutputName (GetArg (&I, 2));
                     break;
@@ -957,6 +967,12 @@ int main (int argc, char* argv[])
         DefineNumericMacro ("__OOCC_MEDIUM__", 1);
     }
     DefineCpuMacros ();
+    /* oocc#293: a program built for the NorthBridge's multiply and divide
+    ** unit (chipset revision 7) says so
+    */
+    if (MulDiv) {
+        DefineNumericMacro ("__OOCC_MULDIV__", 1);
+    }
 
     /* The memory model is near: natively, every call is JSL whatever it is,
     ** and -mm went (plans/cleanup-after-1.0.md, item 5)

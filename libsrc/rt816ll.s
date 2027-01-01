@@ -13,8 +13,15 @@
         .setcpu "65816"
         .a16
         .i16
+; oocc#293: assembled with OOCC_MULDIV defined, lib/muldiv.lib's module (rt816.s has the why): the multiply and the
+; unsigned divide on the NorthBridge's unit, at 64 bits, with interrupts off from the first store to the last load;
+; the shifts and the signs as here. It exports __oocc_muldiv_ll, which rt816.s's unit module forces in.
+
         .export n816_shl64, n816_shr64, n816_sar64
         .export n816_mul64, n816_udiv64, n816_umod64, n816_sdiv64, n816_smod64
+.ifdef OOCC_MULDIV
+        .export __oocc_muldiv_ll : absolute = 1
+.endif
 
 r0      = $00
 r1      = $04
@@ -95,6 +102,79 @@ shr:    and     #$003F
         bne     @bit
 @done:  rtl
 
+.ifdef OOCC_MULDIV
+        .include "muldiv/md.inc"
+
+; The unit's A = r0:r1 (its low 64 bits; a divide's high 64 are 0), B = rq: B's high byte, last, starts it. MDCTL
+; first, with interrupts off (the caller's PHP and SEI)
+.macro  MDOPS   ctl
+        lda     #ctl
+        sta     f:NB_MDCTL
+        lda     r0
+        sta     f:NB_MDA
+        lda     r0+2
+        sta     f:NB_MDA+2
+        lda     r1
+        sta     f:NB_MDA+4
+        lda     r1+2
+        sta     f:NB_MDA+6
+.if ctl & NB_MD_DIV
+        lda     #$0000
+        sta     f:NB_MDA+8
+        sta     f:NB_MDA+10
+        sta     f:NB_MDA+12
+        sta     f:NB_MDA+14
+.endif
+        lda     rq
+        sta     f:NB_MDB
+        lda     rq+2
+        sta     f:NB_MDB+2
+        lda     rq+4
+        sta     f:NB_MDB+4
+        lda     rq+6
+        sta     f:NB_MDB+6
+.endmacro
+
+; rq = r0:r1 * rq, the low 64 bits, signed and unsigned alike
+n816_mul64:
+        php
+        sei
+        MDOPS   NB_MD_W64 | NB_MD_MUL
+        lda     f:NB_MDP
+        sta     rq
+        lda     f:NB_MDP+2
+        sta     rq+2
+        lda     f:NB_MDP+4
+        sta     rq+4
+        lda     f:NB_MDP+6
+        sta     rq+6
+        plp
+        rtl
+
+; r0:r1 = r0:r1 / rq, r2:r3 = r0:r1 % rq, unsigned. A divisor of 0: the quotient all ones and the dividend the
+; remainder, the unit's answer (its dividend's high half is 0), as the loop's below
+udiv:   php
+        sei
+        MDOPS   NB_MD_W64 | NB_MD_DIV
+        lda     f:NB_MDQ
+        sta     r0
+        lda     f:NB_MDQ+2
+        sta     r0+2
+        lda     f:NB_MDQ+4
+        sta     r1
+        lda     f:NB_MDQ+6
+        sta     r1+2
+        lda     f:NB_MDREM
+        sta     r2
+        lda     f:NB_MDREM+2
+        sta     r2+2
+        lda     f:NB_MDREM+4
+        sta     r3
+        lda     f:NB_MDREM+6
+        sta     r3+2
+        plp
+        rts
+.else
 ; rq = r0:r1 * rq, the low 64 bits, signed and unsigned alike: shift and add. The multiplier, rq, is shifted
 ; right a bit a pass until it is 0, so a small one takes few passes; the multiplicand, r0:r1, left; the product
 ; is built in r2:r3.
@@ -216,6 +296,8 @@ udiv:   lda     rq                      ; a divisor of 0 (code review CR-2): the
 @next:  dey
         bne     @loop
         rts
+
+.endif
 
 ; The 8 bytes at X on the direct page = their negation
 negx:   sec

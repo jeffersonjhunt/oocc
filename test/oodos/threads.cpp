@@ -5,7 +5,7 @@
  *        oocs wiki's "OODOS threads and OOGS jobs", section 10), and two from the review of pull request 258,
  *        against ooe-6502's test API.
  *
- *   oodosthreads KIT CARD VOLUME BOOT.lbl
+ *   oodosthreads KIT CARD VOLUME BOOT.lbl [KIT17 KIT16]
  *
  * CARD is OODOS's card with threads (test/oodos/threads-card.pin), VOLUME an OOFS image holding THTEST.816
  * (thtest.c with thold.s) and a folder DIR, added to the card's FAT side as TESTS.IMG in memory, as harness.cpp adds
@@ -20,6 +20,10 @@
  * issue 255): kit oo2/0.16, the dual-816 card's, with the rig's CPU 1 switch on (set_cpu1), each boot checked to
  * have CPU 1 running; at the end, how often each CPU was seen in THTEST's code, and with how many threads' direct
  * pages, is said (not checked: where a thread runs is OODOS's to choose).
+ *
+ * oocc#293: with KIT17 and KIT16 (kits oo2/0.17 and oo2/0.16), and MDTEST.816 (mdtest.c, built with -muldiv) on the
+ * volume, muldiv_two_cpus on KIT17's machine, revision 7's north bridge with the multiply and divide unit, and
+ * muldiv_needs_rev7 on KIT16's, revision 6's without it, CPU 1 on in both.
  *
  * Exit 0 if every test passed; 1 if not, each failure said; 2 for a bad argument.
  */
@@ -111,7 +115,7 @@ namespace
         return "";
     }
 
-    std::string kit, labels;
+    std::string kit, labels, kit17, kit16;
     std::vector<uint8_t> card, vol;
     int failures = 0;
 
@@ -129,6 +133,8 @@ namespace
         std::string out, why;
         uint32_t k_procs = 0, at = 0, hold = 0, code = 0;
         unsigned id = 0;
+        unsigned seen[2] = {0, 0}; ///< this run's looks that found each CPU in the program's code bank
+        bool thtest = true;        ///< THTEST's run, counted in looks, in_code and pages
 
         /// COM1's new output, and a look at where each CPU is (once THTEST's code bank is known)
         void take()
@@ -139,11 +145,15 @@ namespace
             for (unsigned c = 0; c < 2; ++c)
             {
                 const auto &g = rig->regs816(c);
-                ++looks[c];
+                looks[c] += thtest;
                 if (g.pbr == (code >> 16))
                 {
-                    ++in_code[c];
-                    pages[c].insert(g.d);
+                    ++seen[c];
+                    if (thtest)
+                    {
+                        ++in_code[c];
+                        pages[c].insert(g.d);
+                    }
                 }
             }
         }
@@ -206,12 +216,13 @@ namespace
         }
         void release(unsigned n) { rig->poke_physical(hold + n, 1); }
 
-        bool start(const std::string &name)
+        /// A machine of kit `with` booted to COM1's shell in T:/, the volume mounted, and `command` typed
+        bool boot(const std::string &with, const std::string &command)
         {
             rig = std::make_unique<Rig>();
             rig->set_cpu1(true);    // the dual-816 card's CPU 1 fitted and run (oocc issue 255; kit oo2/0.16)
             media = std::make_shared<ooe::emu::MemoryMedia>(card, "card");
-            if (!rig->load_kit(kit) || !rig->insert_sd(media) || !rig->add_labels(labels))
+            if (!rig->load_kit(with) || !rig->insert_sd(media) || !rig->add_labels(labels))
                 return why = rig->error(), false;
             const auto k = rig->label_long("k_procs");
             if (!k)
@@ -229,7 +240,14 @@ namespace
             if (!said("T:/> ", 10))
                 return false;
             out.clear();
-            rig->type("THTEST " + name + "\r");
+            rig->type(command + "\r");
+            return true;
+        }
+
+        bool start(const std::string &name)
+        {
+            if (!boot(kit, "THTEST " + name))
+                return false;
             const size_t f = line("thtest: id ", 60);
             if (f == std::string::npos)
                 return false;
@@ -350,14 +368,59 @@ namespace
                         r.said("T:/> ");
         report("stream_reads_are_locked", ok, r);
     }
+
+    /// oocc#293's line from a -muldiv program on a chipset without the unit
+    const char *const NEEDS_REV7 = "this program needs the NorthBridge multiplier: chipset revision 7 or later\r\n";
+
+    /// oocc#293, muldiv_two_cpus. MDTEST (mdtest.c, built with -muldiv) on kit oo2/0.17's machine, revision 7's north
+    /// bridge with the multiply and divide unit, CPU 1 on: four threads multiply and divide at 16, 32 and 64 bits,
+    /// each on operands of its own, and check every result by additions alone, 216,000 of them; none may be wrong,
+    /// and both CPUs must have been seen in MDTEST's code (else the run shows nothing of two CPUs at once). Fails if:
+    /// a thread gets another's result, from the other CPU's unit (one copy for both) or from another thread's
+    /// operation on its own CPU coming between its stores and its loads (the sequence not under PHP/SEI ... PLP).
+    void muldiv_two_cpus()
+    {
+        Run r;
+        size_t f = std::string::npos;
+        r.thtest = false;
+        const bool ok =
+            r.boot(kit17, "MDTEST") && (f = r.line("mdtest: id ", 60)) != std::string::npos &&
+            std::sscanf(r.out.c_str() + f, "mdtest: id %u code=0x%x", &r.id, &r.code) == 2 &&
+            r.said("mdtest: done\r\n", 600) &&
+            (r.out.find("mdtest: 0 wrong of 216000\r\n") != std::string::npos || (r.why = "a wrong result", false)) &&
+            r.said("T:/> ") &&
+            ((r.seen[0] && r.seen[1]) || (r.why = "CPU 0 seen in MDTEST's code " + std::to_string(r.seen[0]) +
+                                                      " times, CPU 1 " + std::to_string(r.seen[1]),
+                                          false));
+        if (ok)
+            std::printf("muldiv_two_cpus: CPU 0 in MDTEST's code at %u looks, CPU 1 at %u\n", r.seen[0], r.seen[1]);
+        report("muldiv_two_cpus", ok, r);
+    }
+
+    /// oocc#293, muldiv_needs_rev7 (its OODOS half; test/oocc/muldiv/run.sh has it on run816). MDTEST on kit
+    /// oo2/0.16's machine, revision 6's north bridge, with no unit: the library's start-up check must say its line and
+    /// end the program, back to the shell, before main() says anything. Fails if: a -muldiv program runs on a chipset
+    /// without the unit (its results the $FF that nothing answers with), or stops without saying why.
+    void muldiv_needs_rev7()
+    {
+        Run r;
+        const bool ok = r.boot(kit16, "MDTEST") && r.said(NEEDS_REV7, 60) && r.said("T:/> ", 10) &&
+                        (r.out.find("mdtest:") == std::string::npos || (r.why = "MDTEST's main() ran", false));
+        report("muldiv_needs_rev7", ok, r);
+    }
 } // namespace
 
 int main(int argc, char **argv)
 {
-    if (argc != 5)
+    if (argc != 5 && argc != 7)
     {
-        std::fprintf(stderr, "usage: oodosthreads KIT CARD VOLUME BOOT.lbl\n");
+        std::fprintf(stderr, "usage: oodosthreads KIT CARD VOLUME BOOT.lbl [KIT17 KIT16]\n");
         return 2;
+    }
+    if (argc == 7)
+    {
+        kit17 = argv[5];
+        kit16 = argv[6];
     }
     kit = argv[1];
     card = read_file(argv[2]);
@@ -379,6 +442,11 @@ int main(int argc, char **argv)
     c11_threads_calls();
     timed_waits_far_deadline_succeed();
     stream_reads_are_locked();
+    if (!kit17.empty())
+    {
+        muldiv_two_cpus();
+        muldiv_needs_rev7();
+    }
     for (unsigned c = 0; c < 2; ++c)
         std::printf("threads: CPU %u in THTEST's code at %u of %u looks, with %zu direct pages\n", c, in_code[c],
                     looks[c], pages[c].size());

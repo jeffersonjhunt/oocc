@@ -513,6 +513,13 @@ a crt0 would, then calls the C by `JSL`:
 
 `test/oocc/free/entry.s` and `free-large.cfg` are a worked example.
 
+**With `-muldiv`** (oocc#293; [cc65](guide/cc65.md#multiply-and-divide-on-the-northbridge--muldiv)), put
+`lib/muldiv.lib` before the freestanding library: `ld65 ... head.o fs.o ... lib/muldiv.lib lib/oocc-free-large.lib`.
+An image has no constructors, so the start-up check is the entry's: it calls `int oocc_muldiv_check(void)` (declare
+it) before any multiply or divide, and on 1, a chipset before revision 7, stops with the message `this program needs
+the NorthBridge multiplier: chipset revision 7 or later` by its own means. (Should an image run the library's
+constructors itself, the check's constructor stops the CPU there.)
+
 **The guarantee** (spec 9.7): every routine reaches its data only through its arguments, the stack and the direct
 page as D points to it; assumes neither DBR = 0 nor any particular D; reads no crt0 variable; and `memcpy`,
 `memmove` and `memset` may be called from an interrupt handler that interrupted another call to them. The caller's

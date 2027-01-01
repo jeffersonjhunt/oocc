@@ -308,6 +308,10 @@ static void LLCom (void);
 static void LLShift (CGFlags Flags, UIValT Val, int Left);
 static int LLLog2 (UIValT Val);
 static void LLHelper (CGFlags Flags, UIValT Val, const char* Name);
+enum { MD_MUL, MD_DIV, MD_MOD };     /* oocc#293: -muldiv's operations */
+static void MD16 (CGFlags Flags, UIValT Val, int Op);
+static void MD32 (CGFlags Flags, UIValT Val, int Op);
+static void MD64 (CGFlags Flags, UIValT Val, int Op);
 static void LLAddEqLocal (CGFlags Flags, int Offs, UIValT Val, int Sub);
 static void LLAddEqStatic (CGFlags Flags, uintptr_t Label, long Offs, UIValT Val, int Sub);
 static void LLAddEqInd (CGFlags Flags, unsigned Offs, UIValT Val, int Sub);
@@ -575,6 +579,13 @@ void g_preamble (void)
     ** import nothing uses.
     */
     AddTextLine ("\t.forceimport\t__oocc_model_%s", DataModelLarge? "large" : "medium");
+    /* oocc#293: -muldiv's program needs lib/muldiv.lib, the unit's helpers
+    ** and the start-up's check of the chipset: forced, so that a module with
+    ** no multiply in it still brings the check
+    */
+    if (MulDiv) {
+        AddTextLine ("\t.forceimport\t__oocc_muldiv");
+    }
 }
 
 
@@ -1378,7 +1389,11 @@ void g_mul (CGFlags Flags, UIValT Val)
         if ((Flags & CF_CONST) && K > 0) {
             LLShift (Flags, (UIValT) K, 1);
         } else {
-            LLHelper (Flags, Val, "n816_mul64");
+            if (MulDiv) {
+                MD64 (Flags, Val, MD_MUL);
+            } else {
+                LLHelper (Flags, Val, "n816_mul64");
+            }
         }
         return;
     }
@@ -1387,7 +1402,11 @@ void g_mul (CGFlags Flags, UIValT Val)
         if ((Flags & CF_CONST) && K > 0) {
             LongShift (Flags, (UIValT) K, 1);
         } else {
-            LongHelper (Flags, Val, "n816_mul32");
+            if (MulDiv) {
+                MD32 (Flags, Val, MD_MUL);
+            } else {
+                LongHelper (Flags, Val, "n816_mul32");
+            }
         }
         return;
     }
@@ -1395,7 +1414,11 @@ void g_mul (CGFlags Flags, UIValT Val)
         Extend (Flags);
         ShiftConst ("asl", (unsigned) K, 0);
     } else {
-        Helper (Flags, Val, "n816_mul16");
+        if (MulDiv) {
+            MD16 (Flags, Val, MD_MUL);
+        } else {
+            Helper (Flags, Val, "n816_mul16");
+        }
     }
 }
 
@@ -1410,7 +1433,11 @@ void g_div (CGFlags Flags, UIValT Val)
         if ((Flags & CF_CONST) && K > 0 && (Flags & CF_UNSIGNED)) {
             LLShift (Flags, (UIValT) K, 0);
         } else {
-            LLHelper (Flags, Val, (Flags & CF_UNSIGNED)? "n816_udiv64" : "n816_sdiv64");
+            if (MulDiv) {
+                MD64 (Flags, Val, MD_DIV);
+            } else {
+                LLHelper (Flags, Val, (Flags & CF_UNSIGNED)? "n816_udiv64" : "n816_sdiv64");
+            }
         }
         return;
     }
@@ -1419,7 +1446,11 @@ void g_div (CGFlags Flags, UIValT Val)
         if ((Flags & CF_CONST) && K > 0 && (Flags & CF_UNSIGNED)) {
             LongShift (Flags, (UIValT) K, 0);
         } else {
-            LongHelper (Flags, Val, (Flags & CF_UNSIGNED)? "n816_udiv32" : "n816_sdiv32");
+            if (MulDiv) {
+                MD32 (Flags, Val, MD_DIV);
+            } else {
+                LongHelper (Flags, Val, (Flags & CF_UNSIGNED)? "n816_udiv32" : "n816_sdiv32");
+            }
         }
         return;
     }
@@ -1436,7 +1467,11 @@ void g_div (CGFlags Flags, UIValT Val)
         ShiftConst ((Flags & CF_UNSIGNED)? "lsr" : "ror", (unsigned) K,
                     (Flags & CF_UNSIGNED) == 0);
     } else {
-        Helper (Flags, Val, (Flags & CF_UNSIGNED)? "n816_udiv16" : "n816_sdiv16");
+        if (MulDiv) {
+            MD16 (Flags, Val, MD_DIV);
+        } else {
+            Helper (Flags, Val, (Flags & CF_UNSIGNED)? "n816_udiv16" : "n816_sdiv16");
+        }
     }
 }
 
@@ -1451,7 +1486,11 @@ void g_mod (CGFlags Flags, UIValT Val)
             IS_Get (&Optimize) && StepOn ("ModMask")) {
             LLArith (Flags, Val - 1, 0, "and");
         } else {
-            LLHelper (Flags, Val, (Flags & CF_UNSIGNED)? "n816_umod64" : "n816_smod64");
+            if (MulDiv) {
+                MD64 (Flags, Val, MD_MOD);
+            } else {
+                LLHelper (Flags, Val, (Flags & CF_UNSIGNED)? "n816_umod64" : "n816_smod64");
+            }
         }
         return;
     }
@@ -1472,9 +1511,17 @@ void g_mod (CGFlags Flags, UIValT Val)
         return;
     }
     if (IsL (Flags)) {
-        LongHelper (Flags, Val, (Flags & CF_UNSIGNED)? "n816_umod32" : "n816_smod32");
+        if (MulDiv) {
+            MD32 (Flags, Val, MD_MOD);
+        } else {
+            LongHelper (Flags, Val, (Flags & CF_UNSIGNED)? "n816_umod32" : "n816_smod32");
+        }
     } else {
-        Helper (Flags, Val, (Flags & CF_UNSIGNED)? "n816_umod16" : "n816_smod16");
+        if (MulDiv) {
+            MD16 (Flags, Val, MD_MOD);
+        } else {
+            Helper (Flags, Val, (Flags & CF_UNSIGNED)? "n816_umod16" : "n816_smod16");
+        }
     }
 }
 
@@ -4541,6 +4588,362 @@ static void LLHelper (CGFlags Flags, UIValT Val, const char* Name)
         LLPopR01 ();
     }
     AddCodeLine ("jsl f:%s", Name);
+}
+
+
+
+/* oocc#293: -muldiv, the NorthBridge's multiply and divide unit (oo-2's
+** hw/design.md, "Revision 7: the multiplier and divider"): one copy for each
+** CPU, at $F8D100, reached by long addressing whatever DBR is. An operation
+** is its operands' stores and its result's loads, written here in place of a
+** helper's call, from MDCTL's and the first operand's store to the result's
+** last load with interrupts off on this CPU (PHP, SEI ... PLP), so that no
+** interrupt or task switch on it comes between and nothing need save the
+** unit. The unit is unsigned: a signed divide or remainder is the unsigned
+** one of the operands' magnitudes, its sign then fixed, done before the PHP
+** and after the PLP, as the helpers do (libsrc/rt816.s, rt816ll.s), so each
+** result is theirs bit for bit, C's own cases too: a divisor of 0 (the
+** quotient all ones and the dividend the remainder, the unit's own answer
+** when the dividend's high half is 0, as here it always is) and the most
+** negative value divided by -1. The registers the operation leaves as a
+** helper's call does: its result in A (A/X, rq), Y changed, and r0 and r2
+** as scratch.
+*/
+#define MD_ADDR     0xF8D100UL  /* NB + $100: the unit's block */
+#define MD_A        0x00        /* MDA: operand A, 128 bits */
+#define MD_B        0x10        /* MDB: operand B; its high byte at the width, written, starts the operation */
+#define MD_P        0x20        /* MDP, the product; MDQ, the quotient */
+#define MD_REM      0x28        /* MDREM, the remainder */
+#define MD_CTL      0x30        /* MDCTL: bits 1-0 WIDTH, bit 7 DIV */
+#define MD_W16      0x00
+#define MD_W32      0x01
+#define MD_W64      0x02
+#define MD_DIVIDE   0x80
+
+static void MDStore (unsigned Off)
+/* Store A's word at the unit's offset Off */
+{
+    AddCodeLine ("sta f:$%06lX", MD_ADDR + Off);
+}
+
+
+
+static void MDLoad (unsigned Off)
+/* Load A's word from the unit's offset Off */
+{
+    AddCodeLine ("lda f:$%06lX", MD_ADDR + Off);
+}
+
+
+
+static void MDBegin (void)
+/* Interrupts off on this CPU until MDEnd: the unit's copy is this code's */
+{
+    AddCodeLine ("php");
+    AddCodeLine ("sei");
+}
+
+
+
+static void MDCtl (unsigned Width, int Op)
+/* MDCTL for this operation, through A */
+{
+    AddCodeLine ("lda #$%04X", Width | (Op == MD_MUL? 0 : MD_DIVIDE));
+    MDStore (MD_CTL);
+}
+
+
+
+static void MDEnd (void)
+/* Interrupts as they were */
+{
+    AddCodeLine ("plp");
+}
+
+
+
+static void MDSignFix (int Invert, unsigned Bits, const char* const Words[4])
+/* After the operation: the result negated if Y, the sign bookkeeping, says
+** so (nonzero; Bits 64: bit 15 set), or the opposite with Invert (a divisor
+** constant and negative). 16 bits: A; 32: A/X; 64: the words of rq.
+*/
+{
+    unsigned L = GetLocalLabel ();
+    if (Bits == 64) {
+        AddCodeLine ("cpy #$8000");
+        AddCodeLine ("%s %s", Invert? "bcs" : "bcc", LocalLabelName (L));
+    } else {
+        AddCodeLine ("cpy #$0000");
+        AddCodeLine ("%s %s", Invert? "bne" : "beq", LocalLabelName (L));
+    }
+    if (Bits == 16) {
+        AddCodeLine ("eor #$FFFF");
+        AddCodeLine ("inc a");
+    } else if (Bits == 32) {
+        LongNeg ();
+    } else {
+        unsigned I;
+        AddCodeLine ("sec");
+        for (I = 0; I < 4; ++I) {
+            AddCodeLine ("lda #$0000");
+            AddCodeLine ("sbc %s", Words[I]);
+            AddCodeLine ("sta %s", Words[I]);
+        }
+    }
+    g_defcodelabel (L);
+}
+
+
+
+static void MD16 (CGFlags Flags, UIValT Val, int Op)
+/* A = TOS op Primary, or Primary op Val: 16 bits on the unit */
+{
+    int         Signed = Op != MD_MUL && (Flags & CF_UNSIGNED) == 0;
+    int         Invert = 0;
+    const char* B = Operands (Flags, Val);      /* the left in A */
+    char        Imm[16];
+
+    if (Signed) {
+        unsigned L = GetLocalLabel ();
+        /* Y: 1 if the result is negated. The dividend's magnitude */
+        AddCodeLine ("ldy #$0000");
+        AddCodeLine ("cmp #$8000");
+        AddCodeLine ("bcc %s", LocalLabelName (L));
+        AddCodeLine ("eor #$FFFF");
+        AddCodeLine ("inc a");
+        AddCodeLine ("ldy #$0001");
+        g_defcodelabel (L);
+        /* The divisor's: a constant's here, r0's in code. A remainder
+        ** takes the dividend's sign, a quotient both's.
+        */
+        if (Flags & CF_CONST) {
+            unsigned W = ConstWord (Flags, Val);
+            if (W & 0x8000) {
+                W = (0x10000 - W) & 0xFFFF;
+                Invert = Op == MD_DIV;
+            }
+            sprintf (Imm, "#$%04X", W);
+            B = Imm;
+        } else {
+            L = GetLocalLabel ();
+            AddCodeLine ("tax");
+            AddCodeLine ("lda r0");
+            AddCodeLine ("bpl %s", LocalLabelName (L));
+            AddCodeLine ("eor #$FFFF");
+            AddCodeLine ("inc a");
+            AddCodeLine ("sta r0");
+            if (Op == MD_DIV) {
+                AddCodeLine ("tya");
+                AddCodeLine ("eor #$0001");
+                AddCodeLine ("tay");
+            }
+            g_defcodelabel (L);
+            AddCodeLine ("txa");
+        }
+    }
+
+    MDBegin ();
+    MDStore (MD_A);
+    if (Op != MD_MUL) {
+        AddCodeLine ("lda #$0000");             /* the dividend's high half */
+        MDStore (MD_A + 2);
+    }
+    MDCtl (MD_W16, Op);
+    AddCodeLine ("lda %s", B);
+    MDStore (MD_B);                             /* $110, then $111: it starts */
+    MDLoad (Op == MD_MOD? MD_REM : MD_P);
+    MDEnd ();
+
+    if (Signed) {
+        MDSignFix (Invert, 16, 0);
+    }
+}
+
+
+
+static void MD32 (CGFlags Flags, UIValT Val, int Op)
+/* A/X = TOS op Primary, or Primary op Val: 32 bits on the unit */
+{
+    int         Signed = Op != MD_MUL && (Flags & CF_UNSIGNED) == 0;
+    int         Invert = 0;
+    char        Hi[16];
+    const char* Lo = LongOperands (Flags, Val, Hi);     /* the left in A/X */
+    char        ImmLo[16];
+    unsigned    R = Op == MD_MOD? MD_REM : MD_P;
+
+    if (Signed) {
+        unsigned L = GetLocalLabel ();
+        /* Y: 1 if the result is negated. The dividend's magnitude */
+        AddCodeLine ("ldy #$0000");
+        AddCodeLine ("cpx #$8000");
+        AddCodeLine ("bcc %s", LocalLabelName (L));
+        AddCodeLine ("eor #$FFFF");
+        AddCodeLine ("clc");
+        AddCodeLine ("adc #$0001");
+        AddCodeLine ("sta r2");
+        AddCodeLine ("txa");
+        AddCodeLine ("eor #$FFFF");
+        AddCodeLine ("adc #$0000");
+        AddCodeLine ("tax");
+        AddCodeLine ("lda r2");
+        AddCodeLine ("ldy #$0001");
+        g_defcodelabel (L);
+        if (Flags & CF_CONST) {
+            unsigned long V = (unsigned long) (Val & 0xFFFFFFFFUL);
+            if (V & 0x80000000UL) {
+                V = (0UL - V) & 0xFFFFFFFFUL;
+                Invert = Op == MD_DIV;
+            }
+            sprintf (ImmLo, "#$%04X", (unsigned) (V & 0xFFFF));
+            sprintf (Hi, "#$%04X", (unsigned) ((V >> 16) & 0xFFFF));
+            Lo = ImmLo;
+        } else {
+            L = GetLocalLabel ();
+            AddCodeLine ("sta r2");
+            AddCodeLine ("lda r0+2");
+            AddCodeLine ("bpl %s", LocalLabelName (L));
+            AddCodeLine ("lda r0");
+            AddCodeLine ("eor #$FFFF");
+            AddCodeLine ("clc");
+            AddCodeLine ("adc #$0001");
+            AddCodeLine ("sta r0");
+            AddCodeLine ("lda r0+2");
+            AddCodeLine ("eor #$FFFF");
+            AddCodeLine ("adc #$0000");
+            AddCodeLine ("sta r0+2");
+            if (Op == MD_DIV) {
+                AddCodeLine ("tya");
+                AddCodeLine ("eor #$0001");
+                AddCodeLine ("tay");
+            }
+            g_defcodelabel (L);
+            AddCodeLine ("lda r2");
+        }
+    }
+
+    MDBegin ();
+    MDStore (MD_A);
+    AddCodeLine ("txa");
+    MDStore (MD_A + 2);
+    if (Op != MD_MUL) {
+        AddCodeLine ("lda #$0000");             /* the dividend's high half */
+        MDStore (MD_A + 4);
+        MDStore (MD_A + 6);
+    }
+    MDCtl (MD_W32, Op);
+    AddCodeLine ("lda %s", Lo);
+    MDStore (MD_B);
+    AddCodeLine ("lda %s", Hi);
+    MDStore (MD_B + 2);                         /* $113 last: it starts */
+    MDLoad (R + 2);
+    AddCodeLine ("tax");
+    MDLoad (R);
+    MDEnd ();
+
+    if (Signed) {
+        MDSignFix (Invert, 32, 0);
+    }
+}
+
+
+
+static void MDNeg64 (const char* const W[4])
+/* The 8 bytes of the direct page words W = their negation (Y kept) */
+{
+    unsigned I;
+    AddCodeLine ("sec");
+    for (I = 0; I < 4; ++I) {
+        AddCodeLine ("lda #$0000");
+        AddCodeLine ("sbc %s", W[I]);
+        AddCodeLine ("sta %s", W[I]);
+    }
+}
+
+
+
+static void MD64 (CGFlags Flags, UIValT Val, int Op)
+/* rq = TOS op rq, or rq op Val: 64 bits on the unit. TOS op rq pulls the TOS
+** into r0 and r1, as LLHelper does; rq op Val stores Val's words as they are.
+*/
+{
+    static const char* const Q[4] = { "rq", "rq+2", "rq+4", "rq+6" };
+    int         Signed = Op != MD_MUL && (Flags & CF_UNSIGNED) == 0;
+    int         Invert = 0;
+    const char* AW[4];
+    const char* BW[4];
+    char        Imm[4][16];
+    unsigned    R = Op == MD_MOD? MD_REM : MD_P;
+    unsigned    I;
+
+    if (Flags & CF_CONST) {
+        UIValT V = Val;
+        if (Signed && (LLWord (V, 3) & 0x8000) != 0) {
+            V = (UIValT) 0 - V;
+            Invert = Op == MD_DIV;
+        }
+        for (I = 0; I < 4; ++I) {
+            AW[I] = Q[I];
+            sprintf (Imm[I], "#$%04X", LLWord (V, I));
+            BW[I] = Imm[I];
+        }
+    } else {
+        LLPopR01 ();
+        for (I = 0; I < 4; ++I) {
+            AW[I] = R01Word (I);
+            BW[I] = Q[I];
+        }
+    }
+
+    if (Signed) {
+        unsigned L = GetLocalLabel ();
+        /* Y's bit 15: the result negated. A quotient's sign is both
+        ** operands', a remainder's the dividend's.
+        */
+        if (Op == MD_DIV && (Flags & CF_CONST) == 0) {
+            AddCodeLine ("lda %s", AW[3]);
+            AddCodeLine ("eor %s", BW[3]);
+            AddCodeLine ("tay");
+        } else {
+            AddCodeLine ("ldy %s", AW[3]);
+        }
+        AddCodeLine ("lda %s", AW[3]);
+        AddCodeLine ("bpl %s", LocalLabelName (L));
+        MDNeg64 (AW);
+        g_defcodelabel (L);
+        if ((Flags & CF_CONST) == 0) {
+            L = GetLocalLabel ();
+            AddCodeLine ("lda %s", BW[3]);
+            AddCodeLine ("bpl %s", LocalLabelName (L));
+            MDNeg64 (BW);
+            g_defcodelabel (L);
+        }
+    }
+
+    MDBegin ();
+    MDCtl (MD_W64, Op);
+    for (I = 0; I < 4; ++I) {
+        AddCodeLine ("lda %s", AW[I]);
+        MDStore (MD_A + 2 * I);
+    }
+    if (Op != MD_MUL) {
+        AddCodeLine ("lda #$0000");             /* the dividend's high half */
+        for (I = 4; I < 8; ++I) {
+            MDStore (MD_A + 2 * I);
+        }
+    }
+    for (I = 0; I < 4; ++I) {
+        AddCodeLine ("lda %s", BW[I]);
+        MDStore (MD_B + 2 * I);                 /* $117 last: it starts */
+    }
+    for (I = 0; I < 4; ++I) {
+        MDLoad (R + 2 * I);
+        AddCodeLine ("sta %s", Q[I]);
+    }
+    MDEnd ();
+
+    if (Signed) {
+        MDSignFix (Invert, 64, Q);
+    }
 }
 
 

@@ -19,7 +19,7 @@
 #           oo2           test/oo2's lib and s1
 #           oodos         test/oodos's ld65, run, osh, asm, cc, prof, ooap, sixel, env (and lib) and threads
 #           oodos-suites  test/val and test/ref as OODOS programs
-#   suites  run val ooclib ref misc large free irq split (test/oocc's, in every model each runs in: large in LARGE
+#   suites  run val ooclib ref misc large free irq split muldiv (test/oocc's, in every model each runs in: large in LARGE
 #           alone); oo2-lib oo2-s1; oodos-ld65 oodos-run oodos-osh oodos-asm oodos-cc oodos-prof oodos-ooap
 #           oodos-sixel oodos-env oodos-threads; ilp32 (ci/ilp32.sh: a 32-bit-long cc65 against this one, oocc#123); sourcedate
 #           (test/asm/sourcedate.sh: the tools with SOURCE_DATE_EPOCH, oocc#106); selectors (test/asm/selectors:
@@ -181,6 +181,7 @@ test/oocc/free/free-medium.cfg   free@medium
 test/oocc/free/free-large.cfg    free@large
 test/oocc/free/                  free
 test/oocc/irq/                   irq
+test/oocc/muldiv/                muldiv
 test/oocc/measure/               none
 test/oocc/run.sh                 run
 test/oocc/val.sh                 val oodos-suites
@@ -226,6 +227,7 @@ test/oodos/threads.sh            oodos-threads
 test/oodos/threads.cpp           oodos-threads
 test/oodos/thtest.c              oodos-threads
 test/oodos/thold.s               oodos-threads
+test/oodos/mdtest.c              oodos-threads
 test/oodos/threads-card.pin      oodos-threads
 test/oodos/threads-card-src.pin  oodos-threads
 # oodosrun -p (oocc issue 52), -m (oocc issue 61) and -k (oocc issue 88): their test, its programs, and the commit

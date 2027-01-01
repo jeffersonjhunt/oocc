@@ -1047,10 +1047,11 @@ set +e
 rc=$?
 set -e
 if [ "$rc" -eq 42 ]; then pass=$((pass + 1)); else echo "abi/calls.s: exit $rc, expected 42"; fail=$((fail + 1)); fi
-# HelperReads's names are the helpers rt816.s and rt816ll.s (oocc#123) export
+# HelperReads's names are the helpers rt816.s and rt816ll.s (oocc#123) export; but their -muldiv builds' own marks and
+# check (oocc#293: __oocc_muldiv, __oocc_muldiv_ll, _oocc_muldiv_check), which no compiled code calls
 names=$(echo "$table" | cut -d' ' -f1 | sort | tr '\n' ' ')
 exports=$(sed -n 's/^ *\.export  *//p' "$H/../../libsrc/rt816.s" "$H/../../libsrc/rt816ll.s" | tr ',' '\n' |
-    tr -d ' \t' | sort | tr '\n' ' ')
+    tr -d ' \t' | grep -v '^_*oocc_muldiv' | sort | tr '\n' ' ')
 if [ -n "$table" ] && [ "$names" = "$exports" ]; then
     pass=$((pass + 1))
 else
