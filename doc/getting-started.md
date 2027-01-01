@@ -113,7 +113,7 @@ The calling convention, the memory layout and both models are in [spec/abi-65816
 | `bin/` | `bin/` | the tools |
 | `include/` | `share/oocc/include/` | the C headers: the C library's (OOCLib's, from PDCLib) and cc65's few |
 | `asminc/` | `share/oocc/asminc/` | ca65's include files and macro packages (`oocc816.inc`, `longbranch.mac`) |
-| `lib/` | `share/oocc/lib/` | the libraries (`oocc-medium.lib`, `oocc-large.lib`, `oocc-free-medium.lib`, `oocc-free-large.lib`, `oo2*.lib`, `oodos.lib`), and copies of their configs |
+| `lib/` | `share/oocc/lib/` | the libraries (`oocc-medium.lib`, `oocc-large.lib`, `oocc-free-medium.lib`, `oocc-free-large.lib`, `oo2*.lib`, `oodos.lib`, and `-muldiv`'s `muldiv.lib`), and copies of their configs |
 | `cfg/` | `share/oocc/cfg/` | the link configs (`run816*.cfg`, `oo2*.cfg`, `oodos*.cfg`), found by name by `ld65 -C` and `-t oodos` |
 | `libsrc/` | | the libraries' sources; `make lib` builds them |
 
