@@ -23,7 +23,7 @@ oocc 2.0.
   code.
 
 The tools keep cc65's names: cc65, ca65, ld65, ar65, cl65 and od65. Each one's `--version` says
-`<tool> (oocc) 1.16.0 - Git <sha>`.
+`<tool> (oocc) 1.17.0 - Git <sha>`.
 
 Building and testing
 --------------------
