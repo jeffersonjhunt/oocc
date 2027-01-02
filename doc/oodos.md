@@ -57,7 +57,8 @@ library file larger than the limit).
 
 `oodos.cfg` gives `CODE` to `CODE14`, which with `LIBCODE` and `DATA` are the 16 segments a `.816` may have, so a
 single-file program has up to 14 times the limit of its own code, in at most 14 segments, plus the library's; ld65
-refuses a `.816` of more than 16 segments, so a program that also has `LIBCODE2` has one fewer. `CODE5` to `CODE14`
+refuses a `.816` of more than 16 segments, so a program that also has `LIBCODE2`, or Objective-C's records (the
+memory area `OBJC`), has one fewer for each. `CODE5` to `CODE14`
 come after `LIBCODE2` in the file, so a program that doesn't use them links as it did before they were there. A
 program of several files is different. Each file's code starts in `CODE`, and ld65 doesn't split a segment, so the
 files' `CODE` together must fit in one bank, beside crt0's few hundred bytes. Past that, place files apart with
@@ -162,7 +163,8 @@ this):
 
     And the library's own: `EBADF` for a negative descriptor, `read` of 1 or 2 and `write` of 0; `EINVAL` for
     `open` with no access bits, `lseek` with an unknown whence or to before 0; `ESPIPE`, `lseek` on the console.
-  - Not built: `creat`, `syncfs` and `fdopen` (not declared).
+  - Not built: `creat` and `syncfs`, which `<fcntl.h>` and `<unistd.h>` declare all the same, and `fdopen` (not
+    declared).
 - **The console.** `stdin`, `stdout` and `stderr` are the console. `\n` goes out as CR LF. Input comes a line at a
   time, echoed: Backspace takes a character back, Return ends the line as `\n`, and Ctrl-D at a line's start is the
   end of the file. So is ^Z ($1A), anywhere in a line: what was typed before it is read first, then the end of the
@@ -474,11 +476,14 @@ links `lib/oocc-free-large.lib` (spec/abi-65816.md 9.7, "The freestanding librar
   `strchr`, `strcmp`, `strcoll`, `strcpy`, `strcspn`, `strlen`, `strncat`, `strncmp`, `strncpy`, `strnlen_s`,
   `strpbrk`, `strrchr`, `strspn`, `strstr`, `strxfrm`;
 - the runtime helpers the compiler calls (`rt816`: multiply, divide and modulo, and `__callr0` for calls through a
-  pointer);
+  pointer; and from 1.14 `rt816ll`, `long long`'s);
 - `memcpy`'s, `memmove`'s and `memset`'s block-move stub, built on the stack for each call;
 - `<far.h>`'s functions (`_fmemchr`, `_fmemcmp`, `_fmemcpy`, `_fmemmove`, `_fmemset`, `_fstrcat`, `_fstrchr`,
   `_fstrcmp`, `_fstrcpy`, `_fstrlen`, `_fstrncat`, `_fstrncmp`, `_fstrncpy`, `_fstrrchr`, `_fstrstr`), from 1.5;
-- a module exporting `__oocc_model_large`, the large model's mark (9.1), which a crt0 exports otherwise.
+- a module exporting `__oocc_model_large`, the large model's mark (9.1), which a crt0 exports otherwise;
+- two modules with no functions of C's: the symbols the compiler imports for a `long long` passed to a variadic
+  function (`libsrc/free/llhooks.s`: there is no `printf` here to link), and the place `-muldiv`'s start-up check
+  stops at (`libsrc/free/mdfail.s`, below).
 
 Nothing else. **Left out until oodos asks**,
 because each reaches outside the library:
@@ -735,7 +740,9 @@ pointers holds at most 16,382) limits one source file to roughly 25-45 KB of cod
 ## cc65 on the OO-2
 
 `make oodos-tools` builds `oodos/CC65.816` too: the compiler, from the same sources as the host's, linked the same
-way (LARGE, its code in nine banks of its own and the library's), with OODOS's largest stack, 16,384 bytes. Its
+way (LARGE, its code in nine banks of its own and the library's), with OODOS's largest stack, 16,384 bytes. Since
+1.16 (oocc#265) its modules are compiled with `--far-rodata` and it is linked by `src/oodos-tools.cfg`, `oodos.cfg`
+with one memory area more for `FARRODATA`, so its own read-only data is outside its data bank. Its
 flags are 32 bits in types of their own, so they keep their high bits where `unsigned` is 16. Over cc65's test
 corpus it writes what the host's cc65 writes, but for one file past a limit below, and `test/oodos/cc.sh` checks
 that. As with ca65, it finds `include/` by `OOCC_INC` or `OOCC_HOME`, then in `SYSTEM:/System/Library/include`,
@@ -758,8 +765,10 @@ function for its size.
 
 `test/oodos/cc.sh` runs CC65.816 as `asm.sh` runs the assembler: each compile on the OO-2 against the same command
 run by the host's cc65 on a copy of the same files, the messages, exit and output compared. The gate runs a subset
-(`OOCC_OODOS_CC=subset`: test/oodos's C files and two of the corpus's, 7 runs, about a minute and a half on 16
-CPUs); `OOCC_OODOS_CC=all` adds the corpus, about half an hour there. Its one expected difference is bigfunc.c's,
+(`OOCC_OODOS_CC=subset`: test/oodos's C files, test/corpus/val/float-const-convert.c, test/oocc/err/fpcast.c and,
+since 1.14, the `long long` tests cc.sh lists; about a minute and a half on 16 CPUs when it was 7 runs, before
+those); `OOCC_OODOS_CC=all` adds test/oocc/c/llongtable.c, the corpus and test/oocc/err, about half an hour there
+by the same measurement. Its one expected difference is bigfunc.c's,
 by the string limit above: cc.sh checks that run against that message and says it ran as expected. `util/selfhost/cc65-oo2.sh` compiles,
 assembles and links test/corpus/ref/yacc.c on the OO-2 and reports each step's time, heap and stack: run by hand,
 outside the gate. The heap is read from outside by the harness (`oodosrun -m`, doc/guide/profile.md), so the
