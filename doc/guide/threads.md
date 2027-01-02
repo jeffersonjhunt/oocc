@@ -71,7 +71,7 @@ a `call_once` already done, costs no system call.
 | `cnd_signal`, `cnd_broadcast` | the sequence raised; if a thread waits, `TH_WAKE` of 1, or of all |
 | `call_once(&flag, fn)` | the first caller claims the flag (a locked `TSB`) and runs `fn`; the others sleep until it is done. `ONCE_FLAG_INIT` is `{0}` |
 | `tss_create(&k, dtor)` | one of 16 keys (`TSS_KEYS`); `thrd_error` when all are taken |
-| `tss_get`, `tss_set` | the thread's own values, in a block made by `malloc` at its first `tss_set` (`thrd_nomem` if it can't be). A key deleted and made again reads `NULL` in every thread until it is set again |
+| `tss_get`, `tss_set` | the thread's own values, in a block made by `calloc` at its first `tss_set` (`thrd_nomem` if it can't be). A key deleted and made again reads `NULL` in every thread until it is set again |
 | `tss_delete(k)` | the key freed; no destructor runs (C11's rule) |
 | `TSS_DTOR_ITERATIONS` | 4: the destructors run when a thread returns or calls `thrd_exit`, not when the program's end ends it; then its block is freed |
 
@@ -97,9 +97,10 @@ out whole), the list of streams (`fopen`, `fclose`, `freopen`, `fflush(NULL)`, `
 `at_quick_exit`'s tables, and the OO-AP card (`<ooap.h>`: each call takes the card's lock, so two threads' calls
 never mix on the card; a direct-mode question, `ooap_ask`, is one call, and a program's own code that drives the
 direct registers takes the same lock, `ooap_lock` and `ooap_unlock`, around each question). A lock is taken only
-once a second thread has existed (from the first `thrd_create`). Each lock point is a short call that goes on
-through a pointer `thrd_create` sets, so `thrd_create` is what links the locks' code: a program that starts no thread
-links none of it, and pays a call, a load and a branch at each.
+once a second thread has existed (from the first `thrd_create`). Each lock point tests a flag that `thrd_create`
+sets, and only once it is set makes a short call that goes on through a pointer `thrd_create` sets, so `thrd_create`
+is what links the locks' code: a program that starts no thread links none of it, and from 1.16 pays a load and a
+branch at each, not a call (in 1.15 it paid the call too).
 
 What a library call returns in its thread's direct page is the thread's own: `errno`, and `oodos_a` and `oodos_x`
 (`<oodos.h>`'s), which read the calling thread's last OODOS call's A and X. The words `_oodos_a` and `_oodos_x` that
@@ -136,6 +137,8 @@ machine's cycles, each over 100 calls in a row, three rounds, with the console d
 | `malloc(40)` and its `free` | 1,499 a pair | 1,793 to 1,799 | 3,566 to 3,572 |
 | `printf("ab\n")` to the console | 6,854 to 6,858 a line | 7,011 | 8,154 to 8,162 |
 
-A program that starts no thread links none of the locks' code (`malloc`'s and `printf`'s lock points are a short call
-each). These are the emulated machine's cycles, the same on any host. They are reported, not pinned: no test checks
+A program that starts no thread links none of the locks' code. These are 1.15's figures: in 1.15 a lock point was a
+short call whether or not a thread had started, and since 1.16 it is a load and a branch until the first
+`thrd_create` (oocc issue 264), so the middle column is no longer what a program pays; it was not measured again
+here. These are the emulated machine's cycles, the same on any host. They are reported, not pinned: no test checks
 them.
