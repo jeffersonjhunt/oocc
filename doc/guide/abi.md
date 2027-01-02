@@ -84,13 +84,15 @@ MEDIUM they are LARGE's routines; in LARGE each is the plain function under a se
 
 ## Arguments and results
 
-- The **first argument** is in A when the function has a prototype without `...`: a 2-byte one in A, a 4-byte one in
-  A (the low word) and X (the high word).
+- The **first argument** is in A unless the function is variadic: a 2-byte one in A, a 4-byte one in A (the low
+  word) and X (the high word). A call with no prototype in scope passes its first argument in A too.
 - **The rest are on the stack**, pushed right to left, so the second argument is at `4,s` after the `JSL`, above the
   3-byte return address. The caller removes them.
 - **A variadic function** takes every argument on the stack, the first one too.
-- Each argument takes 2 bytes, or 4 for a `long`, a function pointer, a large-model data pointer or a 4-byte struct.
-  A `char` is widened to 16 bits.
+- Each argument takes 2 bytes, or 4 for a `long`, a function pointer, a large-model or `__far` data pointer or a
+  4-byte struct. A `char` is widened to 16 bits.
+- A struct or union of 3 or more than 4 bytes is copied onto the stack, its size rounded up to even, and is never in
+  A: as the first argument it is at `4,s`.
 - A `long long` (1.14) takes 8 bytes, low word first, and is never in A: as the first argument it is at `4,s`.
 - **Results**: 1 and 2 bytes in A; 4 bytes in A (low word) and X (high word). A `long long`, and a struct of 3 or
   more than 4 bytes, comes back by a hidden address: the caller passes the address of the result's space in A (and
@@ -116,8 +118,9 @@ registers only through D, never at a fixed address. It gives the compiler 64 byt
 ## The stack and the frame
 
 The hardware stack, in bank 0, holds the arguments and the locals, reached by stack-relative addressing (`lda 3,s`);
-there is no frame pointer. Stack-relative addressing reaches 255 bytes, so a local more than 255 bytes from S is
-refused at compile time.
+there is no frame pointer. Stack-relative addressing reaches 255 bytes; since 1.5 a local or argument further from S
+than that is reached through its address, which the compiled code makes in a scratch register (`r0`, `r1` or `r2`).
+Only more than 64 KB from S is refused at compile time.
 
 A call through a pointer goes by the runtime's `__callr0`, with the target in `r0`, so it works with any D.
 
